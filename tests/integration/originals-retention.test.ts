@@ -7,13 +7,17 @@ import { type CaptureFileStore, getCaptureFileStore } from "@ea/files";
 import {
   type CaptureReviewDecision,
   type FetchSourceInput,
+  type FetchSourceResult,
   fetchSource,
   getCapturePurge,
   HostRateLimiter,
+  listFetchAttemptsForSource,
+  type NormalizeInput,
   purgeOriginals,
   RobotsCache,
   recoverCaptureOriginal,
   registerSource,
+  sha256Hex,
 } from "@ea/sources";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { closeSql, sql } from "./helpers.ts";
@@ -487,4 +491,147 @@ it("recovers a purged original with no validators and an independent capture, ke
   expect(await getCapturePurge(download.captureId)).toEqual(oldMark);
   expect(await getCapturePurge(recovered.captureId as string)).toBeNull();
   expect(await files.get(download.fileKey)).toEqual(originalBytes(text));
+});
+
+async function sharedHistoricalOriginal(capturedAt: Date) {
+  const text = `historical projection ${randomUUID()}`;
+  const bytes = originalBytes(text);
+  const key = await files.put(bytes, { space: "captures" });
+  const hash = sha256Hex(bytes);
+  const seed = async (at: Date) => {
+    const src = await sourceFixture();
+    const id = randomUUID();
+    await sql().query(
+      `INSERT INTO sources.capture
+       (id, source_id, source_url, status, captured_at, content_type, file_key,
+        file_sha256, file_size_bytes, normalized_text_sha256, normalizer_version)
+       VALUES ($1, $2, $3, 'downloaded', $4, 'text/html', $5, $6, $7, $6, 'retention-test@1')`,
+      [id, src.id, src.url, at, key, hash, bytes.byteLength],
+    );
+    return { id, sourceId: src.id };
+  };
+  const historical = await seed(capturedAt);
+  const eligible = await seed(atAge(89));
+  await addReview(eligible.id, "published", atAge(29));
+
+  // The new bytes differ only in trailing whitespace. A text tie across
+  // versions must pass the retention check for this exact capture.
+  const normalize = ({ bytes }: NormalizeInput) =>
+    new TextDecoder().decode(bytes).trim();
+  const get = vi.fn(files.get);
+  const put = vi.fn(files.put);
+  const recheck = (sourceId: string) =>
+    fetchSource({
+      sourceId,
+      ...fetchOptions(`${text}\n`, { ...files, get, put }),
+      normalizer: {
+        version: "retention-test@2",
+        normalize,
+        normalizeForCapture: async (input) => ({
+          text: normalize(input),
+          partial: false,
+        }),
+      },
+    });
+  return { historical, eligible, key, get, put, recheck };
+}
+
+async function expectOnlyEligibleRead(
+  fixture: Awaited<ReturnType<typeof sharedHistoricalOriginal>>,
+  result: FetchSourceResult,
+) {
+  const { historical, eligible, key, get, put, recheck } = fixture;
+  expect(result).toMatchObject({
+    outcome: "failed",
+    captureId: null,
+    storedNewCapture: false,
+  });
+  expect(get).not.toHaveBeenCalled();
+  expect(await listFetchAttemptsForSource(historical.sourceId)).toMatchObject([
+    {
+      outcome: "failed",
+      errorCode: "GUIDE_TEXT_INDETERMINATE",
+      httpStatus: 200,
+      captureId: null,
+    },
+  ]);
+  expect(await recheck(eligible.sourceId)).toMatchObject({
+    outcome: "unchanged",
+    captureId: eligible.id,
+    storedNewCapture: false,
+  });
+  expect(get).toHaveBeenCalledExactlyOnceWith(key);
+  expect(put).not.toHaveBeenCalled();
+}
+
+it.each([
+  ["published", 60, 31],
+  ["rejected", 60, 31],
+  [null, 91, null],
+  ["published", 91, 1],
+] as const)(
+  "does not read an expired shared original for %s at capture age %s and review age %s",
+  async (decision, captureAge, reviewAge) => {
+    const fixture = await sharedHistoricalOriginal(atAge(captureAge));
+    const { historical, recheck } = fixture;
+    if (decision && reviewAge !== null)
+      await addReview(historical.id, decision, atAge(reviewAge));
+    expect(await getCapturePurge(historical.id)).toBeNull();
+    await expectOnlyEligibleRead(fixture, await recheck(historical.sourceId));
+  },
+);
+
+async function checkConcurrentHistoricalPurge() {
+  // Both references are still within their time limits. Only the purge
+  // record can disqualify this capture, even if its key exists again.
+  const fixture = await sharedHistoricalOriginal(atAge(60));
+  const { historical, key, get, recheck } = fixture;
+  const client = await sql().connect();
+  try {
+    const [, result] = await whileLockHeld(
+      async (pause) => {
+        await client.query("BEGIN");
+        try {
+          await client.query(
+            "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+            [key],
+          );
+          await client.query(
+            "INSERT INTO sources.capture_purge (capture_id, reason) VALUES ($1, 'retention_expired')",
+            [historical.id],
+          );
+          await pause();
+          await client.query("COMMIT");
+        } finally {
+          await client.query("ROLLBACK");
+        }
+      },
+      () => recheck(historical.sourceId),
+      () => expect(get).not.toHaveBeenCalled(),
+    );
+    await expectOnlyEligibleRead(fixture, result);
+  } finally {
+    client.release();
+  }
+}
+
+it(
+  "observes a purge mark committed while historical rechecking waits for the shared key",
+  checkConcurrentHistoricalPurge,
+);
+
+it("also observes a purge when the session defaults to a fixed snapshot", async () => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.searchParams.set(
+    "options",
+    "-c default_transaction_isolation=repeatable\\ read",
+  );
+  await closeDb();
+  vi.stubEnv("DATABASE_URL", url.href);
+  try {
+    await checkConcurrentHistoricalPurge();
+  } finally {
+    vi.unstubAllEnvs();
+    await closeDb();
+  }
 });

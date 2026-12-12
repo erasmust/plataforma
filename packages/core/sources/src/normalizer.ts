@@ -16,6 +16,20 @@ export type NormalizeInput = {
 export interface ContentNormalizer {
   readonly version: string;
   normalize(input: NormalizeInput): Promise<string | null> | string | null;
+  /** Optional single-pass variant for a connector that may withhold
+   * academic material during redaction. Its text must match normalize(). */
+  normalizeForCapture?(input: NormalizeInput): Promise<{
+    text: string;
+    partial: boolean;
+  } | null>;
+}
+
+// Only the coverage marker is persisted. Never hash withheld text, even
+// separately, to tell otherwise identical projections apart.
+const PARTIAL_SUFFIX = "+partial";
+
+export function isPartialNormalizer(version: string | null): boolean {
+  return version?.endsWith(PARTIAL_SUFFIX) ?? false;
 }
 
 export const RAW_BYTES_NORMALIZER_VERSION = "raw-bytes@1";
@@ -47,8 +61,10 @@ export async function computeFingerprints(
   normalizer: ContentNormalizer = RAW_BYTES_NORMALIZER,
 ): Promise<CaptureFingerprints> {
   const fileSha256 = sha256Hex(input.bytes);
-  const normalized = await normalizer.normalize(input);
-  if (normalized === null) {
+  const projection = normalizer.normalizeForCapture
+    ? await normalizer.normalizeForCapture(input)
+    : { text: await normalizer.normalize(input), partial: false };
+  if (!projection || projection.text === null) {
     return {
       fileSha256,
       normalizedTextSha256: fileSha256,
@@ -57,7 +73,9 @@ export async function computeFingerprints(
   }
   return {
     fileSha256,
-    normalizedTextSha256: sha256Hex(normalized),
-    normalizerVersion: normalizer.version,
+    normalizedTextSha256: sha256Hex(projection.text),
+    normalizerVersion: projection.partial
+      ? normalizer.version + PARTIAL_SUFFIX
+      : normalizer.version,
   };
 }

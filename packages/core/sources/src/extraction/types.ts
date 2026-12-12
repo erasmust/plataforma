@@ -1,4 +1,5 @@
 import type { HTMLElement } from "node-html-parser";
+import type { StructuredTextItem } from "unpdf";
 
 export type DocumentFormat = "html" | "pdf" | "xlsx";
 
@@ -45,6 +46,8 @@ export type StructuredSection = {
   heading: string | null;
   /** A PDF continuation may inherit its heading from a previous page. */
   headingOnPage?: boolean;
+  /** Transient positions of roles at the end of a verified table cell. */
+  pdfRoleEnds?: number[];
   path: string[];
   page: number | null;
   selector: string | null;
@@ -233,6 +236,26 @@ export type PiiProfileRules = {
   };
   /** Explicit PDF names whose separated values can span lines and pages. */
   pdfNameLabels?: RegExp[];
+  /** Titles in wrapped personal values, including outside the syllabus. */
+  pdfNamePrefix?: RegExp;
+  /** A bare role can introduce an impersonal assignment within a syllabus.
+   * All three original lines must match in a single section on one page. */
+  pdfAnonymousAssignment?: {
+    section: RegExp;
+    cover: RegExp;
+    label: RegExp;
+    /** A self-contained academic entry within an otherwise unresolved block. */
+    independentActivity: (line: string, afterRow: boolean) => boolean;
+    /** Number of following lines covered by a positive rowEnd proof. */
+    verifiedTailLines: number;
+    rowEnd?: (
+      lines: readonly { text: string; x: number; y: number }[],
+      index: number,
+      items: readonly StructuredTextItem[],
+    ) => boolean;
+    opening: RegExp;
+    closing: RegExp;
+  };
   /** Inline label patterns (key-value pairs or `Label: value` lines) containing personal names. */
   inlineLabelPatterns?: RegExp[];
   /** Single-line inline PII patterns (e.g. space-delimited `LECTURER <Name>`) dropped without consuming the next line. */
