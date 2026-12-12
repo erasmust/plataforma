@@ -33,13 +33,14 @@ function version(
       destinationInstitution: { name: "Universidad del Norte", code },
       blocks: [
         {
+          id: "b1",
           originItems: [entry("Álgebra"), entry("Cálculo")],
           destinationItems: [entry("Łódź")],
           notes: "omitted",
         },
       ],
       doubts: [
-        { text: "¿Hay laboratorio?", resolved: false },
+        { id: "q1", text: "¿Hay laboratorio?", resolved: false },
         { text: "omitted", resolved: true },
       ],
       analyses: [{ id: "omitted" }],
@@ -68,7 +69,7 @@ describe("M6-15 · immutable proposal index", () => {
       label: "Universidad del Norte · west",
       year: null,
       period: "desconocido",
-      questions: ["¿Hay laboratorio?"],
+      questions: [{ id: "q1", text: "¿Hay laboratorio?" }],
       blocks: [
         {
           origin: [{ title: "Álgebra" }, { title: "Cálculo" }],

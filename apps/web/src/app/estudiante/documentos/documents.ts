@@ -7,8 +7,8 @@ type Saved = Pick<
   "id" | "versionNumber" | "destinationInstitutionId" | "snapshot"
 >;
 
-function course({ title, code }: Course) {
-  return { title, code };
+function course({ title, code }: Course, position: number) {
+  return { title, code, position };
 }
 
 function slug(value: string) {
@@ -26,6 +26,7 @@ export function documentIndex(versions: readonly Saved[]) {
     ({ id, versionNumber, destinationInstitutionId, snapshot: s }) => {
       const { name, code } = s.destinationInstitution;
       const blocks = s.blocks.map((b) => ({
+        id: b.id,
         origin: b.originItems.map(course),
         destination: b.destinationItems.map(course),
       }));
@@ -51,7 +52,9 @@ export function documentIndex(versions: readonly Saved[]) {
         year: s.academicYear,
         period: s.period,
         blocks,
-        questions: s.doubts.filter((d) => !d.resolved).map((d) => d.text),
+        questions: s.doubts
+          .filter((d) => !d.resolved)
+          .map(({ id, text }) => ({ id, text })),
         searchable,
       };
     },
