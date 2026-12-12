@@ -61,6 +61,7 @@ Todo el trabajo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub
 | S-17 | Borrado de datos mutables de movilidad y endurecimiento de privacidad (#129): limpieza atómica e idempotente de `student_context`, `destination_interest` y `proposal_draft` al borrar la cuenta (S-07) mediante registro en `@ea/identity`, `GET /api/estudiante/propuestas/versiones/[versionId]/exportar` solo lectura (`404` si no existe), `403` homogéneo sin fuga de existencia en destinos, borradores, versiones y exportaciones, y aviso actualizado en `/cuenta/seguridad` | Fernán | Primera fase hecha (versiones inmutables, exportaciones y `proposal_version_immutable` pendientes de `Q-06`) |
 | M0 | Organizar la fase de marca (#57): Figma Education, `MA-01` y `brand/README.md` | Fernán | Hecho |
 | M1 | Nombre definitivo (#58) | Fernán y Juan | Erasmust ratificado (MA-02). Pendiente verificar la reserva del dominio. Seguimiento del identificador de GitHub ([#193](https://github.com/erasmust/plataforma/issues/193)). |
+| M2 y M5 | Estrategia, voz y comprensión del recorrido (#59 y #62) | Fernán y Juan | [Base narrativa](../brand/README.md#cómo-explicar-el-proyecto) y casos de prueba preparados. Pendientes el contraste y la decisión de voz. La revisión de la portada sigue en #197. |
 | M6-01 | Marca en la web (MA-03, #60, #61): logo con birrete, paleta en claro y oscuro, tipos y estados en `brand/`, aplicados en `apps/web` | Juan | Hecho (#149) |
 | M6-02 | Marco de `/estudiante`: barra lateral con logo, cajón en el móvil, «Tu contexto» con datos reales y selector de tema | Juan | Hecho (#150) |
 | M6-03 | Datos del Inicio: contrato `StudentHome`, `getStudentHome` y modelo puro (próximo paso, totales por destino, matriz N:M, evidencia con el lado de cada cita, plazos y avisos) | Juan | Hecho (#151) |
@@ -79,15 +80,11 @@ Todo el trabajo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub
 
 La [#175](https://github.com/erasmust/plataforma/issues/175) se cerró el 12/12/2026. El Motor, el Explorador y Mis propuestas están en `main`, junto con el perfil (M6-12) y el selector de asignaturas (M6-13). El siguiente paquete de interfaz es [M6-14 · Plazos](PLAN.md#alcance-de-m6-14). La lectura común de Inicio y Explorador ya está en `main` (#282). Queda pendiente la comprobación de Juan en `pruebas` ([#10](https://github.com/erasmust/plataforma/issues/10)).
 
-**Investigación pendiente de contraste (PR-14).** Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
+**Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
 
-**Incorporación de Juan:**
-1. Aceptar la invitación a `erasmus-academic` (propietario).
-2. Clonar el repositorio y seguir la [guía de arranque local](../CONTRIBUTING.md#cómo-arrancar).
-3. Registrarse en la web de pruebas y pedir el rol de equipo (I0-01).
-4. Dar a su agente el prompt de inicio y empezar por una issue asignada.
+**Arranque del equipo.** El repositorio está en [erasmust/plataforma](https://github.com/erasmust/plataforma). Seguir la [guía de arranque local](../CONTRIBUTING.md#cómo-arrancar) y la comprobación de I0-01 para el entorno de pruebas.
 
 ## Pendiente de decidir
 
@@ -99,10 +96,10 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 12/12/2026 · PR-14 (#279, #287). La visión, el perfil del proyecto y la guía de marca distinguen la demostración académica del recorrido hasta el regreso. Las propuestas #272–#278 permiten contrastar el acceso, la carga de revisión y el coste por propuesta útil.
 - 12/12/2026 · I1-17 (#235, D09). El soporte de PDF permite distinguir lecturas parciales, verificar la retención antes de comparar originales y citar tramos contiguos. Los perfiles actuales siguen sin activar esta opción.
 - 12/12/2026 · M6-14 (#284, D27). Se acuerda una agenda de consulta con los plazos y las citas de las convocatorias existentes. El seguimiento personal queda para el incremento 6.
 - 12/12/2026 · M6-10, M6-04 y M6-08 (#281, D09). El Explorador separa las condiciones de cada oferta. Inicio y Explorador conservan el cierre de solicitud y los demás hitos con sus citas.
-- 12/12/2026 · Estudio de movilidad (PR-14, #279). La visión relaciona las propuestas #272–#278 con el recorrido del estudiante, la carga de revisión y el coste por propuesta útil. El caso de dos ofertas se contrasta sobre la corrección de #282.
 - 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan.
 - 12/12/2026 · I1-17 (#235, D09). El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
 - 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).
