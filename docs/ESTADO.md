@@ -78,7 +78,9 @@ Todo el trabajo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub
 
 La [#175](https://github.com/erasmust/plataforma/issues/175) se cerró el 12/12/2026. El Motor, el Explorador y Mis propuestas están en `main`, junto con el perfil (M6-12) y el selector de asignaturas (M6-13). Fernán y Juan elegirán el siguiente paquete en [PLAN.md](PLAN.md). Queda pendiente la comprobación de Juan en `pruebas` ([#10](https://github.com/erasmust/plataforma/issues/10)).
 
-**Propuestas pendientes de decisión (PR-14).** Revisar primero el caso de dos ofertas del mismo destino (#272) y sus condiciones (#273). Valorar después el orden de preferencias (#274), las sustituciones (#275) y los avisos de trámite (#276) en un piloto universitario gratuito (#278). La comparación de gastos (#277) se estudiaría aparte. Ninguna propuesta cambia el plan vigente.
+**Investigación pendiente de contraste (PR-14).** Ensayar con datos ficticios dos ofertas del mismo destino (#272 y #273), un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
+
+La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
 
 **Incorporación de Juan:**
 1. Aceptar la invitación a `erasmus-academic` (propietario).
@@ -96,7 +98,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 12/12/2026 · Estudio de movilidad (PR-14, #272–#278). Con dos ofertas ficticias, el resumen del Explorador conservó la duración y el requisito de idioma de otra oferta. Se documentó cómo reproducirlo y cómo evaluar el recorrido con coordinación.
+- 12/12/2026 · Estudio de movilidad (PR-14, #279). Dos ofertas ficticias permitieron reproducir la mezcla de requisitos (#272). La visión relaciona las propuestas #272–#278 con el recorrido del estudiante, la carga de revisión y el coste por propuesta útil.
 - 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan.
 - 12/12/2026 · I1-17 (#235, D09). El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
 - 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).
