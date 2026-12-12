@@ -653,13 +653,22 @@ test("a bookmark never selects one of two offers by position and the saved offer
     .click();
   const response = await added;
   expect(response.status()).toBe(201);
-  const { interest } = await response.json();
-  expect(interest.offerId).toBeNull();
+  expect(response.request().postDataJSON()).toEqual({
+    destinationInstitutionId: scenario.destReadyId,
+  });
   await expect(
     page.getByRole("button", {
       name: `Quitar ${scenario.destReadyName} de destinos en estudio`,
     }),
   ).toBeVisible();
+  // Read back the persisted bookmark after the UI refresh.
+  const saved = await page.request.get("/api/estudiante/destinos");
+  expect(saved.ok()).toBe(true);
+  const { interests } = await saved.json();
+  expect(interests).toMatchObject([
+    { destinationInstitutionId: scenario.destReadyId, offerId: null },
+  ]);
+  const [interest] = interests;
   // Use the existing owner API to simulate a previously saved preference.
   const updated = await page.request.patch(
     `/api/estudiante/destinos/${interest.id}`,
