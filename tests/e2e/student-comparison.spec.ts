@@ -177,7 +177,7 @@ async function seedPublishedDestinationGuide(
   return course.id;
 }
 
-async function seedComparisonScenario() {
+async function seedComparisonScenario(withAlternative = false) {
   const tag = randomUUID().slice(0, 8);
   const originName = `Universidad Origen Comp ${tag}`;
   const destReadyName = `Universidad Destino Lista ${tag}`;
@@ -358,6 +358,26 @@ async function seedComparisonScenario() {
     ),
   );
 
+  const alternativeId = withAlternative
+    ? await requireSavedId(
+        saveOffer(
+          null,
+          {
+            callId,
+            agreementId: agrA,
+            degreeId,
+            places: 1,
+            months: "10",
+            languages: ["Francés"],
+            languageRequirement: "B2",
+            sourceUrl: `${REGISTRY_URL}/alternativa`,
+            sourceQuote: "Una plaza de diez meses en francés con requisito B2.",
+          },
+          ACTOR_TEAM,
+        ),
+      )
+    : null;
+
   const sql = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
   try {
     await seedPublishedDestinationGuide(sql, {
@@ -390,6 +410,7 @@ async function seedComparisonScenario() {
     destUnknownId,
     destUnknownName,
     offerAId,
+    alternativeId,
   };
 }
 
@@ -597,6 +618,65 @@ test("student compares studied destinations with viability, unknown metadata kep
   }
 });
 
+test("a bookmark never selects one of two offers by position and the saved offer survives reload (#281)", async ({
+  page,
+}) => {
+  const scenario = await seedComparisonScenario(true);
+  await signUpAndVerify(page, newEmail());
+  const context = await page.request.put("/api/estudiante/contexto", {
+    data: {
+      institutionId: scenario.originInstitutionId,
+      degreeId: scenario.degreeId,
+      studyPlanId: scenario.studyPlanId,
+      academicYear: "2026-27",
+      period: "S1",
+      languages: ["Francés"],
+      originCourseIds: [],
+    },
+  });
+  expect(context.status()).toBe(201);
+  await page.goto(`${COMPARISON_PATH}?destino=${scenario.destReadyId}`);
+  const detail = page.getByRole("region", { name: scenario.destReadyName });
+  await expect(detail.getByText("5 meses · Inglés")).toBeVisible();
+  await expect(detail.getByText("10 meses · Francés · B2")).toBeVisible();
+  await expect(detail.getByText("Plazo de solicitud general")).toHaveCount(1);
+  await checkAxe(page);
+  const added = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/estudiante/destinos") &&
+      r.request().method() === "POST",
+  );
+  await page
+    .getByRole("button", {
+      name: `Añadir ${scenario.destReadyName} a destinos en estudio`,
+    })
+    .click();
+  const response = await added;
+  expect(response.status()).toBe(201);
+  const { interest } = await response.json();
+  expect(interest.offerId).toBeNull();
+  await expect(
+    page.getByRole("button", {
+      name: `Quitar ${scenario.destReadyName} de destinos en estudio`,
+    }),
+  ).toBeVisible();
+  // Use the existing owner API to simulate a previously saved preference.
+  const updated = await page.request.patch(
+    `/api/estudiante/destinos/${interest.id}`,
+    {
+      data: { offerId: scenario.alternativeId },
+    },
+  );
+  expect(updated.ok()).toBe(true);
+  await page.reload();
+  await expect(detail.getByText("10 meses", { exact: true })).toBeVisible();
+  await expect(detail.getByText("Francés · B2", { exact: true })).toBeVisible();
+  await expect(
+    detail.getByRole("link", { name: /^Ver fuente de la oferta/ }),
+  ).toHaveAttribute("href", `${REGISTRY_URL}/alternativa`);
+  await expect(detail.getByText("5 meses · Inglés")).toHaveCount(0);
+});
+
 async function seedFirstVisitExplorerScenario() {
   const tag = randomUUID().slice(0, 8);
   const originInstitutionId = await save("institution", {
@@ -650,9 +730,18 @@ async function seedFirstVisitExplorerScenario() {
         title: `Convocatoria Explorador 2026/27 (${tag})`,
         applicationOpensAt: "2026-11-01",
         applicationClosesAt: "2026-12-20",
-        deadlines: [],
+        deadlines: [
+          {
+            key: "subsanacion",
+            label: "Subsanación",
+            startsAt: null,
+            endsAt: "2026-12-22",
+            sourceUrl: `${DEADLINE_URL}/correcciones`,
+            sourceQuote: "Correcciones hasta el 22 de diciembre.",
+          },
+        ],
         sourceUrl: DEADLINE_URL,
-        sourceQuote: "Convocatoria ficticia #223.",
+        sourceQuote: "Solicitudes del 1 de noviembre al 20 de diciembre.",
       },
       ACTOR_TEAM,
     ),
@@ -906,6 +995,26 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   ).toBeVisible();
   await expect(staleReminder.getByText("1 sin guía publicada")).toBeVisible();
   await expect(staleReminder).not.toContainText("ECTS");
+
+  // A separate correction deadline must not hide the application window (#281).
+  const application = page
+    .getByRole("listitem")
+    .filter({ has: page.getByText("Plazo de solicitud", { exact: true }) });
+  await expect(
+    application.getByText("Solicitudes del 1 de noviembre al 20 de diciembre."),
+  ).toBeVisible();
+  await expect(
+    application.getByRole("link", { name: /^Ver fuente del plazo/ }),
+  ).toHaveAttribute("href", DEADLINE_URL);
+  const correction = page
+    .getByRole("listitem")
+    .filter({ has: page.getByText("Subsanación", { exact: true }) });
+  await expect(
+    correction.getByText("Correcciones hasta el 22 de diciembre."),
+  ).toBeVisible();
+  await expect(
+    correction.getByRole("link", { name: /^Ver fuente del plazo/ }),
+  ).toHaveAttribute("href", `${DEADLINE_URL}/correcciones`);
 
   // 3. Full UI journey from saved profile -> Inicio -> /estudiante/asignaturas
   // -> choose 2 courses (6 + 4.5 = 10,5 ECTS) & save -> Inicio -> Explorador
