@@ -302,6 +302,176 @@ describe("explorerView (M6-10)", () => {
     expect(pz).toMatchObject({ rules: [], candidates: null, offers: [] });
   });
 
+  describe("the offer behind a destination (#281)", () => {
+    const a = offer({
+      offerId: "A",
+      callId: "CA",
+      languages: ["Francés"],
+      languageRequirement: "B1",
+      months: "5",
+      places: 1,
+    });
+    const b = offer({
+      offerId: "B",
+      callId: "CB",
+      months: "10",
+      places: 3,
+      callTitle: "Convocatoria B",
+      applicationClosesAt: "2026-12-20",
+      callSourceQuote: "Solicitudes hasta el 20 de diciembre.",
+      callDeadlines: [
+        {
+          key: "subsanacion",
+          label: "Subsanación",
+          startsAt: null,
+          endsAt: "2026-12-22",
+          sourceQuote: "Subsanación hasta el 22 de diciembre.",
+          sourceUrl: "https://example.test/sub",
+        },
+      ],
+    });
+    function detail(offers: (typeof a)[], offerId?: string) {
+      return explorerView(
+        input({
+          screening: [item("dr", "Destino", "DE", { offers, totalPlaces: 4 })],
+          interests: offerId
+            ? [
+                {
+                  id: "i",
+                  destinationInstitutionId: "dr",
+                  offerId,
+                  priority: 1,
+                  notes: "Nota",
+                },
+              ]
+            : [],
+        }),
+      ).detail;
+    }
+
+    it("keeps the saved conditions and both sourced deadlines in either order", () => {
+      for (const offers of [
+        [a, b],
+        [b, a],
+      ]) {
+        const row = detail(offers, "B");
+        expect(row).toMatchObject({
+          offerId: "B",
+          months: "10",
+          languages: ["Inglés"],
+          languageRequirement: "B2",
+          places: 3,
+        });
+        expect(row?.deadlines).toMatchObject([
+          {
+            endsAt: "2026-12-20",
+            sourceQuote: b.callSourceQuote,
+            sourceUrl: b.callSourceUrl,
+          },
+          {
+            endsAt: "2026-12-22",
+            sourceQuote: b.callDeadlines[0]?.sourceQuote,
+            sourceUrl: "https://example.test/sub",
+          },
+        ]);
+      }
+    });
+
+    it("never fills a missing value from another offer or picks the first by position", () => {
+      expect(
+        detail(
+          [a, { ...b, months: null, languages: [], languageRequirement: null }],
+          "B",
+        ),
+      ).toMatchObject({
+        months: null,
+        languages: [],
+        languageRequirement: null,
+        english: false,
+      });
+      expect(detail([b, a], "A")?.english).toBe(false);
+      for (const offers of [
+        [a, b],
+        [b, a],
+      ]) {
+        expect(detail(offers)).toMatchObject({
+          offerId: null,
+          months: null,
+          languages: [],
+          languageRequirement: null,
+          places: 4,
+        });
+      }
+      expect(detail([a])?.offerId).toBe("A");
+    });
+
+    it.each(["solicitud", "application"])(
+      "keeps the explicit evidence for %s without merging an unrelated milestone on the same day",
+      (key) => {
+        const explicit = {
+          key,
+          label: "Solicitud",
+          startsAt: null,
+          endsAt: b.applicationClosesAt,
+          sourceUrl: "https://example.test/app",
+          sourceQuote: "Plazo de solicitud hasta el 20.",
+        };
+        const other = {
+          ...explicit,
+          key: "sub",
+          label: "Subsanación",
+          sourceQuote: "Subsanación hasta el 20.",
+        };
+        const deadlines = detail([
+          { ...b, callDeadlines: [explicit, other, explicit] },
+        ])?.deadlines;
+        expect(deadlines?.map((d) => d.sourceQuote)).toEqual([
+          explicit.sourceQuote,
+          other.sourceQuote,
+        ]);
+        expect(
+          detail([{ ...b, callDeadlines: [other] }])?.deadlines.map(
+            (d) => d.sourceQuote,
+          ),
+        ).toEqual([b.callSourceQuote, other.sourceQuote]);
+      },
+    );
+
+    it("keeps independent windows and their sources when only the institution is known", () => {
+      const c = {
+        ...b,
+        offerId: "C",
+        callId: "CC",
+        callTitle: "Convocatoria C",
+        callDeadlines: [],
+        callSourceUrl: "https://example.test/c",
+      };
+      const row = detail([c, { ...b, callDeadlines: [] }]);
+      expect(row?.deadlines.map((d) => [d.callTitle, d.sourceUrl])).toEqual([
+        [c.callTitle, c.callSourceUrl],
+        [b.callTitle, b.callSourceUrl],
+      ]);
+      expect(
+        detail([
+          { ...c, applicationOpensAt: "2026-12-01", applicationClosesAt: null },
+        ])?.deadlines,
+      ).toMatchObject([{ startsAt: "2026-12-01", endsAt: null }]);
+    });
+
+    it("keeps an old interest without presenting another offer as the saved one", () => {
+      expect(detail([a], "B")).toMatchObject({
+        inStudy: true,
+        notes: "Nota",
+        priority: 1,
+        months: null,
+        languages: [],
+        languageRequirement: null,
+        deadlines: [],
+        missingOffer: true,
+      });
+    });
+  });
+
   it("names countries and months for people", () => {
     const view = explorerView(
       input({

@@ -944,6 +944,8 @@
     "ruleLink": "Ver norma",
     "ruleFor": "{dimension, select, periodo {de periodo} other {de idioma}}",
     "offersTitle": "Oferta con fuente",
+    "missingOffer": "Tu oferta guardada no aparece en la convocatoria actual. Revisa las opciones disponibles.",
+    "separateOffers": "Cada oferta tiene sus propias condiciones. El marcapáginas guarda el destino sin elegir una oferta.",
     "offer": "{programme} · {call}{year} · {places, plural, one {# plaza} other {# plazas}}",
     "offerLink": "Ver fuente de la oferta",
     "deadlinesTitle": "Plazos con fuente",
@@ -1593,6 +1595,7 @@
     "error": "No se ha podido añadir. Inténtalo de nuevo."
   },
   "StudentHomeDeadlines": {
+    "application": "Plazo de solicitud",
     "title": "Plazos con fuente",
     "source": "Fuente",
     "openSource": "Abrir la fuente",
@@ -1600,7 +1603,7 @@
     "noDate": "Sin fecha publicada",
     "from": "desde el {date}",
     "daysLeft": "{days, plural, =0 {vence hoy} one {vence mañana} other {en # días}}",
-    "empty": "No hay plazos publicados para tus destinos en estudio."
+    "empty": "No tenemos próximos plazos confirmados para tus destinos en estudio. Consulta las convocatorias en el Explorador."
   },
   "StudentHomeProposal": {
     "title": "Tu propuesta",

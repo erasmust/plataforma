@@ -4,6 +4,11 @@ import {
   sumExactCredits,
 } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
+import {
+  type OfferDeadline,
+  offerDeadlines,
+  resolveOffer,
+} from "../../offer-deadlines";
 
 /**
  * View model of the Explorer (M6-10, blocks 1–2; ficha approved, D24): the
@@ -45,14 +50,6 @@ export type ExplorerAnalysis =
     }
   | { kind: "sin_analisis" };
 
-export type ExplorerDeadline = {
-  key: string;
-  label: string;
-  startsAt: string | null;
-  endsAt: string | null;
-  sourceUrl: string | null;
-};
-
 /** A rule of the student's centre that backs a period or language verdict. */
 export type ExplorerRule = {
   key: string;
@@ -69,6 +66,10 @@ export type ExplorerOffer = {
   academicYear: string;
   places: number;
   sourceUrl: string;
+  sourceQuote: string;
+  months: string | null;
+  languages: string[];
+  languageRequirement: string | null;
 };
 
 export type ExplorerRow = {
@@ -103,7 +104,8 @@ export type ExplorerRow = {
   } | null;
   offers: ExplorerOffer[];
   analysis: ExplorerAnalysis;
-  deadlines: ExplorerDeadline[];
+  deadlines: OfferDeadline[];
+  missingOffer: boolean;
   href: string;
   selected: boolean;
 };
@@ -357,42 +359,6 @@ function rulesOf(item: DestinationScreeningItem): ExplorerRule[] {
   return out;
 }
 
-function deadlinesOf(item: DestinationScreeningItem): ExplorerDeadline[] {
-  const seen = new Set<string>();
-  const out: ExplorerDeadline[] = [];
-  for (const offer of item.offers) {
-    for (const d of offer.callDeadlines) {
-      const key = `${offer.callId}:${d.key}:${d.startsAt ?? ""}:${d.endsAt ?? ""}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        key,
-        label: d.label,
-        startsAt: d.startsAt,
-        endsAt: d.endsAt,
-        sourceUrl: d.sourceUrl,
-      });
-    }
-    if (
-      offer.callDeadlines.length === 0 &&
-      (offer.applicationOpensAt || offer.applicationClosesAt)
-    ) {
-      const key = `${offer.callId}:window`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        out.push({
-          key,
-          label: offer.callTitle,
-          startsAt: offer.applicationOpensAt,
-          endsAt: offer.applicationClosesAt,
-          sourceUrl: offer.callSourceUrl,
-        });
-      }
-    }
-  }
-  return out;
-}
-
 export function explorerView(input: ExplorerInput): ExplorerView {
   const { query } = input;
   const interestBy = new Map(
@@ -454,10 +420,11 @@ export function explorerView(input: ExplorerInput): ExplorerView {
   };
 
   const screened: ExplorerRow[] = input.screening.map((item) => {
-    const languages = [
-      ...new Set(item.offers.flatMap((o) => o.languages).filter(Boolean)),
-    ];
     const b = base(item.destinationInstitutionId);
+    const { offer, scoped, missingOffer } = resolveOffer(
+      item.offers,
+      b.offerId,
+    );
     return {
       ...b,
       id: item.destinationInstitutionId,
@@ -466,15 +433,14 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       country: countryName(item.destinationInstitutionCountry),
       status: item.screeningStatus,
       notice: item.notice || null,
-      offerId: b.offerId ?? item.offers[0]?.offerId ?? null,
-      places: item.totalPlaces,
-      months: formatMonths(item.offers.find((o) => o.months)?.months ?? null),
-      languages,
-      languageRequirement:
-        item.offers.find((o) => o.languageRequirement)?.languageRequirement ??
-        null,
+      offerId: offer?.offerId ?? null,
+      missingOffer,
+      places: offer && item.offers.length > 1 ? offer.places : item.totalPlaces,
+      months: formatMonths(offer?.months ?? null),
+      languages: [...new Set(offer?.languages.filter(Boolean) ?? [])],
+      languageRequirement: offer?.languageRequirement ?? null,
       english:
-        languages.some(isEnglish) ||
+        scoped.some((o) => o.languages.some(isEnglish)) ||
         item.courses.some((c) => c.languages.some(isEnglish)),
       period: item.period.status,
       languageFit: item.language.status,
@@ -490,15 +456,19 @@ export function explorerView(input: ExplorerInput): ExplorerView {
         unconfirmed: item.unconfirmedCount,
         excluded: item.excludedByRuleCount,
       },
-      offers: item.offers.map((o) => ({
+      offers: (missingOffer ? item.offers : scoped).map((o) => ({
         offerId: o.offerId,
         programme: o.programmeName,
         call: o.callTitle,
         academicYear: o.academicYear,
         places: o.places,
         sourceUrl: o.sourceUrl,
+        sourceQuote: o.sourceQuote,
+        months: formatMonths(o.months),
+        languages: o.languages,
+        languageRequirement: o.languageRequirement,
       })),
-      deadlines: deadlinesOf(item),
+      deadlines: offerDeadlines(scoped),
       selected: false,
     };
   });
@@ -524,6 +494,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       rules: [],
       candidates: null,
       offers: [],
+      missingOffer: Boolean(interestBy.get(i.id)?.offerId),
       deadlines: [],
       selected: false,
     }));
