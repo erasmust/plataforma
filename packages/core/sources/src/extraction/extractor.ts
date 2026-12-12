@@ -59,6 +59,7 @@ const DEFAULT_PLACEHOLDER_PATTERNS: readonly RegExp[] = [
 type CandidateMatch = {
   text: string;
   locator: FragmentLocator;
+  section?: StructuredSection;
 };
 
 function matchesRegex(value: string, pattern: RegExp): boolean {
@@ -268,6 +269,7 @@ function findRuleMatches(
         candidates.push({
           text: extracted,
           locator: computeLocator(section, extracted),
+          section,
         });
       }
     }
@@ -634,7 +636,28 @@ export async function extractDocument(
       }
       fields[field] = validMatches.map((m) => m.text).join("\n\n");
       for (const match of validMatches) {
-        pushFragment(field, match.text, match.locator);
+        const { section, locator } = match;
+        const ranges = section && sanitized.pdfTextRanges?.get(section);
+        if (!section || !ranges) {
+          pushFragment(field, match.text, locator);
+          continue;
+        }
+        let next = locator.startOffset;
+        let incomplete = false;
+        for (const range of ranges) {
+          const startOffset = Math.max(range.startOffset, locator.startOffset);
+          const endOffset = Math.min(range.endOffset, locator.endOffset);
+          if (endOffset <= startOffset) continue;
+          if (section.text.slice(next, startOffset).trim()) incomplete = true;
+          pushFragment(field, section.text.slice(startOffset, endOffset), {
+            ...locator,
+            startOffset,
+            endOffset,
+          });
+          next = endOffset;
+        }
+        if (incomplete || section.text.slice(next, locator.endOffset).trim())
+          doubtfulFields.push({ field, reason: "unlocatable_evidence" });
       }
       continue;
     }
