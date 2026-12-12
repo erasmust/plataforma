@@ -581,7 +581,7 @@ it.each([
   },
 );
 
-it("observes a purge mark committed while historical rechecking waits for the shared key", async () => {
+async function checkConcurrentHistoricalPurge() {
   // Both references are still within their time limits. Only the purge
   // record can disqualify this capture, even if its key exists again.
   const fixture = await sharedHistoricalOriginal(atAge(60));
@@ -612,5 +612,26 @@ it("observes a purge mark committed while historical rechecking waits for the sh
     await expectOnlyEligibleRead(fixture, result);
   } finally {
     client.release();
+  }
+}
+
+it(
+  "observes a purge mark committed while historical rechecking waits for the shared key",
+  checkConcurrentHistoricalPurge,
+);
+
+it("also observes a purge when the session defaults to a fixed snapshot", async () => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.searchParams.set(
+    "options",
+    "-c default_transaction_isolation=repeatable\\ read",
+  );
+  await closeDb();
+  vi.stubEnv("DATABASE_URL", url.href);
+  try {
+    await checkConcurrentHistoricalPurge();
+  } finally {
+    vi.unstubAllEnvs();
+    await closeDb();
   }
 });

@@ -492,15 +492,20 @@ async function confirmsHistoricalText(
     fileSizeBytes > MAX_FILE_BYTES
   )
     return false;
-  const bytes = await db.transaction(async (tx) => {
-    await lockCaptureOriginal(tx, fileKey);
-    if (!(await mayRecheckOriginal(tx, latest.id))) return null;
-    try {
-      return await files.get(fileKey);
-    } catch {
-      return null;
-    }
-  });
+  const bytes = await db.transaction(
+    async (tx) => {
+      await lockCaptureOriginal(tx, fileKey);
+      if (!(await mayRecheckOriginal(tx, latest.id))) return null;
+      try {
+        return await files.get(fileKey);
+      } catch {
+        return null;
+      }
+    },
+    // A purge may commit while the advisory lock is pending. Check the
+    // current mark and deadline in a fresh snapshot after acquiring it.
+    { isolationLevel: "read committed" },
+  );
   if (
     !bytes ||
     bytes.byteLength !== fileSizeBytes ||
