@@ -7,6 +7,7 @@ import {
   madridDate,
   upcomingDeadlines,
 } from "./build-home";
+import { sinceLastVisit } from "./since";
 
 // Synthetic data only (no real students or institutions' records).
 const NOW = new Date("2026-12-04T10:00:00Z");
@@ -163,21 +164,25 @@ function sources(overrides: Partial<HomeSources> = {}): HomeSources {
     interests: [
       {
         destinationInstitutionId: "bo",
+        offerId: null,
         priority: 1,
         createdAt: new Date("2026-11-01"),
       },
       {
         destinationInstitutionId: "br",
+        offerId: null,
         priority: 2,
         createdAt: new Date("2026-11-02"),
       },
       {
         destinationInstitutionId: "lo",
+        offerId: null,
         priority: null,
         createdAt: new Date("2026-11-03"),
       },
       {
         destinationInstitutionId: "dr",
+        offerId: null,
         priority: null,
         createdAt: new Date("2026-11-04"),
       },
@@ -194,7 +199,13 @@ function sources(overrides: Partial<HomeSources> = {}): HomeSources {
         coverage: { status: "disponible" },
         offers: [
           {
+            offerId: "A",
             callId: "call",
+            callTitle: "Convocatoria A",
+            applicationOpensAt: null,
+            applicationClosesAt: null,
+            callSourceUrl: "https://example.test/a",
+            callSourceQuote: "Convocatoria A.",
             callDeadlines: [
               {
                 key: "la",
@@ -314,11 +325,13 @@ describe("student home: state and next step", () => {
       interests: [
         {
           destinationInstitutionId: "bo",
+          offerId: null,
           priority: 1,
           createdAt: new Date("2026-11-01"),
         },
         {
           destinationInstitutionId: "lo",
+          offerId: null,
           priority: 2,
           createdAt: new Date("2026-11-02"),
         },
@@ -342,6 +355,7 @@ describe("student home: state and next step", () => {
         interests: [
           {
             destinationInstitutionId: "bo",
+            offerId: null,
             priority: 1,
             createdAt: new Date("2026-11-01"),
           },
@@ -443,6 +457,7 @@ describe("student home: state and next step", () => {
         interests: [
           {
             destinationInstitutionId: "bo",
+            offerId: null,
             priority: 1,
             createdAt: new Date("2026-11-01"),
           },
@@ -478,6 +493,7 @@ describe("student home: state and next step", () => {
         interests: [
           {
             destinationInstitutionId: "lo",
+            offerId: null,
             priority: 1,
             createdAt: new Date("2026-11-01"),
           },
@@ -651,13 +667,113 @@ describe("student home: deadlines and alerts", () => {
   it("skips past deadlines, sorts by date and leaves undated ones last", () => {
     const items = upcomingDeadlines(
       sources().screening,
-      new Set(["bo"]),
+      sources().interests,
       "2026-12-04",
     );
     expect(items.map((d) => [d.label, d.daysLeft])).toEqual([
       ["Learning Agreement", 9],
       ["Alojamiento", null],
     ]);
+  });
+
+  it("uses only the saved call, including its application window, in home and visit alerts", () => {
+    const { screening, interests } = sources();
+    const first = screening[0];
+    const a = first?.offers[0];
+    const interest = interests[0];
+    if (!first || !a || !interest) throw new Error("Missing home fixture");
+    const b = {
+      ...a,
+      offerId: "B",
+      callId: "CB",
+      callTitle: "Convocatoria B",
+      applicationClosesAt: "2026-12-12",
+      callSourceQuote: "Solicitudes hasta el 12 de diciembre.",
+      callDeadlines: [
+        {
+          key: "correction",
+          label: "Subsanación",
+          startsAt: null,
+          endsAt: "2026-12-14",
+          sourceQuote: "Subsanación hasta el 14 de diciembre.",
+          sourceUrl: "https://example.test/sub",
+        },
+      ],
+    };
+    const home = buildStudentHome(
+      sources({
+        interests: [{ ...interest, offerId: "B" }],
+        lastVisitSince: new Date("2026-11-24T10:00:00Z"),
+        screening: [{ ...first, offers: [a, b] }],
+      }),
+    );
+    expect(home.deadlines).toMatchObject([
+      { endsAt: "2026-12-12", daysLeft: 8, sourceQuote: b.callSourceQuote },
+      { endsAt: "2026-12-14", daysLeft: 10, label: "Subsanación" },
+    ]);
+    expect(
+      sinceLastVisit(home)
+        ?.items.filter((i) => i.kind === "plazo")
+        .map((i) => i.daysLeft),
+    ).toEqual([8, 10]);
+  });
+
+  it("skips missing or ambiguous calls but keeps a shared window once, even without other events", () => {
+    const { screening, interests } = sources();
+    const dest = screening[0];
+    const offer = dest?.offers[0];
+    const interest = interests[0];
+    if (!dest || !offer || !interest) throw new Error("Missing home fixture");
+    const a = {
+      ...offer,
+      applicationClosesAt: "2026-12-04",
+      callDeadlines: [],
+    };
+    const b = { ...a, offerId: "B" };
+    const read = (offers: typeof dest.offers, offerId: string | null = null) =>
+      upcomingDeadlines(
+        [{ ...dest, offers }],
+        [{ ...interest, offerId }],
+        "2026-12-04",
+      );
+    expect(read([a], "old")).toEqual([]);
+    expect(read([a, { ...b, callId: "CB" }])).toEqual([]);
+    expect(read([a, b])).toMatchObject([
+      { daysLeft: 0, sourceQuote: a.callSourceQuote },
+    ]);
+    expect(read([a])).toEqual(read([b, a]));
+    expect(read([{ ...a, applicationClosesAt: "2026-12-03" }])).toEqual([]);
+    expect(read([{ ...a, callSourceQuote: "  " }])).toEqual([]);
+  });
+
+  it("limits the summary after merging, excluding past dates and sorting", () => {
+    const { screening, interests } = sources();
+    const dest = screening[0];
+    const a = dest?.offers[0];
+    const milestone = a?.callDeadlines[0];
+    if (!dest || !a || !milestone) throw new Error("Missing home fixture");
+    const offer = {
+      ...a,
+      applicationClosesAt: "2026-12-06",
+      callDeadlines: [15, 8, 3, 5].map((day) => ({
+        ...milestone,
+        key: String(day),
+        endsAt: `2026-12-${String(day).padStart(2, "0")}`,
+      })),
+    };
+    const items = upcomingDeadlines(
+      [
+        { ...dest, offers: [offer] },
+        {
+          ...dest,
+          destinationInstitutionId: "br",
+          offers: [{ ...offer, offerId: "B" }],
+        },
+      ],
+      interests,
+      "2026-12-04",
+    );
+    expect(items.map((d) => d.daysLeft)).toEqual([1, 2, 4]);
   });
 
   it("orders alerts: deadline, changed guide, incomplete guides; at most three", () => {

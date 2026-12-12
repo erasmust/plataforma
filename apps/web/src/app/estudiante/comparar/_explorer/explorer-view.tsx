@@ -175,6 +175,7 @@ const day = (iso: string) => {
 async function Detail({ row }: { row: ExplorerRow }) {
   const t = await getTranslations("StudentExplorer");
   const tc = await getTranslations("StudentComparison");
+  const td = await getTranslations("StudentHomeDeadlines");
   const te = await getTranslations("StudentHomeEvidence");
   const a = row.analysis;
   return (
@@ -196,6 +197,11 @@ async function Detail({ row }: { row: ExplorerRow }) {
           <p className="text-[12.5px] text-pretty text-ink-2">{row.notice}</p>
         ) : null}
       </div>
+      {row.missingOffer || row.offers.length > 1 ? (
+        <p className="text-[13px] text-pretty text-ink-2">
+          {row.missingOffer ? t("missingOffer") : t("separateOffers")}
+        </p>
+      ) : null}
       <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
         <dt className="text-muted-foreground">{t("placesLabel")}</dt>
         <dd>
@@ -343,6 +349,20 @@ async function Detail({ row }: { row: ExplorerRow }) {
                       places: o.places,
                     })}
                   </span>
+                  {!row.offerId ? (
+                    <span className="text-ink-2">
+                      {[
+                        o.months ? t("months", { months: o.months }) : null,
+                        o.languages.join(" / "),
+                        o.languageRequirement,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  ) : null}
+                  <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
+                    {o.sourceQuote}
+                  </q>
                   {href ? (
                     <a
                       href={href}
@@ -382,8 +402,16 @@ async function Detail({ row }: { row: ExplorerRow }) {
                       : null;
               return (
                 <li key={d.key} className="flex flex-col gap-0.5">
-                  <span className="font-medium text-foreground">{d.label}</span>
+                  <span className="font-medium text-foreground">
+                    {d.applicationWindow ? td("application") : d.label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {d.callTitle}
+                  </span>
                   {dates ? <span className="text-ink-2">{dates}</span> : null}
+                  <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
+                    {d.sourceQuote}
+                  </q>
                   {href ? (
                     <a
                       href={href}

@@ -1,7 +1,11 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
-import type { CallDeadline } from "@ea/institutions";
 import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
+import {
+  type OfferCall,
+  offerDeadlines,
+  resolveOffer,
+} from "../offer-deadlines";
 import type {
   Decimal,
   EvidencePanel,
@@ -40,6 +44,7 @@ export type HomeSources = {
   outsidePlan?: ReadonlySet<string>;
   interests: readonly {
     destinationInstitutionId: string;
+    offerId: string | null;
     priority: number | null;
     createdAt: Date;
   }[];
@@ -52,10 +57,7 @@ export type HomeSources = {
   screening: readonly {
     destinationInstitutionId: string;
     coverage: { status: "disponible" | "parcial" | "sin_guias" };
-    offers: readonly {
-      callId: string;
-      callDeadlines: readonly CallDeadline[];
-    }[];
+    offers: readonly OfferCall[];
   }[];
   analyses: readonly AnalysisDetailRecord[];
   /** End of the previous visit to the home (M6-08); absent or null at first. */
@@ -172,33 +174,29 @@ function isReadable(analysis: Analysis | null): analysis is Analysis {
 /** Upcoming deadlines of the destinations in study, each with its source. */
 export function upcomingDeadlines(
   screening: HomeSources["screening"],
-  destinationIds: ReadonlySet<string>,
+  interests: HomeSources["interests"],
   today: string,
 ): SourcedDeadline[] {
-  const seen = new Set<string>();
-  const items: SourcedDeadline[] = [];
+  const byDestination = new Map(
+    interests.map((i) => [i.destinationInstitutionId, i]),
+  );
+  const calls: OfferCall[] = [];
   for (const item of screening) {
-    if (!destinationIds.has(item.destinationInstitutionId)) continue;
-    for (const offer of item.offers) {
-      for (const deadline of offer.callDeadlines) {
-        const key = `${offer.callId}:${deadline.key}:${deadline.startsAt ?? ""}:${deadline.endsAt ?? ""}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const daysLeft = deadline.endsAt
-          ? daysBetween(today, deadline.endsAt)
-          : null;
-        if (daysLeft !== null && daysLeft < 0) continue;
-        items.push({
-          key,
-          label: deadline.label,
-          startsAt: deadline.startsAt,
-          endsAt: deadline.endsAt,
-          daysLeft,
-          sourceUrl: deadline.sourceUrl,
-          sourceQuote: deadline.sourceQuote,
-        });
-      }
-    }
+    const interest = byDestination.get(item.destinationInstitutionId);
+    if (!interest) continue;
+    const { scoped } = resolveOffer(item.offers, interest.offerId);
+    // With no preference only deadlines common to all routes are personal.
+    const first = scoped[0];
+    if (first && scoped.every((o) => o.callId === first.callId))
+      calls.push(first);
+  }
+  const items: SourcedDeadline[] = [];
+  for (const deadline of offerDeadlines(calls)) {
+    const daysLeft = deadline.endsAt
+      ? daysBetween(today, deadline.endsAt)
+      : null;
+    if (daysLeft !== null && daysLeft < 0) continue;
+    items.push({ ...deadline, daysLeft });
   }
   items.sort((a, b) => {
     if (a.daysLeft === null && b.daysLeft === null)
@@ -587,7 +585,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   }
 
   // --- deadlines and alerts
-  const deadlines = upcomingDeadlines(sources.screening, interestIds, today);
+  const deadlines = upcomingDeadlines(sources.screening, interests, today);
   const alerts: HomeAlert[] = [];
   const urgent = deadlines.find(
     (d) => d.daysLeft !== null && d.daysLeft <= DEADLINE_ALERT_DAYS,
