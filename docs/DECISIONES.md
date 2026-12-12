@@ -17,7 +17,7 @@ Documento vivo: qué está decidido, por qué, quién lo decidió, cuándo, y qu
 | PR-05 | Pocos documentos vivos en `docs/` (seis desde PR-14) | Fernán y Juan, 29/11 |
 | PR-09 | Se pasa directamente a arquitectura y desarrollo. Las decisiones de producto se toman dentro de la arquitectura | Fernán, 29/11 |
 | PR-10 | Repositorio limpio, sin documentación antigua ni desactualizada, con un punto de entrada común para los agentes de Fernán y Juan: `AGENTS.md` | Fernán, 29/11 |
-| PR-11 | Repositorio **público** en la organización `erasmus-academic`. Permite proteger `main` y usar la CI sin coste. Por eso nunca entran en el repositorio secretos, datos reales ni capturas de fuentes | Fernán, 29/11 |
+| PR-11 | Repositorio **público** en la organización [erasmust](https://github.com/erasmust) (identificador actualizado en #193). Permite proteger `main` y usar la CI sin coste. Por eso nunca entran en el repositorio secretos, datos reales ni capturas de fuentes | Fernán, 29/11 |
 | PR-12 | Autoría: los commits y las PR van a nombre de la persona del equipo que encarga el trabajo. Los agentes nunca figuran como autores, coautores ni colaboradores | Fernán, 29/11 |
 | PR-13 | Cada PR se divide en varios commits, uno por cambio lógico, para poder seguir cada cambio | Fernán, 29/11 |
 | PR-14 | Sexto documento vivo: `docs/PLAN.md`, con **paquetes de trabajo** por incremento, la línea S (seguridad y operación) y la fase M (marca). Cada paquete tiene su issue en GitHub, que hay que asignarse antes de empezar. **Lo que no está en el plan no se programa**: se propone en una issue «Propuesta: …» y, si se aprueba, se añade antes al plan. Sustituye en parte a PR-05 | Fernán, 30/11 |
@@ -31,7 +31,7 @@ D01–D10 salen de la sesión 1 de visión; el texto entre comillas es literal.
 
 | ID | Decisión | Qué implica | Estado |
 | --- | --- | --- | --- |
-| D01 | «Estrategia híbrida en paralelo» | Producto útil sin integración con las universidades; la colaboración institucional se explora en paralelo | Decidida |
+| D01 | «Estrategia híbrida en paralelo» | La preparación académica puede funcionar sin integración técnica. En paralelo se explora con los centros cómo incorporarla al proceso universitario | Decidida |
 | D02 | «MVP académico y lanzamiento ampliado» | El primer hito demuestra el valor académico (incrementos 0–2) | Decidida; enmarcada por D12 |
 | D03 | «Outgoing de Madrid» | Primero, estudiantes de universidades madrileñas que salen al extranjero; incoming más adelante | Decidida |
 | D04 | «Memoria académica: pilar estratégico desde el inicio» | Todo análisis queda ligado a las versiones de sus fuentes, se reutiliza y detecta cambios | Decidida |
@@ -64,8 +64,8 @@ D01–D10 salen de la sesión 1 de visión; el texto entre comillas es literal.
 | AR-07 | ADR-012 a ADR-016 (ARQUITECTURA, apartado 9): worker como Container Apps Jobs, archivos en Blob Storage, sin claves foráneas entre módulos, navegador automatizado solo donde haga falta y textos en catálogos de mensajes desde el incremento 1 | Coste casi nulo en reposo, módulos dueños de sus datos e idiomas sin reescribir | Decidida (propuesta del arquitecto con la aprobación general de Fernán, PR-16, 30/11) |
 | AR-08 | ADR-017: la decisión central pasa a ser `authorize(actor, action, resource)`. La coordinación y la universidad serán membresías con ámbito `institution`, no un sistema de permisos nuevo (paquete I1-15) | Cambiar la firma ahora es barato; con decenas de llamadas, no | Decidida (Juan y Fernán, 30/11, #65) |
 | AR-09 | ADR-018: el catálogo y las fuentes públicas son **globales**, sin `tenant_id`. Los datos privados de cada universidad (precedentes, normas internas) irán, cuando lleguen, en tablas con ámbito de institución | El catálogo público es uno solo; un multiinquilino completo ahora sería complejidad sin uso (R-02) | Decidida (Juan y Fernán, 30/11, #65) |
-| AR-10 | ADR-019: la auditoría está protegida **en la base**, no solo en el código, en el incremento 1 (paquete S-15). Mientras la aplicación use el administrador, solo protege frente a errores; la protección completa llega con S-02 | Un comprador institucional la pedirá y es más barato tenerla antes de que haya datos | Decidida (Juan y Fernán, 30/11, #65) |
-| D17 | Se mide desde los primeros estudiantes reales lo que valoraría una universidad (tiempo de preparación, versiones, dudas cerradas), siempre agregado y sin datos personales (paquete I2-13), calculado con los datos de `mobility`, sin eventos nuevos | Base de la propuesta para el cliente institucional (D01, H-10) | Decidida (Juan y Fernán, 30/11, #65) |
+| AR-10 | ADR-019: la auditoría está protegida **en la base**, no solo en el código, en el incremento 1 (paquete S-15). Mientras la aplicación use el administrador, solo protege frente a errores; la protección completa llega con S-02 | Facilita comprobar la trazabilidad con la universidad desde los primeros datos | Decidida (Juan y Fernán, 30/11, #65) |
+| D17 | Se mide desde los primeros estudiantes reales lo que valoraría una universidad (tiempo de preparación, versiones, dudas cerradas), siempre agregado y sin datos personales (paquete I2-13), calculado con los datos de `mobility`, sin eventos nuevos | Permite contrastar la utilidad del servicio con el centro (D01, H-10) | Decidida (Juan y Fernán, 30/11, #65) |
 | AR-11 | Concreción de ADR-012 (AR-07): el worker tiene **su propio entorno de Container Apps**, estándar (*workload profiles*, solo el perfil Consumption y `environmentMode: 'WorkloadProfiles'` explícito). Azure creó el entorno de la web como *express*, que no admite Jobs. El perfil Consumption no tiene coste fijo: solo se pagan las ejecuciones | Mantiene ADR-012 sin tocar la web ni recrear su entorno | Decidida (Juan, 30/11, #11) |
 | AR-12 | ADR-020: el motor tiene dos capas que se miden por separado. La base es reproducible y sin llamadas externas: solo las normas filtran, y solo con el dato conocido; los créditos se comprueban al bloque o a la propuesta; la similitud es multilingüe; pasan las K primeras. El LLM solo emite el juicio, con cita verificada. Con la IA apagada, todo queda `sin_evaluar` y el análisis es parcial y no se reutiliza como completo. Entre los *embeddings* de un proveedor y un modelo propio en el worker se decide en I2-01 con números | Origen en español y destino en inglés: el solapamiento de términos no sirve como filtro. Así se mide cuánto aporta el LLM antes de pagar por él | Decidida (Fernán y Juan, 30/11, #77) |
 | AR-13 | **Detectar cambios en una fuente por la huella de su texto normalizado** (#15, I1-05), no por la huella del archivo. Cada conector aporta su normalización, cuya versión se guarda en la captura (la de la URJC, que quita el pie de firma, llega con su conector en I1-09). La SHA-256 del archivo sigue siendo su clave de almacenamiento | El PDF de la URJC se genera y se firma en cada descarga: con la misma guía, la huella del archivo cambia siempre (DOMINIO 5.1) | Decidida (Fernán y Juan, 30/11) |
@@ -127,8 +127,8 @@ Ambos fundadores los sostuvieron por separado y ya rigen en `AGENTS.md` y en la 
 
 Las decisiones que bloquean paquetes de trabajo (Q-01 a Q-08) están en [PLAN.md](PLAN.md), apartado 9. Además:
 - **Tercera persona:** su papel y si ratifica lo decidido.
-- **Cuándo y cómo contactar con coordinación y universidades** (D01).
-- **No urgentes:** la relación futura con los sistemas oficiales (complementar, integrar o sustituir) y la forma jurídica o el modelo para sostener el proyecto.
+- **Colaboración universitaria** (D01). Con qué centro contrastar primero el recorrido, por qué canal y quién autoriza cada fase ([#278](https://github.com/erasmust/plataforma/issues/278)).
+- **Sostenibilidad y acceso** (D06, H-09). La [visión](VISION.md) propone sostener la gratuidad para el estudiante compartiendo trabajo y costes efectivos con las universidades. Siguen abiertos la financiación a largo plazo, la forma jurídica y el alcance de cada integración.
 
 ### Incógnitas
 
@@ -157,8 +157,8 @@ Las decisiones que bloquean paquetes de trabajo (Q-01 a Q-08) están en [PLAN.md
 | H-06 | Una propuesta con evidencia no añade trabajo a la coordinación | 1–2 coordinadores |
 | H-07 | Reutilizar análisis entre estudiantes aporta valor | Coincidencias reales de titulación y destino |
 | H-08 | Los estudiantes la usan por su cuenta, terminan una propuesta y la recomiendan | Primera cohorte |
-| H-09 | La gratuidad es sostenible | Coste medido por propuesta |
-| H-10 | Hay una vía institucional alcanzable | Contactos durante el desarrollo |
+| H-09 | La gratuidad es sostenible | Coste completo por propuesta que se pueda revisar sin rehacerla, incluidas las horas de trabajo |
+| H-10 | Hay una vía institucional alcanzable | Comprobar si un centro concreta responsable, canal y fecha para un ensayo durante el desarrollo |
 | H-11 | Reducir la incertidumbre académica aumenta las solicitudes de movilidad | Datos de oferta y demanda, e intención de solicitar |
 
 ### Riesgos vigilados

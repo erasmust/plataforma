@@ -6,11 +6,7 @@ La primera pregunta es concreta. *¿Podría cursar en destino la asignatura que 
 
 ## Problema
 
-Quien elige destino puede tener que reunir información de varias fuentes para preparar su acuerdo. Entre ellas están las siguientes.
-- plazas y requisitos;
-- guías docentes en varios idiomas;
-- las reglas de su centro;
-- precedentes, cuando sean accesibles y se conozca su alcance.
+Para preparar un acuerdo, el estudiante necesita reunir la oferta de plazas, los requisitos, las guías docentes en varios idiomas y las reglas de su centro. También puede consultar precedentes cuando estén disponibles y se conozca su alcance.
 
 *Una restricción descubierta después de ordenar los destinos puede cambiar la elección.* Por ejemplo, la asignatura que más importa podría impartirse en otro semestre. Queremos saber en qué momento se descubre, qué trabajo hay que repetir y si coordinación recibe suficiente contexto para revisar la propuesta. Aún falta medir la frecuencia y el coste de estos problemas (H-01, H-02 y H-06).
 
