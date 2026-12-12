@@ -31,9 +31,12 @@ import {
 import {
   type ContentNormalizer,
   computeFingerprints,
+  isPartialNormalizer,
   RAW_BYTES_NORMALIZER,
   RAW_BYTES_NORMALIZER_VERSION,
+  sha256Hex,
 } from "./normalizer.ts";
+import { mayRecheckOriginal } from "./purge-originals.ts";
 import {
   DEFAULT_MIN_INTERVAL_MS,
   type HostRateLimiter,
@@ -467,6 +470,50 @@ export async function recoverCaptureOriginal(
       targetUrl: previous.sourceUrl,
     },
     "recovery",
+  );
+}
+
+// Old projections do not say whether redaction hid academic material.
+// Recheck only a retained, intact original and never persist its transient text.
+async function confirmsHistoricalText(
+  db: Db,
+  files: FileStore,
+  latest: CaptureRecord,
+  normalizer: ContentNormalizer,
+): Promise<boolean> {
+  const { fileKey, fileSha256, fileSizeBytes } = latest;
+  if (
+    !fileKey ||
+    !fileSha256 ||
+    !/^[0-9a-f]{64}$/.test(fileSha256) ||
+    fileKey !== `captures/${fileSha256}` ||
+    fileSizeBytes === null ||
+    fileSizeBytes <= 0 ||
+    fileSizeBytes > MAX_FILE_BYTES
+  )
+    return false;
+  const bytes = await db.transaction(async (tx) => {
+    await lockCaptureOriginal(tx, fileKey);
+    if (!(await mayRecheckOriginal(tx, latest.id))) return null;
+    try {
+      return await files.get(fileKey);
+    } catch {
+      return null;
+    }
+  });
+  if (
+    !bytes ||
+    bytes.byteLength !== fileSizeBytes ||
+    sha256Hex(bytes) !== fileSha256
+  )
+    return false;
+  const projection = await computeFingerprints(
+    { bytes, contentType: latest.contentType, url: latest.sourceUrl },
+    normalizer,
+  );
+  return (
+    projection.normalizerVersion === normalizer.version &&
+    projection.normalizedTextSha256 === latest.normalizedTextSha256
   );
 }
 
@@ -1055,6 +1102,29 @@ async function fetchRegisteredSource(
       latest &&
       latest.normalizedTextSha256 === fingerprints.normalizedTextSha256
     ) {
+      // The visible text may be identical because a private boundary
+      // obscured the changed passage. Record the uncertainty without
+      // claiming freshness or keeping another copy of the same projection.
+      if (
+        isPartialNormalizer(fingerprints.normalizerVersion) ||
+        isPartialNormalizer(latest.normalizerVersion) ||
+        (normalizer.normalizeForCapture &&
+          latest.normalizerVersion !== normalizer.version &&
+          latest.fileSha256 !== fingerprints.fileSha256 &&
+          !(await confirmsHistoricalText(db, files, latest, normalizer)))
+      ) {
+        await insertAttempt(db, {
+          sourceId: src.id,
+          targetUrl: attemptUrl(currentUrl),
+          host: finalHost,
+          outcome: "failed",
+          httpStatus: response.status,
+          attemptNumber: attempt,
+          errorCode: "GUIDE_TEXT_INDETERMINATE",
+          durationMs: now() - attemptStart,
+        });
+        return emptyResult("failed", attempt, response.status);
+      }
       await insertAttempt(db, {
         sourceId: src.id,
         targetUrl: attemptUrl(currentUrl),
