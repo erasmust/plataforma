@@ -19,7 +19,7 @@
 
 ## ¿Qué podría cursar en destino?
 
-Empezamos con estudiantes que preparan una movilidad desde Madrid. La demostración sigue una decisión concreta. Si dos asignaturas tienen los mismos créditos, ¿qué habría que confirmar antes de proponerlas a coordinación?
+Empezamos por la movilidad saliente desde Madrid. En el ejemplo puedes seguir una asignatura desde la comparación de destinos hasta la pregunta que llevarías a coordinación.
 
 La aplicación está **en pruebas**. Las imágenes muestran casos ficticios. La cobertura de cada titulación, convocatoria y semestre depende de las fuentes verificadas. Puedes consultar el [estado del proyecto](docs/ESTADO.md) y la [visión completa](docs/VISION.md).
 

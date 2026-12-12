@@ -2,7 +2,7 @@
 
 **Erasmust nace con un propósito sin ánimo de lucro.** Queremos que cada estudiante pueda preparar y seguir su movilidad internacional en un solo lugar, junto a su universidad y sin pagar por la ayuda académica. El recorrido empieza al plantearse un destino y termina al volver y completar los trámites de reconocimiento.
 
-La primera pregunta es concreta. *¿Podría cursar en destino la asignatura que más me importa este semestre?* Queremos que el estudiante encuentre la fuente, sepa qué falta por comprobar y llegue a coordinación con una propuesta que se pueda revisar. **La universidad toma la decisión académica.**
+*¿Podría cursar en destino la asignatura que más me importa este semestre?* Queremos que el estudiante encuentre la fuente, sepa qué falta por comprobar y llegue a coordinación con una propuesta que se pueda revisar. **La universidad toma la decisión académica.**
 
 ## Problema
 
@@ -25,9 +25,9 @@ Para preparar un acuerdo, el estudiante necesita reunir la oferta de plazas, los
 
 ## Qué estamos construyendo
 
-Responde a una pregunta: *«Con mi titulación, mi plan y mi periodo, ¿qué podría cursar en cada destino, con qué evidencia y qué me falta por confirmar?»*
+La propuesta parte de la titulación, el plan y el periodo de movilidad de cada estudiante.
 
-1. **Explorar** los destinos ofertados y su viabilidad académica antes de solicitar plaza. El estudiante no sube nada: la plataforma obtiene las guías y él solo selecciona (D13).
+1. **Explorar** los destinos ofertados y su viabilidad académica antes de solicitar plaza. La plataforma obtiene las guías y el estudiante selecciona las asignaturas sin subir documentos (D13).
 2. **Comparar con recomendaciones fundamentadas.** Examinar combinaciones de asignaturas, también de varias a varias, con sus evidencias y dudas a la vista. La función prevista de la IA es analizar, ordenar y recomendar, sujeta a evaluación (D05, I2-11).
 3. **Preparar una propuesta de trabajo** con fuentes, fecha y dudas. El PDF lleva la marca «NO OFICIAL» (D19). *Queremos comprobar qué se puede reutilizar en el canal que indique la universidad y qué habría que volver a introducir* (H-05).
 4. **Recordar.** Cada análisis guarda su fuente, su versión y su fecha. Lo aprendido se reutiliza y se revisa cuando cambia una guía o una regla (D04).
@@ -62,7 +62,7 @@ Construimos la plataforma por incrementos. El primer hito busca demostrar el val
 
 ## Ambición
 
-Madrid es la meta aspiracional, y cada paso depende de los resultados y de las condiciones (D08). La ampliación a otras regiones y programas dependerá de la cobertura y de lo que aprendamos con estudiantes y centros.
+Empezamos con dos titulaciones y aspiramos a cubrir Madrid (D08). La ampliación a otras regiones y programas dependerá de la cobertura y de lo que aprendamos con estudiantes y centros.
 
 ## Límites
 
