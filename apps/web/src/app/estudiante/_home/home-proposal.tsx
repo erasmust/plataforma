@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
 import { ProposalExportButton } from "../propuestas/proposal-export-button";
+import { STUDENT_DEADLINES_PATH } from "../shell/navigation";
 import {
   type DeadlineView,
   deadlinesView,
@@ -114,6 +115,13 @@ async function DeadlinesCard({ deadlines }: { deadlines: DeadlineView[] }) {
           {t("empty")}
         </p>
       )}
+      <Link
+        href={STUDENT_DEADLINES_PATH}
+        className={`mt-auto inline-flex min-h-9 items-center gap-2 self-start ${linkClass}`}
+      >
+        {t("agenda")}
+        <span aria-hidden="true">→</span>
+      </Link>
     </section>
   );
 }

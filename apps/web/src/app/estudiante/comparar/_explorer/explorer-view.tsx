@@ -176,6 +176,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
   const t = await getTranslations("StudentExplorer");
   const tc = await getTranslations("StudentComparison");
   const td = await getTranslations("StudentHomeDeadlines");
+  const agenda = await getTranslations("StudentDeadlines");
   const te = await getTranslations("StudentHomeEvidence");
   const a = row.analysis;
   return (
@@ -408,6 +409,11 @@ async function Detail({ row }: { row: ExplorerRow }) {
                   <span className="text-xs text-muted-foreground">
                     {d.callTitle}
                   </span>
+                  {d.conflict ? (
+                    <span className="text-status-conditional">
+                      {agenda("conflict")}
+                    </span>
+                  ) : null}
                   {dates ? <span className="text-ink-2">{dates}</span> : null}
                   <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
                     {d.sourceQuote}

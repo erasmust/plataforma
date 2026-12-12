@@ -746,6 +746,31 @@ describe("student home: deadlines and alerts", () => {
     expect(read([{ ...a, callSourceQuote: "  " }])).toEqual([]);
   });
 
+  it("does not turn competing dates into alerts, while keeping unrelated events", () => {
+    const { screening, interests } = sources();
+    const dest = screening[0];
+    const a = dest?.offers[0];
+    const milestone = a?.callDeadlines[0];
+    if (!dest || !a || !milestone) throw new Error("Missing home fixture");
+    const offer = {
+      ...a,
+      applicationClosesAt: "2026-12-06",
+      callDeadlines: [
+        { ...milestone, key: "solicitud", endsAt: "2026-12-07" },
+        { ...milestone, key: "correction", endsAt: "2026-12-06" },
+      ],
+    };
+    expect(
+      upcomingDeadlines(
+        [{ ...dest, offers: [offer] }],
+        interests,
+        "2026-12-04",
+      ),
+    ).toMatchObject([
+      { endsAt: "2026-12-06", daysLeft: 2, sourceQuote: milestone.sourceQuote },
+    ]);
+  });
+
   it("limits the summary after merging, excluding past dates and sorting", () => {
     const { screening, interests } = sources();
     const dest = screening[0];

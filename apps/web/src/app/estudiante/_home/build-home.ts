@@ -191,7 +191,7 @@ export function upcomingDeadlines(
       calls.push(first);
   }
   const items: SourcedDeadline[] = [];
-  for (const deadline of offerDeadlines(calls)) {
+  for (const deadline of offerDeadlines(calls, "summary")) {
     const daysLeft = deadline.endsAt
       ? daysBetween(today, deadline.endsAt)
       : null;

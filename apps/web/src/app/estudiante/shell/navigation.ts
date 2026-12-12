@@ -2,7 +2,12 @@
  * Student area navigation (M6-02). Only sections with real data are listed;
  * new ones are added here when their package in PLAN.md is done.
  */
-export type StudentNavKey = "home" | "explorer" | "engine" | "proposals";
+export type StudentNavKey =
+  | "home"
+  | "explorer"
+  | "engine"
+  | "proposals"
+  | "deadlines";
 export type StudentNavGroup = "prepare" | "process";
 
 export type StudentNavItem = {
@@ -11,6 +16,7 @@ export type StudentNavItem = {
   group: StudentNavGroup;
 };
 
+export const STUDENT_DEADLINES_PATH = "/estudiante/plazos";
 export const STUDENT_HOME_PATH = "/estudiante";
 export const STUDENT_CONTEXT_PATH = "/estudiante/contexto";
 export const STUDENT_COURSES_PATH = "/estudiante/asignaturas";
@@ -20,6 +26,7 @@ export const STUDENT_NAV: readonly StudentNavItem[] = [
   { key: "explorer", href: "/estudiante/comparar", group: "prepare" },
   { key: "engine", href: "/estudiante/analisis", group: "prepare" },
   { key: "proposals", href: "/estudiante/propuestas", group: "process" },
+  { key: "deadlines", href: STUDENT_DEADLINES_PATH, group: "process" },
 ];
 
 export const STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
@@ -46,6 +53,7 @@ export function isWideStudentPage(pathname: string): boolean {
   const path = normalize(pathname);
   return (
     path === STUDENT_HOME_PATH ||
+    path === STUDENT_DEADLINES_PATH ||
     path === STUDENT_CONTEXT_PATH ||
     path === STUDENT_COURSES_PATH ||
     path === "/estudiante/comparar" ||
