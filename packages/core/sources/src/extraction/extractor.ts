@@ -682,13 +682,21 @@ export async function extractDocument(
     );
     for (const section of cleanDoc.sections) {
       if (!section.text) continue;
-      const key = `${section.page ?? ""}|${section.heading ?? ""}|${section.text}`;
-      if (existingKeys.has(key)) continue;
-      pushFragment(
-        "section",
-        section.text,
-        computeLocator(section, section.text),
-      );
+      // Supplementary evidence must respect the same redaction boundaries
+      // as the academic fields, even when no field uses this section.
+      const ranges = sanitized.pdfTextRanges?.get(section) ?? [
+        { startOffset: 0, endOffset: section.text.length },
+      ];
+      for (const { startOffset, endOffset } of ranges) {
+        const text = section.text.slice(startOffset, endOffset);
+        const key = `${section.page ?? ""}|${section.heading ?? ""}|${text}`;
+        if (existingKeys.has(key)) continue;
+        pushFragment(
+          "section",
+          text,
+          computeLocator(section, text, undefined, startOffset),
+        );
+      }
     }
   }
 
