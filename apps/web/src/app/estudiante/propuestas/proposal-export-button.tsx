@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { downloadProposalPdf } from "./download-pdf";
 
 /**
  * Creates (idempotently) and downloads the «NO OFICIAL» PDF of an immutable
@@ -30,24 +31,10 @@ export function ProposalExportButton({
     setWorking(true);
     setMessage(null);
     try {
-      const response = await fetch(
-        `/api/estudiante/propuestas/versiones/${versionId}/exportar`,
-        { method: "POST" },
+      await downloadProposalPdf(
+        versionId,
+        `propuesta-no-oficial-v${versionNumber}.pdf`,
       );
-      const contentType = response.headers.get("content-type") ?? "";
-      if (!response.ok || !contentType.startsWith("application/pdf")) {
-        setMessage({ kind: "error", text: t("exportPdfError") });
-        return;
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `propuesta-no-oficial-v${versionNumber}.pdf`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage({
         kind: "done",
         text: t("exportPdfDone", { number: versionNumber }),
