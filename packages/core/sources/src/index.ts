@@ -352,6 +352,7 @@ export {
   type CaptureFingerprints,
   type ContentNormalizer,
   computeFingerprints,
+  isPartialNormalizer,
   type NormalizeInput,
   RAW_BYTES_NORMALIZER,
   RAW_BYTES_NORMALIZER_VERSION,
