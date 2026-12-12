@@ -1,6 +1,8 @@
 # Erasmust · Guía para agentes
 
-Plataforma web para estudiantes universitarios que preparan una movilidad internacional saliente. Les dice qué podrían cursar en cada destino y qué se les podría reconocer, con recomendaciones basadas en las guías docentes, y prepara su propuesta de asignaturas. Empezamos por Madrid.
+Erasmust busca que el estudiante pueda preparar y seguir su movilidad internacional junto a su universidad, desde la elección hasta el regreso, con ayuda académica gratuita y un propósito sin ánimo de lucro. Empezamos por la movilidad saliente desde Madrid. En pruebas, el primer recorrido compara destinos y prepara una propuesta de asignaturas con fuentes para coordinación. La universidad decide.
+
+Al describir el proyecto, distingue demostración, cobertura verificada y aspiraciones de la [visión](docs/VISION.md). La colaboración con los centros, la entrada desde el campus y el reparto de costes se contrastan en [#278](https://github.com/erasmust/plataforma/issues/278). Evita dar por hechos convenios, integraciones o financiación futura.
 
 Deciden Fernán y Juan; los agentes proponen y ejecutan.
 

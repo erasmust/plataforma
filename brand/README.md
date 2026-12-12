@@ -11,6 +11,18 @@ Esta carpeta es la **única fuente de verdad** de marca e identidad visual del p
 - **Registro:** cada decisión de marca se anota en [docs/DECISIONES.md](../docs/DECISIONES.md) (sección «Marca», `MA-xx`) y los entregables aprobados se versionan aquí.
 - **Repositorio público (PR-11):** no se guardan aquí enlaces de invitación, credenciales ni capturas de fuentes externas.
 
+## Cómo explicar el proyecto
+
+Para redactar una presentación, partir de la [visión](../docs/VISION.md) y contrastar cada capacidad con el [estado del proyecto](../docs/ESTADO.md). La revisión de la voz en español e inglés sigue en [M2](https://github.com/erasmust/plataforma/issues/59).
+
+| Público | Pregunta que debe resolver el mensaje | Ejemplo que se puede enseñar |
+| --- | --- | --- |
+| Estudiante | ¿Qué podría cursar y qué necesito confirmar? | En una demostración, dos materias comparten créditos y queda por comprobar el laboratorio. |
+| Coordinación | ¿Por qué se propone esta combinación? | Un borrador con la cita de cada guía y la duda pendiente. La universidad decide. |
+| Oficina de movilidad | ¿Cómo encajaría en nuestro proceso? | Un ensayo propuesto con casos ficticios para localizar pasos repetidos y el canal oficial. |
+
+El propósito sin ánimo de lucro y la aspiración de acompañar hasta el regreso explican el rumbo. Al presentar el trabajo en pruebas, distinguir las funciones demostrables de una futura integración con el campus. Evitar promesas de ahorro, convenios o cobertura general sin evidencia.
+
 ## Contenido de `brand/`
 
 | Ruta | Qué contiene | Paquete |
@@ -120,7 +132,7 @@ Pendiente: llevar a `Aprobado` el logo con birrete y el modo oscuro para que Fig
 ## Índice de la guía
 
 1. **Nombre** (M1 · `#58`): Erasmust, ratificado por Fernán y Juan (MA-02).
-2. **Estrategia y voz** (M2 · `#59`): pendiente. Palabras prohibidas ya vigentes: «aprobado», «convalidado», «reconocido» y «garantizado». Aviso fijo: «Esto es una recomendación. Decide tu universidad.»
+2. **Estrategia y voz** (M2 · `#59`): [base narrativa](#cómo-explicar-el-proyecto) disponible, voz final pendiente. Palabras prohibidas ya vigentes: «aprobado», «convalidado», «reconocido» y «garantizado». Aviso fijo: «Esto es una recomendación. Decide tu universidad.»
 3. **Identidad visual** (M3 · `#60`): logo (claro y oscuro), color y tipografía aprobados (MA-03). Pendiente: iconografía, versión sobre burdeos y área de respeto.
 4. **Sistema de diseño** (M4 · `#61`): tokens en claro y oscuro en `brand/tokens.json` y estados académicos (MA-03). Pendiente: inventario de componentes.
 5. **Experiencia de usuario** (M5 · `#62`): en curso con la propuesta de UI y UX (#148).
