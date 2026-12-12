@@ -7,7 +7,8 @@ export type StudentNavKey =
   | "explorer"
   | "engine"
   | "proposals"
-  | "deadlines";
+  | "deadlines"
+  | "documents";
 export type StudentNavGroup = "prepare" | "process";
 
 export type StudentNavItem = {
@@ -16,6 +17,7 @@ export type StudentNavItem = {
   group: StudentNavGroup;
 };
 
+export const STUDENT_DOCUMENTS_PATH = "/estudiante/documentos";
 export const STUDENT_DEADLINES_PATH = "/estudiante/plazos";
 export const STUDENT_HOME_PATH = "/estudiante";
 export const STUDENT_CONTEXT_PATH = "/estudiante/contexto";
@@ -27,6 +29,7 @@ export const STUDENT_NAV: readonly StudentNavItem[] = [
   { key: "engine", href: "/estudiante/analisis", group: "prepare" },
   { key: "proposals", href: "/estudiante/propuestas", group: "process" },
   { key: "deadlines", href: STUDENT_DEADLINES_PATH, group: "process" },
+  { key: "documents", href: STUDENT_DOCUMENTS_PATH, group: "process" },
 ];
 
 export const STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
@@ -54,6 +57,7 @@ export function isWideStudentPage(pathname: string): boolean {
   return (
     path === STUDENT_HOME_PATH ||
     path === STUDENT_DEADLINES_PATH ||
+    path === STUDENT_DOCUMENTS_PATH ||
     path === STUDENT_CONTEXT_PATH ||
     path === STUDENT_COURSES_PATH ||
     path === "/estudiante/comparar" ||
