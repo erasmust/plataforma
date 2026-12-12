@@ -2293,6 +2293,486 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
   });
 });
 
+describe("FU-02 language declarations", () => {
+  const heading = "<h3>1.7. Idioma</h3>";
+  const requirement = "<h3>1.8. Requisitos previos</h3>";
+  const contents = "<h3>1.13. Contenidos</h3>";
+
+  it("distinguishes a language list from conflicting paragraphs in the capture digest", async () => {
+    const list = "<ul><li>Neotano</li><li>Brumés</li></ul>";
+    const paragraphs = "<p>Neotano</p><p>Brumés</p>";
+    const first = await extract(heading + list);
+    const second = await extract(heading + paragraphs);
+    expect(first.output.fields.languages).toEqual(["Neotano", "Brumés"]);
+    expect(second.output.fields.languages).toEqual([]);
+    expect(second.output.qualityReport.reasons).toContain(
+      "doubtful:languages:conflicting_values",
+    );
+    const hash = async (value: string) => {
+      const inputs = {
+        url: "https://fu02.test/guia",
+        bytes: Buffer.from(`<!doctype html><html><body>
+          <div id="pillen">Translation</div>
+          <div id="pilles">${heading}${value}</div>
+        </body></html>`),
+        contentType: "text/html; charset=UTF-8",
+      };
+      return computeFingerprints(inputs, uamHtmlNormalizer);
+    };
+    const listCapture = await hash(list);
+    const alternative = await hash(paragraphs);
+    const decorated = await hash(
+      '<div data-label="ignored" id="synthetic-name"><ul><li><b>Neotano</b></li><li>Brumés</li></ul></div>',
+    );
+    for (const fp of [listCapture, alternative, decorated]) {
+      expect(fp.normalizerVersion).toBe(UAM_NORMALIZER_VERSION);
+    }
+    expect(listCapture.fileSha256).not.toBe(decorated.fileSha256);
+    expect(listCapture.normalizedTextSha256).toBe(
+      decorated.normalizedTextSha256,
+    );
+    expect(listCapture.normalizedTextSha256).not.toBe(
+      alternative.normalizedTextSha256,
+    );
+  });
+
+  async function extract(markup: string, plan = "FICT-A") {
+    const html = `<!doctype html><html><body>
+      <div id="pillen"><h3>1.7. Idioma</h3><p>Élfico</p></div>
+      <div id="pilles">${markup}</div>
+    </body></html>`;
+    const output = await extractDocument(
+      {
+        bytes: Buffer.from(html),
+        contentType: "text/html; charset=UTF-8",
+        sourceUrl: `https://fu02.test/guia?_codAsignatura=FICT9&_codigoPlan=${plan}`,
+      },
+      uamExtractionProfile,
+    );
+    const fragments = output.fragments.filter((f) => f.field === "languages");
+    const original = parse(serialize(parseHtml5(html)));
+    const cites = fragments.map(({ text, locator }) => {
+      const section = output.document.sections.find(
+        (s) =>
+          (s.heading === locator.section &&
+            s.text.slice(locator.startOffset, locator.endOffset) === text) ||
+          (locator.section === null &&
+            s.selector === locator.selector &&
+            s.heading?.slice(locator.startOffset, locator.endOffset) === text),
+      );
+      expect(section).toBeDefined();
+      const nodes = original.querySelectorAll(locator.selector ?? "missing");
+      expect(nodes).toHaveLength(1);
+      return { text, node: nodes[0]?.getAttribute("class") };
+    });
+    return { output, cites };
+  }
+
+  it.each([
+    [requirement, "Neotano"],
+    [contents, "Brumés"],
+    [contents, "El prototipo se presenta en lengua brumesa."],
+  ])("prefers 1.7 over an out-of-scope pair (%#)", async (other, value) => {
+    const { output, cites } = await extract(
+      `${heading}<p class="value"><strong>Neo</strong>tano</p>
+        ${other}<p>Idioma: ${value}</p>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it.each([
+    '<p class="value">Neotano</p>',
+    '<p class="value">Idioma: Neotano</p>',
+    '<table><tr><th>Idioma</th><td class="value">Neotano</td></tr></table>',
+  ])(
+    "preserves the declaration before a separate writing note (%#)",
+    async (value) => {
+      const { output, cites } = await extract(
+        `${heading}${value}<p>La memoria del proyecto deberá redactarse en Brumés.</p>`,
+      );
+      expect(output.fields.languages).toEqual(["Neotano"]);
+      expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+      expect(output.qualityReport.reasons).not.toContain(
+        "doubtful:languages:conditional_language",
+      );
+    },
+  );
+
+  it.each([
+    ['<p class="value">Neotano y Brumés</p>', "Neotano y Brumés"],
+    [
+      '<ul class="value"><li>Neotano</li><li>Brumés</li></ul>',
+      "Neotano\nBrumés",
+    ],
+    [
+      '<table><tr><th>1.7. Idioma</th><td><ul class="value"><li>Neotano</li><li>Brumés</li></ul></td></tr></table>',
+      "Neotano\nBrumés",
+    ],
+  ])(
+    "preserves explicit language lists and their literals (%#)",
+    async (value, text) => {
+      const { output, cites } = await extract(
+        `${heading}${value}<p>Material de apoyo disponible en el aula virtual.</p>`,
+      );
+      expect(output.fields.languages).toEqual(["Neotano", "Brumés"]);
+      expect(cites).toEqual([{ text, node: "value" }]);
+    },
+  );
+
+  it.each([
+    [null, "Neotano o Brumés, según el grupo."],
+    [
+      "Neotano",
+      "Si se abre un turno adicional, las clases se impartirán en Brumés.",
+    ],
+    ["Neotano y Brumés", "Grupo de tarde: docencia solo en Brumés."],
+    [
+      "Neotano",
+      "Para recibir docencia en Brumés, será obligatorio acreditar el nivel B2.",
+    ],
+  ])(
+    "preserves the condition governing instruction (%#)",
+    async (value, condition) => {
+      const { output, cites } = await extract(
+        `${heading}${value ? `<p class="value">${value}</p>` : ""}
+        <p class="condition">${condition}</p>`,
+      );
+      expect(output.fields.languages).toEqual([]);
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(cites).toEqual([
+        ...(value ? [{ text: value, node: "value" }] : []),
+        { text: condition, node: "condition" },
+      ]);
+    },
+  );
+
+  it("keeps a level requirement distinct from the language declaration", async () => {
+    const { output, cites } = await extract(
+      `${heading}<p class="value">Neotano</p><p>Nivel recomendado: B2.</p>
+        ${requirement}<p>Idioma: Brumés</p>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it.each([
+    ["Nivel recomendado: B2.", true],
+    ["Nivel recomendado para las clases: B2.", false],
+    ["Los materiales se facilitan solo en Brumés para las clases.", false],
+    ["El trabajo de clase se redactará en Brumés.", false],
+    [
+      "La memoria se redactará en la lengua en que se imparte la asignatura.",
+      false,
+    ],
+  ])("separates notes from the declaration (%#)", async (note, before) => {
+    const value = '<p class="value">Neotano</p>';
+    const ancillary = `<p>${note}</p>`;
+    const { output, cites } = await extract(
+      heading + (before ? ancillary + value : value + ancillary),
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it.each([
+    "Neotano. La memoria se redactará en Brumés.",
+    "Neotano (nivel recomendado: B2)",
+    "Neotano, material docente",
+    "Neotano; materiales de clase disponibles en Brumés.",
+  ])("keeps a discrete value before an inline note (%#)", async (text) => {
+    const { output, cites } = await extract(
+      `${heading}<p class="value">${text}</p>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it.each([
+    [
+      '<p class="condition">Grupo auxiliar: Brumés con nivel B2.</p>',
+      "Grupo auxiliar: Brumés con nivel B2.",
+    ],
+    [
+      '<p class="condition">Nota: solo se imparte en Brumés en el turno auxiliar.</p>',
+      "Nota: solo se imparte en Brumés en el turno auxiliar.",
+    ],
+    [
+      '<table><tr><th class="scope">Turno auxiliar</th><td class="condition">Solo en Brumés.</td></tr></table>',
+      "Solo en Brumés.",
+    ],
+    [
+      '<dl><div><dt class="scope">Turno auxiliar</dt><dd class="condition">Solo en Brumés.</dd></div></dl>',
+      "Solo en Brumés.",
+    ],
+    [
+      '<dl><dt class="scope">Turno auxiliar</dt><dd class="condition">Solo en Brumés.</dd></dl>',
+      "Solo en Brumés.",
+    ],
+  ])(
+    "cites the condition with its original label (%#)",
+    async (form, literal) => {
+      const { output, cites } = await extract(
+        `${heading}<p class="value">Neotano</p>${form}`,
+      );
+      expect(output.fields.languages).toEqual([]);
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(cites).toEqual([
+        { text: "Neotano", node: "value" },
+        ...(form.includes('class="scope"')
+          ? [{ text: "Turno auxiliar", node: "scope" }]
+          : []),
+        { text: literal, node: "condition" },
+      ]);
+    },
+  );
+
+  it("cites the subheading that governs the teaching condition", async () => {
+    const { output, cites } = await extract(
+      `${heading}<p class="value">Neotano</p>
+        <h4 class="scope">1.7.1. Condiciones de impartición</h4>
+        <p class="condition">La elección queda a criterio de cada grupo.</p>
+        ${requirement}<p>Idioma: Élfico</p>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+    expect(output.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(cites).toEqual([
+      { text: "Neotano", node: "value" },
+      { text: "1.7.1. Condiciones de impartición", node: "scope" },
+      {
+        text: "La elección queda a criterio de cada grupo.",
+        node: "condition",
+      },
+    ]);
+  });
+
+  it.each([
+    ["Neotano", "La comisión decidirá cuál se utiliza en cada edición."],
+    ["Neotano", "Nota: la comisión decidirá cuál se utiliza en cada edición."],
+    ["", "Es obligatorio acreditar un nivel B2 de Brumés."],
+    ["", "La memoria se redactará en Brumés, Neotano figura en la ficha."],
+  ])("retains ambiguous evidence for review (%#)", async (value, prose) => {
+    const { output, cites } = await extract(
+      `<h2>90101 - Asignatura Ficticia</h2>
+        <h3>1.5. Semestre</h3><p>Primer semestre</p>
+        <h3>1.6. Número de créditos ECTS</h3><p>6 ECTS</p>
+        ${heading}${value ? `<p class="value">${value}</p>` : ""}
+        <p class="review">${prose}</p>
+        ${contents}<p>Modelado de un prototipo ficticio.</p>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+    expect(output.qualityReport.doubtfulFields).toContainEqual({
+      field: "languages",
+      reason: "unstructured_language",
+    });
+    expect(output.qualityReport.reasons).not.toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(cites).toContainEqual({ text: prose, node: "review" });
+    const reason = "doubtful:languages:unstructured_language";
+    if (value) {
+      expect(output.qualityReport.reasons).toContain(reason);
+      expect(output.qualityReport.needsReview).toBe(true);
+    } else {
+      // A level or a writing requirement alone says nothing about delivery.
+      expect(output.qualityReport.reasons).not.toContain(reason);
+      expect(output.qualityReport.needsReview).toBe(false);
+    }
+  });
+
+  it.each([
+    '<ul class="value"><li>Idioma: Neotano</li><li>Brumés</li></ul>',
+    '<ol class="value"><li>Idioma: Neotano</li><li>Brumés</li></ol>',
+  ])("keeps the list after an inline label (%#)", async (form) => {
+    const { output, cites } = await extract(heading + form);
+    expect(output.fields.languages).toEqual(["Neotano", "Brumés"]);
+    expect(cites).toEqual([{ text: "Neotano\nBrumés", node: "value" }]);
+  });
+
+  it("preserves each list item across line breaks", async () => {
+    const { output, cites } = await extract(
+      `${heading}<ul class="value"><li><div>Neotano</div><div>septentrional</div></li>
+        <li>Brumés<br>meridional</li></ul>`,
+    );
+    expect(output.fields.languages).toEqual([
+      "Neotano septentrional",
+      "Brumés meridional",
+    ]);
+    expect(cites).toEqual([
+      { text: "Neotano\nseptentrional\nBrumés\nmeridional", node: "value" },
+    ]);
+  });
+
+  it.each([
+    "<dl><dt>1.7. Idioma</dt><dd>&nbsp;</dd></dl>",
+    "<dl><div><dt>1.7. Idioma:</dt></div></dl>",
+    "<p>1.7. Idioma:</p>",
+    "<p>1.7. Idioma：</p>",
+  ])(
+    "blocks fallback when a numbered label has no value (%#)",
+    async (form) => {
+      const { output, cites } = await extract(
+        `<h3>Datos</h3><p>Idioma: Brumés</p>${form}`,
+      );
+      expect(output.fields.languages).toEqual([]);
+      expect(cites).toEqual([]);
+    },
+  );
+
+  it("rejects a numbered heading nested inside contents", async () => {
+    const { output, cites } = await extract(
+      `${contents}<h4>1.7. Idioma</h4><p>Brumés</p>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+    expect(cites).toEqual([]);
+  });
+
+  it.each([
+    "No disponible.",
+    "No consta",
+    "Aún por concretar",
+    "Sin información",
+    "No se ha especificado",
+    "Sin datos",
+    "Pendiente de confirmar",
+    "N/D",
+  ])("keeps the unavailable marker as review evidence (%s)", async (marker) => {
+    const { output, cites } = await extract(
+      `${heading}<p class="value">${marker}</p>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+    expect(output.qualityReport.doubtfulFields).toContainEqual({
+      field: "languages",
+      reason: "placeholder",
+    });
+    expect(cites).toEqual([{ text: marker, node: "value" }]);
+  });
+
+  it("only reads blocks inside the numbered section's container", async () => {
+    const { output, cites } = await extract(
+      `<div>${heading}<p class="value">Neotano</p></div>
+        <div><p>Idioma: Brumés</p><p>Solo se imparte en Brumés.</p></div>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it("does not extend the language scope to a heading outside its container", async () => {
+    const { output, cites } = await extract(
+      `<div>${heading}<p class="value">Neotano</p></div>
+        <div><h4>Condiciones de impartición</h4><p>Solo se imparte en Brumés.</p></div>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it("finds the value after a wrapper containing only the heading", async () => {
+    const { output, cites } = await extract(
+      `<div><div>${heading}</div><div><p class="value">Neotano</p></div></div>
+        ${contents}<p>Idioma: Brumés</p>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it("uses the value block inside a labeled cell and keeps private text out", async () => {
+    const { output, cites } = await extract(
+      `<table><tr><th>1.7. Idioma</th><td>
+        <p class="value">Neotano</p>
+        <p>La memoria deberá redactarse en Brumés. Contacto: redactora@example.test</p>
+      </td></tr></table>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+    expect(JSON.stringify(output)).not.toContain("redactora@example.test");
+  });
+
+  it("does not promote a short note to a language value", async () => {
+    const { output } = await extract(
+      `${heading}<p class="note">Material disponible</p>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+  });
+
+  it.each(["", heading, `${heading}<p>&nbsp;</p>`])(
+    "abstains when the numbered declaration is absent or empty (%#)",
+    async (value) => {
+      const { output, cites } = await extract(
+        `${value}${requirement}<p>Idioma: Brumés</p>
+        ${contents}<p>Idioma de impartición: Élfico</p>`,
+      );
+      expect(output.fields.languages).toEqual([]);
+      expect(cites).toEqual([]);
+    },
+  );
+
+  it("preserves conflicting numbered declarations for review", async () => {
+    const { output, cites } = await extract(
+      `${heading}<p class="first">Neotano</p><p class="second">Brumés</p>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+    expect(output.qualityReport.reasons).toContain(
+      "doubtful:languages:conflicting_values",
+    );
+    expect(cites).toEqual([
+      { text: "Neotano", node: "first" },
+      { text: "Brumés", node: "second" },
+    ]);
+  });
+
+  it.each([
+    '<dl><dt>Idioma de impartición</dt><dd class="value">Neotano</dd></dl>',
+    '<table><tr><th>Idioma</th><td class="value">Neotano</td></tr></table>',
+    '<table><tr><td><strong class="row_header">Idioma</strong><p class="value">Neotano</p></td></tr></table>',
+  ])("keeps an unnumbered identification form (%#)", async (form) => {
+    const { output, cites } = await extract(
+      `<h3>Datos de la asignatura</h3>${form}${contents}<p>Idioma: Brumés</p>`,
+    );
+    expect(output.fields.languages).toEqual(["Neotano"]);
+    expect(cites).toEqual([{ text: "Neotano", node: "value" }]);
+  });
+
+  it("does not fill an empty numbered field from an unnumbered form", async () => {
+    const { output, cites } = await extract(
+      `<h3>Datos</h3><table>
+        <tr><th>Idioma</th><td>Neotano</td></tr>
+        <tr><th>1.7. Idioma</th><td>&nbsp;</td></tr>
+      </table>`,
+    );
+    expect(output.fields.languages).toEqual([]);
+    expect(cites).toEqual([]);
+  });
+
+  it("retains each plan's value offsets when a literal already occurs in the section", async () => {
+    const plans = [
+      ["FICT-A", "Neotano", "A"],
+      ["FICT-B", "Brumés", "B"],
+    ] as const;
+    for (const [plan, value, marker] of plans) {
+      const { output, cites } = await extract(
+        `${heading}<div><p>Observación ${marker}: ${value} figura en los recursos.</p>
+          <p class="value-${marker}">${value}</p></div>`,
+        plan,
+      );
+      expect(output.fields.code).toBe("FICT9");
+      expect(output.fields.languages).toEqual([value]);
+      expect(cites).toEqual([{ text: value, node: `value-${marker}` }]);
+      expect(
+        output.fragments.find((f) => f.field === "languages")?.locator
+          .startOffset,
+      ).toBe(
+        `Observación ${marker}: ${value} figura en los recursos.\n`.length,
+      );
+    }
+  });
+});
+
 describe("discoverUamGuides against a local simulated HTTP server (I1-09)", () => {
   type RouteHandler = (req: IncomingMessage, res: ServerResponse) => void;
 

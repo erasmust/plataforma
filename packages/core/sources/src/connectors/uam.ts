@@ -1,4 +1,6 @@
 import { type HTMLElement, NodeType, parse } from "node-html-parser";
+import { isPlaceholder } from "../extraction/extractor.ts";
+import { resolveSelectedHtmlLanguages } from "../extraction/html-declarations.ts";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -12,9 +14,17 @@ import { normalizeLine } from "../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../extraction/types.ts";
 import { type FetchSourceResult, fetchSource } from "../fetcher.ts";
 import { type PoliteHttpOptions, politeHttpRequest } from "../http-polite.ts";
-import type { ContentNormalizer } from "../normalizer.ts";
+import { type ContentNormalizer, sha256Hex } from "../normalizer.ts";
 import type { SourceRecord } from "../repository.ts";
 import type { ConnectorFetchOptions, SourceConnector } from "./types.ts";
+
+import {
+  isMixedTeachingValue,
+  normalizeLookupKey,
+  selectUamLanguageDeclarations,
+  UAM_LANGUAGE_HEADING,
+  UAM_LANGUAGE_LABEL,
+} from "./uam-language.ts";
 
 export const UAM_CONNECTOR_ID = "uam-sigma-html" as const;
 /** FU-02: 1 request every 5 seconds (default polite interval). */
@@ -22,7 +32,7 @@ export const UAM_MIN_INTERVAL_SECONDS = 5;
 export const UAM_DEFAULT_BASE_URL =
   "https://secretaria-virtual.uam.es/doa/consultaPublica";
 export const UAM_LEGAL_NOTICE_URL = "https://www.uam.es/uam/aviso-legal";
-export const UAM_NORMALIZER_VERSION = "uam-sigma-html-norm@1.4.1";
+export const UAM_NORMALIZER_VERSION = "uam-sigma-html-norm@1.4.2";
 
 const UAM_PII_PARAM_NAME_PATTERN =
   /(?:docent|profesor|coord|email|mail|telef|phone|persona|usuario|teacher|lecturer)/i;
@@ -159,7 +169,7 @@ function isUamUnitParagraph(paragraph: HTMLElement): boolean {
  */
 export const uamExtractionProfile: ConnectorExtractionProfile = {
   profileId: UAM_CONNECTOR_ID,
-  version: "1.5.1",
+  version: "1.5.2",
   format: "html",
   originalHtmlAnchors: true,
   compactInlineImages: true,
@@ -202,6 +212,14 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       UAM_PERSONAL_ROLE_LABEL,
     ],
     htmlNameLabels: [UAM_PERSONAL_NAME_LABEL],
+    // This narrow exception applies inside a possible contact column only.
+    // Keep an ambiguous row label for review without copying free text.
+    htmlTeachingRows: {
+      labels: [
+        /^(?:turnos?|grupos?|semestres?|cuatrimestres?|campus|movilidad|modalidad|docencia|impartici[oó]n|clases?|teaching|groups?)\b/iu,
+      ],
+      value: isMixedTeachingValue,
+    },
     tableColumnPatterns: [
       UAM_LISTING_TEACHER_COLUMN_PATTERN,
       UAM_PERSONAL_NAME_LABEL,
@@ -279,14 +297,8 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     languages: [
-      {
-        labelPattern:
-          /^(?:1\.7\.?\s*)?idioma(?:s)?(?:\s+de\s+impartici[oó]n)?$/i,
-      },
-      {
-        sectionHeadingPattern:
-          /^1\.7\.?\s*idioma(?:s)?(?:\s+de\s+impartici[oó]n)?$/i,
-      },
+      { labelPattern: UAM_LANGUAGE_LABEL },
+      { sectionHeadingPattern: UAM_LANGUAGE_HEADING },
     ],
     learningOutcomes: [
       {
@@ -316,6 +328,7 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
     ],
   },
   conditionalLanguagePattern: UAM_CONDITIONAL_LANGUAGE,
+  selectHtmlLanguageDeclarations: selectUamLanguageDeclarations,
   criticalFields: ["code", "title", "credits", "period", "contents"],
 };
 
@@ -332,10 +345,12 @@ export const uamHtmlNormalizer: ContentNormalizer = {
         bytes,
         uamExtractionProfile,
         contentType,
-      ).document;
-      const { document } = sanitizeDocumentPii(
-        parsed,
+        true,
+      );
+      const { document, htmlTextAnchors } = sanitizeDocumentPii(
+        parsed.document,
         uamExtractionProfile.pii,
+        parsed.textAnchors,
       );
       const normalized = document.sections
         .map((section) =>
@@ -345,7 +360,29 @@ export const uamHtmlNormalizer: ContentNormalizer = {
         )
         .filter((part) => part.length > 0)
         .join("\n\n");
-      return normalized.length > 0 ? normalized : null;
+      if (!normalized.length) return null;
+      // A list and two competing statements may flatten to identical lines.
+      // Include only the resolved declarations and their grouping after PII
+      // removal. CSS paths, attributes and the translated tab are irrelevant.
+      const placeholder = (text: string) =>
+        isPlaceholder(text, uamExtractionProfile.placeholderPatterns);
+      const declarations = selectUamLanguageDeclarations(
+        document,
+        htmlTextAnchors ?? new Map(),
+        placeholder,
+      );
+      if (!declarations.length) return normalized;
+      const { value, reasons, reviewUnstructured } =
+        resolveSelectedHtmlLanguages(declarations, placeholder);
+      const evidence = declarations.map(({ text, reason, value: entry }) => [
+        text,
+        reason,
+        entry,
+      ]);
+      const signature = sha256Hex(
+        JSON.stringify([value, reasons, reviewUnstructured, evidence]),
+      );
+      return `${normalized}\n\nlanguages:${signature}`;
     } catch {
       return null;
     }
@@ -398,13 +435,6 @@ export type DiscoverUamGuidesResult =
 
 function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, "");
-}
-
-function normalizeLookupKey(text: string): string {
-  return normalizeLine(text)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 }
 
 /** Converts `"2026-27"` or `"2026"` into SIGMA's `_anoAcademico` parameter (`"2026"`). */

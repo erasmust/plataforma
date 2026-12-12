@@ -95,6 +95,7 @@ export const UAM_BATCH_SPEC: PilotBatchConnectorSpec = {
   retainedCaptureNormalizerVersions: [
     "uam-sigma-html-norm@1.3.0",
     "uam-sigma-html-norm@1.4.0",
+    "uam-sigma-html-norm@1.4.1",
   ],
   minIntervalSeconds: UAM_MIN_INTERVAL_SECONDS,
   legalNoticeUrl: UAM_LEGAL_NOTICE_URL,
