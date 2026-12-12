@@ -19,10 +19,10 @@ Si este documento y el código no coinciden, manda el código y se corrige el do
 
 | Condición | De dónde sale | Qué implica |
 | --- | --- | --- |
-| Útil sin integración con las universidades | D01 | El núcleo funciona con datos públicos. Las integraciones serán adaptadores opcionales |
+| Preparación autónoma y colaboración universitaria | D01 | El núcleo funciona con fuentes públicas verificadas. La entrada desde el campus dependerá de cada acuerdo y de adaptadores opcionales |
 | La IA recomienda y la universidad decide | D05, CV-02 | El motor está separado de cualquier «aprobación». Los actos oficiales ocurren fuera y aquí, como mucho, se constatan |
 | Memoria desde el inicio | D04 | Todo análisis queda ligado a versiones inmutables de sus fuentes |
-| Gratis para estudiantes | D06 | Coste bajo y medido: los análisis se reutilizan y la operación es sencilla |
+| Gratuidad inicial para estudiantes | D06 | Medir el coste de operación y la reutilización efectiva de análisis |
 | Reglas propias de cada institución | CV-01 | Vocabulario, normas, créditos y periodos son datos con ámbito y vigencia, nunca constantes en el código |
 | Datos con permiso y mínimos datos personales | PR-04, D13 | Cada fuente registra sus condiciones de uso, y las fuentes no guardan datos personales |
 | Revisión humana de los cambios críticos | D09 | Los módulos críticos son identificables: permisos, motor y fuentes |
@@ -86,13 +86,13 @@ flowchart TB
 5. **La IA está detrás de un puerto.** Se puede cambiar de proveedor o apagarla, y el resto sigue funcionando.
 6. **Las dependencias van en un solo sentido:** puertas → núcleo → base. Dentro del núcleo no hay ciclos, y la CI comprueba los límites.
 
-**¿Escala?** Sí, a corto y a medio plazo.
-- **Volumen.** En Madrid hablamos de miles a decenas de miles de estudiantes al año, con picos estacionales. Una aplicación y una base de datos bien diseñadas lo atienden con holgura.
+**Capacidad y sostenibilidad por comprobar**
+- **Volumen.** Antes de ampliar la cobertura, hay que comprobar la carga de la web y de la base de datos en los picos de solicitudes y acuerdos.
 - **Carga pesada.** Descargar guías, extraer y analizar con IA va en el proceso en segundo plano. Si hace falta más capacidad, se añaden procesos sin tocar la web.
-- **Coste de IA.** Más estudiantes no significa más gasto en proporción: el análisis de un par de guías se hace una vez por versión y se reutiliza.
+- **Coste de IA.** La reutilización depende de que coincidan las entradas y sigan vigentes las versiones necesarias. Hay que medir la frecuencia y el ahorro real (H-07).
 - **Web.** No guarda estado, así que se pueden ejecutar varias copias.
 - **Crecimiento.** Si algún módulo llega a necesitar escalar por separado, por ejemplo la ingesta, sus límites permiten sacarlo como servicio sin reescribir.
-- **Límites reales.** No son técnicos: son la cobertura de datos (un conector por universidad) y el coste de IA. Ambos se miden desde el principio.
+- **Coste del servicio.** Para evaluar la gratuidad (H-09), incluir infraestructura, análisis, mantenimiento de fuentes, revisión y soporte. Los intervalos entre versiones de I2-13 no miden horas de trabajo activo.
 
 ## 4. Modelo de dominio
 
@@ -251,7 +251,7 @@ El puerto puede retirar un total final en ECTS de una frase temática de estruct
 | 016 | **Textos de interfaz en catálogos de mensajes** (next-intl) desde el incremento 1: solo español al principio y el inglés en el acabado. Las rutas van en español | Textos fijos en los componentes | El requisito de idiomas (apartado 8) sin reescribir pantallas después | **Aceptada (AR-07)** |
 | 017 | **Autorización por recurso y ámbito:** `authorize(actor, action, resource)`, con el recurso como unión cerrada (global, de una institución o de un usuario). El recurso se construye con datos leídos de la base, nunca de la petición. Se hace en I1-15 | Mantener `authorize(actor, action)` hasta el incremento 5; un sistema de permisos aparte para universidades | Coordinación y universidad son membresías con ámbito; cambiar la firma ahora es barato | **Aceptada (AR-08)** |
 | 018 | **Catálogo global, datos privados por institución:** catálogo y fuentes públicas sin `tenant_id`. Los datos internos de cada universidad irán en tablas con ámbito de institución cuando existan | Multiinquilino completo desde ya | El catálogo público es uno solo; sin complejidad antes de tener datos privados | **Aceptada (AR-09)** |
-| 019 | **Auditoría protegida en la base:** un disparador impide modificar o borrar `audit.event`. Mientras la aplicación se conecte como administrador, solo protege frente a errores; la protección frente a la aplicación llega con el usuario sin privilegios de S-02. Solo guarda identificadores, así que borrar una cuenta (S-07) no obliga a tocarla. Se hace en S-15 | Protegerla solo en el código; hacerlo en S-07, antes de estudiantes reales | Un comprador institucional la pedirá; es más barato antes de tener datos | **Aceptada (AR-10)** |
+| 019 | **Auditoría protegida en la base:** un disparador impide modificar o borrar `audit.event`. Mientras la aplicación se conecte como administrador, solo protege frente a errores; la protección frente a la aplicación llega con el usuario sin privilegios de S-02. Solo guarda identificadores, así que borrar una cuenta (S-07) no obliga a tocarla. Se hace en S-15 | Protegerla solo en el código; hacerlo en S-07, antes de estudiantes reales | Permite comprobar la trazabilidad con la universidad desde los primeros datos | **Aceptada (AR-10)** |
 | 020 | **Motor en dos capas medidas por separado.** Capa base reproducible y sin llamadas externas: filtros solo con norma y dato conocido (periodo e idioma; los créditos, al bloque), similitud multilingüe y top-K. El LLM solo juzga esas K, con cita verificada. Con la IA apagada, todo queda `sin_evaluar` y el análisis es parcial. La misma métrica (recall@K y aciertos) para las dos capas | Solo el LLM sobre todo el catálogo; solapamiento de términos como filtro (no funciona entre español e inglés) | Funciona con la IA apagada, reduce el coste y permite decidir proveedor y gasto (I2-01) con números | **Aceptada (AR-12)** |
 
 ## 10. Guías docentes: cómo las obtenemos (D13)
@@ -436,7 +436,7 @@ La prueba de restauración de copias (`S-10`, RPO de 24 h) se ejecuta de forma m
   - En el servidor se usa `getTranslations`; en el cliente, `useTranslations`.
   - Las claves se comprueban al compilar (`src/i18n/types.d.ts`). La prueba `no-hardcoded-text` falla si un `.tsx` escribe texto visible: texto JSX, cadenas como hijos y `aria-label`, `alt`, `title` o `placeholder`.
 - **Estilo y marco** (MA-03, M6-02, M6-06): las pantallas usan solo los tokens de `apps/web/src/app/globals.css` (copia de `brand/tokens.json`), que tienen valor claro y oscuro con `light-dark()`; nunca colores fijos. El tema sigue al sistema y la persona puede fijarlo (`lib/theme.ts`, guardado solo en su navegador). El área `/estudiante` tiene su propio marco en `app/estudiante/layout.tsx` (barra lateral, cajón en el móvil y su `<main>`) y la portada pública (`/`, `app/page.tsx` y `components/landing/`) usa su propio marco editorial en papel crema con fotografía de archivo abierto documentada en `apps/web/public/images/landing/ATTRIBUTION.md`; el resto de páginas usa la cabecera simple de `components/site-chrome.tsx`.
-  - El nombre temporal (PR-07) está en `Common.appName`; al cambiarlo (M1) solo se toca el catálogo.
+  - El nombre público es Erasmust (MA-02). Queda alinear `Common.appName` y comprobar el título de la página en la revisión de portada (#197).
 
 ## 13. Modelo de datos por módulo
 

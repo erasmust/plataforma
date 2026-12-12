@@ -1,6 +1,8 @@
 # Contribuir a Erasmust
 
-Si quieres investigar una incidencia o probar una idea, puedes reproducir todo el recorrido con una cuenta ficticia. La web y el proceso de trabajos se ejecutan en tu máquina. La configuración de ejemplo usa almacenamiento local y deja la IA desactivada.
+La [visión de Erasmust](docs/VISION.md) explica qué queremos resolver con estudiantes, coordinación y oficinas de movilidad. Si contribuyes desde un centro, puedes [comentar el ensayo propuesto](https://github.com/erasmust/plataforma/issues/278) indicando qué paso obliga a repetir trabajo y qué instrucción pública lo regula. Usa casos ficticios y evita datos personales, expedientes y capturas de fuentes.
+
+Si quieres investigar una incidencia o probar una idea, puedes reproducir el recorrido académico de demostración con una cuenta ficticia. La web y el proceso de trabajos se ejecutan en tu máquina. La configuración de ejemplo usa almacenamiento local y deja la IA desactivada.
 
 ## Cómo arrancar
 
