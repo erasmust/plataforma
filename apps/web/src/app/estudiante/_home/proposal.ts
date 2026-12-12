@@ -64,6 +64,8 @@ export type DeadlineWhen =
   | { kind: "sin_fecha" };
 
 export type DeadlineView = {
+  callTitle?: string;
+  applicationWindow?: boolean;
   key: string;
   label: string;
   when: DeadlineWhen;
@@ -75,6 +77,8 @@ export function deadlinesView(home: StudentHome): DeadlineView[] {
   return home.deadlines.map((d) => ({
     key: d.key,
     label: d.label,
+    callTitle: d.callTitle,
+    applicationWindow: d.applicationWindow,
     when:
       d.endsAt && d.daysLeft !== null
         ? { kind: "fecha", date: d.endsAt, daysLeft: d.daysLeft }
