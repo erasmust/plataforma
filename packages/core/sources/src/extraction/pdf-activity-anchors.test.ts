@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createExtractionNormalizer, extractDocument } from "./extractor.ts";
+import { parsePdfDocument } from "./pdf-parser.ts";
+import { sanitizeDocumentPii } from "./pii.ts";
 import { buildSyntheticPdf } from "./test-pdf.ts";
 import type { ConnectorExtractionProfile } from "./types.ts";
 
@@ -177,6 +179,62 @@ describe("Optional PDF activity evidence", () => {
       ]);
     },
   );
+
+  it.each([":", " :"])(
+    "keeps separate spans when a role and its private value share a line (%s)",
+    async (separator) => {
+      const { result } = await extract(
+        { ...profile, includeSectionFragments: true },
+        [
+          heading,
+          activity,
+          role + separator + " Fictiluna",
+          "Fictivento",
+          activity,
+        ],
+      );
+      expect(result.fields.contents).toBe([activity, activity].join("\n"));
+      expect(result.fragments).toMatchObject([
+        { field: "contents", text: activity, locator: { startOffset: 0 } },
+        {
+          field: "contents",
+          text: activity,
+          locator: { startOffset: activity.length + 1 },
+        },
+      ]);
+    },
+  );
+
+  it("handles a fullwidth colon in the decoded PDF text", async () => {
+    // The test writer only encodes WinAnsi. Supply the Unicode character
+    // at the parser boundary, where the profile sees the decoded text.
+    const body = [activity, role + ": Fictiluna", "Fictivento", activity];
+    const parsed = await parsePdfDocument(
+      buildSyntheticPdf({ pages: [[heading, ...body]] }),
+      profile,
+    );
+    const decoded = (text: string) => text.replace(":", "：");
+    for (const part of [...parsed.pages, ...parsed.sections]) {
+      part.lines = part.lines.map(decoded);
+      part.text = decoded(part.text);
+    }
+    const result = sanitizeDocumentPii(parsed, profile.pii);
+    expect(JSON.stringify(result.document)).not.toMatch(
+      /fictiluna|fictivento/iu,
+    );
+    expect(result.document.sections[0]?.text).toBe(
+      [activity, activity].join("\n"),
+    );
+    expect([...(result.pdfTextRanges?.values() ?? [])]).toEqual([
+      [
+        { startOffset: 0, endOffset: activity.length },
+        {
+          startOffset: activity.length + 1,
+          endOffset: 2 * activity.length + 1,
+        },
+      ],
+    ]);
+  });
 
   it("keeps ordinary directory filtering without the assignment rule", async () => {
     const body = [heading, role, opening, closing, activity];

@@ -416,7 +416,7 @@ export function sanitizeDocumentPii(
         name?.afterRow ||
         name?.incompleteAssignment ||
         section.lines.some((line) =>
-          assignment.label.test(normalizePiiLabel(line)),
+          isInlinePiiLine(line.trim(), [assignment.label]),
         ));
     const anchors: NonNullable<KeyValuePair["htmlValueAnchor"]>[] | undefined =
       trackPdf ||
