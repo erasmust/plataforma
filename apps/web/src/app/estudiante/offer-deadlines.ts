@@ -37,47 +37,55 @@ export type OfferDeadline = CallDeadline & {
   applicationWindow?: boolean;
 };
 
+export function isApplication(key: string) {
+  return key === "solicitud" || key === "application";
+}
+
+/** Retain the identity of each event before applying any view-specific limit. */
+export function callEvidence(call: OfferCall) {
+  const {
+    applicationOpensAt: start,
+    applicationClosesAt: end,
+    callTitle,
+  } = call;
+  const events: (CallDeadline & { applicationWindow?: boolean })[] =
+    call.callDeadlines.filter((d) => d.sourceQuote.trim());
+  // An unrelated step can have the very same interval.
+  const explicit = events.some(
+    (d) => isApplication(d.key) && d.startsAt === start && d.endsAt === end,
+  );
+  if (
+    (start || end) &&
+    !explicit &&
+    call.callSourceQuote?.trim() &&
+    call.callSourceUrl?.trim()
+  ) {
+    events.unshift({
+      key: "application",
+      applicationWindow: true,
+      label: callTitle,
+      startsAt: start,
+      endsAt: end,
+      sourceUrl: call.callSourceUrl,
+      sourceQuote: call.callSourceQuote,
+    });
+  }
+  return events;
+}
+
 /** Calls can be shared across agreements and destinations. Keep each event's own evidence. */
 export function offerDeadlines(offers: readonly OfferCall[]): OfferDeadline[] {
   const calls = new Map(offers.map((o) => [o.callId, o]));
   const result: OfferDeadline[] = [];
   for (const [callId, call] of calls) {
-    const {
-      applicationOpensAt: start,
-      applicationClosesAt: end,
-      callTitle,
-    } = call;
-    // The existing fixtures use both keys. Date equality alone cannot identify
-    // an application: corrections and other steps can close on the same day.
-    const explicit = call.callDeadlines.some(
-      (d) =>
-        (d.key === "solicitud" || d.key === "application") &&
-        d.startsAt === start &&
-        d.endsAt === end,
-    );
-    if (
-      (start || end) &&
-      !explicit &&
-      call.callSourceQuote?.trim() &&
-      call.callSourceUrl?.trim()
-    ) {
-      result.push({
-        key: `${callId}:window`,
-        label: callTitle,
-        callTitle,
-        applicationWindow: true,
-        startsAt: start,
-        endsAt: end,
-        sourceUrl: call.callSourceUrl,
-        sourceQuote: call.callSourceQuote,
-      });
-    }
     const seen = new Set<string>();
-    for (const d of call.callDeadlines) {
-      const key = `${callId}:${d.key}:${d.startsAt ?? ""}:${d.endsAt ?? ""}`;
+    for (const d of callEvidence(call)) {
+      const key = d.applicationWindow
+        ? `${callId}:window`
+        : `${callId}:${d.key}:${d.startsAt ?? ""}:${d.endsAt ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      result.push({ ...d, key, callTitle });
+      result.push({ ...d, key, callTitle: call.callTitle });
     }
   }
   return result;
