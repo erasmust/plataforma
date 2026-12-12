@@ -82,7 +82,7 @@ El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete 
 | M6-13 | Selector de asignaturas de origen (#221, PLAN.md apartado 7.3): pantalla dedicada `/estudiante/asignaturas` fiel a la v2 aprobada, solo materias acreditadas de la titulación/plan (`plan_course` + ediciones publicadas con fuente), buscador ancho insensible a tildes con atajo `/` y resaltado, lista acotada con scroll independiente, filtros solo con datos acreditados, créditos exactos por sistema o desglose verificable, preservación de selección previa indisponible, `PATCH /api/estudiante/contexto` con concurrencia optimista (`409` en `PUT` y `PATCH`), navegación completa `Inicio → elegir asignaturas → guardar → Inicio → explorar destinos` (`/estudiante/comparar`) y redirección desde `/estudiante/contexto#asignaturas` (0 migraciones; cambio crítico D09) | Fernán | Hecho (#221) |
 | M6-14 | Plazos de las convocatorias de los destinos en estudio ([#284](https://github.com/erasmust/plataforma/issues/284), D27) | Juan | Hecho en `/estudiante/plazos`. Los plazos compartidos se consultan por convocatoria, con sus destinos, ofertas y citas. Las tareas e incidencias quedan en #276 |
 
-La [#175](https://github.com/erasmust/plataforma/issues/175) se cerró el 12/12/2026. El Motor, el Explorador y Mis propuestas están en `main`, junto con el perfil (M6-12) y el selector de asignaturas (M6-13). [M6-14 · Plazos](PLAN.md#alcance-de-m6-14) amplía el resumen de Inicio y comparte con el Explorador el tratamiento de fechas discrepantes. El siguiente paso es contrastar la agenda con estudiantes y acordar el próximo bloque con Fernán y Juan. La elección de oferta sigue en #272. Queda pendiente la comprobación de Juan en `pruebas` ([#10](https://github.com/erasmust/plataforma/issues/10)).
+La [#175](https://github.com/erasmust/plataforma/issues/175) se cerró el 12/12/2026. El Motor, el Explorador y Mis propuestas están en `main`, junto con el perfil (M6-12) y el selector de asignaturas (M6-13). [M6-14 · Plazos](PLAN.md#alcance-de-m6-14) amplía el resumen de Inicio y comparte con el Explorador el tratamiento de fechas discrepantes. Queda contrastar la agenda con estudiantes. Juan propone [Documentos](https://github.com/erasmust/plataforma/issues/289) para recuperar versiones guardadas de varios destinos. El siguiente paso es decidir con Fernán dónde ofrecer esta consulta, antes de desarrollar la interfaz. La elección de oferta sigue en #272. Queda pendiente la comprobación de Juan en `pruebas` ([#10](https://github.com/erasmust/plataforma/issues/10)).
 
 **Arranque del equipo.** El repositorio está en [erasmust/plataforma](https://github.com/erasmust/plataforma). Seguir la [guía de arranque local](../CONTRIBUTING.md#cómo-arrancar) y la comprobación de I0-01 para el entorno de pruebas.
 
@@ -92,10 +92,12 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 | Qué | Propuesta | Quién |
 | --- | --- | --- |
+| Documentos (#289, PR-14) | Contrastar la recuperación de una versión desde «Tramitar» y desde Mis propuestas. Mantener la generación del PDF y la identidad de #288 fuera de este cambio. | Fernán y Juan |
 | Tercera persona | Su papel y si ratifica lo decidido | Equipo |
 
 ## Últimos cambios
 
+- 12/12/2026 · Propuesta #289 (PR-14). Documentos reúne en una maqueta las versiones de varios destinos y las distingue al descargar su PDF no oficial. Pendiente de decisión conjunta.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
 - 12/12/2026 · I1-17 (#235, D09). El soporte de PDF permite distinguir lecturas parciales, verificar la retención antes de comparar originales y citar tramos contiguos. Los perfiles actuales siguen sin activar esta opción.
 - 12/12/2026 · M6-14 (#284, D27). Se acuerda una agenda de consulta con los plazos y las citas de las convocatorias existentes. El seguimiento personal queda para el incremento 6.
@@ -105,4 +107,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).
 - 12/12/2026 · I2-06a (#30, D09). El motor detecta afirmaciones administrativas en el texto del modelo, verifica los totales redundantes en ECTS y deja sin evaluar los bloques que exigirían redondear créditos. Las solicitudes pendientes usan `i2-06a.v4`.
 - 12/12/2026 · I1-17 (#235, D09). El cotejo local de 3.164 guías UAM confirma los 9.600 localizadores de contenidos y resultados de aprendizaje del perfil 1.5.1. La revisión académica sigue pendiente.
-- 12/12/2026 · I2-06a (#30, D09). El motor se abstiene si solo puede citar datos administrativos o signos. Limita los enlaces a las fuentes del bloque y procesa las solicitudes pendientes con `i2-06a.v3`, conservando los resultados anteriores.
