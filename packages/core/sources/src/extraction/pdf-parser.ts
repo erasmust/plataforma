@@ -145,6 +145,34 @@ function reconstructPageLines(
   return lines;
 }
 
+// Keep the original text items for the row check, including items filtered
+// from ordinary page text. Only a complete, aligned signature can be ignored.
+function rowItems(
+  items: StructuredTextItem[],
+  pair: ConnectorExtractionProfile["pdfSignaturePair"],
+) {
+  const visible = items.filter((item) => item.str.trim());
+  if (!pair) return visible;
+  const issuers = visible.filter((item) =>
+    pair.issuer.test(normalizeLine(item.str)),
+  );
+  const stamps = visible.filter((item) =>
+    pair.stamp.test(normalizeLine(item.str)),
+  );
+  const [issuer] = issuers,
+    [stamp] = stamps;
+  if (
+    issuers.length !== 1 ||
+    stamps.length !== 1 ||
+    !issuer ||
+    !stamp ||
+    issuer.x >= stamp.x ||
+    issuer.y !== stamp.y
+  )
+    return visible;
+  return visible.filter((item) => item !== issuer && item !== stamp);
+}
+
 function removeRepeatedMargins(
   pages: PositionedLine[][],
   profile: ConnectorExtractionProfile,
@@ -244,7 +272,10 @@ export async function parsePdfDocument(
         continue;
       }
 
-      const lines = (positioned[pageIdx] ?? []).map((line) => line.text);
+      const layout = positioned[pageIdx] ?? [];
+      const lines = layout.map((line) => line.text);
+      const assignment = profile.pii?.pdfAnonymousAssignment;
+      let items: StructuredTextItem[] | undefined;
       const pageText = lines.join("\n");
       pages.push({ pageNumber, lines, text: pageText });
 
@@ -312,6 +343,22 @@ export async function parsePdfDocument(
           continue;
         }
         const sec = currentSection ?? startSection(activeHeading);
+        if (
+          assignment?.rowEnd &&
+          activeHeading &&
+          assignment.section.test(activeHeading) &&
+          sec.lines.length >= 2 &&
+          assignment.label.test(line)
+        ) {
+          items ??= rowItems(
+            pageItems[pageIdx] ?? [],
+            profile.pdfSignaturePair,
+          );
+          if (assignment.rowEnd(layout, index, items)) {
+            sec.pdfRoleEnds ??= [];
+            sec.pdfRoleEnds.push(sec.lines.length);
+          }
+        }
         sec.lines.push(line);
         const kv = extractInlineKeyValue(line, pageNumber, sec.heading);
         if (kv) sec.pairs.push(kv);

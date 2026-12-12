@@ -1,5 +1,5 @@
 import { recordAuditEvent } from "@ea/audit";
-import { type Db, getDb } from "@ea/db";
+import { type Db, type DbTransaction, getDb } from "@ea/db";
 import { type CaptureFileStore, getCaptureFileStore } from "@ea/files";
 import { and, desc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { lockCaptureOriginal } from "./capture-lock.ts";
@@ -8,7 +8,7 @@ import { capture, capturePurge, captureReview } from "./schema.ts";
 const REASON = "retention_expired";
 const UNREVIEWED_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
-function originalRetentionDeadline(db: Db) {
+function originalRetentionDeadline(db: Db | DbTransaction) {
   const latestReview = db
     .select({
       decision: captureReview.decision,
@@ -28,6 +28,27 @@ function originalRetentionDeadline(db: Db) {
     end
   )`;
   return { latestReview, deadline };
+}
+
+/** Call while holding the original lock. A shared file can outlive a capture. */
+export async function mayRecheckOriginal(
+  tx: DbTransaction,
+  captureId: string,
+): Promise<boolean> {
+  const { latestReview, deadline } = originalRetentionDeadline(tx);
+  const [eligible] = await tx
+    .select({ id: capture.id })
+    .from(capture)
+    .leftJoin(capturePurge, eq(capturePurge.captureId, capture.id))
+    .leftJoinLateral(latestReview, sql`true`)
+    .where(
+      and(
+        eq(capture.id, captureId),
+        isNull(capturePurge.captureId),
+        sql`${deadline} > clock_timestamp()`,
+      ),
+    );
+  return eligible !== undefined;
 }
 
 export async function purgeOriginals({

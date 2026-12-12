@@ -59,6 +59,7 @@ const DEFAULT_PLACEHOLDER_PATTERNS: readonly RegExp[] = [
 type CandidateMatch = {
   text: string;
   locator: FragmentLocator;
+  section?: StructuredSection;
 };
 
 function matchesRegex(value: string, pattern: RegExp): boolean {
@@ -268,6 +269,7 @@ function findRuleMatches(
         candidates.push({
           text: extracted,
           locator: computeLocator(section, extracted),
+          section,
         });
       }
     }
@@ -634,7 +636,28 @@ export async function extractDocument(
       }
       fields[field] = validMatches.map((m) => m.text).join("\n\n");
       for (const match of validMatches) {
-        pushFragment(field, match.text, match.locator);
+        const { section, locator } = match;
+        const ranges = section && sanitized.pdfTextRanges?.get(section);
+        if (!section || !ranges) {
+          pushFragment(field, match.text, locator);
+          continue;
+        }
+        let next = locator.startOffset;
+        let incomplete = false;
+        for (const range of ranges) {
+          const startOffset = Math.max(range.startOffset, locator.startOffset);
+          const endOffset = Math.min(range.endOffset, locator.endOffset);
+          if (endOffset <= startOffset) continue;
+          if (section.text.slice(next, startOffset).trim()) incomplete = true;
+          pushFragment(field, section.text.slice(startOffset, endOffset), {
+            ...locator,
+            startOffset,
+            endOffset,
+          });
+          next = endOffset;
+        }
+        if (incomplete || section.text.slice(next, locator.endOffset).trim())
+          doubtfulFields.push({ field, reason: "unlocatable_evidence" });
       }
       continue;
     }
@@ -652,20 +675,32 @@ export async function extractDocument(
   }
 
   if (profile.includeSectionFragments && !hasMultipleCourseCodes) {
-    const existingKeys = new Set(
-      fragments.map(
-        (f) => `${f.locator.page ?? ""}|${f.locator.section ?? ""}|${f.text}`,
-      ),
-    );
+    const existingKeys = new Map<string, Set<number>>();
+    for (const { locator, text } of fragments) {
+      const key = `${locator.page ?? ""}|${locator.section ?? ""}|${text}`;
+      const offsets = existingKeys.get(key) ?? new Set<number>();
+      offsets.add(locator.startOffset);
+      existingKeys.set(key, offsets);
+    }
     for (const section of cleanDoc.sections) {
       if (!section.text) continue;
-      const key = `${section.page ?? ""}|${section.heading ?? ""}|${section.text}`;
-      if (existingKeys.has(key)) continue;
-      pushFragment(
-        "section",
-        section.text,
-        computeLocator(section, section.text),
-      );
+      // Supplementary evidence must respect the same redaction boundaries
+      // as the academic fields, even when no field uses this section.
+      const literalSpans = sanitized.pdfTextRanges?.get(section);
+      const ranges = literalSpans ?? [
+        { startOffset: 0, endOffset: section.text.length },
+      ];
+      for (const { startOffset, endOffset } of ranges) {
+        const text = section.text.slice(startOffset, endOffset);
+        const key = `${section.page ?? ""}|${section.heading ?? ""}|${text}`;
+        const offsets = existingKeys.get(key);
+        if (offsets && (!literalSpans || offsets.has(startOffset))) continue;
+        pushFragment(
+          "section",
+          text,
+          computeLocator(section, text, undefined, startOffset),
+        );
+      }
     }
   }
 
