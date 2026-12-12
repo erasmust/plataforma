@@ -1,7 +1,7 @@
 import type { DestinationOfferMetadata } from "@ea/engine";
 import {
-  callEvidence,
-  isApplication,
+  callSteps,
+  type Evidence,
   type OfferCall,
   resolveOffer,
 } from "../offer-deadlines";
@@ -29,7 +29,6 @@ type Scope = {
   alternative: boolean;
 };
 
-type Evidence = ReturnType<typeof callEvidence>[number];
 export type AgendaEvent = {
   key: string;
   label: string;
@@ -43,37 +42,11 @@ export type AgendaEvent = {
   scope: Scope[];
 };
 
-function distinctDate(evidence: Evidence[], field: "startsAt" | "endsAt") {
-  return new Set(evidence.flatMap((d) => (d[field] ? [d[field]] : [])));
-}
-
 function eventsFor(call: Route, scope: Scope[], today: string): AgendaEvent[] {
-  const byStep = new Map<string, Evidence[]>();
-  for (const evidence of callEvidence(call)) {
-    const step = isApplication(evidence.key) ? "application" : evidence.key;
-    const entries = byStep.get(step) ?? [];
-    if (
-      !entries.some(
-        (other) =>
-          other.sourceUrl === evidence.sourceUrl &&
-          other.sourceQuote === evidence.sourceQuote &&
-          other.startsAt === evidence.startsAt &&
-          other.endsAt === evidence.endsAt,
-      )
-    )
-      entries.push(evidence);
-    byStep.set(step, entries);
-  }
   const events: AgendaEvent[] = [];
-  for (const [step, evidence] of byStep) {
-    const first = evidence[0];
-    if (!first) continue;
-    const starts = distinctDate(evidence, "startsAt");
-    const ends = distinctDate(evidence, "endsAt");
-    const start = starts.values().next().value ?? null;
-    const end = ends.values().next().value ?? null;
-    const conflict =
-      starts.size > 1 || ends.size > 1 || Boolean(start && end && start > end);
+  for (const { step, first, evidence, start, end, conflict } of callSteps(
+    call,
+  )) {
     // An opening in the past does not establish a closing date.
     const date = conflict ? null : start && start >= today ? start : end;
     events.push({

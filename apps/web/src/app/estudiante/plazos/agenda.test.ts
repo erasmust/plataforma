@@ -116,6 +116,12 @@ describe("M6-14 · agenda", () => {
       };
       const v = read(offer("a", { callDeadlines: [conflicting, conflicting] }));
       expect(v.upcoming).toEqual([]);
+      expect(
+        offerDeadlines([offer("a", { callDeadlines: [conflicting] })]),
+      ).toMatchObject([
+        { conflict: true, endsAt: today },
+        { conflict: true, endsAt: "2026-12-21" },
+      ]);
       expect(v.pending).toMatchObject([
         { conflict: true, start: null, end: null, date: null },
       ]);
@@ -128,6 +134,16 @@ describe("M6-14 · agenda", () => {
       ).toHaveLength(1);
     },
   );
+  it("keeps corroborating sources together without repeating the event in Home", () => {
+    const evidence = milestone("correction", today);
+    const route = offer("a", {
+      applicationClosesAt: null,
+      callDeadlines: [evidence, { ...evidence, sourceQuote: "Segunda cita." }],
+    });
+    expect(read(route).upcoming[0]?.evidence).toHaveLength(2);
+    expect(offerDeadlines([route], "summary")).toHaveLength(1);
+    expect(offerDeadlines([route])).toHaveLength(2);
+  });
   it("shows gaps without turning missing dates into closures", () => {
     const empty = offer("a", { callSourceQuote: " ", callDeadlines: [] });
     expect(
