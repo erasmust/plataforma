@@ -106,7 +106,7 @@ export function searchCommands(
       }))
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score || a.index - b.index)
-      .slice(0, MAX_PER_GROUP)
+      .slice(0, group === "secciones" ? undefined : MAX_PER_GROUP)
       .map((r) => r.command);
     if (found.length > 0) sections.push({ group, commands: found });
   }

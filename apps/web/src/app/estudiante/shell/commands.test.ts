@@ -86,7 +86,14 @@ describe("searchCommands", () => {
     expect(searchCommands(COMMANDS, "zzz")).toEqual([]);
   });
 
-  it("caps each group", () => {
+  it("keeps all section links visible when the agenda joins the palette", () => {
+    const sections = Array.from({ length: 7 }, (_, i) =>
+      c(`s${i}`, "secciones", `Sección ${i}`),
+    );
+    expect(searchCommands(sections, "")[0]?.commands).toEqual(sections);
+  });
+
+  it("caps destination results", () => {
     const many = Array.from({ length: 10 }, (_, i) =>
       c(`d${i}`, "destinos", `Destino ${i}`),
     );

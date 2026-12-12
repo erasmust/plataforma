@@ -36,6 +36,7 @@ test.describe("student frame (M6-02)", () => {
       "Explorador de destinos",
       "Motor de equivalencias",
       "Mis propuestas",
+      "Plazos",
     ]) {
       await expect(nav.getByRole("link", { name })).toBeVisible();
     }
