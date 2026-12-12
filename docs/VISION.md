@@ -2,7 +2,7 @@
 
 **v0 · 29/11/2026.** Resume los consensos de Fernán y Juan, D01 a D16 en [DECISIONES.md](DECISIONES.md). Lo que aparece en *cursiva* son hipótesis.
 
-**En una frase.** Erasmust acompaña al estudiante en su movilidad internacional y le quita trabajo e incertidumbre. Empieza por lo más difícil de saber antes de elegir destino: qué podrá cursar allí y qué le reconocerán.
+**En una frase.** Erasmust aspira a acompañar al estudiante desde que se plantea una movilidad internacional hasta que regresa y completa sus trámites académicos. Empezamos por ayudarle a entender qué podría cursar en cada destino, qué podría proponer para su reconocimiento y qué necesita confirmar con su universidad.
 
 ## Problema
 
@@ -12,7 +12,7 @@ Para elegir destino y preparar el acuerdo, el estudiante reúne a mano informaci
 - las reglas de su centro;
 - precedentes que casi nunca puede consultar.
 
-En la mayoría de los centros el acuerdo académico se prepara después de adjudicar la plaza. Por eso el estudiante descubre tarde si un destino le encaja: asignaturas que no se imparten en su periodo, créditos que no cuadran o propuestas que vuelven corregidas. La coordinación revisa sin contexto, y lo que se decide un año se pierde al siguiente. *Todavía no hemos medido con qué frecuencia ocurre ni cuánto cuesta.*
+*Una restricción descubierta después de ordenar los destinos puede cambiar la elección.* Por ejemplo, la asignatura que más importa podría impartirse en otro semestre. Queremos saber en qué momento se descubre, qué trabajo hay que repetir y si coordinación recibe suficiente contexto para revisar la propuesta. Aún falta medir la frecuencia y el coste de estos problemas (H-01, H-02 y H-06).
 
 ## Para quién
 
@@ -31,12 +31,12 @@ En la mayoría de los centros el acuerdo académico se prepara después de adjud
 Responde a una pregunta: *«Con mi titulación, mi plan y mi periodo, ¿qué podría cursar en cada destino, con qué evidencia y qué me falta por confirmar?»*
 
 1. **Explorar** los destinos ofertados y su viabilidad académica antes de solicitar plaza. El estudiante no sube nada: la plataforma obtiene las guías y él solo selecciona (D13).
-2. **Comparar con recomendaciones fundamentadas.** La IA analiza, ordena y propone combinaciones de asignaturas, también N:M, siempre con su evidencia y sus dudas a la vista (D05).
-3. **Preparar la propuesta** que el estudiante presentará por el canal oficial, sin volver a teclear nada.
+2. **Comparar con recomendaciones fundamentadas.** Examinar combinaciones de asignaturas, también de varias a varias, con sus evidencias y dudas a la vista. Cualquier uso de IA queda sujeto a las mismas exigencias de evidencia y evaluación (D05, I2-11).
+3. **Preparar una propuesta de trabajo** con fuentes, fecha y dudas. El PDF lleva la marca «NO OFICIAL» (D19). *Queremos comprobar qué se puede reutilizar en el canal que indique la universidad y qué habría que volver a introducir* (H-05).
 4. **Recordar.** Cada análisis guarda su fuente, su versión y su fecha. Lo aprendido se reutiliza y se revisa cuando cambia una guía o una regla (D04).
 5. **Acompañar después:** colaboración con coordinación, seguimiento de plazos, servicios universitarios y, a largo plazo, servicios y comunidad (D10).
 
-Construimos la plataforma completa por incrementos. El primero demuestra el valor académico (D02, D12).
+Construimos la plataforma por incrementos. El primer hito busca demostrar el valor académico (D02, D12). La cobertura efectiva depende de la titulación, el plan, la convocatoria, el periodo y las fuentes disponibles. El [estado del proyecto](ESTADO.md) distingue lo que está en pruebas de lo que falta por validar.
 
 ## Qué no hace
 
