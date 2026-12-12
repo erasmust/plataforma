@@ -180,6 +180,29 @@ describe("Optional PDF activity evidence", () => {
     },
   );
 
+  it("keeps a second equal section span when the field quotes only the first", async () => {
+    const { result } = await extract(
+      {
+        ...profile,
+        includeSectionFragments: true,
+        fields: {
+          contents: [
+            { sectionHeadingPattern: section, valuePattern: /^([^\n]+)/u },
+          ],
+        },
+      },
+      [heading, activity, "Asesoría: Fictiluna", activity],
+    );
+    expect(result.fragments).toMatchObject([
+      { field: "contents", text: activity, locator: { startOffset: 0 } },
+      {
+        field: "section",
+        text: activity,
+        locator: { startOffset: activity.length + 1 },
+      },
+    ]);
+  });
+
   it.each([":", " :"])(
     "keeps separate spans when a role and its private value share a line (%s)",
     async (separator) => {
@@ -188,7 +211,7 @@ describe("Optional PDF activity evidence", () => {
         [
           heading,
           activity,
-          role + separator + " Fictiluna",
+          `${role}${separator} Fictiluna`,
           "Fictivento",
           activity,
         ],
@@ -208,7 +231,7 @@ describe("Optional PDF activity evidence", () => {
   it("handles a fullwidth colon in the decoded PDF text", async () => {
     // The test writer only encodes WinAnsi. Supply the Unicode character
     // at the parser boundary, where the profile sees the decoded text.
-    const body = [activity, role + ": Fictiluna", "Fictivento", activity];
+    const body = [activity, `${role}: Fictiluna`, "Fictivento", activity];
     const parsed = await parsePdfDocument(
       buildSyntheticPdf({ pages: [[heading, ...body]] }),
       profile,
