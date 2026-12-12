@@ -145,6 +145,8 @@ export type HomeProposal = {
 };
 
 export type SourcedDeadline = {
+  callTitle?: string;
+  applicationWindow?: boolean;
   key: string;
   label: string;
   startsAt: string | null;

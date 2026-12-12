@@ -34,7 +34,12 @@ async function DeadlineItem({ d }: { d: DeadlineView }) {
   return (
     <li className="flex justify-between gap-3 border-t border-stone py-2.5">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-medium text-foreground">{d.label}</span>
+        <span className="font-medium text-foreground">
+          {d.applicationWindow ? t("application") : d.label}
+        </span>
+        {d.callTitle ? (
+          <span className="text-xs text-muted-foreground">{d.callTitle}</span>
+        ) : null}
         <details className="group text-xs text-muted-foreground">
           <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             <svg
