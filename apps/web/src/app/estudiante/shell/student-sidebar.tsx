@@ -47,6 +47,11 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
       <path d="M10 3v14M6 17h8M4 6h12M4 6l-2.2 5a2.3 2.3 0 0 0 4.4 0zM16 6l-2.2 5a2.3 2.3 0 0 0 4.4 0z" />
     </svg>
   ),
+  documents: (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <path d="M2 5a1.5 1.5 0 0 1 1.5-1.5h4L10 6h6.5A1.5 1.5 0 0 1 18 7.5V15a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 15zM2 8.5h16" />
+    </svg>
+  ),
   deadlines: (
     <svg {...ICON_PROPS} aria-hidden="true">
       <rect x="2.5" y="4" width="15" height="13.5" rx="2" />
