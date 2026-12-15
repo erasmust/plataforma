@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { installPolicy } from "./policy.mjs";
 import {
@@ -45,7 +45,14 @@ const gh = (...args) => command("gh", args).toString();
 
 function archive(number, sha, cwd) {
   const git = (...args) => command("git", ["--no-replace-objects", ...args]);
-  if (spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`]).status !== 0) {
+  if (
+    spawnSync("git", [
+      "--no-replace-objects",
+      "cat-file",
+      "-e",
+      `${sha}^{commit}`,
+    ]).status !== 0
+  ) {
     git(
       "fetch",
       "--no-tags",
@@ -54,13 +61,38 @@ function archive(number, sha, cwd) {
       `refs/pull/${number}/head`,
     );
   }
-  const tree = git("ls-tree", "-rz", sha).toString().split("\0");
-  if (tree.some((entry) => entry && !/^100(644|755) blob /.test(entry)))
-    throw new Error("el árbol contiene enlaces o submódulos");
-  mkdirSync(join(cwd, "repo"));
-  command("tar", ["-xf", "-", "-C", join(cwd, "repo")], {
+  const expected = new Map();
+  for (const entry of git("ls-tree", "-rz", sha).toString().split("\0")) {
+    if (!entry) continue;
+    const match = /^100(?:644|755) blob ([a-f0-9]{40})\t(.+)$/s.exec(entry);
+    if (!match) throw new Error("el árbol contiene enlaces o submódulos");
+    expected.set(match[2], match[1]);
+  }
+  const repo = join(cwd, "repo");
+  mkdirSync(repo);
+  command("tar", ["-xf", "-", "-C", repo], {
     input: git("archive", "--format=tar", sha),
   });
+
+  // Git archive can omit or rewrite blobs via export-ignore or export-subst.
+  for (const entry of readdirSync(repo, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (entry.isDirectory()) continue;
+    if (!entry.isFile()) throw new Error("archivo no regular");
+    const path = join(entry.parentPath, entry.name);
+    const name = relative(repo, path);
+    const bytes = readFileSync(path);
+    const oid = createHash("sha1")
+      .update(`blob ${bytes.length}\0`)
+      .update(bytes)
+      .digest("hex");
+    if (oid !== expected.get(name))
+      throw new Error("el archivo exportado difiere del árbol Git");
+    expected.delete(name);
+  }
+  if (expected.size) throw new Error("faltan archivos del árbol Git");
 }
 function snapshot(cwd) {
   const entries = readdirSync(cwd, { recursive: true, withFileTypes: true });
