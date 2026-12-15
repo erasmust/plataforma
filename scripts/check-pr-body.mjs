@@ -1,10 +1,25 @@
-const { PR_BODY = "", PR_AUTHOR_TYPE, PR_AUTHOR_LOGIN } = process.env;
+import { readFileSync } from "node:fs";
 
-if (PR_AUTHOR_TYPE === "Bot" || PR_AUTHOR_LOGIN?.endsWith("[bot]")) {
+function readPullRequest() {
+  try {
+    const event = JSON.parse(
+      readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"),
+    );
+    if (event.pull_request?.user) return event.pull_request;
+  } catch {
+    // A JSON parse error can include part of the event payload.
+  }
+  console.error("No se pudo leer el evento de la PR desde GITHUB_EVENT_PATH.");
+  process.exit(1);
+}
+
+const { body, user } = readPullRequest();
+if (user.type === "Bot" || user.login?.endsWith("[bot]")) {
   process.exit(0);
 }
 
-const lines = PR_BODY.replace(/<!--.*?(?:-->|$)/gs, "")
+const lines = (body ?? "")
+  .replace(/<!--.*?(?:-->|$)/gs, "")
   .split("\n")
   .map((line) => line.trim());
 

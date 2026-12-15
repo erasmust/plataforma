@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -15,18 +16,50 @@ const body = [
   ...fields.map(([name, value]) => `- ${name}: ${value}`),
 ].join("\n");
 
-function check(text: string, type = "User", login = "contributor") {
-  return spawnSync(
-    process.execPath,
-    [join(root, "scripts/check-pr-body.mjs")],
-    {
-      encoding: "utf8",
-      env: { PR_BODY: text, PR_AUTHOR_TYPE: type, PR_AUTHOR_LOGIN: login },
-    },
-  );
+function check(text: string | null, type = "User", login = "contributor") {
+  const dir = mkdtempSync(join(tmpdir(), "pr-body-"));
+  try {
+    const path = join(dir, "event.json");
+    const event = { pull_request: { body: text, user: { type, login } } };
+    writeFileSync(path, JSON.stringify(event));
+    return spawnSync(
+      process.execPath,
+      [join(root, "scripts/check-pr-body.mjs")],
+      {
+        encoding: "utf8",
+        env: { GITHUB_EVENT_PATH: path },
+      },
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 describe("PR body validation (S-18)", () => {
+  it("keeps the PR body and author out of the workflow log", () => {
+    const workflow = readFileSync(
+      join(root, ".github/workflows/pr-body.yml"),
+      "utf8",
+    );
+    expect(workflow).not.toMatch(
+      /PR_BODY|PR_AUTHOR_LOGIN|github\.event\.pull_request\.(body|user)/,
+    );
+    for (const [text, status] of [
+      [body, 0],
+      ["", 1],
+    ] as const) {
+      const result = check(`${text}\nprivate-marker`, "User", "login-marker");
+      expect(result.status).toBe(status);
+      expect(result.stdout + result.stderr).not.toMatch(
+        /private-marker|login-marker/,
+      );
+    }
+  });
+
+  it("reports missing fields for a null body", () => {
+    expect(check(null).stderr).toContain("Nivel de riesgo");
+  });
+
   it.each(["verde", "amarillo", "rojo"])("accepts %s", (level) => {
     const text = body.replace("verde", level).replaceAll("\n", "\r\n");
     expect(check(text).status).toBe(0);
