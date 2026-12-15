@@ -53,7 +53,11 @@ const lines = declarationLines(body ?? "");
 function field(name) {
   const prefix = `- ${name}:`;
   const matches = lines.filter((line) => line.startsWith(prefix));
-  return matches.length === 1 ? matches[0].slice(prefix.length).trim() : "";
+  if (matches.length !== 1) return "";
+  return matches[0]
+    .slice(prefix.length)
+    .replace(/\u2800|&nbsp;/g, " ")
+    .trim();
 }
 
 const errors = [];

@@ -101,6 +101,9 @@ describe("PR body validation (S-18)", () => {
     ["U+00AD", "\u00AD"],
     ["U+034F", "\u034F"],
     ["U+FE0F", "\uFE0F"],
+    ["U+2800", "\u2800"],
+    ["HTML non-breaking space", "&nbsp;"],
+    ["repeated blanks", " &nbsp;\u2800\u200B&nbsp; "],
     ["mixed", " \u200B\u200D\uFEFF\u2060\t<!-- example -->"],
   ])("reports all five fields when values are invisible (%s)", (_, value) => {
     const text = body.replace(/: .*/g, `: ${value}`);
@@ -114,6 +117,10 @@ describe("PR body validation (S-18)", () => {
     const result = check(body.replace(value, "\u200B\u2060"));
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(name);
+  });
+
+  it("accepts traceability with visible text alongside blanks", () => {
+    expect(check(body.replace("runner", "&nbsp;runner\u2800")).status).toBe(0);
   });
 
   it("reports all missing fields until the template is filled in", () => {
