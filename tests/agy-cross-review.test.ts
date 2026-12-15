@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,12 @@ let header: string;
 let sha: string;
 let number: string;
 const read = (file: string) => readFileSync(join(root, file), "utf8");
+const git = (...args: string[]) =>
+  execFileSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, HOME: root },
+  }).trim();
 beforeEach(() => {
   root = mkdtempSync("/tmp/agy-test-");
   for (const name of ["gh", "agy"]) {
@@ -29,12 +36,6 @@ beforeEach(() => {
     writeFileSync(join(root, name), `#!${process.execPath}\n${fake}`);
     chmodSync(join(root, name), 0o700);
   }
-  const git = (...args: string[]) =>
-    execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: root },
-    }).trim();
   git("init", "-q");
   writeFileSync(join(root, "file"), "tracked");
   git("add", "file");
@@ -66,9 +67,12 @@ function run(
   scenario = "ok",
   args: string[] = [],
   fields: Record<string, unknown> = {},
+  path = `${root}:${process.env.PATH}`,
 ) {
   const pr = {
     headRefOid: sha,
+    baseRefName: "main",
+    baseRefOid: "b".repeat(40),
     body: body("amarillo"),
     state: "OPEN",
     isCrossRepository: false,
@@ -82,7 +86,7 @@ function run(
     cwd: root,
     encoding: "utf8",
     env: {
-      PATH: `${root}:${process.env.PATH}`,
+      PATH: path,
       HOME: root,
       GH_TOKEN: "dummy",
       GITHUB_TOKEN: "dummy",
@@ -174,6 +178,15 @@ it.each([
   "tamper",
   "added",
   "advanced",
+  "retargeted",
+  "baseAdvanced",
+  "closed",
+  "toolError",
+  "active",
+  "lineZero",
+  "tooMany",
+  "tooLong",
+  "oversize",
 ])("fails closed on %s even with publication requested", (scenario) => {
   const result = run(scenario, ["--publish"]);
   expect(result.status).toBe(1);
@@ -191,6 +204,10 @@ it.each([
 it.each([
   [{ body: body("verde") }, "verde"],
   [{ state: "CLOSED" }, "abierta"],
+  [{ baseRefName: "develop" }, "main"],
+  [{ baseRefOid: "" }, "base"],
+  [{ body: body("naranja") }, "inválido"],
+  [{ body: body("rojo\n- Nivel de riesgo: amarillo") }, "ambiguo"],
   [{ isCrossRepository: true }, "fork"],
   [{ body: "" }, "nivel"],
   [{ body: "## Otro\n- Nivel de riesgo: rojo" }, "nivel"],
@@ -229,6 +246,8 @@ it("checks subsequent pages for an existing opinion by the publisher", () => {
   expect(result.status, result.stderr).toBe(0);
   expect(read("calls")).not.toContain("pr comment");
   expect(result.stdout).toContain("ya existe");
+  expect(read("calls").split("\n")).not.toContain("agy");
+  expect(existsSync(folder)).toBe(false);
 });
 
 it.each(["edited", "removedRisk"])(
@@ -244,3 +263,158 @@ it.each(["edited", "removedRisk"])(
     expect(read("calls")).not.toContain("pr comment");
   },
 );
+
+it("requests both base fields before and after the review", () => {
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+  const views = read("calls")
+    .split("\n")
+    .filter((line) => line.startsWith("pr view "));
+  expect(views).toHaveLength(2);
+  for (const line of views) {
+    expect(line).toContain("baseRefName");
+    expect(line).toContain("baseRefOid");
+  }
+});
+it("refuses an override of a declared risk", () => {
+  const result = run("ok", ["--risk", "red"]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("ya tiene nivel declarado");
+  expect(read("calls")).not.toContain("agy");
+});
+it("handles null authors and bodies during duplicate detection", () => {
+  const result = run("nullFields", ["--publish"]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(read("published")).toContain(header);
+});
+it("checks again for a duplicate that arrived during the review", () => {
+  const result = run("lateDuplicate", ["--publish"]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(read("calls").match(/issues\/\d+\/comments/g)).toHaveLength(2);
+  expect(read("calls")).not.toContain("pr comment");
+  expect(result.stdout).toContain("ya existe");
+});
+
+it.each(["symlink", "submodule", "export-ignore", "export-subst"])(
+  "rejects unsafe archives (%s) before launching the reviewer",
+  (kind) => {
+    if (kind === "symlink") {
+      symlinkSync("../untracked", join(root, "link"));
+      git("add", "link");
+    } else if (kind === "submodule") {
+      git("update-index", "--add", "--cacheinfo", `160000,${sha},module`);
+    } else {
+      writeFileSync(join(root, ".gitattributes"), `extra ${kind}\n`);
+      writeFileSync(join(root, "extra"), "$Format:%H$");
+      git("add", "extra", ".gitattributes");
+    }
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "archive",
+    );
+    sha = git("rev-parse", "HEAD");
+    folder = `/tmp/agy-review-${number}-${sha}`;
+    const result = run("ok", ["--publish"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("revisión cruzada pendiente:");
+    expect(read("calls")).not.toMatch(/agy|pr comment/);
+  },
+);
+it("disables replace objects for every local Git lookup", () => {
+  writeFileSync(
+    join(root, "git"),
+    '#!/bin/sh\n[ "$1" = "--no-replace-objects" ] || exit 1\nexec /usr/bin/git "$@"\n',
+    { mode: 0o700 },
+  );
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+});
+it.each(["directory", "nonExecutable"])(
+  "ignores an invalid binary (%s) earlier in PATH",
+  (kind) => {
+    const dir = join(root, "bad");
+    mkdirSync(dir);
+    if (kind === "directory") mkdirSync(join(dir, "agy"));
+    else writeFileSync(join(dir, "agy"), "invalid", { mode: 0o600 });
+    const result = run("ok", [], {}, `${dir}:${root}:${process.env.PATH}`);
+    expect(result.status, result.stderr).toBe(0);
+    expect(read("calls").split("\n")).toContain("agy");
+  },
+);
+it("never resolves an executable from an empty PATH component", () => {
+  const safe = join(root, "safe");
+  mkdirSync(safe);
+  for (const name of ["gh", "agy"])
+    symlinkSync(join(root, name), join(safe, name));
+  const result = run("ok", [], {}, `:${safe}:/usr/bin:/bin`);
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(read("observed")).executable).toBe(join(safe, "agy"));
+});
+it("rejects an absent PATH without invoking any CLI", async () => {
+  const { findReviewer } = await import(
+    "../scripts/agy-cross-review/review.mjs"
+  );
+  expect(() => findReviewer(undefined)).toThrow(/PATH/);
+});
+it("restricts outside reads and guards tool calls before execution", () => {
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+  const { settings } = JSON.parse(read("observed"));
+  expect(settings.allowNonWorkspaceAccess).toBe(false);
+  expect(settings.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "read_file(/etc)",
+      "read_file(/proc)",
+      "read_file(/var)",
+    ]),
+  );
+  const hooks = JSON.parse(
+    readFileSync(join(folder, ".agents/hooks.json"), "utf8"),
+  );
+  const [
+    {
+      matcher,
+      hooks: [{ command }],
+    },
+  ] = hooks.review.PreToolUse;
+  const check = (name: string, Path: string) => {
+    expect(name).toMatch(new RegExp(matcher));
+    const response = execFileSync("/bin/sh", ["-c", command], {
+      cwd: folder,
+      input: JSON.stringify({ toolCall: { name, args: { Path } } }),
+      encoding: "utf8",
+    });
+    return JSON.parse(response).decision;
+  };
+  expect(check("read_file", "diff.patch")).toBe("allow");
+  symlinkSync(join(root, "untracked"), join(folder, "link"));
+  for (const path of [
+    "/",
+    "/tmp",
+    "/etc/hostname",
+    "/proc",
+    "/var",
+    join(root, "untracked"),
+    "../other",
+    "link",
+  ]) {
+    expect(check("read_file", path)).toBe("deny");
+  }
+  for (const name of [
+    "edit_file",
+    "invoke_subagent",
+    "manage_subagents",
+    "define_subagent",
+    "run_workflow",
+    "read_url",
+    "execute_url",
+    "unknown",
+  ]) {
+    expect(check(name, "diff.patch")).toBe("deny");
+  }
+});

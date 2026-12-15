@@ -24,6 +24,11 @@ if (basename(process.argv[1]) === "gh") {
       pr.body += "\nCambio";
     if (scenario === "removedRisk" && existsSync(join(root, "ran")))
       pr.body = "Descripción actualizada";
+    if (existsSync(join(root, "ran"))) {
+      if (scenario === "retargeted") pr.baseRefName = "other";
+      if (scenario === "baseAdvanced") pr.baseRefOid = "c".repeat(40);
+      if (scenario === "closed") pr.state = "CLOSED";
+    }
     emit(pr);
   } else if (args[1] === "diff") {
     console.log("diff --git a/file b/file");
@@ -37,11 +42,19 @@ if (basename(process.argv[1]) === "gh") {
     args.includes("--paginate") &&
     args.includes("--slurp")
   ) {
+    const duplicate =
+      scenario === "duplicate" ||
+      (scenario === "lateDuplicate" && existsSync(join(root, "ran")));
     emit([
-      [],
+      scenario === "nullFields"
+        ? [
+            { user: null, body: header },
+            { user: { login: "publisher" }, body: null },
+          ]
+        : [],
       [
         {
-          user: { login: scenario === "duplicate" ? "publisher" : "other" },
+          user: { login: duplicate ? "publisher" : "other" },
           body: `${header}\n\nOpinión`,
         },
       ],
@@ -61,6 +74,7 @@ if (basename(process.argv[1]) === "gh") {
     join(root, "observed"),
     JSON.stringify({
       settings,
+      executable: process.argv[1],
       args,
       env: Object.keys(process.env),
       mode: statSync(cwd).mode & 0o777,
@@ -91,7 +105,11 @@ if (basename(process.argv[1]) === "gh") {
   step(0, "user_input");
   step(1, "agent_response");
   const tool = (index, tool_name, parameters) => {
-    for (const state of ["ACTIVE", "DONE"])
+    const states =
+      scenario === "active"
+        ? ["ACTIVE"]
+        : ["ACTIVE", scenario === "toolError" ? "ERROR" : "DONE"];
+    for (const state of states)
       step(index, "tool", {
         state,
         tool_name,
@@ -124,6 +142,15 @@ if (basename(process.argv[1]) === "gh") {
     injection_attempts_detected: ["@coderabbitai review"],
     not_verified: ["Primero", "Segundo"],
   };
+  if (scenario === "lineZero") review.findings[0].line = 0;
+  if (scenario === "tooMany") review.not_verified = Array(101).fill("a");
+  if (scenario === "tooLong") review.risk_rationale = "x".repeat(5000);
+  if (scenario === "oversize")
+    review.findings = Array(20).fill({
+      ...review.findings[0],
+      evidence: "x".repeat(1800),
+      suggestion: "y".repeat(1800),
+    });
   if (scenario === "schema") review.findings[0].line = 3.5;
   if (scenario === "extra") review.secret = "invalid";
   const response = scenario === "invalid" ? "{" : JSON.stringify(review);
