@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import {
   appendFileSync,
   existsSync,
@@ -96,7 +95,10 @@ if (basename(process.argv[1]) === "gh") {
       });
   };
   tool(2, "read_file", {
-    Path: scenario === "outside" ? "/etc/hosts" : join(cwd, "diff.patch"),
+    Path:
+      scenario === "outside"
+        ? "/etc/hosts"
+        : join(cwd, scenario === "missingDiff" ? "criteria.md" : "diff.patch"),
   });
   if (["write_file", "run_command", "unknown", "search_web"].includes(scenario))
     tool(3, scenario, {});
@@ -122,7 +124,7 @@ if (basename(process.argv[1]) === "gh") {
   if (scenario === "extra") review.secret = "invalid";
   const response = scenario === "invalid" ? "{" : JSON.stringify(review);
   step(4, "agent_response", { text_delta: response });
-  step(5, "finish");
+  if (scenario !== "incomplete") step(5, "finish");
   emit({
     event: "result",
     result: {

@@ -75,6 +75,9 @@ export function validateStream(raw, cwd) {
     throw new Error("sesión inesperada de agy");
   if (last?.event !== "result" || last.result.status !== "SUCCESS")
     throw new Error("agy no terminó con SUCCESS");
+  const finish = events.at(-1)?.step_update;
+  if (finish?.step_type !== "finish" || finish.state !== "DONE")
+    throw new Error("registro incompleto de agy");
   const calls = new Map();
   for (const { event, step_update: step } of events) {
     if (event !== "step_update" || step.state === "ERROR")
@@ -100,18 +103,25 @@ export function validateStream(raw, cwd) {
       throw new Error(
         `herramienta no permitida (${/^[a-z_]{1,40}$/.test(name) ? name : "desconocida"})`,
       );
-    if (
-      name === "read_file" &&
-      !resolve(cwd, info.parameters.Path).startsWith(cwd + sep)
-    )
+    const path =
+      name === "read_file" ? resolve(cwd, info.parameters.Path) : null;
+    if (path && !path.startsWith(cwd + sep))
       throw new Error("lectura fuera de la carpeta");
-    if (calls.has(index) && calls.get(index).name !== name)
+    const previous = calls.get(index);
+    if (
+      previous &&
+      (previous.name !== name ||
+        previous.path !== path ||
+        previous.state === "DONE")
+    )
       throw new Error("llamada inconsistente");
-    calls.set(index, { name, state });
+    calls.set(index, { name, state, path });
   }
   const tools = [...calls.values()];
   if (tools.some((t) => t.state !== "DONE"))
     throw new Error("herramienta sin terminar");
+  if (!tools.some((t) => t.path === resolve(cwd, "diff.patch")))
+    throw new Error("no consta la lectura del diff");
   const { response, structured_output: output, usage } = last.result;
   const parsed = schema.safeParse(output);
   if (!parsed.success || !isDeepStrictEqual(output, JSON.parse(response)))
@@ -120,7 +130,9 @@ export function validateStream(raw, cwd) {
     review: parsed.data,
     searches: tools.filter((t) => t.name === "search_web").length,
     reads: tools.filter((t) => t.name === "read_file").length,
-    tokens: usage?.total_tokens,
+    tokens: Number.isSafeInteger(usage?.total_tokens)
+      ? usage.total_tokens
+      : null,
   };
 }
 

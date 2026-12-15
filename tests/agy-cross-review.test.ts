@@ -2,7 +2,6 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
 import {
   chmodSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -23,10 +22,11 @@ const read = (file: string) => readFileSync(join(root, file), "utf8");
 beforeEach(() => {
   root = mkdtempSync("/tmp/agy-test-");
   for (const name of ["gh", "agy"]) {
-    copyFileSync(
+    const fake = readFileSync(
       join(import.meta.dirname, "fixtures/agy-cross-review/fake.mjs"),
-      join(root, name),
+      "utf8",
     );
+    writeFileSync(join(root, name), `#!${process.execPath}\n${fake}`);
     chmodSync(join(root, name), 0o700);
   }
   const git = (...args: string[]) =>
@@ -169,6 +169,8 @@ it.each([
   "run_command",
   "unknown",
   "outside",
+  "missingDiff",
+  "incomplete",
   "tamper",
   "added",
   "advanced",
