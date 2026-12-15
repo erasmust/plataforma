@@ -228,3 +228,15 @@ it("checks subsequent pages for an existing opinion by the publisher", () => {
   expect(read("calls")).not.toContain("pr comment");
   expect(result.stdout).toContain("ya existe");
 });
+
+it("reports tool counts but withholds a stale review when only the description changed", () => {
+  const result = run("edited", ["--publish"]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "revisión cruzada pendiente: cambió la descripción",
+  );
+  expect(result.stdout).toContain("read_file: 1 · search_web: 0");
+  expect(result.stdout).not.toContain(header);
+  expect(read("calls")).not.toContain("pr comment");
+  expect(existsSync(folder)).toBe(false);
+});

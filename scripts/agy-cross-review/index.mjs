@@ -191,18 +191,21 @@ function main() {
   mkdirSync(cwd, { mode: 0o700 });
   try {
     const report = review(number, pr, cwd);
+    console.log(
+      `read_file: ${report.reads} · search_web: ${report.searches} · Tokens: ${report.tokens ?? "sin dato"}`,
+    );
     const comment = render(report, risk, sha);
     const duplicate = publish && published(number, comment.split("\n")[0]);
     const current = view();
     riskOf(current, override);
-    if (current.headRefOid !== sha || current.body !== pr.body)
-      throw new Error("cambió la PR durante la revisión");
+    if (current.headRefOid !== sha)
+      throw new Error("cambió el SHA de la PR durante la revisión");
+    if (current.body !== pr.body)
+      throw new Error("cambió la descripción de la PR durante la revisión");
     const file = join(cwd, "comment.md");
     writeFileSync(file, comment, { flag: "wx", mode: 0o600 });
     console.log(comment);
-    console.log(
-      `Archivo: ${file} · Lecturas: ${report.reads} · Tokens: ${report.tokens ?? "sin dato"}`,
-    );
+    console.log(`Archivo: ${file}`);
     if (duplicate) console.log("El comentario ya existe para este SHA.");
     else if (publish)
       gh("pr", "comment", number, "-R", repository, "--body-file", file);

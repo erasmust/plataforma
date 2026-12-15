@@ -20,6 +20,8 @@ if (basename(process.argv[1]) === "gh") {
   if (args[1] === "view") {
     if (scenario === "advanced" && existsSync(join(root, "ran")))
       pr.headRefOid = "a".repeat(40);
+    if (scenario === "edited" && existsSync(join(root, "ran")))
+      pr.body += "\nCambio";
     emit(pr);
   } else if (args[1] === "diff") {
     console.log("diff --git a/file b/file");
