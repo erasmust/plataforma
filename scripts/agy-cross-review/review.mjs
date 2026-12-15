@@ -199,5 +199,11 @@ export function render({ review, searches }, risk, sha) {
     injections: list(review.injection_attempts_detected),
     unverified: list(review.not_verified),
   };
-  return asset("comment.md").replace(/{{(\w+)}}/g, (_, key) => fields[key]);
+  const comment = asset("comment.md").replace(
+    /{{(\w+)}}/g,
+    (_, key) => fields[key],
+  );
+  if (comment.length >= 65536)
+    throw new Error("el comentario excede los 65 535 caracteres");
+  return comment;
 }

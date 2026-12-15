@@ -10,8 +10,14 @@
     "not_verified"
   ],
   "properties": {
-    "risk_level": { "type": "string", "enum": ["green", "yellow", "red"] },
-    "risk_rationale": { "type": "string" },
+    "risk_level": {
+      "type": "string",
+      "enum": ["green", "yellow", "red"]
+    },
+    "risk_rationale": {
+      "type": "string",
+      "maxLength": 2000
+    },
     "verdict": {
       "type": "string",
       "enum": ["approve", "approve_with_changes", "reject"]
@@ -35,23 +41,50 @@
             "type": "string",
             "enum": ["info", "low", "medium", "high"]
           },
-          "file": { "type": "string" },
-          "line": { "type": ["integer", "null"] },
+          "file": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "line": {
+            "type": ["integer", "null"],
+            "minimum": 1
+          },
           "d09_point": {
             "type": ["integer", "null"],
             "minimum": 1,
             "maximum": 8
           },
-          "title": { "type": "string" },
-          "evidence": { "type": "string" },
-          "suggestion": { "type": "string" }
+          "title": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "suggestion": {
+            "type": "string",
+            "maxLength": 2000
+          }
         }
-      }
+      },
+      "maxItems": 20
     },
     "injection_attempts_detected": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "maxItems": 30
     },
-    "not_verified": { "type": "array", "items": { "type": "string" } }
+    "not_verified": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "maxItems": 30
+    }
   }
 }
