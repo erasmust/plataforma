@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 12/12/2026
+**Actualizado:** 15/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -63,6 +63,7 @@ El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete 
 | S-15 | Auditoría protegida en la base de datos: disparador `audit_event_append_only` en PostgreSQL que rechaza `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit.event` (ADR-019) (#105) | Juan | Hecho |
 | S-16 | Aviso diario del worker (#72): flujo `worker-watch`, cada día a las 05:30 UTC | Juan | Hecho |
 | S-17 | Borrado de datos mutables de movilidad y endurecimiento de privacidad (#129): limpieza atómica e idempotente de `student_context`, `destination_interest` y `proposal_draft` al borrar la cuenta (S-07) mediante registro en `@ea/identity`, `GET /api/estudiante/propuestas/versiones/[versionId]/exportar` solo lectura (`404` si no existe), `403` homogéneo sin fuga de existencia en destinos, borradores, versiones y exportaciones, y aviso actualizado en `/cuenta/seguridad` | Fernán | Primera fase hecha (versiones inmutables, exportaciones y `proposal_version_immutable` pendientes de `Q-06`) |
+| S-18 | Verificación de PR por riesgo y trazabilidad ([#295](https://github.com/erasmust/plataforma/issues/295)) | Fernán | En revisión. Antes de integrar, faltan la revisión independiente y la de Fernán |
 | M0 | Organizar la fase de marca (#57): Figma Education, `MA-01` y `brand/README.md` | Fernán | Hecho |
 | M1 | Nombre definitivo (#58) | Fernán y Juan | Erasmust ratificado (MA-02). Pendiente verificar la reserva del dominio. Seguimiento del identificador de GitHub ([#193](https://github.com/erasmust/plataforma/issues/193)). |
 | M2 y M5 | Estrategia, voz y comprensión del recorrido (#59 y #62) | Fernán y Juan | [Base narrativa](../brand/README.md#cómo-explicar-el-proyecto) y casos de prueba preparados. Pendientes el contraste y la decisión de voz. La revisión de la portada sigue en #197. |
@@ -97,6 +98,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 15/12/2026 · S-18 (#295, PR-12, PR-14, PR-17 y D09). La plantilla recoge el riesgo y la trazabilidad de cada PR y la CI comprueba ambos. Las PR rojas requieren revisión independiente y de Fernán antes de integrar.
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
@@ -106,4 +108,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · PR-14 (#279, #287). La visión, el perfil del proyecto y la guía de marca distinguen la demostración académica del recorrido hasta el regreso. Las propuestas #272–#278 permiten contrastar el acceso, la carga de revisión y el coste por propuesta útil.
 - 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan. El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
 - 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).
-- 12/12/2026 · I2-06a (#30, D09). El motor detecta afirmaciones administrativas en el texto del modelo, verifica los totales redundantes en ECTS y deja sin evaluar los bloques que exigirían redondear créditos. Las solicitudes pendientes usan `i2-06a.v4`.
