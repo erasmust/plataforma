@@ -99,16 +99,15 @@ export function validateStream(raw, cwd) {
     const { step_index: index, tool_name: name, tool_info: info, state } = step;
     if (
       !Number.isInteger(index) ||
-      !["read_file", "search_web"].includes(name) ||
+      name !== "read_file" ||
       info?.name !== name ||
       !["ACTIVE", "DONE"].includes(state)
     )
       throw new Error(
         `herramienta no permitida (${/^[a-z_]{1,40}$/.test(name) ? name : "desconocida"})`,
       );
-    const path =
-      name === "read_file" ? resolve(cwd, info.parameters.Path) : null;
-    if (path && !path.startsWith(cwd + sep))
+    const path = resolve(cwd, info.parameters.Path);
+    if (!path.startsWith(cwd + sep))
       throw new Error("lectura fuera de la carpeta");
     const previous = calls.get(index);
     if (
@@ -131,8 +130,8 @@ export function validateStream(raw, cwd) {
     throw new Error("respuesta ajena al esquema");
   return {
     review: parsed.data,
-    searches: tools.filter((t) => t.name === "search_web").length,
-    reads: tools.filter((t) => t.name === "read_file").length,
+    searches: 0,
+    reads: tools.length,
     tokens: Number.isSafeInteger(usage?.total_tokens)
       ? usage.total_tokens
       : null,

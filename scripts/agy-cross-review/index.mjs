@@ -11,6 +11,7 @@ import {
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { installPolicy } from "./policy.mjs";
 import {
   asset,
   criteria,
@@ -93,11 +94,7 @@ function review(number, pr, cwd) {
   const prompt = asset("prompt.txt").replace("{{number}}", number);
   save("prompt.txt", prompt);
   const home = homedir();
-  const settings = JSON.parse(asset("settings.json"));
-  settings.permissions.deny = settings.permissions.deny.map((rule) =>
-    rule.replace("<HOME>", () => home),
-  );
-  save("settings.json", JSON.stringify(settings));
+  installPolicy(cwd);
   const before = snapshot(cwd);
   const executable = process.env.PATH.split(delimiter)
     .map((dir) => resolve(dir, "agy"))

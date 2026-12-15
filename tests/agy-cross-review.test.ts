@@ -95,7 +95,7 @@ function run(
   });
 }
 it("renders an advisory in Spanish, neutralizes markup and keeps the declared level", () => {
-  const result = run("search_web");
+  const result = run();
   expect(result.status, result.stderr).toBe(0);
   const comment = readFileSync(join(folder, "comment.md"), "utf8");
   expect(result.stdout).toContain(comment);
@@ -117,7 +117,7 @@ it("renders an advisory in Spanish, neutralizes markup and keeps the declared le
     "No verificado",
     "Primero",
     "Segundo",
-    "Búsquedas web: 1",
+    "Búsquedas web: 0",
     "orquestado por el bot Erasmust",
     "no sustituye la revisión de Fernán en las PRs rojas",
   ])
@@ -173,6 +173,7 @@ it.each([
   "run_command",
   "unknown",
   "outside",
+  "search_web",
   "missingDiff",
   "incomplete",
   "tamper",
@@ -407,6 +408,7 @@ it("restricts outside reads and guards tool calls before execution", () => {
   }
   for (const name of [
     "edit_file",
+    "search_web",
     "invoke_subagent",
     "manage_subagents",
     "define_subagent",
@@ -417,4 +419,24 @@ it("restricts outside reads and guards tool calls before execution", () => {
   ]) {
     expect(check(name, "diff.patch")).toBe("deny");
   }
+});
+
+it("retains the web search count when rendering an advisory independently of validation", async () => {
+  const { render } = await import("../scripts/agy-cross-review/review.mjs");
+  const comment = render(
+    {
+      searches: 1,
+      review: {
+        risk_level: "red",
+        risk_rationale: "Cambios",
+        verdict: "reject",
+        findings: [],
+        injection_attempts_detected: [],
+        not_verified: [],
+      },
+    },
+    { risk: "rojo", origin: "declarado" },
+    sha,
+  );
+  expect(comment).toContain("Búsquedas web: 1");
 });
