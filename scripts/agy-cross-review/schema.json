@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "risk_level",
+    "risk_rationale",
+    "verdict",
+    "findings",
+    "injection_attempts_detected",
+    "not_verified"
+  ],
+  "properties": {
+    "risk_level": { "type": "string", "enum": ["green", "yellow", "red"] },
+    "risk_rationale": { "type": "string" },
+    "verdict": {
+      "type": "string",
+      "enum": ["approve", "approve_with_changes", "reject"]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "file",
+          "line",
+          "d09_point",
+          "title",
+          "evidence",
+          "suggestion"
+        ],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": ["info", "low", "medium", "high"]
+          },
+          "file": { "type": "string" },
+          "line": { "type": ["integer", "null"] },
+          "d09_point": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 8
+          },
+          "title": { "type": "string" },
+          "evidence": { "type": "string" },
+          "suggestion": { "type": "string" }
+        }
+      }
+    },
+    "injection_attempts_detected": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "not_verified": { "type": "array", "items": { "type": "string" } }
+  }
+}

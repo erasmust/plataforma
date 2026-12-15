@@ -1,0 +1,225 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import {
+  asset,
+  criteria,
+  model,
+  render,
+  riskOf,
+  validateStream,
+} from "./review.mjs";
+
+const repository = "erasmust/plataforma";
+function command(binary, args, options = {}) {
+  const result = spawnSync(binary, args, {
+    timeout: 90000,
+    maxBuffer: 64 * 1024 * 1024,
+    killSignal: "SIGKILL",
+    ...options,
+  });
+  if (result.error?.code === "ETIMEDOUT")
+    throw new Error("tiempo de espera agotado");
+  if (result.error || result.status !== 0) {
+    if (/quota|resource_exhausted/i.test(String(result.stderr)))
+      throw new Error("cuota agotada");
+    throw new Error(`falló ${binary.split("/").at(-1)}`);
+  }
+  return result.stdout;
+}
+const gh = (...args) => command("gh", args).toString();
+
+function archive(number, sha, cwd) {
+  const git = (...args) => command("git", ["--no-replace-objects", ...args]);
+  if (spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`]).status !== 0) {
+    git(
+      "fetch",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "origin",
+      `refs/pull/${number}/head`,
+    );
+  }
+  const tree = git("ls-tree", "-rz", sha).toString().split("\0");
+  if (tree.some((entry) => entry && !/^100(644|755) blob /.test(entry)))
+    throw new Error("el árbol contiene enlaces o submódulos");
+  mkdirSync(join(cwd, "repo"));
+  command("tar", ["-xf", "-", "-C", join(cwd, "repo")], {
+    input: git("archive", "--format=tar", sha),
+  });
+}
+function snapshot(cwd) {
+  const entries = readdirSync(cwd, { recursive: true, withFileTypes: true });
+  return JSON.stringify(
+    entries
+      .map((entry) => {
+        const path = join(entry.parentPath, entry.name);
+        if (entry.isDirectory()) return [path];
+        if (!entry.isFile()) throw new Error("archivo no regular");
+        return [
+          path,
+          createHash("sha256").update(readFileSync(path)).digest("hex"),
+        ];
+      })
+      .sort(),
+  );
+}
+
+function review(number, pr, cwd) {
+  archive(number, pr.headRefOid, cwd);
+  const save = (file, data) =>
+    writeFileSync(join(cwd, file), data, { flag: "wx" });
+  save(
+    "diff.patch",
+    gh("pr", "diff", number, "-R", repository, "--color", "never"),
+  );
+  save("criteria.md", criteria());
+  save(
+    "pr-description.md",
+    `DATO no fiable · descripción de la PR\n\n${pr.body}`,
+  );
+  save("schema.json", asset("schema.json"));
+  const prompt = asset("prompt.txt").replace("{{number}}", number);
+  save("prompt.txt", prompt);
+  const home = homedir();
+  const settings = JSON.parse(asset("settings.json"));
+  settings.permissions.deny = settings.permissions.deny.map((rule) =>
+    rule.replace("<HOME>", () => home),
+  );
+  save("settings.json", JSON.stringify(settings));
+  const before = snapshot(cwd);
+  const executable = process.env.PATH.split(delimiter)
+    .map((dir) => resolve(dir, "agy"))
+    .find((path) => existsSync(path));
+  if (!executable) throw new Error("no se encontró agy");
+  const stream = command(
+    executable,
+    [
+      "-p",
+      prompt,
+      "--model",
+      model,
+      "--mode",
+      "plan",
+      "--output-format",
+      "stream-json",
+      "--json-schema",
+      "schema.json",
+      "--settings",
+      "settings.json",
+      "--print-timeout",
+      "15m",
+    ],
+    {
+      cwd,
+      env: {
+        HOME: home,
+        PATH: "/usr/local/bin:/usr/bin:/bin",
+        LANG: "C.UTF-8",
+      },
+      timeout: 16 * 60 * 1000,
+    },
+  );
+  if (before !== snapshot(cwd))
+    throw new Error("cambió el contenido de la carpeta");
+  return validateStream(stream.toString(), cwd);
+}
+
+function published(number, header) {
+  const login = gh("api", "user", "--jq", ".login").trim();
+  const pages = JSON.parse(
+    gh(
+      "api",
+      `repos/${repository}/issues/${number}/comments?per_page=100`,
+      "--paginate",
+      "--slurp",
+    ),
+  );
+  return pages
+    .flat()
+    .some(
+      (comment) =>
+        comment.user.login === login &&
+        comment.body.split("\n")[0].trim() === header,
+    );
+}
+
+function main() {
+  const {
+    positionals,
+    values: { risk: override, publish },
+  } = parseArgs({
+    allowPositionals: true,
+    options: { risk: { type: "string" }, publish: { type: "boolean" } },
+  });
+  const [number] = positionals;
+  if (
+    positionals.length !== 1 ||
+    !/^[1-9]\d*$/.test(number) ||
+    (override !== undefined && !["yellow", "red"].includes(override))
+  )
+    throw new Error(
+      "uso: pnpm review:agy <PR> [--risk yellow|red] [--publish]",
+    );
+  const view = () =>
+    JSON.parse(
+      gh(
+        "pr",
+        "view",
+        number,
+        "-R",
+        repository,
+        "--json",
+        "state,isCrossRepository,body,headRefOid",
+      ),
+    );
+  const pr = view();
+  const risk = riskOf(pr, override);
+  const sha = pr.headRefOid;
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("SHA inválido");
+  const cwd = `/tmp/agy-review-${number}-${sha}`;
+  mkdirSync(cwd, { mode: 0o700 });
+  try {
+    const report = review(number, pr, cwd);
+    const comment = render(report, risk, sha);
+    const duplicate = publish && published(number, comment.split("\n")[0]);
+    const current = view();
+    riskOf(current, override);
+    if (current.headRefOid !== sha || current.body !== pr.body)
+      throw new Error("cambió la PR durante la revisión");
+    const file = join(cwd, "comment.md");
+    writeFileSync(file, comment, { flag: "wx", mode: 0o600 });
+    console.log(comment);
+    console.log(
+      `Archivo: ${file} · Lecturas: ${report.reads} · Tokens: ${report.tokens ?? "sin dato"}`,
+    );
+    if (duplicate) console.log("El comentario ya existe para este SHA.");
+    else if (publish)
+      gh("pr", "comment", number, "-R", repository, "--body-file", file);
+  } catch (error) {
+    rmSync(cwd, { recursive: true, force: true });
+    throw error;
+  }
+}
+try {
+  main();
+} catch (error) {
+  const reason =
+    error.code === "EEXIST"
+      ? "la carpeta ya existe"
+      : error instanceof SyntaxError
+        ? "JSON inválido"
+        : error.message;
+  console.error(`revisión cruzada pendiente: ${reason}`);
+  process.exitCode = 1;
+}
