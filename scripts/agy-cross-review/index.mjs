@@ -23,6 +23,8 @@ import {
 } from "./review.mjs";
 
 const repository = "erasmust/plataforma";
+const shaPattern = /^[a-f0-9]{40}$/;
+const fields = "state,isCrossRepository,headRefOid,baseRefName,baseRefOid";
 function command(binary, args, options = {}) {
   const result = spawnSync(binary, args, {
     timeout: 90000,
@@ -169,17 +171,21 @@ function main() {
     throw new Error(
       "uso: pnpm review:agy <PR> [--risk yellow|red] [--publish]",
     );
-  const view = (fields) => {
+  const view = (columns) => {
     const pr = JSON.parse(
-      gh("pr", "view", number, "-R", repository, "--json", fields),
+      gh("pr", "view", number, "-R", repository, "--json", columns),
     );
     requireOpenInternalPr(pr);
+    if (pr.baseRefName !== "main")
+      throw new Error("la rama base debe ser main");
+    if (!shaPattern.test(pr.baseRefOid))
+      throw new Error("SHA de base inválido");
     return pr;
   };
-  const pr = view("state,isCrossRepository,headRefOid,body");
+  const pr = view(`${fields},body`);
   const risk = riskOf(pr, override);
   const sha = pr.headRefOid;
-  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("SHA inválido");
+  if (!shaPattern.test(sha)) throw new Error("SHA inválido");
   const cwd = `/tmp/agy-review-${number}-${sha}`;
   mkdirSync(cwd, { mode: 0o700 });
   try {
@@ -189,7 +195,9 @@ function main() {
     );
     const comment = render(report, risk, sha);
     const duplicate = publish && published(number, comment.split("\n")[0]);
-    const current = view("state,isCrossRepository,headRefOid");
+    const current = view(fields);
+    if (current.baseRefOid !== pr.baseRefOid)
+      throw new Error("cambió el SHA de la base durante la revisión");
     if (current.headRefOid !== sha)
       throw new Error("cambió el SHA de la PR durante la revisión");
     const file = join(cwd, "comment.md");
