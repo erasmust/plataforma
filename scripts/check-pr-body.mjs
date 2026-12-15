@@ -62,10 +62,12 @@ if (!["verde", "amarillo", "rojo"].includes(field("Nivel de riesgo"))) {
     'Escribe una sola línea "- Nivel de riesgo: " seguida de verde, amarillo o rojo.',
   );
 }
+const visibleCharacter =
+  /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/u;
 for (const name of ["Harness", "Modelo", "Esfuerzo", "Orquestador"]) {
-  if (!field(name)) {
+  if (!visibleCharacter.test(field(name))) {
     errors.push(
-      `Completa una sola línea "- ${name}: " con un valor fuera del comentario.`,
+      `Completa una sola línea "- ${name}: " con un valor visible fuera del comentario.`,
     );
   }
 }

@@ -90,6 +90,32 @@ describe("PR body validation (S-18)", () => {
     }
   });
 
+  it.each([
+    ["empty", ""],
+    ["whitespace", " \t "],
+    ["U+200B", "\u200B"],
+    ["U+200C", "\u200C"],
+    ["U+200D", "\u200D"],
+    ["U+FEFF", "\uFEFF"],
+    ["U+2060", "\u2060"],
+    ["U+00AD", "\u00AD"],
+    ["U+034F", "\u034F"],
+    ["U+FE0F", "\uFE0F"],
+    ["mixed", " \u200B\u200D\uFEFF\u2060\t<!-- example -->"],
+  ])("reports all five fields when values are invisible (%s)", (_, value) => {
+    const text = body.replace(/: .*/g, `: ${value}`);
+    const result = check(text);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Nivel de riesgo");
+    for (const [name] of fields) expect.soft(result.stderr).toContain(name);
+  });
+
+  it.each(fields)("rejects an invisible %s on its own", (name, value) => {
+    const result = check(body.replace(value, "\u200B\u2060"));
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(name);
+  });
+
   it("reports all missing fields until the template is filled in", () => {
     const template = readFileSync(
       join(root, ".github/pull_request_template.md"),
