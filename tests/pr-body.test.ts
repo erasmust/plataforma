@@ -110,6 +110,41 @@ describe("PR body validation (S-18)", () => {
     expect(check(`<!--\n${body}\n-->`).stderr).toContain("Nivel de riesgo");
   });
 
+  describe.each(["```", "~~~"])("Markdown fence %s", (fence) => {
+    it("rejects a level that only appears in an example", () => {
+      const text = body.replace(
+        "- Nivel de riesgo: verde",
+        `${fence}md\n- Nivel de riesgo: rojo\n${fence}`,
+      );
+      expect(check(text).stderr).toContain("Nivel de riesgo");
+    });
+
+    it("ignores a conflicting level inside an example", () => {
+      const example = `  ${fence}markdown\r\n- Nivel de riesgo: rojo\r\n  ${fence}`;
+      expect(check(`${example}\r\n${body}`).status).toBe(0);
+    });
+
+    it("ignores fields through a matching close of sufficient length", () => {
+      const other = fence === "```" ? "~~~" : "```";
+      const example = [
+        fence + fence,
+        fence,
+        other,
+        body,
+        fence + fence + fence,
+      ];
+      expect(check([...example, body].join("\n")).status).toBe(0);
+    });
+
+    it("ignores unclosed fences through the end of the body", () => {
+      expect(check(`${fence}\n${body}`).stderr).toContain("Harness");
+    });
+
+    it("does not interpret HTML comments in examples", () => {
+      expect(check(`${fence}\n<!--\n${fence}\n${body}`).status).toBe(0);
+    });
+  });
+
   it("rejects conflicting levels without logging the input", () => {
     const result = check(
       `${body}\n- Nivel de riesgo: rojo\n::warning::untrusted`,

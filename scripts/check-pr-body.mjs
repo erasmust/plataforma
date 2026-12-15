@@ -18,10 +18,37 @@ if (user.type === "Bot" || user.login?.endsWith("[bot]")) {
   process.exit(0);
 }
 
-const lines = (body ?? "")
-  .replace(/<!--.*?(?:-->|$)/gs, "")
-  .split("\n")
-  .map((line) => line.trim());
+function declarationLines(markdown) {
+  const lines = [];
+  let fence = "";
+  let inComment = false;
+  for (const line of markdown.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      // Only a bare fence of the same kind, at least as long, can close it.
+      if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = "";
+      continue;
+    }
+    if (
+      !inComment &&
+      marker &&
+      !(marker[1][0] === "`" && marker[2].includes("`"))
+    ) {
+      fence = marker[1];
+      continue;
+    }
+
+    const text = inComment ? `<!--${line}` : line;
+    const visible = text.replace(/<!--.*?(-->|$)/g, (_, end) => {
+      inComment = !end;
+      return "";
+    });
+    lines.push(visible.trim());
+  }
+  return lines;
+}
+
+const lines = declarationLines(body ?? "");
 
 function field(name) {
   const prefix = `- ${name}:`;
