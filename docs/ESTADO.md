@@ -1,10 +1,12 @@
 # Estado del proyecto
 
-**Actualizado:** 12/12/2026
+**Actualizado:** 15/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
+
+**Proceso de revisión.** Valorar con Fernán y Juan la [segunda opinión con Antigravity](../scripts/agy-cross-review/README.md) para PR amarillas y rojas ([#299](https://github.com/erasmust/plataforma/issues/299)). Queda pendiente su incorporación al plan.
 
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
@@ -97,6 +99,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 15/12/2026 · Propuesta #299. El coordinador puede generar una opinión local sobre una PR y comprobar el SHA antes de publicarla de forma opcional.
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
@@ -106,4 +109,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · PR-14 (#279, #287). La visión, el perfil del proyecto y la guía de marca distinguen la demostración académica del recorrido hasta el regreso. Las propuestas #272–#278 permiten contrastar el acceso, la carga de revisión y el coste por propuesta útil.
 - 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan. El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
 - 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).
-- 12/12/2026 · I2-06a (#30, D09). El motor detecta afirmaciones administrativas en el texto del modelo, verifica los totales redundantes en ECTS y deja sin evaluar los bloques que exigirían redondear créditos. Las solicitudes pendientes usan `i2-06a.v4`.
