@@ -13,7 +13,7 @@
     "@ea/audit": "workspace:*",
     "@ea/db": "workspace:*",
     "@ea/notifications": "workspace:*",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"
   }
