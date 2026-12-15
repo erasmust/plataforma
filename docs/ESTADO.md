@@ -99,7 +99,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 16/12/2026 · Propuesta #299. La revisión cruzada conserva su vigencia si se edita la descripción de la PR. Si cambia el SHA de cabeza, el coordinador debe repetir la revisión antes de publicar la opinión.
+- 16/12/2026 · Propuesta #299. La revisión cruzada limita las lecturas a la carpeta temporal. Conserva la opinión al editar la descripción de la PR y la descarta si cambia el SHA de cabeza o la base en `main`.
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
