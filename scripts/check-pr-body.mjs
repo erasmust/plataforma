@@ -57,7 +57,12 @@ function field(name) {
   if (matches.length !== 1) return "";
   return matches[0]
     .slice(prefix.length)
-    .replace(/\u2800|&nbsp;/g, " ")
+    .replaceAll("&nbsp;", " ")
+    .replace(/&#(?:(\d{1,7})|x([\da-f]{1,6}));/gi, (ref, decimal, hex) => {
+      const code = hex ? Number.parseInt(hex, 16) : Number(decimal);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : ref;
+    })
+    .replaceAll("\u2800", " ")
     .trim();
 }
 
