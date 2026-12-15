@@ -17,17 +17,21 @@ const body = [
 ].join("\n");
 
 function check(text: string | null, type = "User", login = "contributor") {
+  const event = { pull_request: { body: text, user: { type, login } } };
+  return checkEvent(JSON.stringify(event));
+}
+
+function checkEvent(payload?: string) {
   const dir = mkdtempSync(join(tmpdir(), "pr-body-"));
   try {
     const path = join(dir, "event.json");
-    const event = { pull_request: { body: text, user: { type, login } } };
-    writeFileSync(path, JSON.stringify(event));
+    if (payload !== undefined) writeFileSync(path, payload);
     return spawnSync(
       process.execPath,
       [join(root, "scripts/check-pr-body.mjs")],
       {
         encoding: "utf8",
-        env: { GITHUB_EVENT_PATH: path },
+        env: payload === undefined ? {} : { GITHUB_EVENT_PATH: path },
       },
     );
   } finally {
@@ -36,6 +40,28 @@ function check(text: string | null, type = "User", login = "contributor") {
 }
 
 describe("PR body validation (S-18)", () => {
+  it.each([
+    ["missing GITHUB_EVENT_PATH", undefined],
+    [
+      "invalid JSON",
+      '{"pull_request":{"body":"private-description"},"event-marker":}',
+    ],
+    [
+      "missing user",
+      JSON.stringify({
+        action: "event-marker",
+        pull_request: { body: "private-description" },
+      }),
+    ],
+  ] as const)("fails without disclosing event data for %s", (_, payload) => {
+    const result = checkEvent(payload);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr.trim()).toBe(
+      "No se pudo leer el evento de la PR desde GITHUB_EVENT_PATH.",
+    );
+  });
+
   it("keeps the PR body and author out of the workflow log", () => {
     const workflow = readFileSync(
       join(root, ".github/workflows/pr-body.yml"),
