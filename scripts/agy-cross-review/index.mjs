@@ -135,7 +135,10 @@ function review(number, pr, cwd) {
   return validateStream(stream.toString(), cwd);
 }
 
-function published(number, header) {
+function published(number, sha) {
+  const header = asset("comment.md")
+    .split("\n")[0]
+    .replace("{{sha}}", sha.slice(0, 12));
   const login = gh("api", "user", "--jq", ".login").trim();
   const pages = JSON.parse(
     gh(
@@ -149,8 +152,8 @@ function published(number, header) {
     .flat()
     .some(
       (comment) =>
-        comment.user.login === login &&
-        comment.body.split("\n")[0].trim() === header,
+        comment.user?.login === login &&
+        (comment.body ?? "").split("\n")[0].trim() === header,
     );
 }
 
@@ -186,6 +189,11 @@ function main() {
   const risk = riskOf(pr, override);
   const sha = pr.headRefOid;
   if (!shaPattern.test(sha)) throw new Error("SHA inválido");
+  const duplicate = "El comentario ya existe para este SHA.";
+  if (publish && published(number, sha)) {
+    console.log(duplicate);
+    return;
+  }
   const cwd = `/tmp/agy-review-${number}-${sha}`;
   mkdirSync(cwd, { mode: 0o700 });
   try {
@@ -194,7 +202,7 @@ function main() {
       `read_file: ${report.reads} · search_web: ${report.searches} · Tokens: ${report.tokens ?? "sin dato"}`,
     );
     const comment = render(report, risk, sha);
-    const duplicate = publish && published(number, comment.split("\n")[0]);
+    const alreadyPublished = publish && published(number, sha);
     const current = view(fields);
     if (current.baseRefOid !== pr.baseRefOid)
       throw new Error("cambió el SHA de la base durante la revisión");
@@ -204,7 +212,7 @@ function main() {
     writeFileSync(file, comment, { flag: "wx", mode: 0o600 });
     console.log(comment);
     console.log(`Archivo: ${file}`);
-    if (duplicate) console.log("El comentario ya existe para este SHA.");
+    if (alreadyPublished) console.log(duplicate);
     else if (publish)
       gh("pr", "comment", number, "-R", repository, "--body-file", file);
   } catch (error) {
