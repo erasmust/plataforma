@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -9,12 +8,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { installPolicy } from "./policy.mjs";
 import {
   asset,
   criteria,
+  findReviewer,
   model,
   render,
   requireOpenInternalPr,
@@ -98,12 +98,8 @@ function review(number, pr, cwd) {
   const home = homedir();
   installPolicy(cwd);
   const before = snapshot(cwd);
-  const executable = process.env.PATH.split(delimiter)
-    .map((dir) => resolve(dir, "agy"))
-    .find((path) => existsSync(path));
-  if (!executable) throw new Error("no se encontró agy");
   const stream = command(
-    executable,
+    findReviewer(process.env.PATH),
     [
       "-p",
       prompt,

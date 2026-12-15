@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { accessSync, constants, readFileSync, statSync } from "node:fs";
+import { delimiter, isAbsolute, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
@@ -8,6 +8,22 @@ export const asset = (file) =>
 export const model = "gemini-4-neon-high";
 const schema = z.fromJSONSchema(JSON.parse(asset("schema.json")));
 const levels = { green: "verde", yellow: "amarillo", red: "rojo" };
+
+export function findReviewer(path) {
+  if (!path) throw new Error("PATH no definido");
+  for (const dir of path.split(delimiter)) {
+    if (!isAbsolute(dir)) continue;
+    const candidate = resolve(dir, "agy");
+    try {
+      if (!statSync(candidate).isFile()) continue;
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Ignore missing or inaccessible candidates, as in a normal PATH lookup.
+    }
+  }
+  throw new Error("no se encontró un ejecutable agy en PATH");
+}
 
 export function requireOpenInternalPr(pr) {
   if (pr.state !== "OPEN") throw new Error("la PR no está abierta");
