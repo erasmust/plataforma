@@ -136,6 +136,20 @@ describe("PR body validation (S-18)", () => {
     expect(check(`<!--\n${body}\n-->`).stderr).toContain("Nivel de riesgo");
   });
 
+  it.each([
+    ["U+2028", "\u2028"],
+    ["U+2029", "\u2029"],
+  ])(
+    "keeps all declarations hidden after <!-- followed by %s",
+    (_, separator) => {
+      const result = check(`<!--${separator}\n${body}\n-->`);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("Nivel de riesgo");
+      for (const [name] of fields) expect(result.stderr).toContain(name);
+      expect(check(`<!--${separator}\n${body}\n-->\n${body}`).status).toBe(0);
+    },
+  );
+
   describe.each(["```", "~~~"])("Markdown fence %s", (fence) => {
     it("rejects a level that only appears in an example", () => {
       const text = body.replace(

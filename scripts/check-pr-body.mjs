@@ -39,7 +39,7 @@ function declarationLines(markdown) {
     }
 
     const text = inComment ? `<!--${line}` : line;
-    const visible = text.replace(/<!--.*?(-->|$)/g, (_, end) => {
+    const visible = text.replace(/<!--.*?(-->|$)/gs, (_, end) => {
       inComment = !end;
       return "";
     });
