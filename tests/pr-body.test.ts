@@ -184,6 +184,15 @@ describe("PR body validation (S-18)", () => {
   );
 
   describe.each(["```", "~~~"])("Markdown fence %s", (fence) => {
+    it("only allows ASCII spaces and tabs after a closing fence", () => {
+      for (const suffix of ["\u00A0", " \u2007\t"]) {
+        const result = check(`${fence}\n${fence}${suffix}\n${body}`);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("Nivel de riesgo");
+      }
+      expect(check(`${fence}\n${fence} \t \n${body}`).status).toBe(0);
+    });
+
     it("rejects a level that only appears in an example", () => {
       const text = body.replace(
         "- Nivel de riesgo: verde",

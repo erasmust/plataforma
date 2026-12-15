@@ -26,7 +26,8 @@ function declarationLines(markdown) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
       // Only a bare fence of the same kind, at least as long, can close it.
-      if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = "";
+      if (marker?.[1].startsWith(fence) && /^[ \t]*$/.test(marker[2]))
+        fence = "";
       continue;
     }
     if (
