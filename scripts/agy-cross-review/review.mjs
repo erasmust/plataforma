@@ -9,10 +9,13 @@ export const model = "gemini-4-neon-high";
 const schema = z.fromJSONSchema(JSON.parse(asset("schema.json")));
 const levels = { green: "verde", yellow: "amarillo", red: "rojo" };
 
-export function riskOf(pr, override) {
+export function requireOpenInternalPr(pr) {
   if (pr.state !== "OPEN") throw new Error("la PR no está abierta");
   if (pr.isCrossRepository !== false)
     throw new Error("la PR procede de un fork");
+}
+
+export function riskOf(pr, override) {
   const sections = pr.body
     .replaceAll("\r", "")
     .split(/^## /m)

@@ -178,6 +178,8 @@ it.each([
   const result = run(scenario, ["--publish"]);
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("revisión cruzada pendiente:");
+  if (scenario === "advanced")
+    expect(result.stderr).toContain("cambió el SHA de la PR");
   expect(
     read("calls")
       .split("\n")
@@ -229,14 +231,16 @@ it("checks subsequent pages for an existing opinion by the publisher", () => {
   expect(result.stdout).toContain("ya existe");
 });
 
-it("reports tool counts but withholds a stale review when only the description changed", () => {
-  const result = run("edited", ["--publish"]);
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain(
-    "revisión cruzada pendiente: cambió la descripción",
-  );
-  expect(result.stdout).toContain("read_file: 1 · search_web: 0");
-  expect(result.stdout).not.toContain(header);
-  expect(read("calls")).not.toContain("pr comment");
-  expect(existsSync(folder)).toBe(false);
-});
+it.each(["edited", "removedRisk"])(
+  "keeps the review when only the description changes (%s)",
+  (scenario) => {
+    const result = run(scenario);
+    expect(result.status, result.stderr).toBe(0);
+    const comment = readFileSync(join(folder, "comment.md"), "utf8");
+    expect(comment.startsWith(header)).toBe(true);
+    expect(comment).toContain("Riesgo declarado: amarillo");
+    expect(result.stdout).toContain(comment);
+    expect(result.stdout).toContain("read_file: 1 · search_web: 0");
+    expect(read("calls")).not.toContain("pr comment");
+  },
+);

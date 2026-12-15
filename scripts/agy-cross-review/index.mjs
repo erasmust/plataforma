@@ -16,6 +16,7 @@ import {
   criteria,
   model,
   render,
+  requireOpenInternalPr,
   riskOf,
   validateStream,
 } from "./review.mjs";
@@ -171,19 +172,14 @@ function main() {
     throw new Error(
       "uso: pnpm review:agy <PR> [--risk yellow|red] [--publish]",
     );
-  const view = () =>
-    JSON.parse(
-      gh(
-        "pr",
-        "view",
-        number,
-        "-R",
-        repository,
-        "--json",
-        "state,isCrossRepository,body,headRefOid",
-      ),
+  const view = (fields) => {
+    const pr = JSON.parse(
+      gh("pr", "view", number, "-R", repository, "--json", fields),
     );
-  const pr = view();
+    requireOpenInternalPr(pr);
+    return pr;
+  };
+  const pr = view("state,isCrossRepository,headRefOid,body");
   const risk = riskOf(pr, override);
   const sha = pr.headRefOid;
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("SHA inválido");
@@ -196,12 +192,9 @@ function main() {
     );
     const comment = render(report, risk, sha);
     const duplicate = publish && published(number, comment.split("\n")[0]);
-    const current = view();
-    riskOf(current, override);
+    const current = view("state,isCrossRepository,headRefOid");
     if (current.headRefOid !== sha)
       throw new Error("cambió el SHA de la PR durante la revisión");
-    if (current.body !== pr.body)
-      throw new Error("cambió la descripción de la PR durante la revisión");
     const file = join(cwd, "comment.md");
     writeFileSync(file, comment, { flag: "wx", mode: 0o600 });
     console.log(comment);
