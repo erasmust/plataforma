@@ -99,6 +99,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 17/12/2026 · PR-14 (#306, #307). Se organiza la investigación sobre coordinación, fichas de destino, seguimiento hasta el regreso y colaboración institucional. La asignación de un caso y el acceso a una versión se evaluarán por separado.
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
@@ -108,4 +109,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · PR-14 (#279, #287). La visión, el perfil del proyecto y la guía de marca distinguen la demostración académica del recorrido hasta el regreso. Las propuestas #272–#278 permiten contrastar el acceso, la carga de revisión y el coste por propuesta útil.
 - 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan. El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
 - 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).
-- 12/12/2026 · I2-06a (#30, D09). El motor detecta afirmaciones administrativas en el texto del modelo, verifica los totales redundantes en ECTS y deja sin evaluar los bloques que exigirían redondear créditos. Las solicitudes pendientes usan `i2-06a.v4`.
