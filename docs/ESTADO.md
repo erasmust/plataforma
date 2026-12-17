@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 12/12/2026
+**Actualizado:** 17/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -9,6 +9,8 @@
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
+
+**Movilidad compartida.** La [hoja de ruta de propuestas](https://github.com/erasmust/plataforma/issues/306) reúne los próximos ensayos. Empezar por una asignatura en dos destinos piloto. Simular que el centro asigna el caso, el estudiante pregunta por la materia y después comparte una versión concreta. Comprobar qué puede ver coordinación antes y después de compartirla y qué cambia al reasignar el caso. Medir el tiempo de ambas partes en [el ensayo con el centro](https://github.com/erasmust/plataforma/issues/278). Son propuestas pendientes de decisión conjunta y de incorporación al plan.
 
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
 
