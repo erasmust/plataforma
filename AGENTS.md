@@ -69,9 +69,9 @@ Si te piden la siguiente tarea, consulta [mis issues abiertas](https://github.co
   - dependencias o servicios con coste;
   - despliegue y secretos.
 
-  Todo cambio crítico es rojo. Documenta en la PR la auditoría D09 punto por punto, incluidos los casos negativos de permisos, la ausencia de datos personales y secretos y la veracidad de los textos académicos. Fernán debe revisar toda PR roja antes de integrarla.
+  Todo cambio crítico es rojo. Documenta en la PR la auditoría D09 punto por punto, incluidos los casos negativos de permisos, la ausencia de datos personales y secretos y la veracidad de los textos académicos. Deja constancia de la revisión independiente y de cómo se resolvió cada bloqueo.
 - **Decisiones humanas.** Si una tarea exige decidir algo nuevo que no está aprobado en `PLAN.md` o `DECISIONES.md` (decisiones abiertas `Q-xx`, fuentes nuevas sin aprobar `FU-xx`, alcance fuera de plan según `PR-14`, marca `M1`–`M5`, servicios o recursos con coste, dudas legales `Q-06`, configuración del repositorio, secretos o despliegue a producción), **se para y se consulta a Fernán y Juan** antes de ejecutar o integrar.
-- **PR verdes y amarillas.** Fernán y Juan pueden integrar sus PR de paquetes aprobados de forma autónoma tras la verificación correspondiente.
+- **Integración delegada.** En paquetes aprobados, Fernán y Juan pueden integrar o encargar a un agente que integre por ellos. Antes de hacerlo, comprueba la CI de la última revisión, las pruebas y los vistos buenos aplicables. Si quedan bloqueos, detente.
 - **Pruebas.** Cada cambio llega con las suyas, y los permisos se prueban con casos negativos para cada actor.
 - **Necesita permiso explícito:** publicar, desplegar a producción, contactar a personas, pagar o crear recursos con coste, o cambiar la configuración del repositorio.
 - **Nunca** debilites pruebas para que la CI pase ni subas secretos.
@@ -82,7 +82,11 @@ Declara y justifica en el cuerpo de la PR el nivel más alto según lo que podr�
 
 - **Verde** · Documentación, pruebas o refactorización sin cambio de comportamiento. Exige CI en verde.
 - **Amarillo** · Cambio de comportamiento que no sea rojo. Exige prueba de aceptación y CI en verde.
-- **Rojo** · Siempre que afecte a un punto de D09, datos de instituciones o fuentes, despliegue o infraestructura (incluida la CI), seguridad, permisos, secretos, asuntos legales, privacidad o datos personales. Además de lo exigido en amarillo, requiere auditoría D09 punto por punto, revisor independiente y revisión de Fernán antes de integrar.
+- **Rojo** · Siempre que afecte a un punto de D09, datos de instituciones o fuentes, despliegue o infraestructura (incluida la CI), seguridad, permisos, secretos, asuntos legales, privacidad o datos personales. Además de lo exigido en amarillo, requiere auditoría D09 punto por punto y revisión independiente por otra persona o por un agente que no haya elaborado el cambio.
+
+**Dentro de las rojas**, pide el visto bueno de **Fernán o Juan** si se cambian permisos, se amplía la exposición de datos personales, se arriesga una pérdida irreversible o se debilita un control. Explica qué cambia, el riesgo y las pruebas. Basta la conformidad explícita de uno en el chat o en GitHub. Registra en la PR quién la dio y qué cubre, sin copiar conversaciones privadas. Si cambia el riesgo, vuelve a consultarlo. Las decisiones conjuntas del apartado anterior siguen requiriendo a ambos.
+
+Para verificaciones sencillas, delega en un modelo ligero disponible, como Sol. Reserva una segunda opinión adicional para una duda concreta o un cambio especialmente delicado. Es opcional y no se ejecuta en cada PR. La CI comprueba el formato de la declaración. Quien integra verifica su contenido.
 
 **Trazabilidad (PR-12).** Indica en el cuerpo de cada PR el harness, el modelo, el esfuerzo y quién la orquestó (o «humano»). Estos datos no atribuyen autoría. Los commits no mencionan agentes.
 

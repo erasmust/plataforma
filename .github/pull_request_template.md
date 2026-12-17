@@ -26,8 +26,9 @@
 - [ ] Todos los niveles · CI en verde.
 - [ ] Amarillo y rojo · Prueba de aceptación con resultado.
 - [ ] Rojo · Auditoría D09 punto por punto, con evidencia o motivo por el que no aplica.
-- [ ] Rojo · Revisión independiente completada.
-- [ ] Rojo · Fernán ha revisado la PR antes de integrarla (PR-17).
+- [ ] Rojo · Revisión independiente completada por otra persona o agente, sin bloqueos pendientes.
+- [ ] Rojo · Se ha comprobado si hace falta visto bueno humano (PR-17).
+  <!-- Si cambian permisos, aumenta la exposición de datos personales, hay riesgo de pérdida irreversible o se debilita un control, indica el riesgo, las pruebas y quién dio su visto bueno (Fernán o Juan, también por chat). En los demás casos basta explicar por qué no aplica. Un agente puede integrar tras comprobar los requisitos. -->
 
 ## Lista
 - [ ] Hace solo lo que dice el paquete de [PLAN.md](../blob/main/docs/PLAN.md); lo que no estaba en el plan está en una issue «Propuesta».
