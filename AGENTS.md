@@ -23,6 +23,15 @@ Deciden Fernán y Juan; los agentes proponen y ejecutan.
 
 4. Si una petición contradice algo de DECISIONES.md o del PLAN, avisa y pregunta antes de seguir.
 
+## Elegir una tarea en equipo
+
+Si te piden la siguiente tarea, consulta [mis issues abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me) con la cuenta de quien te la encarga y el [índice de prioridades y bloqueos](https://github.com/erasmust/plataforma/issues/327). Por terminal puedes usar `gh issue list --assignee @me` y `gh pr list`.
+
+1. Elige la primera acción disponible por prioridad, de P0 a P3. Comprueba en la issue la asignación vigente, sus dependencias y el último avance. El turno sugerido puede cambiar. Que una prueba esté lista solo habilita esa prueba.
+2. Antes de abrir una rama, busca PR y reservas sobre los mismos archivos o la misma migración. Deja en la issue el alcance y la rama. Si ya hay alguien trabajando en esa parte, elige otra acción libre.
+3. Si coordinas varios agentes, reparte ámbitos separados. Puedes delegar inventarios y comprobaciones repetitivas a modelos ligeros y revisar sus resultados antes de integrarlos.
+4. Al parar, registra en la issue el resultado y la PR o el bloqueo concreto con el siguiente paso. Para retomar, consulta siempre el estado actual aunque el reparto inicial diga otra cosa.
+
 ## Qué trabajo se puede hacer
 
 - **Solo paquetes de [PLAN.md](docs/PLAN.md)** que estén listos, con su issue de GitHub asignada a la persona que te encarga el trabajo.
@@ -59,12 +68,29 @@ Deciden Fernán y Juan; los agentes proponen y ejecutan.
   - migraciones de base de datos;
   - dependencias o servicios con coste;
   - despliegue y secretos.
-  Para paquetes **ya aprobados en `PLAN.md`**, tanto Fernán como Juan tienen **autonomía simétrica total**: el flujo de quien encargó la tarea pasa una **auditoría D09 estricta** (comprobar cada punto aplicable de la lista, casos negativos de permisos, ausencia de PII y secretos, textos académicos honestos y CI en verde) y **puede integrar la PR sin esperar aprobación cruzada del otro fundador**, dejando constancia en la PR de qué puntos críticos se revisaron.
-- **Único punto de fricción: decisiones humanas.** Si una tarea exige decidir algo nuevo que no está aprobado en `PLAN.md` o `DECISIONES.md` (decisiones abiertas `Q-xx`, fuentes nuevas sin aprobar `FU-xx`, alcance fuera de plan según `PR-14`, marca `M1`–`M5`, servicios o recursos con coste, dudas legales `Q-06`, configuración del repositorio, secretos o despliegue a producción), **se para y se consulta a Fernán y Juan** antes de ejecutar o integrar.
-- **Resto de cambios.** Se integran de forma autónoma con la CI en verde por cualquiera de los dos fundadores.
+
+  Todo cambio crítico es rojo. Documenta en la PR la auditoría D09 punto por punto, incluidos los casos negativos de permisos, la ausencia de datos personales y secretos y la veracidad de los textos académicos. Deja constancia de la revisión independiente y de cómo se resolvió cada bloqueo.
+- **Decisiones humanas.** Si una tarea exige decidir algo nuevo que no está aprobado en `PLAN.md` o `DECISIONES.md` (decisiones abiertas `Q-xx`, fuentes nuevas sin aprobar `FU-xx`, alcance fuera de plan según `PR-14`, marca `M1`–`M5`, servicios o recursos con coste, dudas legales `Q-06`, configuración del repositorio, secretos o despliegue a producción), **se para y se consulta a Fernán y Juan** antes de ejecutar o integrar.
+- **Integración delegada.** En paquetes aprobados, Fernán y Juan pueden integrar o encargar a un agente que integre por ellos. Antes de hacerlo, comprueba la CI de la última revisión, las pruebas y los vistos buenos aplicables. Si quedan bloqueos, detente.
 - **Pruebas.** Cada cambio llega con las suyas, y los permisos se prueban con casos negativos para cada actor.
 - **Necesita permiso explícito:** publicar, desplegar a producción, contactar a personas, pagar o crear recursos con coste, o cambiar la configuración del repositorio.
 - **Nunca** debilites pruebas para que la CI pase ni subas secretos.
+
+### Verificación por riesgo
+
+Declara y justifica en el cuerpo de la PR el nivel más alto según lo que podría romperse.
+
+- **Verde** · Documentación, pruebas o refactorización sin cambio de comportamiento. Exige CI en verde.
+- **Amarillo** · Cambio de comportamiento que no sea rojo. Exige prueba de aceptación y CI en verde.
+- **Rojo** · Siempre que afecte a un punto de D09, datos de instituciones o fuentes, despliegue o infraestructura (incluida la CI), seguridad, permisos, secretos, asuntos legales, privacidad o datos personales. Además de lo exigido en amarillo, requiere auditoría D09 punto por punto y revisión independiente por otra persona o por un agente que no haya elaborado el cambio.
+
+**Dentro de las rojas**, pide el visto bueno de **Fernán o Juan** si se cambian permisos, se amplía la exposición de datos personales, se arriesga una pérdida irreversible o se debilita un control. Explica qué cambia, el riesgo y las pruebas. Basta la conformidad explícita de uno en el chat o en GitHub. Registra en la PR quién la dio y qué cubre, sin copiar conversaciones privadas. Si cambia el riesgo, vuelve a consultarlo. Las decisiones conjuntas del apartado anterior siguen requiriendo a ambos.
+
+Para verificaciones sencillas, delega en un modelo ligero disponible, como Sol. Reserva una segunda opinión adicional para una duda concreta o un cambio especialmente delicado. Es opcional y no se ejecuta en cada PR. La CI comprueba el formato de la declaración. Quien integra verifica su contenido.
+
+**Trazabilidad (PR-12).** Indica en el cuerpo de cada PR el harness, el modelo, el esfuerzo y quién la orquestó (o «humano»). Estos datos no atribuyen autoría. Los commits no mencionan agentes.
+
+**Dos correcciones.** Si corriges un error por segunda vez, impide que se repita. Prioriza el código y los tipos, después una regla de lint o una prueba y, solo como último recurso, una instrucción en `AGENTS.md`.
 
 ## Al terminar cada tarea (obligatorio)
 

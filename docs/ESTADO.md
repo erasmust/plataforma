@@ -1,16 +1,20 @@
 # Estado del proyecto
 
-**Actualizado:** 16/12/2026
+**Actualizado:** 17/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
 
-**Proceso de revisión.** Valorar con Fernán y Juan la [segunda opinión con Antigravity](../scripts/agy-cross-review/README.md) para PR amarillas y rojas ([#299](https://github.com/erasmust/plataforma/issues/299)). Queda pendiente su incorporación al plan.
+**Proceso de revisión.** La [segunda opinión con Antigravity](../scripts/agy-cross-review/README.md) ([#299](https://github.com/erasmust/plataforma/issues/299)) se propone solo para cambios delicados o dudas concretas. Antes de activarla quedan el acuerdo de Juan y la incorporación al plan. La [#301](https://github.com/erasmust/plataforma/pull/301) recoge los controles pendientes.
+
+**Trabajo en paralelo.** Abrir el [índice de tareas y prioridades](https://github.com/erasmust/plataforma/issues/327) y comprobar la cola actual de [Juan](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3Ajuanfdezc) o [Fernán](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3Afernanrama). Revisar [dependencias abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20is%3Ablocked) y [PR en curso](https://github.com/erasmust/plataforma/pulls) antes de reservar trabajo. Si solo se puede ensayar, anotar el resultado y qué falta para desarrollar.
 
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
+
+**Movilidad compartida.** La [hoja de ruta de propuestas](https://github.com/erasmust/plataforma/issues/306) reúne los próximos ensayos. Empezar por una asignatura en dos destinos piloto. Simular que el centro asigna el caso, el estudiante pregunta por la materia y después comparte una versión concreta. Comprobar qué puede ver coordinación antes y después de compartirla y qué cambia al reasignar el caso. Medir el tiempo de ambas partes en [el ensayo con el centro](https://github.com/erasmust/plataforma/issues/278). Son propuestas pendientes de decisión conjunta y de incorporación al plan.
 
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
 
@@ -61,10 +65,11 @@ El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete 
 | S-09 | Presupuesto mensual de Azure (`ea-presupuesto-mensual`, 20 €/mes con alertas al 50 %, 80 % y 100 % real y 100 % previsto para Fernán y Juan) y panel de coste (`ea-panel-coste`) (#51) | Fernán | Hecho |
 | S-10 | Prueba de restauración de copias (RPO de 24 h, #52): scripts `infra/postgres-restore-drill.mjs` e `infra/verify-restored-db.mjs`, flujo manual `backup-restore-drill` sobre servidor temporal aislado con limpieza garantizada, comprobación de esquemas, migraciones, disparadores de inmutabilidad y rol `ea_app` sobre TLS, y pruebas unitarias y de integración | Juan | Hecho ([simulacro verificado en pruebas](https://github.com/erasmust/plataforma/actions/runs/46973692625): RPO 15 min, RTO 513 s, servidor temporal borrado) |
 | S-11 | Sentry para errores del servidor web y del worker con sanitización común y validación del DSN opcional (#53) | Fernán | Hecho |
-| S-12 | Acciones de GitHub fijadas por SHA (con prueba automática) y Dependabot semanal para Actions, npm y Docker (#54) | Juan (#54), Fernán (#199) | #54 hecho. Corrección de la alerta 1 preparada (#199). |
+| S-12 | Acciones de GitHub fijadas por SHA (con prueba automática) y Dependabot semanal para Actions, npm y Docker (#54) | Juan (#54), Fernán (#199) | #54 hecho. Corrección de la alerta 1 preparada (#199). Al actualizar los tipos de Node, comprobar que el proyecto sigue compilando y ejecutándose con Node 24, la versión de CI. |
 | S-15 | Auditoría protegida en la base de datos: disparador `audit_event_append_only` en PostgreSQL que rechaza `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit.event` (ADR-019) (#105) | Juan | Hecho |
 | S-16 | Aviso diario del worker (#72): flujo `worker-watch`, cada día a las 05:30 UTC | Juan | Hecho |
 | S-17 | Borrado de datos mutables de movilidad y endurecimiento de privacidad (#129): limpieza atómica e idempotente de `student_context`, `destination_interest` y `proposal_draft` al borrar la cuenta (S-07) mediante registro en `@ea/identity`, `GET /api/estudiante/propuestas/versiones/[versionId]/exportar` solo lectura (`404` si no existe), `403` homogéneo sin fuga de existencia en destinos, borradores, versiones y exportaciones, y aviso actualizado en `/cuenta/seguridad` | Fernán | Primera fase hecha (versiones inmutables, exportaciones y `proposal_version_immutable` pendientes de `Q-06`) |
+| S-18 | Verificación de PR por riesgo y trazabilidad ([#295](https://github.com/erasmust/plataforma/issues/295)) | Fernán | Verificación por nivel e integración delegada ([#300](https://github.com/erasmust/plataforma/pull/300)). En la próxima PR roja, registrar la revisión independiente y comprobar si requiere visto bueno de Fernán o Juan. El validador no distingue el código sangrado cuatro espacios de los campos de una lista anidada. Puede contar ejemplos como declaraciones. Un cerco sin cerrar dentro de una lista puede ocultar los campos posteriores aunque termine la lista. Para los ejemplos, usa cercos cerrados fuera de las listas. |
 | M0 | Organizar la fase de marca (#57): Figma Education, `MA-01` y `brand/README.md` | Fernán | Hecho |
 | M1 | Nombre definitivo (#58) | Fernán y Juan | Erasmust ratificado (MA-02). Pendiente verificar la reserva del dominio. Seguimiento del identificador de GitHub ([#193](https://github.com/erasmust/plataforma/issues/193)). |
 | M2 y M5 | Estrategia, voz y comprensión del recorrido (#59 y #62) | Fernán y Juan | [Base narrativa](../brand/README.md#cómo-explicar-el-proyecto) y casos de prueba preparados. Pendientes el contraste y la decisión de voz. La revisión de la portada sigue en #197. |
@@ -99,13 +104,13 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 16/12/2026 · Propuesta #299. La revisión cruzada limita las lecturas a la carpeta temporal. Conserva la opinión al editar la descripción de la PR y la descarta si cambia el SHA de cabeza o la base en `main`.
+- 17/12/2026 · Propuesta #299. La segunda opinión se solicitaría bajo demanda y sin créditos de pago. Los controles intentan limitar las lecturas a la carpeta temporal y carecen de aislamiento a nivel de sistema operativo.
+- 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
+- 17/12/2026 · S-12 (#293, #294). Se actualizan el lector de PDF y los tipos de desarrollo de Node. Los códigos de asignaturas ficticias del análisis llevan una letra delante de la parte aleatoria para evitar falsos avisos de teléfono. El filtro de privacidad se mantiene.
+- 17/12/2026 · PR-14 (#306, #307). Se organiza la investigación sobre coordinación, fichas de destino, seguimiento hasta el regreso y colaboración institucional. La asignación de un caso y el acceso a una versión se evaluarán por separado.
+- 17/12/2026 · PR-14 (#327). Se enlazan las colas de ambos fundadores y se documenta cómo reservar trabajo, distinguir ensayos de desarrollo y retomar una tarea bloqueada.
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
 - 12/12/2026 · I1-17 (#235, D09). El soporte de PDF permite distinguir lecturas parciales, verificar la retención antes de comparar originales y citar tramos contiguos. Los perfiles actuales siguen sin activar esta opción.
 - 12/12/2026 · M6-14 (#284, D27). Se acuerda una agenda de consulta con los plazos y las citas de las convocatorias existentes. El seguimiento personal queda para el incremento 6.
-- 12/12/2026 · M6-10, M6-04 y M6-08 (#281, D09). El Explorador separa las condiciones de cada oferta. Inicio y Explorador conservan el cierre de solicitud y los demás hitos con sus citas.
-- 12/12/2026 · PR-14 (#279, #287). La visión, el perfil del proyecto y la guía de marca distinguen la demostración académica del recorrido hasta el regreso. Las propuestas #272–#278 permiten contrastar el acceso, la carga de revisión y el coste por propuesta útil.
-- 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan. El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
-- 12/12/2026 · Cerrada la #175 (M6-09 a M6-11). La #268 distingue los análisis «A revisar» en el Explorador, limita los créditos al plan vigente y permite recuperar el total al restaurar la selección con la misma evidencia (D20).

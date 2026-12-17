@@ -55,7 +55,7 @@
     "@ea/sources": "workspace:*",
     "@playwright/test": "^1.66.0",
     "@swc/core": "^1.16.30",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "dependency-cruiser": "^18.9.1",
     "otplib": "^13.6.0",
