@@ -180,7 +180,8 @@ async function seedPublishedGuide(
 }
 
 async function seedAnalysisScenario() {
-  const tag = randomUUID().slice(0, 8);
+  // A numeric UUID prefix starting with 00 can look like a phone number to the AI guard.
+  const tag = `t${randomUUID().slice(0, 8)}`;
   const originName = `Universidad Origen E2E ${tag}`;
   const destinationName = `Universidad Destino E2E ${tag}`;
 
