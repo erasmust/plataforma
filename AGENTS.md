@@ -23,6 +23,15 @@ Deciden Fernán y Juan; los agentes proponen y ejecutan.
 
 4. Si una petición contradice algo de DECISIONES.md o del PLAN, avisa y pregunta antes de seguir.
 
+## Elegir una tarea en equipo
+
+Si te piden la siguiente tarea, consulta [mis issues abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me) con la cuenta de quien te la encarga y el [índice de prioridades y bloqueos](https://github.com/erasmust/plataforma/issues/327). Por terminal puedes usar `gh issue list --assignee @me` y `gh pr list`.
+
+1. Elige la primera acción disponible por prioridad, de P0 a P3. Comprueba en la issue la asignación vigente, sus dependencias y el último avance. El turno sugerido puede cambiar. Que una prueba esté lista solo habilita esa prueba.
+2. Antes de abrir una rama, busca PR y reservas sobre los mismos archivos o la misma migración. Deja en la issue el alcance y la rama. Si ya hay alguien trabajando en esa parte, elige otra acción libre.
+3. Si coordinas varios agentes, reparte ámbitos separados. Puedes delegar inventarios y comprobaciones repetitivas a modelos ligeros y revisar sus resultados antes de integrarlos.
+4. Al parar, registra en la issue el resultado y la PR o el bloqueo concreto con el siguiente paso. Para retomar, consulta siempre el estado actual aunque el reparto inicial diga otra cosa.
+
 ## Qué trabajo se puede hacer
 
 - **Solo paquetes de [PLAN.md](docs/PLAN.md)** que estén listos, con su issue de GitHub asignada a la persona que te encarga el trabajo.
