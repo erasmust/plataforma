@@ -102,8 +102,8 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 17/12/2026 · PR-14 (#329). El tablero privado reúne las tarjetas de trabajo diario. La guía explica cómo consultar las dos colas, reservar una tarea y registrar el relevo.
 - 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
+- 17/12/2026 · PR-14 (#329). El tablero privado reúne las tarjetas de trabajo diario. La guía explica cómo consultar las dos colas, reservar una tarea y registrar el relevo.
 - 17/12/2026 · S-12 (#293, #294). Se actualizan el lector de PDF y los tipos de desarrollo de Node. Los códigos de asignaturas ficticias del análisis llevan una letra delante de la parte aleatoria para evitar falsos avisos de teléfono. El filtro de privacidad se mantiene.
 - 17/12/2026 · PR-14 (#306, #307). Se organiza la investigación sobre coordinación, fichas de destino, seguimiento hasta el regreso y colaboración institucional. La asignación de un caso y el acceso a una versión se evaluarán por separado.
 - 17/12/2026 · PR-14 (#327). Se enlazan las colas de ambos fundadores y se documenta cómo reservar trabajo, distinguir ensayos de desarrollo y retomar una tarea bloqueada.

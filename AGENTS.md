@@ -39,8 +39,8 @@ Si no tienes acceso al proyecto, consulta [mis issues abiertas](https://github.c
 1. Revisa primero lo que está en curso o en revisión. Para empezar algo nuevo, elige una acción lista por prioridad, de P0 a P3. Comprueba asignación, dependencias y último avance. Que una prueba esté lista solo habilita esa prueba.
 2. Antes de abrir una rama, busca PR y reservas sobre los mismos archivos o la misma migración. Si hay solapamiento, elige otra acción libre. Si está libre, deja el alcance y la rama en la issue y pasa la tarjeta a «En curso».
 3. Si coordinas varios agentes, reparte ámbitos separados. Puedes delegar inventarios y comprobaciones repetitivas a modelos ligeros y revisar sus resultados antes de integrarlos.
-4. Vincula la PR y comprueba que la tarjeta queda «En revisión». Si hay un bloqueo, escribe la condición para continuar y marca «Bloqueado». Si hace falta un acuerdo, usa «Por decidir». Registra el resultado en la issue. Reserva «Hecho» para el cierre completo del paquete.
-5. Al crear una issue, añádela al proyecto y completa los campos. Las ideas pendientes de aprobación van a «Propuestas».
+4. Al vincular una PR, comprueba el paso automático a «En revisión». Si hay un bloqueo, escribe la condición para continuar y marca «Bloqueado». Si hace falta un acuerdo, usa «Por decidir». Registra el resultado en la issue. Al completar el paquete, cierra la issue para que pase a «Hecho». Mover la tarjeta por sí solo deja la issue abierta.
+5. Las issues nuevas o reabiertas llegan a [Entrada](https://github.com/orgs/erasmust/projects/1/views/8) como «Por clasificar». Comprueba su incorporación y completa los campos antes de moverlas. Las ideas pendientes de aprobación van a «Propuestas».
 
 ## Qué trabajo se puede hacer
 
