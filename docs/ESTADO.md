@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Trabajo en paralelo.** Abrir el [índice de tareas y prioridades](https://github.com/erasmust/plataforma/issues/327) y comprobar la cola actual de [Juan](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3Ajuanfdezc) o [Fernán](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3Afernanrama). Revisar [dependencias abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20is%3Ablocked) y [PR en curso](https://github.com/erasmust/plataforma/pulls) antes de reservar trabajo. Si solo se puede ensayar, anotar el resultado y qué falta para desarrollar.
+**Trabajo en paralelo.** Abrir [Trabajo diario](https://github.com/orgs/erasmust/projects/1/views/1) y consultar la vista de [Juan](https://github.com/orgs/erasmust/projects/1/views/2) o [Fernán](https://github.com/orgs/erasmust/projects/1/views/3). Revisar el siguiente paso, su condición y las [PR abiertas](https://github.com/erasmust/plataforma/pulls). El equipo tiene vistas separadas para [bloqueos](https://github.com/orgs/erasmust/projects/1/views/4), [decisiones](https://github.com/orgs/erasmust/projects/1/views/5) y [propuestas](https://github.com/orgs/erasmust/projects/1/views/6). Sin acceso al tablero privado, consultar la actividad de las [issues asignadas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me).
 
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
@@ -102,6 +102,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 17/12/2026 · PR-14 (#329). El tablero privado reúne las tarjetas de trabajo diario. La guía explica cómo consultar las dos colas, reservar una tarea y registrar el relevo.
 - 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
 - 17/12/2026 · S-12 (#293, #294). Se actualizan el lector de PDF y los tipos de desarrollo de Node. Los códigos de asignaturas ficticias del análisis llevan una letra delante de la parte aleatoria para evitar falsos avisos de teléfono. El filtro de privacidad se mantiene.
 - 17/12/2026 · PR-14 (#306, #307). Se organiza la investigación sobre coordinación, fichas de destino, seguimiento hasta el regreso y colaboración institucional. La asignación de un caso y el acceso a una versión se evaluarán por separado.
@@ -111,4 +112,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
 - 12/12/2026 · I1-17 (#235, D09). El soporte de PDF permite distinguir lecturas parciales, verificar la retención antes de comparar originales y citar tramos contiguos. Los perfiles actuales siguen sin activar esta opción.
 - 12/12/2026 · M6-14 (#284, D27). Se acuerda una agenda de consulta con los plazos y las citas de las convocatorias existentes. El seguimiento personal queda para el incremento 6.
-- 12/12/2026 · M6-10, M6-04 y M6-08 (#281, D09). El Explorador separa las condiciones de cada oferta. Inicio y Explorador conservan el cierre de solicitud y los demás hitos con sus citas.
