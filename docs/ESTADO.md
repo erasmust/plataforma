@@ -6,6 +6,8 @@
 
 ## Siguiente paso
 
+**Trabajo en paralelo.** Abrir el [índice de tareas y prioridades](https://github.com/erasmust/plataforma/issues/327) y comprobar la cola actual de [Juan](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3Ajuanfdezc) o [Fernán](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3Afernanrama). Revisar [dependencias abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20is%3Ablocked) y [PR en curso](https://github.com/erasmust/plataforma/pulls) antes de reservar trabajo. Si solo se puede ensayar, anotar el resultado y qué falta para desarrollar.
+
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
@@ -101,6 +103,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 - 17/12/2026 · S-12 (#293, #294). Se actualizan el lector de PDF y los tipos de desarrollo de Node. Los códigos de asignaturas ficticias del análisis llevan una letra delante de la parte aleatoria para evitar falsos avisos de teléfono. El filtro de privacidad se mantiene.
 - 17/12/2026 · PR-14 (#306, #307). Se organiza la investigación sobre coordinación, fichas de destino, seguimiento hasta el regreso y colaboración institucional. La asignación de un caso y el acceso a una versión se evaluarán por separado.
+- 17/12/2026 · PR-14 (#327). Se enlazan las colas de ambos fundadores y se documenta cómo reservar trabajo, distinguir ensayos de desarrollo y retomar una tarea bloqueada.
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
@@ -108,4 +111,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · M6-14 (#284, D27). Se acuerda una agenda de consulta con los plazos y las citas de las convocatorias existentes. El seguimiento personal queda para el incremento 6.
 - 12/12/2026 · M6-10, M6-04 y M6-08 (#281, D09). El Explorador separa las condiciones de cada oferta. Inicio y Explorador conservan el cierre de solicitud y los demás hitos con sus citas.
 - 12/12/2026 · PR-14 (#279, #287). La visión, el perfil del proyecto y la guía de marca distinguen la demostración académica del recorrido hasta el regreso. Las propuestas #272–#278 permiten contrastar el acceso, la carga de revisión y el coste por propuesta útil.
-- 12/12/2026 · I1-17 (#235, D09). El cotejo local de UAM sitúa las 18 citas de idioma desplazadas en el apartado 1.7. Tres guías recuperan el valor declarado. Las decisiones de revisión anteriores se conservan. El extractor HTML permite citar por separado el rótulo y el valor de idioma tras eliminar los datos de contacto. Los perfiles actuales conservan su comportamiento.
