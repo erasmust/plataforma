@@ -178,6 +178,32 @@ describe("PR body validation (S-18)", () => {
     expect(check(filled).status).toBe(0);
   });
 
+  it.each(["`<!--`", "``a ` <!-- b``"])(
+    "preserves fields after inline code %s",
+    (code) => {
+      expect(check(`Literal ${code}\n${body}`).status).toBe(0);
+      expect(check(`Literal ${code} <!--\n${body}\n-->`).status).toBe(1);
+    },
+  );
+
+  it("does not close a multiline comment with Markdown inside it", () => {
+    expect(check(`<!-- \`a\n${body}\n\` -->`).status).toBe(1);
+    expect(check(`Unmatched \` <!--\n${body}\n-->`).status).toBe(1);
+  });
+
+  it.each(fields)("requires visible link text for %s", (name, value) => {
+    for (const empty of [
+      "[]()",
+      "[](/url) []()",
+      "[&#32;](https://example.test)",
+      "[<!-- hidden -->]()",
+    ]) {
+      expect(check(body.replace(value, empty)).stderr).toContain(name);
+    }
+    expect(check(body.replace(value, `[${value}]()`)).status).toBe(0);
+    expect(check(body.replace(value, "`[]()`")).status).toBe(0);
+  });
+
   it("ignores declarations hidden in a multiline comment", () => {
     expect(check(`<!--\n${body}\n-->`).stderr).toContain("Nivel de riesgo");
   });

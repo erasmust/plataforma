@@ -39,11 +39,35 @@ function declarationLines(markdown) {
       continue;
     }
 
-    const text = inComment ? `<!--${line}` : line;
-    const visible = text.replace(/<!--.*?(-->|$)/gs, (_, end) => {
-      inComment = !end;
-      return "";
-    });
+    // Pair equal-length backtick runs once, even on lines with unmatched runs.
+    const ticks = [...line.matchAll(/`+/g)];
+    const next = new Map();
+    const ends = new Map();
+    for (const tick of ticks.reverse()) {
+      const length = tick[0].length;
+      if (next.has(length)) ends.set(tick.index, next.get(length));
+      next.set(length, tick.index + length);
+    }
+
+    let visible = "";
+    let start = 0;
+    for (const token of line.matchAll(/<!--|-->|`+/g)) {
+      if (token.index < start) continue;
+      if (inComment) {
+        if (token[0] === "-->") {
+          inComment = false;
+          start = token.index + 3;
+        }
+      } else if (token[0] === "<!--") {
+        visible += line.slice(start, token.index);
+        inComment = true;
+      } else if (ends.has(token.index)) {
+        const end = ends.get(token.index);
+        visible += line.slice(start, end);
+        start = end;
+      }
+    }
+    if (!inComment) visible += line.slice(start);
     lines.push(visible.trim());
   }
   return lines;
@@ -75,7 +99,12 @@ if (!["verde", "amarillo", "rojo"].includes(field("Nivel de riesgo"))) {
 const visibleCharacter =
   /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/u;
 for (const name of ["Harness", "Modelo", "Esfuerzo", "Orquestador"]) {
-  if (!visibleCharacter.test(field(name))) {
+  // An inline link contributes its label, never its destination.
+  const text = field(name).replace(
+    /\[([^\][]*)\]\((?:[^()]|\([^()]*\))*\)/g,
+    "$1",
+  );
+  if (!visibleCharacter.test(text)) {
     errors.push(
       `Completa una sola línea "- ${name}: " con un valor visible fuera del comentario.`,
     );
