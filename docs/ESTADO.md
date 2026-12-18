@@ -102,6 +102,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 18/12/2026 · S-12 (D09). El despliegue a `pruebas` solo se lanza tras un push a `main` de este repositorio. Antes, una PR desde un fork con una rama llamada `main` podía construirse y desplegarse con las credenciales del entorno. Una prueba lo impide.
 - 18/12/2026 · I2-05 (#29). Un control sintético con dos materias de origen que compiten por una candidata registra el orden del catálogo, el recorte a K y el reparto del modo parcial. El reparto actual depende del orden de los códigos de origen. Sin cambios en el motor.
 - 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
 - 17/12/2026 · PR-14 (#329). El tablero privado reúne las tarjetas de trabajo diario. La guía explica cómo consultar las dos colas, reservar una tarea y registrar el relevo.
@@ -111,4 +112,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 12/12/2026 · M6-15 (#289, D28 y D09). Documentos reúne las versiones guardadas del estudiante, incluidas las de borradores eliminados. Permite buscar por destino o asignatura y descargar el PDF no oficial de cada versión.
 - 12/12/2026 · M6-15 (#289, D28). Se acuerda reunir en Documentos las versiones guardadas de varios destinos y distinguir sus PDF no oficiales al descargar.
 - 12/12/2026 · M6-14 (#284, D27 y D09). Plazos reúne las fechas y citas por convocatoria, con filtro por destino y calendario. Inicio omite las alertas de fechas en conflicto y el Explorador señala la discrepancia.
-- 12/12/2026 · I1-17 (#235, D09). El soporte de PDF permite distinguir lecturas parciales, verificar la retención antes de comparar originales y citar tramos contiguos. Los perfiles actuales siguen sin activar esta opción.
