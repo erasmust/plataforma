@@ -1,8 +1,28 @@
+import type { Db } from "@ea/db";
 import { parse } from "node-html-parser";
 import { parse as parseHtml, serialize } from "parse5";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
-import { polimiExtractionProfile, polimiHtmlNormalizer } from "./polimi.ts";
+import { computeFingerprints, sha256Hex } from "../../normalizer.ts";
+import { HostRateLimiter } from "../../rate-limiter.ts";
+import {
+  type CaptureRecord,
+  getLatestContentCapture,
+  getSourceById,
+  type SourceRecord,
+} from "../../repository.ts";
+import { RobotsCache } from "../../robots.ts";
+import {
+  polimiConnector,
+  polimiExtractionProfile,
+  polimiHtmlNormalizer,
+} from "./polimi.ts";
+
+vi.mock("../../repository.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../repository.ts")>()),
+  getSourceById: vi.fn(),
+  getLatestContentCapture: vi.fn(),
+}));
 
 const row = (label: string, value: string) =>
   `<tr><td>${label}</td><td>${value}</td></tr>`;
@@ -29,6 +49,96 @@ function guide(rows: string, after = "", before = "") {
     url: "https://fixture.invalid/",
   };
 }
+
+const mixedCredits = fourCells(
+  "Credits (CFU / ECTS)",
+  "8.00",
+  "Lecturer(s)",
+  "STAFFMARK",
+);
+
+describe("FU-09 · equal sanitized fingerprints", () => {
+  const first = course("012345 - FIRST");
+  const other = course("045678 - SECOND<br>Lecturer(s) STAFFMARK");
+  const clean = guide(first);
+  const mixed = guide(first + other);
+  const credits = guide(first + mixedCredits);
+
+  it.each([
+    ["second code added", clean, mixed, "failed"],
+    ["second code removed", mixed, clean, "failed"],
+    ["credits concealed", clean, credits, "failed"],
+    ["credits restored", credits, clean, "failed"],
+    ["two ambiguous originals", mixed, credits, "failed"],
+    [
+      "print date only",
+      guide(first + staff, "<p>Print date: 01/01/2026</p>"),
+      guide(first + staff, "<p>Print date: 02/01/2026</p>"),
+      "unchanged",
+    ],
+  ] as const)(
+    "checks both sides of the comparison for %s",
+    async (_, previous, next, outcome) => {
+      const src = {
+        id: "synthetic-source",
+        url: next.url,
+        status: "active",
+        tdmReservation: "unknown",
+        minIntervalSeconds: 5,
+      } as SourceRecord;
+      vi.mocked(getSourceById).mockResolvedValue(src);
+      const prior = await computeFingerprints(previous, polimiHtmlNormalizer);
+      const current = await computeFingerprints(next, polimiHtmlNormalizer);
+      expect(current.fileSha256).not.toBe(prior.fileSha256);
+      expect(current.normalizedTextSha256).toBe(prior.normalizedTextSha256);
+      vi.mocked(getLatestContentCapture).mockResolvedValue({
+        ...prior,
+        id: "previous",
+        fileKey: "captures/previous",
+      } as CaptureRecord);
+      const attempt = vi.fn();
+      const result = await polimiConnector.fetch(src, {
+        db: {
+          insert: () => ({ values: attempt }),
+          update: () => ({ set: () => ({ where: vi.fn() }) }),
+        } as unknown as Db,
+        files: { put: vi.fn(), get: vi.fn(), exists: vi.fn() },
+        lookupAddresses: async () => ["93.184.216.34"],
+        robotsCache: new RobotsCache(),
+        rateLimiter: new HostRateLimiter({ sleep: async () => {} }),
+        fetchFn: async (url) =>
+          String(url).endsWith("/robots.txt")
+            ? new Response(null, { status: 404 })
+            : new Response(next.bytes.toString(), {
+                headers: { "content-type": next.contentType },
+              }),
+      });
+      expect(result).toMatchObject({
+        outcome,
+        storedNewCapture: false,
+        captureId: outcome === "failed" ? null : "previous",
+      });
+      if (outcome === "failed")
+        expect(attempt).toHaveBeenCalledWith(
+          expect.objectContaining({ errorCode: "GUIDE_TEXT_INDETERMINATE" }),
+        );
+      for (const [input, fingerprint] of [
+        [previous, prior],
+        [next, current],
+      ] as const) {
+        const projection = await polimiHtmlNormalizer.normalize(input);
+        expect(projection).not.toMatch(/STAFFMARK|045678|8\.00/);
+        expect(fingerprint.normalizedTextSha256).toBe(
+          sha256Hex(projection ?? ""),
+        );
+        expect(fingerprint.normalizerVersion).toBe(
+          polimiHtmlNormalizer.version +
+            (input === mixed || input === credits ? "+partial" : ""),
+        );
+      }
+    },
+  );
+});
 
 describe("FU-09 · course title evidence", () => {
   for (const [kind, separator] of [
@@ -132,6 +242,61 @@ describe("FU-09 · course title evidence", () => {
     const projection = await polimiHtmlNormalizer.normalize(guide(rows));
     expect(projection).not.toContain("STAFFMARK");
   });
+
+  it.each([
+    mixedCredits,
+    fourCells("Lectu<br>rer(s)", "STAFFMARK", "Credits (CFU / ECTS)", "8.00"),
+    row("Credits (CFU / ECTS)", '8.00<span class="lecturers">STAFFMARK</span>'),
+  ])(
+    "withholds credits when redaction changes a candidate in %s",
+    async (entry) => {
+      const input = guide(course("012345 - FIRST") + entry);
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:conflicting_values",
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+      expect(JSON.stringify(result)).not.toContain("STAFFMARK");
+      const fingerprint = await computeFingerprints(
+        input,
+        polimiHtmlNormalizer,
+      );
+      expect(fingerprint.normalizerVersion).toBe(
+        polimiHtmlNormalizer.version + "+partial",
+      );
+    },
+  );
+
+  it.each([
+    row("Group", "Lecturer(s)") + row("A", "STAFFMARK"),
+    row("Group", "Lectu<br>rer(s)") + row("A", "STAFFMARK"),
+    row("Docente", "Group") + row("STAFFMARK", "A"),
+    "<tr><td>Programme</td><td>Lecturer(s)</td><td>Course</td></tr><tr><td>A</td><td>STAFFMARK</td><td>045678 - OTHER</td></tr>",
+  ])(
+    "discards the whole teaching table with td headings in %s",
+    async (table) => {
+      const rows = course("012345 - GOOD<br>ONE");
+      const input = guide(
+        rows,
+        `<h2>Topics</h2><table>${table}${row("Private group", "STAFFMARK2")}</table>`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const projection = await polimiHtmlNormalizer.normalize(input);
+      expect(JSON.stringify([result, projection])).not.toMatch(
+        /STAFFMARK|Private group|045678/,
+      );
+      expect(result.fields).toMatchObject({
+        title: "GOOD ONE",
+        contents: "Synthetic models.",
+      });
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(projection).toBe(
+        await polimiHtmlNormalizer.normalize(guide(rows, "<h2>Topics</h2>")),
+      );
+    },
+  );
 
   it("does not select higher-priority credits from a second pair in another table", async () => {
     const input = guide(
