@@ -48,9 +48,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     valuePattern: /^(The module is offered [^.\n]+ semesters?\.)\nmodule$/,
     supplementaryStart: ({ text, headingOnPage }) => {
       if (!headingOnPage) return 0;
-      // Separate any footer by structure, not by the notice's wording.
-      const boundary =
-        /(?:^|\n)module(?:\n|$)/.exec(text) ?? /^[^\n]+\.\n/.exec(text);
+      // The value may wrap beside the second half of the label. Start
+      // supplementary evidence after its sentence, even on a later row.
+      const boundary = /(?:^|\n)module(?:\n|$)/.exec(text) ?? /\.\n/.exec(text);
       return boundary ? boundary.index + boundary[0].length : text.length;
     },
   },

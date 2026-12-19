@@ -141,6 +141,32 @@ describe("FU-08 · interrupted sections", () => {
     ]);
   });
 
+  it.each([
+    ["The module is offered every", "module winter semester."],
+    ["The module is offered", "module every", "winter semester."],
+    ["The module is offered", "only in winter."],
+  ])(
+    "keeps a separate notice after a wrapped value starting with %s",
+    async (...rows) => {
+      const result = await readInterruptedGuide([
+        `${heading} ${rows[0]}`,
+        ...rows.slice(1),
+        "hidden@example.test",
+        notice,
+      ]);
+      const startOffset = rows.join("\n").length + 1;
+      expect(
+        result.fragments.filter((f) => f.locator.section === heading),
+      ).toMatchObject([
+        {
+          field: "section",
+          text: notice,
+          locator: { startOffset, endOffset: startOffset + notice.length },
+        },
+      ]);
+    },
+  );
+
   it("does not reconstruct a notice interrupted by an inline contact", async () => {
     const result = await readInterruptedGuide([
       `${heading} ${sentence}`,
