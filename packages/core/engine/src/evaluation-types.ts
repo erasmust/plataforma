@@ -8,6 +8,7 @@ import type {
   AnalysisEditionInput,
   AnalysisFragmentInput,
   AnalysisRuleScope,
+  ComputedAnalysisOutcome,
 } from "./analysis-types.ts";
 
 /** Ground-truth academic labels from I2-03 (#27). */
@@ -168,7 +169,16 @@ export type EvaluationGateReport = {
   baseLayerOperational: LayerEvaluationMetrics;
   baseLayerThresholded: LayerEvaluationMetrics | null;
   llmLayer: LayerEvaluationMetrics;
-  llmDelta: LlmLayerDelta;
+  judgment: {
+    mode: "disabled" | "simulated" | "enabled";
+    partialScenarios: Record<
+      NonNullable<ComputedAnalysisOutcome["partialReason"]>,
+      number
+    >;
+    interrupted: boolean;
+  };
+  /** Only comparable when the run completed and at least one pair was assessed. */
+  llmDelta: LlmLayerDelta | null;
   verifierRejections: number;
   latencyMs: LatencySummaryMs;
   criticalErrors: readonly CriticalErrorFinding[];
