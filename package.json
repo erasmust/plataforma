@@ -16,6 +16,7 @@
     "test": "vitest run",
     "check:boundaries": "depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-capture-deletion.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm check:boundaries && pnpm test",
+    "review:agy": "node scripts/agy-cross-review/index.mjs",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @ea/db run migrate && pnpm --filter @ea/jobs run migrate && pnpm --filter @ea/db run grant-runtime",
