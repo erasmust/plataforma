@@ -71,9 +71,17 @@ export type UrjcListing = {
     guideUrl: string;
     status: "Finalizada";
   }[];
-  incidents: { code: string; reason: string; evidence: Evidence }[];
+  incidents: { code: string | null; reason: string; evidence: Evidence }[];
 };
 export type UrjcDoubleDegreeSubject = { code: string; title: string };
+
+// Legacy FU-01 receipts and v1 manifests used PLAN for incidents without a course code.
+export function normalizeUrjcIncidentCode(
+  connectorId: string,
+  code: string | null,
+): string | null {
+  return connectorId === URJC_CONNECTOR_ID && code === "PLAN" ? null : code;
+}
 
 function studyText(raw: string): string {
   return normalizeLine(raw).replace(/\s+/gu, " ");
@@ -341,7 +349,7 @@ export function buildUrjcInventoryListing(
   };
   if (result.outcome !== "ok" || result.totalListed === 0) {
     listing.incidents.push({
-      code: "PLAN",
+      code: null,
       reason:
         result.outcome === "ok" ? "sin asignaturas listadas" : result.errorCode,
       evidence: candidate.evidence,
@@ -353,7 +361,7 @@ export function buildUrjcInventoryListing(
     const { code, title, status, guideUrl } = subject;
     if (!NUMERIC_CODE.test(code) || !isAcademicLabel(title)) {
       listing.incidents.push({
-        code: NUMERIC_CODE.test(code) ? code : "PLAN",
+        code: NUMERIC_CODE.test(code) ? code : null,
         reason: "identificador o título de asignatura no interpretable",
         evidence: candidate.evidence,
       });
@@ -462,9 +470,10 @@ export function buildUrjcSharedGuideManifest(
       evidence: manifestEvidence(listing.evidence),
       guides,
       incidents: incidents
-        .filter((incident) => !resolved.has(incident.code))
+        .filter(({ code }) => code === null || !resolved.has(code))
         .map((incident) => ({
           ...incident,
+          code: normalizeUrjcIncidentCode(listing.connectorId, incident.code),
           evidence: manifestEvidence(incident.evidence),
         })),
     };

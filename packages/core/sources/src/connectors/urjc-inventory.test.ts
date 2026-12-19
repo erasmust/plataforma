@@ -189,6 +189,17 @@ describe("URJC origin inventory", () => {
         incidents: [{ code: null, reason, evidence: candidate.evidence }],
       });
       expect(result.subjects).toEqual([]);
+      const { plans } = buildUrjcSharedGuideManifest(
+        [result.listing],
+        new Map(),
+      );
+      expect(plans[0]?.incidents).toEqual([
+        {
+          code: null,
+          reason,
+          evidence: { ...candidate.evidence, url: degreeUrl },
+        },
+      ]);
     },
   );
 

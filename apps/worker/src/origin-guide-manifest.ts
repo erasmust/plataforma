@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import {
   normalizeUamListingTotal,
+  normalizeUrjcIncidentCode,
   requireSourceConnector,
   UAM_CONNECTOR_ID,
   UAM_DEFAULT_BASE_URL,
@@ -74,7 +75,15 @@ export function parseOriginGuideManifest(value: unknown): OriginGuideManifest {
   const parsed = manifestSchema.safeParse(value);
   if (!parsed.success)
     failPilotBatch("Invalid private origin manifest (expected v1)");
-  for (const plan of parsed.data.plans) normalizeUamListingTotal(plan);
+  for (const plan of parsed.data.plans) {
+    normalizeUamListingTotal(plan);
+    for (const incident of plan.incidents) {
+      incident.code = normalizeUrjcIncidentCode(
+        plan.connectorId,
+        incident.code,
+      );
+    }
+  }
   return parsed.data;
 }
 
