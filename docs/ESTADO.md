@@ -12,6 +12,8 @@
 
 **Guías de origen (#235).** Cotejar en privado la continuidad de las citas de FU-01 con originales retenidos. Mantener las dudas en revisión.
 
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869076728)).** Cotejar en privado las cinco citas de frecuencia con los originales que sigan disponibles. Comprobar la página y el intervalo con FU-08 1.2.1 y conservar las revisiones previas. La oferta de intercambio por edición sigue pendiente de comprobación.
+
 **Cobertura de destinos (D29).** Conectar la matriz de I1-19 (#336) a `/equipo/cobertura` con los inventarios revisados del servidor y comprobar el recorrido del equipo. La revisión de guías reales continúa en #24.
 
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
@@ -110,6 +112,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 19/12/2026 · I1-11 (#344). FU-08 1.2.1 separa el rótulo partido de la frase de frecuencia en PDF ficticios. Si la sección continúa en otra página o cambia al retirar contactos, el periodo queda en revisión y la lectura se marca como parcial.
 - 19/12/2026 · I2-03 (#27, #339). Se documenta el cotejo privado de las muestras y se verifican las versiones y huellas de las 193 ediciones del 12/12. En #19 se identifica una discrepancia de semestre que mantiene abierta I-03.
 - 19/12/2026 · I1-19 (#336). La consulta separa las cinco etapas de cada guía y comprueba la aplicabilidad por oferta con evidencia revisada. La pantalla sigue pendiente.
 - 19/12/2026 · I1-17 (#302). FU-01 1.5.0 retira contactos partidos entre páginas y conserva las citas separadas. Un empate con lectura parcial requiere revisión.
@@ -119,4 +122,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
 - 17/12/2026 · PR-14 (#329). El tablero privado reúne las tarjetas de trabajo diario. La guía explica cómo consultar las dos colas, reservar una tarea y registrar el relevo.
 - 17/12/2026 · S-12 (#293, #294). Se actualizan el lector de PDF y los tipos de desarrollo de Node. Los códigos de asignaturas ficticias del análisis llevan una letra delante de la parte aleatoria para evitar falsos avisos de teléfono. El filtro de privacidad se mantiene.
-- 17/12/2026 · PR-14 (#306, #307). Se organiza la investigación sobre coordinación, fichas de destino, seguimiento hasta el regreso y colaboración institucional. La asignación de un caso y el acceso a una versión se evaluarán por separado.
