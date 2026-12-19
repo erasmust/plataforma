@@ -9,6 +9,7 @@ import {
   isPartialNormalizer,
   sha256Hex,
 } from "../normalizer.ts";
+import { tuDresdenExtractionProfile } from "./destinations/tu-dresden.ts";
 import { urjcExtractionProfile, urjcPdfNormalizer } from "./urjc.ts";
 
 const heading = "IV.-Contenidos";
@@ -145,6 +146,187 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     expect(guide.extraction.qualityReport.needsReview).toBe(false);
     expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
       false,
+    );
+  });
+
+  it.each([
+    [
+      "En cada periodo de prácticas al estudiante le será asignado un tutor académico y un",
+      "seguimiento para sus proyectos individuales.",
+      "Unidad 4: Pruebas experimentales.",
+    ],
+    [
+      "Durante el período de prácticas, al estudiante se le asignará un tutor docente y un",
+      "apoyo para las actividades grupales.",
+      "Se resolverán varios problemas técnicos.",
+    ],
+  ])(
+    "recognizes complete alternative assignments and exercises (%#)",
+    async (...lines) => {
+      const body = ["Tutorías", ...lines];
+      const guide = await read(body);
+      expectContents(guide, [[activity, ...body].join("\n")]);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    [720, 22, -2, "Dra."],
+    [712, 400, 2, "Lic."],
+    [712, 240, 0, "Dr."],
+    [720, 240, 0, "Profesora responsable:"],
+    [712, 135, 2, "Tutoría:"],
+  ] as const)(
+    "holds a nominal cell beside the label or its lead (%#)",
+    async (y, x, offset, title) => {
+      const guide = await read([
+        ...table,
+        cell(`${title} Fictiluna`, x, y + offset),
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).not.toContain("tutoría");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("does not infer a person from an unlabelled word before the row", async () => {
+    const guide = await read([
+      ...table,
+      cell("Topografía", 30, 720),
+      ...nextSection,
+    ]);
+    expect(guide.extraction.fields.contents).toContain("Topografía");
+    expectAmbiguous(guide);
+  });
+
+  it("keeps a second verified layout with a tutoring label and different exercises", async () => {
+    const rows = table
+      .with(0, cell("Se evaluará la práctica con", 240, 720))
+      .with(1, cell("Tutorías grupales", 30, 712))
+      .with(3, cell("Se ofrecerá una lista de lecturas", 240, 680))
+      .with(4, cell("Lecturas", 30, 672));
+    const guide = await read(rows);
+    const expected = tableText
+      .replace(
+        "Se revisará el proyecto mediante",
+        "Se evaluará la práctica con",
+      )
+      .replace("Sesiones individuales", "Tutorías grupales")
+      .replace(
+        "Se propondrá una serie de ejercicios\nEjercicios",
+        "Se ofrecerá una lista de lecturas\nLecturas",
+      );
+    expectContents(guide, [expected]);
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["Tutoría", "buzonficticio@example.test", "Fictiluna."],
+    ["Tutorías: buzonficticio@example.test", "F. Fictiluna"],
+    ["Tutorías Fictiluna.", "Fictivento."],
+    ["Tutoría.", "Fictiluna."],
+    ["Profesor/a responsable: Fictivento", "Fictiluna."],
+  ])(
+    "holds a personal continuation even when the label is partly masked (%#)",
+    async (...lines) => {
+      const guide = await read([...lines, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each(["Página 1 de 2", "Fecha firma: 01-01-2026", "Dra. Fictiluna"])(
+    "does not join an assignment across a missing original line (%#)",
+    async (removed) => {
+      const guide = await read([
+        "Tutoría",
+        opening,
+        removed,
+        closing,
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expect(JSON.stringify(guide)).not.toContain(opening);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("rejects a role divided into original PDF items even if the reconstructed text matches", async () => {
+    const guide = await read([
+      cell("Tu", 30, 720),
+      cell("toría", 39, 720),
+      opening,
+      closing,
+      personal,
+      ...nextSection,
+    ]);
+    expectAmbiguous(guide);
+    expect(JSON.stringify(guide)).not.toContain(opening);
+  });
+
+  it.each([
+    "IV.—Contenidos:",
+    "IV. Contenidos:",
+    "IV - Temario",
+    "V.-Talleres",
+    "V.-Evaluación especial",
+    "VII.-Fictiluna",
+  ])(
+    "keeps the guard through a heading and its inherited page (%s)",
+    async (margin) => {
+      const guide = await read(
+        [...table, margin],
+        ["F. Fictivento", ...nextSection],
+      );
+      expectAmbiguous(guide);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    "F. V.",
+    "Fictiluna.",
+    "M. Fictivento",
+    "Unidad 4: Fictiluna.",
+    "Se resolverán varios problemas Fictiluna.",
+    "Se documentarán las medidas. F.",
+    "Método: Se estudiarán dos modelos fictivento.",
+    "Semana 8. Ejercicios.",
+  ])(
+    "does not extend an anonymous assignment or exercise into a name or calendar (%#)",
+    async (tail) => {
+      const body = [
+        "Tutoría",
+        opening,
+        closing,
+        "Tareas: Se diseñarán tres modelos.",
+      ];
+      const guide = await read([...body, tail, ...nextSection]);
+      expectAmbiguous(guide);
+      expectContents(guide, [[activity, ...body].join("\n")]);
+      expect(guide.normalized).not.toContain(tail);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("leaves other PDF profiles' contents and directory rules intact", async () => {
+    const lines = ["Tutoría", opening, closing, "Other academic text."];
+    const bytes = buildSyntheticPdf({
+      pages: [["Contents", ...lines, "Responsible lecturer", personal]],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.contents).toBe(lines.join("\n"));
+    expect(JSON.stringify(result)).not.toContain("Fictiluna");
+    expect(result.qualityReport.reasons).not.toContain(
+      "ambiguous_name_boundary",
     );
   });
 
