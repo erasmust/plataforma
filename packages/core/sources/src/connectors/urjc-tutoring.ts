@@ -1,0 +1,54 @@
+import { isTutoringRowEnd, TUTORING_TAIL_LINES } from "./urjc-tutoring-row.ts";
+
+// Use the same closed vocabulary for an exercise, its numbered topic and
+// the purpose of an assignment. A syntactically plausible sentence with
+// an unknown object or modifier is not evidence that it is impersonal.
+const subject =
+  /(?:actividades|casos|diseños|ejemplos|ejercicios|ensayos|experimentos|informes|lecturas|mediciones|medidas|modelos|prácticas|problemas|proyectos|pruebas|talleres|tareas|trabajos)/;
+const modifier =
+  /(?:(?:aplicad|escrit|geométric|práctic|teóric|técnic)[ao]s|individuales|grupales|experimentales)/;
+const object = new RegExp(`^${subject.source}(?: ${modifier.source})?$`, "u");
+const topic =
+  /^(?:Tema|Unidad|Bloque) [1-9]\d?[.:] (\p{Lu}\p{Ll}+(?: \p{Ll}+)?)\.$/u;
+const exercise =
+  /^(?:(Método|Metodología|Ejercicios?|Actividad(?:es)?|Tareas?|Prácticas?|Materiales): )?Se (?:analizarán|compararán|diseñarán|documentarán|elaborarán|estudiarán|evaluarán|realizarán|resolverán) (?:(?:[1-9]\d?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|varios|varias|los|las) )?(.+)\.$/u;
+
+function independentActivity(line: string, verified: boolean) {
+  const title = topic.exec(line)?.[1];
+  if (title) return verified && object.test(title.toLowerCase());
+  const task = exercise.exec(line);
+  // A materials entry may itself complete an unfinished assignment.
+  return (
+    !!task?.[2] &&
+    (verified || task[1] !== "Materiales") &&
+    object.test(task[2])
+  );
+}
+
+const tutoringRole =
+  /(?:tutor(?:[ií]as?|a|\/a|es|as|s)|(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|responsable\s+de\s+la\s+asignatura|(?:profesor(?:a|es|as|\/a)?|docentes?)(?=\s*[:：]\s*$))/;
+
+export const tutoringAssignment = {
+  section:
+    /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?)\s*[:.]?$/iu,
+  nextSection:
+    /^(?:V|VI|VII|VIII)\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$/iu,
+  label: /^tutor[ií]as?$/iu,
+  personalLabel: new RegExp(
+    String.raw`^(?:${tutoringRole.source}|tutor(?!\s*[:：]\s*$))(?=\s|\p{P}|$)`,
+    "iu",
+  ),
+  cellLabel: new RegExp(
+    String.raw`^(?:${tutoringRole.source}|tutor)(?=\s|\p{P}|$)`,
+    "iu",
+  ),
+  opening:
+    /^(?:Durante|En) (?:el|cada) per[ií]odo de prácticas,? al (?:alumno|estudiante) (?:le será asignado|se le asignará) un tutor(?:\/a)? (?:académico(?:\/a)?|docente)(?: \(por parte (?:de la [Uu]niversidad|del centro)\))? y un$/u,
+  closing: new RegExp(
+    String.raw`^(?:apoyo|seguimiento) para (?:sus|los|las) ${subject.source}(?: ${modifier.source})?\.$`,
+    "u",
+  ),
+  rowEnd: isTutoringRowEnd,
+  verifiedTailLines: TUTORING_TAIL_LINES,
+  independentActivity,
+};

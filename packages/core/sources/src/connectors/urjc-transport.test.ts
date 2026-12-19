@@ -772,6 +772,133 @@ it("distinguishes discarded download bytes from the retained original for unchan
   expect(transport.put).toHaveBeenCalledOnce();
 });
 
+describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
+  const partial = `${URJC_NORMALIZER_VERSION}+partial`;
+  const guide = (hidden: string | null, visible = "dos") =>
+    Buffer.from(
+      buildSyntheticPdf({
+        pages: [
+          [
+            "IV.-Contenidos",
+            `Se resolverán ${visible} problemas.`,
+            ...(hidden ? ["Tutoría", `Apoyo para ${hidden} proyectos.`] : []),
+            "V.-Evaluación",
+            "Se evaluará el informe.",
+          ],
+        ],
+      }),
+    );
+
+  async function compare(
+    before: string | null,
+    after: string | null,
+    options: { historical?: string; expired?: boolean; visible?: string } = {},
+  ) {
+    const original = guide(before);
+    let bytes = original;
+    const transport = setup(canonicalUrl, () => new Response(bytes));
+    const download = () =>
+      fetchUrjcGuide(transport.src, {
+        ...transport.options,
+        sessionCookie: "JSESSIONID=SYNTHETIC",
+      });
+    const first = await download();
+    expect(first).toMatchObject({
+      outcome: "downloaded",
+      normalizerVersion: before ? partial : URJC_NORMALIZER_VERSION,
+    });
+    vi.mocked(getLatestContentCapture).mockResolvedValue({
+      id: first.captureId,
+      sourceUrl: canonicalUrl,
+      contentType: "application/pdf",
+      fileKey: first.fileKey,
+      fileSizeBytes: original.byteLength,
+      fileSha256: first.fileSha256,
+      normalizedTextSha256: first.normalizedTextSha256,
+      normalizerVersion: options.historical ?? first.normalizerVersion,
+    } as CaptureRecord);
+    vi.mocked(mayRecheckOriginal)
+      .mockReset()
+      .mockResolvedValue(!options.expired);
+    transport.options.files.get.mockResolvedValue(original);
+    transport.attempts.mockClear();
+    bytes = guide(after, options.visible);
+    expect(bytes.equals(original)).toBe(false);
+    const result = await download();
+    return { first, result, transport };
+  }
+
+  it.each([
+    [null, "tres"],
+    ["tres", null],
+    ["tres", "seis"],
+  ] as const)(
+    "rejects an equal text tie with a partial side (%#)",
+    async (before, after) => {
+      const { result, transport } = await compare(before, after);
+      expect(result).toMatchObject({
+        outcome: "failed",
+        captureId: null,
+        storedNewCapture: false,
+      });
+      expect(transport.attempts).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          errorCode: "GUIDE_TEXT_INDETERMINATE",
+          captureId: null,
+        }),
+      );
+      expect(transport.options.files.get).not.toHaveBeenCalled();
+      expect(transport.captures).toHaveBeenCalledOnce();
+      expect(transport.put).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    { historical: "urjc-guias-pdf-norm@1.4.0", expired: false },
+    { historical: "urjc-guias-pdf-norm@1.5.0", expired: false },
+    { historical: "urjc-guias-pdf-norm@1.6.0", expired: false },
+    { historical: "urjc-guias-pdf-norm@1.6.0", expired: true },
+    { historical: "urjc-guias-pdf-norm@1.6.0+partial", expired: false },
+  ])(
+    "rejects a historical tie for $historical (expired $expired)",
+    async (options) => {
+      // The historical digest is the same clean projection. An unmarked
+      // historical capture does not establish that the original was complete.
+      const { first, result, transport } = await compare("tres", null, options);
+      expect(result).toMatchObject({
+        outcome: "failed",
+        storedNewCapture: false,
+        captureId: null,
+      });
+      expect(transport.attempts).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ errorCode: "GUIDE_TEXT_INDETERMINATE" }),
+      );
+      if (options.expired || options.historical.endsWith("+partial"))
+        expect(transport.options.files.get).not.toHaveBeenCalled();
+      else
+        expect(transport.options.files.get).toHaveBeenCalledExactlyOnceWith(
+          first.fileKey,
+        );
+      expect(transport.put).toHaveBeenCalledOnce();
+      expect(transport.captures).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("preserves a visible academic change even with an unresolved tutoring label", async () => {
+    const { first, result, transport } = await compare("tres", "tres", {
+      visible: "cuatro",
+    });
+    expect(result).toMatchObject({
+      outcome: "downloaded",
+      storedNewCapture: true,
+      normalizerVersion: partial,
+    });
+    expect(result.normalizedTextSha256).not.toBe(first.normalizedTextSha256);
+    expect(transport.captures).toHaveBeenCalledTimes(2);
+    expect(transport.put).toHaveBeenCalledTimes(2);
+  });
+});
+
 it("retains redirect behavior for polite requests without a connector HTTP policy", async () => {
   const foreign = "https://foreign.example.test/other";
   const transport = setup(canonicalUrl, (url) =>

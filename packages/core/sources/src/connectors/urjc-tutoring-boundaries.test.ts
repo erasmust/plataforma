@@ -1,0 +1,996 @@
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../extraction/extractor.ts";
+import {
+  buildSyntheticPdf,
+  type SyntheticPdfInput,
+} from "../extraction/test-pdf.ts";
+import {
+  computeFingerprints,
+  isPartialNormalizer,
+  sha256Hex,
+} from "../normalizer.ts";
+import { tuDresdenExtractionProfile } from "./destinations/tu-dresden.ts";
+import { urjcExtractionProfile, urjcPdfNormalizer } from "./urjc.ts";
+
+const heading = "IV.-Contenidos";
+const activity = "Se documentarán las medidas.";
+const evaluation = "Se evaluará el informe final.";
+const nextSection = ["V.-Evaluación", evaluation];
+const opening =
+  "Durante el período de prácticas, al alumno se le asignará un tutor docente y un";
+const closing = "apoyo para sus ejercicios.";
+const personal = "Dra. Fictiluna";
+
+const cell = (text: string, x: number, y: number) => ({ text, x, y });
+const introduction = [
+  cell("Asignatura: Proyecto sintético", 30, 822),
+  cell("Código: 990001", 30, 806),
+  cell("Créditos: 6 ECTS", 30, 790),
+  cell(heading, 30, 774),
+  cell(activity, 30, 752),
+];
+
+// Labels are vertically centred. Only the last one shares a baseline
+// with its description, so the PDF reading order interleaves the cells.
+const sessions = [
+  cell("Se revisará el proyecto mediante", 240, 720),
+  cell("Sesiones individuales", 30, 712),
+  cell("tutoría", 240, 704),
+];
+const exercises = [
+  cell("Se propondrá una serie de ejercicios", 240, 680),
+  cell("Ejercicios", 30, 672),
+  cell("para repasar los temas vistos en el curso", 240, 664),
+];
+const workshops = [
+  cell("Se plantea organizar talleres", 240, 640),
+  cell("Actividades prácticas", 30, 624),
+  cell("con especialistas externos", 240, 624),
+  cell("sobre temas de interés para la materia", 240, 608),
+];
+const table = [...sessions, ...exercises, ...workshops];
+const tableText = [
+  activity,
+  ...sessions.map(({ text }) => text),
+  ...exercises.map(({ text }) => text),
+  "Se plantea organizar talleres",
+  "Actividades prácticas con especialistas externos",
+  "sobre temas de interés para la materia",
+].join("\n");
+
+type Page = SyntheticPdfInput["pages"][number];
+
+async function read(first: Page, ...rest: Page[]) {
+  const input = {
+    bytes: buildSyntheticPdf({ pages: [[...introduction, ...first], ...rest] }),
+    url: "https://example.invalid/guide",
+    contentType: "application/pdf",
+  };
+  const extraction = await extractDocument(input, urjcExtractionProfile);
+  const normalized = await urjcPdfNormalizer.normalize(input);
+  const fingerprints = await computeFingerprints(input, urjcPdfNormalizer);
+  const privateText = /fictiluna|fictivento|buzonficticio|@example\.test/iu;
+  expect.assert(normalized);
+  expect({
+    extraction: privateText.test(JSON.stringify(extraction)),
+    normalized: privateText.test(normalized),
+  }).toEqual({ extraction: false, normalized: false });
+  expect(fingerprints.normalizedTextSha256).toBe(sha256Hex(normalized));
+  return { extraction, normalized, fingerprints };
+}
+
+type Guide = Awaited<ReturnType<typeof read>>;
+
+function expectAmbiguous({ extraction, fingerprints }: Guide) {
+  expect({
+    ...extraction.qualityReport,
+    partial: isPartialNormalizer(fingerprints.normalizerVersion),
+  }).toMatchObject({
+    reasons: expect.arrayContaining(["ambiguous_name_boundary"]),
+    needsReview: true,
+    partial: true,
+  });
+}
+
+// Each page supplies its uninterrupted source spans. Compute positions from
+// those spans, not indexOf, so a repeated sentence cannot cite its first copy.
+function expectContents(
+  { extraction, normalized }: Guide,
+  ...pages: string[][]
+) {
+  const expected = pages.map((spans) => spans.join("\n"));
+  expect(extraction.fields.contents).toBe(expected.join("\n\n"));
+  const quotes = extraction.fragments.filter(
+    ({ field }) => field === "contents",
+  );
+  expect(quotes).toMatchObject(
+    pages.flatMap((spans, index) => {
+      const page = index + 1;
+      const section = extraction.document.sections.find(
+        (part) => part.page === page && part.heading === heading,
+      );
+      const clean = spans.join("\n");
+      expect(section?.text).toBe(clean);
+      expect(extraction.document.pages[index]?.text).toContain(clean);
+      expect(normalized).toContain(clean);
+      let startOffset = 0;
+      return spans.map((text) => {
+        const endOffset = startOffset + text.length;
+        const locator = { page, section: heading, startOffset, endOffset };
+        startOffset = endOffset + 1;
+        return { text, locator };
+      });
+    }),
+  );
+}
+
+describe("FU-01 tutoring boundaries (I1-17)", () => {
+  it.each(["revisión", "tutoría"])(
+    "quotes all three activities when the first cell ends in %s",
+    async (word) => {
+      const rows = table.with(2, cell(word, 240, 704));
+      const guide = await read([...rows, ...nextSection]);
+      expectContents(guide, [tableText.replace("tutoría", word)]);
+      expect(guide.normalized).toContain(evaluation);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it("keeps a complete anonymous assignment and the following topic", async () => {
+    const body = ["Tutoría", opening, closing, "Tema 2. Mediciones."];
+    const guide = await read(body);
+    expectContents(guide, [[activity, ...body].join("\n")]);
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    [
+      "En cada periodo de prácticas al estudiante le será asignado un tutor académico y un",
+      "seguimiento para sus proyectos individuales.",
+      "Unidad 4: Pruebas experimentales.",
+    ],
+    [
+      "Durante el período de prácticas, al estudiante se le asignará un tutor docente y un",
+      "apoyo para las actividades grupales.",
+      "Se resolverán varios problemas técnicos.",
+    ],
+  ])(
+    "recognizes complete alternative assignments and exercises (%#)",
+    async (...lines) => {
+      const body = ["Tutorías", ...lines];
+      const guide = await read([...body]);
+      expectContents(guide, [[activity, ...body].join("\n")]);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    [720, 22, -2, "Dra."],
+    [712, 400, 2, "Lic."],
+    [712, 240, 0, "Dr."],
+    [720, 240, 0, "Profesora responsable:"],
+    [712, 135, 2, "Tutoría:"],
+  ] as const)(
+    "holds a nominal cell beside the label or its lead (%#)",
+    async (y, x, offset, title) => {
+      const guide = await read([
+        ...table,
+        cell(`${title} Fictiluna`, x, y + offset),
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).not.toContain("tutoría");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("does not infer a person from an unlabelled word before the row", async () => {
+    const guide = await read([
+      ...table,
+      cell("Topografía", 30, 720),
+      ...nextSection,
+    ]);
+    expect(guide.extraction.fields.contents).toContain("Topografía");
+    expectAmbiguous(guide);
+  });
+
+  it("keeps a second verified layout with a tutoring label and different exercises", async () => {
+    const rows = table
+      .with(0, cell("Se evaluará la práctica con", 240, 720))
+      .with(1, cell("Tutorías grupales", 30, 712))
+      .with(3, cell("Se ofrecerá una lista de lecturas", 240, 680))
+      .with(4, cell("Lecturas", 30, 672));
+    const guide = await read(rows);
+    const expected = tableText
+      .replace(
+        "Se revisará el proyecto mediante",
+        "Se evaluará la práctica con",
+      )
+      .replace("Sesiones individuales", "Tutorías grupales")
+      .replace(
+        "Se propondrá una serie de ejercicios\nEjercicios",
+        "Se ofrecerá una lista de lecturas\nLecturas",
+      );
+    expectContents(guide, [expected]);
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["Tutoría", "buzonficticio@example.test", "Fictiluna."],
+    ["Tutorías: buzonficticio@example.test", "F. Fictiluna"],
+    ["Tutorías Fictiluna.", "Fictivento."],
+    ["Tutoría.", "Fictiluna."],
+    ["Profesor/a responsable: Fictivento", "Fictiluna."],
+  ])(
+    "holds a personal continuation even when the label is partly masked (%#)",
+    async (...lines) => {
+      const guide = await read([...lines, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each(["Página 1 de 2", "Fecha firma: 01-01-2026", "Dra. Fictiluna"])(
+    "does not join an assignment across a missing original line (%#)",
+    async (removed) => {
+      const guide = await read([
+        "Tutoría",
+        opening,
+        removed,
+        closing,
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expect(JSON.stringify(guide)).not.toContain(opening);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("rejects a role divided into original PDF items even if the reconstructed text matches", async () => {
+    const guide = await read([
+      cell("Tu", 30, 720),
+      cell("toría", 39, 720),
+      opening,
+      closing,
+      personal,
+      ...nextSection,
+    ]);
+    expectAmbiguous(guide);
+    expect(JSON.stringify(guide)).not.toContain(opening);
+  });
+
+  it.each([
+    "IV.—Contenidos:",
+    "IV. Contenidos:",
+    "IV - Temario",
+    "V.-Talleres",
+    "V.-Evaluación especial",
+    "VII.-Fictiluna",
+  ])(
+    "keeps the guard through a heading and its inherited page (%s)",
+    async (margin) => {
+      const guide = await read(
+        [...table, margin],
+        ["F. Fictivento", ...nextSection],
+      );
+      expectAmbiguous(guide);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    "F. V.",
+    "Fictiluna.",
+    "M. Fictivento",
+    "Unidad 4: Fictiluna.",
+    "Se resolverán varios problemas Fictiluna.",
+    "Se documentarán las medidas. F.",
+    "Método: Se estudiarán dos modelos fictivento.",
+    "Semana 8. Ejercicios.",
+  ])(
+    "does not extend an anonymous assignment or exercise into a name or calendar (%#)",
+    async (tail) => {
+      const body = [
+        "Tutoría",
+        opening,
+        closing,
+        "Tareas: Se diseñarán tres modelos.",
+      ];
+      const guide = await read([...body, tail, ...nextSection]);
+      expectAmbiguous(guide);
+      expectContents(guide, [[activity, ...body].join("\n")]);
+      expect(guide.normalized).not.toContain(tail);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("leaves other PDF profiles' contents and directory rules intact", async () => {
+    const lines = ["Tutoría", opening, closing, "Other academic text."];
+    const bytes = buildSyntheticPdf({
+      pages: [["Contents", ...lines, "Responsible lecturer", personal]],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.contents).toBe(lines.join("\n"));
+    expect(JSON.stringify(result)).not.toContain("Fictiluna");
+    expect(result.qualityReport.reasons).not.toContain(
+      "ambiguous_name_boundary",
+    );
+  });
+
+  it.each([
+    { kind: "same words in free text", first: tableText.split("\n").slice(1) },
+    {
+      kind: "role in the wrong column",
+      first: table.with(2, cell("tutoría", 30, 704)),
+    },
+    {
+      kind: "personal next cell",
+      first: table.with(3, cell(personal, 240, 680)),
+    },
+    { kind: "missing final cell", first: table.slice(0, -1) },
+    {
+      kind: "page break within the table",
+      first: sessions,
+      rest: [[...exercises, ...workshops]],
+    },
+    {
+      kind: "a different section",
+      first: [cell("III.-Competencias", 30, 736), ...table],
+    },
+    {
+      kind: "a withheld lead",
+      first: [cell("Tutor:", 30, 736), ...table],
+    },
+  ])("does not restore the role with $kind", async ({ first, rest = [] }) => {
+    const guide = await read(first, ...rest, nextSection);
+    expect(JSON.stringify(guide)).not.toContain("tutoría");
+    expect(guide.normalized).toContain(evaluation);
+    expectAmbiguous(guide);
+  });
+
+  it("keeps an ordinary tutor value private and resumes at a genuine section", async () => {
+    const guide = await read(["Tutor:"], [personal, ...nextSection]);
+    expectContents(guide, [activity]);
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it("does not join identical sentences across a removed tutoring contact", async () => {
+    const guide = await read(["Tutoría", "Fictiluna", activity]);
+    expectContents(guide, [activity, activity]);
+    expectAmbiguous(guide);
+  });
+
+  it.each([
+    ["Fictiluna"],
+    ["Fictiluna Fictivento."],
+    ["Intervención: Fictiluna", "Dra. Fictivento"],
+    ["buzonficticio@example.test", personal],
+    ["II.-Talleres", personal],
+    ["Semana 8 Trabajo grupal", personal],
+  ])(
+    "does not extend the table to adjacent free text (%#)",
+    async (...tail) => {
+      const guide = await read([...table, ...tail, ...nextSection]);
+      expectAmbiguous(guide);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).not.toContain("Semana 8");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([[], [heading], ["IV. Contenidos"], ["GUÍA DOCENTE"]])(
+    "withholds a personal continuation across a page or a false section break (%#)",
+    async (...margin) => {
+      const guide = await read(table, [
+        ...margin,
+        "Dr. Fictiluna",
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("preserves a complete exercise after the table without a privacy warning", async () => {
+    const guide = await read([...table, activity]);
+    expectContents(guide, [`${tableText}\n${activity}`]);
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+  });
+
+  it.each([false, true])(
+    "separates citations at a private line and locates repeated text (page break %s)",
+    async (split) => {
+      const tail = [personal, "Fictivento.", activity, "fictiluna"];
+      const guide = split
+        ? await read(table, tail)
+        : await read([...table, ...tail]);
+      expectAmbiguous(guide);
+      if (split) expectContents(guide, [tableText], [activity]);
+      else expectContents(guide, [tableText, activity]);
+    },
+  );
+
+  it.each([
+    [[opening, `${closing} Fictiluna`]],
+    [[opening, `${closing} buzonficticio@example.test`]],
+    [[opening], [closing, personal]],
+    [[opening], [heading, personal]],
+    [["Otro", personal]],
+    [[opening, "Con apoyo adicional.", "Método: Fictiluna"]],
+  ])(
+    "does not complete a doubtful description after sanitizing or turning a page (%#)",
+    async (first, ...rest) => {
+      const guide = await read(["Tutorías", ...first], ...rest, nextSection);
+      expect(JSON.stringify(guide)).not.toContain(opening);
+      expect(guide.normalized).toContain(evaluation);
+      expectAmbiguous(guide);
+    },
+  );
+
+  it.each([
+    "Tutoría: Fictiluna",
+    "Tutorías:",
+    "Profesora responsable: Fictiluna",
+  ])(
+    "keeps a wrapped name private after an explicit label (%#)",
+    async (label) => {
+      const guide = await read([label, "Fictivento", personal, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("flags equal projections when the withheld line is the only academic change", async () => {
+    const guide = (count: string) =>
+      read(["Tutoría", `Apoyo para ${count} proyectos.`, ...nextSection]);
+    const first = await guide("tres");
+    const second = await guide("seis");
+    expect(first.fingerprints.fileSha256).not.toBe(
+      second.fingerprints.fileSha256,
+    );
+    expect(first.fingerprints.normalizedTextSha256).toBe(
+      second.fingerprints.normalizedTextSha256,
+    );
+    for (const result of [first, second]) {
+      expectContents(result, [activity]);
+      expect(result.normalized).toContain(evaluation);
+      expectAmbiguous(result);
+    }
+  });
+
+  it.each([false, true])(
+    "marks hidden changes as partial and distinguishes visible changes (page break %s)",
+    async (split) => {
+      async function variant(hidden: string, visible: string) {
+        const first = ["Tutorías", opening];
+        const method = `Método: Se compararán ${visible} diseños geométricos.`;
+        const tail = [`Con apoyo para ${hidden} proyectos.`, personal, method];
+        const guide = split
+          ? await read(first, tail)
+          : await read([...first, ...tail]);
+        expectAmbiguous(guide);
+        if (split) expectContents(guide, [activity], [method]);
+        else expectContents(guide, [activity, method]);
+        return guide.fingerprints;
+      }
+
+      const original = await variant("tres", "dos");
+      const hidden = await variant("seis", "dos");
+      const visible = await variant("tres", "cinco");
+      expect(hidden.fileSha256).not.toBe(original.fileSha256);
+      expect(hidden.normalizedTextSha256).toBe(original.normalizedTextSha256);
+      expect(visible.normalizedTextSha256).not.toBe(
+        original.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    [
+      "split Dra at y=736",
+      [cell("Dra", 30, 736), cell(".", 65, 736), cell("Fictiluna", 110, 736)],
+    ],
+    [
+      "split Dra at y=720",
+      [cell("Dra", 30, 720), cell(".", 50, 720), cell("Fictiluna", 70, 720)],
+    ],
+    [
+      "split Dra at y=712 after left label",
+      [cell("Dra", 240, 712), cell(".", 260, 712), cell("Fictiluna", 280, 712)],
+    ],
+    [
+      "split letter prefix at y=736",
+      [
+        cell("D", 30, 736),
+        cell("r", 42, 736),
+        cell("a", 52, 736),
+        cell(".", 65, 736),
+        cell("Fictiluna", 110, 736),
+      ],
+    ],
+    ["Profª. single item at y=736", [cell("Profª. Fictiluna", 30, 736)]],
+    ["Dª. single item at y=736", [cell("Dª. Fictiluna", 30, 736)]],
+    [
+      "split Profª. at y=736",
+      [
+        cell("Prof", 30, 736),
+        cell("ª", 55, 736),
+        cell(".", 65, 736),
+        cell("Fictiluna", 110, 736),
+      ],
+    ],
+    [
+      "split Dª. at y=736",
+      [
+        cell("D", 30, 736),
+        cell("ª", 45, 736),
+        cell(".", 55, 736),
+        cell("Fictiluna", 110, 736),
+      ],
+    ],
+  ] as const)(
+    "detects split and ordinal honorifics without marking the guide complete (%s)",
+    async (_label, prefixCells) => {
+      const guide = await read([...table, ...prefixCells, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).not.toContain("tutoría");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    [
+      "compound surname on next line",
+      [
+        cell("Dra", 30, 736),
+        cell(".", 65, 736),
+        cell("Fictiluna", 110, 736),
+        cell("Fictiluna Fictivento.", 30, 720),
+        ...nextSection,
+      ],
+      [],
+    ],
+    [
+      "initial with period on next line",
+      [
+        cell("Profª.", 30, 736),
+        cell("Fictiluna", 110, 736),
+        cell("F. Fictivento", 30, 720),
+        ...nextSection,
+      ],
+      [],
+    ],
+    [
+      "single-item ordinal prefix across page break",
+      [cell("Dª. Fictiluna", 30, 736)],
+      [["Fictivento.", ...nextSection]],
+    ],
+    [
+      "split prefix across page break",
+      [cell("Dra", 30, 736), cell(".", 65, 736), cell("Fictiluna", 110, 736)],
+      [["F. Fictivento", "Fictivento.", ...nextSection]],
+    ],
+  ] as const)(
+    "keeps continuation boundaries after split or ordinal honorifics (%s)",
+    async (_label, first, rest) => {
+      const guide = await read([...first], ...rest.map((page) => [...page]));
+      expectAmbiguous(guide);
+      expectContents(guide, [activity]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    [
+      "right-column Tutoría: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tutoría: Fictiluna", 240, 720),
+        cell("Fictivento.", 240, 704),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column Profesora responsable: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Profesora responsable: Fictiluna", 240, 720),
+        cell("Fictivento.", 240, 704),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column Tutora: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tutora: Fictiluna", 240, 720),
+        cell("Fictivento.", 240, 704),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column split Tutoría: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tu", 240, 720),
+        cell("toría: Fictiluna", 262, 720),
+        cell("Fictivento", 240, 704),
+        cell("Fictiluna.", 240, 688),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column bare Tutor:",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tutor:", 240, 720),
+        cell("Fictiluna", 240, 704),
+        cell("Fictivento.", 240, 688),
+        ...nextSection,
+      ],
+    ],
+    [
+      "single-column Tutora: Fictiluna",
+      ["Tutora: Fictiluna", "Fictivento.", ...nextSection],
+    ],
+    [
+      "single-column Tutor: Fictiluna",
+      ["Tutor: Fictiluna", "Fictivento.", ...nextSection],
+    ],
+    [
+      "single-column Tutor/a: Fictiluna",
+      ["Tutor/a: Fictiluna", "Fictivento.", ...nextSection],
+    ],
+    [
+      "single-item line with preceding text before Tutoría: Fictiluna",
+      [
+        "Sesiones individuales Tutoría: Fictiluna",
+        "Fictivento.",
+        ...nextSection,
+      ],
+    ],
+    [
+      "single-column Tutora: without trailing line stays partial",
+      ["Tutora: Fictiluna", ...nextSection],
+    ],
+  ] as const)(
+    "guards personal continuations from role labels in cells or single column (%s)",
+    async (_label, body) => {
+      const guide = await read([...body]);
+      expectAmbiguous(guide);
+      expectContents(guide, [activity]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("handles lines with many individual text items without truncation or false positives", async () => {
+    const words = Array.from({ length: 120 }, (_, i) =>
+      cell(`tema${i}`, 30 + i * 4, 736),
+    );
+    const clean = await read(words, nextSection);
+    expect(clean.extraction.fields.contents).toContain("tema0");
+    expect(clean.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(clean.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+
+    const trailing = [
+      ...words,
+      cell("Dra", 520, 736),
+      cell(".", 542, 736),
+      cell("Fictiluna", 554, 736),
+      cell("Fictivento.", 30, 720),
+    ];
+    const guarded = await read(trailing, nextSection);
+    expectAmbiguous(guarded);
+    expectContents(guarded, [activity]);
+    expect(guarded.normalized).toContain(evaluation);
+  });
+
+  it("applies the tutoring guard under an equivalent IV.-CONTENIDOS . heading", async () => {
+    const input = {
+      bytes: buildSyntheticPdf({
+        pages: [
+          [
+            "Asignatura: Proyecto sintético",
+            "Código: 990001",
+            "Créditos: 6 ECTS",
+            "IV.-CONTENIDOS .",
+            activity,
+            "Tutoría",
+            "Fictiluna",
+            "Fictivento.",
+            ...nextSection,
+          ],
+        ],
+      }),
+      url: "https://example.invalid/guide",
+      contentType: "application/pdf",
+    };
+    const extraction = await extractDocument(input, urjcExtractionProfile);
+    const normalized = await urjcPdfNormalizer.normalize(input);
+    const fingerprints = await computeFingerprints(input, urjcPdfNormalizer);
+    expect.assert(normalized);
+    expect(JSON.stringify({ extraction, normalized })).not.toMatch(
+      /fictiluna|fictivento/iu,
+    );
+    expect(extraction.fields.contents).toBe(activity);
+    expect(normalized).toContain(evaluation);
+    expect({
+      ...extraction.qualityReport,
+      partial: isPartialNormalizer(fingerprints.normalizerVersion),
+    }).toMatchObject({
+      reasons: expect.arrayContaining(["ambiguous_name_boundary"]),
+      needsReview: true,
+      partial: true,
+    });
+  });
+
+  it("preserves a valid exercise after an equivalent reprinted heading while hiding a trailing name", async () => {
+    const exercise = "Se resolverán dos problemas.";
+    const guide = await read(table, [
+      "IV.-CONTENIDOS .",
+      exercise,
+      "Fictivento.",
+      ...nextSection,
+    ]);
+    expectAmbiguous(guide);
+    expect(guide.extraction.fields.contents).toBe(
+      `${tableText}\n\n${exercise}`,
+    );
+    expect(
+      guide.extraction.fragments.filter(({ field }) => field === "contents"),
+    ).toMatchObject([
+      {
+        text: tableText,
+        locator: { page: 1, section: heading, startOffset: 0 },
+      },
+      {
+        text: exercise,
+        locator: {
+          page: 2,
+          section: "IV.-CONTENIDOS .",
+          startOffset: 0,
+          endOffset: exercise.length,
+        },
+      },
+    ]);
+    expect(guide.normalized).toContain(exercise);
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it("keeps a clean exercise after an equivalent reprinted heading without marking it partial", async () => {
+    const exercise = "Se resolverán dos problemas.";
+    const guide = await read(table, [
+      "IV.-CONTENIDOS .",
+      exercise,
+      ...nextSection,
+    ]);
+    expect(guide.extraction.fields.contents).toBe(
+      `${tableText}\n\n${exercise}`,
+    );
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+    expect(guide.normalized).toContain(exercise);
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it.each([
+    ["V.-Student workload", "Hours."],
+    ["V.-Tiempo de trabajo del estudiante", "Horas."],
+    ["V. Evaluación", evaluation],
+    ["VI. Metodología", "Se aplicarán seminarios prácticos."],
+  ])(
+    "closes the tutoring guard at unambiguous subsequent section %s",
+    async (sectionHeading, bodyLine) => {
+      const guide = await read(table, [sectionHeading, bodyLine]);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).toContain(sectionHeading);
+      expect(guide.normalized).toContain(bodyLine);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    [
+      "single cell standalone before table",
+      [cell("Módulo práctico - Dra. Fictiluna", 30, 736)],
+    ],
+    [
+      "multi-cell beside preceding activity",
+      [cell("Módulo práctico - Dra. Fictiluna", 240, 752)],
+    ],
+    [
+      "multi-cell beside table label",
+      [cell("Módulo práctico - Dra. Fictiluna", 240, 712)],
+    ],
+    [
+      "multi-cell split embedded honorific",
+      [
+        cell("Módulo práctico - Dra", 240, 712),
+        cell(".", 370, 712),
+        cell("Fictiluna", 385, 712),
+      ],
+    ],
+    [
+      "single cell embedded ordinal honorific",
+      [cell("Módulo práctico - Profª. Fictiluna", 30, 736)],
+    ],
+    [
+      "single cell embedded D. with capitalized name",
+      [cell("Módulo práctico - D. Fictiluna", 30, 736)],
+    ],
+  ] as const)(
+    "redacts an honorific embedded after academic text (%s)",
+    async (_label, injected) => {
+      const guide = await read([...table, ...injected, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).not.toContain("tutoría");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    "Topografía aplicada.",
+    "Doctrina y jurisprudencia.",
+    "Dragado de cauces.",
+    "Profundidad de campo.",
+    "Proyectos I+D. Modelos 3D.",
+  ])(
+    "keeps legitimate academic phrases with similar prefixes (%s)",
+    async (phrase) => {
+      const guide = await read([
+        cell(phrase, 30, 736),
+        ...table,
+        ...nextSection,
+      ]);
+      expect(guide.extraction.fields.contents).toContain(phrase);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(["V. Talleres", "V. Evaluación especial", "V. Fictiluna"])(
+    "does not close the tutoring guard at a false dot-space heading (%s)",
+    async (falseHeading) => {
+      const guide = await read(
+        [...table, falseHeading],
+        ["F. Fictivento", ...nextSection],
+      );
+      expectAmbiguous(guide);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).not.toContain(falseHeading);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("closes the tutoring guard at V. Evaluación after a withheld personal line", async () => {
+    const guide = await read([
+      ...table,
+      "Fictivento",
+      "V. Evaluación",
+      evaluation,
+    ]);
+    expectAmbiguous(guide);
+    expectContents(guide, [tableText]);
+    expect(guide.normalized).toContain("V. Evaluación");
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it.each(["Profesor:", "Docente:"])(
+    "marks hidden dubious academic text after %s in section IV as partial",
+    async (label) => {
+      const first = await read([
+        label,
+        "Topografía de tres zonas.",
+        ...nextSection,
+      ]);
+      const second = await read([
+        label,
+        "Topografía de seis zonas.",
+        ...nextSection,
+      ]);
+      expect(first.fingerprints.fileSha256).not.toBe(
+        second.fingerprints.fileSha256,
+      );
+      expect(first.fingerprints.normalizedTextSha256).toBe(
+        second.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [first, second]) {
+        expectAmbiguous(guide);
+        expectContents(guide, [activity]);
+        expect(guide.normalized).not.toContain("Topografía");
+        expect(guide.normalized).toContain(evaluation);
+      }
+    },
+  );
+
+  it.each([
+    {
+      name: "single bare word before section end",
+      pages: (term: string) => [["Tutor:", term, ...nextSection]],
+      first: "Topografía",
+      second: "Cartografía",
+      expectedContents: [[activity]],
+    },
+    {
+      name: "single bare word before another topic",
+      pages: (term: string) => [
+        ["Tutor:", term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "Topografía",
+      second: "Cartografía",
+      expectedContents: [[activity, "Tema siguiente."]],
+    },
+    {
+      name: "single bare word across a page break before another topic",
+      pages: (term: string) => [["Tutor:"], [term, "Tema siguiente."]],
+      first: "Topografía",
+      second: "Cartografía",
+      expectedContents: [[activity], ["Tema siguiente."]],
+    },
+    {
+      name: "multi-word text reaching section end",
+      pages: (term: string) => [["Tutor:", term, ...nextSection]],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity]],
+    },
+    {
+      name: "multi-word text across a page break reaching section end",
+      pages: (term: string) => [["Tutor:"], [term, ...nextSection]],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity]],
+    },
+    {
+      name: "multi-word text reaching end of document",
+      pages: (term: string) => [["Tutor:", term]],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity]],
+    },
+  ])(
+    "marks hidden uncorroborated text after Tutor: as partial ($name)",
+    async ({ pages, first, second, expectedContents }) => {
+      const aPages = pages(first);
+      const bPages = pages(second);
+      const a = await read(aPages[0] ?? [], ...aPages.slice(1));
+      const b = await read(bPages[0] ?? [], ...bPages.slice(1));
+      expect(a.fingerprints.fileSha256).not.toBe(b.fingerprints.fileSha256);
+      expect(a.fingerprints.normalizedTextSha256).toBe(
+        b.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [a, b]) {
+        expectAmbiguous(guide);
+        expectContents(guide, ...expectedContents);
+        expect(guide.normalized).not.toContain("Topografía");
+        expect(guide.normalized).not.toContain("Cartografía");
+      }
+    },
+  );
+});
