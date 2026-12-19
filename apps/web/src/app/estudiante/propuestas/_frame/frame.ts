@@ -22,6 +22,7 @@ type Draft = {
 
 type Version = {
   id: string;
+  draftId: string | null;
   destinationInstitutionId: string;
   versionNumber: number;
   createdAt: Date;
@@ -39,7 +40,7 @@ export type ProposalTab = {
   destination: string;
   href: string;
   current: boolean;
-  /** Immutable versions saved for this destination. */
+  /** Latest version number of this draft, or zero. Numbers continue across drafts. */
   versions: number;
 };
 
@@ -99,13 +100,47 @@ function balanceOf(blocks: Draft["blocks"]): ProposalBalance {
   };
 }
 
+type DraftRef = Pick<Draft, "id" | "destinationInstitutionId">;
+type VersionRef = Pick<Version, "draftId" | "destinationInstitutionId">;
+
+// A destination can have a new draft after deletion. Its earlier versions
+// remain in the owner's history but do not describe the replacement draft.
+export function versionsOfDraft<T extends VersionRef>(
+  draft: DraftRef,
+  versions: readonly T[],
+): T[] {
+  return versions.filter(
+    (v) =>
+      v.draftId === draft.id &&
+      v.destinationInstitutionId === draft.destinationInstitutionId,
+  );
+}
+
+export function versionsWithoutDraft<T extends VersionRef>(
+  drafts: readonly DraftRef[],
+  versions: readonly T[],
+): T[] {
+  const destinations = new Map(
+    drafts.map((draft) => [draft.id, draft.destinationInstitutionId]),
+  );
+  return versions.filter(
+    (v) =>
+      v.draftId === null ||
+      destinations.get(v.draftId) !== v.destinationInstitutionId,
+  );
+}
+
 export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
   const { draft } = input;
   const name = new Map(input.institutions.map((i) => [i.id, i.name]));
-  const versionsOf = (destinationId: string) =>
-    input.versions
-      .filter((v) => v.destinationInstitutionId === destinationId)
-      .sort((a, b) => a.versionNumber - b.versionNumber);
+  const latestFor = (d: DraftRef) =>
+    versionsOfDraft(d, input.versions).reduce<Version | null>(
+      (latest, version) =>
+        !latest || version.versionNumber > latest.versionNumber
+          ? version
+          : latest,
+      null,
+    );
 
   // One tab per destination: its most recently edited draft.
   const byDestination = new Map<string, Draft>();
@@ -121,12 +156,11 @@ export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
       destination: name.get(d.destinationInstitutionId) ?? "",
       href: draftHref(d.id),
       current: d.id === draft.id,
-      versions: versionsOf(d.destinationInstitutionId).length,
+      versions: latestFor(d)?.versionNumber ?? 0,
     }))
     .sort((a, b) => a.destination.localeCompare(b.destination, "es"));
 
-  const own = versionsOf(draft.destinationInstitutionId);
-  const last = own.at(-1) ?? null;
+  const last = latestFor(draft);
   const state: DraftState = !last
     ? { kind: "sin_versiones" }
     : draft.updatedAt > last.createdAt
@@ -143,8 +177,9 @@ export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
     state,
     balance: balanceOf(draft.blocks),
     lastVersion: last ? { id: last.id, number: last.versionNumber } : null,
-    deletedVersions: input.versions.filter(
-      (v) => !byDestination.has(v.destinationInstitutionId),
+    deletedVersions: versionsWithoutDraft(
+      [...input.drafts, draft],
+      input.versions,
     ).length,
   };
 }
