@@ -9,6 +9,7 @@ import {
 import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
+  ExtractedFieldName,
   GuardedHtmlSelector,
   HtmlTextAnchor,
   KeyValuePair,
@@ -81,6 +82,12 @@ export type SelectorMatch = {
 export type ParsedHtmlResult = {
   document: StructuredDocument;
   checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
+  checkCourseSections?: (clean: StructuredDocument) => {
+    interrupted: Set<string>;
+    fields: Set<ExtractedFieldName>;
+    partial: boolean;
+    evidence: StructuredDocument;
+  };
   querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
   textAnchors?: Map<string, RawHtmlSectionAnchors>;
 };
@@ -751,6 +758,195 @@ function captureCourseRows(
   return { checkCourseRows, privateRows, privateTables, programmeTables };
 }
 
+type HtmlWalk = {
+  scopedRoot: HTMLElement;
+  profile: ConnectorExtractionProfile;
+  originalSelector: ((node: HTMLElement) => string | null | undefined) | null;
+  selectorFor: (node: HTMLElement) => string | null;
+  programmeTables?: ReadonlySet<HTMLElement>;
+};
+
+type ObservePair = (
+  selector: string | null,
+  node: HTMLElement,
+  label: string,
+  value: string,
+) => void;
+
+function customHeadings({ scopedRoot, profile }: HtmlWalk) {
+  return new Set(
+    (profile.headingSelectors ?? []).flatMap((selector) =>
+      scopedRoot.querySelectorAll(selector),
+    ),
+  );
+}
+
+// FU-09 removes rows, tables and inline nodes before building sections.
+// Compare node identities under each actual heading. Heading strings alone
+// cannot disambiguate a repeated heading that disappears altogether.
+function captureCourseSections(walk: HtmlWalk) {
+  const { scopedRoot: root, profile, programmeTables } = walk;
+  const targets = ["contents", "learningOutcomes"] as const;
+  const fieldFor = (
+    text: string,
+    key: "labelPattern" | "sectionHeadingPattern",
+  ) =>
+    targets.find((field) =>
+      profile.fields[field]?.some((rule) => rule[key]?.test(text)),
+    );
+  const ids = new Map<HTMLElement | null, string>();
+  type Group = {
+    heading: string | null;
+    nodes: Node[];
+    textCount: number;
+    planAfter?: number;
+  };
+  const snapshot = (headings: ReadonlyMap<HTMLElement | null, string>) => {
+    const groups = new Map<HTMLElement | null, Group>();
+    let group: Group = { heading: null, nodes: [], textCount: 0 };
+    groups.set(null, group);
+    const visit = (node: Node) => {
+      if (node.nodeType === NodeType.TEXT_NODE) {
+        // Even a single space can be the only separator between two words.
+        group.nodes.push(node);
+        if (normalizeLine(node.text)) group.textCount++;
+        return;
+      }
+      const el = node as HTMLElement;
+      if (programmeTables?.has(el)) {
+        // A trailing plan is independent. A plan between paragraphs is a gap.
+        if (group.textCount) group.planAfter ??= group.textCount;
+        return;
+      }
+      if (headings.has(el)) {
+        const heading = normalizeLine(el.text);
+        if (heading) {
+          group = { heading, nodes: [], textCount: 0 };
+          groups.set(el, group);
+          return;
+        }
+      }
+      if (
+        el.tagName === "BR" ||
+        el.tagName === "WBR" ||
+        BLOCK_TAGS.has(el.tagName)
+      )
+        group.nodes.push(el);
+      for (const child of node.childNodes) visit(child);
+    };
+    visit(root);
+    return groups;
+  };
+  // A label can disappear with its value. Inventory each candidate by its
+  // original value container, independently of any neighbouring staff row.
+  const labelled = new Map<
+    string,
+    { field: ExtractedFieldName; value: string | null; breaks: HTMLElement[] }
+  >();
+  const remember: ObservePair = (selector, node, label, value) => {
+    const field = fieldFor(label, "labelPattern");
+    if (!field || !value) return;
+    const key = `${selector}|${label}`;
+    labelled.set(key, {
+      field,
+      value: labelled.has(key) ? null : value,
+      breaks: node.querySelectorAll("br, wbr, hr"),
+    });
+  };
+  // Use the extraction visitor for both headings and pairs. The first pass
+  // only records evidence for comparison and never returns raw sections.
+  const originalIds = new Map<HTMLElement | null, string>();
+  readHtmlSections(walk, customHeadings(walk), {
+    ids: originalIds,
+    observePair: remember,
+  });
+  const original = snapshot(originalIds);
+  const check = (parsed: StructuredSection[], clean: StructuredDocument) => {
+    const fields = new Set<ExtractedFieldName>();
+    const interrupted = new Set<string>();
+    const withheld = new Set<string>();
+    const mark = (heading: string | null, id?: string) => {
+      if (id) interrupted.add(id);
+      const field = heading && fieldFor(heading, "sectionHeadingPattern");
+      if (field) {
+        fields.add(field);
+        if (id) withheld.add(id);
+      }
+    };
+    const remaining = snapshot(ids);
+    for (const [node, group] of remaining) {
+      if (!original.has(node)) mark(group.heading, ids.get(node));
+    }
+    const retainedNodes = new Set(
+      [...remaining.values()].flatMap((group) => group.nodes),
+    );
+    let lostSeparator = false;
+    for (const [node, { heading, nodes, textCount, planAfter }] of original) {
+      const kept = remaining.get(node);
+      if (
+        kept?.heading !== heading ||
+        (planAfter !== undefined && planAfter < textCount) ||
+        kept.nodes.length !== nodes.length ||
+        nodes.some((n, i) => kept.nodes[i] !== n)
+      ) {
+        // A supplementary quote may join two words even if another, unrelated
+        // staff entry was also removed. A retained block or break separates them.
+        let previousText = -1;
+        for (const [index, part] of nodes.entries()) {
+          if (!retainedNodes.has(part)) continue;
+          if (
+            part.nodeType === NodeType.TEXT_NODE &&
+            normalizeLine(part.text)
+          ) {
+            if (previousText >= 0 && index > previousText + 1)
+              lostSeparator = true;
+            previousText = index;
+          } else previousText = -1;
+        }
+        mark(heading, ids.get(node));
+        if (kept) mark(kept.heading, ids.get(node));
+      }
+    }
+    // Text-level redaction runs after the DOM pass. Section IDs survive it.
+    const retained = new Map(clean.sections.map((s) => [s.id, s]));
+    for (const section of parsed) {
+      const safe = retained.get(section.id);
+      if (section.text !== safe?.text || section.heading !== safe.heading) {
+        mark(section.heading, section.id);
+        if (safe) mark(safe.heading, section.id);
+      }
+    }
+    const missing = new Map(labelled);
+    for (const section of clean.sections) {
+      for (const pair of section.pairs) {
+        const field = fieldFor(pair.label, "labelPattern");
+        if (!field) continue;
+        const key = `${pair.selector}|${pair.label}`;
+        const source = missing.get(key);
+        if (
+          pair.selector &&
+          source?.value === pair.value &&
+          source.breaks.every((node) => retainedNodes.has(node))
+        )
+          missing.delete(key);
+        else fields.add(field);
+      }
+    }
+    for (const { field } of missing.values()) fields.add(field);
+    const evidence = {
+      ...clean,
+      sections: clean.sections.filter((s) => !withheld.has(s.id)),
+    };
+    return {
+      interrupted,
+      fields,
+      evidence,
+      partial: lostSeparator || fields.size > 0,
+    };
+  };
+  return { ids, check };
+}
+
 // A THEAD may contain a complete horizontal contact record yet also label
 // private columns below it. Protect a separately labelled pair, never the
 // entire row. Other cells still need their own evidence of public scope.
@@ -1103,15 +1299,6 @@ export function parseHtmlDocument(
   const courseRows = profile.htmlCourseRows
     ? captureCourseRows(fullDom, selectorFor, profile.htmlCourseRows)
     : undefined;
-  const languageRules = collectLanguageAnchors
-    ? (profile.fields.languages ?? [])
-    : [];
-  const languageLabels = languageRules.flatMap(({ labelPattern }) =>
-    labelPattern ? [labelPattern] : [],
-  );
-  const languageHeadings = languageRules.flatMap(({ sectionHeadingPattern }) =>
-    sectionHeadingPattern ? [sectionHeadingPattern] : [],
-  );
   const textAnchors = collectLanguageAnchors
     ? new Map<string, RawHtmlSectionAnchors>()
     : undefined;
@@ -1194,6 +1381,15 @@ export function parseHtmlDocument(
     }
   }
 
+  const walk: HtmlWalk = {
+    scopedRoot,
+    profile,
+    originalSelector,
+    selectorFor,
+    programmeTables: courseRows?.programmeTables,
+  };
+  const courseSections = courseRows ? captureCourseSections(walk) : undefined;
+
   // Layer 1 PII removal: strip declared PII selectors completely before reading text.
   let droppedPiiSectionsCount = 0;
   for (const selector of profile.pii?.sectionSelectors ?? []) {
@@ -1213,12 +1409,7 @@ export function parseHtmlDocument(
   }
 
   // Collect connector-declared semantic headings (e.g. .b-detail__subtitle, td.TitleInfoCard).
-  const customHeadingSet = new Set<HTMLElement>();
-  for (const selector of profile.headingSelectors ?? []) {
-    for (const el of scopedRoot.querySelectorAll(selector)) {
-      customHeadingSet.add(el);
-    }
-  }
+  const customHeadingSet = customHeadings(walk);
 
   // Layer 1 PII removal: strip declared PII table columns before reading text.
   const academicLabels = Object.values(profile.fields).flatMap((rules) =>
@@ -1291,6 +1482,100 @@ export function parseHtmlDocument(
     }
   }
 
+  const finalizedSections = readHtmlSections(walk, customHeadingSet, {
+    textAnchors,
+    ids: courseSections?.ids,
+  });
+
+  return {
+    ...(textAnchors ? { textAnchors } : {}),
+    ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
+    ...(courseSections
+      ? {
+          checkCourseSections: (clean: StructuredDocument) =>
+            courseSections.check(finalizedSections, clean),
+        }
+      : {}),
+    document: {
+      format: "html",
+      pages: [],
+      sections: finalizedSections,
+      droppedMetadataCount,
+      droppedPiiSectionsCount,
+      droppedPiiTableColumnsCount,
+      droppedPiiInlineZonesCount,
+      ...(droppedNames.ambiguous ? { ambiguousNameBoundary: true } : {}),
+    },
+    querySelectorAll: (
+      selector: string | GuardedHtmlSelector,
+    ): SelectorMatch[] => {
+      const matches: SelectorMatch[] = [];
+      const css = typeof selector === "string" ? selector : selector.css;
+      for (const node of scopedRoot.querySelectorAll(css)) {
+        let anchor: string | null;
+        if (typeof selector === "string") {
+          const path = locateElement(node);
+          if (originalAnchors && path === undefined) continue;
+          anchor = path ?? null;
+        } else {
+          const original = anchors.get(selector)?.get(node);
+          if (!original || !selector.accepts(node)) continue;
+          // An identical heading before a removed one cannot stand in for it.
+          anchor =
+            selector.citePreviousHeading &&
+            original.target !== node.previousElementSibling
+              ? null
+              : original.path;
+        }
+        // A missing CSS path must not demote a validated course title to
+        // an unrelated heading when the profile preserves text evidence.
+        if (!anchor && !profile.originalHtmlAnchors) continue;
+        const lines = extractInlineLinesFromElement(
+          node,
+          profile.excludeLinePatterns,
+        );
+        const text = lines.join("\n").trim();
+        if (!text) continue;
+        matches.push({
+          text,
+          selector: anchor,
+          section: null,
+        });
+      }
+      return matches;
+    },
+  };
+}
+
+function readHtmlSections(
+  {
+    scopedRoot,
+    profile,
+    originalSelector,
+    selectorFor,
+    programmeTables,
+  }: HtmlWalk,
+  customHeadingSet: ReadonlySet<HTMLElement>,
+  {
+    textAnchors,
+    ids,
+    observePair,
+  }: {
+    textAnchors?: Map<string, RawHtmlSectionAnchors>;
+    ids?: Map<HTMLElement | null, string>;
+    observePair?: ObservePair;
+  },
+) {
+  const collectDeclarations =
+    profile.periodEvidence || profile.collectLanguageEvidence;
+  const languageRules = textAnchors ? (profile.fields.languages ?? []) : [];
+  const languageLabels = languageRules.flatMap(({ labelPattern }) =>
+    labelPattern ? [labelPattern] : [],
+  );
+  const languageHeadings = languageRules.flatMap(({ sectionHeadingPattern }) =>
+    sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
+
   // Track ancestors of surviving custom headings so container/table visitors descend into them.
   const customHeadingAncestors = new Set<HTMLElement>();
   for (const headingEl of customHeadingSet) {
@@ -1301,7 +1586,7 @@ export function parseHtmlDocument(
     }
   }
 
-  // Walk the sanitized DOM in document order to build sections.
+  // Both passes use fresh state and the same section boundaries.
   const sections: StructuredSection[] = [];
   const headingStack: { level: number; title: string }[] = [];
 
@@ -1331,11 +1616,13 @@ export function parseHtmlDocument(
 
   const getOrCreateDefaultSection = (selector: string | null) => {
     if (currentSection) return currentSection;
-    return ensureSection(
+    const section = ensureSection(
       null,
       selector,
       headingStack.map((h) => h.title),
     );
+    ids?.set(null, section.id);
+    return section;
   };
 
   const sectionAnchors = (sec: StructuredSection) => {
@@ -1418,6 +1705,7 @@ export function parseHtmlDocument(
     sec: StructuredSection,
     line: string,
     selector: string | null,
+    source: HTMLElement,
     anchor?: HtmlTextAnchor,
   ) => {
     if (shouldExcludeLine(line, profile.excludeLinePatterns)) return;
@@ -1433,8 +1721,8 @@ export function parseHtmlDocument(
         selector,
         valueStart,
         undefined,
-        undefined,
-        anchor,
+        source,
+        { anchor },
       );
     }
   };
@@ -1447,9 +1735,15 @@ export function parseHtmlDocument(
     selector: string | null,
     column: number,
     labelSelector: string | null = selector,
-    valueNode?: HTMLElement,
-    lineAnchor?: HtmlTextAnchor,
+    source: HTMLElement,
+    inline?: { anchor?: HtmlTextAnchor },
   ) => {
+    if (observePair) {
+      observePair(selector, source, label, value);
+      return;
+    }
+    const valueNode = inline ? undefined : source;
+    const lineAnchor = inline?.anchor;
     const isLanguage = matchesAny(label, languageLabels);
     const lineIndex = sec.lines.length - 1;
     const valueSelector = !isLanguage
@@ -1459,19 +1753,23 @@ export function parseHtmlDocument(
         : valueNode
           ? selectorFor(valueNode)
           : selector;
+    const anchorPair =
+      collectDeclarations ||
+      isLanguage ||
+      matchesAny(label, profile.htmlCourseRows?.labels);
+    const preservePairLine = matchesAny(
+      label,
+      profile.pii?.preserveCleanHtmlPunctuation?.labelPatterns,
+    );
     sec.pairs.push({
       label,
       value,
       page: null,
       section: sec.heading,
       selector: valueSelector,
-      ...(collectDeclarations ||
-      isLanguage ||
-      matchesAny(label, profile.htmlCourseRows?.labels)
-        ? {
-            labelSelector,
-            htmlValueAnchor: { lineIndex, column },
-          }
+      ...(anchorPair ? { labelSelector } : {}),
+      ...(anchorPair || preservePairLine
+        ? { htmlValueAnchor: { lineIndex, column } }
         : {}),
     });
     if (
@@ -1517,7 +1815,7 @@ export function parseHtmlDocument(
     const tag = (el.tagName ?? "").toUpperCase();
 
     if (HEADING_TAGS.has(tag) || customHeadingSet.has(el)) {
-      if (originalAnchors && originalAnchors.selectorFor(el) === undefined)
+      if (profile.originalHtmlAnchors && originalSelector?.(el) === undefined)
         return;
       const title = normalizeLine(el.text);
       if (!title) return;
@@ -1551,6 +1849,7 @@ export function parseHtmlDocument(
         selectorFor(el),
         headingStack.map((h) => h.title),
       );
+      ids?.set(el, section.id);
       if (languageContainer) {
         const saved = sectionAnchors(section);
         if (saved) saved.withinSection = true;
@@ -1639,7 +1938,7 @@ export function parseHtmlDocument(
             } else {
               const sel = selectorFor(childEl);
               for (const line of valLines) {
-                addLine(sec, line, sel);
+                addLine(sec, line, sel, childEl);
               }
             }
           } else if (isGroupDiv && pendingTerm && !sawDd) {
@@ -1658,7 +1957,10 @@ export function parseHtmlDocument(
       return;
     }
 
-    if (tag === "TABLE" && !customHeadingAncestors.has(el)) {
+    if (
+      tag === "TABLE" &&
+      (!customHeadingAncestors.has(el) || programmeTables?.has(el))
+    ) {
       const sec = getOrCreateDefaultSection(selectorFor(el));
       const rows = tableRows(el);
       const tableHasHeaderTag = rows.some((r) =>
@@ -1704,7 +2006,7 @@ export function parseHtmlDocument(
         const line = split ? cellTexts.join("\n") : formatted;
         sec.lines.push(line);
         // Plans contribute sanitized text to AR-13, never course evidence.
-        if (courseRows?.programmeTables.has(el)) continue;
+        if (programmeTables?.has(el)) continue;
         const pairStart = sec.pairs.length;
         let nextCellOffset = 0;
         const cellOffsets = cells.map(({ text }, index) => {
@@ -1835,7 +2137,7 @@ export function parseHtmlDocument(
       if (lines.length > 0) {
         const sec = getOrCreateDefaultSection(sel);
         for (const [index, line] of lines.entries()) {
-          addLine(sec, line, sel, anchors[index]);
+          addLine(sec, line, sel, el, anchors[index]);
         }
       }
       return;
@@ -1853,6 +2155,7 @@ export function parseHtmlDocument(
             sec,
             cleaned,
             sel,
+            el,
             languageContainer && insideLanguageContainer(el)
               ? nodeAnchor(el, null)
               : undefined,
@@ -1863,9 +2166,10 @@ export function parseHtmlDocument(
   };
 
   visitElement(scopedRoot);
+  if (observePair) return [];
 
   // Finalize section texts and drop completely empty non-heading sections.
-  const finalizedSections = sections
+  return sections
     .map((sec) => ({
       ...sec,
       text: sec.lines.join("\n"),
@@ -1876,57 +2180,4 @@ export function parseHtmlDocument(
         sec.text.length > 0 ||
         textAnchors?.get(sec.id)?.hasSectionLabel,
     );
-
-  return {
-    ...(textAnchors ? { textAnchors } : {}),
-    ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
-    document: {
-      format: "html",
-      pages: [],
-      sections: finalizedSections,
-      droppedMetadataCount,
-      droppedPiiSectionsCount,
-      droppedPiiTableColumnsCount,
-      droppedPiiInlineZonesCount,
-      ...(droppedNames.ambiguous ? { ambiguousNameBoundary: true } : {}),
-    },
-    querySelectorAll: (
-      selector: string | GuardedHtmlSelector,
-    ): SelectorMatch[] => {
-      const matches: SelectorMatch[] = [];
-      const css = typeof selector === "string" ? selector : selector.css;
-      for (const node of scopedRoot.querySelectorAll(css)) {
-        let anchor: string | null;
-        if (typeof selector === "string") {
-          const path = locateElement(node);
-          if (originalAnchors && path === undefined) continue;
-          anchor = path ?? null;
-        } else {
-          const original = anchors.get(selector)?.get(node);
-          if (!original || !selector.accepts(node)) continue;
-          // An identical heading before a removed one cannot stand in for it.
-          anchor =
-            selector.citePreviousHeading &&
-            original.target !== node.previousElementSibling
-              ? null
-              : original.path;
-        }
-        // A missing CSS path must not demote a validated course title to
-        // an unrelated heading when the profile preserves text evidence.
-        if (!anchor && !profile.originalHtmlAnchors) continue;
-        const lines = extractInlineLinesFromElement(
-          node,
-          profile.excludeLinePatterns,
-        );
-        const text = lines.join("\n").trim();
-        if (!text) continue;
-        matches.push({
-          text,
-          selector: anchor,
-          section: null,
-        });
-      }
-      return matches;
-    },
-  };
 }

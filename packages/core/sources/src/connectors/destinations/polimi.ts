@@ -33,7 +33,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.0";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.1";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -62,6 +62,10 @@ const TITLE_LABEL = /^(?:course\s+title|title)$/i;
 const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
 const DUAL_CREDIT_LABEL = /^credits?\s*\(cfu\s*\/\s*ects\)$/i;
 const CREDIT_LABEL = /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i;
+const LEARNING_OUTCOMES_HEADING = /^expected\s+learning\s+outcomes?\b/i;
+const LEARNING_OUTCOMES_LABEL = /^expected\s+learning\s+outcomes?$/i;
+const CONTENTS_HEADING = /^(?:topics|goals|programme|syllabus)\b/i;
+const CONTENTS_LABEL = /^(?:topics|goals)$/i;
 
 function rowLabels(row: HTMLElement) {
   return row.children
@@ -126,7 +130,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.0",
+  version: "1.2.1",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: [
@@ -169,6 +173,10 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
     ],
+    preserveCleanHtmlPunctuation: {
+      sectionHeadingPatterns: [LEARNING_OUTCOMES_HEADING, CONTENTS_HEADING],
+      labelPatterns: [LEARNING_OUTCOMES_LABEL, CONTENTS_LABEL],
+    },
   },
   fields: {
     code: [
@@ -212,12 +220,12 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     learningOutcomes: [
-      { sectionHeadingPattern: /^expected\s+learning\s+outcomes?\b/i },
-      { labelPattern: /^expected\s+learning\s+outcomes?$/i },
+      { sectionHeadingPattern: LEARNING_OUTCOMES_HEADING },
+      { labelPattern: LEARNING_OUTCOMES_LABEL },
     ],
     contents: [
-      { sectionHeadingPattern: /^(?:topics|goals|programme|syllabus)\b/i },
-      { labelPattern: /^(?:topics|goals)$/i },
+      { sectionHeadingPattern: CONTENTS_HEADING },
+      { labelPattern: CONTENTS_LABEL },
     ],
   },
   criticalFields: ["code", "title", "credits", "contents"],
@@ -328,7 +336,13 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
       )
       .join("\n");
     return text
-      ? { text, partial: Boolean(parsed.checkCourseRows?.(document)) }
+      ? {
+          text,
+          partial: Boolean(
+            parsed.checkCourseRows?.(document) ||
+              parsed.checkCourseSections?.(document).partial,
+          ),
+        }
       : null;
   } catch {
     return null;

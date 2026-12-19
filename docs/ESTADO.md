@@ -12,9 +12,9 @@
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. Verificar las tutorías (#304) y los márgenes (#305) con PDF ficticios antes de repetir el cotejo privado bajo D18. Mantener las dudas en revisión.
 
-**Milán (#342, #21).** Contrastar en privado la cabecera de FU-09, su cita y la huella AR-13 antes de reextraer el lote. Revisar las fichas que sitúen la fila docente antes de los créditos. Mantener separadas las asociaciones de cada plan.
+**Milán (#353, #21).** El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869076728)).** Cotejar en privado las cinco citas de frecuencia con los originales que sigan disponibles. Comprobar la página y el intervalo con FU-08 1.2.1 y conservar las revisiones previas. La oferta de intercambio por edición sigue pendiente de comprobación.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición.
 
 **Cobertura de destinos (D29).** Acordar cómo se entregarán al servidor los dos documentos privados de I1-19 (#336), conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo. La revisión de guías reales continúa en #24.
 
@@ -114,6 +114,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 19/12/2026 · I1-11 (#353). FU-09 1.2.1 señala cortes del temario y los resultados de aprendizaje al retirar datos docentes. El cotejo privado confirmó la advertencia en las cuatro fichas afectadas y localizó las 65 citas académicas de las 23 fichas sin mezcla de códigos. Cuatro citas necesitan reconstruir las filas de la tabla.
 - 19/12/2026 · M6-11 (#355, #62). Un borrador nuevo del mismo destino empieza sin versión ni PDF previo. Las versiones anteriores siguen accesibles desde Propuestas borradas y Documentos. La pestaña indica el número de la última versión propia y la paleta cuenta las del borrador actual.
 - 19/12/2026 · I1-19 (#336). El servidor comprueba los permisos antes de abrir los inventarios y el registro de pilotos. Distingue la ausencia de datos de una lista vacía y contrasta el origen y el grado de cada oferta en PostgreSQL.
 - 19/12/2026 · I1-17 (#303). FU-01 1.6.0 comprueba los cargos personales en los elementos del PDF y en el título completo, se abstiene ante indicios de código en secciones retiradas y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios.
@@ -123,4 +124,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 19/12/2026 · I1-17 (#346). FU-01 conserva las incidencias sin código como incidencias de plan. La reanudación, el preflight y el informe interpretan el antiguo marcador `PLAN` como `null`. Comprobado con datos ficticios.
 - 19/12/2026 · I1-11 (#344). En PDF ficticios, FU-08 1.2.1 separa el rótulo de la frecuencia y conserva por separado los avisos literales. Un salto de página o un corte al retirar contactos, incluso una sección docente entera, deja el periodo en revisión y marca la lectura como parcial.
 - 19/12/2026 · I1-17 (#343). FU-02 deja el total sin acreditar si faltan códigos válidos. La reanudación conserva avances parciales y el resumen, el preflight y el informe de cobertura recogen la incidencia de plan. Comprobado con HTML ficticio.
-- 19/12/2026 · I2-03 (#27, #339). Se documenta el cotejo privado de las muestras y se verifican las versiones y huellas de las 193 ediciones del 12/12. En #19 se identifica una discrepancia de semestre que mantiene abierta I-03.
