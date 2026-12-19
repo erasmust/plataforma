@@ -208,6 +208,7 @@ export {
 } from "./connectors/uam.ts";
 export {
   collectUamInventory,
+  normalizeUamListingTotal,
   type UamInventory,
 } from "./connectors/uam-inventory.ts";
 export {

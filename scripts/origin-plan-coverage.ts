@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { reportOriginPlanCoverage } from "@ea/catalog";
 import { closeDb } from "@ea/db";
+import { normalizeUamListingTotal } from "@ea/sources";
 import { z } from "zod";
 
 const connector = z.enum(["uam-sigma-html", "urjc-guias-pdf"]);
 const nonBlank = z.string().trim().min(1);
 const url = z.url({ protocol: /^https?$/ });
+const evidence = z.object({ url, quote: nonBlank });
 const scope = z.object({
   connectorId: connector,
   centerCode: nonBlank.nullable(),
@@ -24,10 +26,16 @@ const manifestSchema = z.object({
     scope
       .extend({
         expectedCount: z.number().int().nonnegative().nullable(),
-        evidence: z.object({ url, quote: nonBlank }),
+        evidence,
         guides: z.array(z.object({ code: nonBlank, guideUrl: url })),
         incidents: z.array(
-          z.object({ code: nonBlank.nullable(), reason: nonBlank }),
+          z.object({
+            code: nonBlank.nullable(),
+            reason: nonBlank,
+            // Older reports ignored this field. Only a verifiable match
+            // can identify the old SIGMA plan-level request failure.
+            evidence: evidence.nullish().catch(undefined),
+          }),
         ),
       })
       .refine(
@@ -75,6 +83,7 @@ async function main(manifestPath: string, bindingsPath: string) {
 
   const plans = [];
   for (const plan of manifest.plans) {
+    normalizeUamListingTotal(plan);
     const institutionId = bindings.institutions[plan.connectorId];
     if (!institutionId) throw new Error("coverage_institution_binding_missing");
     const report = await reportOriginPlanCoverage({
