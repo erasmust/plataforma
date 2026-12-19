@@ -25,7 +25,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.1.0";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.0";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -51,6 +51,8 @@ const COURSE_LABEL = /^course$/i;
 const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;
 const TITLE_LABEL = /^(?:course\s+title|title)$/i;
 const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
+const DUAL_CREDIT_LABEL = /^credits?\s*\(cfu\s*\/\s*ects\)$/i;
+const CREDIT_LABEL = /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i;
 
 /**
  * Deterministic extraction and PII removal profile for Politecnico di Milano
@@ -63,7 +65,7 @@ const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
  *   `Co-titolari` and `RicercaPerDocentiPublic.do` links before creating fragments.
  * - Preserves exact credits in system `CFU` (`5.0` / `5.00`).
  */
-const polimiProfile: ConnectorExtractionProfile = {
+export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
   version: "1.2.0",
   format: "html",
@@ -113,13 +115,7 @@ const polimiProfile: ConnectorExtractionProfile = {
     code: [
       { labelPattern: CODE_LABEL },
       { labelPattern: COURSE_LABEL, valuePattern: COURSE_PREFIX },
-      {
-        selector: {
-          css: "[data-field='code'], .course-code",
-          // A table cell needs its own label. Programme rows can cite other codes.
-          accepts: (node) => !node.closest("table"),
-        },
-      },
+      { selector: "[data-field='code'], .course-code" },
     ],
     title: [
       { labelPattern: TITLE_LABEL },
@@ -131,11 +127,11 @@ const polimiProfile: ConnectorExtractionProfile = {
     ],
     credits: [
       {
-        labelPattern: /^credits?\s*\(cfu\s*\/\s*ects\)$/i,
+        labelPattern: DUAL_CREDIT_LABEL,
         defaultCreditSystem: POLIMI_CREDIT_SYSTEM,
       },
       {
-        labelPattern: /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i,
+        labelPattern: CREDIT_LABEL,
         defaultCreditSystem: POLIMI_CREDIT_SYSTEM,
       },
     ],
@@ -166,32 +162,61 @@ const polimiProfile: ConnectorExtractionProfile = {
     ],
   },
   criticalFields: ["code", "title", "credits", "contents"],
-};
-
-export const polimiExtractionProfile: ConnectorExtractionProfile = {
-  ...polimiProfile,
   originalHtmlAnchors: true,
   htmlCourseRows: {
     labels: [COURSE_LABEL, CODE_LABEL, TITLE_LABEL],
+    contextLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
+    isProgrammeTable(table) {
+      const headings =
+        table
+          .querySelector("tr")
+          ?.children.filter((node) => node.tagName === "TH")
+          .map((node) => normalizeLine(node.text).toLowerCase()) ?? [];
+      return headings.includes("programme") && headings.includes("course");
+    },
     containsContact(text) {
-      // Check across line breaks too, before the row can become a title.
-      const unfolded = text.replace(/\s+/g, " ");
-      return (
-        /@|\b(?:lecturers?|docent[ei]|titolare|co-titolari)\b|RicercaPerDocentiPublic\.do/i.test(
-          unfolded,
-        ) ||
-        sumPiiBreakdown(scrubPiiText(unfolded, polimiProfile.pii).breakdown) > 0
+      // A break can occur between words or inside a role or address.
+      const compact = text.normalize("NFKC").replace(/\s+/g, "");
+      if (
+        /@|[([](?:at|arroba)[)\]]|lecturer|docent[ei]|titolare|co-titolari|RicercaPerDocentiPublic\.do/i.test(
+          compact,
+        )
+      )
+        return true;
+      return [text.replace(/\s+/g, " "), text.replace(/\n/g, "")].some(
+        (candidate) =>
+          sumPiiBreakdown(
+            scrubPiiText(candidate, polimiExtractionProfile.pii).breakdown,
+          ) > 0,
       );
     },
     containsMultipleCodes(label, value) {
-      if (CODE_LABEL.test(label)) return /\n\d{5,8}\b/.test(value);
-      const title = COURSE_LABEL.test(label)
-        ? value.replace(COURSE_PREFIX, "")
-        : value;
-      return /\b\d{5,8}\s*[-–—]|\n\d{5,8}\b/.test(title);
+      // Only a code or combined row may contain a code, and only once.
+      const codes = value.matchAll(/\b\d{5,8}\b/g);
+      if (!TITLE_LABEL.test(label)) codes.next();
+      return !codes.next().done;
     },
     validate(pairs) {
+      // A standalone CSS code can conflict with the header but cannot tie
+      // an unrelated title to a course without a labelled row.
+      if (
+        !pairs.some(
+          ({ label, value }) =>
+            CODE_LABEL.test(label) ||
+            (COURSE_LABEL.test(label) && COURSE_PREFIX.test(value)),
+        )
+      ) {
+        return { field: "code", reason: "unlocatable_evidence" };
+      }
       const titles = pairs.filter(({ label }) => !CODE_LABEL.test(label));
+      if (
+        titles.some(
+          ({ label, value }) =>
+            COURSE_LABEL.test(label) &&
+            !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")),
+        )
+      )
+        return { field: "title", reason: "unlocatable_evidence" };
       if (titles.some(({ value }) => /(?:…|\.{3})$/.test(value)))
         return { field: "title", reason: "truncated_value" };
       return titles.length > 1
@@ -206,20 +231,23 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
  * removes dynamic daily footer dates (`30/11/2026`, `Print date: ...`) and PII
  * so repeated downloads on different days yield identical `normalizedTextSha256`.
  */
-export const polimiHtmlNormalizer = createSafeProfileNormalizer(polimiProfile, {
-  version: POLIMI_NORMALIZER_VERSION,
-  normalizeText: (text) =>
-    text
-      .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
-      .split("\n")
-      .filter(
-        (line) =>
-          !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) =>
-            re.test(normalizeLine(line)),
-          ),
-      )
-      .join("\n"),
-});
+export const polimiHtmlNormalizer = createSafeProfileNormalizer(
+  polimiExtractionProfile,
+  {
+    version: POLIMI_NORMALIZER_VERSION,
+    normalizeText: (text) =>
+      text
+        .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
+        .split("\n")
+        .filter(
+          (line) =>
+            !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) =>
+              re.test(normalizeLine(line)),
+            ),
+        )
+        .join("\n"),
+  },
+);
 
 export type FetchPolimiGuideOptions = ConnectorFetchOptions & {
   /** Optional already-acquired technical `JSESSIONID` cookie header. */

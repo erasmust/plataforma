@@ -281,6 +281,8 @@ export type ConnectorExtractionProfile = {
   /** Check course identity only against intact, originally anchored table rows. */
   htmlCourseRows?: {
     labels: RegExp[];
+    contextLabels: RegExp[];
+    isProgrammeTable: (table: HTMLElement) => boolean;
     containsContact: (text: string) => boolean;
     containsMultipleCodes: (label: string, value: string) => boolean;
     validate: (pairs: readonly KeyValuePair[]) => QualityIssue | null;

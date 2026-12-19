@@ -627,13 +627,23 @@ function captureCourseRows(
 ) {
   const originals = new Map<string, string>();
   const privateCells = new Set<HTMLElement>();
+  const programmeTables = new Set(
+    root.querySelectorAll("table").filter(rules.isProgrammeTable),
+  );
+  let identityTable: HTMLElement | null = null;
   let ambiguous = false;
   let multipleCodes = false;
   for (const row of root.querySelectorAll("tr")) {
+    const table = row.closest("table");
+    if (table && programmeTables.has(table)) continue;
     const [key, value, extra] = rowCells(row);
     if (!key) continue;
     const label = normalizePiiLabel(normalizeLine(key.text));
-    if (!matchesAny(label, rules.labels)) continue;
+    const identity = matchesAny(label, rules.labels);
+    if (!identity && !matchesAny(label, rules.contextLabels)) continue;
+    identityTable ??= table;
+    if (!table || table !== identityTable) ambiguous = true;
+    if (!identity) continue;
     const selector = selectorFor(row);
     if (!value) {
       ambiguous = true;
@@ -652,7 +662,14 @@ function captureCourseRows(
     if (
       !selector ||
       extra ||
-      value.querySelector("table") ||
+      // Literal controls have already been masked. Require uninterrupted
+      // inline markup even when the removed node has no surviving text.
+      value
+        .querySelectorAll("*")
+        .some(
+          (node) =>
+            !/^(?:BR|SPAN|B|I|STRONG|EM|SUB|SUP|U|SMALL)$/.test(node.tagName),
+        ) ||
       originals.has(selector) ||
       privateCells.has(value)
     ) {
@@ -680,7 +697,7 @@ function captureCourseRows(
       return { field: "code", reason: "unlocatable_evidence" };
     return rules.validate(pairs);
   };
-  return { checkCourseRows, privateCells };
+  return { checkCourseRows, privateCells, programmeTables };
 }
 
 // A THEAD may contain a complete horizontal contact record yet also label
@@ -1603,6 +1620,8 @@ export function parseHtmlDocument(
             ));
         const line = split ? cellTexts.join("\n") : formatted;
         sec.lines.push(line);
+        // Retain the programme projection for AR-13, never as academic pairs.
+        if (courseRows?.programmeTables.has(el)) continue;
         const pairStart = sec.pairs.length;
         let nextCellOffset = 0;
         const cellOffsets = cells.map(({ text }, index) => {
@@ -1794,6 +1813,8 @@ export function parseHtmlDocument(
       const matches: SelectorMatch[] = [];
       const css = typeof selector === "string" ? selector : selector.css;
       for (const node of scopedRoot.querySelectorAll(css)) {
+        const table = courseRows && node.closest("table");
+        if (table && courseRows?.programmeTables.has(table)) continue;
         let anchor: string | null;
         if (typeof selector === "string") {
           const path = locateElement(node);

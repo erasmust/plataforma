@@ -83,6 +83,9 @@ describe("FU-09 · course title evidence", () => {
     course('012345 - START<br>OTHER <span data-field="code">045678</span> END'),
     course("012345 - FIRST") + row("ID Code", "045678"),
     course("012345 - FIRST<br>045678<br>SECOND"),
+    course("012345 - FIRST<br>OTHER 045678 SECOND"),
+    course("012345 - 012345"),
+    row("ID Code", "012345 / 045678") + row("Course Title", "FIRST"),
     course("012345 - FIRST<br>045678 - SECOND<br>Lecturer(s): STAFFMARK"),
     row("ID Code", "012345<br>045678") + row("Course Title", "FIRST"),
     course(`012345 - FIRST<br>045678 - SECOND ${directory}`),
@@ -100,7 +103,6 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     course("012345 - FIRST") + course("012345 - SECOND"),
-    course("012345 - 012345"),
     course("012345 - START<textarea>Lecturer(s): STAFFMARK</textarea>END"),
     course("012345 - START<h1>Generic heading</h1>END"),
     course("012345 - START<script>discard()</script>END"),
@@ -136,6 +138,10 @@ describe("FU-09 · course title evidence", () => {
     ["", course("045678 - OTHER<br>PLAN")],
     [row("ID Code", "012345"), row("Title", "OTHER PLAN")],
     [row("Course Title", "FIRST"), row("ID Code", "045678")],
+    [
+      row("Course Title", "FIRST"),
+      '<tr><td class="course-code">045678</td></tr>',
+    ],
   ])(
     "rejects identity fields taken from another table after %s",
     async (rows, otherRows) => {
@@ -238,13 +244,13 @@ describe("FU-09 · course title evidence", () => {
     expect(
       result.fragments.find((f) => f.field === "title")?.locator.startOffset,
     ).toBe(result.document.sections[0]?.text.lastIndexOf("SYNTHETIC MODELS"));
-    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.1.0");
+    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.0");
     expect(result.extractorVersion).toBe(
       "rules@1.0.0+polimi-scheda-html@1.2.0",
     );
   });
 
-  it("keeps the AR-13 projection independent of the extraction guards", async () => {
+  it("preserves the AR-13 projection of intact rows", async () => {
     const input = guide(staff + course("012345 - START<br>END"));
     expect(await polimiHtmlNormalizer.normalize(input)).toBe(
       [
