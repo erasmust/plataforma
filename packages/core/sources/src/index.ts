@@ -233,7 +233,10 @@ export {
   urjcExtractionProfile,
   urjcPdfNormalizer,
 } from "./connectors/urjc.ts";
-export { reportDestinationCoverage } from "./destination-coverage.ts";
+export {
+  reportDestinationCoverage,
+  validateDestinationGuideUrls,
+} from "./destination-coverage.ts";
 export {
   type CreditParseResult,
   parseExactCredits,
@@ -340,6 +343,7 @@ export {
   recoverCaptureOriginal,
 } from "./fetcher.ts";
 export {
+  listDestinationGuideEvidence,
   listGuideCaptureEvidence,
   listGuideEditionEvidence,
 } from "./guide-coverage.ts";

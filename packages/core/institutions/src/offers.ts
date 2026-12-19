@@ -1,6 +1,16 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { and, asc, eq, gte, isNull, lte, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SaveResult } from "./registry.ts";
 import {
@@ -39,6 +49,7 @@ export type ListAgreementsFilter = {
 };
 
 export type ListOffersFilter = {
+  offerIds?: readonly string[];
   callId?: string;
   programmeId?: string;
   degreeId?: string;
@@ -396,11 +407,14 @@ export async function saveOffer(
  */
 export async function listOffers(
   filter: ListOffersFilter = {},
+  executor: Db | DbTransaction = getDb(),
 ): Promise<OfferDetail[]> {
+  if (filter.offerIds?.length === 0) return [];
   const destinationInstitution = alias(institution, "destination_institution");
   const destinationCentre = alias(centre, "destination_centre");
 
   const conditions: SQL[] = [];
+  if (filter.offerIds) conditions.push(inArray(offer.id, [...filter.offerIds]));
   if (filter.callId) conditions.push(eq(offer.callId, filter.callId));
   if (filter.programmeId) {
     conditions.push(eq(offer.programmeId, filter.programmeId));
@@ -426,7 +440,7 @@ export async function listOffers(
     if (untilValid) conditions.push(untilValid);
   }
 
-  const rows = await getDb()
+  const rows = await executor
     .select({
       id: offer.id,
       callId: offer.callId,
