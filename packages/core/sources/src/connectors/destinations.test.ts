@@ -1370,7 +1370,20 @@ describe("FU-08 · TU Dresden connector (tu-dresden-pdf)", () => {
     );
     expect(result.fields.languages).toEqual(["German or English"]);
     expect(result.fields.credits).toMatchObject({ value: "6", system: "CP" });
-    expect(result.fields.period).toContain("winter semester");
+    const period = "The module is offered every winter semester.";
+    expect(result.fields.period).toBe(period);
+    expect(result.fragments.filter((f) => f.field === "period")).toMatchObject([
+      {
+        text: period,
+        locator: {
+          page: 2,
+          section: "Frequency of the",
+          selector: null,
+          startOffset: 0,
+          endOffset: period.length,
+        },
+      },
+    ]);
     expect(
       result.fragments.find((f) => f.field === "credits")?.locator.page,
     ).toBe(2);
