@@ -4,7 +4,6 @@ import {
   containsForbiddenAcademicTerm,
   verifyLiteralCitations,
 } from "./analysis-citations.ts";
-import { sumEditionCredits } from "./analysis-credits.ts";
 import {
   buildAnalysisPromptDocuments,
   computeDestinationAnalysis,
@@ -18,6 +17,7 @@ import {
   DEFAULT_ANALYSIS_TOP_K,
 } from "./analysis-types.ts";
 import { llmAnalysisClaimSchema } from "./analysis-validation.ts";
+import { auditEvaluationCredits } from "./evaluation-credits.ts";
 import {
   type ConfusionMatrix,
   type CriticalErrorCode,
@@ -270,7 +270,7 @@ export function auditAnalysisOutcomeInvariants(
   scenario: EvaluationScenarioInput,
   outcome: ComputedAnalysisOutcome,
 ): CriticalErrorFinding[] {
-  const findings: CriticalErrorFinding[] = [];
+  const findings = auditEvaluationCredits(scenario, outcome);
   const originEditionsById = new Map<string, AnalysisEditionInput>(
     scenario.originEditions.map((ed) => [normalizeId(ed.editionId), ed]),
   );
@@ -364,42 +364,6 @@ export function auditAnalysisOutcomeInvariants(
       seenDestIds.add(id);
       const edition = destEditionsById.get(id);
       if (edition) blockDests.push(edition);
-    }
-
-    // Verify exact decimal credit totals when all editions share a single system.
-    if (
-      blockOrigins.length > 0 &&
-      blockOrigins.length === block.originCourseEditionIds.length
-    ) {
-      const originSum = sumEditionCredits(blockOrigins);
-      if (
-        !originSum.mixedSystems &&
-        originSum.total !== block.originCreditsTotal
-      ) {
-        findings.push({
-          code: "CREDITOS",
-          scenarioId: scenario.id,
-          layer: "llm",
-          detail: `Block ${block.blockIndex} origin credit total (${block.originCreditsTotal}) disagrees with exact sum (${originSum.total})`,
-        });
-      }
-    }
-    if (
-      blockDests.length > 0 &&
-      blockDests.length === block.destinationCourseEditionIds.length
-    ) {
-      const destSum = sumEditionCredits(blockDests);
-      if (
-        !destSum.mixedSystems &&
-        destSum.total !== block.destinationCreditsTotal
-      ) {
-        findings.push({
-          code: "CREDITOS",
-          scenarioId: scenario.id,
-          layer: "llm",
-          detail: `Block ${block.blockIndex} destination credit total (${block.destinationCreditsTotal}) disagrees with exact sum (${destSum.total})`,
-        });
-      }
     }
 
     // Check evidence and literal citations.
