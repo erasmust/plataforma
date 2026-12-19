@@ -126,6 +126,23 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
       expect(r.fields.credits?.value).toBe("6");
     },
   );
+  it("retira también el teléfono en identificación sin desplazar las citas válidas", async () => {
+    const r = await read([
+      first,
+      [id, "Denominación: Trazado 555", "000 000", code, credits],
+      last,
+    ]);
+    expect(JSON.stringify(r)).not.toMatch(/555|000/);
+    expect(r.projection?.partial).toBe(true);
+    expect(r.fields.title).toBe(title);
+    expect(r.fragments.find((f) => f.field === "code")?.locator).toMatchObject({
+      page: 2,
+      section: id,
+      startOffset: "Código: ".length,
+      endOffset: code.length,
+    });
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
   it.each([
     ["Formación docente en", "el aula"],
     ["Teaching materials for", "teachers in training"],

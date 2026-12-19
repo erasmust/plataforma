@@ -80,12 +80,23 @@ function metadataBoundary(line: string) {
 }
 const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
-const nameLabel = /^(?:(?:first )?name and surname|nombre\s+y\s+apellidos)$/i;
-const nameWithValue =
-  /^(?:(?:first )?name and surname|nombre\s+y\s+apellidos)\s+[^:：\s]/i;
-const staffLabel = /^(?:profesorado|equipo docente)$/i;
-const staffList =
-  /^(?:profesores|profesoras|docentes|lecturers|teachers|professors)$/i;
+const fullName = /(?:(?:first\s+)?name\s+and\s+surname|nombre\s+y\s+apellidos)/;
+const staffRole =
+  /(?:profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
+const personalLabel = new RegExp(
+  `^(?:${fullName.source}|${staffRole.source})$`,
+  "iu",
+);
+const nameWithValue = new RegExp(
+  String.raw`^${fullName.source}\s+[^:：\s]`,
+  "iu",
+);
+// A role can end a visual row even when its value is in the next row.
+// In running prose require a separator, so "Teachers use ..." survives.
+const personalCell = new RegExp(
+  String.raw`${fullName.source}(?=\s|[:：]|$)|\b${staffRole.source}(?:\s*[:：]|(?=\n|$))`,
+  "iu",
+);
 const outcomesHeading =
   /^III\s*\.?\s*[-–—]\s*(?:resultados\s+de\s+aprendizaje|competencias|learning outcomes)/i;
 const contentsHeading =
@@ -175,8 +186,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     pdfLiteralEvidence: {
       cover,
       declarationField,
-      personalCell:
-        /(?:nombre\s+y\s+apellidos|(?:first\s+)?name\s+and\s+surname)(?=\s|[:：]|$)|\b(?:profesor(?:a|ado)?|docentes?|profesores|profesoras|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|[ií]as?)?|teachers?|lecturers?|professors?|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)\s*[:：]/iu,
+      personalCell,
       identification:
         /^I\s*\.?\s*[-–—]\s*(?:identificaci[oó]n|subject identification)\b/i,
       titleLabel:
@@ -190,20 +200,14 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
           /^(?:DOBLE )?GRADO [\p{Lu}\p{N} ]+$/u.test(line)) ||
         metadataBoundary(line),
     },
-    pdfNameLabels: [nameLabel, nameWithValue, staffLabel, staffList],
+    pdfNameLabels: [personalLabel, nameWithValue],
     inlineLinePatterns: [nameWithValue],
     sectionHeadingPatterns: [
       /^(?:IX\s*\.?\s*[-–—]\s*)?profesorado\b/i,
       staffHeading,
       /\bequipo\s+docente\b/i,
     ],
-    inlineLabelPatterns: [
-      nameLabel,
-      staffLabel,
-      staffList,
-      /^(?:teacher|lecturer|professor|subject coordinator|person responsible for the subject)$/i,
-      /^(?:profesor(?:a|ado)?|docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|[ií]as?)?)$/i,
-    ],
+    inlineLabelPatterns: [personalLabel],
     personalUrlPatterns: [
       /https?:\/\/(?:gestion2|servicios|www)\.urjc\.es\/(?:pdi|directorio|profesorado)\/\S+/i,
     ],

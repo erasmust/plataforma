@@ -2,6 +2,7 @@ import {
   countPhoneDigits,
   PDF_MAILBOX,
   phonePatterns,
+  samePdfHeading,
   wrappedPdfContacts,
 } from "./pdf-contacts.ts";
 import {
@@ -511,6 +512,7 @@ export function sanitizeDocumentPii(
                   breakdown,
                 )
             : undefined,
+          literalRules,
         )
       : undefined;
 
@@ -530,11 +532,18 @@ export function sanitizeDocumentPii(
     sectionIndex,
     { pdfRoleEnds, pdfLineBreaks, ...section },
   ] of document.sections.entries()) {
+    const previous = document.sections[sectionIndex - 1];
+    const reprinted =
+      literalRules &&
+      previous &&
+      previous.page !== section.page &&
+      samePdfHeading(previous.heading, section.heading, literalRules);
     const repeatedHeading =
-      (name?.afterRow || name?.incompleteAssignment) &&
-      section.heading &&
-      (rules?.pdfAnonymousAssignment?.section.test(section.heading) ||
-        rules?.pdfAnonymousAssignment?.cover.test(section.heading));
+      reprinted ||
+      ((name?.afterRow || name?.incompleteAssignment) &&
+        section.heading &&
+        (rules?.pdfAnonymousAssignment?.section.test(section.heading) ||
+          rules?.pdfAnonymousAssignment?.cover.test(section.heading)));
     if (name && section.headingOnPage && !repeatedHeading) {
       name.active = false;
       name.afterRow = false;
@@ -554,12 +563,19 @@ export function sanitizeDocumentPii(
     addPiiBreakdown(breakdown, cleanHeading.breakdown);
     // A heading is also copied to locators, paths and inherited pages.
     // Check labels that start there and finish in the body before using it.
-    if (literalRules && cleanHeading.text) {
+    if (
+      literalRules &&
+      cleanHeading.text &&
+      !literalRules.cover.test(cleanHeading.text)
+    ) {
       const edge = displayPdfTitle(
         [cleanHeading.text, scrubPiiText(section.text, rules).text].join("\n"),
       );
       const cell = literalRules.personalCell.exec(edge);
-      if (cell && cell.index < cleanHeading.text.length)
+      if (
+        literalRules.personalCell.test(cleanHeading.text) ||
+        (cell && cell.index < cleanHeading.text.length)
+      )
         privateHeadings.add(cleanHeading.text);
     }
     if (privateHeadings.has(cleanHeading.text)) {
@@ -602,12 +618,28 @@ export function sanitizeDocumentPii(
     const lines = contactLines
       ? section.lines.map((line, index) => contactLines.get(index) ?? line)
       : section.lines;
+    // Display joins (including dehyphenation) can produce a contact that
+    // no individual row contained. Reject the declaration before building
+    // clean rows, pairs or offsets, but still process pending name labels.
+    const withheld = new Set<number>();
+    for (const { first, last, prefix } of titles) {
+      if (first === last) continue;
+      const value = lines
+        .slice(first, last + 1)
+        .join("\n")
+        .slice(prefix);
+      const check = scrubPiiText(displayPdfTitle(value), rules);
+      if (!sumPiiBreakdown(check.breakdown)) continue;
+      addPiiBreakdown(breakdown, check.breakdown);
+      if (name) name.ambiguous = true;
+      for (let row = first; row <= last; row++) withheld.add(row);
+    }
     if (name) name.cells = cells.get(section.id);
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
       rules?.inlineLabelPatterns,
       rules?.inlineLinePatterns,
-      pendingPersonalValue && !section.headingOnPage,
+      pendingPersonalValue && (!section.headingOnPage || reprinted),
       name,
       anchors,
       assignment,
@@ -630,10 +662,11 @@ export function sanitizeDocumentPii(
     const cleanSourceLines = new Map<string, CleanLine>();
     let cleanOffset = 0;
     for (const [index, line] of kept.entries()) {
+      const origin = anchors?.[index];
+      if (origin && withheld.has(origin.lineIndex)) continue;
       const scrubbed = scrubPiiText(line, rules);
       addPiiBreakdown(breakdown, scrubbed.breakdown);
       if (scrubbed.text.length > 0) {
-        const origin = anchors?.[index];
         if (trackPdf && origin) {
           const row = origin.lineIndex;
           const sourceLine = section.lines[row];
@@ -791,7 +824,7 @@ export function sanitizeDocumentPii(
         const continues =
           next &&
           next.page !== section.page &&
-          next.heading?.toLowerCase() === section.heading?.toLowerCase() &&
+          samePdfHeading(next.heading, section.heading, literalRules) &&
           (!first ||
             (!literalRules.titleBoundary(first, 0, next.lines) &&
               !literalRules.titleLabel.test(first)) ||
