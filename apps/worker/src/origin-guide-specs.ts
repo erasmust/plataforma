@@ -157,6 +157,8 @@ export const URJC_BATCH_SPEC: PilotBatchConnectorSpec = {
     "urjc-guias-pdf-norm@1.1.0",
     "urjc-guias-pdf-norm@1.2.0",
     "urjc-guias-pdf-norm@1.3.0",
+    "urjc-guias-pdf-norm@1.4.0",
+    "urjc-guias-pdf-norm@1.5.0+partial",
   ],
   minIntervalSeconds: URJC_MIN_INTERVAL_SECONDS,
   legalNoticeUrl: URJC_LEGAL_NOTICE_URL,

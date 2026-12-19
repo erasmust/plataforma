@@ -5,6 +5,7 @@ import { buildSyntheticPdf } from "../extraction/test-pdf.ts";
 import { type FetchLike, fetchSource } from "../fetcher.ts";
 import { politeHttpRequest } from "../http-polite.ts";
 import { RAW_BYTES_NORMALIZER_VERSION } from "../normalizer.ts";
+import { mayRecheckOriginal } from "../purge-originals.ts";
 import { HostRateLimiter } from "../rate-limiter.ts";
 import {
   type CaptureRecord,
@@ -22,6 +23,10 @@ import {
 } from "./urjc.ts";
 
 vi.mock("@ea/audit", () => ({ recordAuditEvent: vi.fn() }));
+vi.mock("../purge-originals.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../purge-originals.ts")>()),
+  mayRecheckOriginal: vi.fn(),
+}));
 vi.mock("../repository.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../repository.ts")>()),
   getSourceById: vi.fn(),
@@ -723,10 +728,15 @@ it("distinguishes discarded download bytes from the retained original for unchan
     sessionCookie: "JSESSIONID=SYNTHETIC",
   };
   const first = await fetchUrjcGuide(transport.src, options);
+  // A complete tie across normalizer versions must be checked against
+  // the retained, eligible bytes before it can count as unchanged.
+  vi.mocked(mayRecheckOriginal).mockResolvedValueOnce(true);
+  transport.options.files.get.mockResolvedValueOnce(bytes);
   const storedVersion = "urjc-guias-pdf-norm@1.3.0";
   vi.mocked(getLatestContentCapture).mockResolvedValue({
     id: first.captureId,
     fileKey: first.fileKey,
+    fileSizeBytes: bytes.byteLength,
     fileSha256: first.fileSha256,
     normalizedTextSha256: first.normalizedTextSha256,
     normalizerVersion: storedVersion,
@@ -735,6 +745,7 @@ it("distinguishes discarded download bytes from the retained original for unchan
   expect(fileKeyOf(bytes, "captures")).not.toBe(firstKey);
 
   const second = await fetchUrjcGuide(transport.src, options);
+  expect(transport.options.files.get).toHaveBeenCalledExactlyOnceWith(firstKey);
   expect(first).toMatchObject({ outcome: "downloaded", fileKey: firstKey });
   expect(second).toMatchObject({
     outcome: "unchanged",

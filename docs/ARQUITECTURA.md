@@ -334,6 +334,8 @@ Un conector que retire texto académico por una frontera de privacidad dudosa pu
 
 En los PDF, `pdfAnonymousAssignment` permite comprobar una descripción académica completa por su texto o la posición de las celdas que la rodean. Los intervalos de una cita se separan si la retirada de una línea interrumpe el texto. Las posiciones se refieren a la sección saneada. La prueba geométrica y el texto retirado quedan fuera de la extracción guardada.
 
+FU-01 activa esa proyección en la versión `1.5.0`. Al sanear contactos partidos, puede continuar la lectura entre páginas y bajo reimpresiones del mismo rótulo. Un cambio de sección interrumpe esa búsqueda, incluso si el directorio intermedio está vacío. El normalizador y la extracción emplean el mismo texto saneado. Las retiradas ambiguas requieren revisión. El lote admite originales retenidos desde `1.1.0` hasta `1.4.0` en las versiones expresamente enumeradas, además de la versión actual completa o parcial.
+
 En FU-01, la sesión técnica y las redirecciones se limitan al portal de guías. El cliente comprueba las reservas TDM de cabecera antes de seguir, reintentar o reutilizar una respuesta. Cada entrada de robots se contrasta con la política de la petición actual y la ruta que la originó. El registro del intento omite parámetros de sesión y consulta. Tanto GET como POST exigen una cabecera y un cierre de PDF, una referencia cruzada estructuralmente válida y texto normalizable antes de guardar el original. Una respuesta inválida se registra como `INVALID_GUIDE_PDF`. La revisión de los campos y sus citas se hace después de la extracción.
 
 ### 12.3 Reglas que comprueba la máquina

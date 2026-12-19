@@ -64,7 +64,7 @@ export type StructuredDocument = {
   droppedPiiSectionsCount: number;
   droppedPiiTableColumnsCount: number;
   droppedPiiInlineZonesCount?: number;
-  /** A possible name continuation was withheld without a structural end marker. */
+  /** A possible personal continuation was withheld without a structural end marker. */
   ambiguousNameBoundary?: boolean;
 };
 
@@ -236,6 +236,8 @@ export type PiiProfileRules = {
   };
   /** Explicit PDF names whose separated values can span lines and pages. */
   pdfNameLabels?: RegExp[];
+  /** Inspect wrapped contact lines within a continuous PDF section. */
+  pdfWrappedContacts?: boolean;
   /** Titles in wrapped personal values, including outside the syllabus. */
   pdfNamePrefix?: RegExp;
   /** A bare role can introduce an impersonal assignment within a syllabus.
