@@ -313,6 +313,9 @@ export type ConnectorExtractionProfile = {
   placeholderPatterns?: RegExp[];
   /** Additional conditional language phrasing specific to this source. */
   conditionalLanguagePattern?: RegExp;
+  /** Quote a literal period only within an intact, single-page PDF section.
+   * Keep the full value when the pattern cannot isolate a narrower span. */
+  pdfPeriodEvidence?: { heading: RegExp; valuePattern: RegExp };
   /** Read and compare all HTML period declarations with original structural anchors. */
   periodEvidence?: {
     conditionalPattern?: RegExp;

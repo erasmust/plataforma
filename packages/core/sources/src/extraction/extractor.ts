@@ -225,6 +225,7 @@ function findRuleMatches(
   htmlResult: ParsedHtmlResult | null,
   profile: ConnectorExtractionProfile,
   sourceUrl: string | null,
+  pdfPeriod?: ConnectorExtractionProfile["pdfPeriodEvidence"],
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -264,7 +265,12 @@ function findRuleMatches(
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&
         section.text.length > 0
       ) {
-        const extracted = applyValuePattern(section.text, rule.valuePattern);
+        const literal =
+          pdfPeriod && matchesRegex(section.heading, pdfPeriod.heading)
+            ? applyValuePattern(section.text, pdfPeriod.valuePattern)
+            : null;
+        const extracted =
+          literal ?? applyValuePattern(section.text, rule.valuePattern);
         if (!extracted) continue;
         candidates.push({
           text: extracted,
@@ -357,6 +363,28 @@ function isMultiPartField(field: ExtractedFieldName): boolean {
   return field === "contents" || field === "learningOutcomes";
 }
 
+/** Repeated headings can share both page and text. Compare by parser id
+ * and only return references to sanitized sections. */
+export function checkPdfPeriodEvidence(
+  parsed: StructuredDocument,
+  clean: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+) {
+  const pattern = profile.pdfPeriodEvidence?.heading;
+  if (!pattern || parsed.format !== "pdf") return;
+  const originals = new Map(parsed.sections.map((s) => [s.id, s.text]));
+  const redacted = new Set<StructuredSection>();
+  let continued = false;
+  for (const section of clean.sections) {
+    if (!section.heading || !matchesRegex(section.heading, pattern)) continue;
+    if (originals.get(section.id) !== section.text) redacted.add(section);
+    // An inherited heading can carry a condition on the next page. Keep
+    // clean per-page fragments, but no single locator covers the value.
+    if (!section.headingOnPage) continued = true;
+  }
+  return { redacted, partial: continued || redacted.size > 0 };
+}
+
 /**
  * Pure, deterministic document extraction pipeline (I1-06):
  * 1. Parses HTML or PDF into structured pages and sections.
@@ -394,6 +422,7 @@ export async function extractDocument(
     htmlResult?.textAnchors,
   );
   const cleanDoc = sanitized.document;
+  const pdfPeriods = checkPdfPeriodEvidence(parsedDoc, cleanDoc, profile);
   const breakdown: PiiRemovalBreakdown = { ...sanitized.breakdown };
 
   const fields: ExtractedFields = {
@@ -443,6 +472,11 @@ export async function extractDocument(
     if (hasMultipleCourseCodes) break;
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
+
+    if (field === "period" && pdfPeriods?.partial) {
+      doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+      continue;
+    }
 
     const periodEvidence =
       field === "period" ? profile.periodEvidence : undefined;
@@ -502,6 +536,7 @@ export async function extractDocument(
         htmlResult,
         profile,
         input.sourceUrl ?? null,
+        field === "period" ? profile.pdfPeriodEvidence : undefined,
       );
       if (found.length > 0) {
         if (!matchedRule) {
@@ -683,7 +718,7 @@ export async function extractDocument(
       existingKeys.set(key, offsets);
     }
     for (const section of cleanDoc.sections) {
-      if (!section.text) continue;
+      if (!section.text || pdfPeriods?.redacted.has(section)) continue;
       // Supplementary evidence must respect the same redaction boundaries
       // as the academic fields, even when no field uses this section.
       const literalSpans = sanitized.pdfTextRanges?.get(section);
