@@ -34,6 +34,7 @@ import { GET as getScreeningRoute } from "../../apps/web/src/app/api/estudiante/
 import { getStudentHome } from "../../apps/web/src/app/estudiante/_home/get-student-home.ts";
 import type { ExplorerView } from "../../apps/web/src/app/estudiante/comparar/_explorer/explorer.ts";
 import { loadAgenda } from "../../apps/web/src/app/estudiante/plazos/load-agenda.ts";
+import { madridDate } from "../../apps/web/src/lib/madrid-date.ts";
 import {
   closeSql,
   cookieHeaders,
@@ -208,7 +209,6 @@ afterAll(async () => {
 
 describe("destination screening end-to-end and UserResource authorization (I3-04)", () => {
   it("screens destinations deterministically via GET /api/estudiante/cribado and enforces negative authorization for all actors", async () => {
-    const today = new Date().toISOString().slice(0, 10);
     const validFrom = "2020-01-01";
     const validUntilFuture = "2099-12-31";
     const validUntilPast = "2021-12-31";
@@ -714,9 +714,18 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     };
 
     // 8. Student A requests screening -> 200 with accurate AR-12 counts, citations, and multi-offer grouping.
-    const screeningRes = await getScreeningRoute(
-      makeRequest("/api/estudiante/cribado", "GET", headersA),
-    );
+    // Freeze the clock to the current instant so the Madrid-day assertion is deterministic without branching.
+    const fixedNow = new Date();
+    let screeningRes: Response;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(fixedNow);
+      screeningRes = await getScreeningRoute(
+        makeRequest("/api/estudiante/cribado", "GET", headersA),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
     expect(screeningRes.status).toBe(200);
     expect(screeningRes.headers.get("cache-control")).toBe("private, no-store");
     const { screening } = (await screeningRes.json()) as {
@@ -724,7 +733,7 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     };
 
     expect(screening.aiUsed).toBe(false);
-    expect(screening.asOf).toBe(today);
+    expect(screening.asOf).toBe(madridDate(fixedNow));
     expect(screening.contextId).toBe(contextA.id);
     expect(screening.evaluatedRuleIds).toEqual(
       [languageRuleId, periodRuleId].sort(),
@@ -1252,36 +1261,54 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
         name: "Destino Invierno Caduca 15",
         validFrom: "2026-01-01",
         validUntil: "2026-01-15",
+        label: "winter before Madrid midnight (CET)",
+        instant: "2026-01-15T22:59:59Z",
+        expectedDay: "2026-01-15",
       },
       {
         key: "winterEntering",
         name: "Destino Invierno Entra 16",
         validFrom: "2026-01-16",
         validUntil: "2026-01-31",
+        label: "winter at Madrid midnight (CET)",
+        instant: "2026-01-15T23:00:00Z",
+        expectedDay: "2026-01-16",
       },
       {
         key: "summerExpiring",
         name: "Destino Verano Caduca 15",
         validFrom: "2026-07-01",
         validUntil: "2026-07-15",
+        label: "summer before Madrid midnight (CEST)",
+        instant: "2026-07-15T21:59:59Z",
+        expectedDay: "2026-07-15",
       },
       {
         key: "summerEntering",
         name: "Destino Verano Entra 16",
         validFrom: "2026-07-16",
         validUntil: "2026-07-31",
+        label: "summer at Madrid midnight (CEST)",
+        instant: "2026-07-15T22:00:00Z",
+        expectedDay: "2026-07-16",
       },
       {
         key: "newYearExpiring",
         name: "Destino Año Viejo Caduca 31",
         validFrom: "2026-12-01",
         validUntil: "2026-12-31",
+        label: "New Year Eve before Madrid midnight (CET)",
+        instant: "2026-12-31T22:59:59Z",
+        expectedDay: "2026-12-31",
       },
       {
         key: "newYearEntering",
         name: "Destino Año Nuevo Entra 1",
         validFrom: "2027-01-01",
         validUntil: null,
+        label: "New Year Day at Madrid midnight (CET)",
+        instant: "2026-12-31T23:00:00Z",
+        expectedDay: "2027-01-01",
       },
     ] as const;
 
@@ -1317,7 +1344,6 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
           teamActor,
         ),
       );
-      const deadlineKey = `hito_${spec.key.toLowerCase()}`;
       const deadlineLabel = `Trámite ${spec.name}`;
       const callId = await requireSavedId(
         saveCall(
@@ -1329,7 +1355,7 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
             title: `Convocatoria ${spec.name}`,
             deadlines: [
               {
-                key: deadlineKey,
+                key: `hito_${spec.key.toLowerCase()}`,
                 label: deadlineLabel,
                 startsAt: "2025-12-01",
                 endsAt: "2028-06-30",
@@ -1406,52 +1432,6 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
       expect(added.ok).toBe(true);
     }
 
-    const allDestIds = agreementSpecs.map((spec) => seeded[spec.key].destId);
-
-    const checkpoints: readonly {
-      label: string;
-      instant: string;
-      expectedDay: string;
-      activeKey: AgreementKey;
-    }[] = [
-      {
-        label: "winter before Madrid midnight (CET)",
-        instant: "2026-01-15T22:59:59Z",
-        expectedDay: "2026-01-15",
-        activeKey: "winterExpiring",
-      },
-      {
-        label: "winter at Madrid midnight (CET)",
-        instant: "2026-01-15T23:00:00Z",
-        expectedDay: "2026-01-16",
-        activeKey: "winterEntering",
-      },
-      {
-        label: "summer before Madrid midnight (CEST)",
-        instant: "2026-07-15T21:59:59Z",
-        expectedDay: "2026-07-15",
-        activeKey: "summerExpiring",
-      },
-      {
-        label: "summer at Madrid midnight (CEST)",
-        instant: "2026-07-15T22:00:00Z",
-        expectedDay: "2026-07-16",
-        activeKey: "summerEntering",
-      },
-      {
-        label: "New Year Eve before Madrid midnight (CET)",
-        instant: "2026-12-31T22:59:59Z",
-        expectedDay: "2026-12-31",
-        activeKey: "newYearExpiring",
-      },
-      {
-        label: "New Year Day at Madrid midnight (CET)",
-        instant: "2026-12-31T23:00:00Z",
-        expectedDay: "2027-01-01",
-        activeKey: "newYearEntering",
-      },
-    ];
-
     const alignSessionToClock = async (at: Date) => {
       const expiresAt = new Date(at.getTime() + 7 * 24 * 60 * 60 * 1000);
       await sql().query(
@@ -1466,115 +1446,78 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
     try {
       nextContext.headers = headers;
 
-      for (const checkpoint of checkpoints) {
-        const at = new Date(checkpoint.instant);
+      for (const spec of agreementSpecs) {
+        const at = new Date(spec.instant);
         vi.setSystemTime(at);
         await alignSessionToClock(at);
 
         const actor = await getActor(headers);
-        expect(actor.kind, `${checkpoint.label}: session must stay valid`).toBe(
+        expect(actor.kind, `${spec.label}: session must stay valid`).toBe(
           "user",
         );
         if (actor.kind !== "user") throw new Error("unreachable");
 
-        const expected = seeded[checkpoint.activeKey];
-        const inactiveDestIds = allDestIds.filter(
-          (id) => id !== expected.destId,
-        );
+        const expected = seeded[spec.key];
 
         // 1. Inicio
         const home = await getStudentHome(actor);
-        expect(home.asOf, `${checkpoint.label}: Inicio asOf`).toBe(
-          checkpoint.expectedDay,
-        );
+        expect(home.asOf, `${spec.label}: Inicio asOf`).toBe(spec.expectedDay);
         expect(
-          home.destinations.find((d) => d.institutionId === expected.destId)
-            ?.coverage,
-          `${checkpoint.label}: Inicio active destination coverage`,
-        ).toBe("sin_guias");
-        for (const inactiveId of inactiveDestIds) {
-          expect(
-            home.destinations.find((d) => d.institutionId === inactiveId)
-              ?.coverage,
-            `${checkpoint.label}: Inicio inactive destination ${inactiveId}`,
-          ).toBeNull();
-        }
+          home.destinations
+            .filter((d) => d.coverage !== null)
+            .map((d) => [d.institutionId, d.coverage]),
+          `${spec.label}: Inicio active destination`,
+        ).toEqual([[expected.destId, "sin_guias"]]);
         expect(
           home.deadlines.map((d) => d.label),
-          `${checkpoint.label}: Inicio deadlines`,
+          `${spec.label}: Inicio deadlines`,
         ).toEqual([expected.deadlineLabel]);
 
         // 2. Plazos
         const agenda = await loadAgenda(actor);
-        expect(agenda.state, `${checkpoint.label}: Plazos state`).toBe(
-          "agenda",
-        );
+        expect(agenda.state, `${spec.label}: Plazos state`).toBe("agenda");
         if (agenda.state !== "agenda") throw new Error("unreachable");
-        expect(agenda.today, `${checkpoint.label}: Plazos today`).toBe(
-          checkpoint.expectedDay,
+        expect(agenda.today, `${spec.label}: Plazos today`).toBe(
+          spec.expectedDay,
         );
         expect(
           agenda.destinations
-            .find((d) => d.id === expected.destId)
-            ?.offers.map((o) => o.offerId),
-          `${checkpoint.label}: Plazos active destination offers`,
-        ).toEqual([expected.offerId]);
-        for (const inactiveId of inactiveDestIds) {
-          expect(
-            agenda.destinations.find((d) => d.id === inactiveId)?.offers,
-            `${checkpoint.label}: Plazos inactive destination ${inactiveId}`,
-          ).toEqual([]);
-        }
+            .filter((d) => d.offers.length > 0)
+            .map((d) => [d.id, d.offers.map((o) => o.offerId)]),
+          `${spec.label}: Plazos active destination offers`,
+        ).toEqual([[expected.destId, [expected.offerId]]]);
 
         // 3. Explorador
         const explorerTree = await StudentExplorerPage({
           searchParams: Promise.resolve({}),
         });
         const explorer = extractExplorerView(explorerTree, ExplorerViewSection);
-        const explorerActive = explorer.rows.find(
-          (r) => r.id === expected.destId,
-        );
+        expect(explorer.rows).toHaveLength(agreementSpecs.length);
         expect(
-          explorerActive?.offers.map((o) => o.offerId),
-          `${checkpoint.label}: Explorador active destination offers`,
-        ).toEqual([expected.offerId]);
-        expect(
-          explorerActive?.status,
-          `${checkpoint.label}: Explorador active destination status`,
-        ).toBe("sin_guias");
-        for (const inactiveId of inactiveDestIds) {
-          const inactiveRow = explorer.rows.find((r) => r.id === inactiveId);
-          expect(
-            inactiveRow?.offers,
-            `${checkpoint.label}: Explorador inactive destination offers ${inactiveId}`,
-          ).toEqual([]);
-          expect(
-            inactiveRow?.status,
-            `${checkpoint.label}: Explorador inactive destination status ${inactiveId}`,
-          ).toBe("sin_oferta");
-        }
+          explorer.rows
+            .filter((r) => r.offers.length > 0 || r.status !== "sin_oferta")
+            .map((r) => [r.id, r.status, r.offers.map((o) => o.offerId)]),
+          `${spec.label}: Explorador active destination`,
+        ).toEqual([[expected.destId, "sin_guias", [expected.offerId]]]);
 
         // 4. GET /api/estudiante/cribado
         const screeningRes = await getScreeningRoute(
           makeRequest("/api/estudiante/cribado", "GET", headers),
         );
-        expect(screeningRes.status, `${checkpoint.label}: cribado HTTP`).toBe(
-          200,
-        );
+        expect(screeningRes.status, `${spec.label}: cribado HTTP`).toBe(200);
         const { screening } = (await screeningRes.json()) as {
           screening: DestinationScreeningReport;
         };
-        expect(screening.asOf, `${checkpoint.label}: cribado asOf`).toBe(
-          checkpoint.expectedDay,
+        expect(screening.asOf, `${spec.label}: cribado asOf`).toBe(
+          spec.expectedDay,
         );
         expect(
-          screening.destinations.map((d) => d.destinationInstitutionId),
-          `${checkpoint.label}: cribado active destinations`,
-        ).toEqual([expected.destId]);
-        expect(
-          screening.destinations[0]?.offers.map((o) => o.offerId),
-          `${checkpoint.label}: cribado active offers`,
-        ).toEqual([expected.offerId]);
+          screening.destinations.map((d) => [
+            d.destinationInstitutionId,
+            d.offers.map((o) => o.offerId),
+          ]),
+          `${spec.label}: cribado active destinations`,
+        ).toEqual([[expected.destId, [expected.offerId]]]);
       }
 
       // HTTP route must NOT open an asOf query parameter, while explicit programmatic asOf remains supported.
