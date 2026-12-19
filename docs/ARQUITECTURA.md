@@ -562,11 +562,13 @@ Antes de sumar casos, compara los dos índices en privado. Conserva cada revisi�
 | --- | --- |
 | Par de materias | Fija el plan de origen y compara institución y código en cada lado, respetando la dirección origen → destino. Un identificador local puede cambiar entre borradores. |
 | Edición de cada lado | Comprueba curso, periodo, edición, captura y extracción. Contrasta las huellas de archivo y de texto junto con las versiones del normalizador y del extractor (AR-13). Un PDF firmado de nuevo puede cambiar de bytes sin cambiar de contenido. Si faltan versiones comparables, deja el caso pendiente. |
-| Consulta | Conserva la lista ordenada de ediciones candidatas o su huella calculada con el mismo procedimiento en los dos índices. Si cambia el catálogo, registra dos condiciones de evaluación del mismo par. Comprueba qué edición se eligió cuando un código tiene varios periodos. |
+| Consulta | Coteja cada candidata con el criterio de edición anterior y conserva su posición original. Si un código tiene varios periodos, comprueba qué edición se eligió. Un cambio acreditado en las candidatas o en su orden distingue dos condiciones de evaluación del mismo par. Si no puedes establecer la correspondencia, deja el cruce sin determinar. |
+
+Para comparar catálogos grandes, calcula una huella sobre la misma secuencia de campos en ambos índices. En el corte del 12/12 se usaron fuente, código de materia, curso, huella del periodo literal, versión del normalizador y huella del texto normalizado. Excluye los identificadores locales. Si las huellas difieren, comprueba las filas antes de atribuir la diferencia al contenido. Si coinciden, verifica también las versiones de extracción.
 
 Cuenta por separado coincidencias, ediciones distintas, casos exclusivos y cruces sin determinar. Comprueba si hay materias o familias compartidas entre desarrollo y contraste, incluso entre las candidatas que no forman parte de un par. Si se consultaron los resultados para ajustar una variante, reserva casos nuevos para la evaluación independiente. El doble etiquetado y la resolución de discrepancias corresponden al equipo.
 
-Desde la raíz, con Node 24, valida cada CSV por separado y ejecuta el control sintético sin proveedor. `CSV` apunta al fichero privado con cabecera `origin_edition_id,destination_edition_id,label`.
+Desde la raíz, con Node 24, valida cada CSV por separado y ejecuta el control sintético sin proveedor. `CSV` apunta al fichero privado con cabecera `origin_edition_id,destination_edition_id,label`. Usa una sesión privada, fuera de la CI. Los errores de validación pueden mostrar los identificadores de un par duplicado.
 
 ```sh
 pnpm eval:engine --validate-csv "$CSV"
