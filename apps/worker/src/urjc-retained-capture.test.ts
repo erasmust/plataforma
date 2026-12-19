@@ -103,7 +103,7 @@ function mockExtraction(extractorVersion: string) {
   });
 }
 
-const previousExtractorVersion = `${sources.EXTRACTOR_ENGINE_VERSION}+urjc-guias-pdf@1.4.0`;
+const previousExtractorVersion = `${sources.EXTRACTOR_ENGINE_VERSION}+urjc-guias-pdf@1.5.0`;
 
 describe("retained URJC captures", () => {
   beforeEach(() => {
@@ -140,7 +140,13 @@ describe("retained URJC captures", () => {
     mockExtraction(previousExtractorVersion);
   });
 
-  it.each(["urjc-guias-pdf-norm@1.4.0", "urjc-guias-pdf-norm@1.5.0+partial"])(
+  it.each([
+    "urjc-guias-pdf-norm@1.4.0",
+    "urjc-guias-pdf-norm@1.5.0",
+    "urjc-guias-pdf-norm@1.5.0+partial",
+    "urjc-guias-pdf-norm@1.6.0",
+    "urjc-guias-pdf-norm@1.6.0+partial",
+  ])(
     "enqueues only extraction for %s until the current version exists",
     async (version) => {
       mockOriginal(version);
@@ -169,6 +175,7 @@ describe("retained URJC captures", () => {
     "urjc-guias-pdf-norm@1.4.0+partial",
     "urjc-guias-pdf-norm@1.5.0+partial.1",
     "urjc-guias-pdf-norm@1.5.1",
+    "urjc-guias-pdf-norm@1.6.0+partial.1",
   ])(
     "skips an unrecognized normalizer %s without downloading again",
     async (version) => {
