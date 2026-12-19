@@ -61,7 +61,7 @@ export async function ProposalFrameView({
                     <TabBookmark on={tab.current} />
                     {tab.destination}
                     <span className="font-mono text-xs font-normal text-muted-foreground">
-                      {t("tabVersions", { count: tab.versions })}
+                      {t("tabVersions", { count: tab.latestVersionNumber })}
                     </span>
                   </Link>
                 </li>
