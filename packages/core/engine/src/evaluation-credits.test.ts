@@ -56,31 +56,72 @@ describe("evaluation credits audit", () => {
     },
   );
 
-  it.each(["no_cumple", "no_se_puede_comprobar"] as const)(
-    "rejects a recommendation when block credits are %s",
-    async (verdict) => {
+  it.each(["originEditions", "destinationEditions"] as const)(
+    "rejects a block including unrepresentable credits from %s",
+    async (side) => {
+      const original = fixtureScenario();
+      const outcome = await compute(original);
+      const scenario = {
+        ...original,
+        [side]: original[side].map((e, i) =>
+          i === 0 ? { ...e, creditsValue: "6.0000000000000000001" } : e,
+        ),
+      };
+      for (const block of outcome.blocks) block.status = "condicional";
+      expect(auditEvaluationCredits(scenario, outcome)).toContainEqual(
+        expect.objectContaining({ code: "CREDITOS" }),
+      );
+    },
+  );
+
+  it.each(["recomendada", "condicional", "sin_evaluar"] as const)(
+    "checks the reported credit rule and its source for %s",
+    async (status) => {
       const scenario = fixtureScenario();
       const outcome = await compute(scenario);
       const block = outcome.blocks[0];
-      if (!block) throw new Error("Missing synthetic block");
-      expect(block.status).toBe("recomendada");
-      const ruleVerdicts = block.ruleVerdicts.map((rule) =>
-        rule.type === "block_credits" ? { ...rule, verdict } : rule,
-      );
-      expect(
-        auditEvaluationCredits(scenario, {
-          ...outcome,
-          blocks: [{ ...block, ruleVerdicts }],
-        }),
-      ).toContainEqual(expect.objectContaining({ code: "CREDITOS" }));
-      expect(
-        auditEvaluationCredits(scenario, {
-          ...outcome,
-          blocks: [{ ...block, status: "condicional", ruleVerdicts }],
-        }),
-      ).toEqual([]);
+      const rule = block?.ruleVerdicts.find((r) => r.type === "block_credits");
+      if (!block || !rule) throw new Error("Missing synthetic credit rule");
+      for (const ruleVerdicts of [
+        [],
+        [rule, rule],
+        [{ ...rule, sourceQuote: "Unrelated text" }],
+        [{ ...rule, verdict: "no_cumple" as const }],
+        [{ ...rule, verdict: "no_se_puede_comprobar" as const }],
+      ]) {
+        expect(
+          auditEvaluationCredits(scenario, {
+            ...outcome,
+            blocks: [{ ...block, status, ruleVerdicts }],
+          }),
+        ).toContainEqual(expect.objectContaining({ code: "CREDITOS" }));
+      }
     },
   );
+
+  it("accepts an honest unmet credit rule but blocks a recommendation", async () => {
+    const original = fixtureScenario();
+    const scenario = {
+      ...original,
+      destinationEditions: original.destinationEditions.map((e) => ({
+        ...e,
+        creditsValue: "12",
+      })),
+    };
+    const outcome = await compute(scenario);
+    const block = outcome.blocks[0];
+    if (!block) throw new Error("Missing synthetic block");
+    expect(block.ruleVerdicts).toContainEqual(
+      expect.objectContaining({ type: "block_credits", verdict: "no_cumple" }),
+    );
+    expect(auditEvaluationCredits(scenario, outcome)).toEqual([]);
+    expect(
+      auditEvaluationCredits(scenario, {
+        ...outcome,
+        blocks: [{ ...block, status: "recomendada" }],
+      }),
+    ).toContainEqual(expect.objectContaining({ code: "CREDITOS" }));
+  });
 
   it("accepts honest proposal verdicts and rejects an altered or missing verdict", async () => {
     const original = fixtureScenario();
@@ -163,6 +204,15 @@ describe("evaluation credits audit", () => {
       ...block,
       status: "sin_evaluar" as const,
       creditsSystem: "mixed/ECTS",
+      ruleVerdicts: block.ruleVerdicts.map((rule) =>
+        rule.type === "block_credits"
+          ? {
+              ...rule,
+              verdict: "no_se_puede_comprobar" as const,
+              reason: "missing_data",
+            }
+          : rule,
+      ),
       claims: [],
     };
     expect(

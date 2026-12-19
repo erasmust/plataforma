@@ -38,12 +38,29 @@ function matchesVerdict(
   reported: AnalysisRuleVerdict,
 ): boolean {
   return (
+    expected.type === reported.type &&
     expected.ruleId === reported.ruleId &&
     expected.verdict === reported.verdict &&
     expected.reason === reported.reason &&
     expected.sourceUrl === reported.sourceUrl &&
     expected.sourceQuote === reported.sourceQuote
   );
+}
+
+function matchesRuleSet(
+  expected: readonly AnalysisRuleVerdict[],
+  reported: readonly AnalysisRuleVerdict[],
+) {
+  if (expected.length !== reported.length) return false;
+  const unmatched = [...reported];
+  for (const rule of expected) {
+    const index = unmatched.findIndex((candidate) =>
+      matchesVerdict(rule, candidate),
+    );
+    if (index < 0) return false;
+    unmatched.splice(index, 1);
+  }
+  return true;
 }
 
 export function auditEvaluationCredits(
@@ -76,13 +93,12 @@ export function auditEvaluationCredits(
   );
   let canCheckProposal = true;
 
-  function report(detail: string, editionId?: string) {
+  function report(detail: string) {
     findings.push({
       code: "CREDITOS",
       layer: "llm",
       scenarioId: scenario.id,
       detail,
-      ...(editionId === undefined ? {} : { editionId }),
     });
   }
 
@@ -101,9 +117,11 @@ export function auditEvaluationCredits(
     for (const id of ids) {
       const edition = editionsById.get(id.toLowerCase());
       if (!edition) {
-        report(`Block ${blockIndex} contains an unknown ${side} edition`, id);
+        report(`Block ${blockIndex} contains an unknown ${side} edition`);
       } else if (hasRepresentableCredits(edition)) {
         editions.push(edition);
+      } else {
+        report(`Block ${blockIndex} contains unrepresentable ${side} credits`);
       }
     }
     if (editions.length !== ids.length) return null;
@@ -146,28 +164,34 @@ export function auditEvaluationCredits(
       );
     }
 
-    if (block.status === "recomendada") {
-      const derivedVerdicts = evaluateRules(
-        rules,
-        {
-          ...context,
-          block: {
-            origin: origin ? comparableAmount(origin) : null,
-            destination: destination ? comparableAmount(destination) : null,
-          },
+    const derivedVerdicts = evaluateRules(
+      rules,
+      {
+        ...context,
+        block: {
+          origin: origin ? comparableAmount(origin) : null,
+          destination: destination ? comparableAmount(destination) : null,
         },
-        ["block_credits"],
+      },
+      ["block_credits"],
+    );
+    if (
+      !matchesRuleSet(
+        derivedVerdicts,
+        block.ruleVerdicts.filter((rule) => rule.type === "block_credits"),
+      )
+    ) {
+      report(
+        `Block ${block.blockIndex} credit verdict disagrees with its sourced rule`,
       );
-      if (
-        derivedVerdicts.some((rule) => rule.verdict !== "cumple") ||
-        block.ruleVerdicts.some(
-          (rule) => rule.type === "block_credits" && rule.verdict !== "cumple",
-        )
-      ) {
-        report(
-          `Block ${block.blockIndex} is recommended without satisfying its credit rule`,
-        );
-      }
+    }
+    if (
+      block.status === "recomendada" &&
+      derivedVerdicts.some((rule) => rule.verdict !== "cumple")
+    ) {
+      report(
+        `Block ${block.blockIndex} is recommended without satisfying its credit rule`,
+      );
     }
   }
 
@@ -187,13 +211,7 @@ export function auditEvaluationCredits(
     const reported = outcome.ruleVerdicts.filter(
       (rule) => rule.type === "minimum_load",
     );
-    if (
-      reported.length !== ruleVerdicts.length ||
-      ruleVerdicts.some(
-        (expected) =>
-          !reported.some((verdict) => matchesVerdict(expected, verdict)),
-      )
-    ) {
+    if (!matchesRuleSet(ruleVerdicts, reported)) {
       report(
         "Proposal minimum load verdict disagrees with its sourced credit rule",
       );

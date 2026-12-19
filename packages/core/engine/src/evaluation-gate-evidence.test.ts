@@ -38,7 +38,15 @@ function evidenceFixture() {
     originCreditsTotal: "12",
     destinationCreditsTotal: "12",
     creditsSystem: "ECTS",
-    ruleVerdicts: [],
+    ruleVerdicts: [
+      {
+        ruleId: "30000000-0000-4000-8000-000000000002",
+        type: "block_credits",
+        verdict: "cumple",
+        sourceUrl: "https://example.test/synthetic-rules/credits",
+        sourceQuote: "Se admiten bloques con diferencia maxima de 1 ECTS.",
+      },
+    ],
     claims: [claim],
     doubts: [],
   };
@@ -49,7 +57,16 @@ function evidenceFixture() {
       similarityModelVersion: "lexical-v1",
       llmModelVersion: "fake-v1",
       promptVersion: "prompt-v1",
-      ruleVerdicts: [],
+      ruleVerdicts: [
+        {
+          ruleId: null,
+          type: "minimum_load",
+          verdict: "no_se_puede_comprobar",
+          reason: "no_applicable_sourced_rule",
+          sourceUrl: null,
+          sourceQuote: null,
+        },
+      ],
       blocks: [block],
       doubts: [],
       discardedClaims: [],
