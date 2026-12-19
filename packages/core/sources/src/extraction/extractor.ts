@@ -372,17 +372,24 @@ export function checkPdfPeriodEvidence(
 ) {
   const pattern = profile.pdfPeriodEvidence?.heading;
   if (!pattern || parsed.format !== "pdf") return;
-  const originals = new Map(parsed.sections.map((s) => [s.id, s.text]));
-  const redacted = new Set<StructuredSection>();
+  const retained = new Map(clean.sections.map((s) => [s.id, s]));
+  const interrupted = new Set<StructuredSection>();
   let continued = false;
-  for (const section of clean.sections) {
-    if (!section.heading || !matchesRegex(section.heading, pattern)) continue;
-    if (originals.get(section.id) !== section.text) redacted.add(section);
+  for (const [index, original] of parsed.sections.entries()) {
+    if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
+    const section = retained.get(original.id);
+    if (!section) continue;
+    // A discarded section can swallow the rest of the value even when
+    // sanitization did not change a single character of its visible prefix.
+    const next = parsed.sections[index + 1];
+    if (original.text !== section.text || (next && !retained.has(next.id))) {
+      interrupted.add(section);
+    }
     // An inherited heading can carry a condition on the next page. Keep
     // clean per-page fragments, but no single locator covers the value.
     if (!section.headingOnPage) continued = true;
   }
-  return { redacted, partial: continued || redacted.size > 0 };
+  return { interrupted, partial: continued || interrupted.size > 0 };
 }
 
 /**
@@ -718,7 +725,7 @@ export async function extractDocument(
       existingKeys.set(key, offsets);
     }
     for (const section of cleanDoc.sections) {
-      if (!section.text || pdfPeriods?.redacted.has(section)) continue;
+      if (!section.text || pdfPeriods?.interrupted.has(section)) continue;
       // Supplementary evidence must respect the same redaction boundaries
       // as the academic fields, even when no field uses this section.
       const literalSpans = sanitized.pdfTextRanges?.get(section);
