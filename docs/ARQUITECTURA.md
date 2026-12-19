@@ -596,6 +596,12 @@ pnpm eval:engine --validate-csv "$CSV"
 AI_ENABLED=false AI_MONTHLY_BUDGET_MICRO_EUR=0 pnpm eval:engine --k 1,3,5,10 --primary-k 10 --ai-disabled --json
 ```
 
+En I2-11, el comando usa un adaptador simulado en memoria, también con `--suite`. Repite la última orden sin `--ai-disabled` para comprobar los juicios ficticios. El control incluido tiene siete pares. Con la IA desactivada los siete quedan sin evaluar. Con el simulador se evalúan cuatro y quedan tres abstenciones. Estos controles comprueban el funcionamiento del informe. Para medir calidad académica hacen falta el banco revisado de I2-03 y una ejecución con el modelo elegido.
+
+El informe separa recuperación, juicio y errores críticos. El corte K se aplica al destino y el umbral de similitud a cada par, con el catálogo elegible completo. Una exclusión o un bloque ausente cuenta como abstención. La exactitud total incluye esas abstenciones y la de pares evaluados las excluye. Si no hubo pares evaluados o se interrumpió el juicio, `llmDelta` queda en `null`. Un fallo del proveedor, presupuesto agotado o salida inválida bloquean la evaluación solicitada. Los umbrales de recuperación y de latencia se comprueban antes del redondeo de presentación.
+
+Los hallazgos del informe identifican el escenario por su posición a partir de uno. Para reproducirlos conserva el orden del fichero privado. El control de evidencia contrasta cada cita con un fragmento temático del bloque y su enlace. El de créditos recompone las sumas verificables, las unidades y los dictámenes con su norma y cita, incluida la carga mínima de la propuesta.
+
 El [validador](../packages/core/engine/src/evaluation-csv.ts) comprueba el formato, los identificadores, las etiquetas admitidas y los pares duplicados dentro del fichero. El [segundo comando](../apps/worker/src/commands/eval-engine.ts) usa los escenarios sintéticos al omitir `--suite`. Ninguno coteja dos muestras, verifica las citas ni acredita la calidad de las recomendaciones reales. Mantén fuera de Git los índices, las respuestas y la salida detallada.
 
 **Una acción de permiso nueva**
