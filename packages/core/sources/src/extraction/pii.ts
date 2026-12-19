@@ -185,8 +185,14 @@ type NameBoundary = {
   embeddedPrefix?: RegExp;
   active: boolean;
   assignment?: "verified" | "uncertain";
+  /** A bare-label value was hidden in an assignment section with no surviving line after it yet. */
+  hiddenBeforeEnd?: boolean;
   ambiguous: boolean;
 };
+
+function isSingleBareWord(text: string): boolean {
+  return /^\p{L}[\p{L}\p{M}'’-]*\.?$/u.test(text.trim());
+}
 
 function hasNamePrefix(text: string, name?: NameBoundary): boolean {
   return !!(name?.prefix?.test(text) || name?.embeddedPrefix?.test(text));
@@ -362,10 +368,17 @@ export function stripInlinePiiLines(
         (name?.active && (isWrappedNamePart(line) || hasNamePrefix(line, name)))
       ) {
         if (!awaitingValue && name) name.ambiguous = true;
+        else if (awaitingValue && context && name) {
+          if (isSingleBareWord(line)) name.ambiguous = true;
+          else name.hiddenBeforeEnd = true;
+        }
         removed.add(line);
         awaitingValue = false;
       } else {
-        if (name) name.active = false;
+        if (name) {
+          name.active = false;
+          name.hiddenBeforeEnd = false;
+        }
         kept.push(line);
         keptOrigins?.push({ lineIndex, column });
       }
@@ -685,6 +698,10 @@ export function sanitizeDocumentPii(
       !repeatedAssignment &&
       !unknownHeading
     ) {
+      if (name.hiddenBeforeEnd) {
+        name.ambiguous = true;
+        name.hiddenBeforeEnd = false;
+      }
       name.active = false;
       name.assignment = undefined;
     }
@@ -703,7 +720,13 @@ export function sanitizeDocumentPii(
         }
       }
       pendingPersonalValue = false;
-      if (name) name.active = false;
+      if (name) {
+        if (name.hiddenBeforeEnd) {
+          name.ambiguous = true;
+          name.hiddenBeforeEnd = false;
+        }
+        name.active = false;
+      }
       breakdown.sections++;
     };
     if (unknownHeading && name) name.ambiguous = true;
@@ -1062,6 +1085,8 @@ export function sanitizeDocumentPii(
       }
     }
   }
+
+  if (name?.hiddenBeforeEnd) name.ambiguous = true;
 
   // Also sanitize page texts for PDFs so no raw PII remains in the returned document.
   const cleanPages = document.pages.map((page) => {
