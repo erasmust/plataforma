@@ -28,9 +28,17 @@ export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.5.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.6.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
+// Academic words such as "Código" or "Idioma" can begin a title too.
+// Only structural markers or an explicit label delimit its continuation.
+const degreeOrPublication =
+  /^(?:(?:doble )?grado en|m[aá]ster (?:universitario )?en|curso \d{4}|fecha de publicaci[oó]n|vicerrectorado de|(?:double )?degree in|bachelor of|academic year|publication date)\b/i;
+const metadataLabel =
+  /^(?:c[oó]digo(?: de la asignatura)?|cod\.? asignatura|tipo|per[ií]odo|semestre|cuatrimestre|cr[eé]ditos(?: ECTS)?|credits|idiomas?)\s*[:：]/i;
+const metadataRow =
+  /^(?:tipo (?:obligatoria|optativa|b[aá]sica|formaci[oó]n b[aá]sica)|per[ií]odo de impartici[oó]n|teaching period|idioma en el que se imparte|language in wh?ich the subject is taught|n\.?[º°o.]? (?:of |de )?(?:cr[eé]ditos|credits)|(?:cr[eé]ditos|credits|c[oó]digo) \d+)\b/i;
 const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
 const nameLabel = /^(?:(?:first )?name and surname|nombre\s+y\s+apellidos)$/i;
@@ -73,7 +81,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.5.0",
+  version: "1.6.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -125,6 +133,22 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   pii: {
     continueInlineAcrossPages: true,
     pdfWrappedContacts: true,
+    pdfLiteralEvidence: {
+      cover,
+      identification:
+        /^I\s*\.?\s*[-–—]\s*(?:identificaci[oó]n|subject identification)\b/i,
+      titleLabel:
+        /^(?:(?:nombre\s+de\s+la\s+)?asignatura|denominaci[oó]n|t[ií]tulo\s+de\s+la\s+asignatura)\s*(?:[:：]\s*|$)/i,
+      titleBoundary: (line, index, lines) =>
+        degreeOrPublication.test(line) ||
+        // A short, uppercase degree heading may close the cover without
+        // "en". It must not swallow a title before a full degree heading.
+        (index > 0 &&
+          index === lines.length - 1 &&
+          /^(?:DOBLE )?GRADO [\p{Lu}\p{N} ]+$/u.test(line)) ||
+        metadataLabel.test(line) ||
+        metadataRow.test(line),
+    },
     pdfNameLabels: [nameLabel, nameWithValue, staffLabel, staffList],
     inlineLinePatterns: [nameWithValue],
     sectionHeadingPatterns: [
@@ -150,17 +174,6 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       {
         sourceUrlParam: "txtAsignatura",
         valuePattern: /^(\d{4,12})$/,
-      },
-    ],
-    title: [
-      { labelPattern: /^(?:nombre\s+de\s+la\s+)?asignatura$/i },
-      { labelPattern: /^denominaci[oó]n$/i },
-      { labelPattern: /^t[ií]tulo\s+de\s+la\s+asignatura$/i },
-      {
-        sectionHeadingPattern: cover,
-        valuePattern:
-          /^([\s\S]+?)(?=\n(?:(?:doble\s+)?grado|m[aá]ster|curso\s+\d{4}|fecha\s+de\s+publicaci[oó]n|vicerrectorado|(?:double\s+)?degree in|bachelor of|academic year|publication date)\b|$)/i,
-        collapseWhitespace: true,
       },
     ],
     credits: [
@@ -230,7 +243,10 @@ export const urjcPdfNormalizer: ContentNormalizer = {
 async function normalizeUrjcPdf(bytes: Uint8Array) {
   try {
     const parsed = await parsePdfDocument(bytes, urjcExtractionProfile);
-    const { document } = sanitizeDocumentPii(parsed, urjcExtractionProfile.pii);
+    const { document, pdfTextRanges, pdfTitles } = sanitizeDocumentPii(
+      parsed,
+      urjcExtractionProfile.pii,
+    );
     const text = document.sections
       .map((section) =>
         section.heading ? `${section.heading}\n${section.text}` : section.text,
@@ -245,9 +261,31 @@ async function normalizeUrjcPdf(bytes: Uint8Array) {
       )
       .filter((part) => part.length > 0)
       .join("\n\n");
-    return text
-      ? { text, partial: document.ambiguousNameBoundary === true }
-      : null;
+    if (!text) return null;
+    // Equal sanitized text can support different citations. Include only
+    // clean coordinates, never the contents or length of a removed span.
+    // Keep the ordinary single-run projection stable across versions.
+    const counts = new Map<string | null, number>();
+    for (const { heading } of document.sections)
+      counts.set(heading, (counts.get(heading) ?? 0) + 1);
+    const intervals: number[][] = [];
+    for (const [index, section] of document.sections.entries()) {
+      const ranges = pdfTextRanges?.get(section) ?? [];
+      const continuous =
+        ranges.length === 1 &&
+        ranges[0]?.startOffset === 0 &&
+        ranges[0].endOffset === section.text.length;
+      if ((!continuous && section.text) || counts.get(section.heading) !== 1)
+        intervals.push([
+          index,
+          section.page ?? 0,
+          ...ranges.flatMap((r) => [r.startOffset, r.endOffset]),
+        ]);
+    }
+    return {
+      text: intervals.length ? `${text}\n\n${JSON.stringify(intervals)}` : text,
+      partial: !!(document.ambiguousNameBoundary || pdfTitles?.incomplete),
+    };
   } catch {
     return null;
   }
