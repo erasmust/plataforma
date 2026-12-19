@@ -3,6 +3,7 @@ import {
   type ConnectorFetchOptions,
   sourceExtractJob,
   sourceFetchJob,
+  URJC_CONNECTOR_ID,
 } from "@ea/sources";
 import { createHandlers } from "./handlers.ts";
 import {
@@ -14,6 +15,7 @@ import {
   type ManifestGuideRef,
   type PilotBatchConnectorSpec,
   type PilotBatchDependencies,
+  planGuideActionForSpec,
 } from "./pilot-batch-core.ts";
 
 export async function runBatchDrainWithRecovery(input: {
@@ -71,6 +73,12 @@ export async function runBatchDrainWithRecovery(input: {
   });
 
   let latestRefs: ManifestGuideRef[] = input.initialRefs;
+  const retryOptions = {
+    retryFailed: true,
+    retryUnavailable: false,
+    refresh: false,
+    allowPrivateAddresses: input.allowPrivateAddresses,
+  };
   for (let pass = 1; pass <= input.recoveryPasses; pass++) {
     const midVerify = await inspectBatchGuides({
       spec: input.spec,
@@ -87,17 +95,20 @@ export async function runBatchDrainWithRecovery(input: {
         g.policy.ok &&
         isRetryableFetchFailure(g.lastAttempt),
     );
-    const missingExtractionGuides = midVerify.guides.filter(
+    const pendingExtractionGuides = midVerify.guides.filter(
       (g) =>
         g.batchStatus === "extraction_invalid" &&
         g.policy.ok &&
         g.checks.captureOk &&
-        !g.extraction,
+        (input.spec.connectorId === URJC_CONNECTOR_ID
+          ? planGuideActionForSpec(g, retryOptions, input.spec).action ===
+            "enqueue_extract"
+          : !g.extraction),
     );
 
     const retrySet = new Set([
       ...transientGuides.map((g) => g.code),
-      ...missingExtractionGuides.map((g) => g.code),
+      ...pendingExtractionGuides.map((g) => g.code),
     ]);
     if (retrySet.size === 0) break;
 
@@ -114,12 +125,7 @@ export async function runBatchDrainWithRecovery(input: {
       spec: input.spec,
       guides: subsetRefs,
       institutionId: input.institutionId,
-      options: {
-        retryFailed: true,
-        retryUnavailable: false,
-        refresh: false,
-        allowPrivateAddresses: input.allowPrivateAddresses,
-      },
+      options: retryOptions,
     });
 
     const retriedByCode = new Map(retried.map((r) => [r.code, r]));
