@@ -7,6 +7,9 @@ import { polimiExtractionProfile, polimiHtmlNormalizer } from "./polimi.ts";
 const row = (label: string, value: string) =>
   `<tr><td>${label}</td><td>${value}</td></tr>`;
 const course = (value: string) => row("Course", value);
+const fourCells = (a: string, b: string, c: string, d: string) =>
+  `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td>${d}</td></tr>`;
+const contact = "012345 - START<br>Lectu<br>rer(s): STAFFMARK<br>END";
 const plans = `<table><tr><th>Programme</th><th>Course</th></tr>
   ${row("Plan A", "045678 - OTHER MODULE")}
   ${row("Plan B", "012345 - OTHER LABEL")}</table>`;
@@ -77,6 +80,19 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     course("012345 - FIRST<br>045678 - SECOND"),
+    course("012345 - FIRST<br>045<br>678 - SECOND"),
+    course("012345 - FIRST\r\n04\r\n56\r\n78 - SECOND"),
+    course("012345 - FIRST") +
+      course("045678 - SECOND<br>Lecturer(s) STAFFMARK"),
+    course("012345 - FIRST") +
+      fourCells(
+        "Period",
+        "First",
+        "Course",
+        "045678 - SECOND<br>Lecturer(s) STAFFMARK",
+      ),
+    course("012345 - FIRST") +
+      course("045<br>678 - SECOND<br>Lecturer(s) STAFFMARK"),
     course(
       '012345 - START<br>OTHER <span class="course-code">045678</span> END',
     ),
@@ -99,7 +115,97 @@ describe("FU-09 · course title evidence", () => {
     expect(result.fields.code).toBeNull();
     expect(result.fields.title).toBeNull();
     expect(JSON.stringify(result)).not.toContain("STAFFMARK");
+    const projection = await polimiHtmlNormalizer.normalize(guide(rows));
+    expect(projection).not.toContain("STAFFMARK");
   });
+
+  it("does not select higher-priority credits from a second pair in another table", async () => {
+    const input = guide(
+      course("012345 - GOOD<br>ONE"),
+      `<table>${fourCells("Other", "Plan", "Credits (CFU / ECTS)", "8.00")}</table>`,
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fields.credits).toBeNull();
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+  });
+
+  it("checks a second credit pair before accepting an unrelated course table", async () => {
+    const input = guide(
+      "",
+      `<h2>Other programmes</h2><table>${course("045678 - OTHER<br>PLAN")}</table>`,
+    );
+    input.bytes = Buffer.from(
+      input.bytes
+        .toString()
+        .replace(
+          row("Cfu", "5.00"),
+          fourCells("Period", "Spring", "Cfu", "5.00"),
+        ),
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fields.title).toBeNull();
+    expect(result.fields.code).toBeNull();
+  });
+
+  it("cites the second pair in the same course table", async () => {
+    const input = guide(
+      fourCells("Period", "First", "Course", "012345 - GOOD<br>ONE"),
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.fields.title).toBe("GOOD ONE");
+    const locator = result.fragments.find((f) => f.field === "title")?.locator;
+    expect(locator?.startOffset).toBe(
+      "Period | First | Course | 012345 - ".length,
+    );
+    expect(
+      result.document.sections[0]?.text.slice(
+        locator?.startOffset,
+        locator?.endOffset,
+      ),
+    ).toBe("GOOD\nONE");
+  });
+
+  it.each([
+    `<h2>Programme</h2>${plans}`,
+    `<h2>Topics</h2>${plans}`,
+    `<h2>Expected learning outcomes</h2>${plans}`,
+    `<h2>Programme</h2>${plans.replace("045678 - OTHER MODULE", contact)}`,
+    "<h2>Programme</h2>" +
+      plans.replace("045678 - OTHER MODULE", contact).replaceAll("th>", "td>"),
+  ])("keeps plans only in the sanitized projection for %s", async (after) => {
+    const input = guide(course("012345 - GOOD<br>ONE"), after);
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.contents).toBe("Synthetic models.");
+    expect(result.fields.learningOutcomes).toBe("Build a model.");
+    expect(result.fields.title).toBe("GOOD ONE");
+    expect(JSON.stringify(result)).not.toMatch(
+      /STAFFMARK|Plan A|Plan B|OTHER MODULE|OTHER LABEL/,
+    );
+    const projection = await polimiHtmlNormalizer.normalize(input);
+    expect(projection).toContain("Plan B: 012345 - OTHER LABEL");
+    expect(projection).not.toContain("STAFFMARK");
+  });
+
+  it.each([
+    fourCells("Period", "First", "Course", contact),
+    fourCells("Period", "First", "Teaching language", contact),
+    row("Lectu<br>rer(s)", "STAFFMARK"),
+  ])(
+    "removes wrapped contacts before selecting table fields in %s",
+    async (entry) => {
+      const input = guide(
+        course("012345 - GOOD<br>ONE"),
+        `<h2>Topics</h2><table>${entry}</table>`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const projection = await polimiHtmlNormalizer.normalize(input);
+      expect(JSON.stringify([result, projection])).not.toContain("STAFFMARK");
+      expect(result.fields.contents).toBe("Synthetic models.");
+    },
+  );
 
   it.each([
     course("012345 - FIRST") + course("012345 - SECOND"),
