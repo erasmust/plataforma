@@ -29,7 +29,11 @@ const emptyFields = {
   learningOutcomes: null,
 };
 
-async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
+async function read(
+  pages: SyntheticPdfInput["pages"],
+  sourceUrl?: string,
+  includeSectionFragments = false,
+) {
   const bytes = buildSyntheticPdf({ pages });
   const input = {
     bytes,
@@ -38,7 +42,7 @@ async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
   };
   const output = await extractDocument(
     { bytes, sourceUrl },
-    urjcExtractionProfile,
+    { ...urjcExtractionProfile, includeSectionFragments },
   );
   const projection = await urjcPdfNormalizer.normalizeForCapture?.(input);
   expect(projection?.text).toBe(await urjcPdfNormalizer.normalize(input));
@@ -50,6 +54,69 @@ async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
 }
 
 describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
+  it.each(
+    [190, 195, 200, 201, 208].flatMap((x) =>
+      [0, 9, 20].map((gap) => ({ x, gap })),
+    ),
+  )(
+    "retira el cargo entre ítems aun al desplazar las columnas ($x, $gap)",
+    async ({ x, gap }) => {
+      const r = await read(
+        [
+          [
+            cover,
+            "Asignatura: Trazado",
+            { text: "experimental de aplicaciones", x: 48, y: 728 },
+            { text: "Docente", x, y: 728 },
+            { text: "Marcadorficticio", x: x + 41 + gap, y: 728 },
+            degree,
+          ],
+          second,
+          last,
+        ],
+        undefined,
+        true,
+      );
+      expect(r.fields.title).toBeNull();
+      expect(r.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+    },
+  );
+  it.each([
+    ["Docente Marcadorficticio"],
+    ["· Docente Marcadorficticio"],
+    ["experimental de aplicaciones docente marcadorficticio"],
+    ["experimental Professor Marcadorficticio"],
+    ["experimental Subject", "coordinator Marcadorficticio"],
+    ["experimental Do-", "cente Marcadorficticio"],
+  ])(
+    "examina el título completo con el cargo y el valor juntos (%#)",
+    async (...lines) => {
+      const r = await read(
+        [[cover, `Asignatura: ${title}`, ...lines, degree], second, last],
+        undefined,
+        true,
+      );
+      expect(r.fields.title).toBeNull();
+      expect(r.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.fields.code).toBe("SYN-303");
+    },
+  );
+  it.each([
+    "Asignatura: Trazado Docente Marcadorficticio",
+    "Trazado · Teacher Marcadorficticio",
+  ])("retira también el título de un único ítem (%#)", async (line) => {
+    const r = await read(
+      [[cover, line, degree], second, last],
+      undefined,
+      true,
+    );
+    expect(r.fields.title).toBeNull();
+    expect(r.projection?.partial).toBe(true);
+  });
   it("una etiqueta con valor también se protege en la primera columna", async () => {
     const r = await read([
       [
@@ -88,6 +155,9 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     ["experimental", "Docente", 241],
     ["experimental", "Docente", null],
     ["experimental", "Teacher", null],
+    ["experimental", "· Docente", null],
+    ["experimental de aplicaciones", "Docente", null],
+    [contents, "· Docente", null],
     [contents, "Subject coordinator", null],
   ] as const)(
     "protege la celda con cargo y valor independientemente del espaciado (%#)",
@@ -141,6 +211,31 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
       "Trazado\nexperimental de figuras",
     );
     expect(r.qualityReport.needsReview).toBe(false);
+  });
+  it("mantiene el texto académico sin contacto aunque varíe la separación", async () => {
+    const r = await read([
+      [
+        cover,
+        "Asignatura: Trazado",
+        { text: "experimental de aplicaciones", x: 48, y: 728 },
+        { text: "de figuras", x: 200, y: 728 },
+        degree,
+      ],
+      second,
+      [
+        contents,
+        "Teachers use reference materials.",
+        "Lecturers review the assignment.",
+      ],
+    ]);
+    expect(r.fields.title).toBe(
+      "Trazado experimental de aplicaciones de figuras",
+    );
+    expect(r.fields.contents).toBe(
+      "Teachers use reference materials.\nLecturers review the assignment.",
+    );
+    expect(r.qualityReport.needsReview).toBe(false);
+    expect(r.projection?.partial).toBe(false);
   });
   it.each([
     "Docente",
@@ -400,21 +495,39 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
 });
 
 describe("FU-01 · procedencia de los campos", () => {
-  it.each(["Docente", "Teacher", "Equipo docente", "Docente Marcadorficticio"])(
-    "bloquea la mezcla aunque se descarte la identificación con %s",
-    async (role) => {
-      const r = await read([
-        first,
-        second,
+  it.each(
+    [
+      "Docente",
+      "Teacher",
+      "Equipo docente",
+      "Docente Marcadorficticio",
+    ].flatMap((role) =>
+      [
+        id,
+        "I.-Datos de la asignatura",
+        "II.-Información",
+        "VI.-Otra sección",
+      ].map((heading) => ({ role, heading })),
+    ),
+  )(
+    "bloquea la mezcla aunque se descarte $heading con $role",
+    async ({ role, heading }) => {
+      const r = await read(
         [
-          { text: id, x: 48, y: 760 },
-          { text: role, x: 320, y: 760 },
-          { text: "Marcadorficticio", x: 320, y: 744 },
-          "Código: SYN-404",
-          "Créditos: 9",
+          first,
+          second,
+          [
+            { text: heading, x: 48, y: 760 },
+            { text: role, x: 320, y: 760 },
+            { text: "Marcadorficticio", x: 320, y: 744 },
+            "Código: SYN-404",
+            "Créditos: 9",
+          ],
+          [contents, "Contenido de SYN-404."],
         ],
-        [contents, "Contenido de SYN-404."],
-      ]);
+        undefined,
+        true,
+      );
       expect(r.projection?.partial).toBe(true);
       expect(r.qualityReport.reasons).toContain(
         "doubtful:code:multiple_course_codes",
@@ -423,6 +536,45 @@ describe("FU-01 · procedencia de los campos", () => {
       expect(r.fields).toEqual(emptyFields);
     },
   );
+  it.each([
+    "Código:",
+    "Cod. asignatura: SYN-404",
+    "Código de la asignatura: SYN-404",
+    "Código",
+    "· Código: SYN-404",
+  ])(
+    "cuenta solo el indicio del código en el directorio retirado (%#)",
+    async (line) => {
+      const r = await read(
+        [
+          first,
+          second,
+          ["IX.-Profesorado", "Marcadorficticio", line, "Créditos: 9"],
+          last,
+        ],
+        undefined,
+        true,
+      );
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.reasons).toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(r.fragments).toEqual([]);
+      expect(r.fields).toEqual(emptyFields);
+      expect(r.projection?.text).not.toContain("SYN-404");
+    },
+  );
+  it("no invalida la guía por un directorio sin indicio de código", async () => {
+    const r = await read([
+      first,
+      second,
+      ["IX.-Profesorado", "Marcadorficticio"],
+      last,
+    ]);
+    expect(r.fields.code).toBe("SYN-303");
+    expect(r.fields.title).toBe(title);
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
   it("una identificación retirada impide atribuir el contenido incluso sin un segundo código legible", async () => {
     const r = await read([
       first,
