@@ -51,13 +51,8 @@ function callEvidence(call: OfferCall) {
   } = call;
   const events: (CallDeadline & { applicationWindow?: boolean })[] =
     call.callDeadlines.filter((d) => d.sourceQuote.trim());
-  // An unrelated step can have the very same interval.
-  const explicit = events.some(
-    (d) => isApplication(d.key) && d.startsAt === start && d.endsAt === end,
-  );
   if (
     (start || end) &&
-    !explicit &&
     call.callSourceQuote?.trim() &&
     call.callSourceUrl?.trim()
   ) {
@@ -120,13 +115,27 @@ export function offerDeadlines(
   const calls = new Map(offers.map((o) => [o.callId, o]));
   const result: OfferDeadline[] = [];
   for (const [callId, call] of calls) {
-    for (const { evidence, first, conflict } of callSteps(call)) {
+    for (const { step, evidence, conflict } of callSteps(call)) {
       // One sourced closure per step in Home. Never count down a disputed date.
       if (mode === "summary" && conflict) continue;
+      // When an explicit application milestone matches the call window without
+      // conflict, prefer it in summarised views instead of repeating the window.
+      const explicit =
+        step === "application" &&
+        !conflict &&
+        evidence.some(
+          (d) =>
+            !d.applicationWindow &&
+            d.startsAt === call.applicationOpensAt &&
+            d.endsAt === call.applicationClosesAt,
+        );
+      const scoped = explicit
+        ? evidence.filter((d) => !d.applicationWindow)
+        : evidence;
+      const first = scoped[0];
+      if (!first) continue;
       const entries =
-        mode === "summary"
-          ? [evidence.find((d) => d.endsAt) ?? first]
-          : evidence;
+        mode === "summary" ? [scoped.find((d) => d.endsAt) ?? first] : scoped;
       for (const [index, d] of entries.entries()) {
         const key = d.applicationWindow
           ? `${callId}:window`

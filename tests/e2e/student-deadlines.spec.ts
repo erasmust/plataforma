@@ -315,9 +315,7 @@ test("keeps the call citation when a matching application milestone conflicts wi
   await expect(sourceDetails.locator("blockquote")).toHaveCount(3);
   const hrefs = await sourceDetails
     .getByRole("link", { name: /Abrir la fuente/ })
-    .evaluateAll((links) =>
-      links.map((link) => link.getAttribute("href")),
-    );
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   expect(hrefs).toEqual([callUrl, matchingUrl, conflictUrl]);
 
   const upcoming = page.getByRole("region", { name: "Próximos plazos" });
