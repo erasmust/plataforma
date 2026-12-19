@@ -89,7 +89,7 @@ const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
 const fullName = /(?:(?:first\s+)?name\s+and\s+surname|nombre\s+y\s+apellidos)/;
 const staffRole =
-  /(?:(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
+  /(?:(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|\/a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
 const personalLabel = new RegExp(
   `^(?:${fullName.source}|${staffRole.source})$`,
   "iu",
@@ -165,7 +165,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   sectionHeadingPatterns: [
     cover,
     staffHeading,
-    /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*:?$/i,
+    /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*[:.]?$/i,
     /^(?:I|II(?:\.[AB])?|III|IV|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*.+/i,
   ],
   pdfTopicEndPattern: /^V\s*\.?\s*[-–—]\s*.+/i,
@@ -198,7 +198,8 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   pii: {
     continueInlineAcrossPages: true,
     pdfWrappedContacts: true,
-    pdfNamePrefix: /^(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\./iu,
+    pdfNamePrefix:
+      /^(?:(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\s*\.|(?:dr|prof|d|sr)(?:\s*\.)?\s*[ªº](?:\s*\.)?)/iu,
     pdfAnonymousAssignment: { ...tutoringAssignment, cover },
     pdfLiteralEvidence: {
       cover,

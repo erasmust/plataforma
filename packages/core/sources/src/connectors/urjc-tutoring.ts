@@ -25,14 +25,23 @@ function independentActivity(line: string, verified: boolean) {
   );
 }
 
+const tutoringRole =
+  /(?:tutor(?:[ií]as?|a|\/a|es|as|s)|(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|responsable\s+de\s+la\s+asignatura)/;
+
 export const tutoringAssignment = {
   section:
-    /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?)\s*:?$/iu,
+    /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?)\s*[:.]?$/iu,
   nextSection:
-    /^(?:V|VI|VII|VIII)\s*\.?\s*[-–—]\s*(?:evaluación|dedicación|tiempo de trabajo(?: del alumno)?|volumen de trabajo|metodología|recursos|assessment|workload|methodology|resources)\s*:?$/iu,
+    /^(?:V|VI|VII|VIII)\s*\.?\s*[-–—]\s*(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$/iu,
   label: /^tutor[ií]as?$/iu,
-  personalLabel:
-    /^(?:tutor[ií]as?|(?:profesor(?:a|\/a)?|docente) responsable)(?=\s|\p{P}|$)/iu,
+  personalLabel: new RegExp(
+    String.raw`^(?:${tutoringRole.source}|tutor(?!\s*[:：]\s*$))(?=\s|\p{P}|$)`,
+    "iu",
+  ),
+  cellLabel: new RegExp(
+    String.raw`^(?:${tutoringRole.source}|tutor)(?=\s|\p{P}|$)`,
+    "iu",
+  ),
   opening:
     /^(?:Durante|En) (?:el|cada) per[ií]odo de prácticas,? al (?:alumno|estudiante) (?:le será asignado|se le asignará) un tutor(?:\/a)? (?:académico(?:\/a)?|docente)(?: \(por parte (?:de la [Uu]niversidad|del centro)\))? y un$/u,
   closing: new RegExp(
