@@ -192,7 +192,7 @@ describe("capture extraction, PII stripping and quality review (I1-06)", () => {
 
     expect(result.extraction.id).not.toBe(previous.extraction.id);
     expect(result.extraction.extractorVersion).toMatch(
-      /urjc-guias-pdf@1\.6\.0$/,
+      /urjc-guias-pdf@1\.7\.0$/,
     );
     expect(result.extraction.extractedFields).toMatchObject({
       languages: [],
@@ -222,6 +222,102 @@ describe("capture extraction, PII stripping and quality review (I1-06)", () => {
     expect(retry).toMatchObject({
       reused: true,
       extraction: { id: result.extraction.id },
+    });
+  });
+
+  it("stores separate tutoring citations at their clean offsets on re-extraction", async () => {
+    const store = localFileStore(filesDir);
+    const src = await registerSource({
+      institutionId: randomUUID(),
+      url: `https://ficticia-${randomUUID()}.example.test/tutoring.pdf`,
+      kind: "pdf",
+      connector: URJC_CONNECTOR_ID,
+    });
+    const heading = "IV.-Contenidos";
+    const exercise = "Se documentarán las medidas.";
+    const assignment = [
+      exercise,
+      "Tutoría",
+      "Durante el período de prácticas, al alumno se le asignará un tutor docente y un",
+      "apoyo para sus ejercicios.",
+    ];
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [
+          "Asignatura: Proyecto sintético",
+          "Código: 990001",
+          "Créditos: 6 ECTS",
+          heading,
+          ...assignment,
+          "Dra. Fictiluna",
+          exercise,
+        ],
+      ],
+    });
+    const captureId = await insertDownloadedCapture({
+      sourceId: src.id,
+      sourceUrl: src.url,
+      bytes,
+      contentType: "application/pdf",
+      store,
+    });
+    const previous = await extractCapture({
+      captureId,
+      files: store,
+      profile: {
+        ...urjcExtractionProfile,
+        version: "1.6.0",
+        pii: {
+          ...urjcExtractionProfile.pii,
+          pdfAnonymousAssignment: undefined,
+        },
+      },
+    });
+    const current = await extractCaptureWithConnector(captureId, {
+      files: store,
+    });
+    expect(current.extraction.id).not.toBe(previous.extraction.id);
+    expect(current.review).toMatchObject({
+      decision: "in_review",
+      decidedBy: null,
+    });
+    expect(current.extraction.qualityReport.reasons).toContain(
+      "ambiguous_name_boundary",
+    );
+    const body = assignment.join("\n");
+    const clean = `${body}\n${exercise}`;
+    const saved = await getLatestExtractionForCapture(captureId);
+    expect(saved?.extractedFields.contents).toBe(clean);
+    const fragments = await listFragmentsForExtraction(current.extraction.id);
+    expect(fragments.filter((f) => f.field === "contents")).toMatchObject([
+      {
+        text: body,
+        locator: {
+          page: 1,
+          section: heading,
+          startOffset: 0,
+          endOffset: body.length,
+        },
+      },
+      {
+        text: exercise,
+        locator: {
+          page: 1,
+          section: heading,
+          startOffset: body.length + 1,
+          endOffset: clean.length,
+        },
+      },
+    ]);
+    expect(JSON.stringify([saved, fragments])).not.toContain("Fictiluna");
+    expect(await listFragmentsForExtraction(previous.extraction.id)).toEqual(
+      previous.fragments,
+    );
+    expect(
+      await extractCaptureWithConnector(captureId, { files: store }),
+    ).toMatchObject({
+      reused: true,
+      extraction: { id: current.extraction.id },
     });
   });
 
