@@ -7,6 +7,7 @@ import {
 import {
   buildAnalysisPromptDocuments,
   computeDestinationAnalysis,
+  resolveAnalysisRules,
 } from "./analysis-llm.ts";
 import {
   ANALYSIS_DISCLAIMER,
@@ -17,6 +18,10 @@ import {
   DEFAULT_ANALYSIS_TOP_K,
 } from "./analysis-types.ts";
 import { llmAnalysisClaimSchema } from "./analysis-validation.ts";
+import {
+  computePairHybridScore,
+  createCandidateRankingCorpus,
+} from "./candidate-ranking.ts";
 import { auditEvaluationCredits } from "./evaluation-credits.ts";
 import {
   type ConfusionMatrix,
@@ -40,6 +45,23 @@ import {
 
 function roundMetric(value: number): number {
   return Math.round(value * 10_000) / 10_000;
+}
+
+// Keep threshold checks at full precision, including a repeated 4/5.
+function recallAccumulator() {
+  let total = 0;
+  let compensation = 0;
+  let count = 0;
+  return {
+    add(value: number) {
+      const term = value - compensation;
+      const next = total + term;
+      compensation = next - total - term;
+      total = next;
+      count++;
+    },
+    mean: () => (count === 0 ? null : total / count),
+  };
 }
 
 function normalizeId(id: string): string {
@@ -163,12 +185,12 @@ function computeLatencySummary(samplesMs: readonly number[]): LatencySummaryMs {
       sorted.length - 1,
       Math.max(0, Math.ceil(sorted.length * p) - 1),
     );
-    return Math.round((sorted[index] ?? 0) * 100) / 100;
+    return sorted[index] ?? 0;
   };
   return {
     p50: percentile(0.5),
     p95: percentile(0.95),
-    max: Math.round((sorted[sorted.length - 1] ?? 0) * 100) / 100,
+    max: sorted[sorted.length - 1] ?? 0,
   };
 }
 
@@ -337,7 +359,6 @@ export function auditAnalysisOutcomeInvariants(
           code: "CREDITOS",
           scenarioId: scenario.id,
           layer: "llm",
-          editionId: rawId,
           detail: `Origin edition repeated across or within blocks (double-counted credits)`,
         });
       }
@@ -356,7 +377,6 @@ export function auditAnalysisOutcomeInvariants(
           code: "CREDITOS",
           scenarioId: scenario.id,
           layer: "llm",
-          editionId: rawId,
           detail: `Destination edition repeated across or within blocks (double-counted credits)`,
         });
       }
@@ -533,9 +553,10 @@ function mapOutcomeToPairPredictions(
 
   return scenario.pairs.map((pair) => {
     const key = pairKey(pair.originEditionId, pair.destinationEditionId);
+    // A filter or an omitted block is not evidence of academic incompatibility.
     const predicted: EvaluationPredictedLabel = outcome.isPartial
       ? "sin_evaluar"
-      : (statusByPair.get(key) ?? "no");
+      : (statusByPair.get(key) ?? "sin_evaluar");
     return {
       scenarioId: scenario.id,
       key,
@@ -584,13 +605,24 @@ export async function runEvaluationGate(
   const baseThresholdedPredictions: PairPrediction[] = [];
   const llmPredictions: PairPrediction[] = [];
   const latenciesMs: number[] = [];
+  const mode = !options.aiPort.aiEnabled
+    ? "disabled"
+    : options.aiPort.provider === "fake"
+      ? "simulated"
+      : "enabled";
+  const partialScenarios: EvaluationGateReport["judgment"]["partialScenarios"] =
+    {
+      ai_disabled: 0,
+      budget_exceeded: 0,
+      provider_error: 0,
+      invalid_output: 0,
+    };
+  let inputBlocked = false;
   let verifierRejections = 0;
 
   type KAccumulator = {
-    relevantRecallSum: number;
-    relevantQueryCount: number;
-    equivalentRecallSum: number;
-    equivalentQueryCount: number;
+    relevantRecall: ReturnType<typeof recallAccumulator>;
+    equivalentRecall: ReturnType<typeof recallAccumulator>;
     relevantFound: number;
     relevantTotal: number;
     equivalentFound: number;
@@ -600,10 +632,8 @@ export async function runEvaluationGate(
   const recallAccByK = new Map<number, KAccumulator>();
   for (const k of kValues) {
     recallAccByK.set(k, {
-      relevantRecallSum: 0,
-      relevantQueryCount: 0,
-      equivalentRecallSum: 0,
-      equivalentQueryCount: 0,
+      relevantRecall: recallAccumulator(),
+      equivalentRecall: recallAccumulator(),
       relevantFound: 0,
       relevantTotal: 0,
       equivalentFound: 0,
@@ -615,14 +645,21 @@ export async function runEvaluationGate(
   let realScenarioCount = 0;
   let controlScenarioCount = 0;
 
-  for (const scenario of options.scenarios) {
+  for (const [index, input] of options.scenarios.entries()) {
+    // Suite identifiers can contain private text. Report only the local position.
+    const scenario = { ...input, id: `scenario-${index + 1}` };
+    const activeRules = resolveAnalysisRules(
+      scenario.rules,
+      scenario.scope,
+      scenario.asOf,
+    );
     if (scenario.isControl) controlScenarioCount += 1;
     else realScenarioCount += 1;
 
     const base = selectBaseLayerCandidates({
       originEditions: scenario.originEditions,
       destinationEditions: scenario.destinationEditions,
-      rules: scenario.rules,
+      rules: activeRules,
       asOf: scenario.asOf,
       scope: scenario.scope,
       mobilityPeriod: scenario.mobilityPeriod,
@@ -631,7 +668,12 @@ export async function runEvaluationGate(
       topK: maxK,
     });
 
-    criticalErrors.push(...auditBaseLayerInvariants(scenario, base));
+    criticalErrors.push(
+      ...auditBaseLayerInvariants(
+        { ...scenario, rules: activeRules },
+        { ...base, topCandidates: base.allCandidates.slice(0, primaryK) },
+      ),
+    );
 
     const excludedDestIds = new Set(
       base.excludedByRule.map((entry) => normalizeId(entry.editionId)),
@@ -639,13 +681,6 @@ export async function runEvaluationGate(
     const rankedDestIds = base.allCandidates.map((c) =>
       normalizeId(c.edition.editionId),
     );
-    const scoreByDestId = new Map(
-      base.allCandidates.map((c) => [
-        normalizeId(c.edition.editionId),
-        c.similarityScore,
-      ]),
-    );
-
     const eligibleRelevant = scenario.pairs.filter(
       (p) =>
         isRuleEligible(p) &&
@@ -672,8 +707,7 @@ export async function runEvaluationGate(
         ).length;
         acc.relevantFound += found;
         acc.relevantTotal += eligibleRelevant.length;
-        acc.relevantRecallSum += found / eligibleRelevant.length;
-        acc.relevantQueryCount += 1;
+        acc.relevantRecall.add(found / eligibleRelevant.length);
       }
 
       if (eligibleEquivalent.length > 0) {
@@ -682,12 +716,27 @@ export async function runEvaluationGate(
         ).length;
         acc.equivalentFound += found;
         acc.equivalentTotal += eligibleEquivalent.length;
-        acc.equivalentRecallSum += found / eligibleEquivalent.length;
-        acc.equivalentQueryCount += 1;
+        acc.equivalentRecall.add(found / eligibleEquivalent.length);
       }
     }
 
-    const primaryTopKSet = new Set(rankedDestIds.slice(0, primaryK));
+    // Rank destinations globally, then score each annotated pair against
+    // the same eligible corpus. The best origin's score belongs only to it.
+    const thresholdContext = options.baseLayerThresholds
+      ? {
+          origins: new Map(
+            scenario.originEditions.map((e) => [normalizeId(e.editionId), e]),
+          ),
+          destinations: new Map(
+            base.allCandidates
+              .slice(0, primaryK)
+              .map((c) => [normalizeId(c.edition.editionId), c.edition]),
+          ),
+          corpus: createCandidateRankingCorpus(
+            base.allCandidates.map((c) => c.edition),
+          ),
+        }
+      : null;
     for (const pair of scenario.pairs) {
       const key = pairKey(pair.originEditionId, pair.destinationEditionId);
       baseOperationalPredictions.push({
@@ -697,16 +746,25 @@ export async function runEvaluationGate(
         predicted: "sin_evaluar",
       });
 
-      if (options.baseLayerThresholds) {
-        const destId = normalizeId(pair.destinationEditionId);
-        const score = scoreByDestId.get(destId) ?? 0;
-        let predicted: EvaluationPredictedLabel = "no";
-        if (primaryTopKSet.has(destId)) {
-          if (score >= options.baseLayerThresholds.equivalenteMin) {
+      if (options.baseLayerThresholds && thresholdContext) {
+        const origin = thresholdContext.origins.get(
+          normalizeId(pair.originEditionId),
+        );
+        const destination = thresholdContext.destinations.get(
+          normalizeId(pair.destinationEditionId),
+        );
+        let predicted: EvaluationPredictedLabel = "sin_evaluar";
+        if (origin && destination) {
+          const { hybridScore: score } = computePairHybridScore({
+            origin,
+            destination,
+            corpus: thresholdContext.corpus,
+          });
+          if (score >= options.baseLayerThresholds.equivalenteMin)
             predicted = "equivalente";
-          } else if (score >= options.baseLayerThresholds.parcialMin) {
+          else if (score >= options.baseLayerThresholds.parcialMin)
             predicted = "parcial";
-          }
+          else predicted = "no";
         }
         baseThresholdedPredictions.push({
           scenarioId: scenario.id,
@@ -739,6 +797,7 @@ export async function runEvaluationGate(
         promptVersion: options.promptVersion,
       });
       latenciesMs.push(performance.now() - startedAt);
+      if (outcome.partialReason) partialScenarios[outcome.partialReason] += 1;
       verifierRejections += outcome.discardedClaims.length;
 
       criticalErrors.push(...auditAnalysisOutcomeInvariants(scenario, outcome));
@@ -746,6 +805,7 @@ export async function runEvaluationGate(
     } catch (error) {
       latenciesMs.push(performance.now() - startedAt);
       if (error instanceof AiPiiInputError) {
+        inputBlocked = true;
         criticalErrors.push({
           code: "DATOS",
           scenarioId: scenario.id,
@@ -782,14 +842,8 @@ export async function runEvaluationGate(
     }
     return {
       k,
-      relevantRecallMacro:
-        acc.relevantQueryCount > 0
-          ? roundMetric(acc.relevantRecallSum / acc.relevantQueryCount)
-          : 0,
-      equivalentOnlyRecallMacro:
-        acc.equivalentQueryCount > 0
-          ? roundMetric(acc.equivalentRecallSum / acc.equivalentQueryCount)
-          : 0,
+      relevantRecallMacro: roundMetric(acc.relevantRecall.mean() ?? 0),
+      equivalentOnlyRecallMacro: roundMetric(acc.equivalentRecall.mean() ?? 0),
       relevantFound: acc.relevantFound,
       relevantTotal: acc.relevantTotal,
       equivalentFound: acc.equivalentFound,
@@ -829,17 +883,20 @@ export async function runEvaluationGate(
     criticalErrorsByCode[err.code] += 1;
   }
 
+  const interrupted =
+    inputBlocked ||
+    partialScenarios.budget_exceeded > 0 ||
+    partialScenarios.provider_error > 0 ||
+    partialScenarios.invalid_output > 0 ||
+    (mode !== "disabled" && partialScenarios.ai_disabled > 0);
   const latencyMs = computeLatencySummary(latenciesMs);
   const thresholdFailures: string[] = [];
 
   if (options.minRecallAtK !== undefined) {
-    const primaryRecall = recallByK.find((r) => r.k === primaryK);
-    if (
-      !primaryRecall ||
-      primaryRecall.relevantRecallMacro < options.minRecallAtK
-    ) {
+    const recall = recallAccByK.get(primaryK)?.relevantRecall.mean() ?? null;
+    if (recall === null || recall < options.minRecallAtK) {
       thresholdFailures.push(
-        `recall@${primaryK} (${primaryRecall?.relevantRecallMacro ?? 0}) is below minimum threshold (${options.minRecallAtK})`,
+        `recall@${primaryK} (${recall ?? "no relevant pairs"}) does not meet minimum threshold (${options.minRecallAtK})`,
       );
     }
   }
@@ -851,7 +908,10 @@ export async function runEvaluationGate(
   }
 
   return {
-    passed: criticalErrors.length === 0 && thresholdFailures.length === 0,
+    passed:
+      !interrupted &&
+      criticalErrors.length === 0 &&
+      thresholdFailures.length === 0,
     generatedAt: (options.now ? options.now() : new Date()).toISOString(),
     scenarioCount: options.scenarios.length,
     realScenarioCount,
@@ -861,19 +921,29 @@ export async function runEvaluationGate(
     baseLayerOperational,
     baseLayerThresholded,
     llmLayer,
-    llmDelta: {
-      baselineKind: baseLayerThresholded ? "thresholded" : "operational",
-      totalAccuracyDelta: roundMetric(
-        llmLayer.totalAccuracy - baselineMetrics.totalAccuracy,
-      ),
-      macroF1Delta: roundMetric(llmLayer.macroF1 - baselineMetrics.macroF1),
-      coverageDelta: roundMetric(llmLayer.coverage - baselineMetrics.coverage),
-      pairsImproved,
-      pairsRegressed,
-    },
+    judgment: { mode, partialScenarios, interrupted },
+    llmDelta:
+      !interrupted && llmLayer.assessedPairs > 0
+        ? {
+            baselineKind: baseLayerThresholded ? "thresholded" : "operational",
+            totalAccuracyDelta: roundMetric(
+              llmLayer.totalAccuracy - baselineMetrics.totalAccuracy,
+            ),
+            macroF1Delta: roundMetric(
+              llmLayer.macroF1 - baselineMetrics.macroF1,
+            ),
+            coverageDelta: roundMetric(
+              llmLayer.coverage - baselineMetrics.coverage,
+            ),
+            pairsImproved,
+            pairsRegressed,
+          }
+        : null,
     verifierRejections,
     latencyMs,
-    criticalErrors,
+    criticalErrors: criticalErrors.map(
+      ({ editionId: _privateEditionId, ...finding }) => finding,
+    ),
     criticalErrorsByCode,
     thresholdFailures,
   };
@@ -887,6 +957,12 @@ export function formatEvaluationGateReport(
   report: EvaluationGateReport,
 ): string {
   const lines: string[] = [];
+  const modeLabel = {
+    disabled: "desactivado",
+    simulated: "simulado",
+    enabled: "activo",
+  }[report.judgment.mode];
+  const partial = report.judgment.partialScenarios;
   lines.push(
     `# Puerta de evaluación del motor (I2-11) — ${report.passed ? "APROBADA" : "BLOQUEADA"}`,
   );
@@ -900,7 +976,10 @@ export function formatEvaluationGateReport(
       .join(", ")})`,
   );
   lines.push(
-    `- Latencia: p50=${report.latencyMs.p50} ms · p95=${report.latencyMs.p95} ms · max=${report.latencyMs.max} ms · Rechazos del verificador de citas: ${report.verifierRejections}`,
+    `- Juicio ${modeLabel}${report.judgment.interrupted ? " (ejecución interrumpida)" : ""}. Escenarios parciales por IA desactivada (${partial.ai_disabled}), presupuesto (${partial.budget_exceeded}), proveedor (${partial.provider_error}) o salida inválida (${partial.invalid_output}).`,
+  );
+  lines.push(
+    `- Latencia: p50=${report.latencyMs.p50.toFixed(2)} ms · p95=${report.latencyMs.p95.toFixed(2)} ms · max=${report.latencyMs.max.toFixed(2)} ms · Rechazos del verificador de citas: ${report.verifierRejections}`,
   );
   lines.push("");
   lines.push("## Recuperación de capa base (recall@K)");
@@ -928,7 +1007,7 @@ export function formatEvaluationGateReport(
           [string, LayerEvaluationMetrics]
         >)
       : []),
-    ["Base + LLM", report.llmLayer],
+    [`Juicio ${modeLabel}`, report.llmLayer],
   ];
   for (const [label, m] of rows) {
     lines.push(
@@ -936,9 +1015,10 @@ export function formatEvaluationGateReport(
     );
   }
   lines.push("");
-  lines.push(
-    `- Aporte del LLM frente a línea base (${report.llmDelta.baselineKind}): Δ exactitud=${report.llmDelta.totalAccuracyDelta >= 0 ? "+" : ""}${report.llmDelta.totalAccuracyDelta.toFixed(4)}, Δ F1 macro=${report.llmDelta.macroF1Delta >= 0 ? "+" : ""}${report.llmDelta.macroF1Delta.toFixed(4)}, pares ganados=${report.llmDelta.pairsImproved}, pares perdidos=${report.llmDelta.pairsRegressed}`,
-  );
+  if (report.llmDelta)
+    lines.push(
+      `- Aporte del LLM (${modeLabel}) frente a línea base (${report.llmDelta.baselineKind}): Δ exactitud=${report.llmDelta.totalAccuracyDelta >= 0 ? "+" : ""}${report.llmDelta.totalAccuracyDelta.toFixed(4)}, Δ F1 macro=${report.llmDelta.macroF1Delta >= 0 ? "+" : ""}${report.llmDelta.macroF1Delta.toFixed(4)}, pares ganados=${report.llmDelta.pairsImproved}, pares perdidos=${report.llmDelta.pairsRegressed}`,
+    );
 
   if (report.thresholdFailures.length > 0) {
     lines.push("");
