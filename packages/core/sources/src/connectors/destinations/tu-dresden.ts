@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { checkPdfPeriodEvidence } from "../../extraction/extractor.ts";
 import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
 import { parsePdfDocument } from "../../extraction/pdf-parser.ts";
 import { sanitizeDocumentPii, scrubPiiText } from "../../extraction/pii.ts";
@@ -17,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-export const TU_DRESDEN_NORMALIZER_VERSION = "tu-dresden-pdf-norm@1.2.0";
+export const TU_DRESDEN_NORMALIZER_VERSION = "tu-dresden-pdf-norm@1.2.1";
 
 const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
   /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b/i;
@@ -38,8 +39,21 @@ const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
  */
 export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   profileId: TU_DRESDEN_CONNECTOR_ID,
-  version: "1.2.0",
+  version: "1.2.1",
   format: "pdf",
+  // A full stop alone could end an abbreviation. Require the semester
+  // sentence and the isolated label tail, with no trailing continuation.
+  pdfPeriodEvidence: {
+    heading: /^Frequency of the$/,
+    valuePattern: /^(The module is offered [^.\n]+ semesters?\.)\nmodule$/,
+    supplementaryStart: ({ text, headingOnPage }) => {
+      if (!headingOnPage) return 0;
+      // The value may wrap beside the second half of the label. Start
+      // supplementary evidence after its sentence, even on a later row.
+      const boundary = /(?:^|\n)module(?:\n|$)/.exec(text) ?? /\.\n/.exec(text);
+      return boundary ? boundary.index + boundary[0].length : text.length;
+    },
+  },
   sectionHeadingPatterns: [
     // Alternate two-column form. Require the opening words of the value when
     // the left-hand label is split, to avoid taking prose as a new section.
@@ -154,6 +168,25 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   includeSectionFragments: true,
 };
 
+async function normalizeTuDresdenPdf(bytes: Uint8Array) {
+  try {
+    const profile = tuDresdenExtractionProfile;
+    const parsed = await parsePdfDocument(bytes, profile);
+    const { document } = sanitizeDocumentPii(parsed, profile.pii);
+    // Sanitized pages already contain the headings and nonempty lines in
+    // the same order as the 1.2.0 projection. Only coverage can change.
+    const text = document.pages.flatMap((page) => page.lines).join("\n");
+    if (!text) return null;
+    return {
+      text,
+      partial:
+        checkPdfPeriodEvidence(parsed, document, profile)?.partial ?? false,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const tuDresdenConnector: SourceConnector<
   typeof TU_DRESDEN_CONNECTOR_ID
 > = createConfigurableConnector({
@@ -162,7 +195,12 @@ export const tuDresdenConnector: SourceConnector<
   defaultMinIntervalSeconds: TU_DRESDEN_MIN_INTERVAL_SECONDS,
   defaultBaseUrl: TU_DRESDEN_DEFAULT_BASE_URL,
   legalNoticeUrl: TU_DRESDEN_LEGAL_NOTICE_URL,
-  normalizerVersion: TU_DRESDEN_NORMALIZER_VERSION,
+  normalizer: {
+    version: TU_DRESDEN_NORMALIZER_VERSION,
+    normalize: async ({ bytes }) =>
+      (await normalizeTuDresdenPdf(bytes))?.text ?? null,
+    normalizeForCapture: ({ bytes }) => normalizeTuDresdenPdf(bytes),
+  },
   extractionProfile: tuDresdenExtractionProfile,
 });
 

@@ -208,6 +208,7 @@ export {
 } from "./connectors/uam.ts";
 export {
   collectUamInventory,
+  normalizeUamListingTotal,
   type UamInventory,
 } from "./connectors/uam-inventory.ts";
 export {
@@ -233,6 +234,7 @@ export {
   urjcExtractionProfile,
   urjcPdfNormalizer,
 } from "./connectors/urjc.ts";
+export { normalizeUrjcIncidentCode } from "./connectors/urjc-inventory.ts";
 export {
   reportDestinationCoverage,
   validateDestinationGuideUrls,
