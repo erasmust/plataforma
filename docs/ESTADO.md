@@ -112,7 +112,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 19/12/2026 · I1-17 (#303). FU-01 1.6.0 protege las celdas personales y las continuaciones bajo rótulos repetidos, se abstiene si se pierde la identificación y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios.
+- 19/12/2026 · I1-17 (#303). FU-01 1.6.0 comprueba los cargos personales en los elementos del PDF y en el título completo, se abstiene ante indicios de código en secciones retiradas y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios.
 - 19/12/2026 · I1-17 (#346). FU-01 conserva las incidencias sin código como incidencias de plan. La reanudación, el preflight y el informe interpretan el antiguo marcador `PLAN` como `null`. Comprobado con datos ficticios.
 - 19/12/2026 · I1-11 (#344). En PDF ficticios, FU-08 1.2.1 separa el rótulo de la frecuencia y conserva por separado los avisos literales. Un salto de página o un corte al retirar contactos, incluso una sección docente entera, deja el periodo en revisión y marca la lectura como parcial.
 - 19/12/2026 · I1-17 (#343). FU-02 deja el total sin acreditar si faltan códigos válidos. La reanudación conserva avances parciales y el resumen, el preflight y el informe de cobertura recogen la incidencia de plan. Comprobado con HTML ficticio.
