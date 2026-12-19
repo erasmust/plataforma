@@ -76,7 +76,11 @@ describe("FU-08 · split frequency heading", () => {
     [heading, `${sentence}\nOnly if enough students enrol.`],
     [heading, `${sentence}\nmodule only available on request.`],
     [heading, "The module is offered as a separate\nmodule"],
+    [heading, "The module is offered as an optional lab incl.\nmodule"],
+    [heading, "The module is offered every semester\nif requested.\nmodule"],
     [heading, `${sentence}\nmodule\nOnly in odd years.`],
+    [heading, "The module is offered every semester. See annex.\nmodule"],
+    [heading, "The module is offered every semester. module"],
     ["Module frequency", `${sentence}\nmodule`],
   ])("preserves %s with value %s", async (label, value) => {
     const bytes = buildSyntheticPdf({
@@ -87,6 +91,61 @@ describe("FU-08 · split frequency heading", () => {
     expect(result.fragments.find((f) => f.field === "period")?.text).toBe(
       value,
     );
+  });
+
+  it("keeps a condition in the same sentence as the semester", async () => {
+    const conditional =
+      "The module is offered only on request every winter semester.";
+    const bytes = buildSyntheticPdf({
+      pages: [[`${heading} ${conditional}`, "module"]],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBe(conditional);
+    expect(result.fragments.find((f) => f.field === "period")?.text).toBe(
+      conditional,
+    );
+  });
+
+  it("preserves document order when both styles of frequency heading occur", async () => {
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [`${heading} ${sentence}`, "module", "Module frequency Another value."],
+      ],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBe(sentence);
+    expect(
+      result.fragments.find((f) => f.field === "period")?.locator.section,
+    ).toBe(heading);
+  });
+
+  it("does not quote a period without a condition on the next page", async () => {
+    const condition = "Only when staffing permits.";
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          [`${heading} ${sentence}`, "module"],
+          [condition, "Workload 90 hours"],
+        ],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+    expect(result.fragments).toContainEqual(
+      expect.objectContaining({
+        field: "section",
+        text: condition,
+        locator: expect.objectContaining({ page: 2 }),
+      }),
+    );
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(`${normalizer.version}+partial`);
   });
 
   it.each([
