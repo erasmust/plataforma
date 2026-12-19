@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
 import { buildSyntheticPdf } from "../../extraction/test-pdf.ts";
+import { computeFingerprints } from "../../normalizer.ts";
+import { createSafeProfileNormalizer } from "../configurable.ts";
 import {
   tuDresdenConnector,
   tuDresdenExtractionProfile,
@@ -9,6 +11,12 @@ import {
 const heading = "Frequency of the";
 const notice = "Only the German version is legally binding.";
 const sentence = "The module is offered every semester.";
+const interrupted = "The module is offered hidden@example.test every semester.";
+const normalizer = tuDresdenConnector.normalizer;
+const source = {
+  contentType: "application/pdf",
+  url: "https://example.test/module.pdf",
+};
 
 describe("FU-08 · split frequency heading", () => {
   it("quotes only the complete sentence in the value column and keeps the AR-13 projection", async () => {
@@ -25,18 +33,12 @@ describe("FU-08 · split frequency heading", () => {
         ],
       ],
     });
-    const input = {
-      bytes,
-      contentType: "application/pdf",
-      url: "https://example.test/module.pdf",
-    };
+    const input = { bytes, ...source };
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(tuDresdenConnector.normalizer.version).toBe(
-      "tu-dresden-pdf-norm@1.2.0",
-    );
-    expect(await tuDresdenConnector.normalizer.normalize(input)).toBe(
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.1");
+    expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
     expect(result.fields.period).toBe(sentence);
@@ -88,15 +90,96 @@ describe("FU-08 · split frequency heading", () => {
   });
 
   it.each([
-    ["The module is offered hidden@example.test every semester."],
+    [interrupted],
     ["The module is offered every", "hidden@example.test", "semester."],
+    [
+      "The module is offered every",
+      "Responsible lecturer: Hidden Name",
+      "semester.",
+    ],
+    ["The module is offered every", "Phone: +49 123 456 7890", "semester."],
   ])("does not cite across a removed contact in %s", async (...lines) => {
     const bytes = buildSyntheticPdf({
       pages: [[`${heading} ${lines[0]}`, ...lines.slice(1), "module"]],
     });
     const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
-    expect(JSON.stringify(result)).not.toContain("hidden");
+    expect(JSON.stringify(result)).not.toMatch(/hidden|7890/i);
     expect(result.fields.period).toBeNull();
-    expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+    expect(result.fragments).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+  });
+
+  it.each([true, false])(
+    "distinguishes repeated headings by section id (first interrupted: %s)",
+    async (first) => {
+      const lines = first ? [interrupted, sentence] : [sentence, interrupted];
+      const bytes = buildSyntheticPdf({
+        pages: [lines.flatMap((line) => [`${heading} ${line}`, "module"])],
+      });
+      const result = await extractDocument(
+        { bytes },
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.period).toBeNull();
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:period:unlocatable_evidence",
+      );
+      expect(result.fragments).toMatchObject([
+        { field: "section", text: `${sentence}\nmodule` },
+      ]);
+    },
+  );
+
+  it("preserves historical sanitized text and marks only the interrupted reading as partial", async () => {
+    const previous = createSafeProfileNormalizer(tuDresdenExtractionProfile, {
+      version: "tu-dresden-pdf-norm@1.2.0",
+    });
+    const read = async (value: string) => {
+      const input = {
+        ...source,
+        bytes: buildSyntheticPdf({
+          pages: [
+            [
+              notice,
+              "Module number: SYN42",
+              "Module name: Fictional Systems",
+              "Responsible lecturer: Hidden Name",
+              "Content A synthetic experiment.",
+            ],
+            [
+              "Credits and grades 4 credit points.",
+              `${heading} ${value}`,
+              "module",
+            ],
+          ],
+        }),
+      };
+      const old = await computeFingerprints(input, previous);
+      const current = await computeFingerprints(input, normalizer);
+      expect(current.normalizedTextSha256).toBe(old.normalizedTextSha256);
+      expect(current.normalizedTextSha256).not.toBe(current.fileSha256);
+      expect(await normalizer.normalize(input)).toBe(
+        await previous.normalize(input),
+      );
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(JSON.stringify(result)).not.toMatch(/hidden/i);
+      return { result, current };
+    };
+    const clean = await read(sentence);
+    const partial = await read(interrupted);
+    expect(clean.current.fileSha256).not.toBe(partial.current.fileSha256);
+    expect(clean.current.normalizedTextSha256).toBe(
+      partial.current.normalizedTextSha256,
+    );
+    expect(clean.current.normalizerVersion).toBe(normalizer.version);
+    expect(partial.current.normalizerVersion).toBe(
+      `${normalizer.version}+partial`,
+    );
+    expect(clean.result.qualityReport.needsReview).toBe(false);
+    expect(partial.result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
   });
 });
