@@ -562,7 +562,7 @@ Antes de sumar casos, compara los dos índices en privado. Conserva cada revisi�
 | --- | --- |
 | Par de materias | Fija el plan de origen y compara institución y código en cada lado, respetando la dirección origen → destino. Un identificador local puede cambiar entre borradores. |
 | Edición de cada lado | Comprueba curso, periodo, edición, captura y extracción. Contrasta las huellas de archivo y de texto junto con las versiones del normalizador y del extractor (AR-13). Un PDF firmado de nuevo puede cambiar de bytes sin cambiar de contenido. Si faltan versiones comparables, deja el caso pendiente. |
-| Consulta | Conserva la lista ordenada de ediciones candidatas o su huella calculada con el mismo procedimiento en los dos índices. Si cambia el catálogo, registra dos condiciones de evaluación del mismo par. Comprueba qué edición se eligió cuando coinciden varios códigos con periodos distintos. |
+| Consulta | Conserva la lista ordenada de ediciones candidatas o su huella calculada con el mismo procedimiento en los dos índices. Si cambia el catálogo, registra dos condiciones de evaluación del mismo par. Comprueba qué edición se eligió cuando un código tiene varios periodos. |
 
 Cuenta por separado coincidencias, ediciones distintas, casos exclusivos y cruces sin determinar. Comprueba si hay materias o familias compartidas entre desarrollo y contraste, incluso entre las candidatas que no forman parte de un par. Si se consultaron los resultados para ajustar una variante, reserva casos nuevos para la evaluación independiente. El doble etiquetado y la resolución de discrepancias corresponden al equipo.
 
