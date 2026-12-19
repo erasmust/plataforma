@@ -360,6 +360,18 @@ function protectPdfRows(
       let last = first;
       while ((starts[last + 1] ?? Infinity) < end) last++;
       if (unwrap && first === last) continue;
+      const current = lines[first];
+      const next = lines[first + 1];
+      if (
+        first === last &&
+        current &&
+        next &&
+        rows[first]?.sectionId === rows[first + 1]?.sectionId &&
+        current === visible[first] &&
+        next === visible[first + 1] &&
+        rules.pdfLiteralEvidence?.roleInProse(current, next)
+      )
+        continue;
       if (
         first !== last ||
         match.index !== starts[first] ||

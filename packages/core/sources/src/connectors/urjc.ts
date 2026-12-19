@@ -99,6 +99,14 @@ const personalCell = new RegExp(
   String.raw`${fullName.source}(?=\s|[:：]|$)|\b${staffRole.source}(?:\s*[:：]|(?=\n|$))`,
   "iu",
 );
+const titleLabel =
+  /^(?:(?:nombre\s+de\s+la\s+)?asignatura|denominaci[oó]n|t[ií]tulo\s+de\s+la\s+asignatura)\s*(?:[:：]\s*|$)/i;
+// In continuous prose require a lower-case role within a phrase and
+// a grammatical continuation. A separate cell always takes precedence.
+const proseRole = new RegExp(
+  String.raw`^[\p{L}\p{M} ]+ ${staffRole.source}$`,
+  "u",
+);
 const outcomesHeading =
   /^III\s*\.?\s*[-–—]\s*(?:resultados\s+de\s+aprendizaje|competencias|learning outcomes)/i;
 const contentsHeading =
@@ -189,10 +197,18 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       cover,
       declarationField,
       personalCell,
+      personalCellStart: new RegExp(
+        `^(?:${staffRole.source}|${fullName.source})`,
+        "iu",
+      ),
+      roleInProse: (line, next) =>
+        proseRole.test(line.replace(titleLabel, "")) &&
+        /^(?:en|con|para|por|sobre) (?:el|la|los|las) \p{Ll}[\p{L}\p{M} ]*$/u.test(
+          next,
+        ),
       identification:
         /^I\s*\.?\s*[-–—]\s*(?:identificaci[oó]n|subject identification)\b/i,
-      titleLabel:
-        /^(?:(?:nombre\s+de\s+la\s+)?asignatura|denominaci[oó]n|t[ií]tulo\s+de\s+la\s+asignatura)\s*(?:[:：]\s*|$)/i,
+      titleLabel,
       titleBoundary: (line, index, lines) =>
         degreeOrPublication.test(line) ||
         // A short, uppercase degree heading may close the cover without

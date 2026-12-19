@@ -127,19 +127,14 @@ function reconstructPageLines(
     let line = "";
     let prevEnd: number | null = null;
     let lastInk: number | undefined;
-    let cellStart = 0;
-    let personalCell = false;
+    const columns: number[] = [];
     for (const item of bucket.items) {
       const part = item.str;
       // PDF.js can represent a column gap as a space of arbitrary width.
       // Compare visible glyphs before flattening the gap to a single space.
       if (pii?.pdfLiteralEvidence && part.trim()) {
         if (lastInk !== undefined && item.x - lastInk > (item.fontSize || 10)) {
-          const cell = normalizeLine(line.slice(cellStart));
-          personalCell ||=
-            !pii.pdfLiteralEvidence.cover.test(cell) &&
-            pii.pdfLiteralEvidence.personalCell.test(cell);
-          cellStart = line.length;
+          columns.push(line.length);
         }
         lastInk = item.x + item.width;
       }
@@ -160,7 +155,17 @@ function reconstructPageLines(
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
       lines.push({
-        personalCell,
+        personalCell: columns.some((start, i) => {
+          const rules = pii?.pdfLiteralEvidence;
+          if (!rules) return false;
+          const left = normalizeLine(line.slice(columns[i - 1] ?? 0, start));
+          const right = normalizeLine(line.slice(start, columns[i + 1]));
+          return (
+            (!rules.cover.test(left) && rules.personalCell.test(left)) ||
+            rules.personalCellStart.test(right) ||
+            rules.personalCell.test(right)
+          );
+        }),
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,

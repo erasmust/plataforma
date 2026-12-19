@@ -144,7 +144,8 @@ function headingKey(text: string) {
     .toLowerCase()
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/^([ivx]+(?:\.[ab])?)\s*(?:\.\s*)?(?:[-–—]\s*|\s+)/, "$1 ");
+    .replace(/[\p{P}\s]+/gu, " ")
+    .trim();
 }
 
 /** Reprints preserve pending contacts and do not close a title. */

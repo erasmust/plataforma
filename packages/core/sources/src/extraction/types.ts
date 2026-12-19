@@ -250,6 +250,9 @@ export type PiiProfileRules = {
     identification: RegExp;
     /** A personal cell can follow academic text on the same visual row. */
     personalCell: RegExp;
+    /** A separate column can begin with a label immediately followed by its value. */
+    personalCellStart: RegExp;
+    roleInProse: (line: string, next: string) => boolean;
     /** Identify a declaration even when the value must be discarded. */
     declarationField: (
       line: string,
