@@ -61,20 +61,22 @@ function declarationField(line: string) {
 // Academic words such as "Código" or "Idioma" can begin a title too.
 // Only structural markers or an explicit label delimit its continuation.
 const degreeOrPublication =
-  /^(?:(?:doble )?grado en|m[aá]ster (?:universitario )?en|curso \d{4}|fecha de publicaci[oó]n|vicerrectorado de|(?:double )?degree in|bachelor of|academic year|publication date)\b/i;
+  /^(?:(?:doble )?grado en|m[aá]ster (?:universitario )?en|curso(?: acad[eé]mico)?(?:\s+\d{4}|(?=\s*[:：]))|fecha de publicaci[oó]n|vicerrectorado de|(?:double )?degree in|bachelor of|academic year|publication date)\b/i;
 const metadataRow =
   /^(?:tipo (?:obligatoria|optativa|b[aá]sica|formaci[oó]n b[aá]sica)|per[ií]odo de impartici[oó]n|teaching period|idioma en el que se imparte|language in wh?ich the subject is taught)\b|^tipo\s*[:：]|^c[oó]digo \d+$/i;
-// An unlabelled number introducing prose can be part of the title.
-// Units, numbered declarations and ranges still require credit validation.
-const creditProse =
-  /^(?:credits|cr[eé]ditos) \d+ (?!(?:ects|horas?|hours?|h)\b)\p{L}[\p{L}\p{M} .,'’-]*$/iu;
-function metadataBoundary(line: string) {
+// Reserve a numeric credit line for the title only if it completes
+// an open phrase. Otherwise the credit parser must see it, even if
+// the value is malformed or another row provides an exact value.
+const openPhrase = /\b(?:a|al|de|del|el|los|en|to|the|of|in)$/i;
+const creditPhrase =
+  /^(?:credits|cr[eé]ditos) \d+ (?:para|sobre|en|for|in|on) \p{L}[\p{L}\p{M} .,'’-]*$/iu;
+function metadataBoundary(line: string, previous: string) {
   if (metadataRow.test(line)) return true;
   const field = declarationField(line);
   if (field && /[:：]/.test(line)) return true;
   return (
     field === "credits" &&
-    !creditProse.test(line) &&
+    !(openPhrase.test(previous) && creditPhrase.test(line)) &&
     (creditDeclaration.test(line) || /^n/i.test(line))
   );
 }
@@ -198,7 +200,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
         (index > 0 &&
           index === lines.length - 1 &&
           /^(?:DOBLE )?GRADO [\p{Lu}\p{N} ]+$/u.test(line)) ||
-        metadataBoundary(line),
+        metadataBoundary(line, lines[index - 1] ?? ""),
     },
     pdfNameLabels: [personalLabel, nameWithValue],
     inlineLinePatterns: [nameWithValue],

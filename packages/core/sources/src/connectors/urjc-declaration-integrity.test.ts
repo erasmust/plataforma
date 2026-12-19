@@ -429,6 +429,8 @@ describe("FU-01 · límites de portada y citas", () => {
     "Créditos 6 obligatorios",
     "Credits 6 compulsory",
     "Créditos 6 de carácter obligatorio",
+    "Créditos 6 para prácticas",
+    "Credits 6 in optional modules",
   ])(
     "no oculta una fila de créditos dudosa en el título (%s)",
     async (line) => {
