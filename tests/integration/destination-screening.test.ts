@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import {
   createCourseDraft,
   type FieldFragmentRefs,
@@ -7,8 +8,11 @@ import {
   resolveCourse,
 } from "@ea/catalog";
 import { closeDb } from "@ea/db";
-import type { DestinationScreeningReport } from "@ea/engine";
-import { getAuth, grantTeamRole } from "@ea/identity";
+import {
+  type DestinationScreeningReport,
+  screenDestinationsForStudent,
+} from "@ea/engine";
+import { getActor, getAuth, grantTeamRole } from "@ea/identity";
 import {
   saveAgreement,
   saveCall,
@@ -17,15 +21,19 @@ import {
   saveProgramme,
   saveRule,
 } from "@ea/institutions";
+import { addDestinationInterest } from "@ea/mobility";
 import {
   type ConnectorExtractionProfile,
   extractCapture,
   recordCaptureReview,
   registerSource,
 } from "@ea/sources";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { PUT as putContextRoute } from "../../apps/web/src/app/api/estudiante/contexto/route.ts";
 import { GET as getScreeningRoute } from "../../apps/web/src/app/api/estudiante/cribado/route.ts";
+import { getStudentHome } from "../../apps/web/src/app/estudiante/_home/get-student-home.ts";
+import type { ExplorerView } from "../../apps/web/src/app/estudiante/comparar/_explorer/explorer.ts";
+import { loadAgenda } from "../../apps/web/src/app/estudiante/plazos/load-agenda.ts";
 import {
   closeSql,
   cookieHeaders,
@@ -1134,5 +1142,479 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     expect(dest?.unconfirmedCount).toBe(1);
     expect(dest?.excludedByRuleCount).toBe(0);
     expect(dest?.screeningStatus).toBe("sin_normas_verificables");
+  });
+});
+
+function findExplorerView(
+  node: unknown,
+  sectionComponent: unknown,
+): ExplorerView | null {
+  if (!node || typeof node !== "object") return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findExplorerView(child, sectionComponent);
+      if (found) return found;
+    }
+    return null;
+  }
+  const element = node as {
+    type?: unknown;
+    props?: { view?: ExplorerView; children?: unknown };
+  };
+  if (element.type === sectionComponent && element.props?.view) {
+    return element.props.view;
+  }
+  return element.props?.children
+    ? findExplorerView(element.props.children, sectionComponent)
+    : null;
+}
+
+function extractExplorerView(
+  tree: unknown,
+  sectionComponent: unknown,
+): ExplorerView {
+  const view = findExplorerView(tree, sectionComponent);
+  if (!view) {
+    throw new Error(
+      "ExplorerViewSection was not rendered by StudentExplorerPage",
+    );
+  }
+  return view;
+}
+
+async function loadExplorerPageWithNextContext(nextContext: {
+  headers: Headers;
+}) {
+  const webRequire = createRequire(
+    new URL("../../apps/web/package.json", import.meta.url),
+  );
+  vi.doMock(webRequire.resolve("next/headers"), () => ({
+    headers: async () => nextContext.headers,
+  }));
+  vi.doMock(webRequire.resolve("next/navigation"), () => ({
+    redirect: (url: string) => {
+      throw new Error(`Unexpected redirect: ${url}`);
+    },
+    forbidden: () => {
+      throw new Error("Unexpected forbidden");
+    },
+    useRouter: vi.fn(),
+    useSearchParams: vi.fn(),
+  }));
+  vi.doMock(webRequire.resolve("next-intl/server"), () => ({
+    getTranslations: async () => (key: string) => key,
+  }));
+  const [{ default: StudentExplorerPage }, { ExplorerViewSection }] =
+    await Promise.all([
+      import("../../apps/web/src/app/estudiante/comparar/page.tsx"),
+      import(
+        "../../apps/web/src/app/estudiante/comparar/_explorer/explorer-view.tsx"
+      ),
+    ]);
+  return { StudentExplorerPage, ExplorerViewSection };
+}
+
+describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GET /api/estudiante/cribado (#361)", () => {
+  it("aligns all four reads on Europe/Madrid midnight across winter, summer and New Year with inclusive agreement bounds", async () => {
+    const nextContext = { headers: new Headers() };
+    const { StudentExplorerPage, ExplorerViewSection } =
+      await loadExplorerPageWithNextContext(nextContext);
+    const originInst = await requireSavedId(
+      saveEntry(
+        "institution",
+        null,
+        {
+          code: `MAD-ORIG-${randomUUID().slice(0, 8)}`,
+          name: "Universidad Origen Medianoche",
+          country: "España",
+          website: "https://origin-mad.example.test",
+          ...source,
+        },
+        teamActor,
+      ),
+    );
+    const originDegree = await requireSavedId(
+      saveEntry(
+        "degree",
+        null,
+        {
+          institutionId: originInst,
+          name: "Grado Ficticio Medianoche",
+          level: "Grado",
+          ...source,
+        },
+        teamActor,
+      ),
+    );
+    const agreementSpecs = [
+      {
+        key: "winterExpiring",
+        name: "Destino Invierno Caduca 15",
+        validFrom: "2026-01-01",
+        validUntil: "2026-01-15",
+      },
+      {
+        key: "winterEntering",
+        name: "Destino Invierno Entra 16",
+        validFrom: "2026-01-16",
+        validUntil: "2026-01-31",
+      },
+      {
+        key: "summerExpiring",
+        name: "Destino Verano Caduca 15",
+        validFrom: "2026-07-01",
+        validUntil: "2026-07-15",
+      },
+      {
+        key: "summerEntering",
+        name: "Destino Verano Entra 16",
+        validFrom: "2026-07-16",
+        validUntil: "2026-07-31",
+      },
+      {
+        key: "newYearExpiring",
+        name: "Destino Año Viejo Caduca 31",
+        validFrom: "2026-12-01",
+        validUntil: "2026-12-31",
+      },
+      {
+        key: "newYearEntering",
+        name: "Destino Año Nuevo Entra 1",
+        validFrom: "2027-01-01",
+        validUntil: null,
+      },
+    ] as const;
+
+    type AgreementKey = (typeof agreementSpecs)[number]["key"];
+    const seeded = {} as Record<
+      AgreementKey,
+      { destId: string; offerId: string; deadlineLabel: string }
+    >;
+
+    for (const spec of agreementSpecs) {
+      const programmeId = await requireSavedId(
+        saveProgramme(
+          null,
+          {
+            code: `MAD-${spec.key.slice(0, 6).toUpperCase()}-${randomUUID().slice(0, 6)}`,
+            name: `Programa ${spec.name}`,
+            ...source,
+          },
+          teamActor,
+        ),
+      );
+      const destId = await requireSavedId(
+        saveEntry(
+          "institution",
+          null,
+          {
+            code: `MAD-${spec.key.slice(0, 8).toUpperCase()}-${randomUUID().slice(0, 6)}`,
+            name: spec.name,
+            country: "Países Bajos",
+            website: `https://${spec.key.toLowerCase()}.example.test`,
+            ...source,
+          },
+          teamActor,
+        ),
+      );
+      const deadlineKey = `hito_${spec.key.toLowerCase()}`;
+      const deadlineLabel = `Trámite ${spec.name}`;
+      const callId = await requireSavedId(
+        saveCall(
+          null,
+          {
+            programmeId,
+            institutionId: originInst,
+            academicYear: "2026-27",
+            title: `Convocatoria ${spec.name}`,
+            deadlines: [
+              {
+                key: deadlineKey,
+                label: deadlineLabel,
+                startsAt: "2025-12-01",
+                endsAt: "2028-06-30",
+                sourceUrl: `https://origin-mad.example.test/${spec.key}`,
+                sourceQuote: `Cita ficticia de plazo para ${spec.name}.`,
+              },
+            ],
+            ...source,
+          },
+          teamActor,
+        ),
+      );
+      const agreementId = await requireSavedId(
+        saveAgreement(
+          null,
+          {
+            programmeId,
+            originInstitutionId: originInst,
+            destinationInstitutionId: destId,
+            code: `AGR-${spec.key.toUpperCase()}`,
+            validFrom: spec.validFrom,
+            validUntil: spec.validUntil,
+            ...source,
+          },
+          teamActor,
+        ),
+      );
+      const offerId = await requireSavedId(
+        saveOffer(
+          null,
+          {
+            callId,
+            agreementId,
+            degreeId: originDegree,
+            places: 2,
+            months: "5",
+            level: "Grado",
+            languages: ["English"],
+            sourceUrl: `https://origin-mad.example.test/oferta/${spec.key}`,
+            sourceQuote: `Oferta ficticia para ${spec.name}.`,
+          },
+          teamActor,
+        ),
+      );
+      seeded[spec.key] = { destId, offerId, deadlineLabel };
+    }
+
+    const student = await signUpVerified();
+    const headers = await signInHeaders(student.email);
+    await sql().query(
+      `UPDATE identity.membership
+       SET valid_from = '2020-01-01T00:00:00Z', valid_until = NULL
+       WHERE user_id = $1 AND role = 'student'`,
+      [student.userId],
+    );
+
+    const ctxRes = await putContextRoute(
+      makeRequest("/api/estudiante/contexto", "PUT", headers, {
+        institutionId: originInst,
+        degreeId: originDegree,
+        academicYear: "2026-27",
+        period: "S1",
+        languages: ["English"],
+      }),
+    );
+    expect(ctxRes.status).toBe(201);
+
+    const realActor = await getActor(headers);
+    expect(realActor.kind).toBe("user");
+    for (const spec of agreementSpecs) {
+      const added = await addDestinationInterest(realActor, {
+        destinationInstitutionId: seeded[spec.key].destId,
+      });
+      expect(added.ok).toBe(true);
+    }
+
+    const allDestIds = agreementSpecs.map((spec) => seeded[spec.key].destId);
+
+    const checkpoints: readonly {
+      label: string;
+      instant: string;
+      expectedDay: string;
+      activeKey: AgreementKey;
+    }[] = [
+      {
+        label: "winter before Madrid midnight (CET)",
+        instant: "2026-01-15T22:59:59Z",
+        expectedDay: "2026-01-15",
+        activeKey: "winterExpiring",
+      },
+      {
+        label: "winter at Madrid midnight (CET)",
+        instant: "2026-01-15T23:00:00Z",
+        expectedDay: "2026-01-16",
+        activeKey: "winterEntering",
+      },
+      {
+        label: "summer before Madrid midnight (CEST)",
+        instant: "2026-07-15T21:59:59Z",
+        expectedDay: "2026-07-15",
+        activeKey: "summerExpiring",
+      },
+      {
+        label: "summer at Madrid midnight (CEST)",
+        instant: "2026-07-15T22:00:00Z",
+        expectedDay: "2026-07-16",
+        activeKey: "summerEntering",
+      },
+      {
+        label: "New Year Eve before Madrid midnight (CET)",
+        instant: "2026-12-31T22:59:59Z",
+        expectedDay: "2026-12-31",
+        activeKey: "newYearExpiring",
+      },
+      {
+        label: "New Year Day at Madrid midnight (CET)",
+        instant: "2026-12-31T23:00:00Z",
+        expectedDay: "2027-01-01",
+        activeKey: "newYearEntering",
+      },
+    ];
+
+    const alignSessionToClock = async (at: Date) => {
+      const expiresAt = new Date(at.getTime() + 7 * 24 * 60 * 60 * 1000);
+      await sql().query(
+        `UPDATE identity.session
+         SET created_at = $2, updated_at = $2, expires_at = $3
+         WHERE user_id = $1`,
+        [student.userId, at, expiresAt],
+      );
+    };
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      nextContext.headers = headers;
+
+      for (const checkpoint of checkpoints) {
+        const at = new Date(checkpoint.instant);
+        vi.setSystemTime(at);
+        await alignSessionToClock(at);
+
+        const actor = await getActor(headers);
+        expect(actor.kind, `${checkpoint.label}: session must stay valid`).toBe(
+          "user",
+        );
+        if (actor.kind !== "user") throw new Error("unreachable");
+
+        const expected = seeded[checkpoint.activeKey];
+        const inactiveDestIds = allDestIds.filter(
+          (id) => id !== expected.destId,
+        );
+
+        // 1. Inicio
+        const home = await getStudentHome(actor);
+        expect(home.asOf, `${checkpoint.label}: Inicio asOf`).toBe(
+          checkpoint.expectedDay,
+        );
+        expect(
+          home.destinations.find((d) => d.institutionId === expected.destId)
+            ?.coverage,
+          `${checkpoint.label}: Inicio active destination coverage`,
+        ).toBe("sin_guias");
+        for (const inactiveId of inactiveDestIds) {
+          expect(
+            home.destinations.find((d) => d.institutionId === inactiveId)
+              ?.coverage,
+            `${checkpoint.label}: Inicio inactive destination ${inactiveId}`,
+          ).toBeNull();
+        }
+        expect(
+          home.deadlines.map((d) => d.label),
+          `${checkpoint.label}: Inicio deadlines`,
+        ).toEqual([expected.deadlineLabel]);
+
+        // 2. Plazos
+        const agenda = await loadAgenda(actor);
+        expect(agenda.state, `${checkpoint.label}: Plazos state`).toBe(
+          "agenda",
+        );
+        if (agenda.state !== "agenda") throw new Error("unreachable");
+        expect(agenda.today, `${checkpoint.label}: Plazos today`).toBe(
+          checkpoint.expectedDay,
+        );
+        expect(
+          agenda.destinations
+            .find((d) => d.id === expected.destId)
+            ?.offers.map((o) => o.offerId),
+          `${checkpoint.label}: Plazos active destination offers`,
+        ).toEqual([expected.offerId]);
+        for (const inactiveId of inactiveDestIds) {
+          expect(
+            agenda.destinations.find((d) => d.id === inactiveId)?.offers,
+            `${checkpoint.label}: Plazos inactive destination ${inactiveId}`,
+          ).toEqual([]);
+        }
+
+        // 3. Explorador
+        const explorerTree = await StudentExplorerPage({
+          searchParams: Promise.resolve({}),
+        });
+        const explorer = extractExplorerView(explorerTree, ExplorerViewSection);
+        const explorerActive = explorer.rows.find(
+          (r) => r.id === expected.destId,
+        );
+        expect(
+          explorerActive?.offers.map((o) => o.offerId),
+          `${checkpoint.label}: Explorador active destination offers`,
+        ).toEqual([expected.offerId]);
+        expect(
+          explorerActive?.status,
+          `${checkpoint.label}: Explorador active destination status`,
+        ).toBe("sin_guias");
+        for (const inactiveId of inactiveDestIds) {
+          const inactiveRow = explorer.rows.find((r) => r.id === inactiveId);
+          expect(
+            inactiveRow?.offers,
+            `${checkpoint.label}: Explorador inactive destination offers ${inactiveId}`,
+          ).toEqual([]);
+          expect(
+            inactiveRow?.status,
+            `${checkpoint.label}: Explorador inactive destination status ${inactiveId}`,
+          ).toBe("sin_oferta");
+        }
+
+        // 4. GET /api/estudiante/cribado
+        const screeningRes = await getScreeningRoute(
+          makeRequest("/api/estudiante/cribado", "GET", headers),
+        );
+        expect(screeningRes.status, `${checkpoint.label}: cribado HTTP`).toBe(
+          200,
+        );
+        const { screening } = (await screeningRes.json()) as {
+          screening: DestinationScreeningReport;
+        };
+        expect(screening.asOf, `${checkpoint.label}: cribado asOf`).toBe(
+          checkpoint.expectedDay,
+        );
+        expect(
+          screening.destinations.map((d) => d.destinationInstitutionId),
+          `${checkpoint.label}: cribado active destinations`,
+        ).toEqual([expected.destId]);
+        expect(
+          screening.destinations[0]?.offers.map((o) => o.offerId),
+          `${checkpoint.label}: cribado active offers`,
+        ).toEqual([expected.offerId]);
+      }
+
+      // HTTP route must NOT open an asOf query parameter, while explicit programmatic asOf remains supported.
+      const afterWinterMidnight = new Date("2026-01-15T23:00:00Z");
+      vi.setSystemTime(afterWinterMidnight);
+      await alignSessionToClock(afterWinterMidnight);
+
+      const tamperedHttpRes = await getScreeningRoute(
+        makeRequest("/api/estudiante/cribado?asOf=2026-01-15", "GET", headers),
+      );
+      expect(tamperedHttpRes.status).toBe(200);
+      const { screening: tamperedScreening } =
+        (await tamperedHttpRes.json()) as {
+          screening: DestinationScreeningReport;
+        };
+      expect(tamperedScreening.asOf).toBe("2026-01-16");
+      expect(
+        tamperedScreening.destinations.map((d) => d.destinationInstitutionId),
+      ).toEqual([seeded.winterEntering.destId]);
+
+      const actorAtMidnight = await getActor(headers);
+      expect(actorAtMidnight.kind).toBe("user");
+      const explicitResult = await screenDestinationsForStudent(
+        actorAtMidnight,
+        { asOf: "2026-01-15" },
+        afterWinterMidnight,
+      );
+      expect(explicitResult.ok).toBe(true);
+      if (!explicitResult.ok || !explicitResult.screening) {
+        throw new Error("unreachable");
+      }
+      expect(explicitResult.screening.asOf).toBe("2026-01-15");
+      expect(
+        explicitResult.screening.destinations.map(
+          (d) => d.destinationInstitutionId,
+        ),
+      ).toEqual([seeded.winterExpiring.destId]);
+    } finally {
+      nextContext.headers = new Headers();
+      vi.useRealTimers();
+    }
   });
 });
