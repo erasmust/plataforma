@@ -168,6 +168,81 @@ describe("URJC origin inventory", () => {
     expect(() => parseUrjcPortalPlans(portalHtml, "2025-26")).toThrow("year");
   });
 
+  it.each([
+    ["ok", "sin asignaturas listadas"],
+    ["failed", "HTTP_503"],
+  ] as const)(
+    "keeps an empty %s listing incident at plan level",
+    (outcome, reason) => {
+      const [candidate] = census.candidates;
+      if (!candidate) throw new Error("Synthetic plan missing");
+      const result = buildUrjcInventoryListing(candidate, academicYear, {
+        outcome,
+        errorCode: reason,
+        guides: [],
+        totalListed: 0,
+        finalizedCount: 0,
+      });
+      expect(result.listing).toMatchObject({
+        expectedCount: null,
+        guides: [],
+        incidents: [{ code: null, reason, evidence: candidate.evidence }],
+      });
+      expect(result.subjects).toEqual([]);
+    },
+  );
+
+  it("distinguishes an invalid code from a valid code with a missing guide or conflicting titles", () => {
+    const [candidate] = census.candidates;
+    if (!candidate) throw new Error("Synthetic plan missing");
+    const subject = (code: string, title: string) => ({
+      code,
+      title,
+      academicYear,
+      planCode: candidate.planCode,
+      status: "Pendiente",
+      finalized: false,
+      guideUrl: buildUrjcGuideUrl({
+        academicYear,
+        planCode: candidate.planCode,
+        subjectCode: code,
+      }),
+    });
+    const titles = ["Primera materia", "Otra materia"];
+    const guides = [
+      subject("INVALID", "Materia sin código"),
+      subject("2200010", ""),
+      subject("2200011", "PLAN"),
+      { ...subject("2200012", "Primera materia"), conflictingTitles: titles },
+    ];
+    const result = buildUrjcInventoryListing(candidate, academicYear, {
+      outcome: "ok",
+      guides,
+      totalListed: guides.length,
+      finalizedCount: 0,
+    });
+    const invalid = {
+      reason: "identificador o título de asignatura no interpretable",
+      evidence: candidate.evidence,
+    };
+    expect(result.listing.incidents).toMatchObject([
+      { ...invalid, code: null },
+      { ...invalid, code: "2200010" },
+      {
+        code: "2200011",
+        reason: "Pendiente",
+        evidence: { quote: "Pendiente" },
+      },
+      ...titles.map((quote) => ({
+        code: "2200012",
+        reason: "el mismo código tiene títulos distintos en el listado",
+        evidence: { quote },
+      })),
+    ]);
+    expect(result.subjects).toEqual([{ code: "2200011", title: "PLAN" }]);
+    expect(result.listing.guides).toEqual([]);
+  });
+
   it("shares only a uniquely identified published URL with the double degree", () => {
     const [ordinary, combined, variant] = census.candidates;
     if (!ordinary || !combined || !variant)
@@ -227,12 +302,22 @@ describe("URJC origin inventory", () => {
         const key = createHash("sha256").update(url).digest("hex");
         save(`details/${key}.json`, { detail: parsed });
       }
+      const legacy = {
+        code: "PLAN",
+        reason: "identificador o título de asignatura no interpretable",
+        evidence: { url: doubleUrl, quote: "Itinerario ficticio" },
+      };
       for (const candidate of census.candidates.slice(0, 2)) {
+        const receipt = listing(candidate, candidate.planCode === "2200");
+        if (candidate.planCode === "2400")
+          receipt.listing.incidents.push(legacy);
         save(`listings/${candidate.planCode}.json`, {
-          ...listing(candidate, candidate.planCode === "2200"),
+          ...receipt,
           outcome: "ok",
         });
       }
+      const receiptPath = join(root, "listings/2400.json");
+      const original = readFileSync(receiptPath, "utf8");
       const command = fileURLToPath(
         new URL("./urjc-inventory-command.ts", import.meta.url),
       );
@@ -259,6 +344,9 @@ describe("URJC origin inventory", () => {
       exec();
       expect(readFileSync(join(root, "manifest.json"), "utf8")).toBe(first);
       const { plans } = JSON.parse(first);
+      expect(readFileSync(receiptPath, "utf8")).toBe(original);
+      expect(plans[1].incidents).toEqual([{ ...legacy, code: null }]);
+      expect(plans[1].guides).toHaveLength(1);
       expect(plans[1].guides[0].guideUrl).toBe(plans[0].guides[0].guideUrl);
       expect(plans[0].evidence.url).toBe(degreeUrl);
       const { details: savedDetails } = JSON.parse(

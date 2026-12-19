@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   buildUamGuideUrl,
   buildUamListingUrl,
@@ -9,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { executeOriginGuideBatch } from "./origin-guide-batch.ts";
 import {
   parseOriginGuideManifest,
+  readOriginGuideManifest,
   validateOriginGuidePlans,
 } from "./origin-guide-manifest.ts";
 
@@ -74,6 +79,43 @@ const preflight = {
 const digest = "a".repeat(64);
 
 describe("I1-17 origin guide manifest", () => {
+  it("normalizes only the URJC v1 incident marker and keeps the original preflight digest", async () => {
+    const incident = {
+      code: "PLAN",
+      reason: "sin asignaturas listadas",
+      evidence: urjc.evidence,
+    };
+    const bytes = JSON.stringify({
+      version: 1,
+      plans: [
+        { ...urjc, expectedCount: null, guides: [], incidents: [incident] },
+        { ...uam, incidents: [incident] },
+      ],
+    });
+    const directory = await mkdtemp(join(tmpdir(), "origin-manifest-"));
+    try {
+      const path = join(directory, "manifest.json");
+      await writeFile(path, bytes);
+      const input = await readOriginGuideManifest(path);
+      expect(input.manifest.plans[0]).toMatchObject({
+        expectedCount: null,
+        incidents: [{ ...incident, code: null }],
+      });
+      expect(input.manifest.plans[1]?.incidents).toEqual([incident]);
+      expect(await executeOriginGuideBatch(input, preflight)).toMatchObject({
+        manifestSha256: createHash("sha256").update(bytes).digest("hex"),
+        plans: 2,
+        associations: 1,
+        guides: 1,
+        incidents: 2,
+        nextCursor: null,
+      });
+      expect(await readFile(path, "utf8")).toBe(bytes);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("keeps a smaller legacy SIGMA total unverified without double counting codes", () => {
     const parse = (code: string) =>
       parseOriginGuideManifest({
