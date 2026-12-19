@@ -106,7 +106,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 19/12/2026 · I1-17 (#303). FU-01 1.6.0 protege las celdas personales sin separador y los títulos que recomponen contactos, contrasta los créditos dudosos y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios. Pendiente la nueva revisión D09.
+- 19/12/2026 · I1-17 (#303). FU-01 1.6.0 protege las celdas personales y las continuaciones bajo rótulos repetidos, se abstiene si se pierde la identificación y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios.
 - 19/12/2026 · I1-17 (#302). FU-01 1.5.0 retira contactos partidos entre páginas y conserva las citas separadas. Un empate con lectura parcial requiere revisión.
 - 19/12/2026 · PR-14 (#306). Fernán y Juan aprueban en D29 I1-19 (#318), la matriz de cobertura de los destinos piloto, de solo lectura y sin migraciones ni permisos nuevos. M6-16, M6-17 y M6-18 quedan aparcados hasta tener la validación con estudiantes (M5, #62).
 - 18/12/2026 · S-12 (D09). El despliegue a `pruebas` solo se lanza tras un push a `main` de este repositorio. Antes, una PR desde un fork con una rama llamada `main` podía construirse y desplegarse con las credenciales del entorno. Una prueba lo impide.
