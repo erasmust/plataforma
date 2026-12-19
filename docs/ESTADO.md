@@ -10,7 +10,9 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente.
 
-**Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. En FU-01, revisar por separado las incidencias sin código y las asignaturas sin guía. Contrastar las tutorías de FU-01 en PDF ficticios (#304). Queda pendiente el cotejo privado de las citas con originales retenidos según D18 y la revisión humana.
+**Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. Verificar las tutorías (#304) y los márgenes (#305) con PDF ficticios antes de repetir el cotejo privado bajo D18. Mantener las dudas en revisión.
+
+**Milán (#342, #21).** Contrastar en privado la cabecera de FU-09, su cita y la huella AR-13 antes de reextraer el lote. Revisar las fichas que sitúen la fila docente antes de los créditos. Mantener separadas las asociaciones de cada plan.
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869076728)).** Cotejar en privado las cinco citas de frecuencia con los originales que sigan disponibles. Comprobar la página y el intervalo con FU-08 1.2.1 y conservar las revisiones previas. La oferta de intercambio por edición sigue pendiente de comprobación.
 
@@ -113,6 +115,8 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 19/12/2026 · I1-17 (#303). FU-01 1.6.0 comprueba los cargos personales en los elementos del PDF y en el título completo, se abstiene ante indicios de código en secciones retiradas y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios.
+- 19/12/2026 · I1-17 (#350). El inventario privado UAM registra por ficha e índice las referencias de SIGMA excluidas por idioma de interfaz. Con HTML ficticio se comprobó que la exclusión no genera consultas ni cambia el manifiesto y que las fichas v1 antiguas se conservan al reanudar.
+- 19/12/2026 · I1-11 (#342). FU-09 1.2.0 conserva la cita multilínea, separa los planes del temario y retira tablas docentes incluso con cabeceras `td`. Comprueba los códigos y los créditos antes y después del saneamiento. Los empates con evidencia parcial quedan pendientes. Comprobado con HTML ficticio.
 - 19/12/2026 · I1-17 (#346). FU-01 conserva las incidencias sin código como incidencias de plan. La reanudación, el preflight y el informe interpretan el antiguo marcador `PLAN` como `null`. Comprobado con datos ficticios.
 - 19/12/2026 · I1-11 (#344). En PDF ficticios, FU-08 1.2.1 separa el rótulo de la frecuencia y conserva por separado los avisos literales. Un salto de página o un corte al retirar contactos, incluso una sección docente entera, deja el periodo en revisión y marca la lectura como parcial.
 - 19/12/2026 · I1-17 (#343). FU-02 deja el total sin acreditar si faltan códigos válidos. La reanudación conserva avances parciales y el resumen, el preflight y el informe de cobertura recogen la incidencia de plan. Comprobado con HTML ficticio.
@@ -120,5 +124,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 19/12/2026 · I1-19 (#336). La consulta separa las cinco etapas de cada guía y comprueba la aplicabilidad por oferta con evidencia revisada. La pantalla sigue pendiente.
 - 19/12/2026 · I1-17 (#302). FU-01 1.5.0 retira contactos partidos entre páginas y conserva las citas separadas. Un empate con lectura parcial requiere revisión.
 - 19/12/2026 · PR-14 (#306). Fernán y Juan aprueban en D29 I1-19 (#318), la matriz de cobertura de los destinos piloto, de solo lectura y sin migraciones ni permisos nuevos. M6-16, M6-17 y M6-18 quedan aparcados hasta tener la validación con estudiantes (M5, #62).
-- 18/12/2026 · S-12 (D09). El despliegue a `pruebas` solo se lanza tras un push a `main` de este repositorio. Antes, una PR desde un fork con una rama llamada `main` podía construirse y desplegarse con las credenciales del entorno. Una prueba lo impide.
-- 18/12/2026 · I2-05 (#29). Un control sintético con dos materias de origen que compiten por una candidata registra el orden del catálogo, el recorte a K y el reparto del modo parcial. El reparto actual depende del orden de los códigos de origen. Sin cambios en el motor.

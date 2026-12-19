@@ -37,8 +37,20 @@ type Program = Evidence & {
   affiliated: boolean;
 };
 type Link = Evidence & { centerCode: string; planCode: string };
+type SkippedListing = {
+  reason: "excluded_interface_language";
+  evidence: {
+    entradaPublica: "true";
+    idiomaPais: string;
+    _anoAcademico: string;
+    _centro: string;
+    _planEstudio: string;
+  };
+};
 type Card = {
   plans: Link[];
+  // Absent for older v1 cards and failed reads. The card key identifies the source.
+  skippedListings?: SkippedListing[];
   academicLinks: Evidence[];
   officialTitle: string | null;
   failure?: string;
@@ -272,6 +284,7 @@ export function parseUamDirectoryHtml(
 export function parseUamPlanLinksHtml(html: string, url: string): Card {
   const root = parse(html);
   const plans = new Map<string, Link>();
+  const skippedListings = new Map<string, SkippedListing>();
   const academicLinks: Evidence[] = [];
   for (const link of relatedLinks(root.querySelector("main") ?? root, url)) {
     const dest = new URL(link.url);
@@ -291,18 +304,44 @@ export function parseUamPlanLinksHtml(html: string, url: string): Card {
       !/^\/doa\/consultaPublica\/look(?:\[conpub\]|%5bconpub%5d)BuscarPubGuiaDocAs$/i.test(
         dest.pathname,
       ) ||
-      dest.searchParams.get("entradaPublica") !== "true" ||
-      dest.searchParams.get("idiomaPais") !== "es.ES"
+      dest.searchParams.get("entradaPublica") !== "true"
     )
       continue;
     const centerCode = dest.searchParams.get("_centro") ?? "";
     const planCode = dest.searchParams.get("_planEstudio") ?? "";
     if (!permittedCode.test(centerCode) || !permittedCode.test(planCode))
       continue;
-    plans.set(`${centerCode}/${planCode}`, { ...link, centerCode, planCode });
+    const language = dest.searchParams.get("idiomaPais") ?? "";
+    if (language === "es.ES") {
+      plans.set(`${centerCode}/${planCode}`, { ...link, centerCode, planCode });
+      continue;
+    }
+
+    // Keep only unambiguous public values, never the URL or the link label.
+    const year = dest.searchParams.get("_anoAcademico") ?? "";
+    if (!/^[a-z]{2}\.[A-Z]{2}$/.test(language) || !/^\d{4}$/.test(year))
+      continue;
+    const evidence: SkippedListing["evidence"] = {
+      entradaPublica: "true",
+      idiomaPais: language,
+      _anoAcademico: year,
+      _centro: centerCode,
+      _planEstudio: planCode,
+    };
+    if (
+      Object.keys(evidence).some(
+        (key) => dest.searchParams.getAll(key).length !== 1,
+      )
+    )
+      continue;
+    skippedListings.set(`${centerCode}/${planCode}/${year}/${language}`, {
+      reason: "excluded_interface_language",
+      evidence,
+    });
   }
   return {
     plans: [...plans.values()],
+    skippedListings: [...skippedListings.values()],
     academicLinks,
     officialTitle:
       academicText(root.querySelector("main h1")?.text ?? "") || null,

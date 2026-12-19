@@ -16,6 +16,17 @@ const directory = `<main>
 const programUrl = "https://www.uam.es/uam/doble-ejemplo";
 const listingUrl =
   "https://secretaria-virtual.uam.es/doa/consultaPublica/look[conpub]BuscarPubGuiaDocAs?entradaPublica=true&idiomaPais=es.ES&_anoAcademico=2026&_centro=901&_planEstudio=801";
+const englishUrl = listingUrl.replace("es.ES", "en.GB");
+const skipped = {
+  reason: "excluded_interface_language",
+  evidence: {
+    entradaPublica: "true",
+    idiomaPais: "en.GB",
+    _anoAcademico: "2026",
+    _centro: "901",
+    _planEstudio: "801",
+  },
+};
 const card = `<main><h1>Doble Grado en Álgebras y Lógicas</h1>
   <a href="${listingUrl.replaceAll("[", "%5b").replaceAll("]", "%5d")}">Guías docentes</a>
   <a href="https://adscrito.example.test/guias">Guías docentes del centro</a>
@@ -98,6 +109,130 @@ async function checkpoint(html: string) {
 }
 
 describe("UAM inventory", () => {
+  it("records only the public parameters of each skipped reference once per card", () => {
+    const parsed = parseUamPlanLinksHtml(
+      `<main>
+        <a href="${englishUrl}">Guías docentes</a>
+        <a href="${englishUrl}&amp;contact=private%40example.test#private">Persona Ficticia</a>
+        <iframe src="${englishUrl.replace("[conpub]", "%5Bconpub%5D").replace("2026", "2025")}" title="Otra edición"></iframe>
+        <a href="${englishUrl.replace("en.GB", "fr.FR")}">Otra interfaz</a>
+      </main>`,
+      programUrl,
+    );
+    expect(parsed).toEqual({
+      officialTitle: null,
+      academicLinks: [],
+      plans: [],
+      skippedListings: [
+        skipped,
+        {
+          ...skipped,
+          evidence: { ...skipped.evidence, _anoAcademico: "2025" },
+        },
+        { ...skipped, evidence: { ...skipped.evidence, idiomaPais: "fr.FR" } },
+      ],
+    });
+  });
+
+  it("ignores out-of-scope, malformed and ambiguous references", () => {
+    const rejected = [
+      englishUrl.replace("https:", "http:"),
+      englishUrl.replace("uam.es", "example.test"),
+      englishUrl.replace("Buscar", "Mostrar"),
+      englishUrl.replace("true", "false"),
+      englishUrl.replace("idiomaPais=en.GB", ""),
+      englishUrl.replace("en.GB", "es.es"),
+      englishUrl.replace("en.GB", "private%40example.test"),
+      englishUrl.replace("901", "abc"),
+      englishUrl.replace("801", "123456789"),
+      englishUrl.replace("2026", "2026-27"),
+      englishUrl.replace("_anoAcademico=2026", ""),
+      ...[
+        "entradaPublica=false",
+        "idiomaPais=es.ES",
+        "idiomaPais=en.GB",
+        "_anoAcademico=2025",
+        "_centro=902",
+        "_planEstudio=802",
+      ].map((extra) => `${englishUrl}&${extra}`),
+    ];
+    const html = `<main>
+      <a href="${englishUrl}">Guías de máster</a>
+      <a href="${englishUrl}">Contacto: private@example.test</a>
+      ${rejected.map((url) => `<a href="${url}">Guías docentes</a>`).join("")}
+    </main>`;
+    expect(parseUamPlanLinksHtml(html, programUrl)).toMatchObject({
+      skippedListings: [],
+      plans: [],
+    });
+    const spanishFirst = `<a href="${listingUrl}&idiomaPais=en.GB">Guías docentes</a>`;
+    expect(parseUamPlanLinksHtml(spanishFirst, programUrl)).toMatchObject({
+      skippedListings: [],
+      plans: [{ centerCode: "901", planCode: "801" }],
+    });
+  });
+
+  it.each([false, true])(
+    "keeps skipped links off the request list and resumes mixed v1 cards (Spanish link: %s)",
+    async (spanish) => {
+      const indexUrl = "https://www.uam.es/eps/estudios/guias-docentes";
+      const reference = `<a href="${englishUrl}">Guías docentes</a>`;
+      const documents = new Map([
+        [
+          programUrl,
+          reference +
+            (spanish ? `<a href="${listingUrl}">Guías docentes</a>` : ""),
+        ],
+        [indexUrl, reference.replace("2026", "2025")],
+        [listingUrl, listing],
+      ]);
+      const request = vi.fn<typeof politeHttpRequest>(async ({ url }) =>
+        documentResponse(
+          url,
+          url.endsWith("/todos-grados")
+            ? directory
+            : (documents.get(url) ?? "<main></main>"),
+        ),
+      );
+      let saved = "";
+      const options = {
+        academicYear: scope.academicYear,
+        request,
+        persist: (state: UamInventory) => {
+          saved = JSON.stringify(state);
+        },
+      };
+      await collectUamInventory(options);
+      const existing = JSON.parse(saved) as UamInventory;
+      expect(existing.cards[programUrl]?.skippedListings).toEqual([skipped]);
+      expect(existing.supplemental[indexUrl]?.skippedListings).toEqual([
+        {
+          ...skipped,
+          evidence: { ...skipped.evidence, _anoAcademico: "2025" },
+        },
+      ]);
+      expect(existing.plans).toEqual(
+        spanish ? [parseUamPlanListing(listing, scope)] : [],
+      );
+      expect(
+        request.mock.calls
+          .map(([call]) => call.url)
+          .filter((url) => url.includes("secretaria-virtual")),
+      ).toEqual(spanish ? [listingUrl] : []);
+      const legacy = existing.cards["https://www.uam.es/uam/ensayo"];
+      if (!legacy) throw new Error("Missing test card");
+      expect(legacy.skippedListings).toEqual([]);
+      delete legacy.skippedListings;
+      request.mockClear();
+      const resumed = await collectUamInventory({ ...options, existing });
+      expect(request).not.toHaveBeenCalled();
+      expect(resumed.cards["https://www.uam.es/uam/ensayo"]).not.toHaveProperty(
+        "skippedListings",
+      );
+      expect(resumed.cards[programUrl]?.skippedListings).toEqual([skipped]);
+    },
+  );
+
   it.each([selector, table(), table("??", "***")])(
     "keeps the total unknown without valid listing codes (%#)",
     async (html) => {

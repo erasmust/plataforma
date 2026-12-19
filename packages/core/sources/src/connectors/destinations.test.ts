@@ -1671,11 +1671,12 @@ describe("FU-09 · Politecnico di Milano connector (polimi-scheda-html)", () => 
       "www4.ceda.polimi.it",
     );
 
-    const makeScheda = (footerDate: string) =>
+    const makeScheda = (footerDate: string, withTitle = true) =>
       utf8(`<!doctype html><html><body><main>
         <h1>SOFTWARE ENGINEERING 2</h1>
         <table>
           <tr><th>ID Code</th><td>054443</td></tr>
+          ${withTitle ? "<tr><th>Course Title</th><td>SYNTHETIC MODULE</td></tr>" : ""}
           <tr><th>Credits (CFU / ECTS)</th><td>5.0 / 5.00</td></tr>
           <tr><th>Period</th><td>1st semester</td></tr>
           <tr><th>Lecturers: Titolare (Co-titolari)</th><td><a href="https://onlineservices.polimi.it/RicercaPerDocentiPublic.do?id=99">Prof. Hidden Titolare (Dr. Hidden Cotitolare)</a></td></tr>
@@ -1716,12 +1717,21 @@ describe("FU-09 · Politecnico di Milano connector (polimi-scheda-html)", () => 
     expect(fp1.normalizedTextSha256).toBe(fp2.normalizedTextSha256);
     expect(fp1.normalizerVersion).toBe(polimiHtmlNormalizer.version);
 
+    const headingOnly = await extractDocument(
+      { bytes: makeScheda("30/11/2026", false) },
+      polimiExtractionProfile,
+    );
+    expect(headingOnly.fields.title).toBeNull();
+    expect(headingOnly.qualityReport.reasons).toEqual(["missing:title"]);
+    expect(headingOnly.qualityReport.needsReview).toBe(true);
+
     const extracted = await extractDocument(
       { bytes: day1, contentType: "text/html; charset=utf-8" },
       polimiExtractionProfile,
     );
     expect(extracted.qualityReport.needsReview).toBe(false);
     expect(extracted.fields.code).toBe("054443");
+    expect(extracted.fields.title).toBe("SYNTHETIC MODULE");
     expect(extracted.fields.credits).toEqual({
       value: "5.0",
       system: POLIMI_CREDIT_SYSTEM,
