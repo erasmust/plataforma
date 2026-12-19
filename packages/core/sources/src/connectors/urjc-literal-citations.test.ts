@@ -428,6 +428,7 @@ describe.each([
           ? [quote(3, heading, tail, phrase.length + 1)]
           : [];
         expectQuotes(result, field, ...expected);
+        expect(result.fields[field]).toBe(withTail ? tail : null);
         expectQuotes(result, otherField, quote(3, otherHeading, phrase));
         expect.soft(result.qualityReport.needsReview).toBe(true);
         expect(result.qualityReport.reasons).toContain(
@@ -453,7 +454,9 @@ describe("FU-01 · proyección académica", () => {
     expect(result.fragments.some((f) => f.locator.section === contents)).toBe(
       false,
     );
+    expect(result.fields.contents).toBeNull();
     expect(result.qualityReport.reasons).toEqual([
+      "missing:contents",
       "doubtful:contents:unlocatable_evidence",
     ]);
     expect(result.fragments.map((f) => f.orderIndex)).toEqual(

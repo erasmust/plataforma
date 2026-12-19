@@ -1,0 +1,323 @@
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../extraction/extractor.ts";
+import { scrubPiiText } from "../extraction/pii.ts";
+import {
+  buildSyntheticPdf,
+  type SyntheticPdfInput,
+} from "../extraction/test-pdf.ts";
+import { urjcExtractionProfile, urjcPdfNormalizer } from "./urjc.ts";
+
+const cover = "GUÍA DOCENTE";
+const degree = "GRADO EN TRAZADOS";
+const title = "Trazado experimental";
+const id = "I.-Identificación de la asignatura";
+const code = "Código: SYN-303";
+const credits = "Créditos: 6";
+const contents = "IV.-Contenidos";
+const mailbox = "buzonficticio@example.invalid";
+const url = "https://www.urjc.es/pdi/marcadorficticio";
+const first = [cover, title, degree];
+const second = [id, code, credits];
+const last = [contents, "Objetos."];
+
+async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
+  const bytes = buildSyntheticPdf({ pages });
+  const input = {
+    bytes,
+    contentType: "application/pdf",
+    url: "https://example.test/guide",
+  };
+  const output = await extractDocument(
+    { bytes, sourceUrl },
+    urjcExtractionProfile,
+  );
+  const projection = await urjcPdfNormalizer.normalizeForCapture?.(input);
+  expect(projection?.text).toBe(await urjcPdfNormalizer.normalize(input));
+  expect(projection?.text).toBeTruthy();
+  expect
+    .soft(JSON.stringify({ output, projection }))
+    .not.toMatch(/marcadorficticio|buzonficticio|example\.invalid/iu);
+  return { ...output, projection };
+}
+
+describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
+  it.each([
+    "Nombre y apellidos:",
+    "First name and surname:",
+    "Teacher:",
+    "Docente:",
+    "Nombre y apellidos",
+  ])(
+    "retira la celda contigua «%s» antes de formar el título",
+    async (label) => {
+      const r = await read([
+        [
+          cover,
+          "Asignatura: Trazado",
+          { text: "experimental", x: 48, y: 728 },
+          { text: `${label} Marcadorficticio`, x: 200, y: 728 },
+          degree,
+        ],
+        second,
+        last,
+      ]);
+      expect(r.fields.title).toBeNull();
+      expect(r.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+    },
+  );
+
+  it.each([
+    ["Trazado experimental Nombre y apellidos:", "Marcadorficticio"],
+    ["Trazado experimental Nombre y apellidos: Marcadorficticio"],
+    ["Trazado experimental | First name and surname: Marcadorficticio"],
+    [`Trazado Nombre ${mailbox} y apellidos: Marcadorficticio`],
+  ])(
+    "protege las etiquetas personales desplazadas o partidas (%#)",
+    async (...lines) => {
+      const r = await read([[cover, ...lines, degree], second, last]);
+      expect(r.fields.title).toBeNull();
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+    },
+  );
+
+  it.each([
+    `Tel: 000 ${mailbox} 000 000`,
+    `000 ${mailbox} 000 ${mailbox} 000`,
+    `Tel: 000 ${url} 000 000`,
+    `Tel: 000 ${mailbox} 000 000 ${mailbox}`,
+  ])("no recompone un teléfono al reunir tramos (%#)", async (line) => {
+    const r = await read([first, second, [contents, line]]);
+    expect(JSON.stringify(r)).not.toContain("000");
+    expect(r.fields.contents).toBeNull();
+    expect(r.qualityReport.needsReview).toBe(true);
+    expect(r.projection?.partial).toBe(true);
+    expect(
+      scrubPiiText(r.projection?.text ?? "", urjcExtractionProfile.pii)
+        .breakdown.phones,
+    ).toBe(0);
+  });
+  it("recalcula las posiciones tras retirar una fila recompuesta", async () => {
+    const r = await read([
+      first,
+      second,
+      [contents, "Antes.", `Tel: 000 ${mailbox} 000 000`, "Después."],
+    ]);
+    expect(JSON.stringify(r)).not.toContain("000");
+    expect(r.fragments.filter((f) => f.field === "contents")).toMatchObject([
+      {
+        text: "Antes.",
+        locator: { page: 3, section: contents, startOffset: 0, endOffset: 6 },
+      },
+      {
+        text: "Después.",
+        locator: { page: 3, section: contents, startOffset: 7, endOffset: 15 },
+      },
+    ]);
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
+});
+
+describe("FU-01 · procedencia de los campos", () => {
+  it.each([
+    "Código: SYN-404,",
+    "Cod. asignatura: SYN-404;",
+    `Código: SYN-404 ${mailbox}`,
+    `Código de la asignatura: SYN-404 ${url}`,
+  ])("bloquea un segundo código aunque pierda su cita (%#)", async (other) => {
+    const r = await read([first, [...second, other], last]);
+    expect(r.qualityReport.reasons).toContain(
+      "doubtful:code:multiple_course_codes",
+    );
+    expect(r.fields).toEqual({
+      title: null,
+      code: null,
+      credits: null,
+      period: null,
+      languages: [],
+      contents: null,
+      learningOutcomes: null,
+    });
+    expect(r.fragments).toEqual([]);
+  });
+  it("no reemplaza el único código dañado por un parámetro de la URL", async () => {
+    const r = await read(
+      [first, [id, `Código: SYN-303 ${mailbox}`, credits], last],
+      "https://example.test/guide?txtAsignatura=999999",
+    );
+    expect(r.fields.code).toBeNull();
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
+  it.each([
+    ["credits", `Créditos: 6 ${mailbox} ECTS`],
+    ["credits", `Créditos: ${mailbox} 6 ECTS`],
+    ["credits", `Créditos: 6 ECTS ${mailbox}`],
+    ["languages", `Idioma: ${mailbox} Inglés`],
+    ["languages", `Idioma: Inglés ${mailbox}`],
+    ["period", `Período de impartición ${mailbox} otoño`],
+    ["period", `Teaching period: Autumn ${mailbox}`],
+  ] as const)(
+    "se abstiene ante una fila modificada de %s (%#)",
+    async (field, line) => {
+      const r = await read([
+        first,
+        [id, line, code, ...(field === "credits" ? [] : [credits])],
+        last,
+      ]);
+      expect(r.fields[field]).toEqual(field === "languages" ? [] : null);
+      expect(r.fragments.some((f) => f.field === field)).toBe(false);
+      expect(r.qualityReport.reasons).toContain(
+        `doubtful:${field}:unlocatable_evidence`,
+      );
+      expect(r.fields.title).toBe(title);
+      expect(r.fields.code).toBe("SYN-303");
+    },
+  );
+  it("no toma prestado el intervalo del ejemplo de otra sección", async () => {
+    const r = await read([
+      first,
+      [id, `Créditos: 6 ${mailbox} ECTS`, id, "Ejemplos: 6 ECTS", code],
+      last,
+    ]);
+    expect(r.fields.credits).toBeNull();
+    expect(r.fragments.some((f) => f.field === "credits")).toBe(false);
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
+  it("conserva el conflicto sin citar el valor cortado", async () => {
+    const r = await read([
+      first,
+      [...second, `Créditos: 9 ${mailbox} ECTS`],
+      last,
+    ]);
+    expect(r.fields.credits).toBeNull();
+    expect(r.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+    expect(
+      r.fragments.filter((f) => f.field === "credits").map((f) => f.text),
+    ).toEqual(["6"]);
+  });
+  it("no afirma créditos si la cita es ambigua", async () => {
+    const r = await read([first, [id, credits, id, credits, code], last]);
+    expect(r.fields.credits).toBeNull();
+    expect(r.fragments.some((f) => f.field === "credits")).toBe(false);
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
+  it("ancla el periodo sin dos puntos en su propia fila", async () => {
+    const label = "Período de impartición ";
+    const example = "Ejemplo: otoño";
+    const r = await read([
+      first,
+      [id, example, label + "otoño", code, credits],
+      last,
+    ]);
+    const startOffset = example.length + 1 + label.length;
+    expect(r.fields.period).toBe("otoño");
+    expect(r.fragments.filter((f) => f.field === "period")).toMatchObject([
+      {
+        text: "otoño",
+        locator: {
+          page: 2,
+          section: id,
+          startOffset,
+          endOffset: startOffset + 5,
+        },
+      },
+    ]);
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
+});
+
+describe("FU-01 · límites de portada y citas", () => {
+  it.each(["Código 101 para juristas", "Créditos 101 para juristas"])(
+    "mantiene la continuación «%s»",
+    async (line) => {
+      const r = await read([
+        [cover, "Introducción al", line, degree],
+        second,
+        last,
+      ]);
+      expect(r.fields.title).toBe(`Introducción al ${line}`);
+      expect(r.fragments.find((f) => f.field === "title")?.text).toBe(
+        `Introducción al\n${line}`,
+      );
+      expect(r.qualityReport.needsReview).toBe(false);
+    },
+  );
+  it.each([
+    "Créditos de la asignatura: 6",
+    "Nºde créditos: 6",
+    "Créditos ECTS de la asignatura: 6",
+  ])("no incorpora la declaración «%s» al título", async (line) => {
+    const r = await read([
+      [cover, `Asignatura: ${title}`, line, degree],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBe(title);
+    expect(r.fields.credits?.value).toBe("6");
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
+  it.each(["Asignatura: Trazado", "Trazado"])(
+    "no da por terminado un título si la página siguiente hereda la portada (%#)",
+    async (line) => {
+      const r = await read([
+        [cover, line],
+        [mailbox, "experimental", degree],
+        second,
+        last,
+      ]);
+      expect(r.fields.title).toBeNull();
+      expect(r.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+    },
+  );
+  it("conserva un título completo antes de una marca de grado en la página siguiente", async () => {
+    const r = await read([[cover, title], [degree], second, last]);
+    expect(r.fields.title).toBe(title);
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
+  it("conserva la coma y los intervalos a ambos lados de una URL", async () => {
+    const r = await read([first, second, [contents, `Planos, ${url} curvas.`]]);
+    expect(r.fields.contents).toBe("Planos, curvas.");
+    expect(r.fragments.filter((f) => f.field === "contents")).toMatchObject([
+      {
+        text: "Planos,",
+        locator: { page: 3, section: contents, startOffset: 0, endOffset: 7 },
+      },
+      {
+        text: "curvas.",
+        locator: { page: 3, section: contents, startOffset: 8, endOffset: 15 },
+      },
+    ]);
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
+  it.each([
+    [[`Uno. ${mailbox} ${mailbox} Dos.`], ["Uno.", "Dos."]],
+    [
+      [`Uno. ${mailbox} Dos.`, `Tres. ${mailbox} Cuatro.`],
+      ["Uno.", "Dos.\nTres.", "Cuatro."],
+    ],
+  ] as const)(
+    "mantiene cortes sucesivos y adyacentes (%#)",
+    async (lines, quotes) => {
+      const r = await read([first, second, [contents, ...lines]]);
+      const parts = r.fragments.filter((f) => f.field === "contents");
+      expect(parts.map((f) => f.text)).toEqual(quotes);
+      let start = 0;
+      for (const part of parts) {
+        expect(part.locator).toMatchObject({
+          page: 3,
+          section: contents,
+          startOffset: start,
+          endOffset: start + part.text.length,
+        });
+        start += part.text.length + 1;
+      }
+      expect(r.qualityReport.needsReview).toBe(false);
+    },
+  );
+});
