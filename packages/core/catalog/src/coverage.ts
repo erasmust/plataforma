@@ -1,7 +1,25 @@
 import { getDb } from "@ea/db";
-import { listPublicInstitutions, listStudyPlanLabels } from "@ea/institutions";
-import { listActiveSourceCounts, listCaptureCoverage } from "@ea/sources";
-import { count, eq } from "drizzle-orm";
+import {
+  listCentresByIds,
+  listInstitutionsByIds,
+  listOffers,
+  listPublicInstitutions,
+  listStudyPlanLabels,
+} from "@ea/institutions";
+import {
+  listActiveSourceCounts,
+  listCaptureCoverage,
+  listDestinationGuideEvidence,
+} from "@ea/sources";
+import { and, count, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import {
+  buildDestinationMatrix,
+  type DestinationCoverageContext,
+  type DestinationCoverageScope,
+  validateContext,
+  validateScopes,
+} from "./destination-matrix.ts";
 import { isCurrentEdition } from "./queries.ts";
 import { course, courseEdition, planCourse } from "./schema.ts";
 
@@ -86,4 +104,101 @@ export async function listReviewCoverage() {
     institutions: [...institutionTotals.values()],
     plans: [...planTotals.values()],
   };
+}
+
+/** One read-only snapshot for every stage, including the predecessor comparison. */
+export async function listDestinationCoverage(
+  input: readonly DestinationCoverageScope[],
+  context: DestinationCoverageContext,
+) {
+  const reviewedContext = validateContext(context);
+  const scopes = validateScopes(input);
+  if (!scopes.length) return [];
+  const urls = [
+    ...new Set(
+      scopes.flatMap((scope) =>
+        scope.guides.flatMap((guide) => (guide.url ? [guide.url] : [])),
+      ),
+    ),
+  ];
+  return getDb().transaction(
+    async (db) => {
+      const institutions = await listInstitutionsByIds(
+        scopes.map((scope) => scope.institutionId),
+        db,
+      );
+      const centres = await listCentresByIds(
+        scopes.flatMap((scope) =>
+          scope.destinationCentreId ? [scope.destinationCentreId] : [],
+        ),
+        db,
+      );
+      const offers = await listOffers(
+        {
+          offerIds: scopes.flatMap((scope) =>
+            scope.offerId ? [scope.offerId] : [],
+          ),
+        },
+        db,
+      );
+      const sources = await listDestinationGuideEvidence(urls, db);
+      const ids = sources.flatMap((row) =>
+        row.capture?.extractionId ? [row.capture.extractionId] : [],
+      );
+      const previous = alias(courseEdition, "previous_edition");
+      const publications = ids.length
+        ? await db
+            .select({
+              institutionId: course.institutionId,
+              code: course.code,
+              current: {
+                id: courseEdition.id,
+                creditsValue: courseEdition.creditsValue,
+                creditsSystem: courseEdition.creditsSystem,
+                periodNormalized: courseEdition.periodNormalized,
+                periodRaw: courseEdition.periodRaw,
+                languages: courseEdition.languages,
+                contents: courseEdition.contents,
+                learningOutcomes: courseEdition.learningOutcomes,
+                extractionId: courseEdition.extractionId,
+                academicYear: courseEdition.academicYear,
+              },
+              previous: {
+                id: previous.id,
+                creditsValue: previous.creditsValue,
+                creditsSystem: previous.creditsSystem,
+                periodNormalized: previous.periodNormalized,
+                periodRaw: previous.periodRaw,
+                languages: previous.languages,
+                contents: previous.contents,
+                learningOutcomes: previous.learningOutcomes,
+              },
+            })
+            .from(courseEdition)
+            .innerJoin(course, eq(courseEdition.courseId, course.id))
+            .leftJoin(
+              previous,
+              eq(courseEdition.supersedesEditionId, previous.id),
+            )
+            .where(
+              and(
+                isCurrentEdition(db),
+                inArray(courseEdition.extractionId, ids),
+              ),
+            )
+        : [];
+      return buildDestinationMatrix(
+        scopes,
+        {
+          institutions: new Set(institutions.map((row) => row.id)),
+          centres: new Map(centres.map((row) => [row.id, row.institutionId])),
+          offers: new Map(offers.map((row) => [row.id, row])),
+          sources: new Map(sources.map((row) => [row.url, row])),
+          publications,
+        },
+        reviewedContext,
+      );
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
