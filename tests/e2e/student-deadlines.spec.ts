@@ -225,3 +225,107 @@ test("one call across four destinations, full dates, evidence, filtering and key
     page.getByRole("link", { name: "Explorar destinos" }),
   ).toBeVisible();
 });
+
+test("keeps the call citation when a matching application milestone conflicts with a third source (#362)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  const now = new Date();
+  const { origin } = await seedDemo(email, now);
+  const data = await page.request.get("/api/estudiante/cribado");
+  const { screening } = await data.json();
+  const call = screening.destinations[0].offers[0];
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+  }).format(now);
+  const date = (n: number) =>
+    new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
+  const callUrl = "https://example.test/movilidad/convocatoria";
+  const callQuote =
+    "Convocatoria oficial: solicitud del 1 al 20 de diciembre de 2026.";
+  const matchingUrl = "https://example.test/movilidad/portal-solicitud";
+  const matchingQuote =
+    "Portal de movilidad: solicitud del 1 al 20 de diciembre de 2026.";
+  const conflictUrl = "https://example.test/movilidad/aviso-ampliacion";
+  const conflictQuote =
+    "Aviso de ampliación: solicitudes abiertas hasta el 22 de diciembre de 2026.";
+  const correctionQuote =
+    "Subsanación de solicitudes en el plazo indicado por la convocatoria.";
+  const result = await saveCall(
+    call.callId,
+    {
+      programmeId: call.programmeId,
+      institutionId: origin,
+      academicYear: call.academicYear,
+      title: "Movilidad internacional · 2026/27",
+      applicationOpensAt: "2026-12-01",
+      applicationClosesAt: "2026-12-20",
+      sourceUrl: callUrl,
+      sourceQuote: callQuote,
+      deadlines: [
+        {
+          key: "solicitud",
+          label: "Solicitud",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+          sourceUrl: matchingUrl,
+          sourceQuote: matchingQuote,
+        },
+        {
+          key: "solicitud",
+          label: "Solicitud",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+          sourceUrl: matchingUrl,
+          sourceQuote: matchingQuote,
+        },
+        {
+          key: "solicitud",
+          label: "Solicitud",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-22",
+          sourceUrl: conflictUrl,
+          sourceQuote: conflictQuote,
+        },
+        {
+          key: "subsanacion",
+          label: "Subsanación",
+          startsAt: null,
+          endsAt: date(8),
+          sourceUrl: "https://example.test/movilidad/subsanacion",
+          sourceQuote: correctionQuote,
+        },
+      ],
+    },
+    "synthetic-deadlines-362",
+  );
+  expect(result.ok).toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(path);
+  const pending = page.getByRole("region", { name: "Por comprobar" });
+  const disputed = pending.getByRole("article");
+  await expect(disputed).toHaveCount(1);
+  await expect(disputed).toContainText("Fechas distintas en las fuentes");
+  await expect(disputed).toContainText(callQuote);
+  await expect(disputed).toContainText(matchingQuote);
+  await expect(disputed).toContainText(conflictQuote);
+  const sourceDetails = disputed.locator("details").first();
+  await expect(sourceDetails.locator("blockquote")).toHaveCount(3);
+  const hrefs = await sourceDetails
+    .getByRole("link", { name: /Abrir la fuente/ })
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(hrefs).toEqual([callUrl, matchingUrl, conflictUrl]);
+
+  const upcoming = page.getByRole("region", { name: "Próximos plazos" });
+  await expect(upcoming.getByRole("article")).toHaveCount(1);
+  await expect(upcoming).toContainText("Subsanación");
+  await expect(upcoming).not.toContainText("Solicitud");
+  expect(
+    containsForbiddenAcademicTerm(
+      (await page.locator("main").textContent()) ?? "",
+    ),
+  ).toBe(false);
+  await accessible(page);
+});

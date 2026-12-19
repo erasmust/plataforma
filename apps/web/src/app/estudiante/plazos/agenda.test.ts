@@ -134,6 +134,192 @@ describe("M6-14 · agenda", () => {
       ).toHaveLength(1);
     },
   );
+  it.each(["application", "solicitud"])(
+    "keeps the call citation alongside matching and conflicting %s milestones (#362)",
+    (key) => {
+      const matching = {
+        key,
+        label: "Solicitud",
+        startsAt: "2026-12-01",
+        endsAt: "2026-12-20",
+        sourceUrl: "https://example.test/portal-solicitud",
+        sourceQuote:
+          "Portal de movilidad: solicitud del 1 al 20 de diciembre de 2026.",
+      };
+      const conflicting = {
+        key,
+        label: "Solicitud",
+        startsAt: "2026-12-01",
+        endsAt: "2026-12-22",
+        sourceUrl: "https://example.test/aviso-ampliacion",
+        sourceQuote:
+          "Aviso del centro: solicitudes abiertas hasta el 22 de diciembre de 2026.",
+      };
+      const route = offer("a", {
+        applicationOpensAt: "2026-12-01",
+        applicationClosesAt: "2026-12-20",
+        callSourceUrl: "https://example.test/convocatoria",
+        callSourceQuote:
+          "Convocatoria oficial: solicitud del 1 al 20 de diciembre de 2026.",
+        callDeadlines: [matching, matching, conflicting],
+      });
+      const view = buildAgenda([dest("d", [route])], "2026-12-10");
+      expect(view.upcoming).toEqual([]);
+      expect(view.past).toEqual([]);
+      expect(view.pending).toMatchObject([
+        {
+          conflict: true,
+          start: null,
+          end: null,
+          date: null,
+        },
+      ]);
+      expect(
+        view.pending[0]?.evidence.map((e) => ({
+          sourceUrl: e.sourceUrl,
+          sourceQuote: e.sourceQuote,
+          startsAt: e.startsAt,
+          endsAt: e.endsAt,
+        })),
+      ).toEqual([
+        {
+          sourceUrl: route.callSourceUrl,
+          sourceQuote: route.callSourceQuote,
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+        },
+        {
+          sourceUrl: matching.sourceUrl,
+          sourceQuote: matching.sourceQuote,
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+        },
+        {
+          sourceUrl: conflicting.sourceUrl,
+          sourceQuote: conflicting.sourceQuote,
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-22",
+        },
+      ]);
+      expect(view.pending[0]?.application).toBe(true);
+    },
+  );
+  it("deduplicates only identical entries across step, URL, quote, start and end (#362)", () => {
+    const identical = {
+      key: "solicitud",
+      label: "Solicitud",
+      startsAt: "2026-12-01",
+      endsAt: "2026-12-20",
+      sourceUrl: "https://example.test/convocatoria",
+      sourceQuote: "Solicitudes del 1 al 20 de diciembre.",
+    };
+    const sameOnly = offer("a", {
+      applicationOpensAt: "2026-12-01",
+      applicationClosesAt: "2026-12-20",
+      callSourceUrl: identical.sourceUrl,
+      callSourceQuote: identical.sourceQuote,
+      callDeadlines: [identical, { ...identical, key: "application" }],
+    });
+    expect(
+      buildAgenda([dest("d", [sameOnly])], "2026-12-10").upcoming[0]?.evidence,
+    ).toHaveLength(1);
+    expect(offerDeadlines([sameOnly])).toHaveLength(1);
+    expect(offerDeadlines([sameOnly], "summary")).toHaveLength(1);
+
+    const route = offer("a", {
+      ...sameOnly,
+      callDeadlines: [
+        identical,
+        { ...identical, key: "application" },
+        { ...identical, sourceUrl: "https://example.test/otra-url" },
+        { ...identical, sourceQuote: "Otra cita literal." },
+        { ...identical, key: "subsanacion", label: "Subsanación" },
+      ],
+    });
+    const view = buildAgenda([dest("d", [route])], "2026-12-10");
+    expect(view.pending).toEqual([]);
+    expect(view.upcoming).toHaveLength(2);
+    expect(
+      view.upcoming[0]?.evidence.map((e) => [e.sourceUrl, e.sourceQuote]),
+    ).toEqual([
+      [identical.sourceUrl, identical.sourceQuote],
+      ["https://example.test/otra-url", identical.sourceQuote],
+      [identical.sourceUrl, "Otra cita literal."],
+    ]);
+    expect(view.upcoming[1]).toMatchObject({
+      label: "Subsanación",
+      conflict: false,
+    });
+    expect(view.upcoming[1]?.evidence).toHaveLength(1);
+
+    const second = {
+      ...identical,
+      sourceUrl: "https://example.test/portal-b",
+      sourceQuote: "Portal B: solicitudes del 1 al 20 de diciembre.",
+    };
+    for (const [first, other] of [
+      [identical, second],
+      [second, identical],
+    ] as const) {
+      const pair = offer("a", {
+        ...sameOnly,
+        callDeadlines: [first, other, first],
+      });
+      const expected = [
+        [first.sourceUrl, first.sourceQuote],
+        [other.sourceUrl, other.sourceQuote],
+      ];
+      expect(
+        buildAgenda(
+          [dest("d", [pair])],
+          "2026-12-10",
+        ).upcoming[0]?.evidence.map((e) => [e.sourceUrl, e.sourceQuote]),
+      ).toEqual(expected);
+      expect(
+        offerDeadlines([pair]).map((d) => [d.sourceUrl, d.sourceQuote]),
+      ).toEqual(expected);
+      expect(
+        offerDeadlines([pair], "summary").map((d) => [
+          d.sourceUrl,
+          d.sourceQuote,
+        ]),
+      ).toEqual([expected[0]]);
+    }
+  });
+  it("flags a conflict when only startsAt differs without tainting subsanación (#362)", () => {
+    const route = offer("a", {
+      applicationOpensAt: "2026-12-01",
+      applicationClosesAt: "2026-12-20",
+      callSourceUrl: "https://example.test/convocatoria",
+      callSourceQuote: "Convocatoria: 1 al 20 de diciembre.",
+      callDeadlines: [
+        {
+          key: "solicitud",
+          label: "Solicitud",
+          startsAt: "2026-12-03",
+          endsAt: "2026-12-20",
+          sourceUrl: "https://example.test/inicio-distinto",
+          sourceQuote: "Portal: 3 al 20 de diciembre.",
+        },
+        {
+          key: "subsanacion",
+          label: "Subsanación",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+          sourceUrl: "https://example.test/subsanacion",
+          sourceQuote: "Subsanación del 1 al 20 de diciembre.",
+        },
+      ],
+    });
+    const view = buildAgenda([dest("d", [route])], "2026-12-10");
+    expect(view.pending).toMatchObject([
+      { conflict: true, date: null, start: null, end: null },
+    ]);
+    expect(view.pending[0]?.evidence).toHaveLength(2);
+    expect(view.upcoming).toMatchObject([
+      { label: "Subsanación", conflict: false, date: "2026-12-20" },
+    ]);
+  });
   it("keeps corroborating sources together without repeating the event in Home", () => {
     const evidence = milestone("correction", today);
     const route = offer("a", {
