@@ -183,10 +183,53 @@ type NameBoundary = {
   labels: RegExp[];
   prefix?: RegExp;
   active: boolean;
-  afterRow?: boolean;
+  assignment?: "verified" | "uncertain";
   ambiguous: boolean;
-  incompleteAssignment?: boolean;
 };
+
+type AssignmentContext = {
+  rules: NonNullable<PiiProfileRules["pdfAnonymousAssignment"]>;
+  original: readonly string[];
+  breaks?: ReadonlySet<number>;
+  roleEnds?: ReadonlySet<number>;
+};
+
+// A masked contact, a removed source row or an earlier personal label
+// cannot supply part of an anonymous assignment, even if its text fits.
+function provenAssignmentEnd(
+  context: AssignmentContext,
+  lines: string[],
+  index: number,
+  cells: NameBoundary["cells"],
+  kept: string[],
+  removed: ReadonlySet<string>,
+) {
+  const { rules, original } = context;
+  const table = context.roleEnds?.has(index);
+  const start = table ? index - 2 : index;
+  const end = index + (table ? rules.verifiedTailLines : 2);
+  if (start < 0 || end >= original.length) return;
+  if (table) {
+    // The lead and its centred label must both have survived in order.
+    for (let i = start; i < index; i++) {
+      const line = original[i];
+      if (!line || kept.at(i - index) !== line || removed.has(line)) return;
+    }
+  } else if (
+    !rules.opening.test(original[index + 1] ?? "") ||
+    !rules.closing.test(original[index + 2] ?? "")
+  )
+    return;
+  for (let i = start; i <= end; i++) {
+    if (
+      lines[i] !== original[i] ||
+      cells?.has(i) ||
+      (i > start && context.breaks?.has(i))
+    )
+      return;
+  }
+  return end;
+}
 
 /** Drops configured labels (and wrapped next-line values) plus single-line inline PII matches. */
 export function stripInlinePiiLines(
@@ -196,35 +239,41 @@ export function stripInlinePiiLines(
   awaitingValue = false,
   name?: NameBoundary,
   keptOrigins?: { lineIndex: number; column: number }[],
-  assignment?: PiiProfileRules["pdfAnonymousAssignment"],
-  roleEnds?: ReadonlySet<number>,
+  context?: AssignmentContext,
   repeatedTitle?: string,
 ) {
   const kept: string[] = [];
   const removed = new Set<string>();
   let count = 0;
+  const assignment = context?.rules;
   let lastProvenLine = -1;
   for (const [lineIndex, rawLine] of lines.entries()) {
     const pending = name?.cells?.get(lineIndex);
     if (name && pending !== undefined) {
+      if (context?.rules.personalLabel?.test(context.original[lineIndex] ?? ""))
+        name.assignment = "uncertain";
+      if (name.assignment) name.ambiguous = true;
       awaitingValue = pending;
       name.active = true;
       count++;
       continue;
     }
+    if (name?.assignment && context && rawLine !== context.original[lineIndex])
+      name.ambiguous = true;
     let nextColumn = 0;
     for (const line of rawLine.split("\n")) {
       const column = nextColumn;
       nextColumn += line.length + 1;
       if (!line.trim()) continue;
-      if (name?.incompleteAssignment || name?.afterRow) {
+      if (name?.assignment) {
         // A proven entry is independent of the private continuation. Do
         // not release the next line, even on an inherited page.
-        const margin =
-          name.afterRow && lineIndex === 0 && line === repeatedTitle;
+        const verified = name.assignment === "verified";
+        const margin = verified && lineIndex === 0 && line === repeatedTitle;
         if (
           rawLine === line &&
-          (margin || assignment?.independentActivity(line, !!name.afterRow))
+          (!context || context.original[lineIndex] === line) &&
+          (margin || assignment?.independentActivity(line, verified))
         ) {
           kept.push(line);
           keptOrigins?.push({ lineIndex, column });
@@ -241,35 +290,26 @@ export function stripInlinePiiLines(
         removed.add(line);
         count++;
       } else if (isInlinePiiLine(line, patterns)) {
-        if (assignment && name && assignment.label.test(line)) {
-          // Both preceding lines must have survived (including the lead
-          // from the same column). A previously withheld value cannot vouch
-          // for a continuation, even if its raw geometry was convincing.
-          const endOfCell =
-            roleEnds?.has(lineIndex) &&
-            lineIndex >= 2 &&
-            kept.at(-2) === lines[lineIndex - 2] &&
-            kept.at(-1) === lines[lineIndex - 1] &&
-            !removed.has(lines[lineIndex - 2] ?? "") &&
-            !removed.has(lines[lineIndex - 1] ?? "");
-          // Check whole source lines before scrubbing. A suffix that is
-          // removed later must not turn a directory into a proven sentence.
-          const opening = assignment.opening.test(lines[lineIndex + 1] ?? "");
-          if (
-            !awaitingValue &&
-            !name.active &&
-            rawLine === line &&
-            (endOfCell ||
-              (opening && assignment.closing.test(lines[lineIndex + 2] ?? "")))
-          ) {
-            if (endOfCell)
-              lastProvenLine = lineIndex + assignment.verifiedTailLines;
+        if (context && name && context.rules.label.test(line)) {
+          const end =
+            !awaitingValue && !name.active && rawLine === line
+              ? provenAssignmentEnd(
+                  context,
+                  lines,
+                  lineIndex,
+                  name.cells,
+                  kept,
+                  removed,
+                )
+              : undefined;
+          if (end !== undefined) {
+            lastProvenLine = end;
             kept.push(line);
             keptOrigins?.push({ lineIndex, column });
             continue;
           }
           name.ambiguous = true;
-          name.incompleteAssignment = opening;
+          name.assignment = "uncertain";
         }
         awaitingValue = isBarePiiLabel(line, patterns);
         if (name) {
@@ -299,7 +339,7 @@ export function stripInlinePiiLines(
       // Validation stops at the last cell. Restore continuation checks
       // before processing any unverified text, including a page break.
       name.active = true;
-      name.afterRow = true;
+      name.assignment = "verified";
     }
   }
   return { kept, removed, count, awaitingValue };
@@ -318,6 +358,7 @@ function protectPdfRows(
   rules: PiiProfileRules,
   name: NameBoundary,
   breakdown: PiiRemovalBreakdown,
+  assignmentSections: ReadonlySet<string>,
 ) {
   const visible = lines.map((masked, index) => {
     if (
@@ -363,6 +404,17 @@ function protectPdfRows(
       if (unwrap && first === last) continue;
       const current = lines[first];
       const next = lines[first + 1];
+      // Defer only a whole, unmodified bare label to the inline rules.
+      // They still remove it unless the original section proves the activity.
+      if (
+        first === last &&
+        assignmentSections.has(rows[first]?.sectionId ?? "") &&
+        current === match[0] &&
+        current === visible[first] &&
+        rules.pdfAnonymousAssignment?.label.test(current) &&
+        isInlinePiiLine(current, rules.inlineLabelPatterns)
+      )
+        continue;
       if (
         first === last &&
         current &&
@@ -509,6 +561,14 @@ export function sanitizeDocumentPii(
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const cells = new Map<string, Map<number, boolean>>();
+  const assignmentSections = new Set<string>();
+  const assignmentRules =
+    document.format === "pdf" && rules?.pdfAnonymousAssignment;
+  if (assignmentRules) {
+    for (const section of document.sections)
+      if (section.heading && assignmentRules.section.test(section.heading))
+        assignmentSections.add(section.id);
+  }
   const privateHeadings = new Set<string>();
   const contacts =
     document.format === "pdf" && rules?.pdfWrappedContacts
@@ -525,6 +585,7 @@ export function sanitizeDocumentPii(
                   rules,
                   name,
                   breakdown,
+                  assignmentSections,
                 )
             : undefined,
           literalRules,
@@ -552,16 +613,30 @@ export function sanitizeDocumentPii(
       literalRules &&
       previous &&
       samePdfHeading(previous.heading, section.heading, literalRules);
-    const repeatedHeading =
-      reprinted ||
-      ((name?.afterRow || name?.incompleteAssignment) &&
-        section.heading &&
-        (rules?.pdfAnonymousAssignment?.section.test(section.heading) ||
-          rules?.pdfAnonymousAssignment?.cover.test(section.heading)));
-    if (name && section.headingOnPage && !repeatedHeading) {
+    const guard = name?.assignment && rules?.pdfAnonymousAssignment;
+    const assignment = assignmentSections.has(section.id)
+      ? rules?.pdfAnonymousAssignment
+      : undefined;
+    const repeatedAssignment =
+      guard &&
+      section.heading &&
+      (assignment || guard.cover.test(section.heading));
+    // An arbitrary Roman numeral cannot open a public section, including
+    // when the next page inherits that same untrusted heading.
+    const unknownHeading =
+      guard?.nextSection &&
+      section.heading &&
+      !repeatedAssignment &&
+      !guard.nextSection.test(section.heading);
+    if (
+      name &&
+      section.headingOnPage &&
+      !reprinted &&
+      !repeatedAssignment &&
+      !unknownHeading
+    ) {
       name.active = false;
-      name.afterRow = false;
-      name.incompleteAssignment = false;
+      name.assignment = undefined;
     }
     const omitSection = () => {
       // Any private section can conceal a second course. Count label
@@ -581,7 +656,8 @@ export function sanitizeDocumentPii(
       if (name) name.active = false;
       breakdown.sections++;
     };
-    if (isPiiSection(section)) {
+    if (unknownHeading && name) name.ambiguous = true;
+    if (unknownHeading || isPiiSection(section)) {
       omitSection();
       continue;
     }
@@ -616,12 +692,6 @@ export function sanitizeDocumentPii(
     }
 
     const rawTextAnchors = htmlTextAnchors?.get(section.id);
-    const assignment =
-      document.format === "pdf" &&
-      section.heading &&
-      rules?.pdfAnonymousAssignment?.section.test(section.heading)
-        ? rules.pdfAnonymousAssignment
-        : undefined;
     const contactLines = contacts?.maskedLines.get(section.id);
     const breaks = pdfLineBreaks && new Set(pdfLineBreaks);
     const titles = literalRules ? pdfTitleSpans(section, literalRules) : [];
@@ -635,8 +705,7 @@ export function sanitizeDocumentPii(
         matchesAny(section.heading, [literalPdfHeading])) ||
       (assignment &&
         (pdfRoleEnds ||
-          name?.afterRow ||
-          name?.incompleteAssignment ||
+          name?.assignment ||
           section.lines.some((line) =>
             isInlinePiiLine(line.trim(), [assignment.label]),
           )));
@@ -677,11 +746,19 @@ export function sanitizeDocumentPii(
         if (!personal.has(row)) personal.set(row, true);
       }
       if (literalRules) {
+        const tableLabels = new Set(pdfRoleEnds?.map((row) => row - 1));
         for (const [row, line] of lines.entries()) {
+          if (personal.has(row) || titleRows.has(row)) continue;
+          // A complete geometric proof also covers the centred activity
+          // label. Never use it to reverse a contact mask or a personal cell.
+          const original = section.lines[row] ?? "";
+          const tutoring = assignment?.personalLabel?.test(original);
+          if (tutoring && tableLabels.has(row) && line === original) continue;
           if (
-            !personal.has(row) &&
-            !titleRows.has(row) &&
-            literalRules.standaloneRole.test(line)
+            (tutoring &&
+              (line !== original || !assignment?.label.test(line))) ||
+            literalRules.standaloneRole.test(line) ||
+            (assignment && name.prefix?.test(line))
           ) {
             name.ambiguous = true;
             personal.set(row, false);
@@ -697,11 +774,15 @@ export function sanitizeDocumentPii(
       pendingPersonalValue && (!section.headingOnPage || reprinted),
       name,
       anchors,
-      assignment,
-      document.format === "pdf" && pdfRoleEnds
-        ? new Set(pdfRoleEnds)
+      assignment
+        ? {
+            rules: assignment,
+            original: section.lines,
+            breaks,
+            roleEnds: pdfRoleEnds && new Set(pdfRoleEnds),
+          }
         : undefined,
-      !section.headingOnPage ? repeatedTitle : undefined,
+      !literalRules && !section.headingOnPage ? repeatedTitle : undefined,
     );
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
     breakdown.inlineZones += count;

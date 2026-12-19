@@ -274,7 +274,11 @@ export type PiiProfileRules = {
   pdfAnonymousAssignment?: {
     section: RegExp;
     cover: RegExp;
+    /** A complete subsequent heading that ends a possible personal continuation. */
+    nextSection?: RegExp;
     label: RegExp;
+    /** A role with a possible value must also guard subsequent free text. */
+    personalLabel?: RegExp;
     /** A self-contained academic entry within an otherwise unresolved block. */
     independentActivity: (line: string, afterRow: boolean) => boolean;
     /** Number of following lines covered by a positive rowEnd proof. */

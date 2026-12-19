@@ -133,7 +133,10 @@ function reconstructPageLines(
     const roleInItems =
       rules &&
       parts.length > 1 &&
-      (parts.some((part) => rules.personalRole.test(part)) ||
+      (parts.some(
+        (part) =>
+          rules.personalRole.test(part) || pii?.pdfNamePrefix?.test(part),
+      ) ||
         rules.personalRole.test(parts.join(" ")) ||
         rules.personalRole.test(parts.join("")));
     let line = "";
