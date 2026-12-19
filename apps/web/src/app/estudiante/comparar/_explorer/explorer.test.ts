@@ -522,6 +522,20 @@ describe("explorerView (M6-10)", () => {
             (d) => [d.sourceUrl, d.sourceQuote, d.conflict],
           ),
         ).toEqual([[windowed.callSourceUrl, windowed.callSourceQuote, false]]);
+
+        // When an explicit milestone matches the call window alongside another
+        // explicit milestone with the same interval, keep both in their order.
+        for (const ordered of [
+          [identical, matching],
+          [matching, identical],
+        ]) {
+          const corroborated =
+            detail([{ ...windowed, callDeadlines: ordered }])?.deadlines ?? [];
+          expect(new Set(corroborated.map((d) => d.key)).size).toBe(2);
+          expect(
+            corroborated.map((d) => [d.sourceUrl, d.sourceQuote, d.conflict]),
+          ).toEqual(ordered.map((d) => [d.sourceUrl, d.sourceQuote, false]));
+        }
       },
     );
 

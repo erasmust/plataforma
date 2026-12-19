@@ -251,6 +251,40 @@ describe("M6-14 · agenda", () => {
       conflict: false,
     });
     expect(view.upcoming[1]?.evidence).toHaveLength(1);
+
+    const second = {
+      ...identical,
+      sourceUrl: "https://example.test/portal-b",
+      sourceQuote: "Portal B: solicitudes del 1 al 20 de diciembre.",
+    };
+    for (const [first, other] of [
+      [identical, second],
+      [second, identical],
+    ] as const) {
+      const pair = offer("a", {
+        ...sameOnly,
+        callDeadlines: [first, other, first],
+      });
+      const expected = [
+        [first.sourceUrl, first.sourceQuote],
+        [other.sourceUrl, other.sourceQuote],
+      ];
+      expect(
+        buildAgenda(
+          [dest("d", [pair])],
+          "2026-12-10",
+        ).upcoming[0]?.evidence.map((e) => [e.sourceUrl, e.sourceQuote]),
+      ).toEqual(expected);
+      expect(
+        offerDeadlines([pair]).map((d) => [d.sourceUrl, d.sourceQuote]),
+      ).toEqual(expected);
+      expect(
+        offerDeadlines([pair], "summary").map((d) => [
+          d.sourceUrl,
+          d.sourceQuote,
+        ]),
+      ).toEqual([expected[0]]);
+    }
   });
   it("flags a conflict when only startsAt differs without tainting subsanación (#362)", () => {
     const route = offer("a", {

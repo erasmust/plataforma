@@ -852,20 +852,24 @@ describe("student home: deadlines and alerts", () => {
       ).alerts.some((alert) => alert.kind === "plazo"),
     ).toBe(false);
 
+    const sameAsCall = {
+      key: "solicitud",
+      label: "Solicitud",
+      startsAt: "2026-12-01",
+      endsAt: "2026-12-06",
+      sourceUrl: a.callSourceUrl,
+      sourceQuote: a.callSourceQuote,
+    };
+    const otherExplicit = {
+      ...sameAsCall,
+      sourceUrl: "https://example.test/portal-b",
+      sourceQuote: "Portal B: solicitudes del 1 al 6 de diciembre.",
+    };
     const identical = {
       ...a,
       applicationOpensAt: "2026-12-01",
       applicationClosesAt: "2026-12-06",
-      callDeadlines: [
-        {
-          key: "solicitud",
-          label: "Solicitud",
-          startsAt: "2026-12-01",
-          endsAt: "2026-12-06",
-          sourceUrl: a.callSourceUrl,
-          sourceQuote: a.callSourceQuote,
-        },
-      ],
+      callDeadlines: [sameAsCall],
     };
     expect(
       upcomingDeadlines(
@@ -874,6 +878,23 @@ describe("student home: deadlines and alerts", () => {
         "2026-12-04",
       ),
     ).toHaveLength(1);
+    for (const [ordered, expected] of [
+      [[sameAsCall, otherExplicit], sameAsCall],
+      [[otherExplicit, sameAsCall], otherExplicit],
+    ] as const) {
+      expect(
+        upcomingDeadlines(
+          [
+            {
+              ...dest,
+              offers: [{ ...identical, callDeadlines: [...ordered] }],
+            },
+          ],
+          interests,
+          "2026-12-04",
+        ).map((d) => [d.sourceUrl, d.sourceQuote]),
+      ).toEqual([[expected.sourceUrl, expected.sourceQuote]]);
+    }
   });
 
   it("limits the summary after merging, excluding past dates and sorting", () => {
