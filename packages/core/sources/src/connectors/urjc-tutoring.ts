@@ -26,13 +26,13 @@ function independentActivity(line: string, verified: boolean) {
 }
 
 const tutoringRole =
-  /(?:tutor(?:[ií]as?|a|\/a|es|as|s)|(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|responsable\s+de\s+la\s+asignatura)/;
+  /(?:tutor(?:[ií]as?|a|\/a|es|as|s)|(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|responsable\s+de\s+la\s+asignatura|(?:profesor(?:a|es|as|\/a)?|docentes?)(?=\s*[:：]\s*$))/;
 
 export const tutoringAssignment = {
   section:
     /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?)\s*[:.]?$/iu,
   nextSection:
-    /^(?:V|VI|VII|VIII)\s*\.?\s*[-–—]\s*(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$/iu,
+    /^(?:V|VI|VII|VIII)\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$/iu,
   label: /^tutor[ií]as?$/iu,
   personalLabel: new RegExp(
     String.raw`^(?:${tutoringRole.source}|tutor(?!\s*[:：]\s*$))(?=\s|\p{P}|$)`,

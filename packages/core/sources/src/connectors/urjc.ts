@@ -166,9 +166,11 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     cover,
     staffHeading,
     /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*[:.]?$/i,
+    tutoringAssignment.nextSection,
     /^(?:I|II(?:\.[AB])?|III|IV|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*.+/i,
   ],
-  pdfTopicEndPattern: /^V\s*\.?\s*[-–—]\s*.+/i,
+  pdfTopicEndPattern:
+    /^V\s*(?:\.?\s*[-–—]\s*.+|\.\s+(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$)/iu,
   isPdfTopic: (heading, line, beforeEnd, previous) =>
     // A numbered subheading within the directory does not end the private section.
     (staffHeading.test(heading) &&
@@ -200,6 +202,8 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     pdfWrappedContacts: true,
     pdfNamePrefix:
       /^(?:(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\s*\.|(?:dr|prof|d|sr)(?:\s*\.)?\s*[ªº](?:\s*\.)?)/iu,
+    pdfEmbeddedNamePrefix:
+      /(?<![\p{L}\p{N}+])(?:(?:[Dd][Rr][Aa]?|[Pp][Rr][Oo][Ff][Aa]?|[Dd][ÑñNn][Aa]|[Ll][Ii][Cc]|[Ss][Rr][Aa]?|[Ss][RrÑñ][Tt][Aa])\s*\.|(?:[Dd][Rr]|[Pp][Rr][Oo][Ff]|[Dd]|[Ss][Rr])(?:\s*\.)?\s*[ªº](?:\s*\.)?|D\s*\.\s*\p{Lu})/u,
     pdfAnonymousAssignment: { ...tutoringAssignment, cover },
     pdfLiteralEvidence: {
       cover,
