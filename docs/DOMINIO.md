@@ -189,6 +189,8 @@ pnpm --filter @ea/worker exec tsx src/commands/uam-inventory.ts \
   --admissions-url 'https://www.uam.es/BOUAM/documento/1446869804530/BOUAM_2026_02_de_05-03-2026_I.3.12_Acuerdo_13CG_de_12-02-2026.pdf?blobheader=application%2Fpdf'
 ```
 
+El inventario cuenta los códigos válidos distintos del listado, incluso cuando falta la guía canónica de una asignatura. Una cabecera sin códigos válidos deja el total del plan sin acreditar. El [procedimiento de reanudación](../infra/README.md#inventario-y-manifiesto-de-ingestión) conserva las incidencias de guía por separado.
+
 El comando conserva el avance en `inventory.json` y los planes conciliados con SIGMA en `manifest.json`. Usa un directorio privado fuera de Git y reserva una ventana para descubrimiento compartida con la captura. Las fichas que remiten a un portal externo quedan pendientes de evaluar esa fuente. Si el periodo de la guía agrupa varios planes o el idioma depende del grupo, la extracción conserva la incertidumbre para la revisión. Cada guía se extrae de su pestaña española.
 
 ### 5.2 Fuentes de guías de destino evaluadas (adelanto de I1-11)
