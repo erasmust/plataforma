@@ -928,4 +928,69 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
       }
     },
   );
+
+  it.each([
+    {
+      name: "single bare word before section end",
+      pages: (term: string) => [["Tutor:", term, ...nextSection]],
+      first: "Topografía",
+      second: "Cartografía",
+      expectedContents: [[activity]],
+    },
+    {
+      name: "single bare word before another topic",
+      pages: (term: string) => [
+        ["Tutor:", term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "Topografía",
+      second: "Cartografía",
+      expectedContents: [[activity, "Tema siguiente."]],
+    },
+    {
+      name: "single bare word across a page break before another topic",
+      pages: (term: string) => [["Tutor:"], [term, "Tema siguiente."]],
+      first: "Topografía",
+      second: "Cartografía",
+      expectedContents: [[activity], ["Tema siguiente."]],
+    },
+    {
+      name: "multi-word text reaching section end",
+      pages: (term: string) => [["Tutor:", term, ...nextSection]],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity]],
+    },
+    {
+      name: "multi-word text across a page break reaching section end",
+      pages: (term: string) => [["Tutor:"], [term, ...nextSection]],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity]],
+    },
+    {
+      name: "multi-word text reaching end of document",
+      pages: (term: string) => [["Tutor:", term]],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity]],
+    },
+  ])(
+    "marks hidden uncorroborated text after Tutor: as partial ($name)",
+    async ({ pages, first, second, expectedContents }) => {
+      const aPages = pages(first);
+      const bPages = pages(second);
+      const a = await read(aPages[0] ?? [], ...aPages.slice(1));
+      const b = await read(bPages[0] ?? [], ...bPages.slice(1));
+      expect(a.fingerprints.fileSha256).not.toBe(b.fingerprints.fileSha256);
+      expect(a.fingerprints.normalizedTextSha256).toBe(
+        b.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [a, b]) {
+        expectAmbiguous(guide);
+        expectContents(guide, ...expectedContents);
+        expect(guide.normalized).not.toContain("Topografía");
+        expect(guide.normalized).not.toContain("Cartografía");
+      }
+    },
+  );
 });
