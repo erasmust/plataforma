@@ -46,6 +46,13 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   pdfPeriodEvidence: {
     heading: /^Frequency of the$/,
     valuePattern: /^(The module is offered [^.\n]+ semesters?\.)\nmodule$/,
+    supplementaryStart: ({ text, headingOnPage }) => {
+      if (!headingOnPage) return 0;
+      // Separate any footer by structure, not by the notice's wording.
+      const boundary =
+        /(?:^|\n)module(?:\n|$)/.exec(text) ?? /^[^\n]+\.\n/.exec(text);
+      return boundary ? boundary.index + boundary[0].length : text.length;
+    },
   },
   sectionHeadingPatterns: [
     // Alternate two-column form. Require the opening words of the value when

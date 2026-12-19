@@ -427,6 +427,7 @@ export async function extractDocument(
     parsedDoc,
     profile.pii,
     htmlResult?.textAnchors,
+    profile.pdfPeriodEvidence?.heading,
   );
   const cleanDoc = sanitized.document;
   const pdfPeriods = checkPdfPeriodEvidence(parsedDoc, cleanDoc, profile);
@@ -725,14 +726,22 @@ export async function extractDocument(
       existingKeys.set(key, offsets);
     }
     for (const section of cleanDoc.sections) {
-      if (!section.text || pdfPeriods?.interrupted.has(section)) continue;
+      if (!section.text) continue;
       // Supplementary evidence must respect the same redaction boundaries
       // as the academic fields, even when no field uses this section.
       const literalSpans = sanitized.pdfTextRanges?.get(section);
+      const interrupted = pdfPeriods?.interrupted.has(section);
+      if (interrupted && !literalSpans) continue;
+      const minimum = interrupted
+        ? (profile.pdfPeriodEvidence?.supplementaryStart(section) ??
+          section.text.length)
+        : 0;
       const ranges = literalSpans ?? [
         { startOffset: 0, endOffset: section.text.length },
       ];
-      for (const { startOffset, endOffset } of ranges) {
+      for (const { startOffset: start, endOffset } of ranges) {
+        const startOffset = Math.max(start, minimum);
+        if (startOffset >= endOffset) continue;
         const text = section.text.slice(startOffset, endOffset);
         const key = `${section.page ?? ""}|${section.heading ?? ""}|${text}`;
         const offsets = existingKeys.get(key);

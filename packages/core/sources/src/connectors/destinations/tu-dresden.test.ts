@@ -76,6 +76,82 @@ describe("FU-08 · interrupted sections", () => {
     );
   });
 
+  it("does not mistake an unrelated discarded section for a cut", async () => {
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          [
+            "Responsible lecturer",
+            "Hidden Name",
+            `${heading} ${sentence}`,
+            "module",
+            "Workload 90 hours",
+            "Responsible lecturer",
+            "Hidden Name",
+          ],
+        ],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBe(sentence);
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(normalizer.version);
+    expect(JSON.stringify(result)).not.toContain("Hidden");
+  });
+
+  it("keeps repeated notices at distinct offsets and never joins them over a contact", async () => {
+    const result = await readInterruptedGuide([
+      `${heading} ${sentence}`,
+      "module",
+      notice,
+      "hidden@example.test",
+      notice,
+    ]);
+    const offsets = [
+      `${sentence}\nmodule\n`.length,
+      `${sentence}\nmodule\n${notice}\n`.length,
+    ];
+    expect(
+      result.fragments.filter((f) => f.locator.section === heading),
+    ).toMatchObject(
+      offsets.map((startOffset) => ({
+        field: "section",
+        text: notice,
+        locator: { startOffset, endOffset: startOffset + notice.length },
+      })),
+    );
+  });
+
+  it("keeps a contiguous notice beside an email without a label tail", async () => {
+    const result = await readInterruptedGuide([
+      `${heading} ${sentence}`,
+      `hidden@example.test ${notice}`,
+    ]);
+    const startOffset = sentence.length + 1;
+    expect(
+      result.fragments.filter((f) => f.locator.section === heading),
+    ).toMatchObject([
+      {
+        field: "section",
+        text: notice,
+        locator: { startOffset, endOffset: startOffset + notice.length },
+      },
+    ]);
+  });
+
+  it("does not reconstruct a notice interrupted by an inline contact", async () => {
+    const result = await readInterruptedGuide([
+      `${heading} ${sentence}`,
+      "module",
+      "Only the German hidden@example.test version is legally binding.",
+    ]);
+    expect(result.fragments.some((f) => f.locator.section === heading)).toBe(
+      false,
+    );
+  });
+
   it.each([
     ["hidden@example.test", notice],
     [

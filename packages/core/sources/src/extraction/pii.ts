@@ -328,6 +328,7 @@ export function sanitizeDocumentPii(
   document: StructuredDocument,
   rules?: PiiProfileRules,
   htmlTextAnchors?: ReadonlyMap<string, RawHtmlSectionAnchors>,
+  literalPdfHeading?: RegExp,
 ): SanitizedDocumentResult {
   const breakdown = emptyPiiBreakdown();
   breakdown.metadata = document.droppedMetadataCount;
@@ -402,6 +403,10 @@ export function sanitizeDocumentPii(
     const contactLines = contacts?.maskedLines.get(section.id);
     const trackPdf =
       contactLines ||
+      (document.format === "pdf" &&
+        literalPdfHeading &&
+        section.heading &&
+        matchesAny(section.heading, [literalPdfHeading])) ||
       (assignment &&
         (pdfRoleEnds ||
           name?.afterRow ||
