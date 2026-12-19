@@ -717,6 +717,79 @@ describe("FU-09 · literal marginal punctuation in clean sections", () => {
     ).toBe(false);
   });
 
+  it("keeps 1.2.0 multiline title coverage and identity guards untouched alongside bulleted sections", async () => {
+    const enDashTitle = card(
+      staff + course("012345 - ALGORITHMS –<br>MODULE A"),
+      separateTitleCard("Topics", brBody) +
+        separateTitleCard("Expected learning outcomes", brBody),
+    );
+    const enDashResult = await extractDocument(
+      enDashTitle,
+      polimiExtractionProfile,
+    );
+    expect(enDashResult.qualityReport.needsReview).toBe(false);
+    expect(enDashResult.fields).toMatchObject({
+      code: "012345",
+      title: "ALGORITHMS – MODULE A",
+      credits: { value: "5.00", system: "CFU" },
+      contents: expectedBullets,
+      learningOutcomes: expectedBullets,
+    });
+    expect(enDashResult.fragments.find((f) => f.field === "title")?.text).toBe(
+      "ALGORITHMS –\nMODULE A",
+    );
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(enDashTitle))?.partial,
+    ).toBe(false);
+
+    const separateTitle = card(
+      staff +
+        row("ID Code", "012345") +
+        row("Course Title", "DISTRIBUTED<br>SYSTEMS"),
+      separateTitleCard("Topics", brBody) +
+        separateTitleCard("Expected learning outcomes", brBody),
+    );
+    const separateResult = await extractDocument(
+      separateTitle,
+      polimiExtractionProfile,
+    );
+    expect(separateResult.qualityReport.needsReview).toBe(false);
+    expect(separateResult.fields).toMatchObject({
+      code: "012345",
+      title: "DISTRIBUTED\nSYSTEMS",
+      contents: expectedBullets,
+      learningOutcomes: expectedBullets,
+    });
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(separateTitle))
+        ?.partial,
+    ).toBe(false);
+
+    for (const rows of [
+      row("ID Code", "012345") + row("Course Title", "PART-<br>IAL"),
+      row("ID Code", "012345") +
+        row(
+          "Course Title",
+          'FIRST<br><span class="lecturers">STAFFMARK</span>',
+        ),
+      course("012345 - FIRST<br>Lecturer(s): STAFFMARK"),
+    ]) {
+      const input = card(
+        rows,
+        separateTitleCard("Topics", brBody) +
+          separateTitleCard("Expected learning outcomes", brBody),
+      );
+      const cut = await extractDocument(input, polimiExtractionProfile);
+      expect(cut.qualityReport.needsReview).toBe(true);
+      expect(cut.fields.title).toBeNull();
+      expect(cut.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(JSON.stringify(cut)).not.toContain("STAFFMARK");
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(true);
+    }
+  });
+
   it("preserves clean marginal punctuation in headings but rejects PII in headings", async () => {
     const intact = card(
       first + staff,
