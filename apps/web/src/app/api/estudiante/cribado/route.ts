@@ -1,5 +1,6 @@
 import { type ScreeningError, screenDestinationsForStudent } from "@ea/engine";
 import { getActor } from "@ea/identity";
+import { madridDate } from "../../../../lib/madrid-date";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -31,13 +32,19 @@ function optionalQueryParam(
 export async function GET(request: Request): Promise<Response> {
   const actor = await getActor(request.headers);
   const url = new URL(request.url);
+  const now = new Date();
 
-  const result = await screenDestinationsForStudent(actor, {
-    callId: optionalQueryParam(url.searchParams, "callId"),
-    programmeId: optionalQueryParam(url.searchParams, "programmeId"),
-    contextId: optionalQueryParam(url.searchParams, "contextId"),
-    ownerUserId: optionalQueryParam(url.searchParams, "ownerUserId"),
-  });
+  const result = await screenDestinationsForStudent(
+    actor,
+    {
+      asOf: madridDate(now),
+      callId: optionalQueryParam(url.searchParams, "callId"),
+      programmeId: optionalQueryParam(url.searchParams, "programmeId"),
+      contextId: optionalQueryParam(url.searchParams, "contextId"),
+      ownerUserId: optionalQueryParam(url.searchParams, "ownerUserId"),
+    },
+    now,
+  );
 
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
