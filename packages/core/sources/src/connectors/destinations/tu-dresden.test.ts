@@ -18,6 +18,108 @@ const source = {
   url: "https://example.test/module.pdf",
 };
 
+async function readInterruptedGuide(lines: string[], nextPage?: string[]) {
+  const first = [
+    "Module number: SYN42",
+    "Module name: Fictional Systems",
+    "Content A synthetic experiment.",
+    "Credits and grades 4 credit points.",
+    ...lines,
+  ];
+  const input = {
+    ...source,
+    bytes: buildSyntheticPdf({ pages: nextPage ? [first, nextPage] : [first] }),
+  };
+  const result = await extractDocument(input, tuDresdenExtractionProfile);
+  const normalized = await normalizer.normalize(input);
+  expect(JSON.stringify([result, normalized])).not.toMatch(
+    /hidden|example[.]test/i,
+  );
+  expect(result.fields.period).toBeNull();
+  expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+  expect(result.qualityReport.needsReview).toBe(true);
+  expect(result.qualityReport.reasons).toEqual([
+    "doubtful:period:unlocatable_evidence",
+  ]);
+  expect((await computeFingerprints(input, normalizer)).normalizerVersion).toBe(
+    `${normalizer.version}+partial`,
+  );
+  return result;
+}
+
+describe("FU-08 · interrupted sections", () => {
+  it.each([
+    ["every", "Responsible lecturer", "winter semester."],
+    ["only if", "RESPONSIBLE LECTURER:", "enough students register."],
+    ["in the", "Responsible lecturer:", "summer."],
+  ])(
+    "withholds a value cut after %s by a discarded section",
+    async (start, label, end) => {
+      const result = await readInterruptedGuide([
+        `${heading} The module is offered ${start}`,
+        label,
+        "Hidden Name",
+        end,
+        "module",
+        "Workload 90 hours",
+      ]);
+      expect(result.fragments.some((f) => f.locator.section === heading)).toBe(
+        false,
+      );
+    },
+  );
+
+  it("detects an intervening personal section on the next page", async () => {
+    await readInterruptedGuide(
+      [`${heading} The module is offered in winter`],
+      ["Responsible lecturer", "Hidden Name", "only by arrangement.", "module"],
+    );
+  });
+
+  it.each([
+    ["hidden@example.test", notice],
+    [
+      "Responsible lecturer: Hidden Name",
+      "The German text alone takes precedence.",
+    ],
+    [
+      "hidden@example.test",
+      "Only the German version of this description\nis legally binding.",
+    ],
+  ])(
+    "preserves a separate literal notice after %s",
+    async (contact, legend) => {
+      const result = await readInterruptedGuide([
+        `${heading} ${sentence}`,
+        "module",
+        contact,
+        ...legend.split("\n"),
+      ]);
+      const section = result.document.sections.find(
+        (s) => s.heading === heading,
+      );
+      const startOffset = `${sentence}\nmodule\n`.length;
+      const endOffset = startOffset + legend.length;
+      expect(section?.text.slice(startOffset, endOffset)).toBe(legend);
+      expect(
+        result.fragments.filter((f) => f.locator.section === heading),
+      ).toMatchObject([
+        {
+          field: "section",
+          text: legend,
+          locator: {
+            page: 1,
+            section: heading,
+            selector: null,
+            startOffset,
+            endOffset,
+          },
+        },
+      ]);
+    },
+  );
+});
+
 describe("FU-08 · split frequency heading", () => {
   it("quotes only the complete sentence in the value column and keeps the AR-13 projection", async () => {
     const bytes = buildSyntheticPdf({
