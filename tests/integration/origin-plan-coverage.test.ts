@@ -568,6 +568,12 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
       reason: "identificador o título de asignatura no interpretable",
       evidence: { url: baseUrl, quote: "Listado ficticio" },
     };
+    const urjcPlan = {
+      ...urjcInput,
+      centerCode: null,
+      listingUrl: baseUrl,
+      evidence: { url: baseUrl, quote: "Listado ficticio" },
+    };
     const scope = {
       connectorId,
       academicYear,
@@ -585,12 +591,11 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
             ...scope,
             evidence: { url: baseUrl, quote: "Listado ficticio" },
           },
+          urjcPlan,
           {
-            ...urjcInput,
+            ...urjcPlan,
+            planCode: "URJC-LEGACY",
             incidents: [legacyIncident],
-            centerCode: null,
-            listingUrl: baseUrl,
-            evidence: { url: baseUrl, quote: "Listado ficticio" },
           },
         ],
       }),
@@ -615,10 +620,12 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
       version: 1,
       plans: [
         { centerCode: "TEST", listingUrl: baseUrl, ...report },
+        { centerCode: null, listingUrl: baseUrl, ...urjcReport, incidents: [] },
         {
           centerCode: null,
           listingUrl: baseUrl,
           ...urjcReport,
+          planCode: "URJC-LEGACY",
           incidents: [{ code: null, reason: legacyIncident.reason }],
         },
       ],
