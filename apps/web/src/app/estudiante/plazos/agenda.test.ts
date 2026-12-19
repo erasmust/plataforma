@@ -134,6 +134,76 @@ describe("M6-14 · agenda", () => {
       ).toHaveLength(1);
     },
   );
+  it.each(["application", "solicitud"])(
+    "keeps the call citation alongside matching and conflicting %s milestones (#362)",
+    (key) => {
+      const matching = {
+        key,
+        label: "Solicitud",
+        startsAt: "2026-12-01",
+        endsAt: "2026-12-20",
+        sourceUrl: "https://example.test/portal-solicitud",
+        sourceQuote:
+          "Portal de movilidad: solicitud del 1 al 20 de diciembre de 2026.",
+      };
+      const conflicting = {
+        key,
+        label: "Solicitud",
+        startsAt: "2026-12-01",
+        endsAt: "2026-12-22",
+        sourceUrl: "https://example.test/aviso-ampliacion",
+        sourceQuote:
+          "Aviso del centro: solicitudes abiertas hasta el 22 de diciembre de 2026.",
+      };
+      const route = offer("a", {
+        applicationOpensAt: "2026-12-01",
+        applicationClosesAt: "2026-12-20",
+        callSourceUrl: "https://example.test/convocatoria",
+        callSourceQuote:
+          "Convocatoria oficial: solicitud del 1 al 20 de diciembre de 2026.",
+        callDeadlines: [matching, matching, conflicting],
+      });
+      const view = buildAgenda([dest("d", [route])], "2026-12-10");
+      expect(view.upcoming).toEqual([]);
+      expect(view.past).toEqual([]);
+      expect(view.pending).toMatchObject([
+        {
+          conflict: true,
+          start: null,
+          end: null,
+          date: null,
+        },
+      ]);
+      expect(
+        view.pending[0]?.evidence.map((e) => ({
+          sourceUrl: e.sourceUrl,
+          sourceQuote: e.sourceQuote,
+          startsAt: e.startsAt,
+          endsAt: e.endsAt,
+        })),
+      ).toEqual([
+        {
+          sourceUrl: route.callSourceUrl,
+          sourceQuote: route.callSourceQuote,
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+        },
+        {
+          sourceUrl: matching.sourceUrl,
+          sourceQuote: matching.sourceQuote,
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+        },
+        {
+          sourceUrl: conflicting.sourceUrl,
+          sourceQuote: conflicting.sourceQuote,
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-22",
+        },
+      ]);
+      expect(view.pending[0]?.application).toBe(true);
+    },
+  );
   it("keeps corroborating sources together without repeating the event in Home", () => {
     const evidence = milestone("correction", today);
     const route = offer("a", {
