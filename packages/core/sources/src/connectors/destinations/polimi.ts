@@ -169,6 +169,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
     ],
+    preserveCleanHtmlPunctuation: true,
   },
   fields: {
     code: [
@@ -287,8 +288,10 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       if (
         titles.some(
           ({ label, value }) =>
-            COURSE_LABEL.test(label) &&
-            !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")),
+            (COURSE_LABEL.test(label) &&
+              (!/^\d{5,8}[ \t]*[-–—][ \t]*\S/.test(value) ||
+                !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")))) ||
+            /[-–—]\n/.test(value),
         )
       )
         return { field: "title", reason: "unlocatable_evidence" };
