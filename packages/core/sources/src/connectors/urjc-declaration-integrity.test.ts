@@ -41,16 +41,25 @@ async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
 }
 
 describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
-  it.each(["experimental", "IV.-Contenidos"])(
-    "protege la etiqueta incluso si sigue otra celda en la fila de %s",
-    async (text) => {
+  it.each([
+    ["experimental", "Docente", 320],
+    [contents, "Docente", 320],
+    ["experimental", "Docente", 250],
+    [contents, "Docente", 250],
+    ["experimental", "Docente", 241],
+    ["experimental", "Docente", null],
+    ["experimental", "Teacher", null],
+    [contents, "Subject coordinator", null],
+  ] as const)(
+    "protege la celda con cargo y valor independientemente del espaciado (%#)",
+    async (text, role, x) => {
       const r = await read([
         [
           cover,
           "Asignatura: Trazado",
           { text, x: 48, y: 728 },
-          { text: "Docente", x: 200, y: 728 },
-          { text: "Marcadorficticio", x: 320, y: 728 },
+          { text: x ? role : `${role} Marcadorficticio`, x: 200, y: 728 },
+          ...(x ? [{ text: "Marcadorficticio", x, y: 728 }] : []),
           degree,
         ],
         second,
@@ -145,14 +154,21 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
       expect(r.projection?.partial).toBe(true);
     },
   );
-  it.each(["Nombre y apellidos:", "Actividades. Docente", "Teacher:"])(
-    "mantiene la espera tras la reimpresión de IV con «%s»",
-    async (label) => {
+  it.each(
+    ["Nombre y apellidos:", "Actividades. Docente", "Teacher:"].flatMap(
+      (label) =>
+        [contents, `${contents}:`, "IV. Contenidos", "IV.-CONTENIDOS ."].map(
+          (heading) => ({ label, heading }),
+        ),
+    ),
+  )(
+    "mantiene la espera de $label tras la reimpresión de $heading",
+    async ({ label, heading }) => {
       const r = await read([
         first,
         second,
         [contents, "Actividades.", label],
-        [contents, "Marcadorficticio", "Otras."],
+        [heading, "Marcadorficticio", "Otras."],
       ]);
       expect(r.fields.contents).toBe("Actividades.\n\nOtras.");
       expect(
@@ -160,6 +176,16 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
       ).toEqual(["Actividades.", "Otras."]);
     },
   );
+  it("una sección diferente termina la espera del nombre", async () => {
+    const r = await read([
+      first,
+      second,
+      [contents, "Actividades.", "Nombre y apellidos:"],
+      ["III.-Resultados de aprendizaje", "Analizar figuras."],
+    ]);
+    expect(r.fields.learningOutcomes).toBe("Analizar figuras.");
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
   it.each([
     ["Trazado 555", "000 000"],
     ["Trazado 555 000", "000"],
@@ -198,6 +224,7 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
   });
   it.each([
     ["Formación docente en", "el aula"],
+    ["Formación docente", "en el aula"],
     ["Teaching materials for", "teachers in training"],
     ["Análisis 101", "edición 2025-26"],
   ])(
@@ -333,6 +360,43 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
 });
 
 describe("FU-01 · procedencia de los campos", () => {
+  it.each(["Docente", "Teacher", "Equipo docente", "Docente Marcadorficticio"])(
+    "bloquea la mezcla aunque se descarte la identificación con %s",
+    async (role) => {
+      const r = await read([
+        first,
+        second,
+        [
+          { text: id, x: 48, y: 760 },
+          { text: role, x: 320, y: 760 },
+          { text: "Marcadorficticio", x: 320, y: 744 },
+          "Código: SYN-404",
+          "Créditos: 9",
+        ],
+        [contents, "Contenido de SYN-404."],
+      ]);
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.reasons).toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(r.fragments).toEqual([]);
+      expect(Object.values(r.fields).filter((v) => v !== null)).toEqual([[]]);
+    },
+  );
+  it("una identificación retirada impide atribuir el contenido incluso sin un segundo código legible", async () => {
+    const r = await read([
+      first,
+      second,
+      [`${id} Docente`, "Marcadorficticio", "Créditos: 9"],
+      last,
+    ]);
+    expect(r.fields.code).toBeNull();
+    expect(r.fields.credits).toBeNull();
+    expect(r.fields.contents).toBeNull();
+    expect(r.fragments).toEqual([]);
+    expect(r.projection?.partial).toBe(true);
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
   it.each([
     "Código: SYN-404,",
     "Cod. asignatura: SYN-404;",
@@ -478,6 +542,36 @@ describe("FU-01 · procedencia de los campos", () => {
 });
 
 describe("FU-01 · límites de portada y citas", () => {
+  it.each(["Inglés A", "Inglés B", "INGLÉS A", "Inglés DE"])(
+    "el nivel de %s no invalida una declaración dudosa de créditos",
+    async (value) => {
+      const r = await read([
+        [cover, `Asignatura: ${value}`, "Créditos 6 para prácticas", degree],
+        [id, code, "Créditos: 9"],
+        last,
+      ]);
+      expect(r.fields.title).toBe(value);
+      expect(r.fields.credits).toBeNull();
+      expect(r.qualityReport.reasons).toContain(
+        "doubtful:credits:unparseable_credits",
+      );
+    },
+  );
+  it.each([
+    ["Tipo de asignatura: Obligatoria", degree],
+    ["Idioma de impartición: Inglés", degree],
+    ["GRADO FICTICIO", "Curso académico: 2026-27"],
+    ["GRADO FICTICIO", "Créditos: 6", "Curso académico: 2026-27"],
+  ])("limita el título ante metadatos de portada (%#)", async (...lines) => {
+    const r = await read([
+      [cover, `Asignatura: ${title}`, ...lines],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBe(title);
+    expect(r.fragments.find((f) => f.field === "title")?.text).toBe(title);
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
   it.each([
     "Créditos 6 obligatorios",
     "Credits 6 compulsory",
@@ -528,20 +622,20 @@ describe("FU-01 · límites de portada y citas", () => {
       expect(r.qualityReport.needsReview).toBe(true);
     },
   );
-  it.each([
-    "Código 101 para juristas",
-    "Créditos 101 para juristas",
-    "Credits 101 in practice",
-  ])("mantiene la continuación «%s»", async (line) => {
-    const r = await read([
-      [cover, "Introducción al", line, degree],
-      second,
-      last,
-    ]);
-    expect(r.fields.title).toBe(`Introducción al ${line}`);
+  it.each(
+    [
+      "Código 101 para juristas",
+      "Créditos 101 para juristas",
+      "Credits 101 in practice",
+    ].flatMap((line) =>
+      ["Introducción al", "Introducción a"].map((lead) => ({ line, lead })),
+    ),
+  )("mantiene la continuación «$lead / $line»", async ({ line, lead }) => {
+    const r = await read([[cover, lead, line, degree], second, last]);
+    expect(r.fields.title).toBe(`${lead} ${line}`);
     expect(r.fields.credits?.value).toBe("6");
     expect(r.fragments.find((f) => f.field === "title")?.text).toBe(
-      `Introducción al\n${line}`,
+      `${lead}\n${line}`,
     );
     expect(r.qualityReport.needsReview).toBe(false);
   });
