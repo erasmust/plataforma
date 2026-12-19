@@ -83,6 +83,26 @@ function sectionGuide(heading: string, body: string, extra = "") {
 
 describe("FU-09 · section continuity", () => {
   const first = course("012345 - FIRST");
+  it("only flags an inline gap between surviving words in supplementary text", async () => {
+    const body = (separator: string) =>
+      card(
+        first,
+        `${topics}<h2>Other</h2><p>Start${separator}End</p>${directory}`,
+      );
+    const intact = body("<br>");
+    const result = await extractDocument(intact, {
+      ...polimiExtractionProfile,
+      includeSectionFragments: true,
+    });
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(intact))?.partial,
+    ).toBe(false);
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(body(privateBreak)))
+        ?.partial,
+    ).toBe(true);
+  });
   it.each([
     privateBreak,
     '<span class="lecturers"><br/></span>',
@@ -104,17 +124,19 @@ describe("FU-09 · section continuity", () => {
     expect(
       (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
     ).toBe(true);
-    const other = await extractDocument(
-      card(first, `${topics}<h2>Other</h2>${body}`),
-      {
-        ...polimiExtractionProfile,
-        includeSectionFragments: true,
-      },
-    );
+    const supplementary = card(first, `${topics}<h2>Other</h2>${body}`);
+    const other = await extractDocument(supplementary, {
+      ...polimiExtractionProfile,
+      includeSectionFragments: true,
+    });
     expect(other.fragments.some((f) => f.locator.section === "Other")).toBe(
       false,
     );
     expect(other.fields.contents).toBe("Synthetic models.");
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(supplementary))
+        ?.partial,
+    ).toBe(true);
   });
 
   it.each([
@@ -138,7 +160,13 @@ describe("FU-09 · section continuity", () => {
       ),
     ],
     ["inline", `<p>Expected learning outcomes: ${directory}</p>`],
-  ])("reports an entirely removed outcome in %s", async (_, body) => {
+    ["inline div", `<div>Expected learning outcomes: ${directory}</div>`],
+    ["definition break", `<dl>${definition(`Start${privateBreak}End`)}</dl>`],
+    [
+      "definition word break",
+      `<dl>${definition('Start<span class="lecturers"><wbr></span>End')}</dl>`,
+    ],
+  ])("reports a removed or interrupted outcome in %s", async (_, body) => {
     const input = card(first, body + topics);
     const result = await extractDocument(input, {
       ...polimiExtractionProfile,
@@ -157,6 +185,21 @@ describe("FU-09 · section continuity", () => {
     expect(JSON.stringify([result, projection])).not.toMatch(
       /STAFFMARK|PRIVATE|Method A/,
     );
+  });
+
+  it.each([
+    "<ul><li>Expected learning outcomes: Intact.</li></ul>",
+    "<div><p>Expected learning outcomes: Intact.</p></div>",
+    "<dl><dt>Lecturer(s)</dt><dd>STAFFMARK</dd><dt>Expected learning outcomes</dt><dd>Intact.</dd></dl>",
+  ])("locates an intact labelled value in %s", async (body) => {
+    const input = card(first + staff, body + topics);
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.learningOutcomes).toBe("Intact.");
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("STAFFMARK");
   });
 
   it.each([
@@ -188,6 +231,7 @@ describe("FU-09 · section continuity", () => {
       ["last", `<p>Start.</p>${separate(middle("A"))}`],
       ["plan between paragraphs", `<p>Start.</p>${plans}<p>End.</p>`],
       ["selector", `<p>Start.${directory}End.</p>`],
+      ["break", `<p>Start${privateBreak}End</p>`],
       ["text", "<p>Start. hidden@example.invalid End.</p>"],
     ])(
       `withholds interrupted ${heading} (%s) even with a fallback`,

@@ -85,6 +85,7 @@ export type ParsedHtmlResult = {
   checkCourseSections?: (clean: StructuredDocument) => {
     interrupted: Set<string>;
     fields: Set<ExtractedFieldName>;
+    partial: boolean;
     evidence: StructuredDocument;
   };
   querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
@@ -780,20 +781,27 @@ function captureCourseSections(
       root.querySelectorAll(selector),
     ),
   );
-  type Group = { heading: string | null; nodes: Node[]; planAfter?: number };
+  type Group = {
+    heading: string | null;
+    nodes: Node[];
+    textCount: number;
+    planAfter?: number;
+  };
   const snapshot = (original: boolean) => {
     const groups = new Map<HTMLElement | null, Group>();
-    let group: Group = { heading: null, nodes: [] };
+    let group: Group = { heading: null, nodes: [], textCount: 0 };
     groups.set(null, group);
     const visit = (node: Node) => {
       if (node.nodeType === NodeType.TEXT_NODE) {
-        if (normalizeLine(node.text)) group.nodes.push(node);
+        // Even a single space can be the only separator between two words.
+        group.nodes.push(node);
+        if (normalizeLine(node.text)) group.textCount++;
         return;
       }
       const el = node as HTMLElement;
       if (programmeTables.has(el)) {
         // A trailing plan is independent. A plan between paragraphs is a gap.
-        if (group.nodes.length) group.planAfter ??= group.nodes.length;
+        if (group.textCount) group.planAfter ??= group.textCount;
         return;
       }
       if (
@@ -803,23 +811,39 @@ function captureCourseSections(
       ) {
         const heading = normalizeLine(el.text);
         if (heading) {
-          group = { heading, nodes: [] };
+          group = { heading, nodes: [], textCount: 0 };
           groups.set(el, group);
           return;
         }
       }
+      if (
+        el.tagName === "BR" ||
+        el.tagName === "WBR" ||
+        BLOCK_TAGS.has(el.tagName)
+      )
+        group.nodes.push(el);
       for (const child of node.childNodes) visit(child);
     };
     visit(root);
     return groups;
   };
   const original = snapshot(true);
-  // Label rules can read a single value from a header with a separate staff
-  // row. Compare those candidates by original row, not by the whole header.
+  // A label can disappear with its value. Inventory each candidate by its
+  // original value container, independently of any neighbouring staff row.
   const labelled = new Map<
     string,
-    { field: ExtractedFieldName; value: string | null }
+    { field: ExtractedFieldName; value: string | null; breaks: HTMLElement[] }
   >();
+  const remember = (node: HTMLElement, label: string, value: string) => {
+    const field = fieldFor(label, "labelPattern");
+    if (!field || !value) return;
+    const key = `${selectorFor(node)}|${label}`;
+    labelled.set(key, {
+      field,
+      value: labelled.has(key) ? null : value,
+      breaks: node.querySelectorAll("br, wbr, hr"),
+    });
+  };
   for (const row of root.querySelectorAll("tr")) {
     const table = row.closest("table");
     if (table && programmeTables.has(table)) continue;
@@ -827,15 +851,86 @@ function captureCourseSections(
     const cells = readRowCells(row);
     for (let i = 0; i + 1 < cells.length; i += 2) {
       const label = normalizePiiLabel(cells[i]?.text ?? "");
-      const field = fieldFor(label, "labelPattern");
-      if (!field) continue;
-      const key = `${selectorFor(row)}|${label}`;
-      labelled.set(key, {
-        field,
-        value: labelled.has(key) ? null : (cells[i + 1]?.text ?? null),
-      });
+      remember(row, label, cells[i + 1]?.text ?? "");
+    }
+    for (const { node, lines } of cells) {
+      const header = node.querySelector(".row_header");
+      if (!header) continue;
+      const label = normalizePiiLabel(normalizeLine(header.text));
+      const index = lines.findIndex(
+        (line) => normalizePiiLabel(line) === label,
+      );
+      if (index >= 0)
+        remember(
+          node,
+          label,
+          lines
+            .slice(index + 1)
+            .join("\n")
+            .trim(),
+        );
     }
   }
+  for (const list of root.querySelectorAll("dl, dl div")) {
+    const table = list.closest("table");
+    if (table && programmeTables.has(table)) continue;
+    let label = "";
+    let sawDefinition = false;
+    const loose: string[] = [];
+    const flush = () => {
+      if (loose.length) remember(list, label, loose.join("\n").trim());
+      loose.length = 0;
+    };
+    for (const item of list.childNodes) {
+      const el =
+        item.nodeType === NodeType.ELEMENT_NODE ? (item as HTMLElement) : null;
+      if (el?.tagName === "DT" || el?.tagName === "DIV") {
+        flush();
+        sawDefinition = false;
+        label =
+          el.tagName === "DT" ? normalizePiiLabel(normalizeLine(el.text)) : "";
+      } else if (label && el?.tagName === "DD") {
+        sawDefinition = true;
+        loose.length = 0;
+        remember(
+          el,
+          label,
+          extractInlineLinesFromElement(el).join("\n").trim(),
+        );
+      } else if (label && list.tagName === "DIV" && !sawDefinition) {
+        if (el) loose.push(...extractInlineLinesFromElement(el));
+        else if (normalizeLine(item.text)) loose.push(normalizeLine(item.text));
+      }
+    }
+    flush();
+  }
+  // Match the outer block used by addLine, including lists and nested DIVs.
+  const inline = (block: HTMLElement) => {
+    if (
+      block.tagName === "TABLE" ||
+      block.tagName === "DL" ||
+      HEADING_TAGS.has(block.tagName)
+    )
+      return;
+    const record = (line: string) => {
+      const pair = extractInlineKeyValue(line, null, null);
+      if (pair) remember(block, pair.label, pair.value);
+    };
+    if (
+      BLOCK_TAGS.has(block.tagName) &&
+      !block.querySelector("h1, h2, h3, h4, h5, h6, table, dl")
+    ) {
+      for (const line of extractInlineLinesFromElement(block)) record(line);
+      return;
+    }
+    for (const child of block.childNodes) {
+      if (child.nodeType === NodeType.ELEMENT_NODE)
+        inline(child as HTMLElement);
+      else if (child.nodeType === NodeType.TEXT_NODE)
+        record(normalizeLine(child.text));
+    }
+  };
+  inline(root);
   const check = (parsed: StructuredSection[], clean: StructuredDocument) => {
     const fields = new Set<ExtractedFieldName>();
     const interrupted = new Set<string>();
@@ -849,14 +944,32 @@ function captureCourseSections(
       }
     };
     const remaining = snapshot(false);
-    for (const [node, { heading, nodes, planAfter }] of original) {
+    const retainedNodes = new Set(
+      [...remaining.values()].flatMap((group) => group.nodes),
+    );
+    let lostSeparator = false;
+    for (const [node, { heading, nodes, textCount, planAfter }] of original) {
       const kept = remaining.get(node);
       if (
         kept?.heading !== heading ||
-        (planAfter !== undefined && planAfter < nodes.length) ||
+        (planAfter !== undefined && planAfter < textCount) ||
         kept.nodes.length !== nodes.length ||
         nodes.some((n, i) => kept.nodes[i] !== n)
       ) {
+        // A supplementary quote may join two words even if another, unrelated
+        // staff entry was also removed. A retained block or break separates them.
+        let previousText = -1;
+        for (const [index, part] of nodes.entries()) {
+          if (!retainedNodes.has(part)) continue;
+          if (
+            part.nodeType === NodeType.TEXT_NODE &&
+            normalizeLine(part.text)
+          ) {
+            if (previousText >= 0 && index > previousText + 1)
+              lostSeparator = true;
+            previousText = index;
+          } else previousText = -1;
+        }
         mark(heading, ids.get(node));
         if (kept) mark(kept.heading, ids.get(node));
       }
@@ -876,7 +989,12 @@ function captureCourseSections(
         const field = fieldFor(pair.label, "labelPattern");
         if (!field) continue;
         const key = `${pair.selector}|${pair.label}`;
-        if (pair.selector && missing.get(key)?.value === pair.value)
+        const source = missing.get(key);
+        if (
+          pair.selector &&
+          source?.value === pair.value &&
+          source.breaks.every((node) => retainedNodes.has(node))
+        )
           missing.delete(key);
         else if (interrupted.has(section.id)) fields.add(field);
       }
@@ -886,7 +1004,12 @@ function captureCourseSections(
       ...clean,
       sections: clean.sections.filter((s) => !withheld.has(s.id)),
     };
-    return { interrupted, fields, evidence };
+    return {
+      interrupted,
+      fields,
+      evidence,
+      partial: lostSeparator || fields.size > 0,
+    };
   };
   return { ids, check };
 }

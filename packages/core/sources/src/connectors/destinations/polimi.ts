@@ -332,7 +332,7 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
           text,
           partial: Boolean(
             parsed.checkCourseRows?.(document) ||
-              parsed.checkCourseSections?.(document).fields.size,
+              parsed.checkCourseSections?.(document).partial,
           ),
         }
       : null;
