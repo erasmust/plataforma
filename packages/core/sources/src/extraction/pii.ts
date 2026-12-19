@@ -7,8 +7,10 @@ import {
 import {
   collectPdfTitles,
   type IntactRow,
+  type PdfDeclarations,
   type PdfTitleEvidence,
   pdfTitleSpans,
+  trackPdfDeclarations,
 } from "./pdf-evidence.ts";
 import { normalizeLine } from "./text.ts";
 import type {
@@ -440,6 +442,7 @@ export type SanitizedDocumentResult = {
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
   /** Complete, sanitized PDF declarations and coverage of the original spans. */
   pdfTitles?: PdfTitleEvidence;
+  pdfDeclarations?: PdfDeclarations;
 };
 
 /**
@@ -511,6 +514,9 @@ export function sanitizeDocumentPii(
 
   const pdfTitles: PdfTitleEvidence | undefined = literalRules
     ? { citations: [], incomplete: false }
+    : undefined;
+  const pdfDeclarations: PdfDeclarations | undefined = literalRules
+    ? { intact: new Map(), damaged: new Set(), codeRows: 0 }
     : undefined;
   for (const { pdfRoleEnds, pdfLineBreaks, ...section } of document.sections) {
     const repeatedHeading =
@@ -596,6 +602,7 @@ export function sanitizeDocumentPii(
       if (original !== undefined) removed.add(original);
     }
     const cleanLines: string[] = [];
+    const origins: number[] = [];
     const ranges: TextRange[] = [];
     let previousEndLine = -2;
     let previousRow = -1;
@@ -624,7 +631,6 @@ export function sanitizeDocumentPii(
             scrubbed.text = line;
           if (
             literalRules &&
-            (titles.length || section.pairs.length) &&
             sourceLine === scrubbed.text &&
             sourceLine === line
           ) {
@@ -666,7 +672,10 @@ export function sanitizeDocumentPii(
         // Keep a single space for display, without merging the source runs.
         if (literalRules && origin && previousRow === origin.lineIndex)
           cleanLines[cleanLines.length - 1] += ` ${scrubbed.text}`;
-        else cleanLines.push(scrubbed.text);
+        else {
+          cleanLines.push(scrubbed.text);
+          if (literalRules && origin) origins.push(origin.lineIndex);
+        }
         previousRow = origin?.lineIndex ?? -1;
         cleanOffset += scrubbed.text.length + 1;
       }
@@ -725,6 +734,7 @@ export function sanitizeDocumentPii(
     }
 
     if (
+      pdfDeclarations ||
       cleanHeading.text ||
       text.length > 0 ||
       rawTextAnchors?.hasSectionLabel
@@ -742,6 +752,15 @@ export function sanitizeDocumentPii(
       if (cleanHeading.text || text.length > 0)
         cleanSections.push(cleanSection);
       if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+      if (literalRules && pdfDeclarations)
+        trackPdfDeclarations(
+          pdfDeclarations,
+          literalRules,
+          section.lines,
+          cleanSection,
+          origins,
+          intactRows,
+        );
       if (literalRules && pdfTitles && titles.length)
         collectPdfTitles(
           pdfTitles,
@@ -802,6 +821,7 @@ export function sanitizeDocumentPii(
 
   return {
     ...(pdfTitles ? { pdfTitles } : {}),
+    ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
     document: {

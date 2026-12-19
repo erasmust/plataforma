@@ -144,6 +144,9 @@ describe("FU-01 · procedencia de los campos", () => {
     "Cod. asignatura: SYN-404;",
     `Código: SYN-404 ${mailbox}`,
     `Código de la asignatura: SYN-404 ${url}`,
+    `Código: ${mailbox}`,
+    `${mailbox} Código: SYN-404`,
+    "Código: SYN-404 Docente: Marcadorficticio",
   ])("bloquea un segundo código aunque pierda su cita (%#)", async (other) => {
     const r = await read([first, [...second, other], last]);
     expect(r.qualityReport.reasons).toContain(
@@ -159,6 +162,19 @@ describe("FU-01 · procedencia de los campos", () => {
       learningOutcomes: null,
     });
     expect(r.fragments).toEqual([]);
+  });
+  it("no desatiende el segundo código con la etiqueta en una fila separada", async () => {
+    const r = await read([first, [...second, "Código:", "SYN-404"], last]);
+    expect(r.qualityReport.reasons).toContain(
+      "doubtful:code:multiple_course_codes",
+    );
+    expect(r.fragments).toEqual([]);
+    expect(r.fields.title).toBeNull();
+  });
+  it("admite dos códigos idénticos cuando la declaración citada es íntegra", async () => {
+    const r = await read([first, [...second, code], last]);
+    expect(r.fields.code).toBe("SYN-303");
+    expect(r.qualityReport.needsReview).toBe(false);
   });
   it("no reemplaza el único código dañado por un parámetro de la URL", async () => {
     const r = await read(
@@ -176,6 +192,10 @@ describe("FU-01 · procedencia de los campos", () => {
     ["languages", `Idioma: Inglés ${mailbox}`],
     ["period", `Período de impartición ${mailbox} otoño`],
     ["period", `Teaching period: Autumn ${mailbox}`],
+    ["period", `Semestre: ${mailbox} otoño`],
+    ["languages", `Language in wich the subject is taught ${mailbox} English`],
+    ["languages", `Idioma: ${mailbox}`],
+    ["credits", `Nºde créditos: ${mailbox}`],
   ] as const)(
     "se abstiene ante una fila modificada de %s (%#)",
     async (field, line) => {
@@ -191,6 +211,7 @@ describe("FU-01 · procedencia de los campos", () => {
       );
       expect(r.fields.title).toBe(title);
       expect(r.fields.code).toBe("SYN-303");
+      expect(r.projection?.partial).toBe(true);
     },
   );
   it("no toma prestado el intervalo del ejemplo de otra sección", async () => {
@@ -216,6 +237,20 @@ describe("FU-01 · procedencia de los campos", () => {
     expect(
       r.fragments.filter((f) => f.field === "credits").map((f) => f.text),
     ).toEqual(["6"]);
+  });
+  it("conserva la contradicción de idiomas sin citar una declaración cortada", async () => {
+    const r = await read([
+      first,
+      [...second, "Idioma: Español", `Idioma: ${mailbox} Inglés`],
+      last,
+    ]);
+    expect(r.fields.languages).toEqual([]);
+    expect(r.qualityReport.reasons).toContain(
+      "doubtful:languages:conflicting_values",
+    );
+    expect(
+      r.fragments.filter((f) => f.field === "languages").map((f) => f.text),
+    ).toEqual(["Español"]);
   });
   it("no afirma créditos si la cita es ambigua", async () => {
     const r = await read([first, [id, credits, id, credits, code], last]);

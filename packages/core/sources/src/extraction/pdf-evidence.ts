@@ -1,4 +1,5 @@
 import type {
+  ExtractedFieldName,
   FragmentLocator,
   PiiProfileRules,
   StructuredSection,
@@ -7,6 +8,49 @@ import type {
 type Rules = NonNullable<PiiProfileRules["pdfLiteralEvidence"]>;
 type Range = Pick<FragmentLocator, "startOffset" | "endOffset">;
 export type IntactRow = { index: number; offset: number; text: string };
+export type PdfDeclarations = {
+  intact: Map<StructuredSection, Set<number>>;
+  damaged: Set<ExtractedFieldName>;
+  codeRows: number;
+};
+
+/** Count declarations independently of whether we can quote them.
+ * A contact may conceal a label or reveal one when removed. Neither a
+ * raw value nor a reconstructed value can vouch for the changed row. */
+export function trackPdfDeclarations(
+  evidence: PdfDeclarations,
+  rules: Rules,
+  raw: readonly string[],
+  section: StructuredSection,
+  origins: readonly number[],
+  intact: ReadonlyMap<number, IntactRow>,
+) {
+  const codes = new Set<number>();
+  const record = (line: string, row: number) => {
+    const field = rules.declarationField(line);
+    if (!field) return;
+    if (field === "code") codes.add(row);
+    if (!intact.has(row)) evidence.damaged.add(field);
+  };
+  raw.forEach(record);
+  for (const [index, line] of section.lines.entries()) {
+    const row = origins[index];
+    if (row !== undefined && !intact.has(row)) record(line, row);
+  }
+  evidence.codeRows += codes.size;
+  // A dangling label also casts doubt on a second code or a URL fallback.
+  if (
+    codes.size >
+    section.pairs.filter(
+      (p) => rules.declarationField(`${p.label}:`) === "code",
+    ).length
+  )
+    evidence.damaged.add("code");
+  evidence.intact.set(
+    section,
+    new Set(Array.from(intact.values(), (row) => row.offset)),
+  );
+}
 type TitleSpan = {
   first: number;
   last: number;

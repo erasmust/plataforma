@@ -248,6 +248,10 @@ export type PiiProfileRules = {
     identification: RegExp;
     /** A personal cell can follow academic text on the same visual row. */
     personalCell: RegExp;
+    /** Identify a declaration even when the value must be discarded. */
+    declarationField: (
+      line: string,
+    ) => "code" | "period" | "languages" | "credits" | undefined;
     titleLabel: RegExp;
     titleBoundary: (
       line: string,

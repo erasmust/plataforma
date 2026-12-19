@@ -31,6 +31,33 @@ export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
 export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.6.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
+const codeLabel =
+  /^(?:c[oó]digo(?:\s+de\s+la\s+asignatura)?|cod\.?\s*asignatura)$/i;
+const creditPrefix =
+  /^(?:n\.?[º°o.]?\s*(?:(?:of|de)\s+)?)?(?:credits|cr[eé]ditos)(?:\s+ects)?(?:\s+de la asignatura)?/i;
+const creditLabel = new RegExp(`${creditPrefix.source}$`, "i");
+const creditDeclaration = new RegExp(
+  creditPrefix.source + String.raw`(?:\s*:\s*|\s+(?=[+\-−.,\d]))([^:\s].*)$`,
+  "i",
+);
+const languageDeclaration =
+  /^(?:(?:language in wh?ich the subject is taught|idioma\s+en\s+el\s+que\s+se\s+imparte)(?:\s*:\s*|\s+)|idiomas?\s*:\s*)([^:\s].*)$/i;
+const periodLabel =
+  /^(?:teaching period|per[ií]odo(?: de impartici[oó]n)?|cuatrimestre|semestre)$/i;
+
+function declarationField(line: string) {
+  const label = line.split(/[:：]/, 1)[0]?.trim() ?? "";
+  if (codeLabel.test(label) && /[:：]/.test(line)) return "code";
+  if (creditLabel.test(label) || creditDeclaration.test(line)) return "credits";
+  if (
+    periodLabel.test(label) ||
+    /^(?:teaching period|per[ií]odo de impartici[oó]n)\s/i.test(line)
+  )
+    return "period";
+  if (/^idiomas?$/i.test(label) || languageDeclaration.test(line))
+    return "languages";
+  return undefined;
+}
 // Academic words such as "Código" or "Idioma" can begin a title too.
 // Only structural markers or an explicit label delimit its continuation.
 const degreeOrPublication =
@@ -135,6 +162,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     pdfWrappedContacts: true,
     pdfLiteralEvidence: {
       cover,
+      declarationField,
       personalCell:
         /(?:nombre\s+y\s+apellidos|(?:first\s+)?name\s+and\s+surname)(?=\s|[:：]|$)|\b(?:profesor(?:a|ado)?|docentes?|profesores|profesoras|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|[ií]as?)?|teachers?|lecturers?|professors?|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)\s*[:：]/iu,
       identification:
@@ -171,8 +199,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   },
   fields: {
     code: [
-      { labelPattern: /^c[oó]digo(?:\s+de\s+la\s+asignatura)?$/i },
-      { labelPattern: /^cod\.?\s*asignatura$/i },
+      { labelPattern: codeLabel },
       {
         sourceUrlParam: "txtAsignatura",
         valuePattern: /^(\d{4,12})$/,
@@ -183,8 +210,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
         labelPattern: /^(?:n\.?[º°o.]?|cr[eé]ditos\b|credits\b)/i,
         matchWholeLine: true,
         // Keep the entire value so parseExactCredits can reject ranges.
-        valuePattern:
-          /^(?:n\.?[º°o.]?\s*(?:(?:of|de)\s+)?)?(?:credits|cr[eé]ditos)(?:\s+(?:ects|de la asignatura))?(?:\s*:\s*|\s+(?=[+\-−.,\d]))([^:\s].*)$/i,
+        valuePattern: creditDeclaration,
         exactCreditPattern:
           /^\d+(?:[.,]\d+)?(?:\s*ECTS)?(?:\s*\(\d+\s*(?:horas?|hours?|h)\))?\.?$/i,
         defaultCreditSystem: "ECTS",
@@ -209,8 +235,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       {
         labelPattern: /^(?:language in wh?ich|idiomas?)\b/i,
         matchWholeLine: true,
-        valuePattern:
-          /^(?:(?:language in wh?ich the subject is taught|idioma\s+en\s+el\s+que\s+se\s+imparte)(?:\s*:\s*|\s+)|idiomas?\s*:\s*)([^:\s].*)$/i,
+        valuePattern: languageDeclaration,
         languageComparisonKey,
       },
     ],
@@ -245,10 +270,8 @@ export const urjcPdfNormalizer: ContentNormalizer = {
 async function normalizeUrjcPdf(bytes: Uint8Array) {
   try {
     const parsed = await parsePdfDocument(bytes, urjcExtractionProfile);
-    const { document, pdfTextRanges, pdfTitles } = sanitizeDocumentPii(
-      parsed,
-      urjcExtractionProfile.pii,
-    );
+    const { document, pdfTextRanges, pdfTitles, pdfDeclarations } =
+      sanitizeDocumentPii(parsed, urjcExtractionProfile.pii);
     const text = document.sections
       .map((section) =>
         section.heading ? `${section.heading}\n${section.text}` : section.text,
@@ -286,7 +309,11 @@ async function normalizeUrjcPdf(bytes: Uint8Array) {
     }
     return {
       text: intervals.length ? `${text}\n\n${JSON.stringify(intervals)}` : text,
-      partial: !!(document.ambiguousNameBoundary || pdfTitles?.incomplete),
+      partial: !!(
+        document.ambiguousNameBoundary ||
+        pdfTitles?.incomplete ||
+        pdfDeclarations?.damaged.size
+      ),
     };
   } catch {
     return null;
