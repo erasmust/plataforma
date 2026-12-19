@@ -34,8 +34,14 @@ const draft = (
   ...over,
 });
 
-const version = (n: number, destination: string, at: string) => ({
+const version = (
+  n: number,
+  destination: string,
+  at: string,
+  draftId: string | null = `d-${destination}`,
+) => ({
   id: `v${n}-${destination}`,
+  draftId,
   destinationInstitutionId: destination,
   versionNumber: n,
   createdAt: new Date(at),
@@ -71,14 +77,16 @@ describe("proposalFrame (M6-11, block 1)", () => {
         destination: "Bolonia",
         href: "/estudiante/propuestas/d-bo",
         current: true,
-        versions: 2,
+        versionCount: 2,
+        latestVersionNumber: 2,
       },
       {
         draftId: "d-br",
         destination: "Brno",
         href: "/estudiante/propuestas/d-br",
         current: false,
-        versions: 1,
+        versionCount: 1,
+        latestVersionNumber: 1,
       },
     ]);
     // 12 origin and 12.5 destination: +0.5, exact.
@@ -155,6 +163,90 @@ describe("proposalFrame (M6-11, block 1)", () => {
       }),
     );
     expect(f.deletedVersions).toBe(2);
+  });
+
+  it("shows the new draft's own version after recreating a draft for the same destination", () => {
+    const recreated = draft("d-bo-new", "bo");
+    const deletedVersion = version(3, "bo", "2026-12-08T10:00:00Z");
+    const beforeSaving = proposalFrame(
+      input({
+        draft: recreated,
+        drafts: [recreated],
+        versions: [deletedVersion],
+      }),
+    );
+    expect(beforeSaving.tabs.map((tab) => tab.latestVersionNumber)).toEqual([
+      0,
+    ]);
+    expect(beforeSaving).toMatchObject({
+      deletedVersions: 1,
+      lastVersion: null,
+      state: { kind: "sin_versiones" },
+    });
+
+    const firstVersion = version(4, "bo", "2026-12-10T10:00:00Z", recreated.id);
+    const afterSaving = proposalFrame(
+      input({
+        draft: recreated,
+        drafts: [recreated],
+        versions: [firstVersion, deletedVersion],
+      }),
+    );
+    expect(afterSaving.tabs.map((tab) => tab.latestVersionNumber)).toEqual([4]);
+    expect(afterSaving).toMatchObject({
+      deletedVersions: 1,
+      lastVersion: { id: firstVersion.id, number: 4 },
+      state: { kind: "guardado", version: 4 },
+    });
+  });
+
+  it("separates the palette count from the version number on another tab", () => {
+    const f = proposalFrame(
+      input({
+        versions: [
+          version(4, "br", "2026-12-10T10:00:00Z"),
+          version(3, "br", "2026-12-08T10:00:00Z", "deleted-br"),
+        ],
+      }),
+    );
+    expect(f.tabs.find((tab) => !tab.current)).toMatchObject({
+      draftId: "d-br",
+      versionCount: 1,
+      latestVersionNumber: 4,
+    });
+    expect(f.deletedVersions).toBe(1);
+  });
+
+  it("keeps historical and mismatched versions outside the active draft", () => {
+    const f = proposalFrame(
+      input({
+        versions: [
+          version(1, "bo", "2026-12-06T10:00:00Z", null),
+          version(2, "bo", "2026-12-07T10:00:00Z", "d-br"),
+        ],
+      }),
+    );
+    expect(f.tabs.map((tab) => tab.latestVersionNumber)).toEqual([0, 0]);
+    expect(f).toMatchObject({
+      deletedVersions: 2,
+      lastVersion: null,
+      state: { kind: "sin_versiones" },
+    });
+  });
+
+  it("uses the highest own version number regardless of input order or creation date", () => {
+    const earlierNumber = version(4, "bo", "2026-12-10T10:00:00Z");
+    const latestNumber = version(5, "bo", "2026-12-08T10:00:00Z");
+    const deletedVersion = version(3, "bo", "2026-12-11T10:00:00Z", "d-bo-old");
+    const f = proposalFrame(
+      input({ versions: [latestNumber, deletedVersion, earlierNumber] }),
+    );
+    expect(f.tabs.map((tab) => tab.latestVersionNumber)).toEqual([5, 0]);
+    expect(f).toMatchObject({
+      deletedVersions: 1,
+      lastVersion: { id: latestNumber.id, number: 5 },
+      state: { kind: "sin_guardar", base: 5 },
+    });
   });
 
   it("opens the draft edited last", () => {

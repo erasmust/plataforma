@@ -23,7 +23,7 @@ import { HomeNotice } from "../../_home/home-proposal";
 import { getOriginSelection } from "../../_home/origin-selection";
 import { latestByDestination } from "../../analisis/_motor/list";
 import { draftChecks } from "../_frame/checks";
-import { proposalFrame } from "../_frame/frame";
+import { proposalFrame, versionsOfDraft } from "../_frame/frame";
 import { ProposalChecks } from "../_frame/proposal-checks";
 import { ProposalCommands } from "../_frame/proposal-commands";
 import { ProposalFrameView } from "../_frame/proposal-frame";
@@ -139,9 +139,7 @@ export default async function StudentProposalDraftPage({
       : [],
   });
 
-  const versions = allVersions.filter(
-    (v) => v.destinationInstitutionId === draft.destinationInstitutionId,
-  );
+  const versions = versionsOfDraft(draft, allVersions);
   const frame = proposalFrame({
     draft,
     drafts,
