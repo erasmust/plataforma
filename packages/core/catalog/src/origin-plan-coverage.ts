@@ -4,6 +4,7 @@ import {
   listGuideCaptureEvidence,
   listGuideEditionEvidence,
   listReviewQueue,
+  normalizeUrjcIncidentCode,
 } from "@ea/sources";
 import { and, eq, inArray } from "drizzle-orm";
 import { sameGuideProvenance } from "./guide-provenance.ts";
@@ -49,12 +50,14 @@ export function reportOriginPlanCoverage(input: OriginPlanCoverageInput) {
       const byCode = new Map(
         input.guides.map((guide) => [guide.code, guide.guideUrl]),
       );
+      const incidents = input.incidents.map(({ code, reason }) => ({
+        code: normalizeUrjcIncidentCode(input.connectorId, code),
+        reason,
+      }));
       const codes = [
         ...new Set([
           ...byCode.keys(),
-          ...input.incidents.flatMap(({ code }) =>
-            code === null ? [] : [code],
-          ),
+          ...incidents.flatMap(({ code }) => (code === null ? [] : [code])),
         ]),
       ].sort();
       if (
@@ -246,10 +249,7 @@ export function reportOriginPlanCoverage(input: OriginPlanCoverageInput) {
         },
         rows,
         associatedOutsideInventory,
-        incidents: input.incidents.map(({ code, reason }) => ({
-          code,
-          reason,
-        })),
+        incidents,
       };
     },
     { accessMode: "read only", isolationLevel: "repeatable read" },
