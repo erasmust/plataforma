@@ -164,7 +164,7 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     "recognizes complete alternative assignments and exercises (%#)",
     async (...lines) => {
       const body = ["Tutorías", ...lines];
-      const guide = await read(body);
+      const guide = await read([...body]);
       expectContents(guide, [[activity, ...body].join("\n")]);
       expect(guide.extraction.qualityReport.needsReview).toBe(false);
       expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
@@ -498,6 +498,315 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
       expect(hidden.normalizedTextSha256).toBe(original.normalizedTextSha256);
       expect(visible.normalizedTextSha256).not.toBe(
         original.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    [
+      "split Dra at y=736",
+      [cell("Dra", 30, 736), cell(".", 65, 736), cell("Fictiluna", 110, 736)],
+    ],
+    [
+      "split Dra at y=720",
+      [cell("Dra", 30, 720), cell(".", 50, 720), cell("Fictiluna", 70, 720)],
+    ],
+    [
+      "split Dra at y=712 after left label",
+      [cell("Dra", 240, 712), cell(".", 260, 712), cell("Fictiluna", 280, 712)],
+    ],
+    [
+      "split letter prefix at y=736",
+      [
+        cell("D", 30, 736),
+        cell("r", 42, 736),
+        cell("a", 52, 736),
+        cell(".", 65, 736),
+        cell("Fictiluna", 110, 736),
+      ],
+    ],
+    ["Profª. single item at y=736", [cell("Profª. Fictiluna", 30, 736)]],
+    ["Dª. single item at y=736", [cell("Dª. Fictiluna", 30, 736)]],
+    [
+      "split Profª. at y=736",
+      [
+        cell("Prof", 30, 736),
+        cell("ª", 55, 736),
+        cell(".", 65, 736),
+        cell("Fictiluna", 110, 736),
+      ],
+    ],
+    [
+      "split Dª. at y=736",
+      [
+        cell("D", 30, 736),
+        cell("ª", 45, 736),
+        cell(".", 55, 736),
+        cell("Fictiluna", 110, 736),
+      ],
+    ],
+  ] as const)(
+    "detects split and ordinal honorifics without marking the guide complete (%s)",
+    async (_label, prefixCells) => {
+      const guide = await read([...table, ...prefixCells, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).not.toContain("tutoría");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    [
+      "compound surname on next line",
+      [
+        cell("Dra", 30, 736),
+        cell(".", 65, 736),
+        cell("Fictiluna", 110, 736),
+        cell("Fictiluna Fictivento.", 30, 720),
+        ...nextSection,
+      ],
+      [],
+    ],
+    [
+      "initial with period on next line",
+      [
+        cell("Profª.", 30, 736),
+        cell("Fictiluna", 110, 736),
+        cell("F. Fictivento", 30, 720),
+        ...nextSection,
+      ],
+      [],
+    ],
+    [
+      "single-item ordinal prefix across page break",
+      [cell("Dª. Fictiluna", 30, 736)],
+      [["Fictivento.", ...nextSection]],
+    ],
+    [
+      "split prefix across page break",
+      [cell("Dra", 30, 736), cell(".", 65, 736), cell("Fictiluna", 110, 736)],
+      [["F. Fictivento", "Fictivento.", ...nextSection]],
+    ],
+  ] as const)(
+    "keeps continuation boundaries after split or ordinal honorifics (%s)",
+    async (_label, first, rest) => {
+      const guide = await read([...first], ...rest.map((page) => [...page]));
+      expectAmbiguous(guide);
+      expectContents(guide, [activity]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    [
+      "right-column Tutoría: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tutoría: Fictiluna", 240, 720),
+        cell("Fictivento.", 240, 704),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column Profesora responsable: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Profesora responsable: Fictiluna", 240, 720),
+        cell("Fictivento.", 240, 704),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column Tutora: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tutora: Fictiluna", 240, 720),
+        cell("Fictivento.", 240, 704),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column split Tutoría: Fictiluna",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tu", 240, 720),
+        cell("toría: Fictiluna", 262, 720),
+        cell("Fictivento", 240, 704),
+        cell("Fictiluna.", 240, 688),
+        ...nextSection,
+      ],
+    ],
+    [
+      "right-column bare Tutor:",
+      [
+        cell("Sesiones individuales", 30, 720),
+        cell("Tutor:", 240, 720),
+        cell("Fictiluna", 240, 704),
+        cell("Fictivento.", 240, 688),
+        ...nextSection,
+      ],
+    ],
+    [
+      "single-column Tutora: Fictiluna",
+      ["Tutora: Fictiluna", "Fictivento.", ...nextSection],
+    ],
+    [
+      "single-column Tutor: Fictiluna",
+      ["Tutor: Fictiluna", "Fictivento.", ...nextSection],
+    ],
+    [
+      "single-column Tutor/a: Fictiluna",
+      ["Tutor/a: Fictiluna", "Fictivento.", ...nextSection],
+    ],
+    [
+      "single-item line with preceding text before Tutoría: Fictiluna",
+      [
+        "Sesiones individuales Tutoría: Fictiluna",
+        "Fictivento.",
+        ...nextSection,
+      ],
+    ],
+    [
+      "single-column Tutora: without trailing line stays partial",
+      ["Tutora: Fictiluna", ...nextSection],
+    ],
+  ] as const)(
+    "guards personal continuations from role labels in cells or single column (%s)",
+    async (_label, body) => {
+      const guide = await read([...body]);
+      expectAmbiguous(guide);
+      expectContents(guide, [activity]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("handles lines with many individual text items without truncation or false positives", async () => {
+    const words = Array.from({ length: 120 }, (_, i) =>
+      cell(`tema${i}`, 30 + i * 4, 736),
+    );
+    const clean = await read(words, nextSection);
+    expect(clean.extraction.fields.contents).toContain("tema0");
+    expect(clean.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(clean.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+
+    const trailing = [
+      ...words,
+      cell("Dra", 520, 736),
+      cell(".", 542, 736),
+      cell("Fictiluna", 554, 736),
+      cell("Fictivento.", 30, 720),
+    ];
+    const guarded = await read(trailing, nextSection);
+    expectAmbiguous(guarded);
+    expectContents(guarded, [activity]);
+    expect(guarded.normalized).toContain(evaluation);
+  });
+
+  it("applies the tutoring guard under an equivalent IV.-CONTENIDOS . heading", async () => {
+    const input = {
+      bytes: buildSyntheticPdf({
+        pages: [
+          [
+            "Asignatura: Proyecto sintético",
+            "Código: 990001",
+            "Créditos: 6 ECTS",
+            "IV.-CONTENIDOS .",
+            activity,
+            "Tutoría",
+            "Fictiluna",
+            "Fictivento.",
+            ...nextSection,
+          ],
+        ],
+      }),
+      url: "https://example.invalid/guide",
+      contentType: "application/pdf",
+    };
+    const extraction = await extractDocument(input, urjcExtractionProfile);
+    const normalized = await urjcPdfNormalizer.normalize(input);
+    const fingerprints = await computeFingerprints(input, urjcPdfNormalizer);
+    expect.assert(normalized);
+    expect(JSON.stringify({ extraction, normalized })).not.toMatch(
+      /fictiluna|fictivento/iu,
+    );
+    expect(extraction.fields.contents).toBe(activity);
+    expect(normalized).toContain(evaluation);
+    expect({
+      ...extraction.qualityReport,
+      partial: isPartialNormalizer(fingerprints.normalizerVersion),
+    }).toMatchObject({
+      reasons: expect.arrayContaining(["ambiguous_name_boundary"]),
+      needsReview: true,
+      partial: true,
+    });
+  });
+
+  it("preserves a valid exercise after an equivalent reprinted heading while hiding a trailing name", async () => {
+    const exercise = "Se resolverán dos problemas.";
+    const guide = await read(table, [
+      "IV.-CONTENIDOS .",
+      exercise,
+      "Fictivento.",
+      ...nextSection,
+    ]);
+    expectAmbiguous(guide);
+    expect(guide.extraction.fields.contents).toBe(
+      `${tableText}\n\n${exercise}`,
+    );
+    expect(
+      guide.extraction.fragments.filter(({ field }) => field === "contents"),
+    ).toMatchObject([
+      {
+        text: tableText,
+        locator: { page: 1, section: heading, startOffset: 0 },
+      },
+      {
+        text: exercise,
+        locator: {
+          page: 2,
+          section: "IV.-CONTENIDOS .",
+          startOffset: 0,
+          endOffset: exercise.length,
+        },
+      },
+    ]);
+    expect(guide.normalized).toContain(exercise);
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it("keeps a clean exercise after an equivalent reprinted heading without marking it partial", async () => {
+    const exercise = "Se resolverán dos problemas.";
+    const guide = await read(table, [
+      "IV.-CONTENIDOS .",
+      exercise,
+      ...nextSection,
+    ]);
+    expect(guide.extraction.fields.contents).toBe(
+      `${tableText}\n\n${exercise}`,
+    );
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+    expect(guide.normalized).toContain(exercise);
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it.each([
+    ["V.-Student workload", "Hours."],
+    ["V.-Tiempo de trabajo del estudiante", "Horas."],
+  ])(
+    "closes the tutoring guard at unambiguous subsequent section %s",
+    async (sectionHeading, bodyLine) => {
+      const guide = await read(table, [sectionHeading, bodyLine]);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).toContain(sectionHeading);
+      expect(guide.normalized).toContain(bodyLine);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
       );
     },
   );
