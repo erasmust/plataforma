@@ -197,4 +197,34 @@ describe("I1-17 origin guide manifest", () => {
       await executeOriginGuideBatch({ manifest, digest }, preflight),
     ).toMatchObject({ plans: 2, guides: 0, incidents: 1, nextCursor: null });
   });
+
+  it("only clears legacy transport codes attributable to the SIGMA plan", () => {
+    const failure = {
+      code: uam.planCode,
+      evidence: uam.evidence,
+      reason: "HTTP_503",
+    };
+    const plans = [
+      failure,
+      { ...failure, reason: "ROBOTS_DISALLOWED" },
+      { ...failure, reason: "no_canonical_guide" },
+      { ...failure, code: "90101" },
+      { ...failure, evidence: { url: uam.listingUrl, quote: uam.planCode } },
+      { ...failure, reason: "UNKNOWN" },
+    ].map((incident) => ({
+      ...uam,
+      expectedCount: null,
+      guides: [],
+      incidents: [incident],
+    }));
+    const manifest = parseOriginGuideManifest({ version: 1, plans });
+    expect(manifest.plans.map((plan) => plan.incidents[0]?.code)).toEqual([
+      null,
+      null,
+      uam.planCode,
+      "90101",
+      uam.planCode,
+      uam.planCode,
+    ]);
+  });
 });

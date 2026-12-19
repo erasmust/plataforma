@@ -88,13 +88,32 @@ const guideIncidents = new Set([
   "no_canonical_guide",
   "scope_mismatch",
 ]);
+// Non-HTTP failures emitted by politeHttpRequest in legacy v1 inventories.
+const legacyRequestFailures = new Set([
+  "BLOCKED_HOST",
+  "OUT_OF_SCOPE",
+  "UNSAFE_TARGET",
+  "INVALID_TARGET",
+  "ROBOTS_UNAVAILABLE",
+  "ROBOTS_DISALLOWED",
+  "UNSAFE_REDIRECT",
+  "REDIRECT_MISSING_LOCATION",
+  "TOO_MANY_REDIRECTS",
+  "INVALID_REDIRECT_URL",
+  "NETWORK_ERROR",
+  "RESPONSE_TOO_LARGE",
+  "BODY_READ_ERROR",
+  "TDM_RESERVED",
+]);
 
 // The v1 inventory never recorded proof of zero. A plan incident must not
 // contribute a course code to the coverage report.
 export function normalizeUamListingTotal(plan: {
   connectorId: string;
+  planCode: string;
   expectedCount: number | null;
   evidence: Evidence;
+  guides: readonly unknown[];
   incidents: {
     code: string | null;
     reason: string;
@@ -106,6 +125,21 @@ export function normalizeUamListingTotal(plan: {
     (plan.expectedCount !== 0 && plan.expectedCount !== null)
   )
     return;
+  // The old request failure branch saved only the plan reference and its
+  // evidence. A matching code alone may also identify a real course.
+  const failure = plan.incidents[0];
+  if (
+    plan.expectedCount === null &&
+    plan.guides.length === 0 &&
+    plan.incidents.length === 1 &&
+    failure?.code === plan.planCode &&
+    failure.evidence?.url === plan.evidence.url &&
+    failure.evidence.quote === plan.evidence.quote &&
+    (/^HTTP_\d{3}$/.test(failure.reason) ||
+      legacyRequestFailures.has(failure.reason))
+  ) {
+    failure.code = null;
+  }
   const incident = plan.incidents.find(
     ({ reason }) => reason === unverifiedTotal,
   );

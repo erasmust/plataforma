@@ -7,6 +7,7 @@ import { z } from "zod";
 const connector = z.enum(["uam-sigma-html", "urjc-guias-pdf"]);
 const nonBlank = z.string().trim().min(1);
 const url = z.url({ protocol: /^https?$/ });
+const evidence = z.object({ url, quote: nonBlank });
 const scope = z.object({
   connectorId: connector,
   centerCode: nonBlank.nullable(),
@@ -25,10 +26,16 @@ const manifestSchema = z.object({
     scope
       .extend({
         expectedCount: z.number().int().nonnegative().nullable(),
-        evidence: z.object({ url, quote: nonBlank }),
+        evidence,
         guides: z.array(z.object({ code: nonBlank, guideUrl: url })),
         incidents: z.array(
-          z.object({ code: nonBlank.nullable(), reason: nonBlank }),
+          z.object({
+            code: nonBlank.nullable(),
+            reason: nonBlank,
+            // Older reports ignored this field. Only a verifiable match
+            // can identify the old SIGMA plan-level request failure.
+            evidence: evidence.nullish().catch(undefined),
+          }),
         ),
       })
       .refine(

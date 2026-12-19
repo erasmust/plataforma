@@ -135,6 +135,26 @@ describe("UAM inventory", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("does not retry a permanent legacy listing failure after clearing the plan code", async () => {
+    const existing = await checkpoint(table());
+    const plan = existing.plans[0];
+    if (!plan) throw new Error("Missing test plan");
+    plan.incidents = [
+      { code: plan.planCode, reason: "HTTP_403", evidence: plan.evidence },
+    ];
+    const request = vi.fn<typeof politeHttpRequest>();
+    await collectUamInventory({
+      academicYear: scope.academicYear,
+      existing,
+      request,
+      persist: vi.fn(),
+    });
+    expect(request).not.toHaveBeenCalled();
+    expect(existing.plans[0]?.incidents).toEqual([
+      { code: null, reason: "HTTP_403", evidence: plan.evidence },
+    ]);
+  });
+
   it.each([0, null])(
     "rechecks an unverified v1 total (%s) once per resume, in place",
     async (expectedCount) => {
