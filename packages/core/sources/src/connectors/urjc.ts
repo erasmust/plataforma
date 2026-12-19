@@ -22,13 +22,14 @@ import {
 import type { ContentNormalizer } from "../normalizer.ts";
 import type { SourceRecord } from "../repository.ts";
 import type { ConnectorFetchOptions, SourceConnector } from "./types.ts";
+import { tutoringAssignment } from "./urjc-tutoring.ts";
 
 export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 /** FU-01: 1 request every 10 seconds (matching www.urjc.es Crawl-delay: 10). */
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.6.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.7.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
 const codeName =
@@ -88,7 +89,7 @@ const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
 const fullName = /(?:(?:first\s+)?name\s+and\s+surname|nombre\s+y\s+apellidos)/;
 const staffRole =
-  /(?:profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
+  /(?:(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
 const personalLabel = new RegExp(
   `^(?:${fullName.source}|${staffRole.source})$`,
   "iu",
@@ -145,7 +146,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.6.0",
+  version: "1.7.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -197,6 +198,8 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   pii: {
     continueInlineAcrossPages: true,
     pdfWrappedContacts: true,
+    pdfNamePrefix: /^(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\./iu,
+    pdfAnonymousAssignment: { ...tutoringAssignment, cover },
     pdfLiteralEvidence: {
       cover,
       declarationField,
