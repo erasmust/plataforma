@@ -437,6 +437,94 @@ describe("explorerView (M6-10)", () => {
       },
     );
 
+    it.each(["solicitud", "application"])(
+      "keeps all distinct %s citations with unique keys on conflict and counts an identical window once (#362)",
+      (key) => {
+        const windowed = {
+          ...b,
+          applicationOpensAt: "2026-12-01",
+          applicationClosesAt: "2026-12-20",
+        };
+        const matching = {
+          key,
+          label: "Solicitud",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+          sourceUrl: "https://example.test/portal-solicitud",
+          sourceQuote: "Portal: solicitud del 1 al 20 de diciembre.",
+        };
+        const conflicting = {
+          key,
+          label: "Solicitud",
+          startsAt: null,
+          endsAt: "2026-12-22",
+          sourceUrl: "https://example.test/aviso-ampliacion",
+          sourceQuote: "Aviso: cierre el 22 de diciembre.",
+        };
+        const sub = {
+          ...matching,
+          key: "subsanacion",
+          label: "Subsanación",
+          sourceQuote: "Subsanación del 1 al 20 de diciembre.",
+        };
+        const disputed =
+          detail([
+            {
+              ...windowed,
+              callDeadlines: [matching, matching, conflicting, sub],
+            },
+          ])?.deadlines ?? [];
+        expect(new Set(disputed.map((d) => d.key)).size).toBe(disputed.length);
+        expect(
+          disputed.map((d) => ({
+            sourceUrl: d.sourceUrl,
+            sourceQuote: d.sourceQuote,
+            conflict: d.conflict,
+            endsAt: d.endsAt,
+          })),
+        ).toEqual([
+          {
+            sourceUrl: windowed.callSourceUrl,
+            sourceQuote: windowed.callSourceQuote,
+            conflict: true,
+            endsAt: "2026-12-20",
+          },
+          {
+            sourceUrl: matching.sourceUrl,
+            sourceQuote: matching.sourceQuote,
+            conflict: true,
+            endsAt: "2026-12-20",
+          },
+          {
+            sourceUrl: conflicting.sourceUrl,
+            sourceQuote: conflicting.sourceQuote,
+            conflict: true,
+            endsAt: "2026-12-22",
+          },
+          {
+            sourceUrl: sub.sourceUrl,
+            sourceQuote: sub.sourceQuote,
+            conflict: false,
+            endsAt: "2026-12-20",
+          },
+        ]);
+
+        const identical = {
+          key,
+          label: "Solicitud",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-20",
+          sourceUrl: windowed.callSourceUrl,
+          sourceQuote: windowed.callSourceQuote,
+        };
+        expect(
+          detail([{ ...windowed, callDeadlines: [identical] }])?.deadlines.map(
+            (d) => [d.sourceUrl, d.sourceQuote, d.conflict],
+          ),
+        ).toEqual([[windowed.callSourceUrl, windowed.callSourceQuote, false]]);
+      },
+    );
+
     it("keeps independent windows and their sources when only the institution is known", () => {
       const c = {
         ...b,
