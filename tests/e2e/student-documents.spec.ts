@@ -63,6 +63,40 @@ test("a visitor must sign in and a new student can find the empty index through 
   await accessible(page);
 });
 
+async function createDraft(
+  page: Page,
+  destinationInstitutionId: string | undefined,
+  title: string,
+  period = "desconocido",
+) {
+  const res = await page.request.put(`${api}/borradores`, {
+    data: { destinationInstitutionId, period, title },
+  });
+  expect(res.status()).toBe(201);
+  return (await res.json()).draft.id as string;
+}
+
+async function saveVersion(page: Page, draftId: string) {
+  const res = await page.request.post(`${api}/versiones`, {
+    data: { draftId, idempotencyKey: randomUUID() },
+  });
+  expect(res.status()).toBe(201);
+  return (await res.json()).version.id as string;
+}
+
+async function downloadExport(page: Page, button: Locator, id: string) {
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    button.click(),
+  ]);
+  const bytes = readFileSync(await dl.path());
+  const cached = await page.request.get(file(id));
+  expect(cached.ok()).toBe(true);
+  expect(bytes.equals(await cached.body())).toBe(true);
+  expect(bytes.toString("latin1")).toContain("NO OFICIAL");
+  return { name: dl.suggestedFilename(), bytes };
+}
+
 async function fixture(page: Page) {
   const email = newEmail();
   await signUpAndVerify(page, email);
@@ -70,23 +104,6 @@ async function fixture(page: Page) {
     destinations: [bo, br, , dr],
   } = await seedDemo(email);
   const req = page.request;
-  async function create(
-    destinationInstitutionId: string | undefined,
-    title: string,
-  ) {
-    const res = await req.put(`${api}/borradores`, {
-      data: { destinationInstitutionId, period: "desconocido", title },
-    });
-    expect(res.status()).toBe(201);
-    return (await res.json()).draft.id as string;
-  }
-  async function save(draftId: string) {
-    const res = await req.post(`${api}/versiones`, {
-      data: { draftId, idempotencyKey: randomUUID() },
-    });
-    expect(res.status()).toBe(201);
-    return (await res.json()).version.id as string;
-  }
   const list = await req.get(`${api}/versiones`);
   const [original] = (await list.json()).versions;
   // The demo adds a second block to the draft after freezing v1.
@@ -114,7 +131,7 @@ async function fixture(page: Page) {
       },
     });
     expect(changed.status()).toBe(200);
-    return save(original.draftId);
+    return saveVersion(page, original.draftId);
   }
   const second = await revise(
     "Sistemas y aprendizaje estadístico",
@@ -126,12 +143,18 @@ async function fixture(page: Page) {
     true,
     draft.revision + 1,
   );
-  const dresden = await save(await create(dr, "Propuesta para Dresde"));
-  const brno = await save(await create(br, "Propuesta para Brno"));
+  const dresden = await saveVersion(
+    page,
+    await createDraft(page, dr, "Propuesta para Dresde"),
+  );
+  const brno = await saveVersion(
+    page,
+    await createDraft(page, br, "Propuesta para Brno"),
+  );
   expect((await req.delete(`${api}/borradores/${original.draftId}`)).ok()).toBe(
     true,
   );
-  await create(bo, "Borrador nuevo sin versionar");
+  await createDraft(page, bo, "Borrador nuevo sin versionar");
   return { first: original.id as string, second, third, dresden, brno };
 }
 
@@ -216,23 +239,13 @@ test("quick exports, failure and retry stay on the correct version and other stu
   const main = page.getByRole("main");
   const detail = main.locator("#document-detail");
   const list = main.getByRole("region", { name: "5 versiones" });
-  async function download(button: Locator, id: string) {
-    const [dl] = await Promise.all([
-      page.waitForEvent("download"),
-      button.click(),
-    ]);
-    const bytes = readFileSync(await dl.path());
-    const cached = await page.request.get(file(id));
-    expect(cached.ok()).toBe(true);
-    expect(bytes.equals(await cached.body())).toBe(true);
-    expect(bytes.toString("latin1")).toContain("NO OFICIAL");
-    return { name: dl.suggestedFilename(), bytes };
-  }
-  const a = await download(
+  const a = await downloadExport(
+    page,
     list.getByRole("button", { name: /Descargar PDF · Bolonia.*v1/ }),
     first,
   );
-  const b = await download(
+  const b = await downloadExport(
+    page,
     list.getByRole("button", { name: /Descargar PDF · Brno.*v1/ }),
     brno,
   );
@@ -250,11 +263,13 @@ test("quick exports, failure and retry stay on the correct version and other stu
   await expect(detail.getByRole("status")).toContainText(
     "No se pudo descargar",
   );
-  const v2 = await download(
+  const v2 = await downloadExport(
+    page,
     detail.getByRole("button", { name: /Reintentar descarga/ }),
     second,
   );
-  const again = await download(
+  const again = await downloadExport(
+    page,
     detail.getByRole("button", { name: /Descargar PDF/ }),
     second,
   );
@@ -375,6 +390,7 @@ test("keeps local download filenames stable across slug collisions, homonyms, re
   await signUpAndVerify(page, email);
   const actor = await loadUserActorByEmail(email);
   const run = randomUUID().slice(0, 6).toLowerCase();
+  const tag = run.toUpperCase();
   const team = "e2e-documents-363";
   const source = (part: string) => ({
     sourceUrl: `https://doc-${run}.example.test/${part}`,
@@ -406,7 +422,7 @@ test("keeps local download filenames stable across slug collisions, homonyms, re
 
   const originId = await saveInstitution(
     null,
-    `ORIG-363-${run.toUpperCase()}`,
+    `ORIG-363-${tag}`,
     "Universidad de Origen Sintética",
     "ES",
   );
@@ -432,184 +448,163 @@ test("keeps local download filenames stable across slug collisions, homonyms, re
   });
   if (!context.ok) throw new Error(`context: ${context.error}`);
 
+  // Use a shared per-run suffix so each collision pair collapses to the exact
+  // same slug while remaining globally unique across repeated test runs.
+  const northCode = `SUR-${tag}`;
+  const collidingCode = `NORTE-SUR-${tag}`;
+  const slashCode = `A/B-${tag}`;
+  const spaceCode = `A B-${tag}`;
   const northId = await saveInstitution(
     null,
-    "SUR",
+    northCode,
     "Universidad de Prueba Norte",
     "DE",
   );
   const collidingId = await saveInstitution(
     null,
-    "NORTE-SUR",
+    collidingCode,
     "Universidad de Prueba",
     "FR",
   );
   const homonymSlashId = await saveInstitution(
     null,
-    "A/B",
-    "Universidad Homónima",
+    slashCode,
+    "U. Homónima",
     "IT",
   );
   const homonymSpaceId = await saveInstitution(
     null,
-    "A B",
-    "Universidad Homónima",
+    spaceCode,
+    "U. Homónima",
     "PL",
   );
 
-  const req = page.request;
-  async function createDraftAndVersion(
-    destinationInstitutionId: string,
-    title: string,
-  ) {
-    const draftRes = await req.put(`${api}/borradores`, {
-      data: { destinationInstitutionId, period: "S2", title },
-    });
-    expect(draftRes.status()).toBe(201);
-    const { draft } = await draftRes.json();
-    const versionRes = await req.post(`${api}/versiones`, {
-      data: { draftId: draft.id, idempotencyKey: randomUUID() },
-    });
-    expect(versionRes.status()).toBe(201);
-    return {
-      draftId: draft.id as string,
-      revision: draft.revision as number,
-      versionId: (await versionRes.json()).version.id as string,
-    };
-  }
-  async function download(button: Locator, versionId: string) {
-    const [dl] = await Promise.all([
-      page.waitForEvent("download"),
-      button.click(),
-    ]);
-    const bytes = readFileSync(await dl.path());
-    const cached = await req.get(file(versionId));
-    expect(cached.ok()).toBe(true);
-    expect(bytes.equals(await cached.body())).toBe(true);
-    expect(bytes.toString("latin1")).toContain("NO OFICIAL");
-    return { name: dl.suggestedFilename(), bytes };
-  }
-
-  // 1. Download v1 of "Universidad de Prueba Norte" (code "SUR") alone.
-  const north = await createDraftAndVersion(
-    northId,
-    "Título privado secreto norte",
-  );
-  await page.goto(path);
   const main = page.getByRole("main");
   const list = main.locator("ol");
-  const northV1Button = () =>
-    list.getByRole("button", {
-      name: "Descargar PDF · Universidad de Prueba Norte v1 · NO OFICIAL",
-      exact: true,
-    });
-  const firstDownload = await download(northV1Button(), north.versionId);
+  const filter = main.getByRole("group", { name: "Filtrar por destino" });
+  const downloadRow = (label: string, versionNumber: number, id: string) =>
+    downloadExport(
+      page,
+      list.getByRole("button", {
+        name: `Descargar PDF · ${label} v${versionNumber} · NO OFICIAL`,
+        exact: true,
+      }),
+      id,
+    );
 
-  // 2. Add v1 of "Universidad de Prueba" (code "NORTE-SUR"), colliding on the slug.
-  const colliding = await createDraftAndVersion(
-    collidingId,
-    "Título privado secreto colisión",
+  // 1. Freeze and download v1 for "Universidad de Prueba Norte" alone.
+  const northDraftId = await createDraft(
+    page,
+    northId,
+    "Título privado secreto norte",
+    "S2",
+  );
+  const northV1Id = await saveVersion(page, northDraftId);
+  await page.goto(path);
+  const firstDownload = await downloadRow(
+    "Universidad de Prueba Norte",
+    1,
+    northV1Id,
+  );
+
+  // 2. Add v1 for "Universidad de Prueba" (colliding slug) and re-download v1.
+  const collidingV1Id = await saveVersion(
+    page,
+    await createDraft(
+      page,
+      collidingId,
+      "Título privado secreto colisión",
+      "S2",
+    ),
   );
   await page.reload();
-  const filter = main.getByRole("group", { name: "Filtrar por destino" });
-  await expect(
-    filter.getByRole("button", {
-      name: "Universidad de Prueba Norte",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    filter.getByRole("button", { name: "Universidad de Prueba", exact: true }),
-  ).toBeVisible();
-
-  // 3. Re-download the same v1: filename and PDF bytes must remain identical.
-  const secondDownload = await download(northV1Button(), north.versionId);
+  for (const label of [
+    "Universidad de Prueba Norte",
+    "Universidad de Prueba",
+  ]) {
+    await expect(
+      filter.getByRole("button", { name: label, exact: true }),
+    ).toBeVisible();
+  }
+  const secondDownload = await downloadRow(
+    "Universidad de Prueba Norte",
+    1,
+    northV1Id,
+  );
   expect(secondDownload.bytes.equals(firstDownload.bytes)).toBe(true);
   expect(secondDownload.name).toBe(firstDownload.name);
   expect(secondDownload.name).toBe(
-    `propuesta-universidad-de-prueba-norte-sur-${northId}-no-oficial-v1.pdf`,
+    `propuesta-universidad-de-prueba-norte-sur-${run}-${northId}-no-oficial-v1.pdf`,
   );
 
-  // 4. Download the colliding destination's v1 and confirm distinct filenames.
-  const collidingDownload = await download(
-    list.getByRole("button", {
-      name: "Descargar PDF · Universidad de Prueba v1 · NO OFICIAL",
-      exact: true,
-    }),
-    colliding.versionId,
+  const collidingDownload = await downloadRow(
+    "Universidad de Prueba",
+    1,
+    collidingV1Id,
   );
   expect(collidingDownload.name).toBe(
-    `propuesta-universidad-de-prueba-norte-sur-${collidingId}-no-oficial-v1.pdf`,
+    `propuesta-universidad-de-prueba-norte-sur-${run}-${collidingId}-no-oficial-v1.pdf`,
   );
   expect(collidingDownload.name).not.toBe(secondDownload.name);
 
-  // 5. Add homonyms with codes collapsing on normalization ("A/B" and "A B").
-  const homonymSlash = await createDraftAndVersion(
-    homonymSlashId,
-    "Título privado homónimo barra",
+  // 3. Add homonyms whose codes collapse on normalization.
+  const homonymSlashV1Id = await saveVersion(
+    page,
+    await createDraft(
+      page,
+      homonymSlashId,
+      "Título privado homónimo barra",
+      "S2",
+    ),
   );
-  const homonymSpace = await createDraftAndVersion(
-    homonymSpaceId,
-    "Título privado homónimo espacio",
+  const homonymSpaceV1Id = await saveVersion(
+    page,
+    await createDraft(
+      page,
+      homonymSpaceId,
+      "Título privado homónimo espacio",
+      "S2",
+    ),
   );
   await page.reload();
-  await expect(
-    filter.getByRole("button", {
-      name: "Universidad Homónima · A/B",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    filter.getByRole("button", {
-      name: "Universidad Homónima · A B",
-      exact: true,
-    }),
-  ).toBeVisible();
-  const slashDownload = await download(
-    list.getByRole("button", {
-      name: "Descargar PDF · Universidad Homónima · A/B v1 · NO OFICIAL",
-      exact: true,
-    }),
-    homonymSlash.versionId,
-  );
-  const spaceDownload = await download(
-    list.getByRole("button", {
-      name: "Descargar PDF · Universidad Homónima · A B v1 · NO OFICIAL",
-      exact: true,
-    }),
-    homonymSpace.versionId,
-  );
+  const slashLabel = `U. Homónima · ${slashCode}`;
+  const spaceLabel = `U. Homónima · ${spaceCode}`;
+  for (const label of [slashLabel, spaceLabel]) {
+    await expect(
+      filter.getByRole("button", { name: label, exact: true }),
+    ).toBeVisible();
+  }
+  const slashDownload = await downloadRow(slashLabel, 1, homonymSlashV1Id);
+  const spaceDownload = await downloadRow(spaceLabel, 1, homonymSpaceV1Id);
   expect(slashDownload.name).toBe(
-    `propuesta-universidad-homonima-a-b-${homonymSlashId}-no-oficial-v1.pdf`,
+    `propuesta-u-homonima-a-b-${run}-${homonymSlashId}-no-oficial-v1.pdf`,
   );
   expect(spaceDownload.name).toBe(
-    `propuesta-universidad-homonima-a-b-${homonymSpaceId}-no-oficial-v1.pdf`,
+    `propuesta-u-homonima-a-b-${run}-${homonymSpaceId}-no-oficial-v1.pdf`,
   );
 
-  // 6. Rename the first institution and freeze v2: old v1 keeps historical label,
-  // filename and bytes while filter uses the latest snapshot name.
-  await saveInstitution(northId, "SUR", "Universidad Renovada", "DE");
-  const northV2Res = await req.post(`${api}/versiones`, {
-    data: { draftId: north.draftId, idempotencyKey: randomUUID() },
-  });
-  expect(northV2Res.status()).toBe(201);
-  const northV2Id = (await northV2Res.json()).version.id as string;
+  // 4. Rename the first institution and freeze v2: v1 keeps historical label,
+  // filename and bytes while the filter reflects the latest snapshot name.
+  await saveInstitution(northId, northCode, "Universidad Renovada", "DE");
+  const northV2Id = await saveVersion(page, northDraftId);
   await page.reload();
   await expect(
     filter.getByRole("button", { name: "Universidad Renovada", exact: true }),
   ).toBeVisible();
-  const historicalV1Download = await download(northV1Button(), north.versionId);
+  const historicalV1Download = await downloadRow(
+    "Universidad de Prueba Norte",
+    1,
+    northV1Id,
+  );
   expect(historicalV1Download.name).toBe(firstDownload.name);
   expect(historicalV1Download.bytes.equals(firstDownload.bytes)).toBe(true);
-  const renamedV2Download = await download(
-    list.getByRole("button", {
-      name: "Descargar PDF · Universidad Renovada v2 · NO OFICIAL",
-      exact: true,
-    }),
+  const renamedV2Download = await downloadRow(
+    "Universidad Renovada",
+    2,
     northV2Id,
   );
   expect(renamedV2Download.name).toBe(
-    `propuesta-universidad-renovada-sur-${northId}-no-oficial-v2.pdf`,
+    `propuesta-universidad-renovada-sur-${run}-${northId}-no-oficial-v2.pdf`,
   );
 
   for (const suggested of [
@@ -624,13 +619,13 @@ test("keeps local download filenames stable across slug collisions, homonyms, re
     expect(suggested).not.toContain(email.split("@")[0] ?? "");
   }
 
-  // 7. Negative access: another student cannot view or export any of these versions.
+  // 5. Negative access: another student cannot view or export any of these versions.
   const other = await browser.newContext();
   try {
     await attachRandomAuthIp(other);
     const peer = await other.newPage();
     await signUpAndVerify(peer, newEmail());
-    for (const versionId of [north.versionId, colliding.versionId, northV2Id]) {
+    for (const versionId of [northV1Id, collidingV1Id, northV2Id]) {
       await peer.goto(`${path}?version=${versionId}`);
       await expect(
         peer.getByText("Esta versión no está disponible."),

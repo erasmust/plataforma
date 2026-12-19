@@ -11,13 +11,12 @@ function course({ title, code }: Course, position: number) {
   return { title, code, position };
 }
 
-function slug(value: string, maxLength?: number) {
-  const normalized = normalizeText(value)
+function slug(value: string, maxLength: number) {
+  return normalizeText(value)
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  return maxLength === undefined
-    ? normalized
-    : normalized.slice(0, maxLength).replace(/-+$/g, "");
+    .replace(/^-|-$/g, "")
+    .slice(0, maxLength)
+    .replace(/-+$/g, "");
 }
 
 function documentFilename(
