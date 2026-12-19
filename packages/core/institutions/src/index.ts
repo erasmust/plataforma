@@ -42,6 +42,7 @@ export {
   getStudyPlanInstitutionId,
   type InstitutionSnapshotRecord,
   institutionExists,
+  listCentresByIds,
   listEntries,
   listInstitutionsByIds,
   type ResolvedAcademicSelection,

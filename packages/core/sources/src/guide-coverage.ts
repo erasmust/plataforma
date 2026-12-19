@@ -10,14 +10,15 @@ const hashes = {
   normalizer: capture.normalizerVersion,
 };
 
-/** Projects the persisted lifecycle of the requested URLs without reading original files. */
-export function listGuideCaptureEvidence(
-  urls: readonly string[],
-  db: DbTransaction,
-) {
+function guideEvidenceSelectors(db: DbTransaction, exactDestination: boolean) {
   const review = latestCaptureReviewQuery(db);
   const latestExtraction = db
-    .select({ id: extraction.id, code: code.as("code") })
+    .select({
+      id: extraction.id,
+      code: code.as("code"),
+      extractedAt: extraction.extractedAt,
+      qualityReport: extraction.qualityReport,
+    })
     .from(extraction)
     .where(eq(extraction.captureId, capture.id))
     .orderBy(desc(extraction.extractedAt), desc(extraction.id))
@@ -26,10 +27,21 @@ export function listGuideCaptureEvidence(
   const latestCapture = db
     .select({ id: capture.id })
     .from(capture)
-    .where(eq(capture.sourceId, source.id))
+    .where(
+      and(
+        eq(capture.sourceId, source.id),
+        exactDestination
+          ? and(
+              eq(capture.sourceUrl, source.url),
+              inArray(source.kind, ["html", "pdf"]),
+            )
+          : undefined,
+      ),
+    )
     .orderBy(
       desc(sql`${capture.status} = 'downloaded'`),
       desc(capture.capturedAt),
+      ...(exactDestination ? [desc(capture.createdAt)] : []),
       desc(capture.id),
     )
     .limit(1)
@@ -37,18 +49,37 @@ export function listGuideCaptureEvidence(
   const lastAttempt = db
     .select({ outcome: fetchAttempt.outcome })
     .from(fetchAttempt)
-    .where(eq(fetchAttempt.sourceId, source.id))
+    .where(
+      and(
+        eq(fetchAttempt.sourceId, source.id),
+        exactDestination ? eq(fetchAttempt.targetUrl, source.url) : undefined,
+      ),
+    )
     .orderBy(desc(fetchAttempt.attemptedAt), desc(fetchAttempt.id))
     .limit(1)
     .as("last_guide_attempt");
 
+  return { latestCapture, latestExtraction, lastAttempt, review };
+}
+
+const sourceFields = {
+  url: source.url,
+  sourceId: source.id,
+  institutionId: source.institutionId,
+  connector: source.connector,
+  sourceStatus: source.status,
+};
+
+/** Projects the persisted lifecycle of the requested URLs without reading original files. */
+export function listGuideCaptureEvidence(
+  urls: readonly string[],
+  db: DbTransaction,
+) {
+  const { latestCapture, latestExtraction, lastAttempt, review } =
+    guideEvidenceSelectors(db, false);
   return db
     .select({
-      url: source.url,
-      sourceId: source.id,
-      institutionId: source.institutionId,
-      connector: source.connector,
-      sourceStatus: source.status,
+      ...sourceFields,
       lastAttempt: lastAttempt.outcome,
       capture: {
         captureId: capture.id,
@@ -66,6 +97,62 @@ export function listGuideCaptureEvidence(
     .leftJoinLateral(review, sql`true`)
     .leftJoinLateral(lastAttempt, sql`true`)
     .where(inArray(source.url, urls));
+}
+
+/** Projects the latest persisted evidence for each exact destination guide URL. */
+export async function listDestinationGuideEvidence(
+  urls: readonly string[],
+  db: DbTransaction,
+) {
+  if (urls.length === 0) return [];
+  const { latestCapture, latestExtraction, lastAttempt, review } =
+    guideEvidenceSelectors(db, true);
+  const rows = await db
+    .select({
+      ...sourceFields,
+      sourceKind: source.kind,
+      lastAttempt: lastAttempt.outcome,
+      captureId: capture.id,
+      captureStatus: capture.status,
+      extractionId: latestExtraction.id,
+      extractedCode: latestExtraction.code,
+      reviewDecision: review.decision,
+      reviewCurrent: sql<boolean>`coalesce(${review.decision} in ('published', 'rejected') and ${review.decidedAt} >= ${latestExtraction.extractedAt}, false)`,
+      privateCatalogue: sql<boolean>`coalesce((${latestExtraction.qualityReport}->>'privateCourseCatalogue')::boolean, false)`,
+    })
+    .from(source)
+    .leftJoinLateral(latestCapture, sql`true`)
+    .leftJoin(capture, eq(capture.id, latestCapture.id))
+    .leftJoinLateral(latestExtraction, sql`true`)
+    .leftJoinLateral(review, sql`true`)
+    .leftJoinLateral(lastAttempt, sql`true`)
+    .where(inArray(source.url, urls));
+  return rows.map(
+    ({
+      captureId,
+      captureStatus,
+      extractionId,
+      extractedCode,
+      reviewDecision,
+      reviewCurrent,
+      privateCatalogue,
+      ...guide
+    }) => ({
+      ...guide,
+      capture:
+        captureId && captureStatus
+          ? {
+              captureId,
+              captureStatus,
+              extractionId,
+              extractedCode,
+              reviewDecision,
+              reviewCurrent,
+              privateCatalogue,
+            }
+          : null,
+    }),
+  );
 }
 
 /** Evidence for the exact extraction behind each published catalogue edition. */
