@@ -18,8 +18,11 @@ import {
   recoverCaptureOriginal,
   registerSource,
   sha256Hex,
+  URJC_NORMALIZER_VERSION,
+  urjcPdfNormalizer,
 } from "@ea/sources";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { buildSyntheticPdf } from "../../packages/core/sources/src/extraction/test-pdf.ts";
 import { closeSql, sql } from "./helpers.ts";
 
 const DAY = 86_400_000;
@@ -492,6 +495,72 @@ it("recovers a purged original with no validators and an independent capture, ke
   expect(await getCapturePurge(recovered.captureId as string)).toBeNull();
   expect(await files.get(download.fileKey)).toEqual(originalBytes(text));
 });
+
+it.each([
+  { ambiguous: true, outcome: "failed" },
+  { ambiguous: false, outcome: "unchanged" },
+])(
+  "FU-01 checks coverage before deduplicating a redacted PDF ($outcome)",
+  async ({ ambiguous, outcome }) => {
+    const src = await registerSource({
+      institutionId: randomUUID(),
+      url: `https://example.test/${randomUUID()}.pdf`,
+      kind: "pdf",
+      connector: "retention-test",
+    });
+    const put = vi.fn(files.put);
+    const download = (word: string) => {
+      const bytes = buildSyntheticPdf({
+        pages: [
+          [
+            "IV.-Contenidos",
+            "Tema 1. Fundamentos.",
+            ...(ambiguous
+              ? [
+                  word,
+                  "contacto-sintético@example.invalid",
+                  "Tema 2. Actividades.",
+                ]
+              : ["IX.-Profesorado", `Email: ${word}@example.invalid`]),
+          ],
+        ],
+      });
+      return fetchSource({
+        sourceId: src.id,
+        ...fetchOptions("", { ...files, put }),
+        normalizer: urjcPdfNormalizer,
+        requireGuidePdf: true,
+        fetchFn: async (target) =>
+          new URL(String(target)).pathname === "/robots.txt"
+            ? new Response("User-agent: *\nAllow: /\n")
+            : new Response(Buffer.from(bytes), {
+                headers: { "content-type": "application/pdf" },
+              }),
+      });
+    };
+    const first = await download("algebra");
+    const second = await download("analisis");
+    expect(first).toMatchObject({
+      outcome: "downloaded",
+      normalizerVersion:
+        URJC_NORMALIZER_VERSION + (ambiguous ? "+partial" : ""),
+    });
+    expect(second).toMatchObject({
+      outcome,
+      storedNewCapture: false,
+      captureId: ambiguous ? null : first.captureId,
+    });
+    expect(put).toHaveBeenCalledOnce();
+    if (ambiguous) {
+      expect(await listFetchAttemptsForSource(src.id)).toContainEqual(
+        expect.objectContaining({
+          errorCode: "GUIDE_TEXT_INDETERMINATE",
+          captureId: null,
+        }),
+      );
+    }
+  },
+);
 
 async function sharedHistoricalOriginal(capturedAt: Date) {
   const text = `historical projection ${randomUUID()}`;
