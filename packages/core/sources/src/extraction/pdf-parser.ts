@@ -154,16 +154,16 @@ function reconstructPageLines(
     }
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
+      if (columns.length) columns.push(line.length);
       lines.push({
-        personalCell: columns.some((start, i) => {
+        personalCell: columns.some((end, i) => {
           const rules = pii?.pdfLiteralEvidence;
           if (!rules) return false;
-          const left = normalizeLine(line.slice(columns[i - 1] ?? 0, start));
-          const right = normalizeLine(line.slice(start, columns[i + 1]));
+          const cell = normalizeLine(line.slice(columns[i - 1] ?? 0, end));
           return (
-            (!rules.cover.test(left) && rules.personalCell.test(left)) ||
-            rules.personalCellStart.test(right) ||
-            rules.personalCell.test(right)
+            !rules.cover.test(cell) &&
+            (rules.personalCellStart.test(cell) ||
+              rules.personalCell.test(cell))
           );
         }),
         text: cleaned,

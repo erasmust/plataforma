@@ -19,6 +19,15 @@ const url = "https://www.urjc.es/pdi/marcadorficticio";
 const first = [cover, title, degree];
 const second = [id, code, credits];
 const last = [contents, "Objetos."];
+const emptyFields = {
+  title: null,
+  code: null,
+  credits: null,
+  period: null,
+  languages: [],
+  contents: null,
+  learningOutcomes: null,
+};
 
 async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
   const bytes = buildSyntheticPdf({ pages });
@@ -41,6 +50,36 @@ async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
 }
 
 describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
+  it("una etiqueta con valor también se protege en la primera columna", async () => {
+    const r = await read([
+      [
+        cover,
+        "Asignatura: Trazado",
+        { text: "Docente Marcadorficticio", x: 48, y: 728 },
+        { text: "experimental", x: 320, y: 728 },
+        degree,
+      ],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBeNull();
+    expect(r.projection?.partial).toBe(true);
+  });
+  it("mantiene la espera al repetir el rótulo en la misma página", async () => {
+    const r = await read([
+      first,
+      second,
+      [
+        contents,
+        "Actividades.",
+        "Nombre y apellidos:",
+        `${contents}:`,
+        "Marcadorficticio",
+        "Otras.",
+      ],
+    ]);
+    expect(r.fields.contents).toBe("Actividades.\n\nOtras.");
+  });
   it.each([
     ["experimental", "Docente", 320],
     [contents, "Docente", 320],
@@ -272,6 +311,7 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     ["Trazado experimental | First name and surname: Marcadorficticio"],
     [`Trazado Nombre ${mailbox} y apellidos: Marcadorficticio`],
     ["Trazado Nombre y", "apellidos: Marcadorficticio"],
+    ["Trazado Nombre y apellidos Marcadorficticio docente", "en el aula"],
     ["Trazado First name", "and surname:", "Marcadorficticio"],
     ["Trazado Nombre", "y", "apellidos: Marcadorficticio"],
     ["Trazado Teacher: Dato", "Marcadorficticio"],
@@ -380,7 +420,7 @@ describe("FU-01 · procedencia de los campos", () => {
         "doubtful:code:multiple_course_codes",
       );
       expect(r.fragments).toEqual([]);
-      expect(Object.values(r.fields).filter((v) => v !== null)).toEqual([[]]);
+      expect(r.fields).toEqual(emptyFields);
     },
   );
   it("una identificación retirada impide atribuir el contenido incluso sin un segundo código legible", async () => {
@@ -410,15 +450,7 @@ describe("FU-01 · procedencia de los campos", () => {
     expect(r.qualityReport.reasons).toContain(
       "doubtful:code:multiple_course_codes",
     );
-    expect(r.fields).toEqual({
-      title: null,
-      code: null,
-      credits: null,
-      period: null,
-      languages: [],
-      contents: null,
-      learningOutcomes: null,
-    });
+    expect(r.fields).toEqual(emptyFields);
     expect(r.fragments).toEqual([]);
   });
   it("no desatiende el segundo código con la etiqueta en una fila separada", async () => {

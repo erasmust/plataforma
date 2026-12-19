@@ -366,6 +366,7 @@ function protectPdfRows(
         first === last &&
         current &&
         next &&
+        end === (starts[first] ?? 0) + current.length &&
         rows[first]?.sectionId === rows[first + 1]?.sectionId &&
         current === visible[first] &&
         next === visible[first + 1] &&
@@ -548,7 +549,6 @@ export function sanitizeDocumentPii(
     const reprinted =
       literalRules &&
       previous &&
-      previous.page !== section.page &&
       samePdfHeading(previous.heading, section.heading, literalRules);
     const repeatedHeading =
       reprinted ||
