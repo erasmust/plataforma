@@ -77,14 +77,16 @@ describe("proposalFrame (M6-11, block 1)", () => {
         destination: "Bolonia",
         href: "/estudiante/propuestas/d-bo",
         current: true,
-        versions: 2,
+        versionCount: 2,
+        latestVersionNumber: 2,
       },
       {
         draftId: "d-br",
         destination: "Brno",
         href: "/estudiante/propuestas/d-br",
         current: false,
-        versions: 1,
+        versionCount: 1,
+        latestVersionNumber: 1,
       },
     ]);
     // 12 origin and 12.5 destination: +0.5, exact.
@@ -173,7 +175,9 @@ describe("proposalFrame (M6-11, block 1)", () => {
         versions: [deletedVersion],
       }),
     );
-    expect(beforeSaving.tabs.map((tab) => tab.versions)).toEqual([0]);
+    expect(beforeSaving.tabs.map((tab) => tab.latestVersionNumber)).toEqual([
+      0,
+    ]);
     expect(beforeSaving).toMatchObject({
       deletedVersions: 1,
       lastVersion: null,
@@ -188,12 +192,29 @@ describe("proposalFrame (M6-11, block 1)", () => {
         versions: [firstVersion, deletedVersion],
       }),
     );
-    expect(afterSaving.tabs.map((tab) => tab.versions)).toEqual([4]);
+    expect(afterSaving.tabs.map((tab) => tab.latestVersionNumber)).toEqual([4]);
     expect(afterSaving).toMatchObject({
       deletedVersions: 1,
       lastVersion: { id: firstVersion.id, number: 4 },
       state: { kind: "guardado", version: 4 },
     });
+  });
+
+  it("separates the palette count from the version number on another tab", () => {
+    const f = proposalFrame(
+      input({
+        versions: [
+          version(4, "br", "2026-12-10T10:00:00Z"),
+          version(3, "br", "2026-12-08T10:00:00Z", "deleted-br"),
+        ],
+      }),
+    );
+    expect(f.tabs.find((tab) => !tab.current)).toMatchObject({
+      draftId: "d-br",
+      versionCount: 1,
+      latestVersionNumber: 4,
+    });
+    expect(f.deletedVersions).toBe(1);
   });
 
   it("keeps historical and mismatched versions outside the active draft", () => {
@@ -205,7 +226,7 @@ describe("proposalFrame (M6-11, block 1)", () => {
         ],
       }),
     );
-    expect(f.tabs.map((tab) => tab.versions)).toEqual([0, 0]);
+    expect(f.tabs.map((tab) => tab.latestVersionNumber)).toEqual([0, 0]);
     expect(f).toMatchObject({
       deletedVersions: 2,
       lastVersion: null,
@@ -220,7 +241,7 @@ describe("proposalFrame (M6-11, block 1)", () => {
     const f = proposalFrame(
       input({ versions: [latestNumber, deletedVersion, earlierNumber] }),
     );
-    expect(f.tabs.map((tab) => tab.versions)).toEqual([5, 0]);
+    expect(f.tabs.map((tab) => tab.latestVersionNumber)).toEqual([5, 0]);
     expect(f).toMatchObject({
       deletedVersions: 1,
       lastVersion: { id: latestNumber.id, number: 5 },

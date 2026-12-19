@@ -2,7 +2,7 @@ import type { ProposalBlock } from "@ea/mobility";
 
 /**
  * «Versiones» of «Mis propuestas» (M6-11, block 4; canvas Propuestas): the
- * immutable versions of the destination, newest first, and what the saved
+ * immutable versions of the current draft, newest first, and what the saved
  * draft changes against the last one («Cambios frente a la vN»). Blocks are
  * compared by their origin courses, which is what a student recognises.
  */

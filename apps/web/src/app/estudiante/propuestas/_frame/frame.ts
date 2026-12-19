@@ -40,8 +40,9 @@ export type ProposalTab = {
   destination: string;
   href: string;
   current: boolean;
-  /** Latest version number of this draft, or zero. Numbers continue across drafts. */
-  versions: number;
+  versionCount: number;
+  /** Zero before the first save. Numbers continue across drafts of the destination. */
+  latestVersionNumber: number;
 };
 
 /** Where the draft stands against its last version. */
@@ -133,15 +134,6 @@ export function versionsWithoutDraft<T extends VersionRef>(
 export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
   const { draft } = input;
   const name = new Map(input.institutions.map((i) => [i.id, i.name]));
-  const latestFor = (d: DraftRef) =>
-    versionsOfDraft(d, input.versions).reduce<Version | null>(
-      (latest, version) =>
-        !latest || version.versionNumber > latest.versionNumber
-          ? version
-          : latest,
-      null,
-    );
-
   // One tab per destination: its most recently edited draft.
   const byDestination = new Map<string, Draft>();
   for (const d of [...input.drafts].sort(
@@ -150,17 +142,31 @@ export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
     if (!byDestination.has(d.destinationInstitutionId))
       byDestination.set(d.destinationInstitutionId, d);
   byDestination.set(draft.destinationInstitutionId, draft);
+  const summary = new Map<string, { count: number; latest: Version }>();
+  for (const version of input.versions) {
+    const owner = byDestination.get(version.destinationInstitutionId);
+    if (!owner || owner.id !== version.draftId) continue;
+    const previous = summary.get(owner.id);
+    summary.set(owner.id, {
+      count: (previous?.count ?? 0) + 1,
+      latest:
+        previous && previous.latest.versionNumber > version.versionNumber
+          ? previous.latest
+          : version,
+    });
+  }
   const tabs = [...byDestination.values()]
     .map((d) => ({
       draftId: d.id,
       destination: name.get(d.destinationInstitutionId) ?? "",
       href: draftHref(d.id),
       current: d.id === draft.id,
-      versions: latestFor(d)?.versionNumber ?? 0,
+      versionCount: summary.get(d.id)?.count ?? 0,
+      latestVersionNumber: summary.get(d.id)?.latest.versionNumber ?? 0,
     }))
     .sort((a, b) => a.destination.localeCompare(b.destination, "es"));
 
-  const last = latestFor(draft);
+  const last = summary.get(draft.id)?.latest;
   const state: DraftState = !last
     ? { kind: "sin_versiones" }
     : draft.updatedAt > last.createdAt
