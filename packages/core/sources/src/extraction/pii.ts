@@ -173,6 +173,8 @@ export function isWrappedNamePart(text: string): boolean {
 }
 
 type NameBoundary = {
+  /** Removed cells mapped to whether a value still follows on the next line. */
+  cells?: ReadonlyMap<number, boolean>;
   labels: RegExp[];
   prefix?: RegExp;
   active: boolean;
@@ -198,6 +200,13 @@ export function stripInlinePiiLines(
   let count = 0;
   let lastProvenLine = -1;
   for (const [lineIndex, rawLine] of lines.entries()) {
+    const pending = name?.cells?.get(lineIndex);
+    if (name && pending !== undefined) {
+      awaitingValue = pending;
+      name.active = true;
+      count++;
+      continue;
+    }
     let nextColumn = 0;
     for (const line of rawLine.split("\n")) {
       const column = nextColumn;
@@ -293,6 +302,78 @@ export function stripInlinePiiLines(
 
 type CleanLine = { text: string; offset: number };
 type TextRange = { startOffset: number; endOffset: number };
+
+// Inspect the row as it will be displayed *before* admitting any part of
+// it to the clean document, including the pairs and the literal ranges.
+function protectPdfRows(
+  lines: string[],
+  rows: readonly { sectionId: string; index: number }[],
+  cells: Map<string, Map<number, boolean>>,
+  cell: RegExp,
+  rules: PiiProfileRules,
+  name: NameBoundary,
+  breakdown: PiiRemovalBreakdown,
+) {
+  const visible = lines.map((masked, index) => {
+    if (
+      !masked.includes("\n") &&
+      !matchesAny(masked, rules.personalUrlPatterns)
+    )
+      return masked;
+    const parts = masked.split("\n").map((part) => scrubPiiText(part, rules));
+    const joined = parts
+      .map((p) => p.text)
+      .filter(Boolean)
+      .join(" ");
+    const combined = scrubPiiText(joined, rules);
+    if (
+      sumPiiBreakdown(combined.breakdown) ||
+      parts.some(({ breakdown: b }) => b.personalUrls && (b.phones || b.emails))
+    ) {
+      name.ambiguous = true;
+      for (const part of parts) addPiiBreakdown(breakdown, part.breakdown);
+      addPiiBreakdown(breakdown, combined.breakdown);
+      lines[index] = "";
+    }
+    return joined;
+  });
+  // Match across physical rows, including inherited pages. Forward only
+  // the continuation state, never the private suffix or the academic prefix.
+  const checkLabels = (unwrap: boolean) => {
+    let text = "";
+    const starts: number[] = [];
+    for (const [i, line] of visible.entries()) {
+      starts.push(text.length);
+      text +=
+        unwrap && /\p{L}-$/u.test(line) && /^\p{L}/u.test(visible[i + 1] ?? "")
+          ? line.slice(0, -1)
+          : `${line}\n`;
+    }
+    let first = 0;
+    for (const match of text.matchAll(ensureGlobal(cell))) {
+      const end = match.index + match[0].length;
+      while ((starts[first + 1] ?? Infinity) <= match.index) first++;
+      let last = first;
+      while ((starts[last + 1] ?? Infinity) < end) last++;
+      if (unwrap && first === last) continue;
+      if (
+        first !== last ||
+        match.index !== starts[first] ||
+        lines[first] !== visible[first]
+      )
+        name.ambiguous = true;
+      const row = rows[last];
+      if (!row) continue;
+      const pending = /^[ \t]*[:：]?[ \t]*(?:\n|$)/u.test(text.slice(end));
+      const section = cells.get(row.sectionId) ?? new Map<number, boolean>();
+      section.set(row.index, pending || !!section.get(row.index));
+      cells.set(row.sectionId, section);
+      lines.fill("", first, last + 1);
+    }
+  };
+  checkLabels(false);
+  if (visible.some((line) => line.endsWith("-"))) checkLabels(true);
+}
 
 // Directory URLs are scrubbed after inline names. Locate the surviving
 // pieces independently, never searching inside a removed URL for a match.
@@ -399,9 +480,27 @@ export function sanitizeDocumentPii(
     section.path.some((heading) =>
       matchesAny(heading, rules?.sectionHeadingPatterns),
     );
+  const literalRules =
+    document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
+  const cells = new Map<string, Map<number, boolean>>();
   const contacts =
     document.format === "pdf" && rules?.pdfWrappedContacts
-      ? wrappedPdfContacts(document.sections, isPiiSection)
+      ? wrappedPdfContacts(
+          document.sections,
+          isPiiSection,
+          literalRules && name
+            ? (lines, rows) =>
+                protectPdfRows(
+                  lines,
+                  rows,
+                  cells,
+                  literalRules.personalCell,
+                  rules,
+                  name,
+                  breakdown,
+                )
+            : undefined,
+        )
       : undefined;
 
   if (contacts) {
@@ -410,8 +509,6 @@ export function sanitizeDocumentPii(
     breakdown.inlineZones += contacts.withdrawnPrefixes;
   }
 
-  const literalRules =
-    document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const pdfTitles: PdfTitleEvidence | undefined = literalRules
     ? { citations: [], incomplete: false }
     : undefined;
@@ -438,6 +535,15 @@ export function sanitizeDocumentPii(
         ? scrubPiiText(section.heading, rules)
         : { text: "", breakdown: emptyPiiBreakdown() };
     addPiiBreakdown(breakdown, cleanHeading.breakdown);
+    if (literalRules?.personalCell.test(cleanHeading.text)) {
+      pendingPersonalValue = false;
+      if (name) {
+        name.ambiguous = true;
+        name.active = false;
+      }
+      breakdown.sections++;
+      continue;
+    }
 
     const rawTextAnchors = htmlTextAnchors?.get(section.id);
     const assignment =
@@ -466,21 +572,10 @@ export function sanitizeDocumentPii(
       section.pairs.some((pair) => pair.htmlValueAnchor)
         ? []
         : undefined;
-    const lines =
-      contactLines || titles.length
-        ? section.lines.map((line, index) => {
-            const masked = contactLines?.get(index) ?? line;
-            // A title label must not shield a nested personal label from the
-            // usual inline and wrapped-name checks, including on the next row.
-            const prefix = literalRules?.titleLabel.exec(masked)?.[0];
-            if (!prefix) return masked;
-            const value = masked.slice(prefix.length);
-            return isInlinePiiLine(value, rules?.inlineLabelPatterns) ||
-              matchesAny(value, rules?.inlineLinePatterns)
-              ? value
-              : masked;
-          })
-        : section.lines;
+    const lines = contactLines
+      ? section.lines.map((line, index) => contactLines.get(index) ?? line)
+      : section.lines;
+    if (name) name.cells = cells.get(section.id);
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
       rules?.inlineLabelPatterns,

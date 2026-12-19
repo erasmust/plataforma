@@ -135,6 +135,8 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     pdfWrappedContacts: true,
     pdfLiteralEvidence: {
       cover,
+      personalCell:
+        /(?:nombre\s+y\s+apellidos|(?:first\s+)?name\s+and\s+surname)(?=\s|[:：]|$)|\b(?:profesor(?:a|ado)?|docentes?|profesores|profesoras|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|[ií]as?)?|teachers?|lecturers?|professors?|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)\s*[:：]/iu,
       identification:
         /^I\s*\.?\s*[-–—]\s*(?:identificaci[oó]n|subject identification)\b/i,
       titleLabel:

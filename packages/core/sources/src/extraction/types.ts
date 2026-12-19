@@ -246,6 +246,8 @@ export type PiiProfileRules = {
   pdfLiteralEvidence?: {
     cover: RegExp;
     identification: RegExp;
+    /** A personal cell can follow academic text on the same visual row. */
+    personalCell: RegExp;
     titleLabel: RegExp;
     titleBoundary: (
       line: string,

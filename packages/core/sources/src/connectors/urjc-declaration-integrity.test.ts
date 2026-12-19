@@ -73,6 +73,13 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     ["Trazado experimental Nombre y apellidos: Marcadorficticio"],
     ["Trazado experimental | First name and surname: Marcadorficticio"],
     [`Trazado Nombre ${mailbox} y apellidos: Marcadorficticio`],
+    ["Trazado Nombre y", "apellidos: Marcadorficticio"],
+    ["Trazado First name", "and surname:", "Marcadorficticio"],
+    ["Trazado Nombre", "y", "apellidos: Marcadorficticio"],
+    ["Trazado Teacher: Dato", "Marcadorficticio"],
+    ["Trazado Docente: Dato", "Marcadorficticio"],
+    ["Trazado Nom-", "bre y apellidos: Marcadorficticio"],
+    ["Trazado First name and sur-", "name: Marcadorficticio"],
   ])(
     "protege las etiquetas personales desplazadas o partidas (%#)",
     async (...lines) => {
@@ -83,6 +90,17 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     },
   );
 
+  it("protege la etiqueta repartida entre páginas", async () => {
+    const r = await read([
+      [cover, "Trazado Nombre y"],
+      ["apellidos: Marcadorficticio", degree],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBeNull();
+    expect(r.qualityReport.needsReview).toBe(true);
+    expect(r.projection?.partial).toBe(true);
+  });
   it.each([
     `Tel: 000 ${mailbox} 000 000`,
     `000 ${mailbox} 000 ${mailbox} 000`,
@@ -210,7 +228,7 @@ describe("FU-01 · procedencia de los campos", () => {
     const example = "Ejemplo: otoño";
     const r = await read([
       first,
-      [id, example, label + "otoño", code, credits],
+      [id, example, `${label}otoño`, code, credits],
       last,
     ]);
     const startOffset = example.length + 1 + label.length;

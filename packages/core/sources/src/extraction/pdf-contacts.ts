@@ -142,6 +142,10 @@ function maskRanges(text: string, ranges: Range[]): string {
 export function wrappedPdfContacts(
   sections: readonly StructuredSection[],
   omitSection: (section: StructuredSection) => boolean,
+  protectRows?: (
+    lines: string[],
+    rows: readonly Pick<ContactRow, "sectionId" | "index">[],
+  ) => void,
 ) {
   const maskedLines = new Map<string, Map<number, string>>();
   let partial = false;
@@ -212,11 +216,16 @@ export function wrappedPdfContacts(
         partial ||= phone.partial;
       }
     }
-    for (const row of rows) {
+    const masked = rows.map((row) => {
       phones += redactSameLinePhones(row);
-      if (row.ranges.length === 0) continue;
+      return row.ranges.length ? maskRanges(row.text, row.ranges) : row.text;
+    });
+    protectRows?.(masked, rows);
+    for (const [index, row] of rows.entries()) {
+      const line = masked[index];
+      if (line === undefined || line === row.text) continue;
       const lines = maskedLines.get(row.sectionId) ?? new Map();
-      lines.set(row.index, maskRanges(row.text, row.ranges));
+      lines.set(row.index, line);
       maskedLines.set(row.sectionId, lines);
     }
     rows = [];
