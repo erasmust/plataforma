@@ -797,6 +797,8 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
   it.each([
     ["V.-Student workload", "Hours."],
     ["V.-Tiempo de trabajo del estudiante", "Horas."],
+    ["V. Evaluación", evaluation],
+    ["VI. Metodología", "Se aplicarán seminarios prácticos."],
   ])(
     "closes the tutoring guard at unambiguous subsequent section %s",
     async (sectionHeading, bodyLine) => {
@@ -808,6 +810,122 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
       expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
         false,
       );
+    },
+  );
+
+  it.each([
+    [
+      "single cell standalone before table",
+      [cell("Módulo práctico - Dra. Fictiluna", 30, 736)],
+    ],
+    [
+      "multi-cell beside preceding activity",
+      [cell("Módulo práctico - Dra. Fictiluna", 240, 752)],
+    ],
+    [
+      "multi-cell beside table label",
+      [cell("Módulo práctico - Dra. Fictiluna", 240, 712)],
+    ],
+    [
+      "multi-cell split embedded honorific",
+      [
+        cell("Módulo práctico - Dra", 240, 712),
+        cell(".", 370, 712),
+        cell("Fictiluna", 385, 712),
+      ],
+    ],
+    [
+      "single cell embedded ordinal honorific",
+      [cell("Módulo práctico - Profª. Fictiluna", 30, 736)],
+    ],
+    [
+      "single cell embedded D. with capitalized name",
+      [cell("Módulo práctico - D. Fictiluna", 30, 736)],
+    ],
+  ] as const)(
+    "redacts an honorific embedded after academic text (%s)",
+    async (_label, injected) => {
+      const guide = await read([...table, ...injected, ...nextSection]);
+      expectAmbiguous(guide);
+      expect(guide.normalized).not.toContain("tutoría");
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    "Topografía aplicada.",
+    "Doctrina y jurisprudencia.",
+    "Dragado de cauces.",
+    "Profundidad de campo.",
+    "Proyectos I+D. Modelos 3D.",
+  ])(
+    "keeps legitimate academic phrases with similar prefixes (%s)",
+    async (phrase) => {
+      const guide = await read([
+        cell(phrase, 30, 736),
+        ...table,
+        ...nextSection,
+      ]);
+      expect(guide.extraction.fields.contents).toContain(phrase);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(["V. Talleres", "V. Evaluación especial", "V. Fictiluna"])(
+    "does not close the tutoring guard at a false dot-space heading (%s)",
+    async (falseHeading) => {
+      const guide = await read(
+        [...table, falseHeading],
+        ["F. Fictivento", ...nextSection],
+      );
+      expectAmbiguous(guide);
+      expectContents(guide, [tableText]);
+      expect(guide.normalized).not.toContain(falseHeading);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it("closes the tutoring guard at V. Evaluación after a withheld personal line", async () => {
+    const guide = await read([
+      ...table,
+      "Fictivento",
+      "V. Evaluación",
+      evaluation,
+    ]);
+    expectAmbiguous(guide);
+    expectContents(guide, [tableText]);
+    expect(guide.normalized).toContain("V. Evaluación");
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it.each(["Profesor:", "Docente:"])(
+    "marks hidden dubious academic text after %s in section IV as partial",
+    async (label) => {
+      const first = await read([
+        label,
+        "Topografía de tres zonas.",
+        ...nextSection,
+      ]);
+      const second = await read([
+        label,
+        "Topografía de seis zonas.",
+        ...nextSection,
+      ]);
+      expect(first.fingerprints.fileSha256).not.toBe(
+        second.fingerprints.fileSha256,
+      );
+      expect(first.fingerprints.normalizedTextSha256).toBe(
+        second.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [first, second]) {
+        expectAmbiguous(guide);
+        expectContents(guide, [activity]);
+        expect(guide.normalized).not.toContain("Topografía");
+        expect(guide.normalized).toContain(evaluation);
+      }
     },
   );
 });
