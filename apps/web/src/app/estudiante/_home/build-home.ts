@@ -1,6 +1,7 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
 import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
+import { madridDate } from "../../../lib/madrid-date";
 import {
   type OfferCall,
   offerDeadlines,
@@ -21,6 +22,8 @@ import type {
   SourcedDeadline,
   StudentHome,
 } from "./types";
+
+export { madridDate };
 
 /** Everything the home needs, already authorised and read by the loader. */
 export type HomeSources = {
@@ -110,16 +113,6 @@ const DEADLINE_ALERT_DAYS = 14;
 const MAX_ALERTS = 3;
 const MAX_DEADLINES = 3;
 const DAY_MS = 86_400_000;
-
-/** Calendar date in Madrid (ARQUITECTURA: presentation in Europe/Madrid). */
-export function madridDate(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
 
 function daysBetween(fromIsoDate: string, toIso: string): number {
   const from = Date.parse(`${fromIsoDate}T00:00:00Z`);
