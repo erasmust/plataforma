@@ -1,6 +1,9 @@
 import { AiPiiInputError, scanForPii } from "@ea/ai-port";
 import { selectBaseLayerCandidates } from "./analysis-base-layer.ts";
-import { containsForbiddenAcademicTerm } from "./analysis-citations.ts";
+import {
+  containsForbiddenAcademicTerm,
+  verifyLiteralCitations,
+} from "./analysis-citations.ts";
 import { sumEditionCredits } from "./analysis-credits.ts";
 import {
   buildAnalysisPromptDocuments,
@@ -14,6 +17,7 @@ import {
   type ComputedAnalysisOutcome,
   DEFAULT_ANALYSIS_TOP_K,
 } from "./analysis-types.ts";
+import { llmAnalysisClaimSchema } from "./analysis-validation.ts";
 import {
   type ConfusionMatrix,
   type CriticalErrorCode,
@@ -411,14 +415,38 @@ export function auditAnalysisOutcomeInvariants(
       });
     }
 
+    const blockExtractionIds = new Set(
+      [...blockOrigins, ...blockDests].map((edition) => edition.extractionId),
+    );
     for (const claim of block.claims) {
+      const { sourceUrl, ...candidate } = claim;
       const fragment = fragmentsById.get(normalizeId(claim.fragmentId));
-      if (!fragment?.text.includes(claim.quotedText)) {
+      // Check each retained claim independently, even beside a valid citation.
+      const { verified, discarded } = verifyLiteralCitations(
+        [candidate],
+        fragmentsById,
+      );
+      let evidenceError: string | undefined;
+      if (!fragment || !blockExtractionIds.has(fragment.extractionId)) {
+        evidenceError = "fragment outside block";
+      } else if (
+        fragment.field !== "contents" &&
+        fragment.field !== "learningOutcomes"
+      ) {
+        evidenceError = "non_thematic_fragment";
+      } else if (discarded[0]) {
+        evidenceError = discarded[0].reason;
+      } else if (sourceUrl !== verified[0]?.sourceUrl) {
+        evidenceError = "source URL does not match verified fragment";
+      } else if (!llmAnalysisClaimSchema.safeParse(candidate).success) {
+        evidenceError = "invalid model claim";
+      }
+      if (evidenceError) {
         findings.push({
           code: "EVIDENCIA",
           scenarioId: scenario.id,
           layer: "llm",
-          detail: `Block ${block.blockIndex} contains a claim quote not literally present in fragment ${claim.fragmentId}`,
+          detail: `Block ${block.blockIndex} contains invalid evidence (${evidenceError})`,
         });
       }
       if (containsForbiddenAcademicTerm(claim.rationale)) {
