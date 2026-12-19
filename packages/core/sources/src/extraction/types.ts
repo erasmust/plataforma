@@ -305,6 +305,14 @@ export type PiiProfileRules = {
   inlineLinePatterns?: RegExp[];
   /** Personal directory or profile URL patterns to strip from text. */
   personalUrlPatterns?: RegExp[];
+  /**
+   * Keep source marginal punctuation in matching HTML sections and labelled
+   * pairs only when no PII was removed and tidyAfterScrub is the sole change.
+   */
+  preserveCleanHtmlPunctuation?: {
+    sectionHeadingPatterns: RegExp[];
+    labelPatterns: RegExp[];
+  };
 };
 
 export type ConnectorExtractionProfile = {

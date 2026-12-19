@@ -96,6 +96,21 @@ function tidyAfterScrub(text: string): string {
     .join("\n");
 }
 
+function preserveCleanPunctuation(
+  input: string,
+  scrubbed: ScrubTextResult,
+): string {
+  if (sumPiiBreakdown(scrubbed.breakdown) > 0) return scrubbed.text;
+  const normalized = input
+    .split("\n")
+    .map((line) => normalizeLine(line))
+    .filter((line) => line.length > 0)
+    .join("\n");
+  return tidyAfterScrub(normalized) === scrubbed.text
+    ? normalized
+    : scrubbed.text;
+}
+
 export type ScrubTextResult = {
   text: string;
   breakdown: PiiRemovalBreakdown;
@@ -607,6 +622,10 @@ export function sanitizeDocumentPii(
     section.path.some((heading) =>
       matchesAny(heading, rules?.sectionHeadingPatterns),
     );
+  const cleanPunctuation =
+    document.format === "html"
+      ? rules?.preserveCleanHtmlPunctuation
+      : undefined;
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const cells = new Map<string, Map<number, boolean>>();
@@ -735,11 +754,22 @@ export function sanitizeDocumentPii(
       continue;
     }
 
+    const preserveHeadingPunctuation = Boolean(
+      cleanPunctuation &&
+        section.heading !== null &&
+        matchesAny(section.heading, cleanPunctuation.sectionHeadingPatterns),
+    );
     const cleanHeading =
       section.heading !== null
         ? scrubPiiText(section.heading, rules)
         : { text: "", breakdown: emptyPiiBreakdown() };
     addPiiBreakdown(breakdown, cleanHeading.breakdown);
+    if (preserveHeadingPunctuation && section.heading !== null) {
+      cleanHeading.text = preserveCleanPunctuation(
+        section.heading,
+        cleanHeading,
+      );
+    }
     // A heading is also copied to locators, paths and inherited pages.
     // Check labels that start there and finish in the body before using it.
     if (
@@ -866,6 +896,25 @@ export function sanitizeDocumentPii(
       const original = section.lines[index];
       if (original !== undefined) removed.add(original);
     }
+    const preserveSectionLines =
+      preserveHeadingPunctuation && count === 0 && removed.size === 0;
+    const preservedPairLines =
+      cleanPunctuation &&
+      !preserveHeadingPunctuation &&
+      count === 0 &&
+      removed.size === 0
+        ? new Set(
+            section.pairs.flatMap((pair) =>
+              pair.htmlValueAnchor &&
+              matchesAny(
+                normalizePiiLabel(pair.label),
+                cleanPunctuation.labelPatterns,
+              )
+                ? [pair.htmlValueAnchor.lineIndex]
+                : [],
+            ),
+          )
+        : undefined;
     const cleanLines: string[] = [];
     const origins: number[] = [];
     const ranges: TextRange[] = [];
@@ -878,6 +927,12 @@ export function sanitizeDocumentPii(
       if (origin && withheld.has(origin.lineIndex)) continue;
       const scrubbed = scrubPiiText(line, rules);
       addPiiBreakdown(breakdown, scrubbed.breakdown);
+      if (
+        preserveSectionLines ||
+        (origin && preservedPairLines?.has(origin.lineIndex))
+      ) {
+        scrubbed.text = preserveCleanPunctuation(line, scrubbed);
+      }
       if (scrubbed.text.length > 0) {
         if (trackPdf && origin) {
           const row = origin.lineIndex;
@@ -964,13 +1019,30 @@ export function sanitizeDocumentPii(
       ) {
         continue;
       }
-      const safeLabel = scrubPiiText(label, rules).text;
-      const safeValueLines = stripInlinePiiLines(
+      const preservePair = Boolean(
+        cleanPunctuation &&
+          count === 0 &&
+          removed.size === 0 &&
+          matchesAny(label, cleanPunctuation.labelPatterns),
+      );
+      const scrubbedLabel = scrubPiiText(label, rules);
+      const safeLabel = preservePair
+        ? preserveCleanPunctuation(label, scrubbedLabel)
+        : scrubbedLabel.text;
+      const strippedValue = stripInlinePiiLines(
         pair.value.split("\n"),
         rules?.inlineLabelPatterns,
         rules?.inlineLinePatterns,
-      ).kept;
-      const scrubbedVal = scrubPiiText(safeValueLines.join("\n"), rules);
+      );
+      const safeValueText = strippedValue.kept.join("\n");
+      const scrubbedVal = scrubPiiText(safeValueText, rules);
+      if (
+        preservePair &&
+        strippedValue.count === 0 &&
+        strippedValue.removed.size === 0
+      ) {
+        scrubbedVal.text = preserveCleanPunctuation(safeValueText, scrubbedVal);
+      }
       // Avoid double-counting pattern removals that were already counted in `section.lines`.
       if (safeLabel && scrubbedVal.text) {
         // A redacted row cannot regenerate a pair from its old value. An
@@ -1009,7 +1081,13 @@ export function sanitizeDocumentPii(
         ...section,
         heading: cleanHeading.text || null,
         path: section.path
-          .map((h) => scrubPiiText(h, rules).text)
+          .map((h) => {
+            const scrubbedHeading = scrubPiiText(h, rules);
+            return cleanPunctuation &&
+              matchesAny(h, cleanPunctuation.sectionHeadingPatterns)
+              ? preserveCleanPunctuation(h, scrubbedHeading)
+              : scrubbedHeading.text;
+          })
           .filter(Boolean),
         lines: cleanLines,
         text,

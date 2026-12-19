@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { listDestinationCoverage, publishReviewedCapture } from "@ea/catalog";
+import {
+  listDestinationCoverage,
+  parseDestinationCoverageInput,
+  publishReviewedCapture,
+} from "@ea/catalog";
 import { closeDb } from "@ea/db";
 import { getFileStore } from "@ea/files";
 import {
@@ -385,7 +389,21 @@ it("requires the current reviewed capture and the exact offer scope before confi
   ).resolves.toMatchObject({
     edition: { supersedesEditionId: prior.edition.id },
   });
-  const [published] = await listDestinationCoverage([input], context);
+  const inventories = { version: 1, scopes: [input] };
+  const registry = {
+    version: 1,
+    pilots: context.pilots,
+    reviewedLinks: context.reviewedLinks,
+  };
+  const parsed = parseDestinationCoverageInput(
+    inventories,
+    registry,
+    context.asOf,
+  );
+  const [published] = await listDestinationCoverage(
+    parsed.scopes,
+    parsed.context,
+  );
   expect(published?.rows[0]).toMatchObject({
     reviewed: true,
     published: true,
@@ -395,6 +413,22 @@ it("requires the current reviewed capture and the exact offer scope before confi
     "contents",
     "credits",
   ]);
+
+  const withoutLinks = parseDestinationCoverageInput(
+    inventories,
+    { version: 1, pilots: registry.pilots },
+    context.asOf,
+  );
+  const [withoutReviewedLink] = await listDestinationCoverage(
+    withoutLinks.scopes,
+    withoutLinks.context,
+  );
+  expect(withoutReviewedLink?.rows[0]).toMatchObject({
+    reviewed: true,
+    published: true,
+    applicability: "unverified",
+  });
+
   const [beforeAgreement] = await listDestinationCoverage([input], {
     ...context,
     asOf: "2026-08-31",
@@ -408,11 +442,13 @@ it("requires the current reviewed capture and the exact offer scope before confi
     { originInstitutionId: otherInstitution },
     { degreeId: randomUUID() },
   ]) {
+    const parsedMismatch = parseDestinationCoverageInput(
+      inventories,
+      { ...registry, pilots: [{ ...offerPilot, ...mismatch }] },
+      context.asOf,
+    );
     await expect(
-      listDestinationCoverage([input], {
-        ...context,
-        pilots: [{ ...offerPilot, ...mismatch }],
-      }),
+      listDestinationCoverage(parsedMismatch.scopes, parsedMismatch.context),
     ).rejects.toThrow("destination_pilot_mismatch");
   }
 

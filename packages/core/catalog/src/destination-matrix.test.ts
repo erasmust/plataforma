@@ -7,6 +7,7 @@ import {
   type Publication,
   validateScopes,
 } from "./destination-matrix.ts";
+import { parseDestinationCoverageInput } from "./index.ts";
 
 type MatrixData = Parameters<typeof buildDestinationMatrix>[1];
 type GuideEvidence =
@@ -681,5 +682,224 @@ describe("validateScopes", () => {
         { ...scope, guides: [...scope.guides, { code: "OTHER", url: null }] },
       ]),
     ).toThrow("destination_inventory_mismatch");
+  });
+});
+
+describe("parseDestinationCoverageInput", () => {
+  const { asOf, ...records } = context;
+  const registry = { version: 1, ...records };
+  const inventories = { version: 1, scopes: [scope] };
+  const invalid = /^destination_coverage_input_invalid$/;
+  const guide = {
+    code,
+    url: guideUrl(code),
+    applicability: {
+      applies: true,
+      sourceUrl: link.sourceUrl,
+      sourceQuote: link.sourceQuote,
+    },
+  };
+
+  it("uses only the independent register to corroborate a reviewed link", () => {
+    const input = parseDestinationCoverageInput(inventories, registry, asOf);
+    expect(input).toEqual({ scopes: [scope], context });
+    expect(
+      buildDestinationMatrix(input.scopes, evidence(), input.context)[0]
+        ?.rows[0]?.applicability,
+    ).toBe("confirmed");
+    const unreviewed = parseDestinationCoverageInput(
+      inventories,
+      { version: 1, pilots: [pilot] },
+      asOf,
+    );
+    expect(
+      buildDestinationMatrix(
+        unreviewed.scopes,
+        evidence(),
+        unreviewed.context,
+      )[0]?.rows[0]?.applicability,
+    ).toBe("unverified");
+  });
+
+  it("accepts explicitly empty inventories and unknown totals", () => {
+    expect(
+      parseDestinationCoverageInput(
+        { version: 1, scopes: [] },
+        { version: 1, pilots: [] },
+        asOf,
+      ).scopes,
+    ).toEqual([]);
+    const gap = {
+      ...scope,
+      connectorId: null,
+      inventory: { ...inventory, total: null },
+      guides: [{ code, url: null }],
+    };
+    const input = parseDestinationCoverageInput(
+      { version: 1, scopes: [gap] },
+      {
+        version: 1,
+        pilots: [{ ...pilot, connectorId: null, packageId: "I1-18" }],
+      },
+      asOf,
+    );
+    expect(input.scopes).toEqual([gap]);
+  });
+
+  it("rejects operator manifests, cross-file fields, unsupported versions and invalid dates", () => {
+    const operator = {
+      version: 1,
+      institutionId,
+      connectorId,
+      guides: [{ url: guide.url, code }],
+    };
+    for (const candidate of [
+      operator,
+      { ...inventories, version: 2 },
+      { ...inventories, ...records },
+      { ...inventories, asOf },
+    ])
+      expect(() =>
+        parseDestinationCoverageInput(candidate, registry, asOf),
+      ).toThrow(invalid);
+    for (const candidate of [
+      operator,
+      { ...registry, version: 2 },
+      { ...registry, scopes: [] },
+      { ...registry, asOf },
+    ])
+      expect(() =>
+        parseDestinationCoverageInput(inventories, candidate, asOf),
+      ).toThrow(invalid);
+    expect(() =>
+      parseDestinationCoverageInput(inventories, registry, "2026-02-29"),
+    ).toThrow(invalid);
+  });
+
+  it("rejects nested extra fields and invalid guide evidence without leaking details", () => {
+    for (const patch of [
+      { privateText: inventory.sourceQuote },
+      { inventory: { ...inventory, pilot } },
+      { guides: [{ ...guide, link }] },
+      {
+        guides: [
+          {
+            ...guide,
+            applicability: { ...guide.applicability, reviewed: true },
+          },
+        ],
+      },
+      { guides: [{ ...guide, url: inventory.sourceUrl }] },
+      { inventory: { ...inventory, sourceUrl: "file:///private" } },
+      { inventory: null },
+    ])
+      expect(() =>
+        parseDestinationCoverageInput(
+          { ...inventories, scopes: [{ ...scope, ...patch }] },
+          registry,
+          asOf,
+        ),
+      ).toThrow(invalid);
+  });
+
+  it("requires a matching pilot and unambiguous reviewed keys", () => {
+    for (const pilots of [
+      [],
+      [pilot, pilot],
+      [{ ...pilot, packageId: "I1-19" }],
+      [{ ...pilot, institutionId: otherId }],
+      [{ ...pilot, destinationCentreId: null }],
+      [{ ...pilot, connectorId: null }],
+      [{ ...pilot, link }],
+    ])
+      expect(() =>
+        parseDestinationCoverageInput(
+          inventories,
+          { ...registry, pilots },
+          asOf,
+        ),
+      ).toThrow(invalid);
+    for (const reviewedLinks of [
+      [{ ...link, applies: true }],
+      [link, link],
+      [link, { ...link, offerId: offerId.toUpperCase() }],
+      [link, { ...link, sourceQuote: "Otra cita." }],
+      [link, { ...link, code: ` ${code}` }],
+    ])
+      expect(() =>
+        parseDestinationCoverageInput(
+          inventories,
+          { ...registry, reviewedLinks },
+          asOf,
+        ),
+      ).toThrow(invalid);
+  });
+
+  it("checks all list sizes before reading any oversized list entries", () => {
+    let reads = 0;
+    function guarded(length: number) {
+      return Object.defineProperty(new Array<unknown>(length), 0, {
+        get() {
+          reads++;
+          throw new Error("unexpected entry read");
+        },
+      });
+    }
+    for (const scopes of [
+      guarded(501),
+      [{ ...scope, guides: guarded(5001) }],
+      [
+        { ...scope, guides: guarded(5000) },
+        { ...scope, period: "S2" },
+      ],
+    ]) {
+      expect(() =>
+        parseDestinationCoverageInput(
+          { ...inventories, scopes },
+          registry,
+          asOf,
+        ),
+      ).toThrow(invalid);
+      expect(reads).toBe(0);
+    }
+    for (const patch of [
+      { pilots: guarded(501) },
+      { reviewedLinks: guarded(5001) },
+    ]) {
+      expect(() =>
+        parseDestinationCoverageInput(
+          inventories,
+          { ...registry, ...patch },
+          asOf,
+        ),
+      ).toThrow(invalid);
+      expect(reads).toBe(0);
+    }
+  });
+
+  it("enforces aggregate limits across scopes before querying the matrix", () => {
+    const guides = Array.from({ length: 5000 }, (_, i) => ({
+      code: String(i),
+      url: null,
+    }));
+    const full = { ...scope, guides, inventory: { ...inventory, total: 5000 } };
+    expect(
+      parseDestinationCoverageInput(
+        { ...inventories, scopes: [full] },
+        registry,
+        asOf,
+      ).scopes[0]?.guides,
+    ).toHaveLength(5000);
+    for (const scopes of [
+      [scope, scope],
+      [full, { ...scope, period: "S2" }],
+    ])
+      expect(() =>
+        parseDestinationCoverageInput(
+          { ...inventories, scopes },
+          registry,
+          asOf,
+        ),
+      ).toThrow(invalid);
   });
 });
