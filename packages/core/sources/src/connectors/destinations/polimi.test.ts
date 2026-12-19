@@ -71,6 +71,11 @@ const definition = (body: string) =>
   `<dt>Expected learning outcomes</dt><dd>${body}</dd>`;
 const hiddenDefinition = (method: string) =>
   `<dl>${definition(table(cell(middle(method))))}</dl>`;
+const outcomeLabel = "Expected learning outcomes";
+const titledTable = (body: string) =>
+  table(`<tr><td class="TitleInfoCard">Other</td></tr>${body}`);
+const inlineOutcome = (value: string) =>
+  titledTable(cell(`${outcomeLabel}: ${value}`));
 
 function sectionGuide(heading: string, body: string, extra = "") {
   const control = heading === "Topics" ? outcomes : topics;
@@ -351,6 +356,84 @@ describe("FU-09 · section continuity", () => {
   });
 });
 
+describe("FU-09 · the same label paths before and after redaction", () => {
+  const first = course("012345 - FIRST");
+  const fallback = table(row(outcomeLabel, "Fallback."));
+  const layouts: [string, (value: string) => string][] = [
+    ["TitleInfoCard", inlineOutcome],
+    [
+      "TitleInfoCard with wrapped lines",
+      (value) => titledTable(cell(`<p><b>${outcomeLabel}</b>: ${value}</p>`)),
+    ],
+    [
+      "loose text beside a heading",
+      (value) => `<div><h2>Other</h2>${outcomeLabel}: ${value}</div>`,
+    ],
+    [
+      "inline block",
+      (value) => `<section><p>${outcomeLabel}: ${value}</p></section>`,
+    ],
+    ["definition", (value) => `<dl>${definition(value)}</dl>`],
+    [
+      "group without DD",
+      (value) => `<dl><div><dt>${outcomeLabel}</dt>${value}</div></dl>`,
+    ],
+    ["unlabelled DD", (value) => `<dl><dd>${outcomeLabel}: ${value}</dd></dl>`],
+    ["ordinary pair", (value) => table(row(outcomeLabel, value))],
+    [
+      "second pair",
+      (value) => table(fourCells("Other", "Value", outcomeLabel, value)),
+    ],
+    [
+      "single cell",
+      (value) =>
+        table(cell(`<div class="row_header">${outcomeLabel}</div>${value}`)),
+    ],
+  ];
+  it.each(layouts)(
+    "checks %s without losing clean labels or promoting an alternative",
+    async (_, layout) => {
+      const intact = card(first + staff, layout("Methods.") + topics);
+      const control = await extractDocument(intact, polimiExtractionProfile);
+      expect(control.fields.learningOutcomes).toBe("Methods.");
+      expect(control.qualityReport.needsReview).toBe(false);
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(intact))?.partial,
+      ).toBe(false);
+      // The role filter applies to table rows. In other layouts exercise the
+      // selector removal path, without changing what the privacy filters accept.
+      const raw = layout(middle("A"));
+      const hidden = raw.startsWith("<table")
+        ? raw
+        : `<div class="lecturers">${raw}</div>`;
+      for (const extra of ["", fallback]) {
+        const input = card(first, hidden + extra + topics);
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        expect(result.fields).toMatchObject({
+          code: "012345",
+          title: "FIRST",
+          credits: { value: "5.00", system: "CFU" },
+          contents: "Synthetic models.",
+          learningOutcomes: null,
+        });
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:learningOutcomes:unlocatable_evidence",
+        );
+        expect(
+          result.fragments.some((f) => f.field === "learningOutcomes"),
+        ).toBe(false);
+        const projected =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        expect(projected?.partial).toBe(true);
+        expect(JSON.stringify([result, projected])).not.toContain("Method A");
+      }
+    },
+  );
+});
+
 describe("FU-09 · equal sanitized fingerprints", () => {
   const first = course("012345 - FIRST");
   const other = course("045678 - SECOND<br>Lecturer(s) STAFFMARK");
@@ -375,6 +458,9 @@ describe("FU-09 · equal sanitized fingerprints", () => {
   );
   const hiddenA = card(first, hiddenDefinition("A") + topics);
   const hiddenB = card(first, hiddenDefinition("B") + topics);
+  const bare = card(first, topics);
+  const titledA = card(first, inlineOutcome(middle("A")) + topics);
+  const titledB = card(first, inlineOutcome(middle("B")) + topics);
 
   it.each([
     ["second code added", clean, mixed, "failed"],
@@ -388,6 +474,9 @@ describe("FU-09 · equal sanitized fingerprints", () => {
     ["separator removed", flat, joined, "failed"],
     ["separator restored", joined, flat, "failed"],
     ["hidden definition changed", hiddenA, hiddenB, "failed"],
+    ["titled table removed", titledA, bare, "failed"],
+    ["titled table restored", bare, titledA, "failed"],
+    ["hidden inline outcome changed", titledA, titledB, "failed"],
     [
       "print date only",
       guide(first + staff, "<p>Print date: 01/01/2026</p>"),
@@ -451,9 +540,17 @@ describe("FU-09 · equal sanitized fingerprints", () => {
         );
         expect(fingerprint.normalizerVersion).toBe(
           polimiHtmlNormalizer.version +
-            ([mixed, credits, cutA, cutB, joined, hiddenA, hiddenB].includes(
-              input,
-            )
+            ([
+              mixed,
+              credits,
+              cutA,
+              cutB,
+              joined,
+              hiddenA,
+              hiddenB,
+              titledA,
+              titledB,
+            ].includes(input)
               ? "+partial"
               : ""),
         );
