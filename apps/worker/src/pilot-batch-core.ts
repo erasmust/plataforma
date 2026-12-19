@@ -621,10 +621,11 @@ export function computeHostCooldownRemainingMs(
 export function isRetryableFetchFailure(
   attempt: GuideInspection["lastAttempt"],
 ): boolean {
-  // An HTTP 200 without a guide needs investigation or an explicit refresh.
+  // An unusable response body needs investigation before another fetch.
   return (
     (attempt?.outcome === "failed" || attempt?.outcome === "retryable_error") &&
-    attempt.errorCode !== "INVALID_GUIDE_PDF"
+    attempt.errorCode !== "INVALID_GUIDE_PDF" &&
+    attempt.errorCode !== "GUIDE_TEXT_INDETERMINATE"
   );
 }
 

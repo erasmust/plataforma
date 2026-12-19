@@ -18,7 +18,7 @@ import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
 import { HomeNotice } from "../_home/home-proposal";
 import { TabBookmark } from "../_home/status-icon";
-import { latestDraftId } from "./_frame/frame";
+import { latestDraftId, versionsWithoutDraft } from "./_frame/frame";
 import {
   ProposalCreateForm,
   type ProposalCreateSeed,
@@ -134,11 +134,7 @@ export default async function StudentProposalsPage({
       ? { ...seedRecord, destinationName: seedDestinationName }
       : null;
 
-  // Versions whose draft was deleted are only reachable from here.
-  const withDraft = new Set(drafts.map((d) => d.destinationInstitutionId));
-  const orphanVersions = versions.filter(
-    (v) => !withDraft.has(v.destinationInstitutionId),
-  );
+  const orphanVersions = versionsWithoutDraft(drafts, versions);
   const tf = await getTranslations("StudentProposalFrame");
   // «Propuestas borradas» from the frame: only their saved versions.
   const showDeleted = borradas !== undefined;

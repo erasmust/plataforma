@@ -1,3 +1,20 @@
+import {
+  countPhoneDigits,
+  PDF_MAILBOX,
+  phonePatterns,
+  samePdfHeading,
+  wrappedPdfContacts,
+} from "./pdf-contacts.ts";
+import {
+  collectPdfTitles,
+  displayPdfTitle,
+  hasPersonalTitle,
+  type IntactRow,
+  type PdfDeclarations,
+  type PdfTitleEvidence,
+  pdfTitleSpans,
+  trackPdfDeclarations,
+} from "./pdf-evidence.ts";
 import { normalizeLine } from "./text.ts";
 import type {
   HtmlSectionAnchors,
@@ -13,20 +30,6 @@ import type {
 // Anchor at the start of a token and bound each component to avoid rescanning long words.
 const EMAIL_PATTERN =
   /(?<![a-z0-9._%+-])(?:mailto:)?[a-z0-9._%+-]{1,64}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[dot\]|\(dot\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])/gi;
-
-// Explicit labeled phone numbers, including a parenthesized country code.
-const LABELED_PHONE_PATTERN =
-  /\b(?:tel(?:[eé]fono)?|tfno|tlf|phone|mobile|m[oó]vil|fax|ext)\.?[ \t]*[:#]?[ \t]*(?:\(\+?\d{1,3}\)|\+?\d)[\d \t().-]{5,23}\d(?!\d)/gi;
-
-// International phone numbers starting with +CC or 00CC followed by at least 7 digits.
-const INTERNATIONAL_PHONE_PATTERN =
-  /(?<![\w/])(?:\+|00[ \t]{0,3})[1-9]\d{0,2}(?:[ \t().-]{0,4}\d){7,13}(?!\w)/g;
-
-// Grouped local phone numbers (9 to 12 digits in standard 2-3-2-2 / 3-3-3 / 3-2-2-2 blocks).
-// Guarded by negative lookarounds so course codes (e.g. "S02-CSC-1SO-00036-00") and dates
-// (e.g. "2026-12-01") are never falsely matched.
-const GROUPED_LOCAL_PHONE_PATTERN =
-  /(?<![A-Za-z0-9/-])(?:\d{3}[ .-]\d{3}[ .-]\d{3,4}|\d{2}[ .-]\d{3}(?:[ .-]\d{2}[ .-]\d{2}|[ .-]?\d{4})|\d{3}[ .-]\d{2}[ .-]\d{2}[ .-]\d{2})(?![A-Za-z0-9/-])/g;
 
 export function emptyPiiBreakdown(): PiiRemovalBreakdown {
   return {
@@ -78,15 +81,6 @@ function ensureGlobal(re: RegExp): RegExp {
   return new RegExp(re.source, flags);
 }
 
-function countDigits(value: string): number {
-  let count = 0;
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code >= 48 && code <= 57) count++;
-  }
-  return count;
-}
-
 function tidyAfterScrub(text: string): string {
   return text
     .split("\n")
@@ -100,6 +94,21 @@ function tidyAfterScrub(text: string): string {
     )
     .filter((line) => line.length > 0)
     .join("\n");
+}
+
+function preserveCleanPunctuation(
+  input: string,
+  scrubbed: ScrubTextResult,
+): string {
+  if (sumPiiBreakdown(scrubbed.breakdown) > 0) return scrubbed.text;
+  const normalized = input
+    .split("\n")
+    .map((line) => normalizeLine(line))
+    .filter((line) => line.length > 0)
+    .join("\n");
+  return tidyAfterScrub(normalized) === scrubbed.text
+    ? normalized
+    : scrubbed.text;
 }
 
 export type ScrubTextResult = {
@@ -132,27 +141,21 @@ export function scrubPiiText(
   }
 
   // 2. Plain addresses, mailto links and common text obfuscations.
-  text = text.replace(EMAIL_PATTERN, () => {
+  const removeEmail = () => {
     breakdown.emails++;
     return " ";
-  });
+  };
+  if (rules?.pdfWrappedContacts) text = text.replace(PDF_MAILBOX, removeEmail);
+  text = text.replace(EMAIL_PATTERN, removeEmail);
 
   // 3. Phone numbers (labeled -> international -> grouped local).
-  text = text.replace(LABELED_PHONE_PATTERN, (match) => {
-    if (countDigits(match) < 7) return match;
-    breakdown.phones++;
-    return " ";
-  });
-  text = text.replace(INTERNATIONAL_PHONE_PATTERN, (match) => {
-    if (countDigits(match) < 8) return match;
-    breakdown.phones++;
-    return " ";
-  });
-  text = text.replace(GROUPED_LOCAL_PHONE_PATTERN, (match) => {
-    if (countDigits(match) < 9) return match;
-    breakdown.phones++;
-    return " ";
-  });
+  for (const { pattern, minimumDigits } of phonePatterns) {
+    text = text.replace(pattern, (match) => {
+      if (countPhoneDigits(match) < minimumDigits) return match;
+      breakdown.phones++;
+      return " ";
+    });
+  }
 
   return {
     text: tidyAfterScrub(text),
@@ -190,6 +193,8 @@ export function isWrappedNamePart(text: string): boolean {
 }
 
 type NameBoundary = {
+  /** Removed cells mapped to whether a value still follows on the next line. */
+  cells?: ReadonlyMap<number, boolean>;
   labels: RegExp[];
   prefix?: RegExp;
   active: boolean;
@@ -215,6 +220,13 @@ export function stripInlinePiiLines(
   let count = 0;
   let lastProvenLine = -1;
   for (const [lineIndex, rawLine] of lines.entries()) {
+    const pending = name?.cells?.get(lineIndex);
+    if (name && pending !== undefined) {
+      awaitingValue = pending;
+      name.active = true;
+      count++;
+      continue;
+    }
     let nextColumn = 0;
     for (const line of rawLine.split("\n")) {
       const column = nextColumn;
@@ -311,6 +323,131 @@ export function stripInlinePiiLines(
 type CleanLine = { text: string; offset: number };
 type TextRange = { startOffset: number; endOffset: number };
 
+// Inspect the row as it will be displayed *before* admitting any part of
+// it to the clean document, including the pairs and the literal ranges.
+function protectPdfRows(
+  lines: string[],
+  rows: readonly { sectionId: string; index: number }[],
+  cells: Map<string, Map<number, boolean>>,
+  cell: RegExp,
+  rules: PiiProfileRules,
+  name: NameBoundary,
+  breakdown: PiiRemovalBreakdown,
+) {
+  const visible = lines.map((masked, index) => {
+    if (
+      !masked.includes("\n") &&
+      !matchesAny(masked, rules.personalUrlPatterns)
+    )
+      return masked;
+    const parts = masked.split("\n").map((part) => scrubPiiText(part, rules));
+    const joined = parts
+      .map((p) => p.text)
+      .filter(Boolean)
+      .join(" ");
+    const combined = scrubPiiText(joined, rules);
+    if (
+      sumPiiBreakdown(combined.breakdown) ||
+      parts.some(({ breakdown: b }) => b.personalUrls && (b.phones || b.emails))
+    ) {
+      name.ambiguous = true;
+      for (const part of parts) addPiiBreakdown(breakdown, part.breakdown);
+      addPiiBreakdown(breakdown, combined.breakdown);
+      lines[index] = "";
+    }
+    return joined;
+  });
+  // Match across physical rows, including inherited pages. Forward only
+  // the continuation state, never the private suffix or the academic prefix.
+  const checkLabels = (unwrap: boolean) => {
+    let text = "";
+    const starts: number[] = [];
+    for (const [i, line] of visible.entries()) {
+      starts.push(text.length);
+      text +=
+        unwrap && /\p{L}-$/u.test(line) && /^\p{L}/u.test(visible[i + 1] ?? "")
+          ? line.slice(0, -1)
+          : `${line}\n`;
+    }
+    let first = 0;
+    for (const match of text.matchAll(ensureGlobal(cell))) {
+      const end = match.index + match[0].length;
+      while ((starts[first + 1] ?? Infinity) <= match.index) first++;
+      let last = first;
+      while ((starts[last + 1] ?? Infinity) < end) last++;
+      if (unwrap && first === last) continue;
+      const current = lines[first];
+      const next = lines[first + 1];
+      if (
+        first === last &&
+        current &&
+        next &&
+        end === (starts[first] ?? 0) + current.length &&
+        rows[first]?.sectionId === rows[first + 1]?.sectionId &&
+        current === visible[first] &&
+        next === visible[first + 1] &&
+        rules.pdfLiteralEvidence?.roleInProse(current, next)
+      )
+        continue;
+      if (
+        first !== last ||
+        match.index !== starts[first] ||
+        lines[first] !== visible[first]
+      )
+        name.ambiguous = true;
+      const row = rows[last];
+      if (!row) continue;
+      const suffix = text.slice(end);
+      const pending = /^[ \t]*[:：]?[ \t]*(?:\n|$)/u.test(suffix);
+      if (pending && !/[:：]$/.test(match[0]) && !/^[ \t]*[:：]/.test(suffix))
+        name.ambiguous = true;
+      const section = cells.get(row.sectionId) ?? new Map<number, boolean>();
+      section.set(row.index, pending || !!section.get(row.index));
+      cells.set(row.sectionId, section);
+      lines.fill("", first, last + 1);
+    }
+  };
+  checkLabels(false);
+  if (visible.some((line) => line.endsWith("-"))) checkLabels(true);
+}
+
+// Directory URLs are scrubbed after inline names. Locate the surviving
+// pieces independently, never searching inside a removed URL for a match.
+function literalPieces(
+  line: string,
+  clean: ScrubTextResult,
+  rules?: PiiProfileRules,
+) {
+  const { text, breakdown } = clean;
+  if (!rules?.pdfLiteralEvidence || !breakdown.personalUrls) {
+    const column = line.indexOf(text);
+    return column < 0 ? [] : [{ column, text, offset: 0 }];
+  }
+  const pieces: { column: number; text: string; offset: number }[] = [];
+  let start = 0;
+  let offset = 0;
+  const take = (end: number) => {
+    const part = line.slice(start, end);
+    const literal = part.trim();
+    const value = text.startsWith(literal, offset)
+      ? literal
+      : tidyAfterScrub(part);
+    const column = part.indexOf(value);
+    if (value && column >= 0) {
+      pieces.push({ column: start + column, text: value, offset });
+      offset += value.length + 1;
+    }
+  };
+  for (const pattern of rules.personalUrlPatterns ?? []) {
+    for (const match of line.matchAll(ensureGlobal(pattern))) {
+      take(match.index);
+      start = match.index + match[0].length;
+    }
+  }
+  take(line.length);
+  return pieces.map((p) => p.text).join(" ") === text ? pieces : [];
+}
+
 function redactedValueOffset(
   anchor: NonNullable<KeyValuePair["htmlValueAnchor"]>,
   rawLine: string | undefined,
@@ -340,6 +477,9 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** Complete, sanitized PDF declarations and coverage of the original spans. */
+  pdfTitles?: PdfTitleEvidence;
+  pdfDeclarations?: PdfDeclarations;
 };
 
 /**
@@ -351,6 +491,7 @@ export function sanitizeDocumentPii(
   document: StructuredDocument,
   rules?: PiiProfileRules,
   htmlTextAnchors?: ReadonlyMap<string, RawHtmlSectionAnchors>,
+  literalPdfHeading?: RegExp,
 ): SanitizedDocumentResult {
   const breakdown = emptyPiiBreakdown();
   breakdown.metadata = document.droppedMetadataCount;
@@ -374,34 +515,135 @@ export function sanitizeDocumentPii(
       }
     : undefined;
 
-  for (const { pdfRoleEnds, ...section } of document.sections) {
+  const isPiiSection = (section: StructuredSection) =>
+    (section.heading !== null &&
+      matchesAny(section.heading, rules?.sectionHeadingPatterns)) ||
+    section.path.some((heading) =>
+      matchesAny(heading, rules?.sectionHeadingPatterns),
+    );
+  const cleanPunctuation =
+    document.format === "html"
+      ? rules?.preserveCleanHtmlPunctuation
+      : undefined;
+  const literalRules =
+    document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
+  const cells = new Map<string, Map<number, boolean>>();
+  const privateHeadings = new Set<string>();
+  const contacts =
+    document.format === "pdf" && rules?.pdfWrappedContacts
+      ? wrappedPdfContacts(
+          document.sections,
+          isPiiSection,
+          literalRules && name
+            ? (lines, rows) =>
+                protectPdfRows(
+                  lines,
+                  rows,
+                  cells,
+                  literalRules.personalCell,
+                  rules,
+                  name,
+                  breakdown,
+                )
+            : undefined,
+          literalRules,
+        )
+      : undefined;
+
+  if (contacts) {
+    breakdown.emails += contacts.emails;
+    breakdown.phones += contacts.phones;
+    breakdown.inlineZones += contacts.withdrawnPrefixes;
+  }
+
+  const pdfTitles: PdfTitleEvidence | undefined = literalRules
+    ? { citations: [], incomplete: false, rows: new Map() }
+    : undefined;
+  const pdfDeclarations: PdfDeclarations | undefined = literalRules
+    ? { intact: new Map(), damaged: new Set(), codeRows: 0 }
+    : undefined;
+  for (const [
+    sectionIndex,
+    { pdfRoleEnds, pdfLineBreaks, pdfPersonalCells, ...section },
+  ] of document.sections.entries()) {
+    const previous = document.sections[sectionIndex - 1];
+    const reprinted =
+      literalRules &&
+      previous &&
+      samePdfHeading(previous.heading, section.heading, literalRules);
     const repeatedHeading =
-      (name?.afterRow || name?.incompleteAssignment) &&
-      section.heading &&
-      (rules?.pdfAnonymousAssignment?.section.test(section.heading) ||
-        rules?.pdfAnonymousAssignment?.cover.test(section.heading));
+      reprinted ||
+      ((name?.afterRow || name?.incompleteAssignment) &&
+        section.heading &&
+        (rules?.pdfAnonymousAssignment?.section.test(section.heading) ||
+          rules?.pdfAnonymousAssignment?.cover.test(section.heading)));
     if (name && section.headingOnPage && !repeatedHeading) {
       name.active = false;
       name.afterRow = false;
       name.incompleteAssignment = false;
     }
-    const headingMatchesPii =
-      (section.heading !== null &&
-        matchesAny(section.heading, rules?.sectionHeadingPatterns)) ||
-      section.path.some((h) => matchesAny(h, rules?.sectionHeadingPatterns));
-
-    if (headingMatchesPii) {
+    const omitSection = () => {
+      // Any private section can conceal a second course. Count label
+      // hints without parsing or keeping the corresponding values.
+      if (literalRules && pdfDeclarations) {
+        const heading = section.heading ?? "";
+        let hidden = Number(literalRules.codeHint.test(heading));
+        for (const line of section.lines)
+          if (literalRules.codeHint.test(line)) hidden++;
+        if (hidden || literalRules.identification.test(heading)) {
+          pdfDeclarations.codeRows += hidden;
+          pdfDeclarations.withheldIdentification = true;
+          pdfDeclarations.damaged.add("code");
+        }
+      }
       pendingPersonalValue = false;
       if (name) name.active = false;
       breakdown.sections++;
+    };
+    if (isPiiSection(section)) {
+      omitSection();
       continue;
     }
 
+    const preserveHeadingPunctuation = Boolean(
+      cleanPunctuation &&
+        section.heading !== null &&
+        matchesAny(section.heading, cleanPunctuation.sectionHeadingPatterns),
+    );
     const cleanHeading =
       section.heading !== null
         ? scrubPiiText(section.heading, rules)
         : { text: "", breakdown: emptyPiiBreakdown() };
     addPiiBreakdown(breakdown, cleanHeading.breakdown);
+    if (preserveHeadingPunctuation && section.heading !== null) {
+      cleanHeading.text = preserveCleanPunctuation(
+        section.heading,
+        cleanHeading,
+      );
+    }
+    // A heading is also copied to locators, paths and inherited pages.
+    // Check labels that start there and finish in the body before using it.
+    if (
+      literalRules &&
+      cleanHeading.text &&
+      !literalRules.cover.test(cleanHeading.text)
+    ) {
+      const edge = displayPdfTitle(
+        [cleanHeading.text, scrubPiiText(section.text, rules).text].join("\n"),
+      );
+      const cell = literalRules.personalCell.exec(edge);
+      if (
+        literalRules.personalRole.test(cleanHeading.text) ||
+        (cell && cell.index < cleanHeading.text.length)
+      )
+        privateHeadings.add(cleanHeading.text);
+    }
+    if (pdfPersonalCells?.heading) privateHeadings.add(cleanHeading.text);
+    if (privateHeadings.has(cleanHeading.text)) {
+      if (name) name.ambiguous = true;
+      omitSection();
+      continue;
+    }
 
     const rawTextAnchors = htmlTextAnchors?.get(section.id);
     const assignment =
@@ -410,25 +652,79 @@ export function sanitizeDocumentPii(
       rules?.pdfAnonymousAssignment?.section.test(section.heading)
         ? rules.pdfAnonymousAssignment
         : undefined;
+    const contactLines = contacts?.maskedLines.get(section.id);
+    const breaks = pdfLineBreaks && new Set(pdfLineBreaks);
+    const titles = literalRules ? pdfTitleSpans(section, literalRules) : [];
+    const intactRows = new Map<number, IntactRow>();
     const trackPdf =
-      assignment &&
-      (pdfRoleEnds ||
-        name?.afterRow ||
-        name?.incompleteAssignment ||
-        section.lines.some((line) =>
-          isInlinePiiLine(line.trim(), [assignment.label]),
-        ));
+      literalRules ||
+      contactLines ||
+      (document.format === "pdf" &&
+        literalPdfHeading &&
+        section.heading &&
+        matchesAny(section.heading, [literalPdfHeading])) ||
+      (assignment &&
+        (pdfRoleEnds ||
+          name?.afterRow ||
+          name?.incompleteAssignment ||
+          section.lines.some((line) =>
+            isInlinePiiLine(line.trim(), [assignment.label]),
+          )));
     const anchors: NonNullable<KeyValuePair["htmlValueAnchor"]>[] | undefined =
       trackPdf ||
       rawTextAnchors ||
       section.pairs.some((pair) => pair.htmlValueAnchor)
         ? []
         : undefined;
+    const lines = contactLines
+      ? section.lines.map((line, index) => contactLines.get(index) ?? line)
+      : section.lines;
+    // Display joins (including dehyphenation) can produce a contact that
+    // no individual row contained. Reject the declaration before building
+    // clean rows, pairs or offsets, but still process pending name labels.
+    const withheld = new Set<number>();
+    const titleRows = new Set<number>();
+    for (const { first, last, prefix } of titles) {
+      if (!literalRules) continue;
+      const raw = lines
+        .slice(first, last + 1)
+        .join("\n")
+        .slice(prefix);
+      const value = displayPdfTitle(raw);
+      const privateRole = hasPersonalTitle(raw, value, literalRules);
+      const check = scrubPiiText(value, rules);
+      for (let row = first; row <= last; row++) titleRows.add(row);
+      if (!privateRole && !sumPiiBreakdown(check.breakdown)) continue;
+      if (privateRole) breakdown.inlineZones++;
+      addPiiBreakdown(breakdown, check.breakdown);
+      if (name) name.ambiguous = true;
+      for (let row = first; row <= last; row++) withheld.add(row);
+    }
+    if (name) {
+      const personal = cells.get(section.id) ?? new Map<number, boolean>();
+      for (const row of pdfPersonalCells?.rows ?? []) {
+        name.ambiguous = true;
+        if (!personal.has(row)) personal.set(row, true);
+      }
+      if (literalRules) {
+        for (const [row, line] of lines.entries()) {
+          if (
+            !personal.has(row) &&
+            !titleRows.has(row) &&
+            literalRules.standaloneRole.test(line)
+          ) {
+            name.ambiguous = true;
+            personal.set(row, false);
+          }
+        }
+      }
+      name.cells = personal;
+    }
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
-      section.lines,
+      lines,
       rules?.inlineLabelPatterns,
       rules?.inlineLinePatterns,
-      pendingPersonalValue && !section.headingOnPage,
+      pendingPersonalValue && (!section.headingOnPage || reprinted),
       name,
       anchors,
       assignment,
@@ -439,44 +735,112 @@ export function sanitizeDocumentPii(
     );
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
     breakdown.inlineZones += count;
+    for (const index of contactLines?.keys() ?? []) {
+      const original = section.lines[index];
+      if (original !== undefined) removed.add(original);
+    }
+    const preserveSectionLines =
+      preserveHeadingPunctuation && count === 0 && removed.size === 0;
+    const preservedPairLines =
+      cleanPunctuation &&
+      !preserveHeadingPunctuation &&
+      count === 0 &&
+      removed.size === 0
+        ? new Set(
+            section.pairs.flatMap((pair) =>
+              pair.htmlValueAnchor &&
+              matchesAny(
+                normalizePiiLabel(pair.label),
+                cleanPunctuation.labelPatterns,
+              )
+                ? [pair.htmlValueAnchor.lineIndex]
+                : [],
+            ),
+          )
+        : undefined;
     const cleanLines: string[] = [];
+    const origins: number[] = [];
     const ranges: TextRange[] = [];
     let previousEndLine = -2;
+    let previousRow = -1;
     const cleanSourceLines = new Map<string, CleanLine>();
     let cleanOffset = 0;
     for (const [index, line] of kept.entries()) {
+      const origin = anchors?.[index];
+      if (origin && withheld.has(origin.lineIndex)) continue;
       const scrubbed = scrubPiiText(line, rules);
       addPiiBreakdown(breakdown, scrubbed.breakdown);
+      if (
+        preserveSectionLines ||
+        (origin && preservedPairLines?.has(origin.lineIndex))
+      ) {
+        scrubbed.text = preserveCleanPunctuation(line, scrubbed);
+      }
       if (scrubbed.text.length > 0) {
-        const origin = anchors?.[index];
         if (trackPdf && origin) {
+          const row = origin.lineIndex;
+          const sourceLine = section.lines[row];
+          // A terminal comma or hyphen in a wrapped title is lexical.
+          // Preserve only that punctuation on otherwise unmodified rows.
+          if (
+            sourceLine === line &&
+            /[\p{L}\p{N}][,-]$/u.test(line) &&
+            scrubbed.text === line.slice(0, -1) &&
+            !sumPiiBreakdown(scrubbed.breakdown) &&
+            titles.some((s) => s.first <= row && row < s.last) &&
+            !breaks?.has(row + 1) &&
+            anchors?.[index + 1]?.lineIndex === row + 1 &&
+            kept[index + 1] === section.lines[row + 1]
+          )
+            scrubbed.text = line;
+          if (
+            literalRules &&
+            sourceLine === scrubbed.text &&
+            sourceLine === line
+          ) {
+            intactRows.set(row, {
+              index: cleanLines.length,
+              text: scrubbed.text,
+              offset: cleanOffset,
+            });
+          }
           // A redacted line, or even punctuation removed at a line break,
           // prevents a single literal citation spanning both sides.
-          const sourceLine = section.lines[origin.lineIndex];
-          const column =
-            sourceLine?.indexOf(scrubbed.text, origin.column) ?? -1;
-          if (sourceLine && column >= 0) {
-            const endOffset = cleanOffset + scrubbed.text.length;
+          const pieces = literalPieces(line, scrubbed, rules);
+          for (const piece of pieces) {
+            const column = origin.column + piece.column;
+            if (!sourceLine?.startsWith(piece.text, column)) continue;
+            const startOffset = cleanOffset + piece.offset;
+            const endOffset = startOffset + piece.text.length;
             const previous = ranges.at(-1);
             if (
               previous &&
               column === 0 &&
+              !breaks?.has(row) &&
               previousEndLine + 1 === origin.lineIndex
             )
               previous.endOffset = endOffset;
-            else ranges.push({ startOffset: cleanOffset, endOffset });
+            else ranges.push({ startOffset, endOffset });
             previousEndLine =
-              column + scrubbed.text.length === sourceLine.length
+              column + piece.text.length === sourceLine.length
                 ? origin.lineIndex
                 : -2;
-          } else previousEndLine = -2;
+          }
         } else if (origin) {
           cleanSourceLines.set(`${origin.lineIndex}:${origin.column}`, {
             text: scrubbed.text,
             offset: cleanOffset,
           });
         }
-        cleanLines.push(scrubbed.text);
+        // The mask splits a physical row to protect both sides separately.
+        // Keep a single space for display, without merging the source runs.
+        if (literalRules && origin && previousRow === origin.lineIndex)
+          cleanLines[cleanLines.length - 1] += ` ${scrubbed.text}`;
+        else {
+          cleanLines.push(scrubbed.text);
+          if (literalRules && origin) origins.push(origin.lineIndex);
+        }
+        previousRow = origin?.lineIndex ?? -1;
         cleanOffset += scrubbed.text.length + 1;
       }
     }
@@ -487,7 +851,7 @@ export function sanitizeDocumentPii(
     );
     const cleanPairs: KeyValuePair[] = [];
     const text = cleanLines.join("\n");
-    for (const { htmlValueAnchor, ...pair } of section.pairs) {
+    for (const { htmlValueAnchor, pdfRow, ...pair } of section.pairs) {
       const label = normalizePiiLabel(pair.label);
       const firstValueLine = pair.value.split("\n", 1)[0];
       const pairLine = `${label}: ${pair.value}`;
@@ -498,23 +862,46 @@ export function sanitizeDocumentPii(
       ) {
         continue;
       }
-      const safeLabel = scrubPiiText(label, rules).text;
-      const safeValueLines = stripInlinePiiLines(
+      const preservePair = Boolean(
+        cleanPunctuation &&
+          count === 0 &&
+          removed.size === 0 &&
+          matchesAny(label, cleanPunctuation.labelPatterns),
+      );
+      const scrubbedLabel = scrubPiiText(label, rules);
+      const safeLabel = preservePair
+        ? preserveCleanPunctuation(label, scrubbedLabel)
+        : scrubbedLabel.text;
+      const strippedValue = stripInlinePiiLines(
         pair.value.split("\n"),
         rules?.inlineLabelPatterns,
         rules?.inlineLinePatterns,
-      ).kept;
-      const scrubbedVal = scrubPiiText(safeValueLines.join("\n"), rules);
+      );
+      const safeValueText = strippedValue.kept.join("\n");
+      const scrubbedVal = scrubPiiText(safeValueText, rules);
+      if (
+        preservePair &&
+        strippedValue.count === 0 &&
+        strippedValue.removed.size === 0
+      ) {
+        scrubbedVal.text = preserveCleanPunctuation(safeValueText, scrubbedVal);
+      }
       // Avoid double-counting pattern removals that were already counted in `section.lines`.
       if (safeLabel && scrubbedVal.text) {
-        const offset =
-          htmlValueAnchor &&
-          redactedValueOffset(
-            htmlValueAnchor,
-            section.lines[htmlValueAnchor.lineIndex],
-            cleanSourceLines,
-            rules,
-          );
+        // A redacted row cannot regenerate a pair from its old value. An
+        // earlier occurrence of the same words is not evidence for the label.
+        const row = pdfRow === undefined ? undefined : intactRows.get(pdfRow);
+        if (pdfRow !== undefined && !row?.text.endsWith(scrubbedVal.text))
+          continue;
+        const offset = row
+          ? row.offset + row.text.length - scrubbedVal.text.length
+          : htmlValueAnchor &&
+            redactedValueOffset(
+              htmlValueAnchor,
+              section.lines[htmlValueAnchor.lineIndex],
+              cleanSourceLines,
+              rules,
+            );
         const verified =
           offset !== undefined && text.startsWith(scrubbedVal.text, offset);
         cleanPairs.push({
@@ -528,6 +915,7 @@ export function sanitizeDocumentPii(
     }
 
     if (
+      pdfDeclarations ||
       cleanHeading.text ||
       text.length > 0 ||
       rawTextAnchors?.hasSectionLabel
@@ -536,7 +924,13 @@ export function sanitizeDocumentPii(
         ...section,
         heading: cleanHeading.text || null,
         path: section.path
-          .map((h) => scrubPiiText(h, rules).text)
+          .map((h) => {
+            const scrubbedHeading = scrubPiiText(h, rules);
+            return cleanPunctuation &&
+              matchesAny(h, cleanPunctuation.sectionHeadingPatterns)
+              ? preserveCleanPunctuation(h, scrubbedHeading)
+              : scrubbedHeading.text;
+          })
           .filter(Boolean),
         lines: cleanLines,
         text,
@@ -545,6 +939,40 @@ export function sanitizeDocumentPii(
       if (cleanHeading.text || text.length > 0)
         cleanSections.push(cleanSection);
       if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+      if (literalRules && pdfDeclarations)
+        trackPdfDeclarations(
+          pdfDeclarations,
+          literalRules,
+          section.lines,
+          cleanSection,
+          origins,
+          intactRows,
+        );
+      if (literalRules && pdfTitles && titles.length) {
+        // A page break cannot close a title in an inherited section.
+        // Inspect the original edge before a removed row can expose a
+        // later degree heading. We cannot cite across two pages.
+        const next = document.sections[sectionIndex + 1];
+        const first = next?.lines[0];
+        const continues =
+          next &&
+          next.page !== section.page &&
+          samePdfHeading(next.heading, section.heading, literalRules) &&
+          (!first ||
+            (!literalRules.titleBoundary(first, 0, next.lines) &&
+              !literalRules.titleLabel.test(first)) ||
+            contacts?.maskedLines.get(next.id)?.has(0) ||
+            scrubPiiText(first, rules).text !== first);
+        collectPdfTitles(
+          pdfTitles,
+          cleanSection,
+          literalRules,
+          titles,
+          intactRows,
+          breaks,
+          continues ? section.lines.length - 1 : undefined,
+        );
+      }
       if (
         document.format === "pdf" &&
         section.id === document.sections[0]?.id &&
@@ -595,11 +1023,15 @@ export function sanitizeDocumentPii(
   });
 
   return {
+    ...(pdfTitles ? { pdfTitles } : {}),
+    ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
     document: {
       ...document,
-      ...(name?.ambiguous ? { ambiguousNameBoundary: true } : {}),
+      ...(name?.ambiguous || contacts?.partial
+        ? { ambiguousNameBoundary: true }
+        : {}),
       pages: cleanPages,
       sections: cleanSections,
     },

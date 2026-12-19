@@ -127,6 +127,7 @@ describe("Destination connectors FU-03..FU-10 and worker fetch/extract pipeline 
     });
 
     let schedaCalls = 0;
+    let withCourseRow = true;
     routes.set("/polimi/scheda/054443", (_req, res) => {
       schedaCalls++;
       const footerDate = schedaCalls === 1 ? "30/11/2026" : "01/12/2026";
@@ -134,7 +135,7 @@ describe("Destination connectors FU-03..FU-10 and worker fetch/extract pipeline 
       res.end(`<!doctype html><html><body><main>
         <h1>SOFTWARE ENGINEERING 2</h1>
         <table>
-          <tr><th>ID Code</th><td>054443</td></tr>
+          ${withCourseRow ? "<tr><th>Course</th><td>054443 - SOFTWARE<br>ENGINEERING 2</td></tr>" : "<tr><th>ID Code</th><td>054443</td></tr>"}
           <tr><th>Credits (CFU / ECTS)</th><td>5.0 / 5.00</td></tr>
           <tr><th>Period</th><td>1st semester</td></tr>
           <tr><th>Lecturers: Titolare (Co-titolari)</th><td><a href="/RicercaPerDocentiPublic.do?id=11">Prof. Hidden PoliMi</a></td></tr>
@@ -240,12 +241,40 @@ describe("Destination connectors FU-03..FU-10 and worker fetch/extract pipeline 
       raw: "5.0 / 5.00",
     });
     expect(extraction?.extractedFields.languages).toEqual(["English"]);
+    expect(extraction?.extractedFields.title).toBe("SOFTWARE ENGINEERING 2");
     expect(extraction?.qualityReport.needsReview).toBe(false);
 
     const fragments = await listFragmentsForExtraction(extraction?.id ?? "");
+    expect(fragments.find((f) => f.field === "title")?.text).toBe(
+      "SOFTWARE\nENGINEERING 2",
+    );
     const joined = fragments.map((f) => f.text).join("\n");
     expect(joined).not.toContain("Hidden PoliMi");
     expect(joined).not.toContain("RicercaPerDocentiPublic.do");
+
+    // The same H1 without a labelled title cannot supply evidence for a new version.
+    withCourseRow = false;
+    await enqueue(sourceFetchJob, { sourceId: schedaSrc.id });
+    await drain(handlers, { pollIntervalMs: 25 });
+    const captures = await listCapturesForSource(schedaSrc.id);
+    expect(captures).toHaveLength(2);
+    const headingOnly = captures.find((c) => c.id !== firstCapture?.id);
+    const pending = await getLatestExtractionForCapture(headingOnly?.id ?? "");
+    expect(pending?.extractedFields.code).toBe("054443");
+    expect(pending?.extractedFields.credits).toEqual(
+      extraction?.extractedFields.credits,
+    );
+    expect(pending?.extractedFields.languages).toEqual(["English"]);
+    expect(pending?.extractedFields.title).toBeNull();
+    expect(pending?.qualityReport.needsReview).toBe(true);
+    expect(pending?.qualityReport.reasons).toContain("missing:title");
+    const pendingFragments = await listFragmentsForExtraction(
+      pending?.id ?? "",
+    );
+    expect(pendingFragments.some((f) => f.field === "title")).toBe(false);
+    expect(pendingFragments.map((f) => f.text).join("\n")).not.toMatch(
+      /Hidden PoliMi|RicercaPerDocentiPublic\.do/,
+    );
   });
 
   it("FU-05 Bergen: enforces 10s interval floor and leverages ETag/304 Not Modified without duplicating captures", async () => {

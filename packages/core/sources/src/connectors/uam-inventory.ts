@@ -37,8 +37,20 @@ type Program = Evidence & {
   affiliated: boolean;
 };
 type Link = Evidence & { centerCode: string; planCode: string };
+type SkippedListing = {
+  reason: "excluded_interface_language";
+  evidence: {
+    entradaPublica: "true";
+    idiomaPais: string;
+    _anoAcademico: string;
+    _centro: string;
+    _planEstudio: string;
+  };
+};
 type Card = {
   plans: Link[];
+  // Absent for older v1 cards and failed reads. The card key identifies the source.
+  skippedListings?: SkippedListing[];
   academicLinks: Evidence[];
   officialTitle: string | null;
   failure?: string;
@@ -62,7 +74,7 @@ type Plan = {
   expectedCount: number | null;
   evidence: Evidence;
   guides: Guide[];
-  incidents: { code: string; reason: string; evidence: Evidence }[];
+  incidents: { code: string | null; reason: string; evidence: Evidence }[];
 };
 export type UamInventory = {
   version: 1;
@@ -80,6 +92,126 @@ function isTransientFailure(reason: string | undefined): boolean {
     return true;
   const status = /^HTTP_(\d{3})$/.exec(reason);
   return status !== null && isRetryableStatus(Number(status[1]));
+}
+
+const unverifiedTotal = "listing_denominator_unverified";
+const guideIncidents = new Set([
+  "duplicate_listing_code",
+  "no_canonical_guide",
+  "scope_mismatch",
+]);
+// Non-HTTP failures emitted by politeHttpRequest in legacy v1 inventories.
+const legacyRequestFailures = new Set([
+  "BLOCKED_HOST",
+  "OUT_OF_SCOPE",
+  "UNSAFE_TARGET",
+  "INVALID_TARGET",
+  "ROBOTS_UNAVAILABLE",
+  "ROBOTS_DISALLOWED",
+  "UNSAFE_REDIRECT",
+  "REDIRECT_MISSING_LOCATION",
+  "TOO_MANY_REDIRECTS",
+  "INVALID_REDIRECT_URL",
+  "NETWORK_ERROR",
+  "RESPONSE_TOO_LARGE",
+  "BODY_READ_ERROR",
+  "TDM_RESERVED",
+]);
+
+// The v1 inventory never recorded proof of zero. A plan incident must not
+// contribute a course code to the coverage report.
+export function normalizeUamListingTotal(plan: {
+  connectorId: string;
+  planCode: string;
+  expectedCount: number | null;
+  evidence: Evidence;
+  guides: readonly { code: string }[];
+  incidents: {
+    code: string | null;
+    reason: string;
+    evidence?: Evidence | null;
+  }[];
+}) {
+  if (plan.connectorId !== UAM_CONNECTOR_ID) return;
+  if (plan.expectedCount !== null && plan.expectedCount > 0) {
+    // A guide link can identify a course even if the visible cell is empty.
+    // Its code disproves a smaller count, but cannot prove a new total.
+    const codes = new Set(plan.guides.map(({ code }) => code));
+    for (const { code, reason } of plan.incidents) {
+      if (code && guideIncidents.has(reason) && courseCode.test(code))
+        codes.add(code);
+    }
+    if (codes.size <= plan.expectedCount) return;
+    plan.expectedCount = null;
+  }
+  // The old request failure branch saved only the plan reference and its
+  // evidence. A matching code alone may also identify a real course.
+  const failure = plan.incidents[0];
+  if (
+    plan.expectedCount === null &&
+    plan.guides.length === 0 &&
+    plan.incidents.length === 1 &&
+    failure?.code === plan.planCode &&
+    failure.evidence?.url === plan.evidence.url &&
+    failure.evidence.quote === plan.evidence.quote &&
+    (/^HTTP_\d{3}$/.test(failure.reason) ||
+      legacyRequestFailures.has(failure.reason))
+  ) {
+    failure.code = null;
+  }
+  const incident = plan.incidents.find(
+    ({ reason }) => reason === unverifiedTotal,
+  );
+  if (incident) incident.code = null;
+  else if (
+    plan.expectedCount === 0 ||
+    plan.incidents.every(({ reason }) => guideIncidents.has(reason))
+  ) {
+    plan.incidents.push({
+      code: null,
+      reason: unverifiedTotal,
+      evidence: plan.evidence,
+    });
+  }
+  plan.expectedCount = null;
+}
+
+function shouldRetryListing(plan: Plan): boolean {
+  // A permanent refusal takes precedence even if an earlier read was incomplete.
+  return (
+    plan.expectedCount === null &&
+    plan.incidents.every(
+      ({ reason }) =>
+        reason === unverifiedTotal ||
+        guideIncidents.has(reason) ||
+        isTransientFailure(reason),
+    )
+  );
+}
+
+// A new total must account for prior valid codes and canonical guides.
+// Never infer a total from the union of two incomplete responses.
+function reconcileListing(previous: Plan, current: Plan) {
+  const guides = new Set(current.guides.map(({ code }) => code));
+  const missingGuides = previous.guides.filter(({ code }) => !guides.has(code));
+  const issues = new Set(current.incidents.map(({ code }) => code));
+  const missingIssues = previous.incidents.filter(
+    ({ code, reason }) =>
+      code !== null &&
+      guideIncidents.has(reason) &&
+      !guides.has(code) &&
+      !issues.has(code),
+  );
+  if (
+    current.expectedCount !== null &&
+    !missingGuides.length &&
+    !missingIssues.some(({ code }) => code !== null && courseCode.test(code))
+  )
+    return;
+  current.guides.push(...missingGuides);
+  current.incidents.unshift(...missingIssues);
+  current.expectedCount = null;
+  normalizeUamListingTotal(current);
 }
 
 function squeeze(text: string): string {
@@ -152,6 +284,7 @@ export function parseUamDirectoryHtml(
 export function parseUamPlanLinksHtml(html: string, url: string): Card {
   const root = parse(html);
   const plans = new Map<string, Link>();
+  const skippedListings = new Map<string, SkippedListing>();
   const academicLinks: Evidence[] = [];
   for (const link of relatedLinks(root.querySelector("main") ?? root, url)) {
     const dest = new URL(link.url);
@@ -171,18 +304,44 @@ export function parseUamPlanLinksHtml(html: string, url: string): Card {
       !/^\/doa\/consultaPublica\/look(?:\[conpub\]|%5bconpub%5d)BuscarPubGuiaDocAs$/i.test(
         dest.pathname,
       ) ||
-      dest.searchParams.get("entradaPublica") !== "true" ||
-      dest.searchParams.get("idiomaPais") !== "es.ES"
+      dest.searchParams.get("entradaPublica") !== "true"
     )
       continue;
     const centerCode = dest.searchParams.get("_centro") ?? "";
     const planCode = dest.searchParams.get("_planEstudio") ?? "";
     if (!permittedCode.test(centerCode) || !permittedCode.test(planCode))
       continue;
-    plans.set(`${centerCode}/${planCode}`, { ...link, centerCode, planCode });
+    const language = dest.searchParams.get("idiomaPais") ?? "";
+    if (language === "es.ES") {
+      plans.set(`${centerCode}/${planCode}`, { ...link, centerCode, planCode });
+      continue;
+    }
+
+    // Keep only unambiguous public values, never the URL or the link label.
+    const year = dest.searchParams.get("_anoAcademico") ?? "";
+    if (!/^[a-z]{2}\.[A-Z]{2}$/.test(language) || !/^\d{4}$/.test(year))
+      continue;
+    const evidence: SkippedListing["evidence"] = {
+      entradaPublica: "true",
+      idiomaPais: language,
+      _anoAcademico: year,
+      _centro: centerCode,
+      _planEstudio: planCode,
+    };
+    if (
+      Object.keys(evidence).some(
+        (key) => dest.searchParams.getAll(key).length !== 1,
+      )
+    )
+      continue;
+    skippedListings.set(`${centerCode}/${planCode}/${year}/${language}`, {
+      reason: "excluded_interface_language",
+      evidence,
+    });
   }
   return {
     plans: [...plans.values()],
+    skippedListings: [...skippedListings.values()],
     academicLinks,
     officialTitle:
       academicText(root.querySelector("main h1")?.text ?? "") || null,
@@ -214,7 +373,7 @@ function listedCodes(html: string): Map<string, number> | null {
       const raw = squeeze(cells[column]?.text ?? "");
       if (courseCode.test(raw)) counts.set(raw, (counts.get(raw) ?? 0) + 1);
     }
-    return counts;
+    return counts.size > 0 ? counts : null;
   }
   return null;
 }
@@ -275,13 +434,7 @@ export function parseUamPlanListing(
   for (const code of rows?.keys() ?? []) {
     if (!parsedCodes.has(code)) incident(code, "no_canonical_guide");
   }
-  if (rows === null) {
-    plan.incidents.push({
-      code: input.planCode,
-      reason: "listing_denominator_unverified",
-      evidence: input.evidence,
-    });
-  }
+  normalizeUamListingTotal(plan);
   return plan;
 }
 
@@ -301,8 +454,13 @@ export async function collectUamInventory(input: {
     supplemental: {},
     plans: [],
   };
-  if (state.version !== 1 || state.academicYear !== input.academicYear)
+  if (
+    state.version !== 1 ||
+    state.academicYear !== input.academicYear ||
+    state.plans.some((plan) => plan.academicYear !== state.academicYear)
+  )
     throw new Error("Inventory checkpoint is for another academic year");
+  for (const plan of state.plans) normalizeUamListingTotal(plan);
   const rateLimiter = new HostRateLimiter();
   const robotsCache = new RobotsCache();
   if (
@@ -426,13 +584,8 @@ export async function collectUamInventory(input: {
   );
   for (const [key, link] of targets) {
     const index = previousPlans.get(key);
-    if (
-      index !== undefined &&
-      !state.plans[index]?.incidents.some((incident) =>
-        isTransientFailure(incident.reason),
-      )
-    )
-      continue;
+    const previous = index === undefined ? undefined : state.plans[index];
+    if (previous && !shouldRetryListing(previous)) continue;
     const listingUrl = buildUamListingUrl({
       academicYear: state.academicYear,
       centreCode: link.centerCode,
@@ -452,16 +605,20 @@ export async function collectUamInventory(input: {
             ...scope,
             connectorId: UAM_CONNECTOR_ID,
             expectedCount: null,
-            guides: [],
+            guides: previous?.guides ?? [],
             incidents: [
+              ...(previous?.incidents ?? []).filter(
+                ({ reason }) => !isTransientFailure(reason),
+              ),
               {
-                code: link.planCode,
+                code: null,
                 reason: doc.failure,
                 evidence: link.evidence,
               },
             ],
           }
         : parseUamPlanListing(doc.html, scope);
+    if (previous && !("failure" in doc)) reconcileListing(previous, plan);
     if (index === undefined) state.plans.push(plan);
     else state.plans[index] = plan;
     input.persist(state);

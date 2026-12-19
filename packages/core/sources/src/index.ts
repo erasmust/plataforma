@@ -208,6 +208,7 @@ export {
 } from "./connectors/uam.ts";
 export {
   collectUamInventory,
+  normalizeUamListingTotal,
   type UamInventory,
 } from "./connectors/uam-inventory.ts";
 export {
@@ -233,7 +234,11 @@ export {
   urjcExtractionProfile,
   urjcPdfNormalizer,
 } from "./connectors/urjc.ts";
-export { reportDestinationCoverage } from "./destination-coverage.ts";
+export { normalizeUrjcIncidentCode } from "./connectors/urjc-inventory.ts";
+export {
+  reportDestinationCoverage,
+  validateDestinationGuideUrls,
+} from "./destination-coverage.ts";
 export {
   type CreditParseResult,
   parseExactCredits,
@@ -340,6 +345,7 @@ export {
   recoverCaptureOriginal,
 } from "./fetcher.ts";
 export {
+  listDestinationGuideEvidence,
   listGuideCaptureEvidence,
   listGuideEditionEvidence,
 } from "./guide-coverage.ts";

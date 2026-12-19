@@ -25,12 +25,22 @@ Deciden Fernán y Juan; los agentes proponen y ejecutan.
 
 ## Elegir una tarea en equipo
 
-Si te piden la siguiente tarea, consulta [mis issues abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me) con la cuenta de quien te la encarga y el [índice de prioridades y bloqueos](https://github.com/erasmust/plataforma/issues/327). Por terminal puedes usar `gh issue list --assignee @me` y `gh pr list`.
+Abre [Trabajo diario](https://github.com/orgs/erasmust/projects/1/views/1) y la vista de quien te encarga la tarea, [Juan](https://github.com/orgs/erasmust/projects/1/views/2) o [Fernán](https://github.com/orgs/erasmust/projects/1/views/3). El tablero privado reúne estado, prioridad, siguiente paso y condición. La asignación efectiva está en la issue. Las etiquetas de cola y prioridad no cambian al arrastrar una tarjeta.
 
-1. Elige la primera acción disponible por prioridad, de P0 a P3. Comprueba en la issue la asignación vigente, sus dependencias y el último avance. El turno sugerido puede cambiar. Que una prueba esté lista solo habilita esa prueba.
-2. Antes de abrir una rama, busca PR y reservas sobre los mismos archivos o la misma migración. Deja en la issue el alcance y la rama. Si ya hay alguien trabajando en esa parte, elige otra acción libre.
+Desde la terminal, usa la cuenta del fundador correspondiente y ejecuta estos comandos.
+
+```sh
+gh project item-list 1 --owner erasmust --query 'assignee:@me status:Listo,"En curso","En revisión"'
+gh pr list
+```
+
+Si no tienes acceso al proyecto, consulta [mis issues abiertas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me) y la última actividad de cada una. El [reparto inicial](https://github.com/erasmust/plataforma/issues/327) es histórico. Si no puedes mover la tarjeta, deja constancia del estado en la issue.
+
+1. Revisa primero lo que está en curso o en revisión. Para empezar algo nuevo, elige una acción lista por prioridad, de P0 a P3. Comprueba asignación, dependencias y último avance. Que una prueba esté lista solo habilita esa prueba.
+2. Antes de abrir una rama, busca PR y reservas sobre los mismos archivos o la misma migración. Si hay solapamiento, elige otra acción libre. Si está libre, deja el alcance y la rama en la issue y pasa la tarjeta a «En curso».
 3. Si coordinas varios agentes, reparte ámbitos separados. Puedes delegar inventarios y comprobaciones repetitivas a modelos ligeros y revisar sus resultados antes de integrarlos.
-4. Al parar, registra en la issue el resultado y la PR o el bloqueo concreto con el siguiente paso. Para retomar, consulta siempre el estado actual aunque el reparto inicial diga otra cosa.
+4. Al vincular una PR, comprueba el paso automático a «En revisión». Si hay un bloqueo, escribe la condición para continuar y marca «Bloqueado». Si hace falta un acuerdo, usa «Por decidir». Registra el resultado en la issue. Al completar el paquete, cierra la issue para que pase a «Hecho». Mover la tarjeta por sí solo deja la issue abierta.
+5. Las issues nuevas o reabiertas llegan a [Entrada](https://github.com/orgs/erasmust/projects/1/views/8) como «Por clasificar». Comprueba su incorporación y completa los campos antes de moverlas. Las ideas pendientes de aprobación van a «Propuestas».
 
 ## Qué trabajo se puede hacer
 

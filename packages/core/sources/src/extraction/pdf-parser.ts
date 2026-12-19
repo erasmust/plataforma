@@ -61,7 +61,13 @@ function extractInlineKeyValue(
   return { label, value, page, section, selector: null };
 }
 
-type PositionedLine = { text: string; x: number; y: number };
+type PositionedLine = {
+  personalCell?: boolean;
+  text: string;
+  x: number;
+  y: number;
+  sourceIndex: number;
+};
 
 /**
  * Reconstructs ordered visual lines from PDF text items by grouping items with
@@ -69,7 +75,7 @@ type PositionedLine = { text: string; x: number; y: number };
  */
 function reconstructPageLines(
   items: StructuredTextItem[],
-  { excludeLinePatterns, pdfSignaturePair }: ConnectorExtractionProfile,
+  { excludeLinePatterns, pdfSignaturePair, pii }: ConnectorExtractionProfile,
 ): PositionedLine[] {
   const nonEmpty = items.filter((item) => item.str.length > 0);
   if (nonEmpty.length === 0) return [];
@@ -102,7 +108,7 @@ function reconstructPageLines(
   }
 
   const lines: PositionedLine[] = [];
-  for (const bucket of buckets) {
+  for (const [sourceIndex, bucket] of buckets.entries()) {
     bucket.items.sort((a, b) => a.x - b.x);
     // A vertical stamp may share its Y coordinate with horizontal body text.
     // Only peel off a complete pair. Keep the line filter for split stamps.
@@ -118,6 +124,18 @@ function reconstructPageLines(
       bucket.items.splice(0, 2);
       bucket.y = body.y;
     }
+    // Check the original items before applying presentation spacing.
+    // A word can span items, and an item can contain both role and value.
+    const rules = pii?.pdfLiteralEvidence;
+    const parts = rules
+      ? bucket.items.map((item) => normalizeLine(item.str)).filter(Boolean)
+      : [];
+    const roleInItems =
+      rules &&
+      parts.length > 1 &&
+      (parts.some((part) => rules.personalRole.test(part)) ||
+        rules.personalRole.test(parts.join(" ")) ||
+        rules.personalRole.test(parts.join("")));
     let line = "";
     let prevEnd: number | null = null;
     for (const item of bucket.items) {
@@ -138,7 +156,17 @@ function reconstructPageLines(
     }
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
-      lines.push({ text: cleaned, x: bucket.items[0]?.x ?? 0, y: bucket.y });
+      lines.push({
+        personalCell:
+          !!rules &&
+          parts.length > 1 &&
+          !rules.cover.test(cleaned) &&
+          (roleInItems || rules.personalRole.test(cleaned)),
+        text: cleaned,
+        x: bucket.items[0]?.x ?? 0,
+        y: bucket.y,
+        sourceIndex,
+      });
     }
   }
 
@@ -331,6 +359,8 @@ export async function parsePdfDocument(
           }
           activeHeading = headingMatch.heading;
           const sec = startSection(activeHeading, true);
+          if (layout[index]?.personalCell)
+            sec.pdfPersonalCells = { heading: true, rows: [] };
           if (headingMatch.remainder) {
             sec.lines.push(headingMatch.remainder);
             const kv = extractInlineKeyValue(
@@ -338,11 +368,27 @@ export async function parsePdfDocument(
               pageNumber,
               sec.heading,
             );
-            if (kv) sec.pairs.push(kv);
+            if (kv) {
+              if (profile.pii?.pdfLiteralEvidence) kv.pdfRow = 0;
+              sec.pairs.push(kv);
+            }
           }
           continue;
         }
         const sec = currentSection ?? startSection(activeHeading);
+        if (layout[index]?.personalCell) {
+          sec.pdfPersonalCells ??= { heading: false, rows: [] };
+          sec.pdfPersonalCells.rows.push(sec.lines.length);
+        }
+        const previous = layout[index - 1];
+        if (
+          profile.pii?.pdfLiteralEvidence &&
+          previous &&
+          layout[index]?.sourceIndex !== previous.sourceIndex + 1
+        ) {
+          sec.pdfLineBreaks ??= [];
+          sec.pdfLineBreaks.push(sec.lines.length);
+        }
         if (
           assignment?.rowEnd &&
           activeHeading &&
@@ -361,7 +407,10 @@ export async function parsePdfDocument(
         }
         sec.lines.push(line);
         const kv = extractInlineKeyValue(line, pageNumber, sec.heading);
-        if (kv) sec.pairs.push(kv);
+        if (kv) {
+          if (profile.pii?.pdfLiteralEvidence) kv.pdfRow = sec.lines.length - 1;
+          sec.pairs.push(kv);
+        }
       }
     }
 

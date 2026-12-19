@@ -275,3 +275,91 @@ test("quick exports, failure and retry stay on the correct version and other stu
     await other.close();
   }
 });
+
+test("a replacement draft starts empty and keeps the deleted draft's versions separate (#355)", async ({
+  page,
+}) => {
+  const { second, third } = await fixture(page);
+  await page.goto("/estudiante/propuestas");
+  const main = page.getByRole("main");
+  const title = "Borrador nuevo sin versionar";
+  await expect(main.getByRole("heading", { name: title })).toBeVisible();
+  const bar = main.getByRole("region", {
+    name: /Balance de la propuesta para Bolonia/,
+  });
+  const tab = main.getByRole("link", { name: /^Bolonia/ });
+  const panel = main.getByRole("region", { name: "Versiones", exact: true });
+  await expect(bar).toContainText("Borrador · sin versiones guardadas");
+  await expect(bar).not.toContainText("Basado en");
+  await expect(bar.getByRole("button", { name: /PDF/ })).toHaveCount(0);
+  await expect(tab).toContainText("sin versiones");
+  await expect(panel).toContainText("Todavía no has guardado ninguna versión");
+  await expect(panel).not.toContainText("Cambios frente a");
+  await expect(panel.getByRole("listitem")).toHaveCount(0);
+
+  // Numbering continues per destination, even across different drafts.
+  await bar.getByRole("button", { name: "Guardar como versión" }).click();
+  await expect(bar).toContainText("Borrador · guardado como v4");
+  await page.reload();
+  await expect(tab).toContainText("v4");
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await expect(panel).toContainText("Versión 4 ·");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    bar
+      .getByRole("button", { name: "PDF NO OFICIAL de la versión v4" })
+      .click(),
+  ]);
+  const pdf = readFileSync(await download.path()).toString("latin1");
+  expect(pdf).toContain("NO OFICIAL");
+  expect(pdf).toContain(title);
+  expect((await page.request.get(file(third))).status()).toBe(404);
+
+  // The tab names the latest version, but the palette counts saved versions.
+  await main.getByRole("link", { name: /^Brno/ }).click();
+  await expect(
+    main.getByRole("heading", { name: "Propuesta para Brno" }),
+  ).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
+  await palette.getByRole("combobox").fill("propuesta para bolonia");
+  const option = palette.getByRole("option", {
+    name: /^Propuesta para Bolonia/,
+  });
+  await expect(option).toHaveAccessibleName(/ 1 versión$/);
+  await option.click();
+  await expect(bar).toContainText("Borrador · guardado como v4");
+
+  await main
+    .getByRole("link", { name: "Propuestas borradas · 3 versiones" })
+    .click();
+  await expect(page).toHaveURL(/\/estudiante\/propuestas\?borradas=1$/);
+  const table = main.getByRole("table", {
+    name: "Versiones de propuestas que borraste",
+  });
+  await expect(table.getByRole("rowheader")).toHaveCount(3);
+  for (const number of [1, 2, 3]) {
+    const row = table.getByRole("row").filter({
+      has: page.getByRole("rowheader", { name: `v${number}`, exact: true }),
+    });
+    await expect(row).toContainText("Bolonia");
+    await expect(
+      row.getByRole("button", { name: /Descargar PDF/ }),
+    ).toBeVisible();
+  }
+
+  await page.goto(`${path}?version=${second}`);
+  const detail = main.locator("#document-detail");
+  await expect(
+    detail.getByRole("heading", { name: /Bolonia.*v2/ }),
+  ).toBeVisible();
+  await expect(detail).toContainText("¿Coinciden los horarios de prácticas?");
+  await main.getByRole("button", { name: /^Bolonia.*v4/ }).click();
+  await expect(
+    detail.getByRole("heading", { name: /Bolonia.*v4/ }),
+  ).toBeVisible();
+  await expect(detail).toContainText("Versión sin bloques");
+  await expect(detail).not.toContainText(
+    "¿Coinciden los horarios de prácticas?",
+  );
+});

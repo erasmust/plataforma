@@ -1,6 +1,11 @@
 export const moduleInfo = { name: "catalog", layer: "core" } as const;
 
-export { listReviewCoverage } from "./coverage.ts";
+export { listDestinationCoverage, listReviewCoverage } from "./coverage.ts";
+export {
+  type DestinationCoverageContext,
+  type DestinationCoverageScope,
+  parseDestinationCoverageInput,
+} from "./destination-matrix.ts";
 export {
   type CreateCourseDraftInput,
   createCourseDraft,

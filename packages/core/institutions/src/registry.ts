@@ -169,6 +169,17 @@ export async function listInstitutionsByIds(
     .orderBy(asc(institution.id));
 }
 
+export async function listCentresByIds(
+  ids: readonly string[],
+  executor: Db | DbTransaction = getDb(),
+) {
+  if (ids.length === 0) return [];
+  return executor
+    .select({ id: centre.id, institutionId: centre.institutionId })
+    .from(centre)
+    .where(inArray(centre.id, [...new Set(ids)]));
+}
+
 export async function institutionExists(
   id: string,
   tx: DbTransaction,

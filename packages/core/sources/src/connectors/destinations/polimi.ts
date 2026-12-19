@@ -1,6 +1,14 @@
-import { parse } from "node-html-parser";
-import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
-import { scrubPiiText } from "../../extraction/pii.ts";
+import { type HTMLElement, parse } from "node-html-parser";
+import {
+  decodeHtmlBytes,
+  parseHtmlDocument,
+} from "../../extraction/html-parser.ts";
+import {
+  normalizePiiLabel,
+  sanitizeDocumentPii,
+  scrubPiiText,
+  sumPiiBreakdown,
+} from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../../extraction/types.ts";
 import { type FetchSourceResult, fetchSource } from "../../fetcher.ts";
@@ -9,10 +17,10 @@ import {
   type PoliteHttpOptions,
   politeHttpRequest,
 } from "../../http-polite.ts";
+import type { ContentNormalizer, NormalizeInput } from "../../normalizer.ts";
 import { isHostBlocked } from "../../url-safety.ts";
 import {
   createConfigurableConnector,
-  createSafeProfileNormalizer,
   mergeBlockedHosts,
 } from "../configurable.ts";
 import type { ConnectorFetchOptions, SourceConnector } from "../types.ts";
@@ -25,7 +33,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.1.0";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.1";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -47,6 +55,68 @@ const POLIMI_INLINE_FOOTER_DATE_PATTERN =
 const POLIMI_LANGUAGE_SENTENCE_PATTERN =
   /course\s+offered\s+in\s+([A-Za-z]+(?:\s*(?:\/|and|,)\s*[A-Za-z]+)*)/i;
 
+const COURSE_LABEL = /^course$/i;
+const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;
+const CODE_SELECTOR = "[data-field='code'], .course-code";
+const TITLE_LABEL = /^(?:course\s+title|title)$/i;
+const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
+const DUAL_CREDIT_LABEL = /^credits?\s*\(cfu\s*\/\s*ects\)$/i;
+const CREDIT_LABEL = /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i;
+const LEARNING_OUTCOMES_HEADING = /^expected\s+learning\s+outcomes?\b/i;
+const LEARNING_OUTCOMES_LABEL = /^expected\s+learning\s+outcomes?$/i;
+const CONTENTS_HEADING = /^(?:topics|goals|programme|syllabus)\b/i;
+const CONTENTS_LABEL = /^(?:topics|goals)$/i;
+
+function rowLabels(row: HTMLElement) {
+  return row.children
+    .filter((node) => node.tagName === "TH" || node.tagName === "TD")
+    .map((node) => normalizePiiLabel(normalizeLine(node.text)).toLowerCase());
+}
+
+const TEACHING_ROLE = /lecturer|docent[ei]|titolare|co-titolari/i;
+
+function hasCourseNumber(text: string) {
+  return /\d{5}/.test(text.replace(/\s+/g, ""));
+}
+
+function isTeachingLabel(label: string) {
+  // A role embedded in a numbered course value makes the row private,
+  // but does not turn the other courses in a plan into a staff directory.
+  return (
+    !COURSE_PREFIX.test(label) &&
+    TEACHING_ROLE.test(label.normalize("NFKC").replace(/\s+/g, ""))
+  );
+}
+
+// A TD can label a whole column. Treat a teaching label as a horizontal
+// metadata pair only if every row below it is also a labelled record.
+function teachingTables(rows: readonly HTMLElement[]) {
+  const tables = new Set<HTMLElement>();
+  const unlabelled = new Set<HTMLElement>();
+  const fields = Object.values(polimiExtractionProfile.fields).flatMap(
+    (rules) =>
+      rules.flatMap(({ labelPattern }) => (labelPattern ? [labelPattern] : [])),
+  );
+  for (const row of rows.toReversed()) {
+    const table = row.closest("table");
+    if (!table || tables.has(table)) continue;
+    const labels = rowLabels(row);
+    if (
+      labels.length % 2 !== 0 ||
+      labels.some((label, index) =>
+        index % 2 === 0
+          ? !isTeachingLabel(label) &&
+            !fields.some((pattern) => pattern.test(label))
+          : isTeachingLabel(label) && !isTeachingLabel(labels[index - 1] ?? ""),
+      )
+    )
+      unlabelled.add(table);
+    if (unlabelled.has(table) && labels.some(isTeachingLabel))
+      tables.add(table);
+  }
+  return tables;
+}
+
 /**
  * Deterministic extraction and PII removal profile for Politecnico di Milano
  * (`onlineservices.polimi.it/schedaincarico/.../SchedaPublic.do`) (`FU-09`,
@@ -60,7 +130,7 @@ const POLIMI_LANGUAGE_SENTENCE_PATTERN =
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.1.0",
+  version: "1.2.1",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: [
@@ -103,25 +173,32 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
     ],
+    preserveCleanHtmlPunctuation: {
+      sectionHeadingPatterns: [LEARNING_OUTCOMES_HEADING, CONTENTS_HEADING],
+      labelPatterns: [LEARNING_OUTCOMES_LABEL, CONTENTS_LABEL],
+    },
   },
   fields: {
     code: [
-      { labelPattern: /^(?:id\s+code|course\s+code|code)$/i },
-      { labelPattern: /^course$/i, valuePattern: /^(\d{5,8})\s*[-–—]/ },
-      { selector: "[data-field='code'], .course-code" },
+      { labelPattern: CODE_LABEL },
+      { labelPattern: COURSE_LABEL, valuePattern: COURSE_PREFIX },
+      { selector: CODE_SELECTOR },
     ],
     title: [
-      { labelPattern: /^(?:course\s+title|title)$/i },
-      { labelPattern: /^course$/i, valuePattern: /^\d{5,8}\s*[-–—]\s*(.+)$/ },
-      { selector: "main h1, article h1, h1" },
+      { labelPattern: TITLE_LABEL },
+      {
+        labelPattern: COURSE_LABEL,
+        valuePattern: /^\d{5,8}\s*[-–—]\s*(.+)$/s,
+        collapseWhitespace: true,
+      },
     ],
     credits: [
       {
-        labelPattern: /^credits?\s*\(cfu\s*\/\s*ects\)$/i,
+        labelPattern: DUAL_CREDIT_LABEL,
         defaultCreditSystem: POLIMI_CREDIT_SYSTEM,
       },
       {
-        labelPattern: /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i,
+        labelPattern: CREDIT_LABEL,
         defaultCreditSystem: POLIMI_CREDIT_SYSTEM,
       },
     ],
@@ -143,39 +220,140 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     learningOutcomes: [
-      { sectionHeadingPattern: /^expected\s+learning\s+outcomes?\b/i },
-      { labelPattern: /^expected\s+learning\s+outcomes?$/i },
+      { sectionHeadingPattern: LEARNING_OUTCOMES_HEADING },
+      { labelPattern: LEARNING_OUTCOMES_LABEL },
     ],
     contents: [
-      { sectionHeadingPattern: /^(?:topics|goals|programme|syllabus)\b/i },
-      { labelPattern: /^(?:topics|goals)$/i },
+      { sectionHeadingPattern: CONTENTS_HEADING },
+      { labelPattern: CONTENTS_LABEL },
     ],
   },
   criticalFields: ["code", "title", "credits", "contents"],
+  originalHtmlAnchors: true,
+  htmlCourseRows: {
+    labels: [COURSE_LABEL, CODE_LABEL, TITLE_LABEL],
+    codeSelector: CODE_SELECTOR,
+    creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
+    teachingTables,
+    isProgrammeHeader(row) {
+      const headings = rowLabels(row);
+      const programme = headings.indexOf("programme");
+      const course = headings.indexOf("course");
+      // Alternating key/value rows can also contain both labels.
+      return (
+        programme >= 0 &&
+        course >= 0 &&
+        (Math.abs(programme - course) === 1 ||
+          (headings.some(isTeachingLabel) && !headings.some(hasCourseNumber)) ||
+          row.children.every((node) => node.tagName === "TH"))
+      );
+    },
+    containsContact(text) {
+      // A break can occur between words or inside a role or address.
+      const compact = text.normalize("NFKC").replace(/\s+/g, "");
+      if (
+        TEACHING_ROLE.test(compact) ||
+        /@|[([](?:at|arroba)[)\]]|RicercaPerDocentiPublic\.do/i.test(compact)
+      )
+        return true;
+      return [text.replace(/\s+/g, " "), text.replace(/\n/g, "")].some(
+        (candidate) =>
+          sumPiiBreakdown(
+            scrubPiiText(candidate, polimiExtractionProfile.pii).breakdown,
+          ) > 0,
+      );
+    },
+    inspectCodes(value, label) {
+      // Check every possible start: a break can split a code or separate two.
+      // Reconstructed digits are vetoes only, never evidence for a field.
+      const codes: string[] = [];
+      for (const match of value.matchAll(/\b(?=((?:\d\n?){4,7}\d)\b)/g)) {
+        if (match[1]) codes.push(match[1].replaceAll("\n", ""));
+        if (codes.length === 2) break;
+      }
+      return {
+        codes,
+        multiple: codes.length > (label && TITLE_LABEL.test(label) ? 0 : 1),
+      };
+    },
+    validate(pairs) {
+      // A standalone CSS code can conflict with the header but cannot tie
+      // an unrelated title to a course without a labelled row.
+      if (
+        pairs.some(
+          ({ label, value }) => CODE_LABEL.test(label) && value.includes("\n"),
+        ) ||
+        !pairs.some(
+          ({ label, value }) =>
+            CODE_LABEL.test(label) ||
+            (COURSE_LABEL.test(label) && COURSE_PREFIX.test(value)),
+        )
+      ) {
+        return { field: "code", reason: "unlocatable_evidence" };
+      }
+      const titles = pairs.filter(({ label }) => !CODE_LABEL.test(label));
+      if (
+        titles.some(
+          ({ label, value }) =>
+            COURSE_LABEL.test(label) &&
+            !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")),
+        )
+      )
+        return { field: "title", reason: "unlocatable_evidence" };
+      if (titles.some(({ value }) => /(?:…|\.{3})$/.test(value)))
+        return { field: "title", reason: "truncated_value" };
+      return titles.length > 1
+        ? { field: "title", reason: "conflicting_values" }
+        : null;
+    },
+  },
 };
 
-/**
- * AR-13 content normalizer for Politecnico di Milano HTML pages (`FU-09`):
- * removes dynamic daily footer dates (`30/11/2026`, `Print date: ...`) and PII
- * so repeated downloads on different days yield identical `normalizedTextSha256`.
- */
-export const polimiHtmlNormalizer = createSafeProfileNormalizer(
-  polimiExtractionProfile,
-  {
-    version: POLIMI_NORMALIZER_VERSION,
-    normalizeText: (text) =>
-      text
-        .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
-        .split("\n")
-        .filter(
-          (line) =>
-            !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) =>
-              re.test(normalizeLine(line)),
-            ),
-        )
-        .join("\n"),
-  },
-);
+// AR-13 must compare the same evidence as extraction without fingerprinting
+// redacted text. A doubtful match needs review even when the visible text ties.
+function normalizePolimi({ bytes, contentType }: NormalizeInput) {
+  try {
+    const parsed = parseHtmlDocument(
+      bytes,
+      polimiExtractionProfile,
+      contentType,
+      false,
+      "normalize",
+    );
+    const { document } = sanitizeDocumentPii(
+      parsed.document,
+      polimiExtractionProfile.pii,
+    );
+    const text = document.sections
+      .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text))
+      .join("\n")
+      .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
+      .split("\n")
+      .map((line) => normalizeLine(line))
+      .filter(
+        (line) =>
+          line && !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) => re.test(line)),
+      )
+      .join("\n");
+    return text
+      ? {
+          text,
+          partial: Boolean(
+            parsed.checkCourseRows?.(document) ||
+              parsed.checkCourseSections?.(document).partial,
+          ),
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export const polimiHtmlNormalizer: ContentNormalizer = {
+  version: POLIMI_NORMALIZER_VERSION,
+  normalize: (input) => normalizePolimi(input)?.text ?? null,
+  normalizeForCapture: async (input) => normalizePolimi(input),
+};
 
 export type FetchPolimiGuideOptions = ConnectorFetchOptions & {
   /** Optional already-acquired technical `JSESSIONID` cookie header. */

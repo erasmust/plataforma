@@ -31,6 +31,8 @@ export type KeyValuePair = {
   selector: string | null;
   /** Position in the parser's section lines before text redaction. */
   htmlValueAnchor?: { lineIndex: number; column: number };
+  /** Transient origin of an inline PDF label, before redaction. */
+  pdfRow?: number;
   /** Position of the value in the redacted section text, when verified. */
   valueOffset?: number;
 };
@@ -48,6 +50,10 @@ export type StructuredSection = {
   headingOnPage?: boolean;
   /** Transient positions of roles at the end of a verified table cell. */
   pdfRoleEnds?: number[];
+  /** Rows preceded by an excluded line. Discarded during sanitization. */
+  pdfLineBreaks?: number[];
+  /** Private cell boundaries lost when the visual row is read as prose. */
+  pdfPersonalCells?: { heading: boolean; rows: number[] };
   path: string[];
   page: number | null;
   selector: string | null;
@@ -64,7 +70,7 @@ export type StructuredDocument = {
   droppedPiiSectionsCount: number;
   droppedPiiTableColumnsCount: number;
   droppedPiiInlineZonesCount?: number;
-  /** A possible name continuation was withheld without a structural end marker. */
+  /** A possible personal continuation was withheld without a structural end marker. */
   ambiguousNameBoundary?: boolean;
 };
 
@@ -236,6 +242,31 @@ export type PiiProfileRules = {
   };
   /** Explicit PDF names whose separated values can span lines and pages. */
   pdfNameLabels?: RegExp[];
+  /** Inspect wrapped contact lines within a continuous PDF section. */
+  pdfWrappedContacts?: boolean;
+  /** Track literal ranges and validate complete title declarations before and after redaction. */
+  pdfLiteralEvidence?: {
+    cover: RegExp;
+    identification: RegExp;
+    /** A personal cell can follow academic text on the same visual row. */
+    personalCell: RegExp;
+    /** A role may be joined to the adjacent text even inside one PDF item. */
+    personalRole: RegExp;
+    standaloneRole: RegExp;
+    roleInProse: (line: string, next: string) => boolean;
+    /** A possible code label suffices to block attribution in a withheld section. */
+    codeHint: RegExp;
+    /** Identify a declaration even when the value must be discarded. */
+    declarationField: (
+      line: string,
+    ) => "code" | "period" | "languages" | "credits" | undefined;
+    titleLabel: RegExp;
+    titleBoundary: (
+      line: string,
+      index: number,
+      lines: readonly string[],
+    ) => boolean;
+  };
   /** Titles in wrapped personal values, including outside the syllabus. */
   pdfNamePrefix?: RegExp;
   /** A bare role can introduce an impersonal assignment within a syllabus.
@@ -262,6 +293,14 @@ export type PiiProfileRules = {
   inlineLinePatterns?: RegExp[];
   /** Personal directory or profile URL patterns to strip from text. */
   personalUrlPatterns?: RegExp[];
+  /**
+   * Keep source marginal punctuation in matching HTML sections and labelled
+   * pairs only when no PII was removed and tidyAfterScrub is the sole change.
+   */
+  preserveCleanHtmlPunctuation?: {
+    sectionHeadingPatterns: RegExp[];
+    labelPatterns: RegExp[];
+  };
 };
 
 export type ConnectorExtractionProfile = {
@@ -276,6 +315,20 @@ export type ConnectorExtractionProfile = {
   compactInlineImages?: boolean;
   /** Locate citations on the original HTML5 tree without persisting attributes. */
   originalHtmlAnchors?: boolean;
+  /** Check course identity only against intact, originally anchored table rows. */
+  htmlCourseRows?: {
+    labels: RegExp[];
+    creditLabels: RegExp[];
+    isProgrammeHeader: (row: HTMLElement) => boolean;
+    teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
+    containsContact: (text: string) => boolean;
+    codeSelector: string;
+    inspectCodes: (
+      value: string,
+      label?: string,
+    ) => { codes: string[]; multiple: boolean };
+    validate: (pairs: readonly KeyValuePair[]) => QualityIssue | null;
+  };
   /** Optional CSS selector scoping HTML extraction (e.g. active language tab). */
   rootSelector?: string;
   /** Non-PII structural noise selectors (nav, breadcrumbs, footers) stripped before parsing. */
@@ -311,6 +364,14 @@ export type ConnectorExtractionProfile = {
   placeholderPatterns?: RegExp[];
   /** Additional conditional language phrasing specific to this source. */
   conditionalLanguagePattern?: RegExp;
+  /** Quote a literal period only within an intact, single-page PDF section.
+   * Keep the full value when the pattern cannot isolate a narrower span. */
+  pdfPeriodEvidence?: {
+    heading: RegExp;
+    valuePattern: RegExp;
+    /** First offset after an interrupted field eligible for separate literal fragments. */
+    supplementaryStart: (section: StructuredSection) => number;
+  };
   /** Read and compare all HTML period declarations with original structural anchors. */
   periodEvidence?: {
     conditionalPattern?: RegExp;

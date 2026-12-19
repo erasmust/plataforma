@@ -49,7 +49,7 @@ export async function ProposalCommands({
           id: `proposal:${tab.draftId}`,
           group: "destinos",
           label: t("proposalFor", { destination: tab.destination }),
-          hint: t("proposalVersionsHint", { count: tab.versions }),
+          hint: t("proposalVersionsHint", { count: tab.versionCount }),
           href: tab.href,
         }),
       ),

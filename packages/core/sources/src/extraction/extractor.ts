@@ -7,6 +7,7 @@ import {
   resolveSelectedHtmlLanguages,
 } from "./html-declarations.ts";
 import { type ParsedHtmlResult, parseHtmlDocument } from "./html-parser.ts";
+import { displayPdfTitle, pdfLocatorCheck } from "./pdf-evidence.ts";
 import { parsePdfDocument } from "./pdf-parser.ts";
 import {
   sanitizeDocumentPii,
@@ -60,6 +61,7 @@ type CandidateMatch = {
   text: string;
   locator: FragmentLocator;
   section?: StructuredSection;
+  lineStart?: number;
 };
 
 function matchesRegex(value: string, pattern: RegExp): boolean {
@@ -225,6 +227,8 @@ function findRuleMatches(
   htmlResult: ParsedHtmlResult | null,
   profile: ConnectorExtractionProfile,
   sourceUrl: string | null,
+  pdfPeriod?: ConnectorExtractionProfile["pdfPeriodEvidence"],
+  titleRows?: ReadonlyMap<StructuredSection, Set<number>>,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -264,7 +268,12 @@ function findRuleMatches(
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&
         section.text.length > 0
       ) {
-        const extracted = applyValuePattern(section.text, rule.valuePattern);
+        const literal =
+          pdfPeriod && matchesRegex(section.heading, pdfPeriod.heading)
+            ? applyValuePattern(section.text, pdfPeriod.valuePattern)
+            : null;
+        const extracted =
+          literal ?? applyValuePattern(section.text, rule.valuePattern);
         if (!extracted) continue;
         candidates.push({
           text: extracted,
@@ -302,9 +311,11 @@ function findRuleMatches(
 
     for (const section of cleanDoc.sections) {
       let nextOffset = 0;
-      for (const line of section.lines) {
+      const reserved = titleRows?.get(section);
+      for (const [index, line] of section.lines.entries()) {
         const lineStart = nextOffset;
         nextOffset += line.length + 1;
+        if (reserved?.has(index)) continue;
         if (matchesRegex(line, rule.labelPattern)) {
           const colonIdx = line.indexOf(":");
           let rawVal: string | null = null;
@@ -316,13 +327,21 @@ function findRuleMatches(
           if (!rawVal) continue;
           const extracted = applyValuePattern(rawVal, rule.valuePattern);
           if (!extracted) continue;
+          // FU-01 captures a suffix. The same words can also occur in
+          // the label itself or in an earlier, unrelated declaration.
+          const literal = profile.pii?.pdfLiteralEvidence;
           candidates.push({
             text: extracted,
+            ...(literal ? { section, lineStart } : {}),
             locator: computeLocator(
               section,
               extracted,
               undefined,
-              rule.matchWholeLine ? lineStart : 0,
+              literal && line.endsWith(extracted)
+                ? lineStart + line.length - extracted.length
+                : literal || rule.matchWholeLine
+                  ? lineStart
+                  : 0,
             ),
           });
         }
@@ -353,8 +372,39 @@ function creditKey({ value, system }: ExtractedCredits) {
   ].join(".");
 }
 
-function isMultiPartField(field: ExtractedFieldName): boolean {
+function isMultiPartField(
+  field: ExtractedFieldName,
+): field is "contents" | "learningOutcomes" {
   return field === "contents" || field === "learningOutcomes";
+}
+
+/** Repeated headings can share both page and text. Compare by parser id
+ * and only return references to sanitized sections. */
+export function checkPdfPeriodEvidence(
+  parsed: StructuredDocument,
+  clean: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+) {
+  const pattern = profile.pdfPeriodEvidence?.heading;
+  if (!pattern || parsed.format !== "pdf") return;
+  const retained = new Map(clean.sections.map((s) => [s.id, s]));
+  const interrupted = new Set<StructuredSection>();
+  let continued = false;
+  for (const [index, original] of parsed.sections.entries()) {
+    if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
+    const section = retained.get(original.id);
+    if (!section) continue;
+    // A discarded section can swallow the rest of the value even when
+    // sanitization did not change a single character of its visible prefix.
+    const next = parsed.sections[index + 1];
+    if (original.text !== section.text || (next && !retained.has(next.id))) {
+      interrupted.add(section);
+    }
+    // An inherited heading can carry a condition on the next page. Keep
+    // clean per-page fragments, but no single locator covers the value.
+    if (!section.headingOnPage) continued = true;
+  }
+  return { interrupted, partial: continued || interrupted.size > 0 };
 }
 
 /**
@@ -392,8 +442,10 @@ export async function extractDocument(
     parsedDoc,
     profile.pii,
     htmlResult?.textAnchors,
+    profile.pdfPeriodEvidence?.heading,
   );
   const cleanDoc = sanitized.document;
+  const pdfPeriods = checkPdfPeriodEvidence(parsedDoc, cleanDoc, profile);
   const breakdown: PiiRemovalBreakdown = { ...sanitized.breakdown };
 
   const fields: ExtractedFields = {
@@ -408,6 +460,12 @@ export async function extractDocument(
 
   const fragments: ExtractedFragment[] = [];
   const doubtfulFields: QualityIssue[] = [];
+  const canCite =
+    sanitized.pdfTitles && sanitized.pdfTextRanges
+      ? pdfLocatorCheck(sanitized.pdfTextRanges)
+      : undefined;
+  const declarations = sanitized.pdfDeclarations;
+  const unlocatable = new Set<ExtractedFieldName>(declarations?.damaged);
   let reviewUnstructuredLanguage = false;
   let orderIndex = 0;
 
@@ -418,12 +476,32 @@ export async function extractDocument(
   ) => {
     const trimmed = text.trim();
     if (!trimmed) return;
+    if (canCite && !canCite(locator, trimmed)) {
+      if (field !== "section") unlocatable.add(field);
+      return;
+    }
     fragments.push({
       field,
       text: trimmed,
       locator,
       orderIndex: orderIndex++,
     });
+  };
+
+  const pushDeclaration = (
+    field: ExtractedFieldName,
+    match: CandidateMatch,
+  ) => {
+    const { section, lineStart, locator, text } = match;
+    if (
+      declarations &&
+      lineStart !== undefined &&
+      (!section || !declarations.intact.get(section)?.has(lineStart))
+    ) {
+      unlocatable.add(field);
+      return;
+    }
+    pushFragment(field, text, locator);
   };
 
   const cards =
@@ -434,15 +512,58 @@ export async function extractDocument(
           .find((p) => p.pageNumber === page)
           ?.lines.includes(text) ?? false,
     ) ?? null;
-  let hasMultipleCourseCodes = cards !== null;
+  const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
+  const courseSections = htmlResult?.checkCourseSections?.(cleanDoc);
+  let hasMultipleCourseCodes =
+    cards !== null ||
+    courseIssue?.reason === "multiple_course_codes" ||
+    !!(declarations?.damaged.has("code") && declarations.codeRows > 1);
   if (hasMultipleCourseCodes) {
     doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
+  } else if (courseIssue) {
+    doubtfulFields.push(courseIssue);
   }
 
   for (const field of ALL_FIELDS) {
-    if (hasMultipleCourseCodes) break;
+    if (hasMultipleCourseCodes || declarations?.withheldIdentification) break;
+    if (
+      courseIssue &&
+      (field === "title" ||
+        (field === "credits" && courseIssue.field === "credits"))
+    )
+      continue;
+    if (field === "title" && sanitized.pdfTitles) {
+      const { citations, incomplete } = sanitized.pdfTitles;
+      const values = new Set(
+        citations.map(({ text }) => displayPdfTitle(text)),
+      );
+      const source = citations.find(({ locator, text }) =>
+        canCite?.(locator, text),
+      );
+      if (values.size > 1) {
+        doubtfulFields.push({ field, reason: "conflicting_values" });
+      } else if (source) {
+        const title = displayPdfTitle(source.text);
+        if (isPlaceholder(title, profile.placeholderPatterns))
+          doubtfulFields.push({ field, reason: "placeholder" });
+        else {
+          fields.title = title;
+          pushFragment(field, source.text, source.locator);
+        }
+      } else if (incomplete || citations.length) unlocatable.add(field);
+      continue;
+    }
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
+
+    const interrupted = courseSections?.fields.has(field);
+    if (interrupted)
+      doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+
+    if (field === "period" && pdfPeriods?.partial) {
+      doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+      continue;
+    }
 
     const periodEvidence =
       field === "period" ? profile.periodEvidence : undefined;
@@ -492,16 +613,23 @@ export async function extractDocument(
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
     for (const rule of rules) {
+      // Only a separate, intact heading can still supply direct evidence.
+      if (interrupted && !rule.sectionHeadingPattern) continue;
       const isDocumentRule = Boolean(
         rule.selector || rule.sectionHeadingPattern || rule.labelPattern,
       );
-      if (matchedRule && !isDocumentRule) continue;
+      if (!isDocumentRule && (matchedRule || declarations?.damaged.has(field)))
+        continue;
       const found = findRuleMatches(
         rule,
-        cleanDoc,
+        field === "code" || field === "title" || field === "credits"
+          ? cleanDoc
+          : (courseSections?.evidence ?? cleanDoc),
         htmlResult,
         profile,
         input.sourceUrl ?? null,
+        field === "period" ? profile.pdfPeriodEvidence : undefined,
+        sanitized.pdfTitles?.rows,
       );
       if (found.length > 0) {
         if (!matchedRule) {
@@ -531,6 +659,7 @@ export async function extractDocument(
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
       }
+      if (courseIssue && courseIssue.field !== "title") continue;
     }
 
     if (field === "credits") {
@@ -538,7 +667,7 @@ export async function extractDocument(
         let agreed: ExtractedCredits | undefined;
         let reason: string | null = null;
         for (const match of matches) {
-          pushFragment(field, match.text, match.locator);
+          pushDeclaration(field, match);
           if (isPlaceholder(match.text, profile.placeholderPatterns)) {
             reason = "placeholder";
             continue;
@@ -572,7 +701,7 @@ export async function extractDocument(
         continue;
       }
       fields.credits = parsed.credits;
-      pushFragment("credits", first.text, first.locator);
+      pushDeclaration("credits", first);
       continue;
     }
 
@@ -591,7 +720,7 @@ export async function extractDocument(
       ) {
         doubtfulFields.push({ field, reason: "conflicting_values" });
         for (const match of matches) {
-          pushFragment(field, match.text, match.locator);
+          pushDeclaration(field, match);
         }
         continue;
       }
@@ -613,14 +742,14 @@ export async function extractDocument(
           reason: "conditional_language",
         });
         for (const match of matches) {
-          pushFragment("languages", match.text, match.locator);
+          pushDeclaration("languages", match);
         }
         continue;
       }
       if (langs.length > 0) {
         fields.languages = langs;
         for (const match of matches) {
-          pushFragment("languages", match.text, match.locator);
+          pushDeclaration("languages", match);
         }
       }
       continue;
@@ -656,8 +785,10 @@ export async function extractDocument(
           });
           next = endOffset;
         }
-        if (incomplete || section.text.slice(next, locator.endOffset).trim())
-          doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+        if (incomplete || section.text.slice(next, locator.endOffset).trim()) {
+          if (canCite) unlocatable.add(field);
+          else doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+        }
       }
       continue;
     }
@@ -671,10 +802,28 @@ export async function extractDocument(
     fields[field] = matchedRule.collapseWhitespace
       ? normalizeLine(first.text.replace(/\s+/g, " "))
       : first.text;
-    pushFragment(field, first.text, first.locator);
+    pushDeclaration(field, first);
   }
 
-  if (profile.includeSectionFragments && !hasMultipleCourseCodes) {
+  // Keep all candidates for contradiction checks, but only publish
+  // evidence that passed both the source-row and locator checks.
+  for (const field of unlocatable) {
+    if (isMultiPartField(field))
+      fields[field] =
+        fragments
+          .filter((f) => f.field === field)
+          .map((f) => f.text)
+          .join("\n\n") || null;
+    else if (field === "languages") fields.languages = [];
+    else fields[field] = null;
+    doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+  }
+
+  if (
+    profile.includeSectionFragments &&
+    !hasMultipleCourseCodes &&
+    !declarations?.withheldIdentification
+  ) {
     const existingKeys = new Map<string, Set<number>>();
     for (const { locator, text } of fragments) {
       const key = `${locator.page ?? ""}|${locator.section ?? ""}|${text}`;
@@ -683,14 +832,23 @@ export async function extractDocument(
       existingKeys.set(key, offsets);
     }
     for (const section of cleanDoc.sections) {
-      if (!section.text) continue;
+      if (!section.text || courseSections?.interrupted.has(section.id))
+        continue;
       // Supplementary evidence must respect the same redaction boundaries
       // as the academic fields, even when no field uses this section.
       const literalSpans = sanitized.pdfTextRanges?.get(section);
+      const interrupted = pdfPeriods?.interrupted.has(section);
+      if (interrupted && !literalSpans) continue;
+      const minimum = interrupted
+        ? (profile.pdfPeriodEvidence?.supplementaryStart(section) ??
+          section.text.length)
+        : 0;
       const ranges = literalSpans ?? [
         { startOffset: 0, endOffset: section.text.length },
       ];
-      for (const { startOffset, endOffset } of ranges) {
+      for (const { startOffset: start, endOffset } of ranges) {
+        const startOffset = Math.max(start, minimum);
+        if (startOffset >= endOffset) continue;
         const text = section.text.slice(startOffset, endOffset);
         const key = `${section.page ?? ""}|${section.heading ?? ""}|${text}`;
         const offsets = existingKeys.get(key);
@@ -802,7 +960,8 @@ export function createExtractionNormalizer(
     normalize: async ({ bytes, contentType }) => {
       const parsed =
         profile.format === "html"
-          ? parseHtmlDocument(bytes, profile, contentType).document
+          ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
+              .document
           : profile.format === "pdf"
             ? await parsePdfDocument(bytes, profile)
             : parseXlsxDocument(bytes, profile);
