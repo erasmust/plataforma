@@ -187,11 +187,34 @@ type NameBoundary = {
   ambiguous: boolean;
 };
 
+const stickyLabelCache = new WeakMap<RegExp, RegExp>();
+
+function matchesAfterSpace(text: string, pattern?: RegExp): boolean {
+  if (!pattern) return false;
+  let sticky = stickyLabelCache.get(pattern);
+  if (!sticky) {
+    const source = pattern.source.startsWith("^")
+      ? pattern.source.slice(1)
+      : pattern.source;
+    const flags = pattern.flags.includes("y")
+      ? pattern.flags
+      : `${pattern.flags}y`;
+    sticky = new RegExp(source, flags);
+    stickyLabelCache.set(pattern, sticky);
+  }
+  for (let i = text.indexOf(" "); i >= 0; i = text.indexOf(" ", i + 1)) {
+    sticky.lastIndex = i + 1;
+    if (sticky.test(text)) return true;
+  }
+  return false;
+}
+
 type AssignmentContext = {
   rules: NonNullable<PiiProfileRules["pdfAnonymousAssignment"]>;
   original: readonly string[];
   breaks?: ReadonlySet<number>;
   roleEnds?: ReadonlySet<number>;
+  tutoringCells?: ReadonlySet<number>;
 };
 
 // A masked contact, a removed source row or an earlier personal label
@@ -250,7 +273,14 @@ export function stripInlinePiiLines(
   for (const [lineIndex, rawLine] of lines.entries()) {
     const pending = name?.cells?.get(lineIndex);
     if (name && pending !== undefined) {
-      if (context?.rules.personalLabel?.test(context.original[lineIndex] ?? ""))
+      const original = context?.original[lineIndex] ?? "";
+      if (
+        context &&
+        (context.tutoringCells?.has(lineIndex) ||
+          context.rules.personalLabel?.test(original) ||
+          matchesAfterSpace(original, context.rules.cellLabel) ||
+          name.prefix?.test(original))
+      )
         name.assignment = "uncertain";
       if (name.assignment) name.ambiguous = true;
       awaitingValue = pending;
@@ -565,9 +595,23 @@ export function sanitizeDocumentPii(
   const assignmentRules =
     document.format === "pdf" && rules?.pdfAnonymousAssignment;
   if (assignmentRules) {
-    for (const section of document.sections)
-      if (section.heading && assignmentRules.section.test(section.heading))
+    let prevAssignment = false;
+    for (const [index, section] of document.sections.entries()) {
+      const prev = document.sections[index - 1];
+      const matches =
+        !!section.heading && assignmentRules.section.test(section.heading);
+      const sameAsPrev =
+        prevAssignment &&
+        !!literalRules &&
+        !!prev &&
+        samePdfHeading(prev.heading, section.heading, literalRules);
+      if (matches || sameAsPrev) {
         assignmentSections.add(section.id);
+        prevAssignment = true;
+      } else {
+        prevAssignment = false;
+      }
+    }
   }
   const privateHeadings = new Set<string>();
   const contacts =
@@ -780,6 +824,9 @@ export function sanitizeDocumentPii(
             original: section.lines,
             breaks,
             roleEnds: pdfRoleEnds && new Set(pdfRoleEnds),
+            tutoringCells:
+              pdfPersonalCells?.tutoringRows &&
+              new Set(pdfPersonalCells.tutoringRows),
           }
         : undefined,
       !literalRules && !section.headingOnPage ? repeatedTitle : undefined,

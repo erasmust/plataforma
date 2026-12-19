@@ -63,11 +63,41 @@ function extractInlineKeyValue(
 
 type PositionedLine = {
   personalCell?: boolean;
+  tutoringCell?: boolean;
   text: string;
   x: number;
   y: number;
   sourceIndex: number;
 };
+
+const stickyCache = new WeakMap<RegExp, RegExp>();
+
+function toSticky(pattern: RegExp): RegExp {
+  const cached = stickyCache.get(pattern);
+  if (cached) return cached;
+  const source = pattern.source.startsWith("^")
+    ? pattern.source.slice(1)
+    : pattern.source;
+  const flags = pattern.flags.includes("y")
+    ? pattern.flags
+    : `${pattern.flags}y`;
+  const sticky = new RegExp(source, flags);
+  stickyCache.set(pattern, sticky);
+  return sticky;
+}
+
+function startsMatch(
+  starts: readonly number[],
+  text: string,
+  pattern: RegExp,
+): boolean {
+  const sticky = toSticky(pattern);
+  for (const offset of starts) {
+    sticky.lastIndex = offset;
+    if (sticky.test(text)) return true;
+  }
+  return false;
+}
 
 /**
  * Reconstructs ordered visual lines from PDF text items by grouping items with
@@ -130,15 +160,45 @@ function reconstructPageLines(
     const parts = rules
       ? bucket.items.map((item) => normalizeLine(item.str)).filter(Boolean)
       : [];
-    const roleInItems =
-      rules &&
-      parts.length > 1 &&
-      (parts.some(
-        (part) =>
-          rules.personalRole.test(part) || pii?.pdfNamePrefix?.test(part),
-      ) ||
-        rules.personalRole.test(parts.join(" ")) ||
-        rules.personalRole.test(parts.join("")));
+    let roleInItems = false;
+    let tutoringInItems = false;
+    if (rules && parts.length > 1) {
+      let joinedSpaced = "";
+      let joinedCompact = "";
+      let joinedNoSpace = "";
+      const spacedStarts: number[] = [];
+      const compactStarts: number[] = [];
+      const noSpaceStarts: number[] = [];
+      const prefix = pii?.pdfNamePrefix;
+      const cellLabel = pii?.pdfAnonymousAssignment?.cellLabel;
+      for (const [index, part] of parts.entries()) {
+        if (index > 0) joinedSpaced += " ";
+        spacedStarts.push(joinedSpaced.length);
+        joinedSpaced += part;
+        compactStarts.push(joinedCompact.length);
+        joinedCompact += part;
+        if (prefix) {
+          noSpaceStarts.push(joinedNoSpace.length);
+          joinedNoSpace += part.replace(/\s+/g, "");
+        }
+      }
+      const prefixInItems =
+        !!prefix &&
+        (parts.some((part) => prefix.test(part)) ||
+          startsMatch(spacedStarts, joinedSpaced, prefix) ||
+          startsMatch(compactStarts, joinedCompact, prefix) ||
+          startsMatch(noSpaceStarts, joinedNoSpace, prefix));
+      roleInItems =
+        prefixInItems ||
+        parts.some((part) => rules.personalRole.test(part)) ||
+        rules.personalRole.test(joinedSpaced) ||
+        rules.personalRole.test(joinedCompact);
+      tutoringInItems =
+        prefixInItems ||
+        (!!cellLabel &&
+          (startsMatch(spacedStarts, joinedSpaced, cellLabel) ||
+            startsMatch(compactStarts, joinedCompact, cellLabel)));
+    }
     let line = "";
     let prevEnd: number | null = null;
     for (const item of bucket.items) {
@@ -159,12 +219,15 @@ function reconstructPageLines(
     }
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
+      const notCover =
+        !!rules && parts.length > 1 && !rules.cover.test(cleaned);
       lines.push({
         personalCell:
-          !!rules &&
-          parts.length > 1 &&
-          !rules.cover.test(cleaned) &&
-          (roleInItems || rules.personalRole.test(cleaned)),
+          notCover &&
+          (roleInItems ||
+            !!tutoringInItems ||
+            rules.personalRole.test(cleaned)),
+        tutoringCell: notCover && !!tutoringInItems,
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,
@@ -382,6 +445,10 @@ export async function parsePdfDocument(
         if (layout[index]?.personalCell) {
           sec.pdfPersonalCells ??= { heading: false, rows: [] };
           sec.pdfPersonalCells.rows.push(sec.lines.length);
+          if (layout[index]?.tutoringCell) {
+            sec.pdfPersonalCells.tutoringRows ??= [];
+            sec.pdfPersonalCells.tutoringRows.push(sec.lines.length);
+          }
         }
         const previous = layout[index - 1];
         if (

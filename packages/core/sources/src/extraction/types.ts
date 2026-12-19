@@ -53,7 +53,11 @@ export type StructuredSection = {
   /** Rows preceded by an excluded line. Discarded during sanitization. */
   pdfLineBreaks?: number[];
   /** Private cell boundaries lost when the visual row is read as prose. */
-  pdfPersonalCells?: { heading: boolean; rows: number[] };
+  pdfPersonalCells?: {
+    heading: boolean;
+    rows: number[];
+    tutoringRows?: number[];
+  };
   path: string[];
   page: number | null;
   selector: string | null;
@@ -279,6 +283,8 @@ export type PiiProfileRules = {
     label: RegExp;
     /** A role with a possible value must also guard subsequent free text. */
     personalLabel?: RegExp;
+    /** A role anywhere in a withheld cell must also guard subsequent free text. */
+    cellLabel?: RegExp;
     /** A self-contained academic entry within an otherwise unresolved block. */
     independentActivity: (line: string, afterRow: boolean) => boolean;
     /** Number of following lines covered by a positive rowEnd proof. */
