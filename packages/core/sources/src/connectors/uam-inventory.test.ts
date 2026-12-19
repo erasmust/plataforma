@@ -4,6 +4,8 @@ import {
   collectUamInventory,
   parseUamDirectoryHtml,
   parseUamPlanLinksHtml,
+  parseUamPlanListing,
+  type UamInventory,
 } from "./uam-inventory.ts";
 
 const directory = `<main>
@@ -39,7 +41,171 @@ const listing = `<main>
   </table>
 </main>`;
 
+const scope = {
+  academicYear: "2026-27",
+  centerCode: "901",
+  planCode: "801",
+  listingUrl,
+  evidence: { url: programUrl, quote: "Doble Grado en Álgebras y Lógicas" },
+};
+const unverified = {
+  code: null,
+  reason: "listing_denominator_unverified",
+  evidence: scope.evidence,
+};
+const selector =
+  '<select name="_anoAcademico"><option selected value="2026">2026/2027</option></select>';
+function table(...codes: string[]) {
+  return `${selector}<table><tr><th>Código</th><th>Asignatura</th></tr>
+    ${codes.map((code) => `<tr><td>${code}</td><td>Ensayo</td></tr>`).join("")}</table>`;
+}
+
+function documentResponse(url: string, body: string) {
+  return {
+    outcome: "ok" as const,
+    httpStatus: 200,
+    finalUrl: url,
+    headers: new Headers(),
+    contentType: "text/html; charset=utf-8",
+    bytes: new TextEncoder().encode(body),
+    attempts: 1,
+  };
+}
+
+async function checkpoint(html: string) {
+  let saved = "";
+  await collectUamInventory({
+    academicYear: scope.academicYear,
+    request: async ({ url }) =>
+      documentResponse(
+        url,
+        url === programUrl
+          ? card
+          : url === listingUrl
+            ? html
+            : url.endsWith("/todos-grados")
+              ? directory
+              : "<main></main>",
+      ),
+    persist: (state) => {
+      saved = JSON.stringify(state);
+    },
+  });
+  return JSON.parse(saved) as UamInventory;
+}
+
 describe("UAM inventory", () => {
+  it.each([selector, table(), table("??", "***")])(
+    "keeps the total unknown without valid listing codes (%#)",
+    async (html) => {
+      expect((await checkpoint(html)).plans).toMatchObject([
+        { expectedCount: null, guides: [], incidents: [unverified] },
+      ]);
+    },
+  );
+
+  it("keeps a short code incident separate and counts a valid code even without a guide", () => {
+    expect(parseUamPlanListing(table("12"), scope)).toMatchObject({
+      expectedCount: null,
+      guides: [],
+      incidents: [{ code: "12", reason: "no_canonical_guide" }, unverified],
+    });
+    expect(parseUamPlanListing(table("90102"), scope)).toMatchObject({
+      expectedCount: 1,
+      guides: [],
+      incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+    });
+  });
+
+  it.each([0, null])(
+    "rechecks an unverified v1 total (%s) once per resume, in place",
+    async (expectedCount) => {
+      const existing = await checkpoint(table());
+      const plan = existing.plans[0];
+      if (!plan) throw new Error("Missing test plan");
+      plan.expectedCount = expectedCount;
+      plan.incidents =
+        expectedCount === 0 ? [] : [{ ...unverified, code: plan.planCode }];
+      const request = vi
+        .fn(async () => documentResponse(listingUrl, table()))
+        .mockResolvedValueOnce(documentResponse(listingUrl, table()))
+        .mockResolvedValueOnce(documentResponse(listingUrl, table("90102")));
+      const resume = () =>
+        collectUamInventory({
+          academicYear: scope.academicYear,
+          existing,
+          request,
+          persist: vi.fn(),
+        });
+      await resume();
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ url: listingUrl, minIntervalSeconds: 5 }),
+      );
+      expect(existing.plans).toMatchObject([
+        { expectedCount: null, incidents: [unverified] },
+      ]);
+      await resume();
+      await resume();
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(existing.plans).toMatchObject([
+        {
+          expectedCount: 1,
+          guides: [],
+          incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+        },
+      ]);
+    },
+  );
+
+  it("keeps partial progress across repeated failures and stops at a permanent denial", async () => {
+    const existing = await checkpoint(
+      listing.replace("<th>Código</th>", "<th>Referencia</th>"),
+    );
+    const plan = existing.plans[0];
+    expect(plan?.guides).toHaveLength(1);
+    const request = vi
+      .fn<NonNullable<Parameters<typeof collectUamInventory>[0]["request"]>>()
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        errorCode: "HTTP_503",
+        httpStatus: 503,
+      })
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        errorCode: "HTTP_503",
+        httpStatus: 503,
+      })
+      .mockResolvedValue({
+        outcome: "reserved",
+        errorCode: "TDM_RESERVED",
+        httpStatus: 200,
+      });
+    const resume = () =>
+      collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: vi.fn(),
+      });
+    for (const reason of [
+      "HTTP_503",
+      "HTTP_503",
+      "TDM_RESERVED",
+      "TDM_RESERVED",
+    ]) {
+      await resume();
+      expect(existing.plans).toMatchObject([
+        {
+          expectedCount: null,
+          guides: plan?.guides,
+          incidents: [unverified, { code: null, reason }],
+        },
+      ]);
+    }
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
   it("keeps the institutional directory, external portals, and SIGMA plan IDs distinct", () => {
     expect(parseUamDirectoryHtml(directory)).toMatchObject([
       {
@@ -69,15 +235,7 @@ describe("UAM inventory", () => {
             : url.endsWith("/ensayo")
               ? "<main><h1>Grado en Ensayo</h1></main>"
               : directory;
-      return {
-        outcome: "ok" as const,
-        httpStatus: 200,
-        finalUrl: url,
-        headers: new Headers(),
-        contentType: "text/html; charset=utf-8",
-        bytes: new TextEncoder().encode(body),
-        attempts: 1,
-      };
+      return documentResponse(url, body);
     });
     const persist = vi.fn();
     const existing = await collectUamInventory({

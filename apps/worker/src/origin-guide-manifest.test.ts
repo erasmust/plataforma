@@ -172,4 +172,29 @@ describe("I1-17 origin guide manifest", () => {
     ).toMatchObject({ guides: 0, incidents: 1, nextCursor: null });
     expect(manifest.plans[0]?.expectedCount).toBeNull();
   });
+
+  it("reports an unverified legacy SIGMA zero even when preflight has no page to process", async () => {
+    const empty = { guides: [], incidents: [], expectedCount: 0 };
+    const manifest = parseOriginGuideManifest({
+      version: 1,
+      plans: [
+        { ...uam, ...empty },
+        { ...urjc, ...empty },
+      ],
+    });
+    expect(manifest.plans[0]).toMatchObject({
+      expectedCount: null,
+      incidents: [
+        {
+          code: null,
+          reason: "listing_denominator_unverified",
+          evidence: uam.evidence,
+        },
+      ],
+    });
+    expect(manifest.plans[1]).toMatchObject(empty);
+    expect(
+      await executeOriginGuideBatch({ manifest, digest }, preflight),
+    ).toMatchObject({ plans: 2, guides: 0, incidents: 1, nextCursor: null });
+  });
 });
