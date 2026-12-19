@@ -281,10 +281,14 @@ export type ConnectorExtractionProfile = {
   /** Check course identity only against intact, originally anchored table rows. */
   htmlCourseRows?: {
     labels: RegExp[];
-    contextLabels: RegExp[];
-    isProgrammeTable: (table: HTMLElement) => boolean;
+    creditLabels: RegExp[];
+    isProgrammeHeader: (row: HTMLElement) => boolean;
     containsContact: (text: string) => boolean;
-    containsMultipleCodes: (label: string, value: string) => boolean;
+    codeSelector: string;
+    inspectCodes: (
+      value: string,
+      label?: string,
+    ) => { codes: string[]; multiple: boolean };
     validate: (pairs: readonly KeyValuePair[]) => QualityIssue | null;
   };
   /** Optional CSS selector scoping HTML extraction (e.g. active language tab). */

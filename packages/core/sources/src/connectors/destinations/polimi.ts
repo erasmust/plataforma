@@ -49,6 +49,7 @@ const POLIMI_LANGUAGE_SENTENCE_PATTERN =
 
 const COURSE_LABEL = /^course$/i;
 const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;
+const CODE_SELECTOR = "[data-field='code'], .course-code";
 const TITLE_LABEL = /^(?:course\s+title|title)$/i;
 const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
 const DUAL_CREDIT_LABEL = /^credits?\s*\(cfu\s*\/\s*ects\)$/i;
@@ -115,7 +116,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     code: [
       { labelPattern: CODE_LABEL },
       { labelPattern: COURSE_LABEL, valuePattern: COURSE_PREFIX },
-      { selector: "[data-field='code'], .course-code" },
+      { selector: CODE_SELECTOR },
     ],
     title: [
       { labelPattern: TITLE_LABEL },
@@ -165,14 +166,24 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
   originalHtmlAnchors: true,
   htmlCourseRows: {
     labels: [COURSE_LABEL, CODE_LABEL, TITLE_LABEL],
-    contextLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
-    isProgrammeTable(table) {
-      const headings =
-        table
-          .querySelector("tr")
-          ?.children.filter((node) => node.tagName === "TH")
-          .map((node) => normalizeLine(node.text).toLowerCase()) ?? [];
-      return headings.includes("programme") && headings.includes("course");
+    codeSelector: CODE_SELECTOR,
+    creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
+    isProgrammeHeader(row) {
+      const cells = row.children.filter(
+        (node) => node.tagName === "TH" || node.tagName === "TD",
+      );
+      const headings = cells.map((node) =>
+        normalizeLine(node.text).toLowerCase(),
+      );
+      const programme = headings.indexOf("programme");
+      const course = headings.indexOf("course");
+      // Alternating key/value rows can also contain both labels.
+      return (
+        programme >= 0 &&
+        course >= 0 &&
+        (Math.abs(programme - course) === 1 ||
+          cells.every((node) => node.tagName === "TH"))
+      );
     },
     containsContact(text) {
       // A break can occur between words or inside a role or address.
@@ -190,16 +201,26 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
           ) > 0,
       );
     },
-    containsMultipleCodes(label, value) {
-      // Only a code or combined row may contain a code, and only once.
-      const codes = value.matchAll(/\b\d{5,8}\b/g);
-      if (!TITLE_LABEL.test(label)) codes.next();
-      return !codes.next().done;
+    inspectCodes(value, label) {
+      // Check every possible start: a break can split a code or separate two.
+      // Reconstructed digits are vetoes only, never evidence for a field.
+      const codes: string[] = [];
+      for (const match of value.matchAll(/\b(?=((?:\d\n?){4,7}\d)\b)/g)) {
+        if (match[1]) codes.push(match[1].replaceAll("\n", ""));
+        if (codes.length === 2) break;
+      }
+      return {
+        codes,
+        multiple: codes.length > (label && TITLE_LABEL.test(label) ? 0 : 1),
+      };
     },
     validate(pairs) {
       // A standalone CSS code can conflict with the header but cannot tie
       // an unrelated title to a course without a labelled row.
       if (
+        pairs.some(
+          ({ label, value }) => CODE_LABEL.test(label) && value.includes("\n"),
+        ) ||
         !pairs.some(
           ({ label, value }) =>
             CODE_LABEL.test(label) ||

@@ -81,6 +81,14 @@ describe("FU-09 · course title evidence", () => {
   it.each([
     course("012345 - FIRST<br>045678 - SECOND"),
     course("012345 - FIRST<br>045<br>678 - SECOND"),
+    course("012345 - FIRST") +
+      row(
+        "Other",
+        '<span class="course-code">045<br>678</span> Lecturer(s) STAFFMARK',
+      ),
+    course("012345 - FIRST") +
+      fourCells("Course", "045678 - SECOND", "Programme", "SAMPLE"),
+    course("012345 - FIRST<br>045 <br>678 - SECOND"),
     course("012345 - FIRST\r\n04\r\n56\r\n78 - SECOND"),
     course("012345 - FIRST") +
       course("045678 - SECOND<br>Lecturer(s) STAFFMARK"),
@@ -104,6 +112,12 @@ describe("FU-09 · course title evidence", () => {
     row("ID Code", "012345 / 045678") + row("Course Title", "FIRST"),
     course("012345 - FIRST<br>045678 - SECOND<br>Lecturer(s): STAFFMARK"),
     row("ID Code", "012345<br>045678") + row("Course Title", "FIRST"),
+    row("ID Code", "012345<br>045<br>678") + row("Course Title", "FIRST"),
+    row("ID Code", "012345") +
+      row("ID Code", "04567<br>8<br>Lecturer(s) STAFFMARK"),
+    row("ID Code", "012345") +
+      row("ID Code", "01234<br>5<br>Lecturer(s) STAFFMARK") +
+      course("045678 - SECOND"),
     course(`012345 - FIRST<br>045678 - SECOND ${directory}`),
     course("012345 - FIRST") + course("045678 - SECOND"),
   ])("blocks mixed course evidence in %s", async (rows) => {
@@ -193,6 +207,8 @@ describe("FU-09 · course title evidence", () => {
     fourCells("Period", "First", "Course", contact),
     fourCells("Period", "First", "Teaching language", contact),
     row("Lectu<br>rer(s)", "STAFFMARK"),
+    row("Lectu", "rer(s) STAFFMARK"),
+    row("Other", 'Lectu<span class="lecturers">removed</span>rer(s) STAFFMARK'),
   ])(
     "removes wrapped contacts before selecting table fields in %s",
     async (entry) => {
@@ -209,6 +225,7 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     course("012345 - FIRST") + course("012345 - SECOND"),
+    row("ID Code", "012<br>345") + row("Course Title", "FIRST"),
     course("012345 - START<textarea>Lecturer(s): STAFFMARK</textarea>END"),
     course("012345 - START<h1>Generic heading</h1>END"),
     course("012345 - START<script>discard()</script>END"),
@@ -261,6 +278,25 @@ describe("FU-09 · course title evidence", () => {
       expect(
         result.fragments.some((f) => f.field === "code" || f.field === "title"),
       ).toBe(false);
+    },
+  );
+
+  it.each(["th", "td"])(
+    "withholds the data beneath a split lecturer column in %s",
+    async (tag) => {
+      const header = ["Programme", "Course", "Lectu<br>rer(s)"]
+        .map((label) => `<${tag}>${label}</${tag}>`)
+        .join("");
+      const input = guide(
+        course("012345 - GOOD<br>ONE"),
+        `<h2>Programme</h2><table><tr>${header}</tr>
+       <tr><td>Plan A</td><td>045678 - OTHER</td><td>STAFFMARK</td></tr></table>`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.title).toBe("GOOD ONE");
+      const normalized = await polimiHtmlNormalizer.normalize(input);
+      expect(normalized).toContain("Cfu: 5.00");
+      expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
     },
   );
 

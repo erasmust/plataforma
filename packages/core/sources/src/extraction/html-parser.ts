@@ -626,78 +626,121 @@ function captureCourseRows(
   rules: NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>,
 ) {
   const originals = new Map<string, string>();
-  const privateCells = new Set<HTMLElement>();
-  const programmeTables = new Set(
-    root.querySelectorAll("table").filter(rules.isProgrammeTable),
-  );
-  let identityTable: HTMLElement | null = null;
+  const privateRows = new Set<HTMLElement>();
+  const rows = root.querySelectorAll("tr");
+  const programmeHeaders = new Set(rows.filter(rules.isProgrammeHeader));
+  const programmeTables = new Set<HTMLElement>();
+  const privateTables = new Set<HTMLElement>();
+  for (const header of programmeHeaders) {
+    const table = header.closest("table");
+    if (table) programmeTables.add(table);
+  }
+  const creditRows = new Set<string | null>();
+  const tables = new Set<HTMLElement>();
+  const codes = new Set<string>();
   let ambiguous = false;
   let multipleCodes = false;
-  for (const row of root.querySelectorAll("tr")) {
-    const table = row.closest("table");
+  const recordCodes = (text: string, label?: string) => {
+    const result = rules.inspectCodes(text, label);
+    multipleCodes ||= result.multiple;
+    for (const code of result.codes) codes.add(code);
+  };
+  // The selector fallback can also disappear with an entire private row.
+  for (const node of root.querySelectorAll(rules.codeSelector)) {
+    const table = node.closest("table");
     if (table && programmeTables.has(table)) continue;
-    const [key, value, extra] = rowCells(row);
-    if (!key) continue;
-    const label = normalizePiiLabel(normalizeLine(key.text));
-    const identity = matchesAny(label, rules.labels);
-    if (!identity && !matchesAny(label, rules.contextLabels)) continue;
-    identityTable ??= table;
-    if (!table || table !== identityTable) ambiguous = true;
-    if (!identity) continue;
+    recordCodes(extractInlineLinesFromElement(node).join("\n"));
+  }
+  for (const row of rows) {
+    const table = row.closest("table");
+    const cells = readRowCells(row).map(({ node, text }) => ({
+      node,
+      text: text.split("\n").map(normalizeLine).join("\n"),
+    }));
+    // A contact can appear in any column, including a programme or a
+    // non-identity pair. Withhold the row without shifting its other cells.
+    if (rules.containsContact(cells.map((cell) => cell.text).join("\n"))) {
+      privateRows.add(row);
+      // Hiding only the header would leave an unlabeled column of names.
+      if (
+        table &&
+        (programmeHeaders.has(row) ||
+          row.parentNode?.tagName === "THEAD" ||
+          cells.every(({ node }) => node.tagName === "TH"))
+      )
+        privateTables.add(table);
+    }
+    if (!table || programmeTables.has(table)) continue;
+
     const selector = selectorFor(row);
-    if (!value) {
-      ambiguous = true;
-      continue;
+    for (let index = 0; index < cells.length; index += 2) {
+      const key = cells[index];
+      if (!key) continue;
+      const label = normalizePiiLabel(key.text);
+      if (matchesAny(label, rules.creditLabels)) {
+        tables.add(table);
+        creditRows.add(selector);
+        continue;
+      }
+      if (!matchesAny(label, rules.labels)) continue;
+      tables.add(table);
+      const value = cells[index + 1];
+      if (!value) {
+        ambiguous = true;
+        continue;
+      }
+      // Remember conflicting codes before privacy guards remove any rows.
+      recordCodes(value.text, label);
+
+      const anchor = `${selector}|${label}`;
+      if (
+        !selector ||
+        // Masked literal controls and headings break continuity.
+        value.node
+          .querySelectorAll("*")
+          .some(
+            (node) =>
+              !/^(?:BR|SPAN|B|I|STRONG|EM|SUB|SUP|U|SMALL)$/.test(node.tagName),
+          ) ||
+        originals.has(anchor) ||
+        privateRows.has(row)
+      ) {
+        ambiguous = true;
+        continue;
+      }
+      originals.set(anchor, value.text);
     }
-    // CRLF leaves a trailing space before LF in the inline HTML reader.
-    // Align whitespace per line without reproducing any PII or punctuation cuts.
-    const text = extractInlineLinesFromElement(value)
-      .join("\n")
-      .split("\n")
-      .map(normalizeLine)
-      .join("\n");
-    if (rules.containsContact(text)) privateCells.add(value);
-    // A second code still blocks extraction if this row is later withheld.
-    multipleCodes ||= rules.containsMultipleCodes(label, text);
-    if (
-      !selector ||
-      extra ||
-      // Literal controls have already been masked. Require uninterrupted
-      // inline markup even when the removed node has no surviving text.
-      value
-        .querySelectorAll("*")
-        .some(
-          (node) =>
-            !/^(?:BR|SPAN|B|I|STRONG|EM|SUB|SUP|U|SMALL)$/.test(node.tagName),
-        ) ||
-      originals.has(selector) ||
-      privateCells.has(value)
-    ) {
-      ambiguous = true;
-      continue;
-    }
-    originals.set(selector, formatRow([label, text]));
   }
   const checkCourseRows = (clean: StructuredDocument): QualityIssue | null => {
-    if (multipleCodes)
+    if (multipleCodes || codes.size > 1)
       return { field: "code", reason: "multiple_course_codes" };
-    const pairs = clean.sections.flatMap((section) =>
-      section.pairs.filter((pair) => matchesAny(pair.label, rules.labels)),
+    const pairs = clean.sections.flatMap((section) => section.pairs);
+    if (
+      tables.size > 1 ||
+      pairs.some(
+        (pair) =>
+          matchesAny(pair.label, rules.creditLabels) &&
+          !creditRows.has(pair.selector),
+      )
+    )
+      return { field: "credits", reason: "conflicting_values" };
+    const identity = pairs.filter((pair) =>
+      matchesAny(pair.label, rules.labels),
     );
     if (
       ambiguous ||
-      pairs.length !== originals.size ||
-      pairs.some(
+      identity.length !== originals.size ||
+      identity.some(
         (pair) =>
           !pair.selector ||
           pair.valueOffset === undefined ||
-          originals.get(pair.selector) !== formatRow([pair.label, pair.value]),
+          originals.get(`${pair.selector}|${pair.label}`) !== pair.value,
       )
     )
       return { field: "code", reason: "unlocatable_evidence" };
-    return rules.validate(pairs);
+    return rules.validate(identity);
   };
-  return { checkCourseRows, privateCells, programmeTables };
+  return { checkCourseRows, privateRows, privateTables, programmeTables };
 }
 
 // A THEAD may contain a complete horizontal contact record yet also label
@@ -1003,6 +1046,7 @@ export function parseHtmlDocument(
   profile: ConnectorExtractionProfile,
   contentType?: string | null,
   collectLanguageAnchors = false,
+  purpose: "extract" | "normalize" = "extract",
 ): ParsedHtmlResult {
   // Keep the original capture intact. Latin-1 maps bytes one-to-one, including
   // for UTF-8 documents. Only omit the payload, never the node or its alt text.
@@ -1201,11 +1245,33 @@ export function parseHtmlDocument(
       customHeadingSet,
     );
 
-  // Keep the original cells available to the standard privacy guards above.
-  for (const cell of courseRows?.privateCells ?? []) {
-    if (!cell.text) continue;
-    cell.set_content("");
-    droppedPiiInlineZonesCount++;
+  if (courseRows && profile.htmlCourseRows) {
+    // Let the standard privacy guards inspect the original table layout first.
+    for (const table of courseRows.privateTables) {
+      table.remove();
+      droppedPiiSectionsCount++;
+    }
+    for (const row of scopedRoot.querySelectorAll("tr")) {
+      // A removal can bring the two halves of a contact together.
+      if (
+        !courseRows.privateRows.has(row) &&
+        !profile.htmlCourseRows.containsContact(
+          readRowCells(row)
+            .map((cell) => cell.text)
+            .join("\n"),
+        )
+      )
+        continue;
+      row.remove();
+      droppedPiiInlineZonesCount++;
+    }
+    // Remove before walking sections: even plain table text can become
+    // contents or learning outcomes. AR-13 retains only the sanitized rows.
+    if (purpose === "extract") {
+      for (const table of courseRows.programmeTables) {
+        if (!courseRows.privateTables.has(table)) table.remove();
+      }
+    }
   }
 
   // Track ancestors of surviving custom headings so container/table visitors descend into them.
@@ -1620,8 +1686,6 @@ export function parseHtmlDocument(
             ));
         const line = split ? cellTexts.join("\n") : formatted;
         sec.lines.push(line);
-        // Retain the programme projection for AR-13, never as academic pairs.
-        if (courseRows?.programmeTables.has(el)) continue;
         const pairStart = sec.pairs.length;
         let nextCellOffset = 0;
         const cellOffsets = cells.map(({ text }, index) => {
@@ -1813,8 +1877,6 @@ export function parseHtmlDocument(
       const matches: SelectorMatch[] = [];
       const css = typeof selector === "string" ? selector : selector.css;
       for (const node of scopedRoot.querySelectorAll(css)) {
-        const table = courseRows && node.closest("table");
-        if (table && courseRows?.programmeTables.has(table)) continue;
         let anchor: string | null;
         if (typeof selector === "string") {
           const path = locateElement(node);

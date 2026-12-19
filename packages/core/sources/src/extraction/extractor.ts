@@ -445,7 +445,12 @@ export async function extractDocument(
 
   for (const field of ALL_FIELDS) {
     if (hasMultipleCourseCodes) break;
-    if (courseIssue && field === "title") continue;
+    if (
+      courseIssue &&
+      (field === "title" ||
+        (field === "credits" && courseIssue.field === "credits"))
+    )
+      continue;
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
 
@@ -536,7 +541,7 @@ export async function extractDocument(
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
       }
-      if (courseIssue?.field === "code") continue;
+      if (courseIssue && courseIssue.field !== "title") continue;
     }
 
     if (field === "credits") {
@@ -808,7 +813,8 @@ export function createExtractionNormalizer(
     normalize: async ({ bytes, contentType }) => {
       const parsed =
         profile.format === "html"
-          ? parseHtmlDocument(bytes, profile, contentType).document
+          ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
+              .document
           : profile.format === "pdf"
             ? await parsePdfDocument(bytes, profile)
             : parseXlsxDocument(bytes, profile);
