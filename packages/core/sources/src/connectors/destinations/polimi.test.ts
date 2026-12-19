@@ -362,6 +362,13 @@ describe("FU-09 · the same label paths before and after redaction", () => {
   const layouts: [string, (value: string) => string][] = [
     ["TitleInfoCard", inlineOutcome],
     [
+      "TitleInfoCard in the same row",
+      (value) =>
+        table(
+          `<tr><td class="TitleInfoCard">Other</td><td>${outcomeLabel}: ${value}</td></tr>`,
+        ),
+    ],
+    [
       "TitleInfoCard with wrapped lines",
       (value) => titledTable(cell(`<p><b>${outcomeLabel}</b>: ${value}</p>`)),
     ],
@@ -390,12 +397,56 @@ describe("FU-09 · the same label paths before and after redaction", () => {
         table(cell(`<div class="row_header">${outcomeLabel}</div>${value}`)),
     ],
   ];
+  it.each(["Topics", "Goals"])(
+    "checks the inline %s label independently of intact outcomes",
+    async (label) => {
+      const render = (value: string) => titledTable(cell(`${label}: ${value}`));
+      const intact = card(first, render("Clean.") + outcomes);
+      const control = await extractDocument(intact, polimiExtractionProfile);
+      expect(control.fields.contents).toBe("Clean.");
+      expect(control.qualityReport.needsReview).toBe(false);
+      const input = card(
+        first,
+        render(middle("B")) + table(row(label, "Fallback.")) + outcomes,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.contents).toBeNull();
+      expect(result.fields.learningOutcomes).toBe("Build a model.");
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:contents:unlocatable_evidence",
+      );
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(true);
+    },
+  );
+
+  it("keeps plan rows out of both label passes even beside a custom heading", async () => {
+    const plan = titledTable(
+      row("Programme", "Course") + cell(`${outcomeLabel}: Plan only.`),
+    );
+    const input = card(first + staff, plan + topics);
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.contents).toBe("Synthetic models.");
+    expect(result.fields.learningOutcomes).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("Plan only.");
+    const projection = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+    expect(projection?.text).toContain("Plan only.");
+    expect(projection?.partial).toBe(false);
+  });
+
   it.each(layouts)(
     "checks %s without losing clean labels or promoting an alternative",
     async (_, layout) => {
       const intact = card(first + staff, layout("Methods.") + topics);
       const control = await extractDocument(intact, polimiExtractionProfile);
       expect(control.fields.learningOutcomes).toBe("Methods.");
+      const citation = control.fragments.find(
+        (f) => f.field === "learningOutcomes",
+      );
+      expect(citation?.text).toBe("Methods.");
+      expect(citation?.locator.selector).toBeTruthy();
       expect(control.qualityReport.needsReview).toBe(false);
       expect(
         (await polimiHtmlNormalizer.normalizeForCapture?.(intact))?.partial,
@@ -422,6 +473,7 @@ describe("FU-09 · the same label paths before and after redaction", () => {
         expect(result.qualityReport.reasons).toContain(
           "doubtful:learningOutcomes:unlocatable_evidence",
         );
+        expect(result.qualityReport.needsReview).toBe(true);
         expect(
           result.fragments.some((f) => f.field === "learningOutcomes"),
         ).toBe(false);
