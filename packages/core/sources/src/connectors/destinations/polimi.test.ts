@@ -77,6 +77,11 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     course("012345 - FIRST<br>045678 - SECOND"),
+    course(
+      '012345 - START<br>OTHER <span class="course-code">045678</span> END',
+    ),
+    course('012345 - START<br>OTHER <span data-field="code">045678</span> END'),
+    course("012345 - FIRST") + row("ID Code", "045678"),
     course("012345 - FIRST<br>045678<br>SECOND"),
     course("012345 - FIRST<br>045678 - SECOND<br>Lecturer(s): STAFFMARK"),
     row("ID Code", "012345<br>045678") + row("Course Title", "FIRST"),
@@ -95,6 +100,10 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     course("012345 - FIRST") + course("012345 - SECOND"),
+    course("012345 - 012345"),
+    course("012345 - START<textarea>Lecturer(s): STAFFMARK</textarea>END"),
+    course("012345 - START<h1>Generic heading</h1>END"),
+    course("012345 - START<script>discard()</script>END"),
     course("012345 - FIRST") + row("Course Title", "SECOND"),
     course("012345 -"),
     course("012345 -<br>PARTIAL"),
@@ -121,6 +130,40 @@ describe("FU-09 · course title evidence", () => {
     expect(JSON.stringify([result, normalized])).not.toMatch(
       /STAFFMARK|PRIVATE|RicercaPerDocenti|000 000 000/i,
     );
+  });
+
+  it.each([
+    ["", course("045678 - OTHER<br>PLAN")],
+    [row("ID Code", "012345"), row("Title", "OTHER PLAN")],
+    [row("Course Title", "FIRST"), row("ID Code", "045678")],
+  ])(
+    "rejects identity fields taken from another table after %s",
+    async (rows, otherRows) => {
+      const result = await extractDocument(
+        guide(rows, `<h2>Other programmes</h2><table>${otherRows}</table>`),
+        polimiExtractionProfile,
+      );
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fields.code).toBeNull();
+      expect(result.fields.title).toBeNull();
+      expect(
+        result.fragments.some((f) => f.field === "code" || f.field === "title"),
+      ).toBe(false);
+    },
+  );
+
+  it("recognizes programme column headings in reverse order", async () => {
+    const input = guide(
+      course("012345 - FIRST<br>MODULE"),
+      `<table><tr><th>Course</th><th>Programme</th></tr>
+       <tr><td class="course-code">045678</td><td>OTHER PLAN</td></tr></table>`,
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields).toMatchObject({
+      code: "012345",
+      title: "FIRST MODULE",
+    });
+    expect(result.qualityReport.needsReview).toBe(false);
   });
 
   it("does not use a marked code inside another programme's row", async () => {
@@ -154,6 +197,9 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     "012345 - START Phone: 000<br>000 000 END",
+    "012345 - START<br>Lectu<br>rer(s): STAFFMARK<br>END",
+    "012345 - START<br>STAFFMARK [at] example.<br>invalid END",
+    "012345 - START\r\nLecturer(s)\r\nSTAFFMARK\r\nEND",
     "012345 - START staffmark@<br>example.invalid END",
     "012345 - START<br>Lecturer(s) STAFFMARK<br>END",
   ])("withholds a row containing a wrapped contact in %s", async (value) => {
@@ -161,6 +207,7 @@ describe("FU-09 · course title evidence", () => {
       guide(course(value)),
       polimiExtractionProfile,
     );
+
     expect(result.qualityReport.needsReview).toBe(true);
     expect(result.fields.title).toBeNull();
     expect(result.fragments.some((f) => f.field === "title")).toBe(false);
@@ -168,6 +215,11 @@ describe("FU-09 · course title evidence", () => {
       /STAFFMARK|000|example\.invalid/i,
     );
     expect(result.pii.totalRemoved).toBeGreaterThan(0);
+    const normalized = await polimiHtmlNormalizer.normalize(
+      guide(course(value)),
+    );
+    expect(normalized).toContain("Cfu: 5.00");
+    expect(normalized).not.toMatch(/STAFFMARK|000|example\.invalid/i);
   });
 
   it("keeps the separate fields, original offsets and normalizer version", async () => {
