@@ -13,6 +13,7 @@ import type {
   HtmlTextAnchor,
   KeyValuePair,
   PiiProfileRules,
+  QualityIssue,
   RawHtmlSectionAnchors,
   StructuredDocument,
   StructuredSection,
@@ -79,6 +80,7 @@ export type SelectorMatch = {
 
 export type ParsedHtmlResult = {
   document: StructuredDocument;
+  checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
   querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
   textAnchors?: Map<string, RawHtmlSectionAnchors>;
 };
@@ -616,6 +618,71 @@ function formatRow(values: string[]): string {
     : values.join(" | ");
 }
 
+// Compare the entire original row, including text that a later DOM or PII
+// pass may remove. Only sanitized pairs are used for academic fields.
+function captureCourseRows(
+  root: HTMLElement,
+  selectorFor: (node: HTMLElement) => string | null,
+  rules: NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>,
+) {
+  const originals = new Map<string, string>();
+  const privateCells = new Set<HTMLElement>();
+  let ambiguous = false;
+  let multipleCodes = false;
+  for (const row of root.querySelectorAll("tr")) {
+    const [key, value, extra] = rowCells(row);
+    if (!key) continue;
+    const label = normalizePiiLabel(normalizeLine(key.text));
+    if (!matchesAny(label, rules.labels)) continue;
+    const selector = selectorFor(row);
+    if (!value) {
+      ambiguous = true;
+      continue;
+    }
+    // CRLF leaves a trailing space before LF in the inline HTML reader.
+    // Align whitespace per line without reproducing any PII or punctuation cuts.
+    const text = extractInlineLinesFromElement(value)
+      .join("\n")
+      .split("\n")
+      .map(normalizeLine)
+      .join("\n");
+    if (rules.containsContact(text)) privateCells.add(value);
+    // A second code still blocks extraction if this row is later withheld.
+    multipleCodes ||= rules.containsMultipleCodes(label, text);
+    if (
+      !selector ||
+      extra ||
+      value.querySelector("table") ||
+      originals.has(selector) ||
+      privateCells.has(value)
+    ) {
+      ambiguous = true;
+      continue;
+    }
+    originals.set(selector, formatRow([label, text]));
+  }
+  const checkCourseRows = (clean: StructuredDocument): QualityIssue | null => {
+    if (multipleCodes)
+      return { field: "code", reason: "multiple_course_codes" };
+    const pairs = clean.sections.flatMap((section) =>
+      section.pairs.filter((pair) => matchesAny(pair.label, rules.labels)),
+    );
+    if (
+      ambiguous ||
+      pairs.length !== originals.size ||
+      pairs.some(
+        (pair) =>
+          !pair.selector ||
+          pair.valueOffset === undefined ||
+          originals.get(pair.selector) !== formatRow([pair.label, pair.value]),
+      )
+    )
+      return { field: "code", reason: "unlocatable_evidence" };
+    return rules.validate(pairs);
+  };
+  return { checkCourseRows, privateCells };
+}
+
 // A THEAD may contain a complete horizontal contact record yet also label
 // private columns below it. Protect a separately labelled pair, never the
 // entire row. Other cells still need their own evidence of public scope.
@@ -964,6 +1031,9 @@ export function parseHtmlDocument(
       : null);
   const locateElement = originalSelector ?? buildElementSelector;
   const selectorFor = (node: HTMLElement) => locateElement(node) ?? null;
+  const courseRows = profile.htmlCourseRows
+    ? captureCourseRows(fullDom, selectorFor, profile.htmlCourseRows)
+    : undefined;
   const languageRules = collectLanguageAnchors
     ? (profile.fields.languages ?? [])
     : [];
@@ -1096,7 +1166,7 @@ export function parseHtmlDocument(
   );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
-  const droppedPiiInlineZonesCount =
+  let droppedPiiInlineZonesCount =
     droppedNames.dropped +
     stripPiiLabeledGroups(
       scopedRoot,
@@ -1113,6 +1183,13 @@ export function parseHtmlDocument(
       inlineLinePatterns,
       customHeadingSet,
     );
+
+  // Keep the original cells available to the standard privacy guards above.
+  for (const cell of courseRows?.privateCells ?? []) {
+    if (!cell.text) continue;
+    cell.set_content("");
+    droppedPiiInlineZonesCount++;
+  }
 
   // Track ancestors of surviving custom headings so container/table visitors descend into them.
   const customHeadingAncestors = new Set<HTMLElement>();
@@ -1288,7 +1365,9 @@ export function parseHtmlDocument(
       page: null,
       section: sec.heading,
       selector: valueSelector,
-      ...(collectDeclarations || isLanguage
+      ...(collectDeclarations ||
+      isLanguage ||
+      matchesAny(label, profile.htmlCourseRows?.labels)
         ? {
             labelSelector,
             htmlValueAnchor: { lineIndex, column },
@@ -1698,6 +1777,7 @@ export function parseHtmlDocument(
 
   return {
     ...(textAnchors ? { textAnchors } : {}),
+    ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
     document: {
       format: "html",
       pages: [],

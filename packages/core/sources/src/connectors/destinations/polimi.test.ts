@@ -77,6 +77,10 @@ describe("FU-09 · course title evidence", () => {
 
   it.each([
     course("012345 - FIRST<br>045678 - SECOND"),
+    course("012345 - FIRST<br>045678<br>SECOND"),
+    course("012345 - FIRST<br>045678 - SECOND<br>Lecturer(s): STAFFMARK"),
+    row("ID Code", "012345<br>045678") + row("Course Title", "FIRST"),
+    course(`012345 - FIRST<br>045678 - SECOND ${directory}`),
     course("012345 - FIRST") + course("045678 - SECOND"),
   ])("blocks mixed course evidence in %s", async (rows) => {
     const result = await extractDocument(guide(rows), polimiExtractionProfile);
@@ -86,6 +90,7 @@ describe("FU-09 · course title evidence", () => {
     expect(result.fragments).toEqual([]);
     expect(result.fields.code).toBeNull();
     expect(result.fields.title).toBeNull();
+    expect(JSON.stringify(result)).not.toContain("STAFFMARK");
   });
 
   it.each([
@@ -94,6 +99,11 @@ describe("FU-09 · course title evidence", () => {
     course("012345 -"),
     course("012345 -<br>PARTIAL"),
     course("012345 - PART-<br>IAL"),
+    course("012345 - START<br>PARTIAL…"),
+    course("012345 - START<br>PARTIAL..."),
+    course(
+      "012345 - START<br>Lecturers: Titolare (Co-titolari)<br>STAFFMARK<br>END",
+    ),
     course("012345 - START<br>Lecturer(s): STAFFMARK<br>END"),
     course(`012345 - START<br>${directory}<br>END`),
     course(`012345 - START ${directory} END`),
@@ -111,6 +121,53 @@ describe("FU-09 · course title evidence", () => {
     expect(JSON.stringify([result, normalized])).not.toMatch(
       /STAFFMARK|PRIVATE|RicercaPerDocenti|000 000 000/i,
     );
+  });
+
+  it("does not use a marked code inside another programme's row", async () => {
+    const input = guide(
+      course("012345 – FIRST<br>MODULE"),
+      plans.replace("045678", '<span class="course-code">045678</span>'),
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields).toMatchObject({
+      code: "012345",
+      title: "FIRST MODULE",
+    });
+    expect(result.qualityReport.needsReview).toBe(false);
+  });
+
+  it("requires the same original row with and without script parsing", async () => {
+    const input = guide(
+      course("012345 - FIRST<br>MODULE"),
+      "",
+      "<noscript><table></noscript>",
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:code:unlocatable_evidence",
+    );
+    expect(result.fields.credits?.value).toBe("5.00");
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fields.title).toBeNull();
+    expect(result.fragments.some((f) => f.field === "title")).toBe(false);
+  });
+
+  it.each([
+    "012345 - START Phone: 000<br>000 000 END",
+    "012345 - START staffmark@<br>example.invalid END",
+    "012345 - START<br>Lecturer(s) STAFFMARK<br>END",
+  ])("withholds a row containing a wrapped contact in %s", async (value) => {
+    const result = await extractDocument(
+      guide(course(value)),
+      polimiExtractionProfile,
+    );
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fields.title).toBeNull();
+    expect(result.fragments.some((f) => f.field === "title")).toBe(false);
+    expect(JSON.stringify(result)).not.toMatch(
+      /STAFFMARK|000|example\.invalid/i,
+    );
+    expect(result.pii.totalRemoved).toBeGreaterThan(0);
   });
 
   it("keeps the separate fields, original offsets and normalizer version", async () => {
@@ -132,6 +189,22 @@ describe("FU-09 · course title evidence", () => {
     expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.1.0");
     expect(result.extractorVersion).toBe(
       "rules@1.0.0+polimi-scheda-html@1.2.0",
+    );
+  });
+
+  it("keeps the AR-13 projection independent of the extraction guards", async () => {
+    const input = guide(staff + course("012345 - START<br>END"));
+    expect(await polimiHtmlNormalizer.normalize(input)).toBe(
+      [
+        "Course: 012345 - START",
+        "END",
+        "Cfu: 5.00",
+        "Teaching language: English",
+        "Topics",
+        "Synthetic models.",
+        "Expected learning outcomes",
+        "Build a model.",
+      ].join("\n"),
     );
   });
 });

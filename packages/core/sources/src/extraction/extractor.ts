@@ -434,13 +434,18 @@ export async function extractDocument(
           .find((p) => p.pageNumber === page)
           ?.lines.includes(text) ?? false,
     ) ?? null;
-  let hasMultipleCourseCodes = cards !== null;
+  const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
+  let hasMultipleCourseCodes =
+    cards !== null || courseIssue?.reason === "multiple_course_codes";
   if (hasMultipleCourseCodes) {
     doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
+  } else if (courseIssue) {
+    doubtfulFields.push(courseIssue);
   }
 
   for (const field of ALL_FIELDS) {
     if (hasMultipleCourseCodes) break;
+    if (courseIssue && field === "title") continue;
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
 
@@ -531,6 +536,7 @@ export async function extractDocument(
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
       }
+      if (courseIssue?.field === "code") continue;
     }
 
     if (field === "credits") {
