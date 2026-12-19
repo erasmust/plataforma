@@ -42,6 +42,107 @@ async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
 
 describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
   it.each([
+    "Docente",
+    "Profesora",
+    "Teacher",
+    "Subject coordinator",
+    "Tutor",
+    "Lecturers",
+  ])(
+    "retira la celda «%s» sin separador y su valor inferior",
+    async (label) => {
+      const r = await read([
+        [
+          cover,
+          "Asignatura: Trazado",
+          { text: "experimental", x: 48, y: 728 },
+          { text: label, x: 200, y: 728 },
+          { text: "Marcadorficticio", x: 200, y: 710 },
+          degree,
+        ],
+        second,
+        last,
+      ]);
+      expect(r.fields.title).toBeNull();
+      expect(r.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+    },
+  );
+  it.each([
+    "Asignatura: Docente",
+    "Denominación: Profesor",
+    "Asignatura: Lecturer",
+    "Título de la asignatura: Responsable de la asignatura",
+  ])("reconoce la etiqueta anidada «%s»", async (line) => {
+    const r = await read([
+      [cover, line, "Marcadorficticio", degree],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBeNull();
+    expect(r.qualityReport.needsReview).toBe(true);
+    expect(r.projection?.partial).toBe(true);
+  });
+  it.each(["IV.-Contenidos Docente", "IV.-Contenidos Professor"])(
+    "protege la celda sin separador en el rótulo «%s»",
+    async (heading) => {
+      const r = await read([first, second, [heading, "Marcadorficticio"]]);
+      expect(r.fields.contents).toBeNull();
+      expect(r.projection?.partial).toBe(true);
+    },
+  );
+  it.each(["Nombre y apellidos:", "Actividades. Docente", "Teacher:"])(
+    "mantiene la espera tras la reimpresión de IV con «%s»",
+    async (label) => {
+      const r = await read([
+        first,
+        second,
+        [contents, "Actividades.", label],
+        [contents, "Marcadorficticio", "Otras."],
+      ]);
+      expect(r.fields.contents).toBe("Actividades.\n\nOtras.");
+      expect(
+        r.fragments.filter((f) => f.field === "contents").map((f) => f.text),
+      ).toEqual(["Actividades.", "Otras."]);
+    },
+  );
+  it.each([
+    ["Trazado 555", "000 000"],
+    ["Trazado 555 000", "000"],
+    ["Trazado 555", "000", "000"],
+    ["Asignatura: Trazado 555", "000 000"],
+    ["Asignatura: Trazado Tel: 555", "000 000"],
+    ["Asignatura: Trazado 55", "000 00 00"],
+  ])(
+    "comprueba también los contactos en el título presentado (%#)",
+    async (...lines) => {
+      const r = await read([[cover, ...lines, degree], second, last]);
+      expect(JSON.stringify(r)).not.toMatch(/555|000/);
+      expect(r.fields.title).toBeNull();
+      expect(r.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.fields.credits?.value).toBe("6");
+    },
+  );
+  it.each([
+    ["Formación docente en", "el aula"],
+    ["Teaching materials for", "teachers in training"],
+    ["Análisis 101", "edición 2025-26"],
+  ])(
+    "conserva los términos académicos en su contexto (%#)",
+    async (...lines) => {
+      const r = await read([[cover, ...lines, degree], second, last]);
+      expect(r.fields.title).toBe(lines.join(" "));
+      expect(r.fragments.find((f) => f.field === "title")?.text).toBe(
+        lines.join("\n"),
+      );
+      expect(r.projection?.partial).toBe(false);
+      expect(r.qualityReport.needsReview).toBe(false);
+    },
+  );
+  it.each([
     "Nombre y apellidos:",
     "First name and surname:",
     "Teacher:",
@@ -307,6 +408,54 @@ describe("FU-01 · procedencia de los campos", () => {
 });
 
 describe("FU-01 · límites de portada y citas", () => {
+  it.each([
+    "Créditos 6 obligatorios",
+    "Credits 6 compulsory",
+    "Créditos 6 de carácter obligatorio",
+  ])(
+    "no oculta una fila de créditos dudosa en el título (%s)",
+    async (line) => {
+      const r = await read([
+        [cover, `Asignatura: ${title}`, line, degree],
+        [id, code, "Créditos: 9"],
+        last,
+      ]);
+      expect(r.fields.title).toBe(title);
+      expect(r.fields.credits).toBeNull();
+      expect(r.qualityReport.reasons).toContain(
+        "doubtful:credits:unparseable_credits",
+      );
+      expect(
+        r.fragments.filter((f) => f.field === "credits").map((f) => f.text),
+      ).toEqual([line.slice(line.indexOf(" ") + 1), "9"]);
+    },
+  );
+  it.each(["Curso académico: 2026-27", "Curso academico 2026/27"])(
+    "delimita el título ante «%s»",
+    async (line) => {
+      const r = await read([
+        [cover, `Asignatura: ${title}`, line, degree],
+        second,
+        last,
+      ]);
+      expect(r.fields.title).toBe(title);
+      expect(r.qualityReport.needsReview).toBe(false);
+    },
+  );
+  it.each(["GUIA DOCENTE", "Teaching Guide"])(
+    "reconoce una continuación bajo la cabecera equivalente «%s»",
+    async (heading) => {
+      const r = await read([
+        [cover, "Asignatura: Trazado"],
+        [heading, mailbox, "experimental", degree],
+        second,
+        last,
+      ]);
+      expect(r.fields.title).toBeNull();
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.needsReview).toBe(true);
+    },
+  );
   it.each([
     "Código 101 para juristas",
     "Créditos 101 para juristas",
