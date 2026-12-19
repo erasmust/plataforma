@@ -242,7 +242,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Módulos:** `apps/web`, `catalog`, `sources`, `institutions`. **Crítico:** sí (fuentes y visibilidad del equipo, D09).
 - **Qué:** ampliar `/equipo/cobertura` con una matriz de solo lectura por destino, centro, oferta, curso y periodo, limitada a los destinos de I1-10 e I1-18. Cada celda separa cinco etapas: fuente activa, captura, extracción, revisión y publicación. La aplicabilidad a la oferta se muestra aparte y solo con dato y cita. Cada recuento lleva su denominador. Sin inventario completo no hay porcentaje global.
 - **Arquitectura:**
-  - consulta nueva junto a `listReviewCoverage` en `packages/core/catalog/src/coverage.ts`, componiendo lo que ya exponen `@ea/sources` (`listCaptureCoverage`, `listActiveSourceCounts`), `@ea/institutions` (ofertas) y `catalog` (ediciones vigentes). Sin importar esquemas ajenos (ADR-014);
+  - consulta nueva junto a `listReviewCoverage` en `packages/core/catalog/src/coverage.ts`, componiendo la evidencia por guía de `@ea/sources`, las ofertas de `@ea/institutions` y las ediciones vigentes de `catalog`. El inventario debe acreditar el alcance de cada entrada. Los totales de una institución no permiten atribuir una guía a una oferta. Sin importar esquemas ajenos (ADR-014);
   - función pura que construye la matriz y la compara con la edición anterior de cada curso, para señalar qué celda cambió sin tocar las demás;
   - página `apps/web/src/app/equipo/cobertura/` con la misma acción `team.sources.read` y el segundo factor del equipo. Sin acciones nuevas en `authorize`;
   - textos en `messages/es.json`; 0 migraciones; 0 escrituras.

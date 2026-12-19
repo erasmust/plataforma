@@ -1,12 +1,14 @@
 # Estado del proyecto
 
-**Actualizado:** 18/12/2026
+**Actualizado:** 19/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
 
 **Trabajo en paralelo.** Abrir [Trabajo diario](https://github.com/orgs/erasmust/projects/1/views/1) y consultar la vista de [Juan](https://github.com/orgs/erasmust/projects/1/views/2) o [Fernán](https://github.com/orgs/erasmust/projects/1/views/3). Revisar el siguiente paso, su condición y las [PR abiertas](https://github.com/erasmust/plataforma/pulls). El equipo tiene vistas separadas para [bloqueos](https://github.com/orgs/erasmust/projects/1/views/4), [decisiones](https://github.com/orgs/erasmust/projects/1/views/5) y [propuestas](https://github.com/orgs/erasmust/projects/1/views/6). Sin acceso al tablero privado, consultar la actividad de las [issues asignadas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me).
+
+**Cobertura de destinos (D29).** Abrir la issue de I1-19 y empezar por la consulta con un inventario ficticio de diez entradas. La revisión de las guías reales continúa en #24.
 
 **Validación con estudiantes y centros (PR-14).** Ensayar primero dos casos ficticios. En [M5](https://github.com/erasmust/plataforma/issues/62) se estudia la comprensión. Para usar la plataforma con datos reales rigen I2-12 y la línea S. Partir de la corrección de #282 para comprobar si se entiende qué oferta queda guardada y si hace falta elegir una vía explícitamente (#272 y #273). Ensayar en papel un cambio de preferencias (#274) y una sustitución con sus trámites (#275 y #276). Contrastar el mensaje (#59 y #197) y la comprensión del recorrido (#62), incluyendo a quienes desistieron. Evaluar los gastos de estancia aparte (#277).
 
@@ -102,7 +104,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 18/12/2026 · PR-14 (#306). Se detalla en el plan I1-19 (#318), la matriz de cobertura de los destinos piloto, de solo lectura y sin migraciones ni permisos nuevos. M6-16, M6-17 y M6-18 quedan aparcados hasta tener la validación con estudiantes (M5, #62).
+- 19/12/2026 · PR-14 (#306). Fernán y Juan aprueban en D29 I1-19 (#318), la matriz de cobertura de los destinos piloto, de solo lectura y sin migraciones ni permisos nuevos. M6-16, M6-17 y M6-18 quedan aparcados hasta tener la validación con estudiantes (M5, #62).
 - 18/12/2026 · S-12 (D09). El despliegue a `pruebas` solo se lanza tras un push a `main` de este repositorio. Antes, una PR desde un fork con una rama llamada `main` podía construirse y desplegarse con las credenciales del entorno. Una prueba lo impide.
 - 18/12/2026 · I2-05 (#29). Un control sintético con dos materias de origen que compiten por una candidata registra el orden del catálogo, el recorte a K y el reparto del modo parcial. El reparto actual depende del orden de los códigos de origen. Sin cambios en el motor.
 - 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
