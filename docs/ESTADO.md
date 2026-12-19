@@ -112,7 +112,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 19/12/2026 · I1-11 (#344). FU-08 1.2.1 separa el rótulo partido de la frase de frecuencia en PDF ficticios. Si la sección continúa en otra página o cambia al retirar contactos, el periodo queda en revisión y la lectura se marca como parcial.
+- 19/12/2026 · I1-11 (#344). En PDF ficticios, FU-08 1.2.1 separa el rótulo de la frecuencia y conserva por separado los avisos literales. Un salto de página o un corte al retirar contactos, incluso una sección docente entera, deja el periodo en revisión y marca la lectura como parcial.
 - 19/12/2026 · I2-03 (#27, #339). Se documenta el cotejo privado de las muestras y se verifican las versiones y huellas de las 193 ediciones del 12/12. En #19 se identifica una discrepancia de semestre que mantiene abierta I-03.
 - 19/12/2026 · I1-19 (#336). La consulta separa las cinco etapas de cada guía y comprueba la aplicabilidad por oferta con evidencia revisada. La pantalla sigue pendiente.
 - 19/12/2026 · I1-17 (#302). FU-01 1.5.0 retira contactos partidos entre páginas y conserva las citas separadas. Un empate con lectura parcial requiere revisión.
