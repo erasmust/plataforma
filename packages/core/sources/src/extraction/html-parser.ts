@@ -1753,19 +1753,23 @@ function readHtmlSections(
         : valueNode
           ? selectorFor(valueNode)
           : selector;
+    const anchorPair =
+      collectDeclarations ||
+      isLanguage ||
+      matchesAny(label, profile.htmlCourseRows?.labels);
+    const preservePairLine = matchesAny(
+      label,
+      profile.pii?.preserveCleanHtmlPunctuation?.labelPatterns,
+    );
     sec.pairs.push({
       label,
       value,
       page: null,
       section: sec.heading,
       selector: valueSelector,
-      ...(collectDeclarations ||
-      isLanguage ||
-      matchesAny(label, profile.htmlCourseRows?.labels)
-        ? {
-            labelSelector,
-            htmlValueAnchor: { lineIndex, column },
-          }
+      ...(anchorPair ? { labelSelector } : {}),
+      ...(anchorPair || preservePairLine
+        ? { htmlValueAnchor: { lineIndex, column } }
         : {}),
     });
     if (

@@ -521,8 +521,10 @@ export function sanitizeDocumentPii(
     section.path.some((heading) =>
       matchesAny(heading, rules?.sectionHeadingPatterns),
     );
-  const preserveHtmlPunctuation =
-    document.format === "html" && Boolean(rules?.preserveCleanHtmlPunctuation);
+  const cleanPunctuation =
+    document.format === "html"
+      ? rules?.preserveCleanHtmlPunctuation
+      : undefined;
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const cells = new Map<string, Map<number, boolean>>();
@@ -603,12 +605,17 @@ export function sanitizeDocumentPii(
       continue;
     }
 
+    const preserveHeadingPunctuation = Boolean(
+      cleanPunctuation &&
+        section.heading !== null &&
+        matchesAny(section.heading, cleanPunctuation.sectionHeadingPatterns),
+    );
     const cleanHeading =
       section.heading !== null
         ? scrubPiiText(section.heading, rules)
         : { text: "", breakdown: emptyPiiBreakdown() };
     addPiiBreakdown(breakdown, cleanHeading.breakdown);
-    if (preserveHtmlPunctuation && section.heading !== null) {
+    if (preserveHeadingPunctuation && section.heading !== null) {
       cleanHeading.text = preserveCleanPunctuation(
         section.heading,
         cleanHeading,
@@ -732,8 +739,25 @@ export function sanitizeDocumentPii(
       const original = section.lines[index];
       if (original !== undefined) removed.add(original);
     }
-    const preserveSectionPunctuation =
-      preserveHtmlPunctuation && count === 0 && removed.size === 0;
+    const preserveSectionLines =
+      preserveHeadingPunctuation && count === 0 && removed.size === 0;
+    const preservedPairLines =
+      cleanPunctuation &&
+      !preserveHeadingPunctuation &&
+      count === 0 &&
+      removed.size === 0
+        ? new Set(
+            section.pairs.flatMap((pair) =>
+              pair.htmlValueAnchor &&
+              matchesAny(
+                normalizePiiLabel(pair.label),
+                cleanPunctuation.labelPatterns,
+              )
+                ? [pair.htmlValueAnchor.lineIndex]
+                : [],
+            ),
+          )
+        : undefined;
     const cleanLines: string[] = [];
     const origins: number[] = [];
     const ranges: TextRange[] = [];
@@ -746,7 +770,10 @@ export function sanitizeDocumentPii(
       if (origin && withheld.has(origin.lineIndex)) continue;
       const scrubbed = scrubPiiText(line, rules);
       addPiiBreakdown(breakdown, scrubbed.breakdown);
-      if (preserveSectionPunctuation) {
+      if (
+        preserveSectionLines ||
+        (origin && preservedPairLines?.has(origin.lineIndex))
+      ) {
         scrubbed.text = preserveCleanPunctuation(line, scrubbed);
       }
       if (scrubbed.text.length > 0) {
@@ -835,8 +862,14 @@ export function sanitizeDocumentPii(
       ) {
         continue;
       }
+      const preservePair = Boolean(
+        cleanPunctuation &&
+          count === 0 &&
+          removed.size === 0 &&
+          matchesAny(label, cleanPunctuation.labelPatterns),
+      );
       const scrubbedLabel = scrubPiiText(label, rules);
-      const safeLabel = preserveSectionPunctuation
+      const safeLabel = preservePair
         ? preserveCleanPunctuation(label, scrubbedLabel)
         : scrubbedLabel.text;
       const strippedValue = stripInlinePiiLines(
@@ -847,7 +880,7 @@ export function sanitizeDocumentPii(
       const safeValueText = strippedValue.kept.join("\n");
       const scrubbedVal = scrubPiiText(safeValueText, rules);
       if (
-        preserveSectionPunctuation &&
+        preservePair &&
         strippedValue.count === 0 &&
         strippedValue.removed.size === 0
       ) {
@@ -893,7 +926,8 @@ export function sanitizeDocumentPii(
         path: section.path
           .map((h) => {
             const scrubbedHeading = scrubPiiText(h, rules);
-            return preserveHtmlPunctuation
+            return cleanPunctuation &&
+              matchesAny(h, cleanPunctuation.sectionHeadingPatterns)
               ? preserveCleanPunctuation(h, scrubbedHeading)
               : scrubbedHeading.text;
           })

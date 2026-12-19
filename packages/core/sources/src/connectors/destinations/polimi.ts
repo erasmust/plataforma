@@ -62,6 +62,10 @@ const TITLE_LABEL = /^(?:course\s+title|title)$/i;
 const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
 const DUAL_CREDIT_LABEL = /^credits?\s*\(cfu\s*\/\s*ects\)$/i;
 const CREDIT_LABEL = /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i;
+const LEARNING_OUTCOMES_HEADING = /^expected\s+learning\s+outcomes?\b/i;
+const LEARNING_OUTCOMES_LABEL = /^expected\s+learning\s+outcomes?$/i;
+const CONTENTS_HEADING = /^(?:topics|goals|programme|syllabus)\b/i;
+const CONTENTS_LABEL = /^(?:topics|goals)$/i;
 
 function rowLabels(row: HTMLElement) {
   return row.children
@@ -169,7 +173,10 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
     ],
-    preserveCleanHtmlPunctuation: true,
+    preserveCleanHtmlPunctuation: {
+      sectionHeadingPatterns: [LEARNING_OUTCOMES_HEADING, CONTENTS_HEADING],
+      labelPatterns: [LEARNING_OUTCOMES_LABEL, CONTENTS_LABEL],
+    },
   },
   fields: {
     code: [
@@ -213,12 +220,12 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     learningOutcomes: [
-      { sectionHeadingPattern: /^expected\s+learning\s+outcomes?\b/i },
-      { labelPattern: /^expected\s+learning\s+outcomes?$/i },
+      { sectionHeadingPattern: LEARNING_OUTCOMES_HEADING },
+      { labelPattern: LEARNING_OUTCOMES_LABEL },
     ],
     contents: [
-      { sectionHeadingPattern: /^(?:topics|goals|programme|syllabus)\b/i },
-      { labelPattern: /^(?:topics|goals)$/i },
+      { sectionHeadingPattern: CONTENTS_HEADING },
+      { labelPattern: CONTENTS_LABEL },
     ],
   },
   criticalFields: ["code", "title", "credits", "contents"],
@@ -288,10 +295,8 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       if (
         titles.some(
           ({ label, value }) =>
-            (COURSE_LABEL.test(label) &&
-              (!/^\d{5,8}[ \t]*[-–—][ \t]*\S/.test(value) ||
-                !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")))) ||
-            /[-–—]\n/.test(value),
+            COURSE_LABEL.test(label) &&
+            !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")),
         )
       )
         return { field: "title", reason: "unlocatable_evidence" };
