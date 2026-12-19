@@ -10,7 +10,7 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente.
 
-**Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Cotejar en privado la continuidad de las citas de FU-01 con originales retenidos. Mantener las dudas en revisión.
+**Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. En FU-01, revisar por separado las incidencias sin código y las asignaturas sin guía. Cotejar en privado la continuidad de las citas con originales retenidos. Mantener las dudas en revisión.
 
 **Cobertura de destinos (D29).** Conectar la matriz de I1-19 (#336) a `/equipo/cobertura` con los inventarios revisados del servidor y comprobar el recorrido del equipo. La revisión de guías reales continúa en #24.
 
@@ -110,6 +110,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 19/12/2026 · I1-17 (#346). FU-01 conserva las incidencias sin código como incidencias de plan. La reanudación, el preflight y el informe interpretan el antiguo marcador `PLAN` como `null`. Comprobado con datos ficticios.
 - 19/12/2026 · I1-17 (#343). FU-02 deja el total sin acreditar si faltan códigos válidos. La reanudación conserva avances parciales y el resumen, el preflight y el informe de cobertura recogen la incidencia de plan. Comprobado con HTML ficticio.
 - 19/12/2026 · I2-03 (#27, #339). Se documenta el cotejo privado de las muestras y se verifican las versiones y huellas de las 193 ediciones del 12/12. En #19 se identifica una discrepancia de semestre que mantiene abierta I-03.
 - 19/12/2026 · I1-19 (#336). La consulta separa las cinco etapas de cada guía y comprueba la aplicabilidad por oferta con evidencia revisada. La pantalla sigue pendiente.
@@ -119,4 +120,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 18/12/2026 · I2-05 (#29). Un control sintético con dos materias de origen que compiten por una candidata registra el orden del catálogo, el recorte a K y el reparto del modo parcial. El reparto actual depende del orden de los códigos de origen. Sin cambios en el motor.
 - 17/12/2026 · S-18 (#295, #300, D09 y PR-17). Las PR rojas requieren revisión independiente. Las especialmente sensibles necesitan además el visto bueno de Fernán o Juan. El agente puede ejecutar la integración tras comprobar los requisitos.
 - 17/12/2026 · PR-14 (#329). El tablero privado reúne las tarjetas de trabajo diario. La guía explica cómo consultar las dos colas, reservar una tarea y registrar el relevo.
-- 17/12/2026 · S-12 (#293, #294). Se actualizan el lector de PDF y los tipos de desarrollo de Node. Los códigos de asignaturas ficticias del análisis llevan una letra delante de la parte aleatoria para evitar falsos avisos de teléfono. El filtro de privacidad se mantiene.
