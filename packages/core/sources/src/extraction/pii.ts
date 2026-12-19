@@ -1,3 +1,9 @@
+import {
+  countPhoneDigits,
+  PDF_MAILBOX,
+  phonePatterns,
+  wrappedPdfContacts,
+} from "./pdf-contacts.ts";
 import { normalizeLine } from "./text.ts";
 import type {
   HtmlSectionAnchors,
@@ -13,20 +19,6 @@ import type {
 // Anchor at the start of a token and bound each component to avoid rescanning long words.
 const EMAIL_PATTERN =
   /(?<![a-z0-9._%+-])(?:mailto:)?[a-z0-9._%+-]{1,64}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[dot\]|\(dot\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])/gi;
-
-// Explicit labeled phone numbers, including a parenthesized country code.
-const LABELED_PHONE_PATTERN =
-  /\b(?:tel(?:[eé]fono)?|tfno|tlf|phone|mobile|m[oó]vil|fax|ext)\.?[ \t]*[:#]?[ \t]*(?:\(\+?\d{1,3}\)|\+?\d)[\d \t().-]{5,23}\d(?!\d)/gi;
-
-// International phone numbers starting with +CC or 00CC followed by at least 7 digits.
-const INTERNATIONAL_PHONE_PATTERN =
-  /(?<![\w/])(?:\+|00[ \t]{0,3})[1-9]\d{0,2}(?:[ \t().-]{0,4}\d){7,13}(?!\w)/g;
-
-// Grouped local phone numbers (9 to 12 digits in standard 2-3-2-2 / 3-3-3 / 3-2-2-2 blocks).
-// Guarded by negative lookarounds so course codes (e.g. "S02-CSC-1SO-00036-00") and dates
-// (e.g. "2026-12-01") are never falsely matched.
-const GROUPED_LOCAL_PHONE_PATTERN =
-  /(?<![A-Za-z0-9/-])(?:\d{3}[ .-]\d{3}[ .-]\d{3,4}|\d{2}[ .-]\d{3}(?:[ .-]\d{2}[ .-]\d{2}|[ .-]?\d{4})|\d{3}[ .-]\d{2}[ .-]\d{2}[ .-]\d{2})(?![A-Za-z0-9/-])/g;
 
 export function emptyPiiBreakdown(): PiiRemovalBreakdown {
   return {
@@ -78,15 +70,6 @@ function ensureGlobal(re: RegExp): RegExp {
   return new RegExp(re.source, flags);
 }
 
-function countDigits(value: string): number {
-  let count = 0;
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code >= 48 && code <= 57) count++;
-  }
-  return count;
-}
-
 function tidyAfterScrub(text: string): string {
   return text
     .split("\n")
@@ -132,27 +115,21 @@ export function scrubPiiText(
   }
 
   // 2. Plain addresses, mailto links and common text obfuscations.
-  text = text.replace(EMAIL_PATTERN, () => {
+  const removeEmail = () => {
     breakdown.emails++;
     return " ";
-  });
+  };
+  if (rules?.pdfWrappedContacts) text = text.replace(PDF_MAILBOX, removeEmail);
+  text = text.replace(EMAIL_PATTERN, removeEmail);
 
   // 3. Phone numbers (labeled -> international -> grouped local).
-  text = text.replace(LABELED_PHONE_PATTERN, (match) => {
-    if (countDigits(match) < 7) return match;
-    breakdown.phones++;
-    return " ";
-  });
-  text = text.replace(INTERNATIONAL_PHONE_PATTERN, (match) => {
-    if (countDigits(match) < 8) return match;
-    breakdown.phones++;
-    return " ";
-  });
-  text = text.replace(GROUPED_LOCAL_PHONE_PATTERN, (match) => {
-    if (countDigits(match) < 9) return match;
-    breakdown.phones++;
-    return " ";
-  });
+  for (const { pattern, minimumDigits } of phonePatterns) {
+    text = text.replace(pattern, (match) => {
+      if (countPhoneDigits(match) < minimumDigits) return match;
+      breakdown.phones++;
+      return " ";
+    });
+  }
 
   return {
     text: tidyAfterScrub(text),
@@ -374,6 +351,23 @@ export function sanitizeDocumentPii(
       }
     : undefined;
 
+  const isPiiSection = (section: StructuredSection) =>
+    (section.heading !== null &&
+      matchesAny(section.heading, rules?.sectionHeadingPatterns)) ||
+    section.path.some((heading) =>
+      matchesAny(heading, rules?.sectionHeadingPatterns),
+    );
+  const contacts =
+    document.format === "pdf" && rules?.pdfWrappedContacts
+      ? wrappedPdfContacts(document.sections, isPiiSection)
+      : undefined;
+
+  if (contacts) {
+    breakdown.emails += contacts.emails;
+    breakdown.phones += contacts.phones;
+    breakdown.inlineZones += contacts.withdrawnPrefixes;
+  }
+
   for (const { pdfRoleEnds, ...section } of document.sections) {
     const repeatedHeading =
       (name?.afterRow || name?.incompleteAssignment) &&
@@ -385,12 +379,7 @@ export function sanitizeDocumentPii(
       name.afterRow = false;
       name.incompleteAssignment = false;
     }
-    const headingMatchesPii =
-      (section.heading !== null &&
-        matchesAny(section.heading, rules?.sectionHeadingPatterns)) ||
-      section.path.some((h) => matchesAny(h, rules?.sectionHeadingPatterns));
-
-    if (headingMatchesPii) {
+    if (isPiiSection(section)) {
       pendingPersonalValue = false;
       if (name) name.active = false;
       breakdown.sections++;
@@ -410,14 +399,16 @@ export function sanitizeDocumentPii(
       rules?.pdfAnonymousAssignment?.section.test(section.heading)
         ? rules.pdfAnonymousAssignment
         : undefined;
+    const contactLines = contacts?.maskedLines.get(section.id);
     const trackPdf =
-      assignment &&
-      (pdfRoleEnds ||
-        name?.afterRow ||
-        name?.incompleteAssignment ||
-        section.lines.some((line) =>
-          isInlinePiiLine(line.trim(), [assignment.label]),
-        ));
+      contactLines ||
+      (assignment &&
+        (pdfRoleEnds ||
+          name?.afterRow ||
+          name?.incompleteAssignment ||
+          section.lines.some((line) =>
+            isInlinePiiLine(line.trim(), [assignment.label]),
+          )));
     const anchors: NonNullable<KeyValuePair["htmlValueAnchor"]>[] | undefined =
       trackPdf ||
       rawTextAnchors ||
@@ -425,7 +416,9 @@ export function sanitizeDocumentPii(
         ? []
         : undefined;
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
-      section.lines,
+      contactLines
+        ? section.lines.map((line, index) => contactLines.get(index) ?? line)
+        : section.lines,
       rules?.inlineLabelPatterns,
       rules?.inlineLinePatterns,
       pendingPersonalValue && !section.headingOnPage,
@@ -439,6 +432,10 @@ export function sanitizeDocumentPii(
     );
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
     breakdown.inlineZones += count;
+    for (const index of contactLines?.keys() ?? []) {
+      const original = section.lines[index];
+      if (original !== undefined) removed.add(original);
+    }
     const cleanLines: string[] = [];
     const ranges: TextRange[] = [];
     let previousEndLine = -2;
@@ -599,7 +596,9 @@ export function sanitizeDocumentPii(
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
     document: {
       ...document,
-      ...(name?.ambiguous ? { ambiguousNameBoundary: true } : {}),
+      ...(name?.ambiguous || contacts?.partial
+        ? { ambiguousNameBoundary: true }
+        : {}),
       pages: cleanPages,
       sections: cleanSections,
     },

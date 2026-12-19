@@ -28,7 +28,7 @@ export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.4.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.5.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
 const staffHeading =
@@ -42,7 +42,7 @@ const staffList =
 const outcomesHeading =
   /^III\s*\.?\s*[-–—]\s*(?:resultados\s+de\s+aprendizaje|competencias|learning outcomes)/i;
 const contentsHeading =
-  /^IV\s*\.?\s*[-–—]\s*(?:contenidos?|temario|contents?\b)/i;
+  /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?\b)/i;
 
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
@@ -73,7 +73,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.4.0",
+  version: "1.5.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -92,6 +92,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   sectionHeadingPatterns: [
     cover,
     staffHeading,
+    /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*:?$/i,
     /^(?:I|II(?:\.[AB])?|III|IV|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*.+/i,
   ],
   pdfTopicEndPattern: /^V\s*\.?\s*[-–—]\s*.+/i,
@@ -123,6 +124,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       )),
   pii: {
     continueInlineAcrossPages: true,
+    pdfWrappedContacts: true,
     pdfNameLabels: [nameLabel, nameWithValue, staffLabel, staffList],
     inlineLinePatterns: [nameWithValue],
     sectionHeadingPatterns: [
@@ -220,35 +222,36 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
  */
 export const urjcPdfNormalizer: ContentNormalizer = {
   version: URJC_NORMALIZER_VERSION,
-  normalize: async ({ bytes }) => {
-    try {
-      const parsed = await parsePdfDocument(bytes, urjcExtractionProfile);
-      const { document } = sanitizeDocumentPii(
-        parsed,
-        urjcExtractionProfile.pii,
-      );
-      const normalized = document.sections
-        .map((section) =>
-          section.heading
-            ? `${section.heading}\n${section.text}`
-            : section.text,
-        )
-        .map((part) =>
-          part
-            .replace(URJC_SIGNATURE_INLINE_PATTERN, "")
-            .split("\n")
-            .map((line) => normalizeLine(line))
-            .filter((line) => line.length > 0)
-            .join("\n"),
-        )
-        .filter((part) => part.length > 0)
-        .join("\n\n");
-      return normalized.length > 0 ? normalized : null;
-    } catch {
-      return null;
-    }
-  },
+  normalize: async (input) =>
+    (await normalizeUrjcPdf(input.bytes))?.text ?? null,
+  normalizeForCapture: ({ bytes }) => normalizeUrjcPdf(bytes),
 };
+
+async function normalizeUrjcPdf(bytes: Uint8Array) {
+  try {
+    const parsed = await parsePdfDocument(bytes, urjcExtractionProfile);
+    const { document } = sanitizeDocumentPii(parsed, urjcExtractionProfile.pii);
+    const text = document.sections
+      .map((section) =>
+        section.heading ? `${section.heading}\n${section.text}` : section.text,
+      )
+      .map((part) =>
+        part
+          .replace(URJC_SIGNATURE_INLINE_PATTERN, "")
+          .split("\n")
+          .map((line) => normalizeLine(line))
+          .filter((line) => line.length > 0)
+          .join("\n"),
+      )
+      .filter((part) => part.length > 0)
+      .join("\n\n");
+    return text
+      ? { text, partial: document.ambiguousNameBoundary === true }
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export type UrjcSubjectEntry = {
   code: string;
