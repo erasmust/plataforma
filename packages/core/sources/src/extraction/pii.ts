@@ -182,10 +182,15 @@ type NameBoundary = {
   cells?: ReadonlyMap<number, boolean>;
   labels: RegExp[];
   prefix?: RegExp;
+  embeddedPrefix?: RegExp;
   active: boolean;
   assignment?: "verified" | "uncertain";
   ambiguous: boolean;
 };
+
+function hasNamePrefix(text: string, name?: NameBoundary): boolean {
+  return !!(name?.prefix?.test(text) || name?.embeddedPrefix?.test(text));
+}
 
 const stickyLabelCache = new WeakMap<RegExp, RegExp>();
 
@@ -279,7 +284,7 @@ export function stripInlinePiiLines(
         (context.tutoringCells?.has(lineIndex) ||
           context.rules.personalLabel?.test(original) ||
           matchesAfterSpace(original, context.rules.cellLabel) ||
-          name.prefix?.test(original))
+          hasNamePrefix(original, name))
       )
         name.assignment = "uncertain";
       if (name.assignment) name.ambiguous = true;
@@ -354,7 +359,7 @@ export function stripInlinePiiLines(
         count++;
       } else if (
         awaitingValue ||
-        (name?.active && (isWrappedNamePart(line) || name.prefix?.test(line)))
+        (name?.active && (isWrappedNamePart(line) || hasNamePrefix(line, name)))
       ) {
         if (!awaitingValue && name) name.ambiguous = true;
         removed.add(line);
@@ -577,6 +582,7 @@ export function sanitizeDocumentPii(
     ? {
         labels: rules.pdfNameLabels,
         prefix: rules.pdfNamePrefix,
+        embeddedPrefix: rules.pdfEmbeddedNamePrefix,
         active: false,
         ambiguous: false,
       }
@@ -802,7 +808,7 @@ export function sanitizeDocumentPii(
             (tutoring &&
               (line !== original || !assignment?.label.test(line))) ||
             literalRules.standaloneRole.test(line) ||
-            (assignment && name.prefix?.test(line))
+            (assignment && hasNamePrefix(line, name))
           ) {
             name.ambiguous = true;
             personal.set(row, false);

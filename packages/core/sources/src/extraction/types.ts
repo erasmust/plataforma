@@ -273,6 +273,8 @@ export type PiiProfileRules = {
   };
   /** Titles in wrapped personal values, including outside the syllabus. */
   pdfNamePrefix?: RegExp;
+  /** Honorifics embedded after academic text within a single PDF item or line. */
+  pdfEmbeddedNamePrefix?: RegExp;
   /** A bare role can introduce an impersonal assignment within a syllabus.
    * All three original lines must match in a single section on one page. */
   pdfAnonymousAssignment?: {

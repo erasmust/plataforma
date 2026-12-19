@@ -170,6 +170,7 @@ function reconstructPageLines(
       const compactStarts: number[] = [];
       const noSpaceStarts: number[] = [];
       const prefix = pii?.pdfNamePrefix;
+      const embeddedPrefix = pii?.pdfEmbeddedNamePrefix;
       const cellLabel = pii?.pdfAnonymousAssignment?.cellLabel;
       for (const [index, part] of parts.entries()) {
         if (index > 0) joinedSpaced += " ";
@@ -183,11 +184,15 @@ function reconstructPageLines(
         }
       }
       const prefixInItems =
-        !!prefix &&
-        (parts.some((part) => prefix.test(part)) ||
-          startsMatch(spacedStarts, joinedSpaced, prefix) ||
-          startsMatch(compactStarts, joinedCompact, prefix) ||
-          startsMatch(noSpaceStarts, joinedNoSpace, prefix));
+        (!!prefix &&
+          (parts.some((part) => prefix.test(part)) ||
+            startsMatch(spacedStarts, joinedSpaced, prefix) ||
+            startsMatch(compactStarts, joinedCompact, prefix) ||
+            startsMatch(noSpaceStarts, joinedNoSpace, prefix))) ||
+        (!!embeddedPrefix &&
+          (parts.some((part) => embeddedPrefix.test(part)) ||
+            embeddedPrefix.test(joinedSpaced) ||
+            embeddedPrefix.test(joinedCompact)));
       roleInItems =
         prefixInItems ||
         parts.some((part) => rules.personalRole.test(part)) ||
