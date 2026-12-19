@@ -268,6 +268,8 @@ Comprueba `incidents` en el resumen y en `preflight`, incluso si `nextCursor` es
 
 Para URJC, repite el comando en el mismo directorio o trabaja por [fases](#inventario-de-grados-y-dobles-grados-urjc-i1-17-fu-01). `--offline` reconstruye el manifiesto URJC desde sus recibos saneados.
 
+Si el listado URJC falla o está vacío, el total queda sin acreditar. Tanto esos fallos como las filas sin identificador válido conservan su motivo y evidencia con `code: null`. En los recibos y manifiestos v1 antiguos, el código de incidencia `PLAN` tiene el mismo significado. Puedes usar el manifiesto original en `preflight` y en el informe sin editarlo ni cambiar su huella.
+
 Usa el `manifest.json` de cada inventario o congela ambos en una sola entrada. Mantén esa copia mientras uses sus cursores.
 
 ```bash

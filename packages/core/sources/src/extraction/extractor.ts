@@ -471,13 +471,23 @@ export async function extractDocument(
           .find((p) => p.pageNumber === page)
           ?.lines.includes(text) ?? false,
     ) ?? null;
-  let hasMultipleCourseCodes = cards !== null;
+  const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
+  let hasMultipleCourseCodes =
+    cards !== null || courseIssue?.reason === "multiple_course_codes";
   if (hasMultipleCourseCodes) {
     doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
+  } else if (courseIssue) {
+    doubtfulFields.push(courseIssue);
   }
 
   for (const field of ALL_FIELDS) {
     if (hasMultipleCourseCodes) break;
+    if (
+      courseIssue &&
+      (field === "title" ||
+        (field === "credits" && courseIssue.field === "credits"))
+    )
+      continue;
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
 
@@ -574,6 +584,7 @@ export async function extractDocument(
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
       }
+      if (courseIssue && courseIssue.field !== "title") continue;
     }
 
     if (field === "credits") {
@@ -853,7 +864,8 @@ export function createExtractionNormalizer(
     normalize: async ({ bytes, contentType }) => {
       const parsed =
         profile.format === "html"
-          ? parseHtmlDocument(bytes, profile, contentType).document
+          ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
+              .document
           : profile.format === "pdf"
             ? await parsePdfDocument(bytes, profile)
             : parseXlsxDocument(bytes, profile);

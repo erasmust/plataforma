@@ -278,6 +278,20 @@ export type ConnectorExtractionProfile = {
   compactInlineImages?: boolean;
   /** Locate citations on the original HTML5 tree without persisting attributes. */
   originalHtmlAnchors?: boolean;
+  /** Check course identity only against intact, originally anchored table rows. */
+  htmlCourseRows?: {
+    labels: RegExp[];
+    creditLabels: RegExp[];
+    isProgrammeHeader: (row: HTMLElement) => boolean;
+    teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
+    containsContact: (text: string) => boolean;
+    codeSelector: string;
+    inspectCodes: (
+      value: string,
+      label?: string,
+    ) => { codes: string[]; multiple: boolean };
+    validate: (pairs: readonly KeyValuePair[]) => QualityIssue | null;
+  };
   /** Optional CSS selector scoping HTML extraction (e.g. active language tab). */
   rootSelector?: string;
   /** Non-PII structural noise selectors (nav, breadcrumbs, footers) stripped before parsing. */

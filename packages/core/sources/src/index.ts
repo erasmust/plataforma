@@ -234,6 +234,7 @@ export {
   urjcExtractionProfile,
   urjcPdfNormalizer,
 } from "./connectors/urjc.ts";
+export { normalizeUrjcIncidentCode } from "./connectors/urjc-inventory.ts";
 export {
   reportDestinationCoverage,
   validateDestinationGuideUrls,
