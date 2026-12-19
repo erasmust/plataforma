@@ -12,7 +12,7 @@
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. Verificar las tutorías (#304) y los márgenes (#305) con PDF ficticios antes de repetir el cotejo privado bajo D18. Mantener las dudas en revisión.
 
-**Milán (#353, #21).** Antes de reextraer el lote, contrastar en privado FU-09 1.2.1 con los cuatro temarios acortados en el [cotejo de cabeceras](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796). Revisar la continuidad de las citas, los resultados de aprendizaje y la marca parcial AR-13. Mantener en revisión la ficha con varios códigos y separar las asociaciones de cada plan.
+**Milán (#353, #21).** Antes de reextraer el lote, contrastar en privado FU-09 1.2.1 con los cuatro temarios acortados en el [cotejo de cabeceras](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796). Revisar la continuidad de las citas y la marca parcial AR-13, incluidos los resultados de aprendizaje rotulados dentro de tablas. Mantener en revisión la ficha con varios códigos y separar las asociaciones de cada plan.
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869076728)).** Cotejar en privado las cinco citas de frecuencia con los originales que sigan disponibles. Comprobar la página y el intervalo con FU-08 1.2.1 y conservar las revisiones previas. La oferta de intercambio por edición sigue pendiente de comprobación.
 
@@ -114,7 +114,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 19/12/2026 · I1-11 (#353). FU-09 1.2.1 deja en revisión los cortes de temario o resultados de aprendizaje al retirar información docente. Las pruebas con HTML ficticio cubren también separadores eliminados, definiciones retiradas por completo y empates de huella con lectura parcial.
+- 19/12/2026 · I1-11 (#353). FU-09 1.2.1 comprueba los rótulos con el mismo lector antes y después de retirar información docente. Las pruebas con HTML ficticio cubren los cortes de temario y resultados, las tablas con `TitleInfoCard`, los separadores eliminados, las definiciones perdidas y los empates de huella con lectura parcial.
 - 19/12/2026 · I1-17 (#303). FU-01 1.6.0 comprueba los cargos personales en los elementos del PDF y en el título completo, se abstiene ante indicios de código en secciones retiradas y conserva solo los tramos con cita inequívoca. Verificado con PDF ficticios.
 - 19/12/2026 · I2-11 (#35). El evaluador deja sin evaluar los pares omitidos, comprueba los créditos y las citas de cada bloque y distingue el simulador de la IA desactivada. El control de siete pares es sintético.
 - 19/12/2026 · I1-17 (#350). El inventario privado UAM registra por ficha e índice las referencias de SIGMA excluidas por idioma de interfaz. Con HTML ficticio se comprobó que la exclusión no genera consultas ni cambia el manifiesto y que las fichas v1 antiguas se conservan al reanudar.
