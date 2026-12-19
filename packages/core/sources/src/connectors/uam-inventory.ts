@@ -62,7 +62,7 @@ type Plan = {
   expectedCount: number | null;
   evidence: Evidence;
   guides: Guide[];
-  incidents: { code: string; reason: string; evidence: Evidence }[];
+  incidents: { code: string | null; reason: string; evidence: Evidence }[];
 };
 export type UamInventory = {
   version: 1;
@@ -80,6 +80,74 @@ function isTransientFailure(reason: string | undefined): boolean {
     return true;
   const status = /^HTTP_(\d{3})$/.exec(reason);
   return status !== null && isRetryableStatus(Number(status[1]));
+}
+
+const unverifiedTotal = "listing_denominator_unverified";
+const guideIncidents = new Set([
+  "duplicate_listing_code",
+  "no_canonical_guide",
+  "scope_mismatch",
+]);
+
+// The v1 inventory never recorded proof of zero. A plan incident must not
+// contribute a course code to the coverage report.
+export function normalizeUamListingTotal(plan: {
+  connectorId: string;
+  expectedCount: number | null;
+  evidence: Evidence;
+  incidents: {
+    code: string | null;
+    reason: string;
+    evidence?: Evidence | null;
+  }[];
+}) {
+  if (
+    plan.connectorId !== UAM_CONNECTOR_ID ||
+    (plan.expectedCount !== 0 && plan.expectedCount !== null)
+  )
+    return;
+  const incident = plan.incidents.find(
+    ({ reason }) => reason === unverifiedTotal,
+  );
+  if (incident) incident.code = null;
+  else if (
+    plan.expectedCount === 0 ||
+    plan.incidents.every(({ reason }) => guideIncidents.has(reason))
+  ) {
+    plan.incidents.push({
+      code: null,
+      reason: unverifiedTotal,
+      evidence: plan.evidence,
+    });
+  }
+  plan.expectedCount = null;
+}
+
+function shouldRetryListing(plan: Plan): boolean {
+  // A permanent refusal takes precedence even if an earlier read was incomplete.
+  return (
+    plan.expectedCount === null &&
+    plan.incidents.every(
+      ({ reason }) =>
+        reason === unverifiedTotal ||
+        guideIncidents.has(reason) ||
+        isTransientFailure(reason),
+    )
+  );
+}
+
+// Prefer fresh evidence for each code. Absence from a partial response
+// cannot establish that an earlier course disappeared.
+function retainPartialListing(previous: Plan, current: Plan) {
+  const seen = new Set(
+    [...current.guides, ...current.incidents].map(({ code }) => code),
+  );
+  current.guides.push(...previous.guides.filter(({ code }) => !seen.has(code)));
+  current.incidents.unshift(
+    ...previous.incidents.filter(
+      ({ code, reason }) => guideIncidents.has(reason) && !seen.has(code),
+    ),
+  );
 }
 
 function squeeze(text: string): string {
@@ -214,7 +282,7 @@ function listedCodes(html: string): Map<string, number> | null {
       const raw = squeeze(cells[column]?.text ?? "");
       if (courseCode.test(raw)) counts.set(raw, (counts.get(raw) ?? 0) + 1);
     }
-    return counts;
+    return counts.size > 0 ? counts : null;
   }
   return null;
 }
@@ -275,13 +343,7 @@ export function parseUamPlanListing(
   for (const code of rows?.keys() ?? []) {
     if (!parsedCodes.has(code)) incident(code, "no_canonical_guide");
   }
-  if (rows === null) {
-    plan.incidents.push({
-      code: input.planCode,
-      reason: "listing_denominator_unverified",
-      evidence: input.evidence,
-    });
-  }
+  normalizeUamListingTotal(plan);
   return plan;
 }
 
@@ -301,8 +363,13 @@ export async function collectUamInventory(input: {
     supplemental: {},
     plans: [],
   };
-  if (state.version !== 1 || state.academicYear !== input.academicYear)
+  if (
+    state.version !== 1 ||
+    state.academicYear !== input.academicYear ||
+    state.plans.some((plan) => plan.academicYear !== state.academicYear)
+  )
     throw new Error("Inventory checkpoint is for another academic year");
+  for (const plan of state.plans) normalizeUamListingTotal(plan);
   const rateLimiter = new HostRateLimiter();
   const robotsCache = new RobotsCache();
   if (
@@ -426,13 +493,8 @@ export async function collectUamInventory(input: {
   );
   for (const [key, link] of targets) {
     const index = previousPlans.get(key);
-    if (
-      index !== undefined &&
-      !state.plans[index]?.incidents.some((incident) =>
-        isTransientFailure(incident.reason),
-      )
-    )
-      continue;
+    const previous = index === undefined ? undefined : state.plans[index];
+    if (previous && !shouldRetryListing(previous)) continue;
     const listingUrl = buildUamListingUrl({
       academicYear: state.academicYear,
       centreCode: link.centerCode,
@@ -452,16 +514,21 @@ export async function collectUamInventory(input: {
             ...scope,
             connectorId: UAM_CONNECTOR_ID,
             expectedCount: null,
-            guides: [],
+            guides: previous?.guides ?? [],
             incidents: [
+              ...(previous?.incidents ?? []).filter(
+                ({ reason }) => !isTransientFailure(reason),
+              ),
               {
-                code: link.planCode,
+                code: null,
                 reason: doc.failure,
                 evidence: link.evidence,
               },
             ],
           }
         : parseUamPlanListing(doc.html, scope);
+    if (previous && !("failure" in doc) && plan.expectedCount === null)
+      retainPartialListing(previous, plan);
     if (index === undefined) state.plans.push(plan);
     else state.plans[index] = plan;
     input.persist(state);

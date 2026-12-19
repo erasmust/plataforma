@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { politeHttpRequest } from "../http-polite.ts";
 import { parseUamAdmissionsTable } from "./uam-admissions.ts";
 import {
   collectUamInventory,
@@ -117,6 +118,23 @@ describe("UAM inventory", () => {
     });
   });
 
+  it("rejects a partial plan from a different year before resuming", async () => {
+    const existing = await checkpoint(table());
+    const plan = existing.plans[0];
+    if (!plan) throw new Error("Missing test plan");
+    plan.academicYear = "2025-26";
+    const request = vi.fn<typeof politeHttpRequest>();
+    await expect(
+      collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: vi.fn(),
+      }),
+    ).rejects.toThrow("academic year");
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it.each([0, null])(
     "rechecks an unverified v1 total (%s) once per resume, in place",
     async (expectedCount) => {
@@ -127,7 +145,7 @@ describe("UAM inventory", () => {
       plan.incidents =
         expectedCount === 0 ? [] : [{ ...unverified, code: plan.planCode }];
       const request = vi
-        .fn(async () => documentResponse(listingUrl, table()))
+        .fn<typeof politeHttpRequest>()
         .mockResolvedValueOnce(documentResponse(listingUrl, table()))
         .mockResolvedValueOnce(documentResponse(listingUrl, table("90102")));
       const resume = () =>
@@ -158,14 +176,20 @@ describe("UAM inventory", () => {
     },
   );
 
-  it("keeps partial progress across repeated failures and stops at a permanent denial", async () => {
+  it("keeps partial progress across incomplete listings and failures and stops at a permanent denial", async () => {
     const existing = await checkpoint(
-      listing.replace("<th>Código</th>", "<th>Referencia</th>"),
+      table("12") + listing.replace("<th>Código</th>", "<th>Referencia</th>"),
     );
-    const plan = existing.plans[0];
-    expect(plan?.guides).toHaveLength(1);
+    const partial = structuredClone(existing.plans[0]);
+    if (!partial) throw new Error("Missing test plan");
+    expect(partial).toMatchObject({
+      expectedCount: null,
+      guides: [{ code: "90101" }],
+      incidents: [{ code: "12", reason: "no_canonical_guide" }, unverified],
+    });
     const request = vi
-      .fn<NonNullable<Parameters<typeof collectUamInventory>[0]["request"]>>()
+      .fn<typeof politeHttpRequest>()
+      .mockResolvedValueOnce(documentResponse(listingUrl, table()))
       .mockResolvedValueOnce({
         outcome: "failed",
         errorCode: "HTTP_503",
@@ -176,34 +200,34 @@ describe("UAM inventory", () => {
         errorCode: "HTTP_503",
         httpStatus: 503,
       })
+      .mockResolvedValueOnce(documentResponse(listingUrl, selector))
       .mockResolvedValue({
         outcome: "reserved",
         errorCode: "TDM_RESERVED",
         httpStatus: 200,
       });
-    const resume = () =>
-      collectUamInventory({
+    const resume = async () => {
+      await collectUamInventory({
         academicYear: scope.academicYear,
         existing,
         request,
         persist: vi.fn(),
       });
-    for (const reason of [
-      "HTTP_503",
-      "HTTP_503",
-      "TDM_RESERVED",
-      "TDM_RESERVED",
-    ]) {
-      await resume();
-      expect(existing.plans).toMatchObject([
-        {
-          expectedCount: null,
-          guides: plan?.guides,
-          incidents: [unverified, { code: null, reason }],
-        },
-      ]);
-    }
-    expect(request).toHaveBeenCalledTimes(3);
+      return existing.plans;
+    };
+    const failed = (reason: string) => [
+      {
+        ...partial,
+        incidents: [...partial.incidents, { code: null, reason }],
+      },
+    ];
+    expect(await resume()).toEqual([partial]);
+    expect(await resume()).toMatchObject(failed("HTTP_503"));
+    expect(await resume()).toMatchObject(failed("HTTP_503"));
+    expect(await resume()).toEqual([partial]);
+    expect(await resume()).toMatchObject(failed("TDM_RESERVED"));
+    expect(await resume()).toMatchObject(failed("TDM_RESERVED"));
+    expect(request).toHaveBeenCalledTimes(5);
   });
 
   it("keeps the institutional directory, external portals, and SIGMA plan IDs distinct", () => {
