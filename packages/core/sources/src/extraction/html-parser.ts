@@ -9,6 +9,7 @@ import {
 import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
+  ExtractedFieldName,
   GuardedHtmlSelector,
   HtmlTextAnchor,
   KeyValuePair,
@@ -81,6 +82,11 @@ export type SelectorMatch = {
 export type ParsedHtmlResult = {
   document: StructuredDocument;
   checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
+  checkCourseSections?: (clean: StructuredDocument) => {
+    interrupted: Set<string>;
+    fields: Set<ExtractedFieldName>;
+    evidence: StructuredDocument;
+  };
   querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
   textAnchors?: Map<string, RawHtmlSectionAnchors>;
 };
@@ -751,6 +757,140 @@ function captureCourseRows(
   return { checkCourseRows, privateRows, privateTables, programmeTables };
 }
 
+// FU-09 removes rows, tables and inline nodes before building sections.
+// Compare node identities under each actual heading. Heading strings alone
+// cannot disambiguate a repeated heading that disappears altogether.
+function captureCourseSections(
+  root: HTMLElement,
+  profile: ConnectorExtractionProfile,
+  programmeTables: ReadonlySet<HTMLElement>,
+  selectorFor: (node: HTMLElement) => string | null,
+) {
+  const targets = ["contents", "learningOutcomes"] as const;
+  const fieldFor = (
+    text: string,
+    key: "labelPattern" | "sectionHeadingPattern",
+  ) =>
+    targets.find((field) =>
+      profile.fields[field]?.some((rule) => rule[key]?.test(text)),
+    );
+  const ids = new Map<HTMLElement | null, string>();
+  const headings = new Set(
+    (profile.headingSelectors ?? []).flatMap((selector) =>
+      root.querySelectorAll(selector),
+    ),
+  );
+  type Group = { heading: string | null; nodes: Node[]; planAfter?: number };
+  const snapshot = (original: boolean) => {
+    const groups = new Map<HTMLElement | null, Group>();
+    let group: Group = { heading: null, nodes: [] };
+    groups.set(null, group);
+    const visit = (node: Node) => {
+      if (node.nodeType === NodeType.TEXT_NODE) {
+        if (normalizeLine(node.text)) group.nodes.push(node);
+        return;
+      }
+      const el = node as HTMLElement;
+      if (programmeTables.has(el)) {
+        // A trailing plan is independent. A plan between paragraphs is a gap.
+        if (group.nodes.length) group.planAfter ??= group.nodes.length;
+        return;
+      }
+      if (
+        original
+          ? HEADING_TAGS.has(el.tagName) || headings.has(el)
+          : ids.has(el)
+      ) {
+        const heading = normalizeLine(el.text);
+        if (heading) {
+          group = { heading, nodes: [] };
+          groups.set(el, group);
+          return;
+        }
+      }
+      for (const child of node.childNodes) visit(child);
+    };
+    visit(root);
+    return groups;
+  };
+  const original = snapshot(true);
+  // Label rules can read a single value from a header with a separate staff
+  // row. Compare those candidates by original row, not by the whole header.
+  const labelled = new Map<
+    string,
+    { field: ExtractedFieldName; value: string | null }
+  >();
+  for (const row of root.querySelectorAll("tr")) {
+    const table = row.closest("table");
+    if (table && programmeTables.has(table)) continue;
+    if (rowCells(row).some((cell) => headings.has(cell))) continue;
+    const cells = readRowCells(row);
+    for (let i = 0; i + 1 < cells.length; i += 2) {
+      const label = normalizePiiLabel(cells[i]?.text ?? "");
+      const field = fieldFor(label, "labelPattern");
+      if (!field) continue;
+      const key = `${selectorFor(row)}|${label}`;
+      labelled.set(key, {
+        field,
+        value: labelled.has(key) ? null : (cells[i + 1]?.text ?? null),
+      });
+    }
+  }
+  const check = (parsed: StructuredSection[], clean: StructuredDocument) => {
+    const fields = new Set<ExtractedFieldName>();
+    const interrupted = new Set<string>();
+    const withheld = new Set<string>();
+    const mark = (heading: string | null, id?: string) => {
+      if (id) interrupted.add(id);
+      const field = heading && fieldFor(heading, "sectionHeadingPattern");
+      if (field) {
+        fields.add(field);
+        if (id) withheld.add(id);
+      }
+    };
+    const remaining = snapshot(false);
+    for (const [node, { heading, nodes, planAfter }] of original) {
+      const kept = remaining.get(node);
+      if (
+        kept?.heading !== heading ||
+        (planAfter !== undefined && planAfter < nodes.length) ||
+        kept.nodes.length !== nodes.length ||
+        nodes.some((n, i) => kept.nodes[i] !== n)
+      ) {
+        mark(heading, ids.get(node));
+        if (kept) mark(kept.heading, ids.get(node));
+      }
+    }
+    // Text-level redaction runs after the DOM pass. Section IDs survive it.
+    const retained = new Map(clean.sections.map((s) => [s.id, s]));
+    for (const section of parsed) {
+      const safe = retained.get(section.id);
+      if (section.text !== safe?.text || section.heading !== safe.heading) {
+        mark(section.heading, section.id);
+        if (safe) mark(safe.heading, section.id);
+      }
+    }
+    const missing = new Map(labelled);
+    for (const section of clean.sections) {
+      for (const pair of section.pairs) {
+        const field = fieldFor(pair.label, "labelPattern");
+        if (!field) continue;
+        const key = `${pair.selector}|${pair.label}`;
+        if (pair.selector && missing.get(key)?.value === pair.value)
+          missing.delete(key);
+        else if (interrupted.has(section.id)) fields.add(field);
+      }
+    }
+    for (const { field } of missing.values()) fields.add(field);
+    const evidence = {
+      ...clean,
+      sections: clean.sections.filter((s) => !withheld.has(s.id)),
+    };
+    return { interrupted, fields, evidence };
+  };
+  return { ids, check };
+}
+
 // A THEAD may contain a complete horizontal contact record yet also label
 // private columns below it. Protect a separately labelled pair, never the
 // entire row. Other cells still need their own evidence of public scope.
@@ -1194,6 +1334,15 @@ export function parseHtmlDocument(
     }
   }
 
+  const courseSections = courseRows
+    ? captureCourseSections(
+        scopedRoot,
+        profile,
+        courseRows.programmeTables,
+        selectorFor,
+      )
+    : undefined;
+
   // Layer 1 PII removal: strip declared PII selectors completely before reading text.
   let droppedPiiSectionsCount = 0;
   for (const selector of profile.pii?.sectionSelectors ?? []) {
@@ -1331,11 +1480,13 @@ export function parseHtmlDocument(
 
   const getOrCreateDefaultSection = (selector: string | null) => {
     if (currentSection) return currentSection;
-    return ensureSection(
+    const section = ensureSection(
       null,
       selector,
       headingStack.map((h) => h.title),
     );
+    courseSections?.ids.set(null, section.id);
+    return section;
   };
 
   const sectionAnchors = (sec: StructuredSection) => {
@@ -1551,6 +1702,7 @@ export function parseHtmlDocument(
         selectorFor(el),
         headingStack.map((h) => h.title),
       );
+      courseSections?.ids.set(el, section.id);
       if (languageContainer) {
         const saved = sectionAnchors(section);
         if (saved) saved.withinSection = true;
@@ -1880,6 +2032,12 @@ export function parseHtmlDocument(
   return {
     ...(textAnchors ? { textAnchors } : {}),
     ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
+    ...(courseSections
+      ? {
+          checkCourseSections: (clean: StructuredDocument) =>
+            courseSections.check(finalizedSections, clean),
+        }
+      : {}),
     document: {
       format: "html",
       pages: [],

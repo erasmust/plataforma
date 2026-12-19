@@ -472,6 +472,7 @@ export async function extractDocument(
           ?.lines.includes(text) ?? false,
     ) ?? null;
   const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
+  const courseSections = htmlResult?.checkCourseSections?.(cleanDoc);
   let hasMultipleCourseCodes =
     cards !== null || courseIssue?.reason === "multiple_course_codes";
   if (hasMultipleCourseCodes) {
@@ -490,6 +491,10 @@ export async function extractDocument(
       continue;
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
+
+    const interrupted = courseSections?.fields.has(field);
+    if (interrupted)
+      doubtfulFields.push({ field, reason: "unlocatable_evidence" });
 
     if (field === "period" && pdfPeriods?.partial) {
       doubtfulFields.push({ field, reason: "unlocatable_evidence" });
@@ -544,13 +549,17 @@ export async function extractDocument(
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
     for (const rule of rules) {
+      // Only a separate, intact heading can still supply direct evidence.
+      if (interrupted && !rule.sectionHeadingPattern) continue;
       const isDocumentRule = Boolean(
         rule.selector || rule.sectionHeadingPattern || rule.labelPattern,
       );
       if (matchedRule && !isDocumentRule) continue;
       const found = findRuleMatches(
         rule,
-        cleanDoc,
+        field === "code" || field === "title" || field === "credits"
+          ? cleanDoc
+          : (courseSections?.evidence ?? cleanDoc),
         htmlResult,
         profile,
         input.sourceUrl ?? null,
@@ -737,7 +746,8 @@ export async function extractDocument(
       existingKeys.set(key, offsets);
     }
     for (const section of cleanDoc.sections) {
-      if (!section.text) continue;
+      if (!section.text || courseSections?.interrupted.has(section.id))
+        continue;
       // Supplementary evidence must respect the same redaction boundaries
       // as the academic fields, even when no field uses this section.
       const literalSpans = sanitized.pdfTextRanges?.get(section);

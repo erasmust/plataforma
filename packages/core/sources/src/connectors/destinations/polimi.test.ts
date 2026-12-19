@@ -37,17 +37,23 @@ const staff = row("Lecturers: Titolare (Co-titolari)", "STAFFMARK");
 const directory =
   '<a href="/RicercaPerDocentiPublic.do?key=PRIVATE">STAFFMARK</a>';
 
-function guide(rows: string, after = "", before = "") {
+const topics = "<h2>Topics</h2><p>Synthetic models.</p>";
+const outcomes = "<h2>Expected learning outcomes</h2><p>Build a model.</p>";
+
+function card(rows: string, body: string, before = "") {
   const html = `<!doctype html><html><body>${before}
     <table class="BoxInfoCard">${rows}
       ${row("Cfu", "5.00")}${row("Teaching language", "English")}
-    </table>${after}<h2>Topics</h2><p>Synthetic models.</p>
-    <h2>Expected learning outcomes</h2><p>Build a model.</p></body></html>`;
+    </table>${body}</body></html>`;
   return {
     bytes: Buffer.from(html),
     contentType: "text/html; charset=utf-8",
     url: "https://fixture.invalid/",
   };
+}
+
+function guide(rows: string, after = "", before = "") {
+  return card(rows, after + topics + outcomes, before);
 }
 
 const mixedCredits = fourCells(
@@ -62,19 +68,12 @@ const cell = (text: string) => `<tr><td>${text}</td></tr>`;
 const middle = (method: string) => `A lecturer presents Method ${method}.`;
 
 function sectionGuide(heading: string, body: string, extra = "") {
-  const input = guide(course("012345 - FIRST") + staff);
-  const control =
-    heading === "Topics"
-      ? "<h2>Expected learning outcomes</h2><p>Build a model.</p>"
-      : "<h2>Topics</h2><p>Synthetic models.</p>";
-  input.bytes = Buffer.from(
-    input.bytes.toString().replace(
-      /<h2>Topics[\s\S]*<\/body>/,
-      `${control}<table class="BodyInfoCard"><tr><td class="TitleInfoCard">${heading}</td></tr></table>
-     ${body}<h2>Other</h2>${extra}</body>`,
-    ),
+  const control = heading === "Topics" ? outcomes : topics;
+  return card(
+    course("012345 - FIRST") + staff,
+    `${control}<table class="BodyInfoCard"><tr><td class="TitleInfoCard">${heading}</td></tr></table>
+     ${body}<h2>Other</h2>${extra}`,
   );
-  return input;
 }
 
 describe("FU-09 · section continuity", () => {
@@ -88,8 +87,9 @@ describe("FU-09 · section continuity", () => {
       ["three tables", parts(middle("A")).map(separate).join("")],
       ["whole table", table(parts(middle("A")).map(cell).join(""))],
       ["one row", table(cell("Start.") + staff + cell("End."))],
-      ["first", separate(middle("A")) + "<p>End.</p>"],
-      ["last", "<p>Start.</p>" + separate(middle("A"))],
+      ["first", `${separate(middle("A"))}<p>End.</p>`],
+      ["last", `<p>Start.</p>${separate(middle("A"))}`],
+      ["plan between paragraphs", `<p>Start.</p>${plans}<p>End.</p>`],
       ["selector", `<p>Start.${directory}End.</p>`],
       ["text", "<p>Start. hidden@example.invalid End.</p>"],
     ])(
@@ -145,6 +145,69 @@ describe("FU-09 · section continuity", () => {
       ).toBe(false);
     });
   }
+
+  it("checks both fields when an entire heading disappears between two blocks", async () => {
+    const input = card(
+      course("012345 - FIRST"),
+      `${topics}<h2 class="lecturers">Expected learning outcomes</h2><p>Build a model.</p>`,
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.contents).toBeNull();
+    expect(result.fields.learningOutcomes).toBeNull();
+    expect(result.qualityReport.reasons).toEqual(
+      expect.arrayContaining([
+        "doubtful:contents:unlocatable_evidence",
+        "doubtful:learningOutcomes:unlocatable_evidence",
+      ]),
+    );
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(true);
+  });
+
+  it("does not promote a joined value through another field's label rule", async () => {
+    const input = sectionGuide(
+      "Topics",
+      table(row("Period", `Start.${directory}End.`)),
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.fields.contents).toBeNull();
+    expect(result.fragments.some((f) => f.text.includes("Start."))).toBe(false);
+  });
+
+  it("reports a labelled outcome lost with a private row", async () => {
+    const input = card(
+      course("012345 - FIRST"),
+      table(row("Expected learning outcomes", middle("A"))) + topics,
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.contents).toBe("Synthetic models.");
+    expect(result.fields.code).toBe("012345");
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:learningOutcomes:unlocatable_evidence",
+    );
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(true);
+  });
+
+  it("preserves an intact labelled row beside header staff, but rejects a cut inside its value", async () => {
+    for (const cut of [false, true]) {
+      const input = card(
+        course("012345 - FIRST") +
+          staff +
+          row("Topics", `Start.${cut ? directory : ""}End.`),
+        outcomes,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.contents).toBe(cut ? null : "Start.End.");
+      expect(result.qualityReport.needsReview).toBe(cut);
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(cut);
+    }
+  });
 });
 
 describe("FU-09 · equal sanitized fingerprints", () => {
@@ -406,7 +469,16 @@ describe("FU-09 · course title evidence", () => {
         title: "GOOD ONE",
         contents: "Synthetic models.",
       });
-      expect(result.qualityReport.needsReview).toBe(false);
+      // Only a recognised plan is outside the first Topics block. Otherwise
+      // the entire block was withheld, even though a second one is intact.
+      const plan = table.includes("Programme");
+      expect(result.qualityReport.needsReview).toBe(!plan);
+      expect(result.qualityReport.reasons).toEqual(
+        plan ? [] : ["doubtful:contents:unlocatable_evidence"],
+      );
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(!plan);
       expect(projection).toBe(
         await polimiHtmlNormalizer.normalize(guide(rows, "<h2>Topics</h2>")),
       );
