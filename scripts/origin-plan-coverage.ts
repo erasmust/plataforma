@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { reportOriginPlanCoverage } from "@ea/catalog";
 import { closeDb } from "@ea/db";
+import { normalizeUamListingTotal } from "@ea/sources";
 import { z } from "zod";
 
 const connector = z.enum(["uam-sigma-html", "urjc-guias-pdf"]);
@@ -75,6 +76,7 @@ async function main(manifestPath: string, bindingsPath: string) {
 
   const plans = [];
   for (const plan of manifest.plans) {
+    normalizeUamListingTotal(plan);
     const institutionId = bindings.institutions[plan.connectorId];
     if (!institutionId) throw new Error("coverage_institution_binding_missing");
     const report = await reportOriginPlanCoverage({
