@@ -41,6 +41,59 @@ async function read(pages: SyntheticPdfInput["pages"], sourceUrl?: string) {
 }
 
 describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
+  it.each(["experimental", "IV.-Contenidos"])(
+    "protege la etiqueta incluso si sigue otra celda en la fila de %s",
+    async (text) => {
+      const r = await read([
+        [
+          cover,
+          "Asignatura: Trazado",
+          { text, x: 48, y: 728 },
+          { text: "Docente", x: 200, y: 728 },
+          { text: "Marcadorficticio", x: 320, y: 728 },
+          degree,
+        ],
+        second,
+        last,
+      ]);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+      if (text === "experimental") expect(r.fields.title).toBeNull();
+    },
+  );
+  it("mantiene la frontera si la etiqueta anidada cierra una celda", async () => {
+    const r = await read([
+      [
+        cover,
+        { text: "Asignatura: Docente", x: 48, y: 744 },
+        { text: "Marcadorficticio", x: 220, y: 744 },
+        degree,
+      ],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBeNull();
+    expect(r.qualityReport.needsReview).toBe(true);
+    expect(r.projection?.partial).toBe(true);
+  });
+  it("mantiene la cita de un título repartido en celdas sin etiqueta privada", async () => {
+    const r = await read([
+      [
+        cover,
+        "Asignatura: Trazado",
+        { text: "experimental", x: 48, y: 728 },
+        { text: "de figuras", x: 200, y: 728 },
+        degree,
+      ],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBe("Trazado experimental de figuras");
+    expect(r.fragments.find((f) => f.field === "title")?.text).toBe(
+      "Trazado\nexperimental de figuras",
+    );
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
   it.each([
     "Docente",
     "Profesora",

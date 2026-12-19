@@ -52,6 +52,8 @@ export type StructuredSection = {
   pdfRoleEnds?: number[];
   /** Rows preceded by an excluded line. Discarded during sanitization. */
   pdfLineBreaks?: number[];
+  /** Private cell boundaries lost when the visual row is read as prose. */
+  pdfPersonalCells?: { heading: boolean; rows: number[] };
   path: string[];
   page: number | null;
   selector: string | null;

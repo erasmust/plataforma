@@ -62,6 +62,7 @@ function extractInlineKeyValue(
 }
 
 type PositionedLine = {
+  personalCell?: boolean;
   text: string;
   x: number;
   y: number;
@@ -74,7 +75,7 @@ type PositionedLine = {
  */
 function reconstructPageLines(
   items: StructuredTextItem[],
-  { excludeLinePatterns, pdfSignaturePair }: ConnectorExtractionProfile,
+  { excludeLinePatterns, pdfSignaturePair, pii }: ConnectorExtractionProfile,
 ): PositionedLine[] {
   const nonEmpty = items.filter((item) => item.str.length > 0);
   if (nonEmpty.length === 0) return [];
@@ -125,8 +126,23 @@ function reconstructPageLines(
     }
     let line = "";
     let prevEnd: number | null = null;
+    let lastInk: number | undefined;
+    let cellStart = 0;
+    let personalCell = false;
     for (const item of bucket.items) {
       const part = item.str;
+      // PDF.js can represent a column gap as a space of arbitrary width.
+      // Compare visible glyphs before flattening the gap to a single space.
+      if (pii?.pdfLiteralEvidence && part.trim()) {
+        if (lastInk !== undefined && item.x - lastInk > (item.fontSize || 10)) {
+          const cell = normalizeLine(line.slice(cellStart));
+          personalCell ||=
+            !pii.pdfLiteralEvidence.cover.test(cell) &&
+            pii.pdfLiteralEvidence.personalCell.test(cell);
+          cellStart = line.length;
+        }
+        lastInk = item.x + item.width;
+      }
       if (prevEnd !== null) {
         const gap = item.x - prevEnd;
         const spaceThreshold = Math.max(1.5, (item.fontSize || 10) * 0.18);
@@ -144,6 +160,7 @@ function reconstructPageLines(
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
       lines.push({
+        personalCell,
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,
@@ -341,6 +358,8 @@ export async function parsePdfDocument(
           }
           activeHeading = headingMatch.heading;
           const sec = startSection(activeHeading, true);
+          if (layout[index]?.personalCell)
+            sec.pdfPersonalCells = { heading: true, rows: [] };
           if (headingMatch.remainder) {
             sec.lines.push(headingMatch.remainder);
             const kv = extractInlineKeyValue(
@@ -356,6 +375,10 @@ export async function parsePdfDocument(
           continue;
         }
         const sec = currentSection ?? startSection(activeHeading);
+        if (layout[index]?.personalCell) {
+          sec.pdfPersonalCells ??= { heading: false, rows: [] };
+          sec.pdfPersonalCells.rows.push(sec.lines.length);
+        }
         const previous = layout[index - 1];
         if (
           profile.pii?.pdfLiteralEvidence &&

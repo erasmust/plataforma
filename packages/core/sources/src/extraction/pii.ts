@@ -530,7 +530,7 @@ export function sanitizeDocumentPii(
     : undefined;
   for (const [
     sectionIndex,
-    { pdfRoleEnds, pdfLineBreaks, ...section },
+    { pdfRoleEnds, pdfLineBreaks, pdfPersonalCells, ...section },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
     const reprinted =
@@ -578,6 +578,7 @@ export function sanitizeDocumentPii(
       )
         privateHeadings.add(cleanHeading.text);
     }
+    if (pdfPersonalCells?.heading) privateHeadings.add(cleanHeading.text);
     if (privateHeadings.has(cleanHeading.text)) {
       pendingPersonalValue = false;
       if (name) {
@@ -634,7 +635,14 @@ export function sanitizeDocumentPii(
       if (name) name.ambiguous = true;
       for (let row = first; row <= last; row++) withheld.add(row);
     }
-    if (name) name.cells = cells.get(section.id);
+    if (name) {
+      const personal = cells.get(section.id) ?? new Map<number, boolean>();
+      for (const row of pdfPersonalCells?.rows ?? []) {
+        name.ambiguous = true;
+        if (!personal.has(row)) personal.set(row, true);
+      }
+      name.cells = personal;
+    }
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
       rules?.inlineLabelPatterns,
