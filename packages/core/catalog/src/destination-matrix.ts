@@ -9,7 +9,9 @@ import { z } from "zod";
 import type { EditionRecord } from "./queries.ts";
 import { academicYear, id, nonBlank, period } from "./validation.ts";
 
-const citation = z.object({
+// PostgreSQL returns UUIDs in lowercase. Compare identities in that same form.
+const coverageId = id.toLowerCase();
+const citation = z.strictObject({
   sourceUrl: z.url(),
   sourceQuote: nonBlank,
 });
@@ -18,32 +20,48 @@ const citation = z.object({
 // can document a gap but must never contribute any guide URLs.
 const pilotSchema = citation.extend({
   packageId: z.enum(["I1-10", "I1-18"]),
-  originInstitutionId: id,
-  degreeId: id,
-  institutionId: id,
-  destinationCentreId: id.nullable(),
+  originInstitutionId: coverageId,
+  degreeId: coverageId,
+  institutionId: coverageId,
+  destinationCentreId: coverageId.nullable(),
   connectorId: nonBlank.nullable(),
 });
 
 // Independently reviewed positive links from the team's private pilot
 // register. A guide's own assessment or a code match alone is insufficient.
 const reviewedLink = citation.extend({
-  offerId: id,
+  offerId: coverageId,
   academicYear,
   period,
-  code: nonBlank,
+  code: nonBlank.refine((code) => code === code.trim()),
 });
 
-const coverageContext = z.object({
-  asOf: z.iso.date(),
-  pilots: z.array(pilotSchema).max(500).readonly(),
-  reviewedLinks: z.array(reviewedLink).max(5000).readonly().optional(),
+const maxGuides = 5000;
+
+// Bound each list and the combined guide count before parsing any entries.
+function boundedList(limit: number) {
+  return z.custom<unknown[]>(
+    (value) => Array.isArray(value) && value.length <= limit,
+  );
+}
+
+const registrySchema = z.strictObject({
+  pilots: boundedList(500).pipe(z.array(pilotSchema)).readonly(),
+  reviewedLinks: boundedList(5000)
+    .pipe(z.array(reviewedLink))
+    .readonly()
+    .optional(),
 });
+
+const coverageContext = registrySchema.extend({ asOf: z.iso.date() });
 
 export type DestinationCoverageContext = z.infer<typeof coverageContext>;
 
 export function validateContext(input: DestinationCoverageContext) {
-  const context = coverageContext.parse(input);
+  return checkContext(coverageContext.parse(input));
+}
+
+function checkContext(context: DestinationCoverageContext) {
   for (const pilot of context.pilots) {
     assertHttpUrl(pilot.sourceUrl);
     if (pilot.connectorId) validateDestinationGuideUrls(pilot.connectorId, []);
@@ -54,10 +72,10 @@ export function validateContext(input: DestinationCoverageContext) {
 
 // A reviewed, server-side inventory defines the scope. URLs and quotes
 // never come from the viewer, and are not part of the matrix response.
-const scopeSchema = z.object({
-  institutionId: id,
-  destinationCentreId: id.nullable(),
-  offerId: id.nullable(),
+const scopeSchema = z.strictObject({
+  institutionId: coverageId,
+  destinationCentreId: coverageId.nullable(),
+  offerId: coverageId.nullable(),
   connectorId: nonBlank.nullable(),
   academicYear,
   period,
@@ -66,23 +84,43 @@ const scopeSchema = z.object({
     .nullable(),
   guides: z
     .array(
-      z.object({
+      z.strictObject({
         code: nonBlank.trim(),
         url: z.url().nullable(),
         // Explicit editorial assessment, never inferred from an offer's existence.
         applicability: citation.extend({ applies: z.boolean() }).optional(),
       }),
     )
-    .max(5000)
+    .max(maxGuides)
     .readonly(),
 });
 
 export type DestinationCoverageScope = z.infer<typeof scopeSchema>;
 
+const scopesSchema = boundedList(500)
+  .refine((scopes) => {
+    let count = 0;
+    for (const scope of scopes) {
+      if (
+        !scope ||
+        typeof scope !== "object" ||
+        !("guides" in scope) ||
+        !Array.isArray(scope.guides)
+      )
+        return false;
+      count += scope.guides.length;
+      if (count > maxGuides) return false;
+    }
+    return true;
+  })
+  .pipe(z.array(scopeSchema));
+
 export function validateScopes(input: readonly DestinationCoverageScope[]) {
-  const scopes = z.array(scopeSchema).max(500).parse(input);
+  return checkScopes(scopesSchema.parse(input));
+}
+
+function checkScopes(scopes: DestinationCoverageScope[]) {
   const keys = new Set<string>();
-  let total = 0;
   for (const scope of scopes) {
     const {
       institutionId,
@@ -93,8 +131,6 @@ export function validateScopes(input: readonly DestinationCoverageScope[]) {
       guides,
       inventory,
     } = scope;
-    total += guides.length;
-    if (total > 5000) throw new Error("destination_inventory_limit");
     const key = JSON.stringify([
       institutionId,
       destinationCentreId,
@@ -122,6 +158,83 @@ export function validateScopes(input: readonly DestinationCoverageScope[]) {
     }
   }
   return scopes;
+}
+
+function indexReviewedLinks(
+  reviewedLinks: DestinationCoverageContext["reviewedLinks"] = [],
+) {
+  const links = new Map<string, z.infer<typeof reviewedLink>>();
+  for (const link of reviewedLinks) {
+    const key = JSON.stringify([
+      link.offerId,
+      link.academicYear,
+      link.period,
+      link.code,
+    ]);
+    if (links.has(key)) throw new Error("destination_duplicate_reviewed_link");
+    links.set(key, link);
+  }
+  return links;
+}
+
+type Pilot = DestinationCoverageContext["pilots"][number];
+
+function matchesPilot(scope: DestinationCoverageScope, pilot: Pilot) {
+  return (
+    pilot.institutionId === scope.institutionId &&
+    pilot.destinationCentreId === scope.destinationCentreId &&
+    pilot.connectorId === scope.connectorId
+  );
+}
+
+const inventoriesV1 = z.strictObject({
+  version: z.literal(1),
+  scopes: scopesSchema,
+});
+const registryV1 = registrySchema.extend({ version: z.literal(1) });
+
+/** Decoded private server documents. The query checks offer identities against the database. */
+export function parseDestinationCoverageInput(
+  inventories: unknown,
+  registry: unknown,
+  asOf: string,
+) {
+  try {
+    const date = coverageContext.shape.asOf.safeParse(asOf);
+    if (!date.success) throw new Error("destination_date_invalid");
+    const inventory = inventoriesV1.safeParse(inventories);
+    if (!inventory.success) throw new Error("destination_inventory_invalid");
+    const register = registryV1.safeParse(registry);
+    if (!register.success) throw new Error("destination_registry_invalid");
+    const scopes = checkScopes(inventory.data.scopes);
+    const { pilots, reviewedLinks } = register.data;
+    const context = checkContext({
+      asOf: date.data,
+      pilots,
+      reviewedLinks,
+    });
+    const pilotKeys = new Set<string>();
+    for (const pilot of pilots) {
+      const key = JSON.stringify([
+        pilot.originInstitutionId,
+        pilot.degreeId,
+        pilot.institutionId,
+        pilot.destinationCentreId,
+        pilot.connectorId,
+      ]);
+      if (pilotKeys.has(key)) throw new Error("destination_duplicate_pilot");
+      pilotKeys.add(key);
+    }
+    for (const scope of scopes) {
+      if (!pilots.some((pilot) => matchesPilot(scope, pilot)))
+        throw new Error("destination_pilot_mismatch");
+    }
+    indexReviewedLinks(reviewedLinks);
+    return { scopes, context };
+  } catch {
+    // Schema and connector errors can include private keys, URLs and citations.
+    throw new Error("destination_coverage_input_invalid");
+  }
 }
 
 type EditionValues = Pick<
@@ -215,17 +328,7 @@ export function buildDestinationMatrix(
   },
   { asOf, pilots, reviewedLinks = [] }: DestinationCoverageContext,
 ) {
-  const links = new Map<string, z.infer<typeof reviewedLink>>();
-  for (const link of reviewedLinks) {
-    const key = JSON.stringify([
-      link.offerId,
-      link.academicYear,
-      link.period,
-      link.code,
-    ]);
-    if (links.has(key)) throw new Error("destination_duplicate_reviewed_link");
-    links.set(key, link);
-  }
+  const links = indexReviewedLinks(reviewedLinks);
   const editions = new Map(
     data.publications.map((item) => [
       `${item.current.extractionId}/${item.current.academicYear}`,
@@ -260,9 +363,7 @@ export function buildDestinationMatrix(
     if (
       !pilots.some(
         (pilot) =>
-          pilot.institutionId === institutionId &&
-          pilot.destinationCentreId === destinationCentreId &&
-          pilot.connectorId === connectorId &&
+          matchesPilot(scope, pilot) &&
           (!offer ||
             (pilot.originInstitutionId === offer.originInstitutionId &&
               pilot.degreeId === offer.degreeId)),
