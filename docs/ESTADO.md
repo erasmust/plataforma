@@ -12,7 +12,7 @@
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. En FU-01, revisar por separado las incidencias sin código y las asignaturas sin guía. Cotejar en privado la continuidad de las citas con originales retenidos. Mantener las dudas en revisión.
 
-**Milán (#342, #21).** Contrastar en privado la cabecera de FU-09, su cita y la huella AR-13 antes de reextraer el lote. Revisar las fichas que sitúen la fila docente antes de los créditos. Mantener separadas las asociaciones de cada plan.
+**Milán (#353, #21).** Antes de reextraer el lote, contrastar en privado FU-09 1.2.1 con los cuatro temarios acortados en el [cotejo de cabeceras](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796). Revisar las citas y la marca parcial AR-13. Mantener en revisión la ficha con varios códigos y separar las asociaciones de cada plan.
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869076728)).** Cotejar en privado las cinco citas de frecuencia con los originales que sigan disponibles. Comprobar la página y el intervalo con FU-08 1.2.1 y conservar las revisiones previas. La oferta de intercambio por edición sigue pendiente de comprobación.
 
@@ -114,6 +114,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 19/12/2026 · I1-11 (#353). FU-09 1.2.1 deja en revisión los cortes de temario o resultados de aprendizaje al retirar información docente. Las pruebas con HTML ficticio comprueban que las citas respeten los cortes y que los empates con lectura parcial queden pendientes.
 - 19/12/2026 · I1-11 (#342). FU-09 1.2.0 conserva la cita multilínea, separa los planes del temario y retira tablas docentes incluso con cabeceras `td`. Comprueba los códigos y los créditos antes y después del saneamiento. Los empates con evidencia parcial quedan pendientes. Comprobado con HTML ficticio.
 - 19/12/2026 · I1-17 (#346). FU-01 conserva las incidencias sin código como incidencias de plan. La reanudación, el preflight y el informe interpretan el antiguo marcador `PLAN` como `null`. Comprobado con datos ficticios.
 - 19/12/2026 · I1-11 (#344). En PDF ficticios, FU-08 1.2.1 separa el rótulo de la frecuencia y conserva por separado los avisos literales. Un salto de página o un corte al retirar contactos, incluso una sección docente entera, deja el periodo en revisión y marca la lectura como parcial.
@@ -123,4 +124,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 19/12/2026 · I1-17 (#302). FU-01 1.5.0 retira contactos partidos entre páginas y conserva las citas separadas. Un empate con lectura parcial requiere revisión.
 - 19/12/2026 · PR-14 (#306). Fernán y Juan aprueban en D29 I1-19 (#318), la matriz de cobertura de los destinos piloto, de solo lectura y sin migraciones ni permisos nuevos. M6-16, M6-17 y M6-18 quedan aparcados hasta tener la validación con estudiantes (M5, #62).
 - 18/12/2026 · S-12 (D09). El despliegue a `pruebas` solo se lanza tras un push a `main` de este repositorio. Antes, una PR desde un fork con una rama llamada `main` podía construirse y desplegarse con las credenciales del entorno. Una prueba lo impide.
-- 18/12/2026 · I2-05 (#29). Un control sintético con dos materias de origen que compiten por una candidata registra el orden del catálogo, el recorte a K y el reparto del modo parcial. El reparto actual depende del orden de los códigos de origen. Sin cambios en el motor.
