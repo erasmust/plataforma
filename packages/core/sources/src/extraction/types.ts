@@ -253,6 +253,8 @@ export type PiiProfileRules = {
     /** A separate column can begin with a label immediately followed by its value. */
     personalCellStart: RegExp;
     roleInProse: (line: string, next: string) => boolean;
+    /** A possible code label suffices to block attribution in a withheld section. */
+    codeHint: RegExp;
     /** Identify a declaration even when the value must be discarded. */
     declarationField: (
       line: string,

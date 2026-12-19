@@ -31,8 +31,9 @@ export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
 export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.6.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
-const codeLabel =
-  /^(?:c[oó]digo(?:\s+de\s+la\s+asignatura)?|cod\.?\s*asignatura)$/i;
+const codeName =
+  /(?:c[oó]digo(?:\s+de\s+la\s+asignatura)?|cod\.?\s*asignatura)/;
+const codeLabel = new RegExp(`^${codeName.source}$`, "i");
 const creditPrefix =
   /^(?:n\.?[º°o.]?\s*(?:(?:of|de)\s+)?)?(?:credits|cr[eé]ditos)(?:\s+ects)?(?:\s+de la asignatura)?/i;
 const creditLabel = new RegExp(`${creditPrefix.source}$`, "i");
@@ -199,6 +200,10 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     pdfLiteralEvidence: {
       cover,
       declarationField,
+      codeHint: new RegExp(
+        String.raw`(?<![\p{L}\p{N}])${codeName.source}(?=\s|[:：]|$)`,
+        "iu",
+      ),
       personalCell,
       personalCellStart: new RegExp(
         `^(?:${staffRole.source}|${fullName.source})`,

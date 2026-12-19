@@ -563,18 +563,18 @@ export function sanitizeDocumentPii(
       name.incompleteAssignment = false;
     }
     const omitSection = () => {
-      // A private heading can conceal a second course. Retain only the
-      // existence of the identification and the number of code labels.
-      if (
-        section.heading &&
-        pdfDeclarations &&
-        literalRules?.identification.test(section.heading)
-      ) {
-        pdfDeclarations.withheldIdentification = true;
-        pdfDeclarations.damaged.add("code");
+      // Any private section can conceal a second course. Count label
+      // hints without parsing or keeping the corresponding values.
+      if (literalRules && pdfDeclarations) {
+        const heading = section.heading ?? "";
+        let hidden = Number(literalRules.codeHint.test(heading));
         for (const line of section.lines)
-          if (literalRules.declarationField(line) === "code")
-            pdfDeclarations.codeRows++;
+          if (literalRules.codeHint.test(line)) hidden++;
+        if (hidden || literalRules.identification.test(heading)) {
+          pdfDeclarations.codeRows += hidden;
+          pdfDeclarations.withheldIdentification = true;
+          pdfDeclarations.damaged.add("code");
+        }
       }
       pendingPersonalValue = false;
       if (name) name.active = false;
