@@ -57,12 +57,110 @@ const mixedCredits = fourCells(
   "STAFFMARK",
 );
 
+const table = (body: string) => `<table class="BoxInfoCard">${body}</table>`;
+const cell = (text: string) => `<tr><td>${text}</td></tr>`;
+const middle = (method: string) => `A lecturer presents Method ${method}.`;
+
+function sectionGuide(heading: string, body: string, extra = "") {
+  const input = guide(course("012345 - FIRST") + staff);
+  const control =
+    heading === "Topics"
+      ? "<h2>Expected learning outcomes</h2><p>Build a model.</p>"
+      : "<h2>Topics</h2><p>Synthetic models.</p>";
+  input.bytes = Buffer.from(
+    input.bytes.toString().replace(
+      /<h2>Topics[\s\S]*<\/body>/,
+      `${control}<table class="BodyInfoCard"><tr><td class="TitleInfoCard">${heading}</td></tr></table>
+     ${body}<h2>Other</h2>${extra}</body>`,
+    ),
+  );
+  return input;
+}
+
+describe("FU-09 · section continuity", () => {
+  for (const [heading, field, other] of [
+    ["Topics", "contents", "learningOutcomes"],
+    ["Expected learning outcomes", "learningOutcomes", "contents"],
+  ] as const) {
+    const separate = (text: string) => table(cell(text));
+    const parts = (text: string) => ["Start.", text, "End."];
+    it.each([
+      ["three tables", parts(middle("A")).map(separate).join("")],
+      ["whole table", table(parts(middle("A")).map(cell).join(""))],
+      ["one row", table(cell("Start.") + staff + cell("End."))],
+      ["first", separate(middle("A")) + "<p>End.</p>"],
+      ["last", "<p>Start.</p>" + separate(middle("A"))],
+      ["selector", `<p>Start.${directory}End.</p>`],
+      ["text", "<p>Start. hidden@example.invalid End.</p>"],
+    ])(
+      `withholds interrupted ${heading} (%s) even with a fallback`,
+      async (_, body) => {
+        const input = sectionGuide(
+          heading,
+          body,
+          table(row(heading, "Fallback.")),
+        );
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        expect(result.fields[field]).toBeNull();
+        expect(result.fields[other]).toBe(
+          heading === "Topics" ? "Build a model." : "Synthetic models.",
+        );
+        expect(result.fields).toMatchObject({
+          title: "FIRST",
+          code: "012345",
+          credits: { value: "5.00", system: "CFU" },
+        });
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.reasons).toContain(
+          `doubtful:${field}:unlocatable_evidence`,
+        );
+        expect(
+          result.fragments.some(
+            (f) => f.field === field || f.locator.section === heading,
+          ),
+        ).toBe(false);
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        expect(projection?.partial).toBe(true);
+        expect(JSON.stringify([result, projection])).not.toMatch(
+          /STAFFMARK|PRIVATE|hidden@|Method A/,
+        );
+      },
+    );
+
+    it(`keeps intact ${heading} across tables after a header with staff`, async () => {
+      const lines = parts("Clean.");
+      const input = sectionGuide(heading, lines.map(separate).join("") + plans);
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields[field]).toBe(lines.join("\n"));
+      expect(result.fragments.find((f) => f.field === field)?.text).toBe(
+        lines.join("\n"),
+      );
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(false);
+    });
+  }
+});
+
 describe("FU-09 · equal sanitized fingerprints", () => {
   const first = course("012345 - FIRST");
   const other = course("045678 - SECOND<br>Lecturer(s) STAFFMARK");
   const clean = guide(first);
   const mixed = guide(first + other);
   const credits = guide(first + mixedCredits);
+  const continuous = sectionGuide("Topics", "<p>Start.</p><p>End.</p>");
+  const cut = (method: string) =>
+    sectionGuide(
+      "Topics",
+      `<p>Start.</p>${table(cell(middle(method)))}<p>End.</p>`,
+    );
+  const cutA = cut("A");
+  const cutB = cut("B");
 
   it.each([
     ["second code added", clean, mixed, "failed"],
@@ -70,6 +168,9 @@ describe("FU-09 · equal sanitized fingerprints", () => {
     ["credits concealed", clean, credits, "failed"],
     ["credits restored", credits, clean, "failed"],
     ["two ambiguous originals", mixed, credits, "failed"],
+    ["block removed", continuous, cutA, "failed"],
+    ["block restored", cutA, continuous, "failed"],
+    ["hidden block changed", cutA, cutB, "failed"],
     [
       "print date only",
       guide(first + staff, "<p>Print date: 01/01/2026</p>"),
@@ -133,7 +234,7 @@ describe("FU-09 · equal sanitized fingerprints", () => {
         );
         expect(fingerprint.normalizerVersion).toBe(
           polimiHtmlNormalizer.version +
-            (input === mixed || input === credits ? "+partial" : ""),
+            ([mixed, credits, cutA, cutB].includes(input) ? "+partial" : ""),
         );
       }
     },
@@ -565,9 +666,9 @@ describe("FU-09 · course title evidence", () => {
     expect(
       result.fragments.find((f) => f.field === "title")?.locator.startOffset,
     ).toBe(result.document.sections[0]?.text.lastIndexOf("SYNTHETIC MODELS"));
-    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.0");
+    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.1");
     expect(result.extractorVersion).toBe(
-      "rules@1.0.0+polimi-scheda-html@1.2.0",
+      "rules@1.0.0+polimi-scheda-html@1.2.1",
     );
   });
 
