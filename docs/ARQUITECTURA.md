@@ -554,6 +554,27 @@ El mismo comando admite los manifiestos v1 de UAM y URJC, juntos o por separado.
 
 La prueba `pnpm test:integration tests/integration/origin-plan-coverage.test.ts tests/integration/engine-analysis.test.ts` cubre el informe, la selección y el análisis con guías ficticias en la base de integración.
 
+**Cotejar dos muestras de evaluación sin mostrar las etiquetas (I2-03)**
+
+Antes de sumar casos, compara los dos índices en privado. Conserva cada revisión por separado. El [cotejo de #27](https://github.com/erasmust/plataforma/issues/27#issuecomment-7868714647) sirve de ejemplo. Una hoja con las respuestas ocultas sigue conteniendo las respuestas. Genera un índice nuevo solo con los campos de identificación y procedencia necesarios, sin textos, enlaces, juicios, predicciones ni datos personales.
+
+| Qué comparar | Cómo resolver el cruce |
+| --- | --- |
+| Par de materias | Fija el plan de origen y compara institución y código en cada lado, respetando la dirección origen → destino. Un identificador local puede cambiar entre borradores. |
+| Edición de cada lado | Comprueba curso, periodo, edición, captura y extracción. Contrasta las huellas de archivo y de texto junto con las versiones del normalizador y del extractor (AR-13). Un PDF firmado de nuevo puede cambiar de bytes sin cambiar de contenido. Si faltan versiones comparables, deja el caso pendiente. |
+| Consulta | Conserva la lista ordenada de ediciones candidatas o su huella calculada con el mismo procedimiento en los dos índices. Si cambia el catálogo, registra dos condiciones de evaluación del mismo par. Comprueba qué edición se eligió cuando coinciden varios códigos con periodos distintos. |
+
+Cuenta por separado coincidencias, ediciones distintas, casos exclusivos y cruces sin determinar. Comprueba si hay materias o familias compartidas entre desarrollo y contraste, incluso entre las candidatas que no forman parte de un par. Si se consultaron los resultados para ajustar una variante, reserva casos nuevos para la evaluación independiente. El doble etiquetado y la resolución de discrepancias corresponden al equipo.
+
+Desde la raíz, con Node 24, valida cada CSV por separado y ejecuta el control sintético sin proveedor. `CSV` apunta al fichero privado con cabecera `origin_edition_id,destination_edition_id,label`.
+
+```sh
+pnpm eval:engine --validate-csv "$CSV"
+AI_ENABLED=false AI_MONTHLY_BUDGET_MICRO_EUR=0 pnpm eval:engine --k 1,3,5,10 --primary-k 10 --ai-disabled --json
+```
+
+El [validador](../packages/core/engine/src/evaluation-csv.ts) comprueba el formato, los identificadores, las etiquetas admitidas y los pares duplicados dentro del fichero. El [segundo comando](../apps/worker/src/commands/eval-engine.ts) usa los escenarios sintéticos al omitir `--suite`. Ninguno coteja dos muestras, verifica las citas ni acredita la calidad de las recomendaciones reales. Mantén fuera de Git los índices, las respuestas y la salida detallada.
+
 **Una acción de permiso nueva**
 1. Añádela a `ResourceFor` con el tipo de recurso sobre el que actúa (`GlobalResource`, `InstitutionResource` o `UserResource`), y a `EXPECTED_KIND`. Escribe su regla en el `switch` de `authorize` (los helpers `hasActiveMembership`, `membershipCovers` y `ownsResource` son internos de `authorization.ts` y nunca salen de `@ea/identity`).
    - **Acciones del equipo** (por ejemplo, `team.institutions.manage` en I1-07): son globales (`GlobalResource`), exigen `team` global y verificación en dos pasos, y usan la función común `authorizeTeamAction` para no olvidar la 2FA. El identificador que llega en la petición solo elige el registro, nunca decide el acceso.
