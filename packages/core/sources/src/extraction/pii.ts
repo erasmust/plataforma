@@ -4,6 +4,12 @@ import {
   phonePatterns,
   wrappedPdfContacts,
 } from "./pdf-contacts.ts";
+import {
+  collectPdfTitles,
+  type IntactRow,
+  type PdfTitleEvidence,
+  pdfTitleSpans,
+} from "./pdf-evidence.ts";
 import { normalizeLine } from "./text.ts";
 import type {
   HtmlSectionAnchors,
@@ -288,6 +294,40 @@ export function stripInlinePiiLines(
 type CleanLine = { text: string; offset: number };
 type TextRange = { startOffset: number; endOffset: number };
 
+// Directory URLs are scrubbed after inline names. Locate the surviving
+// pieces independently, never searching inside a removed URL for a match.
+function literalPieces(
+  line: string,
+  clean: ScrubTextResult,
+  rules?: PiiProfileRules,
+) {
+  const { text, breakdown } = clean;
+  if (!rules?.pdfLiteralEvidence || !breakdown.personalUrls) {
+    const column = line.indexOf(text);
+    return column < 0 ? [] : [{ column, text, offset: 0 }];
+  }
+  const pieces: { column: number; text: string; offset: number }[] = [];
+  let start = 0;
+  let offset = 0;
+  const take = (end: number) => {
+    const part = line.slice(start, end);
+    const value = tidyAfterScrub(part);
+    const column = part.indexOf(value);
+    if (value && column >= 0) {
+      pieces.push({ column: start + column, text: value, offset });
+      offset += value.length + 1;
+    }
+  };
+  for (const pattern of rules.personalUrlPatterns ?? []) {
+    for (const match of line.matchAll(ensureGlobal(pattern))) {
+      take(match.index);
+      start = match.index + match[0].length;
+    }
+  }
+  take(line.length);
+  return pieces.map((p) => p.text).join(" ") === text ? pieces : [];
+}
+
 function redactedValueOffset(
   anchor: NonNullable<KeyValuePair["htmlValueAnchor"]>,
   rawLine: string | undefined,
@@ -317,6 +357,8 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** Complete, sanitized PDF declarations and coverage of the original spans. */
+  pdfTitles?: PdfTitleEvidence;
 };
 
 /**
@@ -368,7 +410,12 @@ export function sanitizeDocumentPii(
     breakdown.inlineZones += contacts.withdrawnPrefixes;
   }
 
-  for (const { pdfRoleEnds, ...section } of document.sections) {
+  const literalRules =
+    document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
+  const pdfTitles: PdfTitleEvidence | undefined = literalRules
+    ? { citations: [], incomplete: false }
+    : undefined;
+  for (const { pdfRoleEnds, pdfLineBreaks, ...section } of document.sections) {
     const repeatedHeading =
       (name?.afterRow || name?.incompleteAssignment) &&
       section.heading &&
@@ -400,7 +447,11 @@ export function sanitizeDocumentPii(
         ? rules.pdfAnonymousAssignment
         : undefined;
     const contactLines = contacts?.maskedLines.get(section.id);
+    const breaks = pdfLineBreaks && new Set(pdfLineBreaks);
+    const titles = literalRules ? pdfTitleSpans(section, literalRules) : [];
+    const intactRows = new Map<number, IntactRow>();
     const trackPdf =
+      literalRules ||
       contactLines ||
       (assignment &&
         (pdfRoleEnds ||
@@ -415,10 +466,23 @@ export function sanitizeDocumentPii(
       section.pairs.some((pair) => pair.htmlValueAnchor)
         ? []
         : undefined;
+    const lines =
+      contactLines || titles.length
+        ? section.lines.map((line, index) => {
+            const masked = contactLines?.get(index) ?? line;
+            // A title label must not shield a nested personal label from the
+            // usual inline and wrapped-name checks, including on the next row.
+            const prefix = literalRules?.titleLabel.exec(masked)?.[0];
+            if (!prefix) return masked;
+            const value = masked.slice(prefix.length);
+            return isInlinePiiLine(value, rules?.inlineLabelPatterns) ||
+              matchesAny(value, rules?.inlineLinePatterns)
+              ? value
+              : masked;
+          })
+        : section.lines;
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
-      contactLines
-        ? section.lines.map((line, index) => contactLines.get(index) ?? line)
-        : section.lines,
+      lines,
       rules?.inlineLabelPatterns,
       rules?.inlineLinePatterns,
       pendingPersonalValue && !section.headingOnPage,
@@ -439,6 +503,7 @@ export function sanitizeDocumentPii(
     const cleanLines: string[] = [];
     const ranges: TextRange[] = [];
     let previousEndLine = -2;
+    let previousRow = -1;
     const cleanSourceLines = new Map<string, CleanLine>();
     let cleanOffset = 0;
     for (const [index, line] of kept.entries()) {
@@ -447,33 +512,67 @@ export function sanitizeDocumentPii(
       if (scrubbed.text.length > 0) {
         const origin = anchors?.[index];
         if (trackPdf && origin) {
+          const row = origin.lineIndex;
+          const sourceLine = section.lines[row];
+          // A terminal comma or hyphen in a wrapped title is lexical.
+          // Preserve only that punctuation on otherwise unmodified rows.
+          if (
+            sourceLine === line &&
+            /[\p{L}\p{N}][,-]$/u.test(line) &&
+            scrubbed.text === line.slice(0, -1) &&
+            !sumPiiBreakdown(scrubbed.breakdown) &&
+            titles.some((s) => s.first <= row && row < s.last) &&
+            !breaks?.has(row + 1) &&
+            anchors?.[index + 1]?.lineIndex === row + 1 &&
+            kept[index + 1] === section.lines[row + 1]
+          )
+            scrubbed.text = line;
+          if (
+            literalRules &&
+            (titles.length || section.pairs.length) &&
+            sourceLine === scrubbed.text &&
+            sourceLine === line
+          ) {
+            intactRows.set(row, {
+              index: cleanLines.length,
+              text: scrubbed.text,
+              offset: cleanOffset,
+            });
+          }
           // A redacted line, or even punctuation removed at a line break,
           // prevents a single literal citation spanning both sides.
-          const sourceLine = section.lines[origin.lineIndex];
-          const column =
-            sourceLine?.indexOf(scrubbed.text, origin.column) ?? -1;
-          if (sourceLine && column >= 0) {
-            const endOffset = cleanOffset + scrubbed.text.length;
+          const pieces = literalPieces(line, scrubbed, rules);
+          for (const piece of pieces) {
+            const column = origin.column + piece.column;
+            if (!sourceLine?.startsWith(piece.text, column)) continue;
+            const startOffset = cleanOffset + piece.offset;
+            const endOffset = startOffset + piece.text.length;
             const previous = ranges.at(-1);
             if (
               previous &&
               column === 0 &&
+              !breaks?.has(row) &&
               previousEndLine + 1 === origin.lineIndex
             )
               previous.endOffset = endOffset;
-            else ranges.push({ startOffset: cleanOffset, endOffset });
+            else ranges.push({ startOffset, endOffset });
             previousEndLine =
-              column + scrubbed.text.length === sourceLine.length
+              column + piece.text.length === sourceLine.length
                 ? origin.lineIndex
                 : -2;
-          } else previousEndLine = -2;
+          }
         } else if (origin) {
           cleanSourceLines.set(`${origin.lineIndex}:${origin.column}`, {
             text: scrubbed.text,
             offset: cleanOffset,
           });
         }
-        cleanLines.push(scrubbed.text);
+        // The mask splits a physical row to protect both sides separately.
+        // Keep a single space for display, without merging the source runs.
+        if (literalRules && origin && previousRow === origin.lineIndex)
+          cleanLines[cleanLines.length - 1] += ` ${scrubbed.text}`;
+        else cleanLines.push(scrubbed.text);
+        previousRow = origin?.lineIndex ?? -1;
         cleanOffset += scrubbed.text.length + 1;
       }
     }
@@ -484,7 +583,7 @@ export function sanitizeDocumentPii(
     );
     const cleanPairs: KeyValuePair[] = [];
     const text = cleanLines.join("\n");
-    for (const { htmlValueAnchor, ...pair } of section.pairs) {
+    for (const { htmlValueAnchor, pdfRow, ...pair } of section.pairs) {
       const label = normalizePiiLabel(pair.label);
       const firstValueLine = pair.value.split("\n", 1)[0];
       const pairLine = `${label}: ${pair.value}`;
@@ -504,14 +603,20 @@ export function sanitizeDocumentPii(
       const scrubbedVal = scrubPiiText(safeValueLines.join("\n"), rules);
       // Avoid double-counting pattern removals that were already counted in `section.lines`.
       if (safeLabel && scrubbedVal.text) {
-        const offset =
-          htmlValueAnchor &&
-          redactedValueOffset(
-            htmlValueAnchor,
-            section.lines[htmlValueAnchor.lineIndex],
-            cleanSourceLines,
-            rules,
-          );
+        // A redacted row cannot regenerate a pair from its old value. An
+        // earlier occurrence of the same words is not evidence for the label.
+        const row = pdfRow === undefined ? undefined : intactRows.get(pdfRow);
+        if (pdfRow !== undefined && !row?.text.endsWith(scrubbedVal.text))
+          continue;
+        const offset = row
+          ? row.offset + row.text.length - scrubbedVal.text.length
+          : htmlValueAnchor &&
+            redactedValueOffset(
+              htmlValueAnchor,
+              section.lines[htmlValueAnchor.lineIndex],
+              cleanSourceLines,
+              rules,
+            );
         const verified =
           offset !== undefined && text.startsWith(scrubbedVal.text, offset);
         cleanPairs.push({
@@ -542,6 +647,15 @@ export function sanitizeDocumentPii(
       if (cleanHeading.text || text.length > 0)
         cleanSections.push(cleanSection);
       if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+      if (literalRules && pdfTitles && titles.length)
+        collectPdfTitles(
+          pdfTitles,
+          cleanSection,
+          literalRules,
+          titles,
+          intactRows,
+          breaks,
+        );
       if (
         document.format === "pdf" &&
         section.id === document.sections[0]?.id &&
@@ -592,6 +706,7 @@ export function sanitizeDocumentPii(
   });
 
   return {
+    ...(pdfTitles ? { pdfTitles } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
     document: {

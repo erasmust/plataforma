@@ -31,6 +31,8 @@ export type KeyValuePair = {
   selector: string | null;
   /** Position in the parser's section lines before text redaction. */
   htmlValueAnchor?: { lineIndex: number; column: number };
+  /** Transient origin of an inline PDF label, before redaction. */
+  pdfRow?: number;
   /** Position of the value in the redacted section text, when verified. */
   valueOffset?: number;
 };
@@ -48,6 +50,8 @@ export type StructuredSection = {
   headingOnPage?: boolean;
   /** Transient positions of roles at the end of a verified table cell. */
   pdfRoleEnds?: number[];
+  /** Rows preceded by an excluded line. Discarded during sanitization. */
+  pdfLineBreaks?: number[];
   path: string[];
   page: number | null;
   selector: string | null;
@@ -238,6 +242,17 @@ export type PiiProfileRules = {
   pdfNameLabels?: RegExp[];
   /** Inspect wrapped contact lines within a continuous PDF section. */
   pdfWrappedContacts?: boolean;
+  /** Track literal ranges and validate complete title declarations before and after redaction. */
+  pdfLiteralEvidence?: {
+    cover: RegExp;
+    identification: RegExp;
+    titleLabel: RegExp;
+    titleBoundary: (
+      line: string,
+      index: number,
+      lines: readonly string[],
+    ) => boolean;
+  };
   /** Titles in wrapped personal values, including outside the syllabus. */
   pdfNamePrefix?: RegExp;
   /** A bare role can introduce an impersonal assignment within a syllabus.

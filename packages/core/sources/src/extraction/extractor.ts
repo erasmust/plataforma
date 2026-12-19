@@ -7,6 +7,7 @@ import {
   resolveSelectedHtmlLanguages,
 } from "./html-declarations.ts";
 import { type ParsedHtmlResult, parseHtmlDocument } from "./html-parser.ts";
+import { displayPdfTitle, pdfLocatorCheck } from "./pdf-evidence.ts";
 import { parsePdfDocument } from "./pdf-parser.ts";
 import {
   sanitizeDocumentPii,
@@ -408,6 +409,11 @@ export async function extractDocument(
 
   const fragments: ExtractedFragment[] = [];
   const doubtfulFields: QualityIssue[] = [];
+  const canCite =
+    sanitized.pdfTitles && sanitized.pdfTextRanges
+      ? pdfLocatorCheck(sanitized.pdfTextRanges)
+      : undefined;
+  const unlocatable = new Set<ExtractedFieldName>();
   let reviewUnstructuredLanguage = false;
   let orderIndex = 0;
 
@@ -418,6 +424,10 @@ export async function extractDocument(
   ) => {
     const trimmed = text.trim();
     if (!trimmed) return;
+    if (canCite && !canCite(locator, trimmed)) {
+      if (field !== "section") unlocatable.add(field);
+      return;
+    }
     fragments.push({
       field,
       text: trimmed,
@@ -441,6 +451,27 @@ export async function extractDocument(
 
   for (const field of ALL_FIELDS) {
     if (hasMultipleCourseCodes) break;
+    if (field === "title" && sanitized.pdfTitles) {
+      const { citations, incomplete } = sanitized.pdfTitles;
+      const values = new Set(
+        citations.map(({ text }) => displayPdfTitle(text)),
+      );
+      const source = citations.find(({ locator, text }) =>
+        canCite?.(locator, text),
+      );
+      if (values.size > 1) {
+        doubtfulFields.push({ field, reason: "conflicting_values" });
+      } else if (source) {
+        const title = displayPdfTitle(source.text);
+        if (isPlaceholder(title, profile.placeholderPatterns))
+          doubtfulFields.push({ field, reason: "placeholder" });
+        else {
+          fields.title = title;
+          pushFragment(field, source.text, source.locator);
+        }
+      } else if (incomplete || citations.length) unlocatable.add(field);
+      continue;
+    }
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
 
@@ -656,8 +687,10 @@ export async function extractDocument(
           });
           next = endOffset;
         }
-        if (incomplete || section.text.slice(next, locator.endOffset).trim())
-          doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+        if (incomplete || section.text.slice(next, locator.endOffset).trim()) {
+          if (canCite) unlocatable.add(field);
+          else doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+        }
       }
       continue;
     }
@@ -673,6 +706,9 @@ export async function extractDocument(
       : first.text;
     pushFragment(field, first.text, first.locator);
   }
+
+  for (const field of unlocatable)
+    doubtfulFields.push({ field, reason: "unlocatable_evidence" });
 
   if (profile.includeSectionFragments && !hasMultipleCourseCodes) {
     const existingKeys = new Map<string, Set<number>>();

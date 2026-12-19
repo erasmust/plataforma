@@ -61,7 +61,12 @@ function extractInlineKeyValue(
   return { label, value, page, section, selector: null };
 }
 
-type PositionedLine = { text: string; x: number; y: number };
+type PositionedLine = {
+  text: string;
+  x: number;
+  y: number;
+  sourceIndex: number;
+};
 
 /**
  * Reconstructs ordered visual lines from PDF text items by grouping items with
@@ -102,7 +107,7 @@ function reconstructPageLines(
   }
 
   const lines: PositionedLine[] = [];
-  for (const bucket of buckets) {
+  for (const [sourceIndex, bucket] of buckets.entries()) {
     bucket.items.sort((a, b) => a.x - b.x);
     // A vertical stamp may share its Y coordinate with horizontal body text.
     // Only peel off a complete pair. Keep the line filter for split stamps.
@@ -138,7 +143,12 @@ function reconstructPageLines(
     }
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
-      lines.push({ text: cleaned, x: bucket.items[0]?.x ?? 0, y: bucket.y });
+      lines.push({
+        text: cleaned,
+        x: bucket.items[0]?.x ?? 0,
+        y: bucket.y,
+        sourceIndex,
+      });
     }
   }
 
@@ -338,11 +348,23 @@ export async function parsePdfDocument(
               pageNumber,
               sec.heading,
             );
-            if (kv) sec.pairs.push(kv);
+            if (kv) {
+              if (profile.pii?.pdfLiteralEvidence) kv.pdfRow = 0;
+              sec.pairs.push(kv);
+            }
           }
           continue;
         }
         const sec = currentSection ?? startSection(activeHeading);
+        const previous = layout[index - 1];
+        if (
+          profile.pii?.pdfLiteralEvidence &&
+          previous &&
+          layout[index]?.sourceIndex !== previous.sourceIndex + 1
+        ) {
+          sec.pdfLineBreaks ??= [];
+          sec.pdfLineBreaks.push(sec.lines.length);
+        }
         if (
           assignment?.rowEnd &&
           activeHeading &&
@@ -361,7 +383,10 @@ export async function parsePdfDocument(
         }
         sec.lines.push(line);
         const kv = extractInlineKeyValue(line, pageNumber, sec.heading);
-        if (kv) sec.pairs.push(kv);
+        if (kv) {
+          if (profile.pii?.pdfLiteralEvidence) kv.pdfRow = sec.lines.length - 1;
+          sec.pairs.push(kv);
+        }
       }
     }
 
