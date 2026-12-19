@@ -90,6 +90,29 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     },
   );
 
+  it("mantiene la revisión de una etiqueta personal sin separador", async () => {
+    const r = await read([
+      first,
+      second,
+      [contents, "Objetos.", "Nombre y apellidos", "Marcadorficticio"],
+    ]);
+    expect(r.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(r.fields.contents).toBe("Objetos.");
+    expect(r.projection?.partial).toBe(true);
+  });
+  it.each([
+    ["IV.-Contenidos Nombre y apellidos: Marcadorficticio"],
+    ["IV.-Contenidos Nombre y", "apellidos: Marcadorficticio"],
+    ["IV.-Contenidos First name", "and surname:", "Marcadorficticio"],
+  ])(
+    "retira también la celda personal del propio rótulo (%#)",
+    async (...lines) => {
+      const r = await read([first, second, lines]);
+      expect(r.qualityReport.needsReview).toBe(true);
+      expect(r.projection?.partial).toBe(true);
+      expect(r.fields.contents).toBeNull();
+    },
+  );
   it("protege la etiqueta repartida entre páginas", async () => {
     const r = await read([
       [cover, "Trazado Nombre y"],
@@ -345,6 +368,17 @@ describe("FU-01 · límites de portada y citas", () => {
       expect(r.qualityReport.needsReview).toBe(true);
     },
   );
+  it("una cabecera de portada reimpresa no prueba el fin de la declaración", async () => {
+    const r = await read([
+      [cover, "Asignatura: Trazado"],
+      [cover, mailbox, "experimental", degree],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBeNull();
+    expect(r.projection?.partial).toBe(true);
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
   it("no confunde un intervalo de créditos con prosa del título", async () => {
     const r = await read([
       [cover, title, "Créditos 4 a 9", degree],

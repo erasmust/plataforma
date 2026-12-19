@@ -6,6 +6,7 @@ import {
 } from "./pdf-contacts.ts";
 import {
   collectPdfTitles,
+  displayPdfTitle,
   type IntactRow,
   type PdfDeclarations,
   type PdfTitleEvidence,
@@ -366,7 +367,10 @@ function protectPdfRows(
         name.ambiguous = true;
       const row = rows[last];
       if (!row) continue;
-      const pending = /^[ \t]*[:：]?[ \t]*(?:\n|$)/u.test(text.slice(end));
+      const suffix = text.slice(end);
+      const pending = /^[ \t]*[:：]?[ \t]*(?:\n|$)/u.test(suffix);
+      if (pending && !/[:：]$/.test(match[0]) && !/^[ \t]*[:：]/.test(suffix))
+        name.ambiguous = true;
       const section = cells.get(row.sectionId) ?? new Map<number, boolean>();
       section.set(row.index, pending || !!section.get(row.index));
       cells.set(row.sectionId, section);
@@ -489,6 +493,7 @@ export function sanitizeDocumentPii(
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const cells = new Map<string, Map<number, boolean>>();
+  const privateHeadings = new Set<string>();
   const contacts =
     document.format === "pdf" && rules?.pdfWrappedContacts
       ? wrappedPdfContacts(
@@ -547,7 +552,17 @@ export function sanitizeDocumentPii(
         ? scrubPiiText(section.heading, rules)
         : { text: "", breakdown: emptyPiiBreakdown() };
     addPiiBreakdown(breakdown, cleanHeading.breakdown);
-    if (literalRules?.personalCell.test(cleanHeading.text)) {
+    // A heading is also copied to locators, paths and inherited pages.
+    // Check labels that start there and finish in the body before using it.
+    if (literalRules && cleanHeading.text) {
+      const edge = displayPdfTitle(
+        [cleanHeading.text, scrubPiiText(section.text, rules).text].join("\n"),
+      );
+      const cell = literalRules.personalCell.exec(edge);
+      if (cell && cell.index < cleanHeading.text.length)
+        privateHeadings.add(cleanHeading.text);
+    }
+    if (privateHeadings.has(cleanHeading.text)) {
       pendingPersonalValue = false;
       if (name) {
         name.ambiguous = true;
@@ -775,10 +790,11 @@ export function sanitizeDocumentPii(
         const first = next?.lines[0];
         const continues =
           next &&
-          !next.headingOnPage &&
-          next.heading === section.heading &&
+          next.page !== section.page &&
+          next.heading?.toLowerCase() === section.heading?.toLowerCase() &&
           (!first ||
-            !literalRules.titleBoundary(first, 0, next.lines) ||
+            (!literalRules.titleBoundary(first, 0, next.lines) &&
+              !literalRules.titleLabel.test(first)) ||
             contacts?.maskedLines.get(next.id)?.has(0) ||
             scrubPiiText(first, rules).text !== first);
         collectPdfTitles(
