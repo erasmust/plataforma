@@ -1,4 +1,4 @@
-import type { StructuredSection } from "./types.ts";
+import type { PiiProfileRules, StructuredSection } from "./types.ts";
 
 // Keep the whole Unicode mailbox, including combining marks. Only the
 // separators in an address can bridge the whitespace inserted by the PDF.
@@ -139,9 +139,37 @@ function maskRanges(text: string, ranges: Range[]): string {
   return masked + text.slice(offset);
 }
 
+function headingKey(text: string) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[\p{P}\s]+/gu, " ")
+    .trim();
+}
+
+/** Reprints preserve pending contacts and do not close a title. */
+export function samePdfHeading(
+  left: string | null,
+  right: string | null,
+  rules?: PiiProfileRules["pdfLiteralEvidence"],
+) {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  return (
+    headingKey(left) === headingKey(right) ||
+    !!(rules?.cover.test(left) && rules.cover.test(right))
+  );
+}
+
 export function wrappedPdfContacts(
   sections: readonly StructuredSection[],
   omitSection: (section: StructuredSection) => boolean,
+  protectRows?: (
+    lines: string[],
+    rows: readonly Pick<ContactRow, "sectionId" | "index">[],
+  ) => void,
+  rules?: PiiProfileRules["pdfLiteralEvidence"],
 ) {
   const maskedLines = new Map<string, Map<number, string>>();
   let partial = false;
@@ -212,11 +240,16 @@ export function wrappedPdfContacts(
         partial ||= phone.partial;
       }
     }
-    for (const row of rows) {
+    const masked = rows.map((row) => {
       phones += redactSameLinePhones(row);
-      if (row.ranges.length === 0) continue;
+      return row.ranges.length ? maskRanges(row.text, row.ranges) : row.text;
+    });
+    protectRows?.(masked, rows);
+    for (const [index, row] of rows.entries()) {
+      const line = masked[index];
+      if (line === undefined || line === row.text) continue;
       const lines = maskedLines.get(row.sectionId) ?? new Map();
-      lines.set(row.index, maskRanges(row.text, row.ranges));
+      lines.set(row.index, line);
       maskedLines.set(row.sectionId, lines);
     }
     rows = [];
@@ -224,14 +257,12 @@ export function wrappedPdfContacts(
 
   let heading: string | null = null;
   for (const section of sections) {
-    const headingKey =
-      section.heading
-        ?.toLowerCase()
-        .replace(/^([ivx]+(?:\.[ab])?)\s*(?:\.\s*)?(?:[-–—]\s*|\s+)/, "$1 ") ??
-      null;
-    if (section.headingOnPage && headingKey !== heading) {
+    if (
+      section.headingOnPage &&
+      !samePdfHeading(heading, section.heading, rules)
+    ) {
       flush();
-      heading = headingKey;
+      heading = section.heading;
     }
     if (omitSection(section)) {
       // Even an empty directory must break contact inference.

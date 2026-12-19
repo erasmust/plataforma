@@ -28,17 +28,89 @@ export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.5.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.6.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
+const codeName =
+  /(?:c[oó]digo(?:\s+de\s+la\s+asignatura)?|cod\.?\s*asignatura)/;
+const codeLabel = new RegExp(`^${codeName.source}$`, "i");
+const creditPrefix =
+  /^(?:n\.?[º°o.]?\s*(?:(?:of|de)\s+)?)?(?:credits|cr[eé]ditos)(?:\s+ects)?(?:\s+de la asignatura)?/i;
+const creditLabel = new RegExp(`${creditPrefix.source}$`, "i");
+const creditDeclaration = new RegExp(
+  creditPrefix.source + String.raw`(?:\s*:\s*|\s+(?=[+\-−.,\d]))([^:\s].*)$`,
+  "i",
+);
+const languageDeclaration =
+  /^(?:(?:language in wh?ich the subject is taught|idioma\s+en\s+el\s+que\s+se\s+imparte)(?:\s*:\s*|\s+)|idiomas?\s*:\s*)([^:\s].*)$/i;
+const periodLabel =
+  /^(?:teaching period|per[ií]odo(?: de impartici[oó]n)?|cuatrimestre|semestre)$/i;
+
+function declarationField(line: string) {
+  const label = line.split(/[:：]/, 1)[0]?.trim() ?? "";
+  if (codeLabel.test(label) && /[:：]/.test(line)) return "code";
+  if (creditLabel.test(label) || creditDeclaration.test(line)) return "credits";
+  if (
+    periodLabel.test(label) ||
+    /^(?:teaching period|per[ií]odo de impartici[oó]n)\s/i.test(line)
+  )
+    return "period";
+  if (/^idiomas?$/i.test(label) || languageDeclaration.test(line))
+    return "languages";
+  return undefined;
+}
+// Academic words such as "Código" or "Idioma" can begin a title too.
+// Only structural markers or an explicit label delimit its continuation.
+const degree =
+  /^(?:(?:doble )?grado en|m[aá]ster (?:universitario )?en|(?:double )?degree in|bachelor of)\b/i;
+const publication =
+  /^(?:curso(?: acad[eé]mico)?(?:\s+\d{4}|(?=\s*[:：]))|fecha de publicaci[oó]n|vicerrectorado de|academic year|publication date)\b/i;
+const metadataRow =
+  /^(?:tipo (?:obligatoria|optativa|b[aá]sica|formaci[oó]n b[aá]sica)|per[ií]odo de impartici[oó]n|teaching period|idioma en el que se imparte|language in wh?ich the subject is taught)\b|^(?:tipo(?: de (?:la )?asignatura)?|idiomas? de impartici[oó]n)\s*[:：]|^c[oó]digo \d+$/i;
+// Reserve a numeric credit line for the title only if it completes
+// an open phrase. Otherwise the credit parser must see it, even if
+// the value is malformed or another row provides an exact value.
+// Case matters: a capital letter or abbreviation can mark a level.
+const openPhrase = /\p{L} (?:a|al|de|del|el|los|en|to|the|of|in)$/u;
+const creditPhrase =
+  /^(?:credits|cr[eé]ditos) \d+ (?:para|sobre|en|for|in|on) \p{L}[\p{L}\p{M} .,'’-]*$/iu;
+function metadataBoundary(line: string, previous: string) {
+  if (publication.test(line) || metadataRow.test(line)) return true;
+  const field = declarationField(line);
+  if (field && /[:：]/.test(line)) return true;
+  return (
+    field === "credits" &&
+    !(openPhrase.test(previous) && creditPhrase.test(line)) &&
+    (creditDeclaration.test(line) || /^n/i.test(line))
+  );
+}
 const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
-const nameLabel = /^(?:(?:first )?name and surname|nombre\s+y\s+apellidos)$/i;
-const nameWithValue =
-  /^(?:(?:first )?name and surname|nombre\s+y\s+apellidos)\s+[^:：\s]/i;
-const staffLabel = /^(?:profesorado|equipo docente)$/i;
-const staffList =
-  /^(?:profesores|profesoras|docentes|lecturers|teachers|professors)$/i;
+const fullName = /(?:(?:first\s+)?name\s+and\s+surname|nombre\s+y\s+apellidos)/;
+const staffRole =
+  /(?:profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
+const personalLabel = new RegExp(
+  `^(?:${fullName.source}|${staffRole.source})$`,
+  "iu",
+);
+const nameWithValue = new RegExp(
+  String.raw`^${fullName.source}\s+[^:：\s]`,
+  "iu",
+);
+// A role can end a visual row even when its value is in the next row.
+// In running prose require a separator, so "Teachers use ..." survives.
+const personalCell = new RegExp(
+  String.raw`${fullName.source}(?=\s|[:：]|$)|\b${staffRole.source}(?:\s*[:：]|(?=\n|$))`,
+  "iu",
+);
+const titleLabel =
+  /^(?:(?:nombre\s+de\s+la\s+)?asignatura|denominaci[oó]n|t[ií]tulo\s+de\s+la\s+asignatura)\s*(?:[:：]\s*|$)/i;
+// In continuous prose require a lower-case role within a phrase and
+// a grammatical continuation. A separate cell always takes precedence.
+const proseRole = new RegExp(
+  String.raw`^[\p{L}\p{M} ]+ ${staffRole.source}$`,
+  "u",
+);
 const outcomesHeading =
   /^III\s*\.?\s*[-–—]\s*(?:resultados\s+de\s+aprendizaje|competencias|learning outcomes)/i;
 const contentsHeading =
@@ -73,7 +145,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.5.0",
+  version: "1.6.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -125,42 +197,65 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   pii: {
     continueInlineAcrossPages: true,
     pdfWrappedContacts: true,
-    pdfNameLabels: [nameLabel, nameWithValue, staffLabel, staffList],
+    pdfLiteralEvidence: {
+      cover,
+      declarationField,
+      codeHint: new RegExp(
+        String.raw`(?<![\p{L}\p{N}])${codeName.source}(?=\s|[:：]|$)`,
+        "iu",
+      ),
+      personalCell,
+      personalRole: new RegExp(
+        `(?:${staffRole.source}|${fullName.source})`,
+        "iu",
+      ),
+      // Outside titles, preserve a complete sentence with a plural subject
+      // ("Teachers use ..."). A bullet or a colon is still a label signal.
+      standaloneRole: new RegExp(
+        String.raw`^(?!\p{L}+s\s+[^:：]*[.!?]$)[\p{P}\p{S}\s]*${staffRole.source}\s+[^:：\s]`,
+        "iu",
+      ),
+      roleInProse: (line, next) =>
+        proseRole.test(line.replace(titleLabel, "")) &&
+        (/^(?:en|con|para|por|sobre) (?:el|la|los|las) \p{Ll}[\p{L}\p{M} ]*$/u.test(
+          next,
+        ) ||
+          (/\b(?:for|of|by|with) \p{L}+$/u.test(line) &&
+            /^(?:in|of|with) \p{Ll}[\p{L}\p{M} ]*$/u.test(next))),
+      identification:
+        /^I\s*\.?\s*[-–—]\s*(?:identificaci[oó]n|subject identification)\b/i,
+      titleLabel,
+      titleBoundary: (line, index, lines) =>
+        degree.test(line) ||
+        // A short, uppercase degree heading may close the cover without
+        // "en". It must not swallow a title before a full degree heading.
+        (index > 0 &&
+          /^(?:DOBLE )?GRADO [\p{Lu}\p{N} ]+$/u.test(line) &&
+          lines
+            .slice(index + 1)
+            .every((row, i) =>
+              metadataBoundary(row, lines[index + i] ?? ""),
+            )) ||
+        metadataBoundary(line, lines[index - 1] ?? ""),
+    },
+    pdfNameLabels: [personalLabel, nameWithValue],
     inlineLinePatterns: [nameWithValue],
     sectionHeadingPatterns: [
       /^(?:IX\s*\.?\s*[-–—]\s*)?profesorado\b/i,
       staffHeading,
       /\bequipo\s+docente\b/i,
     ],
-    inlineLabelPatterns: [
-      nameLabel,
-      staffLabel,
-      staffList,
-      /^(?:teacher|lecturer|professor|subject coordinator|person responsible for the subject)$/i,
-      /^(?:profesor(?:a|ado)?|docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|[ií]as?)?)$/i,
-    ],
+    inlineLabelPatterns: [personalLabel],
     personalUrlPatterns: [
       /https?:\/\/(?:gestion2|servicios|www)\.urjc\.es\/(?:pdi|directorio|profesorado)\/\S+/i,
     ],
   },
   fields: {
     code: [
-      { labelPattern: /^c[oó]digo(?:\s+de\s+la\s+asignatura)?$/i },
-      { labelPattern: /^cod\.?\s*asignatura$/i },
+      { labelPattern: codeLabel },
       {
         sourceUrlParam: "txtAsignatura",
         valuePattern: /^(\d{4,12})$/,
-      },
-    ],
-    title: [
-      { labelPattern: /^(?:nombre\s+de\s+la\s+)?asignatura$/i },
-      { labelPattern: /^denominaci[oó]n$/i },
-      { labelPattern: /^t[ií]tulo\s+de\s+la\s+asignatura$/i },
-      {
-        sectionHeadingPattern: cover,
-        valuePattern:
-          /^([\s\S]+?)(?=\n(?:(?:doble\s+)?grado|m[aá]ster|curso\s+\d{4}|fecha\s+de\s+publicaci[oó]n|vicerrectorado|(?:double\s+)?degree in|bachelor of|academic year|publication date)\b|$)/i,
-        collapseWhitespace: true,
       },
     ],
     credits: [
@@ -168,8 +263,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
         labelPattern: /^(?:n\.?[º°o.]?|cr[eé]ditos\b|credits\b)/i,
         matchWholeLine: true,
         // Keep the entire value so parseExactCredits can reject ranges.
-        valuePattern:
-          /^(?:n\.?[º°o.]?\s*(?:(?:of|de)\s+)?)?(?:credits|cr[eé]ditos)(?:\s+(?:ects|de la asignatura))?(?:\s*:\s*|\s+(?=[+\-−.,\d]))([^:\s].*)$/i,
+        valuePattern: creditDeclaration,
         exactCreditPattern:
           /^\d+(?:[.,]\d+)?(?:\s*ECTS)?(?:\s*\(\d+\s*(?:horas?|hours?|h)\))?\.?$/i,
         defaultCreditSystem: "ECTS",
@@ -194,8 +288,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       {
         labelPattern: /^(?:language in wh?ich|idiomas?)\b/i,
         matchWholeLine: true,
-        valuePattern:
-          /^(?:(?:language in wh?ich the subject is taught|idioma\s+en\s+el\s+que\s+se\s+imparte)(?:\s*:\s*|\s+)|idiomas?\s*:\s*)([^:\s].*)$/i,
+        valuePattern: languageDeclaration,
         languageComparisonKey,
       },
     ],
@@ -230,7 +323,8 @@ export const urjcPdfNormalizer: ContentNormalizer = {
 async function normalizeUrjcPdf(bytes: Uint8Array) {
   try {
     const parsed = await parsePdfDocument(bytes, urjcExtractionProfile);
-    const { document } = sanitizeDocumentPii(parsed, urjcExtractionProfile.pii);
+    const { document, pdfTextRanges, pdfTitles, pdfDeclarations } =
+      sanitizeDocumentPii(parsed, urjcExtractionProfile.pii);
     const text = document.sections
       .map((section) =>
         section.heading ? `${section.heading}\n${section.text}` : section.text,
@@ -245,9 +339,35 @@ async function normalizeUrjcPdf(bytes: Uint8Array) {
       )
       .filter((part) => part.length > 0)
       .join("\n\n");
-    return text
-      ? { text, partial: document.ambiguousNameBoundary === true }
-      : null;
+    if (!text) return null;
+    // Equal sanitized text can support different citations. Include only
+    // clean coordinates, never the contents or length of a removed span.
+    // Keep the ordinary single-run projection stable across versions.
+    const counts = new Map<string | null, number>();
+    for (const { heading } of document.sections)
+      counts.set(heading, (counts.get(heading) ?? 0) + 1);
+    const intervals: number[][] = [];
+    for (const [index, section] of document.sections.entries()) {
+      const ranges = pdfTextRanges?.get(section) ?? [];
+      const continuous =
+        ranges.length === 1 &&
+        ranges[0]?.startOffset === 0 &&
+        ranges[0].endOffset === section.text.length;
+      if ((!continuous && section.text) || counts.get(section.heading) !== 1)
+        intervals.push([
+          index,
+          section.page ?? 0,
+          ...ranges.flatMap((r) => [r.startOffset, r.endOffset]),
+        ]);
+    }
+    return {
+      text: intervals.length ? `${text}\n\n${JSON.stringify(intervals)}` : text,
+      partial: !!(
+        document.ambiguousNameBoundary ||
+        pdfTitles?.incomplete ||
+        pdfDeclarations?.damaged.size
+      ),
+    };
   } catch {
     return null;
   }
