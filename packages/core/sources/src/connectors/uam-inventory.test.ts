@@ -307,6 +307,51 @@ describe("UAM inventory", () => {
     expect(request).toHaveBeenCalledTimes(5);
   });
 
+  it("rechecks a listing when a linked course is absent from the visible code count", async () => {
+    const incomplete = listing.replace(">90101</a>", "></a>");
+    const partial = await checkpoint(incomplete);
+    expect(partial.plans).toMatchObject([
+      {
+        expectedCount: null,
+        guides: [{ code: "90101" }],
+        incidents: [
+          { code: "90102", reason: "no_canonical_guide" },
+          unverified,
+        ],
+      },
+    ]);
+
+    // A v1 checkpoint can still carry the smaller count from the visible cells.
+    const previous = partial.plans[0];
+    if (!previous) throw new Error("Missing test plan");
+    previous.expectedCount = 1;
+    previous.incidents = previous.incidents.filter(({ code }) => code !== null);
+    const request = vi
+      .fn<typeof politeHttpRequest>()
+      .mockResolvedValueOnce(documentResponse(listingUrl, incomplete))
+      .mockResolvedValueOnce(documentResponse(listingUrl, listing));
+    const resume = (existing: UamInventory) =>
+      collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: vi.fn(),
+      });
+    const inconsistent = await resume(partial);
+    expect(inconsistent.plans[0]?.expectedCount).toBeNull();
+    expect(inconsistent.plans[0]?.incidents).toContainEqual(unverified);
+    const recovered = await resume(inconsistent);
+    expect(recovered.plans).toMatchObject([
+      {
+        expectedCount: 2,
+        guides: [{ code: "90101" }],
+        incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+      },
+    ]);
+    await resume(recovered);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the institutional directory, external portals, and SIGMA plan IDs distinct", () => {
     expect(parseUamDirectoryHtml(directory)).toMatchObject([
       {

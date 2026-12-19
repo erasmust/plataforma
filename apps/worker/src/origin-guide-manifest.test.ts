@@ -74,6 +74,28 @@ const preflight = {
 const digest = "a".repeat(64);
 
 describe("I1-17 origin guide manifest", () => {
+  it("keeps a smaller legacy SIGMA total unverified without double counting codes", () => {
+    const parse = (code: string) =>
+      parseOriginGuideManifest({
+        version: 1,
+        plans: [
+          {
+            ...uam,
+            expectedCount: 1,
+            incidents: [{ code, reason: "no_canonical_guide", evidence: null }],
+          },
+        ],
+      }).plans[0];
+    expect(parse("100002")).toMatchObject({
+      expectedCount: null,
+      incidents: [
+        { code: "100002", reason: "no_canonical_guide" },
+        { code: null, reason: "listing_denominator_unverified" },
+      ],
+    });
+    expect(parse("100001")?.expectedCount).toBe(1);
+  });
+
   it("only accepts explicit recovery for one canonical guide and one attempt, before opening the database", async () => {
     const enqueue = {
       ...preflight,

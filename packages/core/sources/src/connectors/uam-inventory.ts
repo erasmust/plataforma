@@ -113,18 +113,25 @@ export function normalizeUamListingTotal(plan: {
   planCode: string;
   expectedCount: number | null;
   evidence: Evidence;
-  guides: readonly unknown[];
+  guides: readonly { code: string }[];
   incidents: {
     code: string | null;
     reason: string;
     evidence?: Evidence | null;
   }[];
 }) {
-  if (
-    plan.connectorId !== UAM_CONNECTOR_ID ||
-    (plan.expectedCount !== 0 && plan.expectedCount !== null)
-  )
-    return;
+  if (plan.connectorId !== UAM_CONNECTOR_ID) return;
+  if (plan.expectedCount !== null && plan.expectedCount > 0) {
+    // A guide link can identify a course even if the visible cell is empty.
+    // Its code disproves a smaller count, but cannot prove a new total.
+    const codes = new Set(plan.guides.map(({ code }) => code));
+    for (const { code, reason } of plan.incidents) {
+      if (code && guideIncidents.has(reason) && courseCode.test(code))
+        codes.add(code);
+    }
+    if (codes.size <= plan.expectedCount) return;
+    plan.expectedCount = null;
+  }
   // The old request failure branch saved only the plan reference and its
   // evidence. A matching code alone may also identify a real course.
   const failure = plan.incidents[0];
