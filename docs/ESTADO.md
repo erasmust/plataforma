@@ -12,7 +12,7 @@
 
 **Guías de origen (#235).** Cotejar en privado la continuidad de las citas de FU-01 con originales retenidos. Mantener las dudas en revisión.
 
-**Guías de destino (#342, #21).** Revisar las correcciones de FU-09 y contrastar en privado la cabecera, su cita y la huella AR-13 antes de reextraer el lote. Mantener separadas las asociaciones de cada plan.
+**Guías de destino (#342, #21).** Repetir la revisión D09 de FU-09 con las filas de varios pares y los códigos partidos. Contrastar en privado la cabecera, su cita y la huella AR-13 antes de reextraer el lote. Mantener separadas las asociaciones de cada plan.
 
 **Cobertura de destinos (D29).** Conectar la matriz de I1-19 (#336) a `/equipo/cobertura` con los inventarios revisados del servidor y comprobar el recorrido del equipo. La revisión de guías reales continúa en #24.
 
@@ -112,7 +112,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 19/12/2026 · I1-11 (#342). FU-09 1.2.0 conserva la cita multilínea del título en su fila original. El extractor y el normalizador retiran valores con contactos partidos. Las cabeceras ambiguas quedan en revisión. Comprobado con HTML ficticio.
+- 19/12/2026 · I1-11 (#342). FU-09 1.2.0 conserva la cita multilínea del título, separa las tablas de planes del temario y comprueba los códigos antes de retirar filas con contactos. Las cabeceras ambiguas quedan en revisión. Comprobado con HTML ficticio.
 - 19/12/2026 · I2-03 (#27, #339). Se documenta el cotejo privado de las muestras y se verifican las versiones y huellas de las 193 ediciones del 12/12. En #19 se identifica una discrepancia de semestre que mantiene abierta I-03.
 - 19/12/2026 · I1-19 (#336). La consulta separa las cinco etapas de cada guía y comprueba la aplicabilidad por oferta con evidencia revisada. La pantalla sigue pendiente.
 - 19/12/2026 · I1-17 (#302). FU-01 1.5.0 retira contactos partidos entre páginas y conserva las citas separadas. Un empate con lectura parcial requiere revisión.
