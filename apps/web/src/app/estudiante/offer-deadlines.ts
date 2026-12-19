@@ -42,6 +42,20 @@ function isApplication(key: string) {
   return key === "solicitud" || key === "application";
 }
 
+type EvidenceIdentity = Pick<
+  CallDeadline,
+  "sourceUrl" | "sourceQuote" | "startsAt" | "endsAt"
+>;
+
+function sameEvidence(a: EvidenceIdentity, b: EvidenceIdentity) {
+  return (
+    a.sourceUrl === b.sourceUrl &&
+    a.sourceQuote === b.sourceQuote &&
+    a.startsAt === b.startsAt &&
+    a.endsAt === b.endsAt
+  );
+}
+
 /** Retain the identity of each event before applying any view-specific limit. */
 function callEvidence(call: OfferCall) {
   const {
@@ -56,7 +70,7 @@ function callEvidence(call: OfferCall) {
     call.callSourceQuote?.trim() &&
     call.callSourceUrl?.trim()
   ) {
-    events.unshift({
+    const window: CallDeadline & { applicationWindow?: boolean } = {
       key: "application",
       applicationWindow: true,
       label: callTitle,
@@ -64,7 +78,9 @@ function callEvidence(call: OfferCall) {
       endsAt: end,
       sourceUrl: call.callSourceUrl,
       sourceQuote: call.callSourceQuote,
-    });
+    };
+    if (!events.some((d) => isApplication(d.key) && sameEvidence(d, window)))
+      events.unshift(window);
   }
   return events;
 }
@@ -80,15 +96,7 @@ export function callSteps(call: OfferCall) {
   for (const evidence of callEvidence(call)) {
     const step = isApplication(evidence.key) ? "application" : evidence.key;
     const entries = byStep.get(step) ?? [];
-    if (
-      !entries.some(
-        (other) =>
-          other.sourceUrl === evidence.sourceUrl &&
-          other.sourceQuote === evidence.sourceQuote &&
-          other.startsAt === evidence.startsAt &&
-          other.endsAt === evidence.endsAt,
-      )
-    )
+    if (!entries.some((other) => sameEvidence(other, evidence)))
       entries.push(evidence);
     byStep.set(step, entries);
   }
