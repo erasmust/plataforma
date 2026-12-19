@@ -62,10 +62,22 @@ function declarationField(line: string) {
 // Only structural markers or an explicit label delimit its continuation.
 const degreeOrPublication =
   /^(?:(?:doble )?grado en|m[aá]ster (?:universitario )?en|curso \d{4}|fecha de publicaci[oó]n|vicerrectorado de|(?:double )?degree in|bachelor of|academic year|publication date)\b/i;
-const metadataLabel =
-  /^(?:c[oó]digo(?: de la asignatura)?|cod\.? asignatura|tipo|per[ií]odo|semestre|cuatrimestre|cr[eé]ditos(?: ECTS)?|credits|idiomas?)\s*[:：]/i;
 const metadataRow =
-  /^(?:tipo (?:obligatoria|optativa|b[aá]sica|formaci[oó]n b[aá]sica)|per[ií]odo de impartici[oó]n|teaching period|idioma en el que se imparte|language in wh?ich the subject is taught|n\.?[º°o.]? (?:of |de )?(?:cr[eé]ditos|credits)|(?:cr[eé]ditos|credits|c[oó]digo) \d+)\b/i;
+  /^(?:tipo (?:obligatoria|optativa|b[aá]sica|formaci[oó]n b[aá]sica)|per[ií]odo de impartici[oó]n|teaching period|idioma en el que se imparte|language in wh?ich the subject is taught)\b|^tipo\s*[:：]|^c[oó]digo \d+$/i;
+// An unlabelled number introducing prose can be part of the title.
+// Units, numbered declarations and ranges still require credit validation.
+const creditProse =
+  /^(?:credits|cr[eé]ditos) \d+ (?!(?:ects|horas?|hours?|h)\b)\p{L}[\p{L}\p{M} .,'’-]*$/iu;
+function metadataBoundary(line: string) {
+  if (metadataRow.test(line)) return true;
+  const field = declarationField(line);
+  if (field && /[:：]/.test(line)) return true;
+  return (
+    field === "credits" &&
+    !creditProse.test(line) &&
+    (creditDeclaration.test(line) || /^n/i.test(line))
+  );
+}
 const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
 const nameLabel = /^(?:(?:first )?name and surname|nombre\s+y\s+apellidos)$/i;
@@ -176,8 +188,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
         (index > 0 &&
           index === lines.length - 1 &&
           /^(?:DOBLE )?GRADO [\p{Lu}\p{N} ]+$/u.test(line)) ||
-        metadataLabel.test(line) ||
-        metadataRow.test(line),
+        metadataBoundary(line),
     },
     pdfNameLabels: [nameLabel, nameWithValue, staffLabel, staffList],
     inlineLinePatterns: [nameWithValue],

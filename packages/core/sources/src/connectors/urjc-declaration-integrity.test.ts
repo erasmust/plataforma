@@ -284,25 +284,29 @@ describe("FU-01 · procedencia de los campos", () => {
 });
 
 describe("FU-01 · límites de portada y citas", () => {
-  it.each(["Código 101 para juristas", "Créditos 101 para juristas"])(
-    "mantiene la continuación «%s»",
-    async (line) => {
-      const r = await read([
-        [cover, "Introducción al", line, degree],
-        second,
-        last,
-      ]);
-      expect(r.fields.title).toBe(`Introducción al ${line}`);
-      expect(r.fragments.find((f) => f.field === "title")?.text).toBe(
-        `Introducción al\n${line}`,
-      );
-      expect(r.qualityReport.needsReview).toBe(false);
-    },
-  );
+  it.each([
+    "Código 101 para juristas",
+    "Créditos 101 para juristas",
+    "Credits 101 in practice",
+  ])("mantiene la continuación «%s»", async (line) => {
+    const r = await read([
+      [cover, "Introducción al", line, degree],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBe(`Introducción al ${line}`);
+    expect(r.fields.credits?.value).toBe("6");
+    expect(r.fragments.find((f) => f.field === "title")?.text).toBe(
+      `Introducción al\n${line}`,
+    );
+    expect(r.qualityReport.needsReview).toBe(false);
+  });
   it.each([
     "Créditos de la asignatura: 6",
     "Nºde créditos: 6",
     "Créditos ECTS de la asignatura: 6",
+    "Nº of credits 6",
+    "Créditos 6 ECTS",
   ])("no incorpora la declaración «%s» al título", async (line) => {
     const r = await read([
       [cover, `Asignatura: ${title}`, line, degree],
@@ -328,6 +332,29 @@ describe("FU-01 · límites de portada y citas", () => {
       expect(r.projection?.partial).toBe(true);
     },
   );
+  it.each([
+    [cover, "Trazado"],
+    [cover, "Asignatura: Trazado"],
+    [id, "Denominación: Trazado"],
+  ])(
+    "se abstiene ante una continuación limpia en una página heredada (%#)",
+    async (...beginning) => {
+      const r = await read([beginning, ["experimental", degree], second, last]);
+      expect(r.fields.title).toBeNull();
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.needsReview).toBe(true);
+    },
+  );
+  it("no confunde un intervalo de créditos con prosa del título", async () => {
+    const r = await read([
+      [cover, title, "Créditos 4 a 9", degree],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBe(title);
+    expect(r.fields.credits).toBeNull();
+    expect(r.qualityReport.reasons).toContain("doubtful:credits:credit_range");
+  });
   it("conserva un título completo antes de una marca de grado en la página siguiente", async () => {
     const r = await read([[cover, title], [degree], second, last]);
     expect(r.fields.title).toBe(title);

@@ -227,6 +227,7 @@ function findRuleMatches(
   htmlResult: ParsedHtmlResult | null,
   profile: ConnectorExtractionProfile,
   sourceUrl: string | null,
+  titleRows?: ReadonlyMap<StructuredSection, Set<number>>,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -304,9 +305,11 @@ function findRuleMatches(
 
     for (const section of cleanDoc.sections) {
       let nextOffset = 0;
-      for (const line of section.lines) {
+      const reserved = titleRows?.get(section);
+      for (const [index, line] of section.lines.entries()) {
         const lineStart = nextOffset;
         nextOffset += line.length + 1;
+        if (reserved?.has(index)) continue;
         if (matchesRegex(line, rule.labelPattern)) {
           const colonIdx = line.indexOf(":");
           let rawVal: string | null = null;
@@ -564,6 +567,7 @@ export async function extractDocument(
         htmlResult,
         profile,
         input.sourceUrl ?? null,
+        sanitized.pdfTitles?.rows,
       );
       if (found.length > 0) {
         if (!matchedRule) {

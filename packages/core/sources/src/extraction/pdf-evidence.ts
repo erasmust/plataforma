@@ -100,6 +100,7 @@ export function pdfTitleSpans(section: StructuredSection, rules: Rules) {
 export type PdfTitleEvidence = {
   citations: { text: string; locator: FragmentLocator }[];
   incomplete: boolean;
+  rows: Map<StructuredSection, Set<number>>;
 };
 
 /** Both ends and every intervening row must survive at the same origin.
@@ -111,6 +112,7 @@ export function collectPdfTitles(
   original: TitleSpan[],
   intactRows: ReadonlyMap<number, IntactRow>,
   breaks: ReadonlySet<number> | undefined,
+  openEnd: number | undefined,
 ) {
   const after = new Map(pdfTitleSpans(section, rules).map((s) => [s.first, s]));
   for (const { first, last, prefix } of original) {
@@ -118,6 +120,7 @@ export function collectPdfTitles(
     const end = intactRows.get(last);
     const span = start && after.get(start.index);
     if (
+      last === openEnd ||
       !start ||
       !end ||
       !span ||
@@ -144,6 +147,9 @@ export function collectPdfTitles(
       evidence.incomplete = true;
       continue;
     }
+    const rows = evidence.rows.get(section) ?? new Set<number>();
+    for (let i = start.index; i <= end.index; i++) rows.add(i);
+    evidence.rows.set(section, rows);
     evidence.citations.push({
       text: section.text.slice(startOffset, endOffset),
       locator: {

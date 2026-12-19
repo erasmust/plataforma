@@ -394,7 +394,10 @@ function literalPieces(
   let offset = 0;
   const take = (end: number) => {
     const part = line.slice(start, end);
-    const value = tidyAfterScrub(part);
+    const literal = part.trim();
+    const value = text.startsWith(literal, offset)
+      ? literal
+      : tidyAfterScrub(part);
     const column = part.indexOf(value);
     if (value && column >= 0) {
       pieces.push({ column: start + column, text: value, offset });
@@ -513,12 +516,15 @@ export function sanitizeDocumentPii(
   }
 
   const pdfTitles: PdfTitleEvidence | undefined = literalRules
-    ? { citations: [], incomplete: false }
+    ? { citations: [], incomplete: false, rows: new Map() }
     : undefined;
   const pdfDeclarations: PdfDeclarations | undefined = literalRules
     ? { intact: new Map(), damaged: new Set(), codeRows: 0 }
     : undefined;
-  for (const { pdfRoleEnds, pdfLineBreaks, ...section } of document.sections) {
+  for (const [
+    sectionIndex,
+    { pdfRoleEnds, pdfLineBreaks, ...section },
+  ] of document.sections.entries()) {
     const repeatedHeading =
       (name?.afterRow || name?.incompleteAssignment) &&
       section.heading &&
@@ -761,7 +767,20 @@ export function sanitizeDocumentPii(
           origins,
           intactRows,
         );
-      if (literalRules && pdfTitles && titles.length)
+      if (literalRules && pdfTitles && titles.length) {
+        // A page break cannot close a title in an inherited section.
+        // Inspect the original edge before a removed row can expose a
+        // later degree heading. We cannot cite across two pages.
+        const next = document.sections[sectionIndex + 1];
+        const first = next?.lines[0];
+        const continues =
+          next &&
+          !next.headingOnPage &&
+          next.heading === section.heading &&
+          (!first ||
+            !literalRules.titleBoundary(first, 0, next.lines) ||
+            contacts?.maskedLines.get(next.id)?.has(0) ||
+            scrubPiiText(first, rules).text !== first);
         collectPdfTitles(
           pdfTitles,
           cleanSection,
@@ -769,7 +788,9 @@ export function sanitizeDocumentPii(
           titles,
           intactRows,
           breaks,
+          continues ? section.lines.length - 1 : undefined,
         );
+      }
       if (
         document.format === "pdf" &&
         section.id === document.sections[0]?.id &&
