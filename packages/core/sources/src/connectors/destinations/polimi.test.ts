@@ -164,6 +164,13 @@ describe("FU-09 · course title evidence", () => {
           learningOutcomes: "Build a model.",
         });
         expect(result.qualityReport.needsReview).toBe(false);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        expect(fingerprint.normalizerVersion).toBe(
+          polimiHtmlNormalizer.version,
+        );
         const dom = parse(serialize(parseHtml(input.bytes.toString())));
         const section = result.document.sections.find((s) =>
           s.pairs.some((p) => p.label === "Course"),
@@ -198,6 +205,8 @@ describe("FU-09 · course title evidence", () => {
       ),
     course("012345 - FIRST") +
       fourCells("Course", "045678 - SECOND", "Programme", "SAMPLE"),
+    course("012345 - FIRST") +
+      "<tr><td>Course</td><td>045678 - SECOND</td><td>Programme</td></tr>",
     course("012345 - FIRST<br>045 <br>678 - SECOND"),
     course("012345 - FIRST\r\n04\r\n56\r\n78 - SECOND"),
     course("012345 - FIRST") +
@@ -264,7 +273,7 @@ describe("FU-09 · course title evidence", () => {
         polimiHtmlNormalizer,
       );
       expect(fingerprint.normalizerVersion).toBe(
-        polimiHtmlNormalizer.version + "+partial",
+        `${polimiHtmlNormalizer.version}+partial`,
       );
     },
   );
@@ -272,6 +281,11 @@ describe("FU-09 · course title evidence", () => {
   it.each([
     row("Group", "Lecturer(s)") + row("A", "STAFFMARK"),
     row("Group", "Lectu<br>rer(s)") + row("A", "STAFFMARK"),
+    row("Group", 'Lectu<span class="lecturers">removed</span>rer(s)') +
+      row("A", "STAFFMARK"),
+    row("Group", "Lecturer(s) in charge") + row("A", "STAFFMARK"),
+    row("Group", "Main lecturer") + row("A", "STAFFMARK"),
+    row("Group", "Lecturer(s) 12345") + row("A", "STAFFMARK"),
     row("Docente", "Group") + row("STAFFMARK", "A"),
     "<tr><td>Programme</td><td>Lecturer(s)</td><td>Course</td></tr><tr><td>A</td><td>STAFFMARK</td><td>045678 - OTHER</td></tr>",
   ])(

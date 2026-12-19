@@ -630,12 +630,13 @@ function captureCourseRows(
   const rows = root.querySelectorAll("tr");
   const programmeHeaders = new Set(rows.filter(rules.isProgrammeHeader));
   const programmeTables = new Set<HTMLElement>();
-  const privateTables = new Set<HTMLElement>();
+  const privateTables = rules.teachingTables(rows);
   for (const header of programmeHeaders) {
     const table = header.closest("table");
     if (table) programmeTables.add(table);
   }
-  const creditRows = new Set<string | null>();
+  const creditRows = new Map<string, string>();
+  let incompleteCredits = false;
   const tables = new Set<HTMLElement>();
   const codes = new Set<string>();
   let ambiguous = false;
@@ -677,14 +678,17 @@ function captureCourseRows(
       const key = cells[index];
       if (!key) continue;
       const label = normalizePiiLabel(key.text);
+      const anchor = `${selector}|${label}`;
+      const value = cells[index + 1];
       if (matchesAny(label, rules.creditLabels)) {
         tables.add(table);
-        creditRows.add(selector);
+        if (!value || privateRows.has(row) || creditRows.has(anchor))
+          incompleteCredits = true;
+        else creditRows.set(anchor, value.text);
         continue;
       }
       if (!matchesAny(label, rules.labels)) continue;
       tables.add(table);
-      const value = cells[index + 1];
       if (!value) {
         ambiguous = true;
         continue;
@@ -692,7 +696,6 @@ function captureCourseRows(
       // Remember conflicting codes before privacy guards remove any rows.
       recordCodes(value.text, label);
 
-      const anchor = `${selector}|${label}`;
       if (
         !selector ||
         // Masked literal controls and headings break continuity.
@@ -715,12 +718,17 @@ function captureCourseRows(
     if (multipleCodes || codes.size > 1)
       return { field: "code", reason: "multiple_course_codes" };
     const pairs = clean.sections.flatMap((section) => section.pairs);
+    const credits = pairs.filter((pair) =>
+      matchesAny(pair.label, rules.creditLabels),
+    );
+    // Missing or changed evidence must not silently promote a fallback.
     if (
       tables.size > 1 ||
-      pairs.some(
+      incompleteCredits ||
+      credits.length !== creditRows.size ||
+      credits.some(
         (pair) =>
-          matchesAny(pair.label, rules.creditLabels) &&
-          !creditRows.has(pair.selector),
+          creditRows.get(`${pair.selector}|${pair.label}`) !== pair.value,
       )
     )
       return { field: "credits", reason: "conflicting_values" };
@@ -1193,6 +1201,15 @@ export function parseHtmlDocument(
       el.remove();
       droppedPiiSectionsCount++;
     }
+  }
+
+  // Removing nested nodes can make a column heading legible. Inspect it
+  // again before later guards remove the heading or individual cells.
+  if (courseRows && profile.htmlCourseRows) {
+    for (const table of profile.htmlCourseRows.teachingTables(
+      scopedRoot.querySelectorAll("tr"),
+    ))
+      courseRows.privateTables.add(table);
   }
 
   // Collect connector-declared semantic headings (e.g. .b-detail__subtitle, td.TitleInfoCard).
@@ -1686,6 +1703,8 @@ export function parseHtmlDocument(
             ));
         const line = split ? cellTexts.join("\n") : formatted;
         sec.lines.push(line);
+        // Plans contribute sanitized text to AR-13, never course evidence.
+        if (courseRows?.programmeTables.has(el)) continue;
         const pairStart = sec.pairs.length;
         let nextCellOffset = 0;
         const cellOffsets = cells.map(({ text }, index) => {

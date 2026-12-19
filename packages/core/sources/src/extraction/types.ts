@@ -283,6 +283,7 @@ export type ConnectorExtractionProfile = {
     labels: RegExp[];
     creditLabels: RegExp[];
     isProgrammeHeader: (row: HTMLElement) => boolean;
+    teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     containsContact: (text: string) => boolean;
     codeSelector: string;
     inspectCodes: (
