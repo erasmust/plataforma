@@ -258,7 +258,15 @@ pnpm sources:uam-inventory --academic-year 2026-27 --output-dir "$PRIVATE_DIR/ua
 pnpm sources:urjc-inventory --output-dir "$PRIVATE_DIR/urjc" --phase all --max-details 20 --max-plans 10
 ```
 
-UAM guarda el avance en `inventory.json`. Repite el comando con el mismo curso y directorio para continuar. Puedes usar `--admissions-url` con la URL oficial del anexo del curso y `--catalog-only` para inventariar sin consultar los listados de SIGMA. Para URJC, repite el comando en el mismo directorio o trabaja por [fases](#inventario-de-grados-y-dobles-grados-urjc-i1-17-fu-01). `--offline` reconstruye el manifiesto URJC desde sus recibos saneados.
+UAM guarda el avance en `inventory.json`. Repite el comando con el mismo curso y directorio para continuar. Puedes usar `--admissions-url` con la URL oficial del anexo del curso y `--catalog-only` para inventariar sin consultar los listados de SIGMA.
+
+Si SIGMA devuelve un listado sin códigos válidos, el total queda en `null` con la incidencia de plan `listing_denominator_unverified`. También quedan sin acreditar los ceros de inventarios v1 anteriores y los totales inferiores al número de códigos distintos que identifican las guías y sus incidencias. Cada ejecución completa vuelve a consultar una vez cada listado pendiente del inventario, con la cadencia y los reintentos HTTP habituales. Omite los planes con total acreditado y los fallos permanentes. Si la nueva respuesta pierde códigos válidos o guías ya identificadas, conserva el avance y deja el total abierto hasta que un listado los reúna. Si la discrepancia persiste, revisa las referencias del plan antes de repetir la consulta.
+
+Comprueba `incidents` en el resumen y en `preflight`, incluso si `nextCursor` es nulo. Consulta `plans[].incidents` en el manifiesto para distinguir las incidencias del plan (`code: null`) de las de cada asignatura.
+
+Para URJC, repite el comando en el mismo directorio o trabaja por [fases](#inventario-de-grados-y-dobles-grados-urjc-i1-17-fu-01). `--offline` reconstruye el manifiesto URJC desde sus recibos saneados.
+
+Si el listado URJC falla o está vacío, el total queda sin acreditar. Tanto esos fallos como las filas sin identificador válido conservan su motivo y evidencia con `code: null`. En los recibos y manifiestos v1 antiguos, el código de incidencia `PLAN` tiene el mismo significado. Puedes usar el manifiesto original en `preflight` y en el informe sin editarlo ni cambiar su huella.
 
 Usa el `manifest.json` de cada inventario o congela ambos en una sola entrada. Mantén esa copia mientras uses sus cursores.
 

@@ -563,6 +563,17 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
   try {
     const manifestPath = join(directory, "manifest.json");
     const bindingsPath = join(directory, "bindings.json");
+    const legacyIncident = {
+      code: "PLAN",
+      reason: "identificador o título de asignatura no interpretable",
+      evidence: { url: baseUrl, quote: "Listado ficticio" },
+    };
+    const urjcPlan = {
+      ...urjcInput,
+      centerCode: null,
+      listingUrl: baseUrl,
+      evidence: { url: baseUrl, quote: "Listado ficticio" },
+    };
     const scope = {
       connectorId,
       academicYear,
@@ -580,11 +591,11 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
             ...scope,
             evidence: { url: baseUrl, quote: "Listado ficticio" },
           },
+          urjcPlan,
           {
-            ...urjcInput,
-            centerCode: null,
-            listingUrl: baseUrl,
-            evidence: { url: baseUrl, quote: "Listado ficticio" },
+            ...urjcPlan,
+            planCode: "URJC-LEGACY",
+            incidents: [legacyIncident],
           },
         ],
       }),
@@ -609,7 +620,14 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
       version: 1,
       plans: [
         { centerCode: "TEST", listingUrl: baseUrl, ...report },
-        { centerCode: null, listingUrl: baseUrl, ...urjcReport },
+        { centerCode: null, listingUrl: baseUrl, ...urjcReport, incidents: [] },
+        {
+          centerCode: null,
+          listingUrl: baseUrl,
+          ...urjcReport,
+          planCode: "URJC-LEGACY",
+          incidents: [{ code: null, reason: legacyIncident.reason }],
+        },
       ],
     });
     expect(stdout).not.toContain("Temario académico ficticio");

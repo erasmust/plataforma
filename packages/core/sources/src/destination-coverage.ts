@@ -15,48 +15,72 @@ import { requireSourceConnector } from "./connectors/registry.ts";
 import { latestCaptureReviewQuery } from "./repository.ts";
 import { capture, extraction, source } from "./schema.ts";
 
+const destinationConnectorId = z.enum([
+  AGH_CONNECTOR_ID,
+  BERGEN_CONNECTOR_ID,
+  BRNO_FIT_CONNECTOR_ID,
+  JONKOPING_CONNECTOR_ID,
+  LODZ_CONNECTOR_ID,
+  PAZMANY_CONNECTOR_ID,
+  POLIMI_CONNECTOR_ID,
+  TU_DRESDEN_CONNECTOR_ID,
+]);
+
 const manifest = z.object({
   version: z.literal(1),
   institutionId: z.uuid(),
-  connectorId: z.enum([
-    AGH_CONNECTOR_ID,
-    BERGEN_CONNECTOR_ID,
-    BRNO_FIT_CONNECTOR_ID,
-    JONKOPING_CONNECTOR_ID,
-    LODZ_CONNECTOR_ID,
-    PAZMANY_CONNECTOR_ID,
-    POLIMI_CONNECTOR_ID,
-    TU_DRESDEN_CONNECTOR_ID,
-  ]),
+  connectorId: destinationConnectorId,
   guides: z
     .array(z.object({ url: z.url(), code: z.string().trim().min(1).nullish() }))
     .min(1)
     .max(5000),
 });
 
+function destinationConnectorScope(connectorId: string) {
+  const connector = requireSourceConnector(
+    destinationConnectorId.parse(connectorId),
+  );
+  const kind = connector.format;
+  if (kind === "xlsx") throw new Error("destination_format_invalid");
+  return { origin: new URL(connector.defaultBaseUrl).origin, kind };
+}
+
+function validateCanonicalGuideUrls(origin: string, urls: readonly string[]) {
+  for (const url of urls) {
+    const parsed = URL.parse(url);
+    if (
+      !parsed ||
+      parsed.origin !== origin ||
+      parsed.protocol !== "https:" ||
+      url.includes("#") ||
+      parsed.username ||
+      parsed.password ||
+      parsed.href !== url
+    )
+      throw new Error("destination_url_invalid");
+  }
+  if (new Set(urls).size !== urls.length)
+    throw new Error("destination_duplicate_url");
+}
+
+/** Validates the allowed connector and its exact canonical guide URLs. */
+export function validateDestinationGuideUrls(
+  connectorId: string,
+  urls: readonly string[],
+): void {
+  validateCanonicalGuideUrls(
+    destinationConnectorScope(connectorId).origin,
+    urls,
+  );
+}
+
 /** Operator-only reconciliation. Return ordinals, never raw URLs, codes or guide text.
  * One snapshot per batch. A newer unavailable capture supersedes an older download here. */
 export async function reportDestinationCoverage(input: unknown) {
   const { institutionId, connectorId, guides } = manifest.parse(input);
-  const connector = requireSourceConnector(connectorId);
-  const kind = connector.format;
-  if (kind === "xlsx") throw new Error("destination_format_invalid");
-  const origin = new URL(connector.defaultBaseUrl).origin;
-  const urls = guides.map(({ url }) => {
-    const u = new URL(url);
-    if (
-      u.origin !== origin ||
-      u.protocol !== "https:" ||
-      u.hash ||
-      u.username ||
-      u.password ||
-      u.href !== url
-    )
-      throw new Error("destination_url_invalid");
-    return url;
-  });
-  if (new Set(urls).size !== urls.length)
-    throw new Error("destination_duplicate_url");
+  const { origin, kind } = destinationConnectorScope(connectorId);
+  const urls = guides.map(({ url }) => url);
+  validateCanonicalGuideUrls(origin, urls);
   const db = getDb();
   const recent = db
     .select({ id: capture.id })

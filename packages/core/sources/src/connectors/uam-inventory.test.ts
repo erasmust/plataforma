@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import type { politeHttpRequest } from "../http-polite.ts";
 import { parseUamAdmissionsTable } from "./uam-admissions.ts";
 import {
   collectUamInventory,
   parseUamDirectoryHtml,
   parseUamPlanLinksHtml,
+  parseUamPlanListing,
+  type UamInventory,
 } from "./uam-inventory.ts";
 
 const directory = `<main>
@@ -17,6 +20,8 @@ const card = `<main><h1>Doble Grado en Álgebras y Lógicas</h1>
   <a href="${listingUrl.replaceAll("[", "%5b").replaceAll("]", "%5d")}">Guías docentes</a>
   <a href="https://adscrito.example.test/guias">Guías docentes del centro</a>
 </main>`;
+const rowWithoutGuide =
+  "<tr><td>1</td><td>90102</td><td>Sin guía</td><td>6.0</td><td>Segundo semestre</td><td>Otra Persona Ficticia</td></tr>";
 const listing = `<main>
   <form name="formu_Edi" action="look[conpub]MostrarPubGuiaDocAs">
     <input type="hidden" name="entradaPublica" value="true">
@@ -35,11 +40,318 @@ const listing = `<main>
         <input type="hidden" name="_numGrupos90101" value="1">
       </td>
     </tr>
-    <tr><td>1</td><td>90102</td><td>Sin guía</td><td>6.0</td><td>Segundo semestre</td><td>Otra Persona Ficticia</td></tr>
+    ${rowWithoutGuide}
   </table>
 </main>`;
 
+const scope = {
+  academicYear: "2026-27",
+  centerCode: "901",
+  planCode: "801",
+  listingUrl,
+  evidence: { url: programUrl, quote: "Doble Grado en Álgebras y Lógicas" },
+};
+const unverified = {
+  code: null,
+  reason: "listing_denominator_unverified",
+  evidence: scope.evidence,
+};
+const selector =
+  '<select name="_anoAcademico"><option selected value="2026">2026/2027</option></select>';
+function table(...codes: string[]) {
+  return `${selector}<table><tr><th>Código</th><th>Asignatura</th></tr>
+    ${codes.map((code) => `<tr><td>${code}</td><td>Ensayo</td></tr>`).join("")}</table>`;
+}
+
+function documentResponse(url: string, body: string) {
+  return {
+    outcome: "ok" as const,
+    httpStatus: 200,
+    finalUrl: url,
+    headers: new Headers(),
+    contentType: "text/html; charset=utf-8",
+    bytes: new TextEncoder().encode(body),
+    attempts: 1,
+  };
+}
+
+async function checkpoint(html: string) {
+  let saved = "";
+  await collectUamInventory({
+    academicYear: scope.academicYear,
+    request: async ({ url }) =>
+      documentResponse(
+        url,
+        url === programUrl
+          ? card
+          : url === listingUrl
+            ? html
+            : url.endsWith("/todos-grados")
+              ? directory
+              : "<main></main>",
+      ),
+    persist: (state) => {
+      saved = JSON.stringify(state);
+    },
+  });
+  return JSON.parse(saved) as UamInventory;
+}
+
 describe("UAM inventory", () => {
+  it.each([selector, table(), table("??", "***")])(
+    "keeps the total unknown without valid listing codes (%#)",
+    async (html) => {
+      expect((await checkpoint(html)).plans).toMatchObject([
+        { expectedCount: null, guides: [], incidents: [unverified] },
+      ]);
+    },
+  );
+
+  it("keeps a short code incident separate and counts a valid code even without a guide", () => {
+    expect(parseUamPlanListing(table("12"), scope)).toMatchObject({
+      expectedCount: null,
+      guides: [],
+      incidents: [{ code: "12", reason: "no_canonical_guide" }, unverified],
+    });
+    expect(parseUamPlanListing(table("90102"), scope)).toMatchObject({
+      expectedCount: 1,
+      guides: [],
+      incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+    });
+  });
+
+  it("rejects a partial plan from a different year before resuming", async () => {
+    const existing = await checkpoint(table());
+    const plan = existing.plans[0];
+    if (!plan) throw new Error("Missing test plan");
+    plan.academicYear = "2025-26";
+    const request = vi.fn<typeof politeHttpRequest>();
+    await expect(
+      collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: vi.fn(),
+      }),
+    ).rejects.toThrow("academic year");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a permanent legacy listing failure after clearing the plan code", async () => {
+    const existing = await checkpoint(table());
+    const plan = existing.plans[0];
+    if (!plan) throw new Error("Missing test plan");
+    plan.incidents = [
+      { code: plan.planCode, reason: "HTTP_403", evidence: plan.evidence },
+    ];
+    const request = vi.fn<typeof politeHttpRequest>();
+    await collectUamInventory({
+      academicYear: scope.academicYear,
+      existing,
+      request,
+      persist: vi.fn(),
+    });
+    expect(request).not.toHaveBeenCalled();
+    expect(existing.plans[0]?.incidents).toEqual([
+      { code: null, reason: "HTTP_403", evidence: plan.evidence },
+    ]);
+  });
+
+  it.each([0, null])(
+    "rechecks an unverified v1 total (%s) once per resume, in place",
+    async (expectedCount) => {
+      const existing = await checkpoint(table());
+      const plan = existing.plans[0];
+      if (!plan) throw new Error("Missing test plan");
+      plan.expectedCount = expectedCount;
+      plan.incidents =
+        expectedCount === 0 ? [] : [{ ...unverified, code: plan.planCode }];
+      const request = vi
+        .fn<typeof politeHttpRequest>()
+        .mockResolvedValueOnce(documentResponse(listingUrl, table()))
+        .mockResolvedValueOnce(documentResponse(listingUrl, table("90102")));
+      const resume = () =>
+        collectUamInventory({
+          academicYear: scope.academicYear,
+          existing,
+          request,
+          persist: vi.fn(),
+        });
+      await resume();
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ url: listingUrl, minIntervalSeconds: 5 }),
+      );
+      expect(existing.plans).toMatchObject([
+        { expectedCount: null, incidents: [unverified] },
+      ]);
+      await resume();
+      await resume();
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(existing.plans).toMatchObject([
+        {
+          expectedCount: 1,
+          guides: [],
+          incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+        },
+      ]);
+    },
+  );
+
+  it("keeps partial progress across incomplete listings and failures and stops at a permanent denial", async () => {
+    const existing = await checkpoint(
+      table("12") + listing.replace("<th>Código</th>", "<th>Referencia</th>"),
+    );
+    const partial = structuredClone(existing.plans[0]);
+    if (!partial) throw new Error("Missing test plan");
+    expect(partial).toMatchObject({
+      expectedCount: null,
+      guides: [{ code: "90101" }],
+      incidents: [{ code: "12", reason: "no_canonical_guide" }, unverified],
+    });
+    const request = vi
+      .fn<typeof politeHttpRequest>()
+      .mockResolvedValueOnce(documentResponse(listingUrl, table()))
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        errorCode: "HTTP_503",
+        httpStatus: 503,
+      })
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        errorCode: "HTTP_503",
+        httpStatus: 503,
+      })
+      .mockResolvedValueOnce(documentResponse(listingUrl, selector))
+      .mockResolvedValue({
+        outcome: "reserved",
+        errorCode: "TDM_RESERVED",
+        httpStatus: 200,
+      });
+    const resume = async () => {
+      await collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: vi.fn(),
+      });
+      return existing.plans;
+    };
+    const failed = (reason: string) => [
+      {
+        ...partial,
+        incidents: [...partial.incidents, { code: null, reason }],
+      },
+    ];
+    expect(await resume()).toEqual([partial]);
+    expect(await resume()).toMatchObject(failed("HTTP_503"));
+    expect(await resume()).toMatchObject(failed("HTTP_503"));
+    expect(await resume()).toEqual([partial]);
+    expect(await resume()).toMatchObject(failed("TDM_RESERVED"));
+    expect(await resume()).toMatchObject(failed("TDM_RESERVED"));
+    expect(request).toHaveBeenCalledTimes(5);
+  });
+
+  it("only replaces partial progress once a listing reconciles the known courses and guides", async () => {
+    let existing = await checkpoint(
+      table("12") + listing.replace("<th>Código</th>", "<th>Referencia</th>"),
+    );
+    const request = vi.fn<typeof politeHttpRequest>();
+    const resume = async (html: string) => {
+      request.mockResolvedValueOnce(documentResponse(listingUrl, html));
+      await collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: (state) => {
+          existing = JSON.parse(JSON.stringify(state));
+        },
+      });
+      return existing.plans;
+    };
+    const unresolved = {
+      expectedCount: null,
+      guides: [{ code: "90101" }],
+      incidents: [
+        { code: "12", reason: "no_canonical_guide" },
+        { code: "90102", reason: "no_canonical_guide" },
+        unverified,
+      ],
+    };
+    expect(await resume(table("90102"))).toMatchObject([unresolved]);
+    expect(await resume(table("90102"))).toMatchObject([unresolved]);
+    // The guide is back, but the other valid code has disappeared.
+    expect(await resume(listing.replace(rowWithoutGuide, ""))).toMatchObject([
+      unresolved,
+    ]);
+    expect(await resume(table("90101", "90102"))).toMatchObject([
+      {
+        expectedCount: null,
+        guides: [{ code: "90101" }],
+        incidents: expect.arrayContaining([
+          unverified,
+          expect.objectContaining({
+            code: "90101",
+            reason: "no_canonical_guide",
+          }),
+        ]),
+      },
+    ]);
+    expect(await resume(listing)).toMatchObject([
+      {
+        expectedCount: 2,
+        guides: [{ code: "90101" }],
+        incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+      },
+    ]);
+    expect(request).toHaveBeenCalledTimes(5);
+  });
+
+  it("rechecks a listing when a linked course is absent from the visible code count", async () => {
+    const incomplete = listing.replace(">90101</a>", "></a>");
+    const partial = await checkpoint(incomplete);
+    expect(partial.plans).toMatchObject([
+      {
+        expectedCount: null,
+        guides: [{ code: "90101" }],
+        incidents: [
+          { code: "90102", reason: "no_canonical_guide" },
+          unverified,
+        ],
+      },
+    ]);
+
+    // A v1 checkpoint can still carry the smaller count from the visible cells.
+    const previous = partial.plans[0];
+    if (!previous) throw new Error("Missing test plan");
+    previous.expectedCount = 1;
+    previous.incidents = previous.incidents.filter(({ code }) => code !== null);
+    const request = vi
+      .fn<typeof politeHttpRequest>()
+      .mockResolvedValueOnce(documentResponse(listingUrl, incomplete))
+      .mockResolvedValueOnce(documentResponse(listingUrl, listing));
+    const resume = (existing: UamInventory) =>
+      collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: vi.fn(),
+      });
+    const inconsistent = await resume(partial);
+    expect(inconsistent.plans[0]?.expectedCount).toBeNull();
+    expect(inconsistent.plans[0]?.incidents).toContainEqual(unverified);
+    const recovered = await resume(inconsistent);
+    expect(recovered.plans).toMatchObject([
+      {
+        expectedCount: 2,
+        guides: [{ code: "90101" }],
+        incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+      },
+    ]);
+    await resume(recovered);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the institutional directory, external portals, and SIGMA plan IDs distinct", () => {
     expect(parseUamDirectoryHtml(directory)).toMatchObject([
       {
@@ -69,15 +381,7 @@ describe("UAM inventory", () => {
             : url.endsWith("/ensayo")
               ? "<main><h1>Grado en Ensayo</h1></main>"
               : directory;
-      return {
-        outcome: "ok" as const,
-        httpStatus: 200,
-        finalUrl: url,
-        headers: new Headers(),
-        contentType: "text/html; charset=utf-8",
-        bytes: new TextEncoder().encode(body),
-        attempts: 1,
-      };
+      return documentResponse(url, body);
     });
     const persist = vi.fn();
     const existing = await collectUamInventory({

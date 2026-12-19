@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   buildUamGuideUrl,
   buildUamListingUrl,
@@ -9,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { executeOriginGuideBatch } from "./origin-guide-batch.ts";
 import {
   parseOriginGuideManifest,
+  readOriginGuideManifest,
   validateOriginGuidePlans,
 } from "./origin-guide-manifest.ts";
 
@@ -74,6 +79,65 @@ const preflight = {
 const digest = "a".repeat(64);
 
 describe("I1-17 origin guide manifest", () => {
+  it("normalizes only the URJC v1 incident marker and keeps the original preflight digest", async () => {
+    const incident = {
+      code: "PLAN",
+      reason: "sin asignaturas listadas",
+      evidence: urjc.evidence,
+    };
+    const bytes = JSON.stringify({
+      version: 1,
+      plans: [
+        { ...urjc, expectedCount: null, guides: [], incidents: [incident] },
+        { ...uam, incidents: [incident] },
+      ],
+    });
+    const directory = await mkdtemp(join(tmpdir(), "origin-manifest-"));
+    try {
+      const path = join(directory, "manifest.json");
+      await writeFile(path, bytes);
+      const input = await readOriginGuideManifest(path);
+      expect(input.manifest.plans[0]).toMatchObject({
+        expectedCount: null,
+        incidents: [{ ...incident, code: null }],
+      });
+      expect(input.manifest.plans[1]?.incidents).toEqual([incident]);
+      expect(await executeOriginGuideBatch(input, preflight)).toMatchObject({
+        manifestSha256: createHash("sha256").update(bytes).digest("hex"),
+        plans: 2,
+        associations: 1,
+        guides: 1,
+        incidents: 2,
+        nextCursor: null,
+      });
+      expect(await readFile(path, "utf8")).toBe(bytes);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a smaller legacy SIGMA total unverified without double counting codes", () => {
+    const parse = (code: string) =>
+      parseOriginGuideManifest({
+        version: 1,
+        plans: [
+          {
+            ...uam,
+            expectedCount: 1,
+            incidents: [{ code, reason: "no_canonical_guide", evidence: null }],
+          },
+        ],
+      }).plans[0];
+    expect(parse("100002")).toMatchObject({
+      expectedCount: null,
+      incidents: [
+        { code: "100002", reason: "no_canonical_guide" },
+        { code: null, reason: "listing_denominator_unverified" },
+      ],
+    });
+    expect(parse("100001")?.expectedCount).toBe(1);
+  });
+
   it("only accepts explicit recovery for one canonical guide and one attempt, before opening the database", async () => {
     const enqueue = {
       ...preflight,
@@ -171,5 +235,60 @@ describe("I1-17 origin guide manifest", () => {
       await executeOriginGuideBatch({ manifest, digest }, preflight),
     ).toMatchObject({ guides: 0, incidents: 1, nextCursor: null });
     expect(manifest.plans[0]?.expectedCount).toBeNull();
+  });
+
+  it("reports an unverified legacy SIGMA zero even when preflight has no page to process", async () => {
+    const empty = { guides: [], incidents: [], expectedCount: 0 };
+    const manifest = parseOriginGuideManifest({
+      version: 1,
+      plans: [
+        { ...uam, ...empty },
+        { ...urjc, ...empty },
+      ],
+    });
+    expect(manifest.plans[0]).toMatchObject({
+      expectedCount: null,
+      incidents: [
+        {
+          code: null,
+          reason: "listing_denominator_unverified",
+          evidence: uam.evidence,
+        },
+      ],
+    });
+    expect(manifest.plans[1]).toMatchObject(empty);
+    expect(
+      await executeOriginGuideBatch({ manifest, digest }, preflight),
+    ).toMatchObject({ plans: 2, guides: 0, incidents: 1, nextCursor: null });
+  });
+
+  it("only clears legacy transport codes attributable to the SIGMA plan", () => {
+    const failure = {
+      code: uam.planCode,
+      evidence: uam.evidence,
+      reason: "HTTP_503",
+    };
+    const plans = [
+      failure,
+      { ...failure, reason: "ROBOTS_DISALLOWED" },
+      { ...failure, reason: "no_canonical_guide" },
+      { ...failure, code: "90101" },
+      { ...failure, evidence: { url: uam.listingUrl, quote: uam.planCode } },
+      { ...failure, reason: "UNKNOWN" },
+    ].map((incident) => ({
+      ...uam,
+      expectedCount: null,
+      guides: [],
+      incidents: [incident],
+    }));
+    const manifest = parseOriginGuideManifest({ version: 1, plans });
+    expect(manifest.plans.map((plan) => plan.incidents[0]?.code)).toEqual([
+      null,
+      null,
+      uam.planCode,
+      "90101",
+      uam.planCode,
+      uam.planCode,
+    ]);
   });
 });
