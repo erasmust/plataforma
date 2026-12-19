@@ -561,10 +561,26 @@ export function sanitizeDocumentPii(
       name.afterRow = false;
       name.incompleteAssignment = false;
     }
-    if (isPiiSection(section)) {
+    const omitSection = () => {
+      // A private heading can conceal a second course. Retain only the
+      // existence of the identification and the number of code labels.
+      if (
+        section.heading &&
+        pdfDeclarations &&
+        literalRules?.identification.test(section.heading)
+      ) {
+        pdfDeclarations.withheldIdentification = true;
+        pdfDeclarations.damaged.add("code");
+        for (const line of section.lines)
+          if (literalRules.declarationField(line) === "code")
+            pdfDeclarations.codeRows++;
+      }
       pendingPersonalValue = false;
       if (name) name.active = false;
       breakdown.sections++;
+    };
+    if (isPiiSection(section)) {
+      omitSection();
       continue;
     }
 
@@ -592,12 +608,8 @@ export function sanitizeDocumentPii(
     }
     if (pdfPersonalCells?.heading) privateHeadings.add(cleanHeading.text);
     if (privateHeadings.has(cleanHeading.text)) {
-      pendingPersonalValue = false;
-      if (name) {
-        name.ambiguous = true;
-        name.active = false;
-      }
-      breakdown.sections++;
+      if (name) name.ambiguous = true;
+      omitSection();
       continue;
     }
 

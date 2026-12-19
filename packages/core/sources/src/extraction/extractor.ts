@@ -483,7 +483,7 @@ export async function extractDocument(
   }
 
   for (const field of ALL_FIELDS) {
-    if (hasMultipleCourseCodes) break;
+    if (hasMultipleCourseCodes || declarations?.withheldIdentification) break;
     if (field === "title" && sanitized.pdfTitles) {
       const { citations, incomplete } = sanitized.pdfTitles;
       const values = new Set(
@@ -756,7 +756,11 @@ export async function extractDocument(
     doubtfulFields.push({ field, reason: "unlocatable_evidence" });
   }
 
-  if (profile.includeSectionFragments && !hasMultipleCourseCodes) {
+  if (
+    profile.includeSectionFragments &&
+    !hasMultipleCourseCodes &&
+    !declarations?.withheldIdentification
+  ) {
     const existingKeys = new Map<string, Set<number>>();
     for (const { locator, text } of fragments) {
       const key = `${locator.page ?? ""}|${locator.section ?? ""}|${text}`;

@@ -12,6 +12,7 @@ export type PdfDeclarations = {
   intact: Map<StructuredSection, Set<number>>;
   damaged: Set<ExtractedFieldName>;
   codeRows: number;
+  withheldIdentification?: boolean;
 };
 
 /** Count declarations independently of whether we can quote them.
