@@ -225,6 +225,7 @@ function findRuleMatches(
   htmlResult: ParsedHtmlResult | null,
   profile: ConnectorExtractionProfile,
   sourceUrl: string | null,
+  pdfPeriod?: ConnectorExtractionProfile["pdfPeriodEvidence"],
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -264,7 +265,12 @@ function findRuleMatches(
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&
         section.text.length > 0
       ) {
-        const extracted = applyValuePattern(section.text, rule.valuePattern);
+        const literal =
+          pdfPeriod && matchesRegex(section.heading, pdfPeriod.heading)
+            ? applyValuePattern(section.text, pdfPeriod.valuePattern)
+            : null;
+        const extracted =
+          literal ?? applyValuePattern(section.text, rule.valuePattern);
         if (!extracted) continue;
         candidates.push({
           text: extracted,
@@ -357,6 +363,35 @@ function isMultiPartField(field: ExtractedFieldName): boolean {
   return field === "contents" || field === "learningOutcomes";
 }
 
+/** Repeated headings can share both page and text. Compare by parser id
+ * and only return references to sanitized sections. */
+export function checkPdfPeriodEvidence(
+  parsed: StructuredDocument,
+  clean: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+) {
+  const pattern = profile.pdfPeriodEvidence?.heading;
+  if (!pattern || parsed.format !== "pdf") return;
+  const retained = new Map(clean.sections.map((s) => [s.id, s]));
+  const interrupted = new Set<StructuredSection>();
+  let continued = false;
+  for (const [index, original] of parsed.sections.entries()) {
+    if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
+    const section = retained.get(original.id);
+    if (!section) continue;
+    // A discarded section can swallow the rest of the value even when
+    // sanitization did not change a single character of its visible prefix.
+    const next = parsed.sections[index + 1];
+    if (original.text !== section.text || (next && !retained.has(next.id))) {
+      interrupted.add(section);
+    }
+    // An inherited heading can carry a condition on the next page. Keep
+    // clean per-page fragments, but no single locator covers the value.
+    if (!section.headingOnPage) continued = true;
+  }
+  return { interrupted, partial: continued || interrupted.size > 0 };
+}
+
 /**
  * Pure, deterministic document extraction pipeline (I1-06):
  * 1. Parses HTML or PDF into structured pages and sections.
@@ -392,8 +427,10 @@ export async function extractDocument(
     parsedDoc,
     profile.pii,
     htmlResult?.textAnchors,
+    profile.pdfPeriodEvidence?.heading,
   );
   const cleanDoc = sanitized.document;
+  const pdfPeriods = checkPdfPeriodEvidence(parsedDoc, cleanDoc, profile);
   const breakdown: PiiRemovalBreakdown = { ...sanitized.breakdown };
 
   const fields: ExtractedFields = {
@@ -443,6 +480,11 @@ export async function extractDocument(
     if (hasMultipleCourseCodes) break;
     const rules = profile.fields[field];
     if (!rules || rules.length === 0) continue;
+
+    if (field === "period" && pdfPeriods?.partial) {
+      doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+      continue;
+    }
 
     const periodEvidence =
       field === "period" ? profile.periodEvidence : undefined;
@@ -502,6 +544,7 @@ export async function extractDocument(
         htmlResult,
         profile,
         input.sourceUrl ?? null,
+        field === "period" ? profile.pdfPeriodEvidence : undefined,
       );
       if (found.length > 0) {
         if (!matchedRule) {
@@ -687,10 +730,18 @@ export async function extractDocument(
       // Supplementary evidence must respect the same redaction boundaries
       // as the academic fields, even when no field uses this section.
       const literalSpans = sanitized.pdfTextRanges?.get(section);
+      const interrupted = pdfPeriods?.interrupted.has(section);
+      if (interrupted && !literalSpans) continue;
+      const minimum = interrupted
+        ? (profile.pdfPeriodEvidence?.supplementaryStart(section) ??
+          section.text.length)
+        : 0;
       const ranges = literalSpans ?? [
         { startOffset: 0, endOffset: section.text.length },
       ];
-      for (const { startOffset, endOffset } of ranges) {
+      for (const { startOffset: start, endOffset } of ranges) {
+        const startOffset = Math.max(start, minimum);
+        if (startOffset >= endOffset) continue;
         const text = section.text.slice(startOffset, endOffset);
         const key = `${section.page ?? ""}|${section.heading ?? ""}|${text}`;
         const offsets = existingKeys.get(key);
