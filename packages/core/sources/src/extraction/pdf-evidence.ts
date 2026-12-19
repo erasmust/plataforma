@@ -202,3 +202,21 @@ export function pdfLocatorCheck(
 export function displayPdfTitle(text: string) {
   return text.replace(/(?<=\p{L}-)\n(?=\p{L})/gu, "").replace(/\s+/gu, " ");
 }
+
+/** Rejoining a split word is a privacy check only, never a source of text
+ * for a field or quote. An academic phrase cannot vouch for a second role. */
+export function hasPersonalTitle(raw: string, value: string, rules: Rules) {
+  const role = rules.personalRole.exec(value);
+  if (!role)
+    return (
+      rules.personalRole.test(raw.replace(/-?\n/g, "")) ||
+      rules.personalRole.test(raw.replace(/[\s-]+/g, ""))
+    );
+  const end = role.index + role[0].length;
+  const tail = value.slice(end).trimStart();
+  return (
+    rules.personalRole.test(tail) ||
+    rules.personalRole.test(tail.replace(/[\s-]+/g, "")) ||
+    !rules.roleInProse(value.slice(0, end), tail)
+  );
+}

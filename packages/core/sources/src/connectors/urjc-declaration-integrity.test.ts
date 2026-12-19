@@ -54,6 +54,40 @@ async function read(
 }
 
 describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
+  it("comprueba también un cargo repartido entre ítems", async () => {
+    const r = await read(
+      [
+        [
+          cover,
+          "Asignatura: Trazado",
+          { text: "experimental Do", x: 48, y: 728 },
+          { text: "cente Marcadorficticio", x: 190, y: 728 },
+          degree,
+        ],
+        second,
+        last,
+      ],
+      undefined,
+      true,
+    );
+    expect(r.fields.title).toBeNull();
+    expect(r.projection?.partial).toBe(true);
+  });
+  it("mantiene la abstención conservadora ante el prefijo de un cargo", async () => {
+    const r = await read([
+      [
+        cover,
+        "Asignatura: Trazado",
+        { text: "experimental", x: 48, y: 728 },
+        { text: "Tutoriales de diseño", x: 200, y: 728 },
+        degree,
+      ],
+      second,
+      last,
+    ]);
+    expect(r.fields.title).toBeNull();
+    expect(r.qualityReport.needsReview).toBe(true);
+  });
   it.each(
     [190, 195, 200, 201, 208].flatMap((x) =>
       [0, 9, 20].map((gap) => ({ x, gap })),
@@ -90,6 +124,8 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     ["experimental Professor Marcadorficticio"],
     ["experimental Subject", "coordinator Marcadorficticio"],
     ["experimental Do-", "cente Marcadorficticio"],
+    ["experimental Do", "cente Marcadorficticio"],
+    ["experimental Do cente Marcadorficticio"],
   ])(
     "examina el título completo con el cargo y el valor juntos (%#)",
     async (...lines) => {
@@ -117,6 +153,30 @@ describe("FU-01 · privacidad en filas con varias celdas o retiradas", () => {
     expect(r.fields.title).toBeNull();
     expect(r.projection?.partial).toBe(true);
   });
+  it.each(
+    [cover, id, contents].flatMap((heading) =>
+      ["Docente Marcadorficticio", "· Docente Marcadorficticio."].map(
+        (item) => ({ heading, item }),
+      ),
+    ),
+  )(
+    "retira también el ítem de contacto bajo una reimpresión de $heading (%#)",
+    async ({ heading, item }) => {
+      const r = await read(
+        [
+          first,
+          second,
+          [heading, "Actividad."],
+          [heading, item, "Otra actividad."],
+          last,
+        ],
+        undefined,
+        true,
+      );
+      expect(r.projection?.partial).toBe(true);
+      expect(r.qualityReport.needsReview).toBe(true);
+    },
+  );
   it("una etiqueta con valor también se protege en la primera columna", async () => {
     const r = await read([
       [

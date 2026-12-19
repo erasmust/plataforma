@@ -205,15 +205,23 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
         "iu",
       ),
       personalCell,
-      personalCellStart: new RegExp(
-        `^(?:${staffRole.source}|${fullName.source})`,
+      personalRole: new RegExp(
+        `(?:${staffRole.source}|${fullName.source})`,
+        "iu",
+      ),
+      // Outside titles, preserve a complete sentence with a plural subject
+      // ("Teachers use ..."). A bullet or a colon is still a label signal.
+      standaloneRole: new RegExp(
+        String.raw`^(?!\p{L}+s\s+[^:：]*[.!?]$)[\p{P}\p{S}\s]*${staffRole.source}\s+[^:：\s]`,
         "iu",
       ),
       roleInProse: (line, next) =>
         proseRole.test(line.replace(titleLabel, "")) &&
-        /^(?:en|con|para|por|sobre) (?:el|la|los|las) \p{Ll}[\p{L}\p{M} ]*$/u.test(
+        (/^(?:en|con|para|por|sobre) (?:el|la|los|las) \p{Ll}[\p{L}\p{M} ]*$/u.test(
           next,
-        ),
+        ) ||
+          (/\b(?:for|of|by|with) \p{L}+$/u.test(line) &&
+            /^(?:in|of|with) \p{Ll}[\p{L}\p{M} ]*$/u.test(next))),
       identification:
         /^I\s*\.?\s*[-–—]\s*(?:identificaci[oó]n|subject identification)\b/i,
       titleLabel,

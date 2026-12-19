@@ -8,6 +8,7 @@ import {
 import {
   collectPdfTitles,
   displayPdfTitle,
+  hasPersonalTitle,
   type IntactRow,
   type PdfDeclarations,
   type PdfTitleEvidence,
@@ -602,7 +603,7 @@ export function sanitizeDocumentPii(
       );
       const cell = literalRules.personalCell.exec(edge);
       if (
-        literalRules.personalCell.test(cleanHeading.text) ||
+        literalRules.personalRole.test(cleanHeading.text) ||
         (cell && cell.index < cleanHeading.text.length)
       )
         privateHeadings.add(cleanHeading.text);
@@ -652,14 +653,19 @@ export function sanitizeDocumentPii(
     // no individual row contained. Reject the declaration before building
     // clean rows, pairs or offsets, but still process pending name labels.
     const withheld = new Set<number>();
+    const titleRows = new Set<number>();
     for (const { first, last, prefix } of titles) {
-      if (first === last) continue;
-      const value = lines
+      if (!literalRules) continue;
+      const raw = lines
         .slice(first, last + 1)
         .join("\n")
         .slice(prefix);
-      const check = scrubPiiText(displayPdfTitle(value), rules);
-      if (!sumPiiBreakdown(check.breakdown)) continue;
+      const value = displayPdfTitle(raw);
+      const privateRole = hasPersonalTitle(raw, value, literalRules);
+      const check = scrubPiiText(value, rules);
+      for (let row = first; row <= last; row++) titleRows.add(row);
+      if (!privateRole && !sumPiiBreakdown(check.breakdown)) continue;
+      if (privateRole) breakdown.inlineZones++;
       addPiiBreakdown(breakdown, check.breakdown);
       if (name) name.ambiguous = true;
       for (let row = first; row <= last; row++) withheld.add(row);
@@ -669,6 +675,18 @@ export function sanitizeDocumentPii(
       for (const row of pdfPersonalCells?.rows ?? []) {
         name.ambiguous = true;
         if (!personal.has(row)) personal.set(row, true);
+      }
+      if (literalRules) {
+        for (const [row, line] of lines.entries()) {
+          if (
+            !personal.has(row) &&
+            !titleRows.has(row) &&
+            literalRules.standaloneRole.test(line)
+          ) {
+            name.ambiguous = true;
+            personal.set(row, false);
+          }
+        }
       }
       name.cells = personal;
     }

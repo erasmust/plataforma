@@ -124,20 +124,22 @@ function reconstructPageLines(
       bucket.items.splice(0, 2);
       bucket.y = body.y;
     }
+    // Check the original items before applying presentation spacing.
+    // A word can span items, and an item can contain both role and value.
+    const rules = pii?.pdfLiteralEvidence;
+    const parts = rules
+      ? bucket.items.map((item) => normalizeLine(item.str)).filter(Boolean)
+      : [];
+    const roleInItems =
+      rules &&
+      parts.length > 1 &&
+      (parts.some((part) => rules.personalRole.test(part)) ||
+        rules.personalRole.test(parts.join(" ")) ||
+        rules.personalRole.test(parts.join("")));
     let line = "";
     let prevEnd: number | null = null;
-    let lastInk: number | undefined;
-    const columns: number[] = [];
     for (const item of bucket.items) {
       const part = item.str;
-      // PDF.js can represent a column gap as a space of arbitrary width.
-      // Compare visible glyphs before flattening the gap to a single space.
-      if (pii?.pdfLiteralEvidence && part.trim()) {
-        if (lastInk !== undefined && item.x - lastInk > (item.fontSize || 10)) {
-          columns.push(line.length);
-        }
-        lastInk = item.x + item.width;
-      }
       if (prevEnd !== null) {
         const gap = item.x - prevEnd;
         const spaceThreshold = Math.max(1.5, (item.fontSize || 10) * 0.18);
@@ -154,18 +156,12 @@ function reconstructPageLines(
     }
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
-      if (columns.length) columns.push(line.length);
       lines.push({
-        personalCell: columns.some((end, i) => {
-          const rules = pii?.pdfLiteralEvidence;
-          if (!rules) return false;
-          const cell = normalizeLine(line.slice(columns[i - 1] ?? 0, end));
-          return (
-            !rules.cover.test(cell) &&
-            (rules.personalCellStart.test(cell) ||
-              rules.personalCell.test(cell))
-          );
-        }),
+        personalCell:
+          !!rules &&
+          parts.length > 1 &&
+          !rules.cover.test(cleaned) &&
+          (roleInItems || rules.personalRole.test(cleaned)),
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,
