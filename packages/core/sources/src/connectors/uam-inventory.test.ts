@@ -20,6 +20,8 @@ const card = `<main><h1>Doble Grado en Álgebras y Lógicas</h1>
   <a href="${listingUrl.replaceAll("[", "%5b").replaceAll("]", "%5d")}">Guías docentes</a>
   <a href="https://adscrito.example.test/guias">Guías docentes del centro</a>
 </main>`;
+const rowWithoutGuide =
+  "<tr><td>1</td><td>90102</td><td>Sin guía</td><td>6.0</td><td>Segundo semestre</td><td>Otra Persona Ficticia</td></tr>";
 const listing = `<main>
   <form name="formu_Edi" action="look[conpub]MostrarPubGuiaDocAs">
     <input type="hidden" name="entradaPublica" value="true">
@@ -38,7 +40,7 @@ const listing = `<main>
         <input type="hidden" name="_numGrupos90101" value="1">
       </td>
     </tr>
-    <tr><td>1</td><td>90102</td><td>Sin guía</td><td>6.0</td><td>Segundo semestre</td><td>Otra Persona Ficticia</td></tr>
+    ${rowWithoutGuide}
   </table>
 </main>`;
 
@@ -247,6 +249,61 @@ describe("UAM inventory", () => {
     expect(await resume()).toEqual([partial]);
     expect(await resume()).toMatchObject(failed("TDM_RESERVED"));
     expect(await resume()).toMatchObject(failed("TDM_RESERVED"));
+    expect(request).toHaveBeenCalledTimes(5);
+  });
+
+  it("only replaces partial progress once a listing reconciles the known courses and guides", async () => {
+    let existing = await checkpoint(
+      table("12") + listing.replace("<th>Código</th>", "<th>Referencia</th>"),
+    );
+    const request = vi.fn<typeof politeHttpRequest>();
+    const resume = async (html: string) => {
+      request.mockResolvedValueOnce(documentResponse(listingUrl, html));
+      await collectUamInventory({
+        academicYear: scope.academicYear,
+        existing,
+        request,
+        persist: (state) => {
+          existing = JSON.parse(JSON.stringify(state));
+        },
+      });
+      return existing.plans;
+    };
+    const unresolved = {
+      expectedCount: null,
+      guides: [{ code: "90101" }],
+      incidents: [
+        { code: "12", reason: "no_canonical_guide" },
+        { code: "90102", reason: "no_canonical_guide" },
+        unverified,
+      ],
+    };
+    expect(await resume(table("90102"))).toMatchObject([unresolved]);
+    expect(await resume(table("90102"))).toMatchObject([unresolved]);
+    // The guide is back, but the other valid code has disappeared.
+    expect(await resume(listing.replace(rowWithoutGuide, ""))).toMatchObject([
+      unresolved,
+    ]);
+    expect(await resume(table("90101", "90102"))).toMatchObject([
+      {
+        expectedCount: null,
+        guides: [{ code: "90101" }],
+        incidents: expect.arrayContaining([
+          unverified,
+          expect.objectContaining({
+            code: "90101",
+            reason: "no_canonical_guide",
+          }),
+        ]),
+      },
+    ]);
+    expect(await resume(listing)).toMatchObject([
+      {
+        expectedCount: 2,
+        guides: [{ code: "90101" }],
+        incidents: [{ code: "90102", reason: "no_canonical_guide" }],
+      },
+    ]);
     expect(request).toHaveBeenCalledTimes(5);
   });
 

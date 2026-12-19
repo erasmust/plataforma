@@ -170,18 +170,29 @@ function shouldRetryListing(plan: Plan): boolean {
   );
 }
 
-// Prefer fresh evidence for each code. Absence from a partial response
-// cannot establish that an earlier course disappeared.
-function retainPartialListing(previous: Plan, current: Plan) {
-  const seen = new Set(
-    [...current.guides, ...current.incidents].map(({ code }) => code),
+// A new total must account for prior valid codes and canonical guides.
+// Never infer a total from the union of two incomplete responses.
+function reconcileListing(previous: Plan, current: Plan) {
+  const guides = new Set(current.guides.map(({ code }) => code));
+  const missingGuides = previous.guides.filter(({ code }) => !guides.has(code));
+  const issues = new Set(current.incidents.map(({ code }) => code));
+  const missingIssues = previous.incidents.filter(
+    ({ code, reason }) =>
+      code !== null &&
+      guideIncidents.has(reason) &&
+      !guides.has(code) &&
+      !issues.has(code),
   );
-  current.guides.push(...previous.guides.filter(({ code }) => !seen.has(code)));
-  current.incidents.unshift(
-    ...previous.incidents.filter(
-      ({ code, reason }) => guideIncidents.has(reason) && !seen.has(code),
-    ),
-  );
+  if (
+    current.expectedCount !== null &&
+    !missingGuides.length &&
+    !missingIssues.some(({ code }) => code !== null && courseCode.test(code))
+  )
+    return;
+  current.guides.push(...missingGuides);
+  current.incidents.unshift(...missingIssues);
+  current.expectedCount = null;
+  normalizeUamListingTotal(current);
 }
 
 function squeeze(text: string): string {
@@ -561,8 +572,7 @@ export async function collectUamInventory(input: {
             ],
           }
         : parseUamPlanListing(doc.html, scope);
-    if (previous && !("failure" in doc) && plan.expectedCount === null)
-      retainPartialListing(previous, plan);
+    if (previous && !("failure" in doc)) reconcileListing(previous, plan);
     if (index === undefined) state.plans.push(plan);
     else state.plans[index] = plan;
     input.persist(state);
