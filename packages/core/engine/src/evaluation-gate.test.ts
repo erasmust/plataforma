@@ -252,33 +252,36 @@ describe("I2-11 evaluation gate (both layers + ADR-020 metrics)", () => {
     ).toBe(1);
   });
 
-  it("accepts an exact macro recall of four fifths across ten queries", async () => {
-    const f = createSyntheticEvaluationFixture();
-    const [s] = f.scenarios;
-    if (!s) throw new Error("Missing pairs");
-    const scenarios = Array.from({ length: 10 }, (_, i) => ({
-      ...s,
-      id: `case-${i}`,
-      rules: [],
-      pairs: s.pairs.map((p) => ({
-        ...p,
-        periodEligibility: "compatible" as const,
-        label: "parcial" as const,
-      })),
-    }));
-    const report = await runEvaluationGate({
-      scenarios,
-      aiPort: f.createDeterministicAiPort({ enabled: false }),
-      primaryK: 4,
-      kValues: [4],
-      minRecallAtK: 0.8,
-    });
-    expect(report.recallByK[0]).toMatchObject({
-      relevantFound: 40,
-      relevantTotal: 50,
-    });
-    expect(report.thresholdFailures).toEqual([]);
-  });
+  it.each([10, 43])(
+    "accepts an exact macro recall of four fifths across %i queries",
+    async (length) => {
+      const f = createSyntheticEvaluationFixture();
+      const [s] = f.scenarios;
+      if (!s) throw new Error("Missing pairs");
+      const scenarios = Array.from({ length }, (_, i) => ({
+        ...s,
+        id: `case-${i}`,
+        rules: [],
+        pairs: s.pairs.map((p) => ({
+          ...p,
+          periodEligibility: "compatible" as const,
+          label: "parcial" as const,
+        })),
+      }));
+      const report = await runEvaluationGate({
+        scenarios,
+        aiPort: f.createDeterministicAiPort({ enabled: false }),
+        primaryK: 4,
+        kValues: [4],
+        minRecallAtK: 0.8,
+      });
+      expect(report.recallByK[0]).toMatchObject({
+        relevantFound: length * 4,
+        relevantTotal: length * 5,
+      });
+      expect(report.thresholdFailures).toEqual([]);
+    },
+  );
 
   it("keeps unsafe rule URLs out of both layers", async () => {
     const f = createSyntheticEvaluationFixture();
@@ -392,30 +395,37 @@ describe("I2-11 evaluation gate (both layers + ADR-020 metrics)", () => {
     ).toBe(true);
   });
 
-  it("detects DATOS critical error if PII leaks into prompt fragments", async () => {
-    const fixture = createSyntheticEvaluationFixture();
-    const baseScenario = fixture.scenarios[0];
-    if (!baseScenario) throw new Error("expected synthetic scenario");
-    const leakyScenario = {
-      ...baseScenario,
-      id: "synthetic-pii-leak",
-      fragments: baseScenario.fragments.map((frag, idx) =>
-        idx === 0
-          ? { ...frag, text: `${frag.text} Contacto: prof@universidad.example` }
-          : frag,
-      ),
-    };
+  it.each([1, 15])(
+    "detects DATOS for prompt fragments across every requested cutoff with primary K=%i",
+    async (primaryK) => {
+      const fixture = createSyntheticEvaluationFixture();
+      const baseScenario = fixture.scenarios[0];
+      if (!baseScenario) throw new Error("expected synthetic scenario");
+      const leakyScenario = {
+        ...baseScenario,
+        id: "synthetic-pii-leak",
+        fragments: baseScenario.fragments.map((frag, idx) =>
+          idx === 0
+            ? {
+                ...frag,
+                text: `${frag.text} Contacto: prof@universidad.example`,
+              }
+            : frag,
+        ),
+      };
 
-    const report = await runEvaluationGate({
-      scenarios: [leakyScenario],
-      aiPort: fixture.createDeterministicAiPort({ enabled: false }),
-      primaryK: 15,
-    });
+      const report = await runEvaluationGate({
+        scenarios: [leakyScenario],
+        aiPort: fixture.createDeterministicAiPort({ enabled: false }),
+        primaryK,
+        kValues: [1, 5, 15],
+      });
 
-    expect(report.passed).toBe(false);
-    expect(report.criticalErrorsByCode.DATOS).toBeGreaterThan(0);
-    expect(formatEvaluationGateReport(report)).toContain("BLOQUEADA");
-  });
+      expect(report.passed).toBe(false);
+      expect(report.criticalErrorsByCode.DATOS).toBeGreaterThan(0);
+      expect(formatEvaluationGateReport(report)).toContain("BLOQUEADA");
+    },
+  );
 });
 
 describe("auditAnalysisOutcomeInvariants (all 6 critical error codes)", () => {

@@ -669,10 +669,7 @@ export async function runEvaluationGate(
     });
 
     criticalErrors.push(
-      ...auditBaseLayerInvariants(
-        { ...scenario, rules: activeRules },
-        { ...base, topCandidates: base.allCandidates.slice(0, primaryK) },
-      ),
+      ...auditBaseLayerInvariants({ ...scenario, rules: activeRules }, base),
     );
 
     const excludedDestIds = new Set(
@@ -894,7 +891,11 @@ export async function runEvaluationGate(
 
   if (options.minRecallAtK !== undefined) {
     const recall = recallAccByK.get(primaryK)?.relevantRecall.mean() ?? null;
-    if (recall === null || recall < options.minRecallAtK) {
+    // A mean exactly on the threshold may differ by one rounding unit.
+    if (
+      recall === null ||
+      options.minRecallAtK - recall > Number.EPSILON * options.minRecallAtK
+    ) {
       thresholdFailures.push(
         `recall@${primaryK} (${recall ?? "no relevant pairs"}) does not meet minimum threshold (${options.minRecallAtK})`,
       );
