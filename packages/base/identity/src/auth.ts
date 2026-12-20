@@ -72,6 +72,18 @@ export function isSuccessfulBackupCodesResponse(returned: unknown): boolean {
   );
 }
 
+/**
+ * Checks whether a `user.update` hook corresponds to confirming TOTP
+ * enrollment, when every pre-2FA session must be revoked on the server before
+ * Better Auth creates the replacement verified session (S-20 #334).
+ */
+export function isTwoFactorActivationUpdate(
+  path: string | undefined,
+  twoFactorEnabled: unknown,
+): boolean {
+  return path === "/two-factor/verify-totp" && twoFactorEnabled === true;
+}
+
 export type BackgroundTaskHandler = (task: Promise<unknown>) => void;
 
 let backgroundTaskHandler: BackgroundTaskHandler | undefined;
@@ -268,9 +280,14 @@ function createAuth() {
                 subjectId: user.id,
               });
             } else if (
-              path === "/two-factor/verify-totp" &&
-              user.twoFactorEnabled === true
+              ctx &&
+              isTwoFactorActivationUpdate(path, user.twoFactorEnabled)
             ) {
+              // Revoke every pre-2FA session on the server before Better Auth's
+              // replaceSession() creates the new verified session cookie (S-20 #334).
+              // Using deleteUserSessions avoids listSessions()'s default 100-row cap
+              // and fails closed if session replacement cannot complete.
+              await ctx.context.internalAdapter.deleteUserSessions(user.id);
               await recordAuditEvent({
                 actorUserId: user.id,
                 action: "mfa.enabled",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isDisabledTwoFactorOtpRequest,
   isSuccessfulBackupCodesResponse,
+  isTwoFactorActivationUpdate,
 } from "./auth.ts";
 
 describe("two-factor OTP policy (S-04)", () => {
@@ -72,5 +73,28 @@ describe("backup codes regeneration audit guard (S-06)", () => {
     expect(isSuccessfulBackupCodesResponse({ status: true })).toBe(false);
     expect(isSuccessfulBackupCodesResponse(null)).toBe(false);
     expect(isSuccessfulBackupCodesResponse(undefined)).toBe(false);
+  });
+});
+
+describe("pre-2FA session revocation guard on activation (S-20 #334)", () => {
+  it("matches only TOTP verification updates that activate twoFactorEnabled", () => {
+    expect(isTwoFactorActivationUpdate("/two-factor/verify-totp", true)).toBe(
+      true,
+    );
+    expect(isTwoFactorActivationUpdate("/two-factor/verify-totp", false)).toBe(
+      false,
+    );
+    expect(isTwoFactorActivationUpdate("/two-factor/verify-totp", null)).toBe(
+      false,
+    );
+    expect(
+      isTwoFactorActivationUpdate("/two-factor/verify-totp", undefined),
+    ).toBe(false);
+    expect(isTwoFactorActivationUpdate("/two-factor/disable", true)).toBe(
+      false,
+    );
+    expect(isTwoFactorActivationUpdate("/two-factor/enable", true)).toBe(false);
+    expect(isTwoFactorActivationUpdate("/update-user", true)).toBe(false);
+    expect(isTwoFactorActivationUpdate(undefined, true)).toBe(false);
   });
 });
