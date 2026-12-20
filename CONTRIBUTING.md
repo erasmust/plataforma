@@ -47,6 +47,7 @@ Trabaja en una rama corta, añade pruebas para el comportamiento que cambies y u
 
 - `pnpm check`: lint, tipos, límites entre módulos y pruebas (lo que exige la CI).
 - `pnpm lint`, `pnpm format`, `pnpm typecheck`, `pnpm test`, `pnpm check:boundaries`.
+- `pnpm lint:complexity apps/web/src/app/estudiante/contexto/context-form.tsx` muestra avisos locales de complejidad cognitiva y longitud por función. Puedes indicar otro archivo o directorio. Compara los avisos antes y después de separar una función y comprueba el comportamiento con las mismas pruebas. El informe queda fuera de `pnpm check` y de la CI.
 - `pnpm build`: compila la web y el proceso en segundo plano.
 - `pnpm check` no incluye las pruebas de integración: `pnpm test:integration` las ejecuta contra PostgreSQL y recrea siempre la base `ea_test`, nunca toca la de desarrollo.
 - `pnpm test:e2e`: pruebas de extremo a extremo con Playwright (solo Chromium). Compilan y arrancan la web y usan una base propia, `ea_e2e`, que recrean en cada ejecución; necesitan `pnpm db:up`. La primera vez, `pnpm exec playwright install chromium`. Los correos van a un archivo y las direcciones son ficticias (`@example.test`).
@@ -71,4 +72,3 @@ Las variables de entorno están documentadas en `.env.example`. En producción s
 
 
 El entorno de pruebas, las copias de seguridad y las tareas de administración están en la [guía de operación](infra/README.md).
-- `pnpm lint:complexity apps/web/src/app/estudiante/contexto/context-form.tsx` muestra avisos locales de complejidad cognitiva y longitud por función. Puedes indicar otro archivo o directorio. Compara los avisos antes y después de separar una función y comprueba el comportamiento con las mismas pruebas. El informe queda fuera de `pnpm check` y de la CI.
