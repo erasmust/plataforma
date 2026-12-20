@@ -681,6 +681,49 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     },
   );
 
+  it.each([
+    ["hyphen", ["-Tutor: Fictiluna"]],
+    ["parentheses", ["(Tutor: Fictiluna)"]],
+    ["bullet", ["•Tutoría: Fictiluna"]],
+    ["dash", ["Módulo 1—Tutora: Fictiluna"]],
+    ["brackets", ["[Tutor/a: Fictiluna]"]],
+    ["bare label", ["-Tutor:", "Fictiluna"]],
+    [
+      "embedded label in the second cell",
+      [
+        cell("Sesiones prácticas", 30, 720),
+        cell("Módulo 1-Tutor: Fictiluna", 240, 720),
+      ],
+    ],
+  ] as const)(
+    "guards a continuation after a role touching punctuation (%s)",
+    async (_label, body) => {
+      const guide = await read([...body, "Fictivento.", ...nextSection]);
+      expectAmbiguous(guide);
+      expectContents(guide, [activity]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([[], [heading]])(
+    "keeps a punctuated role private across a page break (%#)",
+    async (...headers) => {
+      const variant = (tail: string) =>
+        read(["•Tutor:"], [...headers, "Fictiluna", tail, ...nextSection]);
+      const a = await variant("Fictivento.");
+      const b = await variant("Fictimonte.");
+      expect(a.fingerprints.fileSha256).not.toBe(b.fingerprints.fileSha256);
+      expect(a.fingerprints.normalizedTextSha256).toBe(
+        b.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [a, b]) {
+        expectAmbiguous(guide);
+        expectContents(guide, [activity]);
+        expect(guide.normalized).toContain(evaluation);
+      }
+    },
+  );
+
   it("handles lines with many individual text items without truncation or false positives", async () => {
     const words = Array.from({ length: 120 }, (_, i) =>
       cell(`tema${i}`, 30 + i * 4, 736),
