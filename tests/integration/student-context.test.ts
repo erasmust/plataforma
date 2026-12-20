@@ -269,6 +269,64 @@ describe("student academic context and UserResource authorization through real r
 
     const contextIdA = createdBody.context.id;
 
+    // S-20: explicit identifiers must not distinguish missing and private
+    // profiles, even for an authenticated student who has no profile yet.
+    const missingId = randomUUID();
+    const byId = (id: string) => ({
+      params: Promise.resolve({ contextId: id }),
+    });
+    const pathFor = (id: string) => `/api/estudiante/contexto/${id}`;
+    const ownRead = await getByIdRoute(
+      makeRequest(pathFor(contextIdA), "GET", headersA),
+      byId(contextIdA),
+    );
+    expect(ownRead.status).toBe(200);
+    expect(await ownRead.json()).toEqual({ context: createdBody.context });
+    for (const headers of [headersB, headersTeam, headersScoped, undefined]) {
+      const expected = headers ? "forbidden" : "unauthenticated";
+      for (const id of [contextIdA, missingId]) {
+        for (const [method, route, body] of [
+          ["GET", getByIdRoute],
+          ["DELETE", deleteByIdRoute],
+          [
+            "PATCH",
+            patchByIdRoute,
+            {
+              originCourseIds: [],
+              expectedUpdatedAt: new Date().toISOString(),
+            },
+          ],
+          [
+            "PUT",
+            putByIdRoute,
+            { institutionId: instA, degreeId: degreeA, period: "S1" },
+          ],
+        ] as const) {
+          const response = await route(
+            makeRequest(pathFor(id), method, headers, body),
+            byId(id),
+          );
+          expect.soft(response.status, method).toBe(headers ? 403 : 401);
+          expect
+            .soft(await response.json(), method)
+            .toEqual({ error: expected });
+          expect(response.headers.get("cache-control")).toBe(
+            "private, no-store",
+          );
+        }
+      }
+    }
+    const empty = await getOwnRoute(
+      makeRequest("/api/estudiante/contexto", "GET", headersB),
+    );
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ context: null });
+    const invalid = await getByIdRoute(
+      makeRequest(pathFor("invalid"), "GET", headersA),
+      byId("invalid"),
+    );
+    expect(invalid.status).toBe(400);
+
     // 5. Rejects unknown fields (files/transcripts/grades/ownerUserId spoofing) and mismatched institution references.
     expect(
       (
@@ -458,6 +516,12 @@ describe("student academic context and UserResource authorization through real r
     );
     expect(afterDel.status).toBe(200);
     expect(await afterDel.json()).toEqual({ context: null });
+    const deletedById = await getByIdRoute(
+      makeRequest(pathFor(contextIdA), "GET", headersA),
+      byId(contextIdA),
+    );
+    expect(deletedById.status).toBe(403);
+    expect(await deletedById.json()).toEqual({ error: "forbidden" });
 
     // 10. Audit trail records create, update and delete with opaque IDs only (zero emails or texts).
     const { rows: auditRows } = await sql().query(
