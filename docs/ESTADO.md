@@ -123,7 +123,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 20/12/2026 · Se incorporan los controles S-20 a S-24, los ensayos de movilidad y la revisión de posibles fuentes. Cada issue abierta tiene una persona responsable y una condición de avance.
+- 20/12/2026 · Se incorporan los controles S-20 a S-25, los ensayos de movilidad y la revisión de posibles fuentes. Cada issue abierta tiene una persona responsable y una condición de avance.
 - 20/12/2026 · M6-12 (#369). Al cancelar un cambio, el foco vuelve a la opción conservada o al buscador si el filtro la oculta. Al iniciar el borrado se enfoca «Cancelar» y al cancelar se vuelve a «Borrar mi perfil».
 - 20/12/2026 · Acordados la reserva previa de IA, la estabilidad de las candidatas, los inventarios privados y los ensayos de comprensión y revisión. Se activó la exigencia de `pr-body` junto con `ci` (PR-20).
 - 20/12/2026 · S-19 (#299). Fernán y Juan acuerdan la segunda opinión a petición expresa, con cuota incluida y publicación manual. Se mantienen los requisitos de D09 y PR-17.
