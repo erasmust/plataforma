@@ -122,4 +122,46 @@ describe("pii-guard", () => {
       path: `input.nested.${fieldName}`,
     });
   });
+
+  it("preserves original NFC/NFD key paths and previously rejected keys without NFKC widening", () => {
+    const nfcKey = "teléfono";
+    const nfdKey = nfcKey.normalize("NFD");
+    const payload = { [nfcKey]: "valor-neutro", [nfdKey]: "valor-neutro" };
+
+    expect(scanForPii(payload)).toEqual([
+      { kind: "forbidden_field", path: `input.${nfcKey}` },
+      { kind: "forbidden_field", path: `input.${nfdKey}` },
+    ]);
+    expect(Object.keys(payload)).toEqual([nfcKey, nfdKey]);
+
+    // Previously rejected because stripping non-ASCII letters left "tel".
+    expect(scanForPii({ telé: "valor-neutro" })).toEqual([
+      { kind: "forbidden_field", path: "input.telé" },
+    ]);
+
+    // Compatibility forms (NFKC) stay outside canonical NFC/NFD normalization.
+    expect(
+      scanForPii({
+        "\uFF45\uFF4D\uFF41\uFF49\uFF4C": "valor-neutro",
+        "\u2121": "valor-neutro",
+        "\uFB01rstname": "valor-neutro",
+        content:
+          "\u2121: 000000000 · Teléfono: \uFF10\uFF10\uFF10\uFF10\uFF10\uFF10\uFF10\uFF10\uFF10",
+      }),
+    ).toEqual([]);
+  });
+
+  it("detects NFD Spanish phone labels next to UUIDs while allowing clean NFD text", () => {
+    const id = "0012141f-71ea-4139-ae6c-271f778d3d0c";
+    expect(
+      scanForPii({
+        content: `Evaluación académica ${id}`.normalize("NFD"),
+      }),
+    ).toEqual([]);
+    expect(
+      scanForPii({
+        content: `Ref ${id} ${"Teléfono: 000000000".normalize("NFD")}`,
+      }),
+    ).toContainEqual({ kind: "phone", path: "input.content" });
+  });
 });

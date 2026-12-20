@@ -189,4 +189,40 @@ describe("ai-port input privacy controls (I2-02a)", () => {
       false,
     );
   });
+
+  it("normalizes only for detection without altering clean inputs, prompts or cache keys", async () => {
+    const { adapter, store, port } = createPrivacyPort();
+    const nfcContent = "Evaluación académica (6,0 ECTS).";
+    const nfdContent = nfcContent.normalize("NFD");
+
+    const genNfc = await port.generateStructured(
+      makeInput({ documents: [guide(nfcContent)] }),
+    );
+    const genNfd = await port.generateStructured(
+      makeInput({ documents: [guide(nfdContent)] }),
+    );
+    const embNfc = await port.embedTexts({
+      model: "fake-embed-v1",
+      schemaVersion: "v1",
+      texts: [nfcContent],
+    });
+    const embNfd = await port.embedTexts({
+      model: "fake-embed-v1",
+      schemaVersion: "v1",
+      texts: [nfdContent],
+    });
+
+    expect(genNfc.ok && genNfd.ok && embNfc.ok && embNfd.ok).toBe(true);
+    expect(genNfc.inputHash).not.toBe(genNfd.inputHash);
+    expect(embNfc.inputHash).not.toBe(embNfd.inputHash);
+    expect(store.cache.size).toBe(4);
+    expect(adapter.structuredCalls[0]?.prompt.userPayload).toContain(
+      nfcContent,
+    );
+    expect(adapter.structuredCalls[1]?.prompt.userPayload).toContain(
+      nfdContent,
+    );
+    expect(adapter.embedCalls[0]?.texts).toEqual([nfcContent]);
+    expect(adapter.embedCalls[1]?.texts).toEqual([nfdContent]);
+  });
 });

@@ -108,8 +108,15 @@ const PHONE_PATTERNS: readonly RegExp[] = [
 const NATIONAL_ID_PATTERN =
   /(?<![A-Za-z0-9-])(?:[0-9]{8}|[XYZ][0-9]{7})[-\s]?[TRWAGMYFPDXBNJZSQVHLCKE](?![A-Za-z0-9-])/;
 
-function normalizeKey(key: string): string {
+function normalizeKeyAscii(key: string): string {
   return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function isForbiddenKey(key: string): boolean {
+  return (
+    FORBIDDEN_NORMALIZED_KEYS.has(normalizeKeyAscii(key.normalize("NFD"))) ||
+    FORBIDDEN_NORMALIZED_KEYS.has(normalizeKeyAscii(key))
+  );
 }
 
 // Canonical UUIDs (the ids of editions, fragments and rules in prompts). A
@@ -123,11 +130,12 @@ function scanString(
   path: string,
   violations: AiPiiViolation[],
 ): void {
-  if (EMAIL_PATTERNS.some((pattern) => pattern.test(text))) {
+  const normalized = text.normalize("NFC");
+  if (EMAIL_PATTERNS.some((pattern) => pattern.test(normalized))) {
     violations.push({ kind: "email", path });
   }
   // Each UUID becomes a word, so digits around it never join into a number.
-  const withoutIds = text.replace(UUID_PATTERN, " uuid ");
+  const withoutIds = normalized.replace(UUID_PATTERN, " uuid ");
   if (PHONE_PATTERNS.some((pattern) => pattern.test(withoutIds))) {
     violations.push({ kind: "phone", path });
   }
@@ -160,7 +168,7 @@ function walkValue(
 
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     const childPath = path ? `${path}.${key}` : key;
-    if (FORBIDDEN_NORMALIZED_KEYS.has(normalizeKey(key))) {
+    if (isForbiddenKey(key)) {
       violations.push({ kind: "forbidden_field", path: childPath });
     }
     walkValue(child, childPath, violations, seen);
