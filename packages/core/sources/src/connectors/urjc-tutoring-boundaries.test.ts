@@ -61,8 +61,13 @@ const tableText = [
 type Page = SyntheticPdfInput["pages"][number];
 
 async function read(first: Page, ...rest: Page[]) {
+  return readSection(heading, first, ...rest);
+}
+
+async function readSection(title: string, first: Page, ...rest: Page[]) {
+  const start = introduction.with(3, cell(title, 30, 774));
   const input = {
-    bytes: buildSyntheticPdf({ pages: [[...introduction, ...first], ...rest] }),
+    bytes: buildSyntheticPdf({ pages: [[...start, ...first], ...rest] }),
     url: "https://example.invalid/guide",
     contentType: "application/pdf",
   };
@@ -126,6 +131,71 @@ function expectContents(
 }
 
 describe("FU-01 tutoring boundaries (I1-17)", () => {
+  describe.each([
+    "IV.-Contenidos de la asignatura",
+    "IV.-Contents of the course",
+    "IV.-Temario práctico",
+    "II.-Programa y contenidos",
+  ])("extended or fallback syllabus heading %s", (title) => {
+    it("withholds the rest of a personal value on the inherited page", async () => {
+      const guide = await readSection(
+        title,
+        ["Tutor:", "Fictiluna Fictivento"],
+        ["Fictimonte.", "Tema siguiente.", ...nextSection],
+      );
+      expectAmbiguous(guide);
+      expect(guide.extraction.fields.contents).toBe(
+        `${activity}\n\nTema siguiente.`,
+      );
+      expect(
+        guide.extraction.fragments.filter((f) => f.field === "contents"),
+      ).toMatchObject([
+        { text: activity, locator: { page: 1, section: title } },
+        {
+          text: "Tema siguiente.",
+          locator: { page: 2, section: title, startOffset: 0 },
+        },
+      ]);
+    });
+
+    it("flags both equal projections when the hidden prose changes", async () => {
+      const project = (count: string) =>
+        readSection(title, [
+          "Tutor:",
+          `Topografía de ${count} zonas.`,
+          "Tema siguiente.",
+          ...nextSection,
+        ]);
+      const a = await project("tres");
+      const b = await project("seis");
+      expect(a.fingerprints.fileSha256).not.toBe(b.fingerprints.fileSha256);
+      expect(a.fingerprints.normalizedTextSha256).toBe(
+        b.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [a, b]) {
+        expectAmbiguous(guide);
+        expect(guide.extraction.fields.contents).toBe(
+          `${activity}\nTema siguiente.`,
+        );
+        expect(JSON.stringify(guide)).not.toContain("Topografía");
+      }
+    });
+
+    it("does not grant the anonymous assignment exception", async () => {
+      const guide = await readSection(title, [
+        "Tutoría",
+        opening,
+        closing,
+        "Fictimonte.",
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expect(guide.extraction.fields.contents).toBe(activity);
+      expect(guide.normalized).not.toContain(opening);
+      expect(guide.normalized).toContain(evaluation);
+    });
+  });
+
   it.each(["revisión", "tutoría"])(
     "quotes all three activities when the first cell ends in %s",
     async (word) => {
