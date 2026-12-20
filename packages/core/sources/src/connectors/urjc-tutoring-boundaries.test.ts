@@ -918,6 +918,84 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     },
   );
 
+  it.each(["abcde", "ABCDE"])(
+    "keeps consecutive lettered topics complete (%s)",
+    async (letters) => {
+      const topics = [
+        "Introducción",
+        "Requisitos",
+        "Diseño",
+        "Pruebas y mantenimiento",
+        "Gestión de la configuración",
+      ].map((text, i) => `${letters[i]}. ${text}`);
+      const guide = await read([...topics, ...nextSection]);
+      expectContents(guide, [[activity, ...topics].join("\n")]);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  describe.each([
+    "I.-Identificación de la asignatura",
+    "III.-Resultados de aprendizaje",
+    heading,
+  ])("split academic rows in %s", (section) => {
+    it.each([
+      ["d.", "Aplicar principios.", 50],
+      ["d.", "Diseñar modelos.", 50],
+      ["Proyectos I+", "D.", 95],
+      ["Proyectos I+", "D.", 101],
+    ] as const)("keeps %s %s at x=%i", async (left, right, x) => {
+      const guide = await read([
+        ...(section === heading ? [] : [cell(section, 30, 736)]),
+        cell(left, 30, 700),
+        cell(right, x, 700),
+        ...nextSection,
+      ]);
+      const row = `${left} ${right}`;
+      expect(guide.normalized).toContain(row);
+      expect(guide.extraction.document.pages[0]?.lines).toContain(row);
+      if (section === heading) expectContents(guide, [`${activity}\n${row}`]);
+      if (section.startsWith("III")) {
+        expect(guide.extraction.fields.learningOutcomes).toBe(row);
+        expect(guide.extraction.fragments).toContainEqual(
+          expect.objectContaining({ field: "learningOutcomes", text: row }),
+        );
+      }
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    });
+  });
+
+  it.each([
+    [cell("D. Fictiluna Fictivento.", 30, 700)],
+    [cell("D. Fictiluna y Fictivento", 30, 700)],
+    [cell("Dª. Fictiluna", 30, 700)],
+    [cell("D.", 30, 700), cell("Fictiluna", 50, 700)],
+    [cell("d.", 30, 700), cell("Fictiluna Fictivento.", 50, 700)],
+    [cell("Dª.", 30, 700), cell("Aplicar principios.", 55, 700)],
+    [cell("Proyectos I+", 30, 700), cell("D. Fictiluna", 95, 700)],
+    [cell("Proyectos I+", 30, 700), cell("D.", 240, 700)],
+  ])(
+    "guards possible honorifics even between list items (%#)",
+    async (...row) => {
+      const guide = await read([
+        cell("C. Diseño", 30, 720),
+        ...row,
+        cell("E. Gestión", 30, 680),
+        cell("Fictimonte.", 30, 660),
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expectContents(guide, [`${activity}\nC. Diseño`]);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
   it.each(["V. Talleres", "V. Evaluación especial", "V. Fictiluna"])(
     "does not close the tutoring guard at a false dot-space heading (%s)",
     async (falseHeading) => {
