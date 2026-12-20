@@ -143,7 +143,7 @@ flowchart TB
 2. Se calcula la huella de las entradas. Si ya existe un análisis con esa huella, se devuelve al momento.
 3. Si no existe, se encola un trabajo y la interfaz muestra «analizando».
 4. El proceso en segundo plano (ADR-020):
-   - **capa base, reproducible y sin llamadas externas:** filtra por periodo e idioma solo con norma y dato conocido, ordena las candidatas por similitud multilingüe y se queda con las K primeras;
+   - **capa base, reproducible y sin llamadas externas:** filtra por periodo e idioma solo con norma y dato conocido, ordena las candidatas por similitud multilingüe frente al catálogo elegible completo, se queda con las K primeras y conserva sus puntuaciones iniciales por par para el modo parcial sin recalcularlas sobre el subconjunto recortado (D30, #338);
    - **LLM:** juzga esas K candidatas y devuelve afirmaciones con citas, y **cada cita se verifica literalmente**; la que no aparece en la fuente se descarta;
    - aplica las normas (las de créditos, al bloque o a la propuesta);
    - forma los bloques N:M;
