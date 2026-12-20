@@ -239,6 +239,9 @@ export function StudentContextForm({
   const [focusTrigger, setFocusTrigger] = useState(0);
   const stageFormRef = useRef<HTMLFormElement>(null);
   const confirmDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
+  const deleteCancelRef = useRef<HTMLButtonElement>(null);
+  const deleteFocusTargetRef = useRef<"cancel" | "trigger" | null>(null);
 
   const navigateStage = useCallback(
     (nextScreen: Screen, nextStep?: ProfileStep) => {
@@ -256,7 +259,8 @@ export function StudentContextForm({
     headingRef.current?.focus({ preventScroll: true });
   }, [focusTrigger]);
 
-  // Open/close the native confirmation dialog when pendingChange toggles.
+  // Open/close the native confirmation dialog when pendingChange toggles, and
+  // restore focus only after dialog.close() clears modal inertness.
   useEffect(() => {
     const dialog = confirmDialogRef.current;
     if (!dialog) return;
@@ -264,8 +268,29 @@ export function StudentContextForm({
       dialog.showModal();
     } else if (!pendingChange && dialog.open) {
       dialog.close();
+      const target =
+        stageFormRef.current?.querySelector<HTMLInputElement>(
+          'input[type="radio"]:checked',
+        ) ??
+        stageFormRef.current?.querySelector<HTMLInputElement>(
+          "#institution-filter",
+        );
+      target?.focus();
     }
   }, [pendingChange]);
+
+  // Move focus intentionally when opening or cancelling inline profile
+  // deletion, without stealing focus on initial load or after saving.
+  useEffect(() => {
+    const target = deleteFocusTargetRef.current;
+    if (!target) return;
+    deleteFocusTargetRef.current = null;
+    if (target === "cancel" && confirmDelete) {
+      deleteCancelRef.current?.focus();
+    } else if (target === "trigger" && !confirmDelete) {
+      deleteTriggerRef.current?.focus();
+    }
+  }, [confirmDelete]);
 
   const institutionById = useMemo(
     () => new Map(institutions.map((entry) => [entry.id, entry])),
@@ -351,10 +376,6 @@ export function StudentContextForm({
 
   function handleCancelPendingChange() {
     setPendingChange(null);
-    const checked = stageFormRef.current?.querySelector<HTMLInputElement>(
-      'input[type="radio"]:checked',
-    );
-    checked?.focus();
   }
 
   function handleAcceptPendingChange() {
@@ -1414,9 +1435,13 @@ export function StudentContextForm({
           />
           {!confirmDelete ? (
             <Button
+              ref={deleteTriggerRef}
               type="button"
               variant="outline"
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => {
+                deleteFocusTargetRef.current = "cancel";
+                setConfirmDelete(true);
+              }}
               disabled={busy}
             >
               {t("deleteButton")}
@@ -1432,9 +1457,13 @@ export function StudentContextForm({
                 {deleting ? t("deletingButton") : t("deleteConfirmButton")}
               </Button>
               <Button
+                ref={deleteCancelRef}
                 type="button"
                 variant="outline"
-                onClick={() => setConfirmDelete(false)}
+                onClick={() => {
+                  deleteFocusTargetRef.current = "trigger";
+                  setConfirmDelete(false);
+                }}
                 disabled={busy}
               >
                 {t("deleteCancelButton")}
