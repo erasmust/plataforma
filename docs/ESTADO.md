@@ -123,7 +123,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 20/12/2026 · S-20 (#334). Las sesiones anteriores dejan de ser válidas al activar el segundo factor. Se comprobaron la revocación, las solicitudes simultáneas y la recuperación ante fallos con cuentas ficticias.
+- 20/12/2026 · S-20 (#334). Se revocan las sesiones anteriores al activar el segundo factor. Las cuentas con ese factor deben volver a entrar si su sesión es anterior a estos controles. Pruebas con cuentas ficticias, recuperación y solicitudes simultáneas.
 - 20/12/2026 · S-20 (#334). Cada descarga fija las direcciones comprobadas, también en robots.txt, reintentos y redirecciones. Se verificaron la conexión HTTP local y los rechazos con datos ficticios.
 - 20/12/2026 · M6-11 (#378). El resumen del borrador, la lista de versiones y el historial de borradores borrados usan el nombre de Documentos. Se comprobó en Chromium que se descarga la misma versión y que no cambian los bytes.
 - 20/12/2026 · S-22 (#297). Se cotejaron 30 rutas con las pruebas que registra Playwright. Los recorridos de registro, Inicio y propuesta dejan tres capturas locales con datos ficticios. La CI conserva su configuración.
