@@ -954,6 +954,7 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     it.each([
       ["d.", "Aplicar principios.", 50],
       ["d.", "Diseñar modelos.", 50],
+      ["D.", "Comparar resultados experimentales.", 50],
       ["Proyectos I+", "D.", 95],
       ["Proyectos I+", "D.", 101],
     ] as const)("keeps %s %s at x=%i", async (left, right, x) => {
@@ -983,9 +984,13 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
   it.each([
     [cell("D. Fictiluna Fictivento.", 30, 700)],
     [cell("D. Fictiluna y Fictivento", 30, 700)],
+    [cell("D. Fictilus de fictivento", 30, 700)],
+    [cell("D. Fictimar fictiventos.", 30, 700)],
     [cell("Dª. Fictiluna", 30, 700)],
     [cell("D.", 30, 700), cell("Fictiluna", 50, 700)],
     [cell("d.", 30, 700), cell("Fictiluna Fictivento.", 50, 700)],
+    [cell("d.", 30, 700), cell("Aplicar Fictiluna.", 50, 700)],
+    [cell("d.", 30, 700), cell("Aplicar principios.", 240, 700)],
     [cell("Dª.", 30, 700), cell("Aplicar principios.", 55, 700)],
     [cell("Proyectos I+", 30, 700), cell("D. Fictiluna", 95, 700)],
     [cell("Proyectos I+", 30, 700), cell("D.", 240, 700)],
@@ -1004,6 +1009,35 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
       expect(guide.normalized).toContain(evaluation);
     },
   );
+
+  it("does not use a list marker to release a pending personal value", async () => {
+    const guide = await read([
+      "Tutor:",
+      "d. Aplicar principios.",
+      "Fictiluna Fictivento.",
+      ...nextSection,
+    ]);
+    expectAmbiguous(guide);
+    expectContents(guide, [activity]);
+    expect(guide.normalized).toContain(evaluation);
+  });
+
+  it("keeps a second coordinated list topic across nearby PDF items", async () => {
+    const guide = await read([
+      cell("c. Investigaciones", 30, 720),
+      cell("d.", 30, 700),
+      cell("Modelos de evaluación", 50, 700),
+      cell("e. Síntesis", 30, 680),
+      ...nextSection,
+    ]);
+    expectContents(guide, [
+      `${activity}\nc. Investigaciones\nd. Modelos de evaluación\ne. Síntesis`,
+    ]);
+    expect(guide.extraction.qualityReport.needsReview).toBe(false);
+    expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+      false,
+    );
+  });
 
   it.each(["V. Talleres", "V. Evaluación especial", "V. Fictiluna"])(
     "does not close the tutoring guard at a false dot-space heading (%s)",
