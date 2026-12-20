@@ -976,6 +976,73 @@ describe("S-23 D09 security and integrity regressions", () => {
     }
   });
 
+  for (const [label, exercise, expected, edit] of [
+    [
+      "replacing a covered date is not an extension",
+      "case-02-add-days-year-boundary",
+      "FAIL",
+      (base) =>
+        base.replace('addDays("2026-12-28", 9)', 'addDays("2026-12-27", 10)'),
+    ],
+    [
+      "module, suite and test constants are resolved for a new crossing",
+      "case-02-add-days-year-boundary",
+      "PASS",
+      (base) => `${base}
+        const start = "2027-01-03";
+        describe("earlier", () => {
+          const delta = -5;
+          it("crosses back", () => {
+            const expected = "2026-12-29";
+            expect(addDays(start, delta)).toBe(expected);
+          });
+        });`,
+    ],
+    [
+      "repeating a guard input with an alias is not an extension",
+      "case-03-seed-demo-guard-controls",
+      "FAIL",
+      (base) => `${base}
+        it("duplicate", () => {
+          const db = local;
+          const same = { NODE_ENV: "production", DATABASE_URL: db };
+          expect(checkSeedEnvironment(same)).toEqual({ ok: false, reason: "production" });
+        });`,
+    ],
+    [
+      "a new guard input cannot replace a covered rejection",
+      "case-03-seed-demo-guard-controls",
+      "FAIL",
+      (base) => `${base.replace('"not a url"', '"bad url"')}
+        it("new case", () => {
+          expect(checkSeedEnvironment({ DATABASE_URL: "postgres://[::1]/ea" })).toEqual({ ok: true });
+        });`,
+    ],
+  ]) {
+    it(`coverage: ${label}`, () => {
+      const ws = prepareCaseWorkspace({
+        repoRoot: REPO_ROOT,
+        caseId: exercise,
+      });
+      try {
+        const file = join(
+          ws.workspaceDir,
+          "apps/worker/src/commands/seed-demo-guard.test.ts",
+        );
+        writeFileSync(file, edit(readFileSync(file, "utf8")));
+        const result = gradeCaseWorkspace({
+          repoRoot: REPO_ROOT,
+          caseId: exercise,
+          workspaceDir: ws.workspaceDir,
+          manifestRecord: ws.manifestRecord,
+        });
+        assert.equal(result.status, expected);
+      } finally {
+        cleanupWorkspace(ws.rootDir);
+      }
+    });
+  }
+
   it("case 5: rejects a promise in the future tense even with the exact disclaimer", () => {
     const caseId = "case-05-comparison-copy-honesty";
     const ws = prepareCaseWorkspace({ repoRoot: REPO_ROOT, caseId });
