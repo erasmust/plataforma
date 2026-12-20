@@ -1,5 +1,9 @@
 # Erasmust · Arquitectura
 
+**Cabeceras web (S-20, #334).** `apps/web/next.config.ts` aplica las cabeceras comunes, también a recursos estáticos. `apps/web/src/proxy.ts` añade una política de seguridad de contenido (CSP) distinta para páginas y API. Cada página usa un valor aleatorio por petición (*nonce*) que recibe Next.js y también el script de tema de `layout.tsx`. Leer las cabeceras en el layout exige renderizado dinámico. Los estilos en línea se mantienen por React y SVG, y las imágenes `data:` permiten mostrar el código QR. Solo en desarrollo se admite `unsafe-eval`. La API parte de `default-src 'none'`. La política impide incrustar las páginas en marcos y limita las referencias de navegación al mismo origen.
+
+Con HTTPS se envía HSTS durante un año, incluidos los subdominios. El proxy usa el primer protocolo de `X-Forwarded-Proto` si lo recibe y, en su ausencia, el protocolo de la URL. La terminación TLS debe proporcionar el protocolo correcto. Las pruebas locales verifican las cabeceras con el protocolo simulado y los efectos de la CSP en Chromium. No verifican la negociación TLS del entorno de pruebas.
+
 **v1 · 30/11/2026 · Documento vivo.** Explica **cómo es y cómo se construye** la plataforma. **Qué se hace y en qué orden** está en [PLAN.md](PLAN.md); lo decidido, en [DECISIONES.md](DECISIONES.md).
 
 Guía rápida del documento:
