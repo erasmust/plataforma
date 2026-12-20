@@ -168,12 +168,8 @@
           "tableFrom": "account",
           "tableTo": "user",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -277,12 +273,8 @@
           "tableFrom": "membership",
           "tableTo": "user",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -291,12 +283,8 @@
           "tableFrom": "membership",
           "tableTo": "user",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "granted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["granted_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -352,9 +340,7 @@
         "rate_limit_key_unique": {
           "name": "rate_limit_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -438,12 +424,8 @@
           "tableFrom": "session",
           "tableTo": "user",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -453,9 +435,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -549,12 +529,8 @@
           "tableFrom": "two_factor",
           "tableTo": "user",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -629,9 +605,7 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -783,12 +757,8 @@
           "tableFrom": "ai_budget_reconciliation",
           "tableTo": "ai_budget_reservation",
           "schemaTo": "ai_port",
-          "columnsFrom": [
-            "reservation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reservation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -798,9 +768,7 @@
         "ai_budget_reconciliation_reservation_unique": {
           "name": "ai_budget_reconciliation_reservation_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "reservation_id"
-          ]
+          "columns": ["reservation_id"]
         }
       },
       "policies": {},
@@ -997,12 +965,8 @@
           "tableFrom": "ai_budget_settlement",
           "tableTo": "ai_budget_reservation",
           "schemaTo": "ai_port",
-          "columnsFrom": [
-            "reservation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reservation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1011,12 +975,8 @@
           "tableFrom": "ai_budget_settlement",
           "tableTo": "ai_run",
           "schemaTo": "ai_port",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1026,16 +986,12 @@
         "ai_budget_settlement_reservation_unique": {
           "name": "ai_budget_settlement_reservation_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "reservation_id"
-          ]
+          "columns": ["reservation_id"]
         },
         "ai_budget_settlement_run_unique": {
           "name": "ai_budget_settlement_run_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "run_id"
-          ]
+          "columns": ["run_id"]
         }
       },
       "policies": {},
@@ -1501,12 +1457,8 @@
           "tableFrom": "capture",
           "tableTo": "source",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1561,12 +1513,8 @@
           "tableFrom": "capture_purge",
           "tableTo": "capture",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "capture_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1650,12 +1598,8 @@
           "tableFrom": "capture_review",
           "tableTo": "capture",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "capture_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1756,12 +1700,8 @@
           "tableFrom": "extraction",
           "tableTo": "capture",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "capture_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1902,12 +1842,8 @@
           "tableFrom": "fetch_attempt",
           "tableTo": "source",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1916,12 +1852,8 @@
           "tableFrom": "fetch_attempt",
           "tableTo": "capture",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "capture_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2040,12 +1972,8 @@
           "tableFrom": "fragment",
           "tableTo": "extraction",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "extraction_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["extraction_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2054,12 +1982,8 @@
           "tableFrom": "fragment",
           "tableTo": "capture",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "capture_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2121,12 +2045,8 @@
           "tableFrom": "private_course_card",
           "tableTo": "extraction",
           "schemaTo": "sources",
-          "columnsFrom": [
-            "extraction_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["extraction_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2134,10 +2054,7 @@
       "compositePrimaryKeys": {
         "private_course_card_extraction_id_code_pk": {
           "name": "private_course_card_extraction_id_code_pk",
-          "columns": [
-            "extraction_id",
-            "code"
-          ]
+          "columns": ["extraction_id", "code"]
         }
       },
       "uniqueConstraints": {},
@@ -2274,9 +2191,7 @@
         "source_url_unique": {
           "name": "source_url_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "url"
-          ]
+          "columns": ["url"]
         }
       },
       "policies": {},
@@ -2373,12 +2288,8 @@
           "tableFrom": "agreement",
           "tableTo": "programme",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "programme_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["programme_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2387,12 +2298,8 @@
           "tableFrom": "agreement",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "origin_institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["origin_institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2401,12 +2308,8 @@
           "tableFrom": "agreement",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "destination_institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["destination_institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2415,14 +2318,8 @@
           "tableFrom": "agreement",
           "tableTo": "centre",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "origin_institution_id",
-            "origin_centre_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
+          "columnsFrom": ["origin_institution_id", "origin_centre_id"],
+          "columnsTo": ["institution_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2435,10 +2332,7 @@
             "destination_institution_id",
             "destination_centre_id"
           ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
+          "columnsTo": ["institution_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2448,11 +2342,7 @@
         "agreement_origin_institution_id_programme_id_id_unique": {
           "name": "agreement_origin_institution_id_programme_id_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "origin_institution_id",
-            "programme_id",
-            "id"
-          ]
+          "columns": ["origin_institution_id", "programme_id", "id"]
         }
       },
       "policies": {},
@@ -2546,12 +2436,8 @@
           "tableFrom": "call",
           "tableTo": "programme",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "programme_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["programme_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2560,12 +2446,8 @@
           "tableFrom": "call",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2575,20 +2457,12 @@
         "call_programme_id_institution_id_academic_year_unique": {
           "name": "call_programme_id_institution_id_academic_year_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "programme_id",
-            "institution_id",
-            "academic_year"
-          ]
+          "columns": ["programme_id", "institution_id", "academic_year"]
         },
         "call_institution_id_programme_id_id_unique": {
           "name": "call_institution_id_programme_id_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "programme_id",
-            "id"
-          ]
+          "columns": ["institution_id", "programme_id", "id"]
         }
       },
       "policies": {},
@@ -2659,12 +2533,8 @@
           "tableFrom": "centre",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2674,18 +2544,12 @@
         "centre_institution_id_id_unique": {
           "name": "centre_institution_id_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "id"
-          ]
+          "columns": ["institution_id", "id"]
         },
         "centre_institution_id_name_unique": {
           "name": "centre_institution_id_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "name"
-          ]
+          "columns": ["institution_id", "name"]
         }
       },
       "policies": {},
@@ -2752,12 +2616,8 @@
           "tableFrom": "degree",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2766,14 +2626,8 @@
           "tableFrom": "degree",
           "tableTo": "centre",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id",
-            "centre_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
+          "columnsFrom": ["institution_id", "centre_id"],
+          "columnsTo": ["institution_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2783,19 +2637,12 @@
         "degree_institution_id_id_unique": {
           "name": "degree_institution_id_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "id"
-          ]
+          "columns": ["institution_id", "id"]
         },
         "degree_institution_id_id_centre_id_unique": {
           "name": "degree_institution_id_id_centre_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "id",
-            "centre_id"
-          ]
+          "columns": ["institution_id", "id", "centre_id"]
         }
       },
       "policies": {},
@@ -2868,9 +2715,7 @@
         "institution_code_unique": {
           "name": "institution_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -3017,16 +2862,8 @@
           "tableFrom": "offer",
           "tableTo": "call",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "origin_institution_id",
-            "programme_id",
-            "call_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "programme_id",
-            "id"
-          ],
+          "columnsFrom": ["origin_institution_id", "programme_id", "call_id"],
+          "columnsTo": ["institution_id", "programme_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3040,11 +2877,7 @@
             "programme_id",
             "agreement_id"
           ],
-          "columnsTo": [
-            "origin_institution_id",
-            "programme_id",
-            "id"
-          ],
+          "columnsTo": ["origin_institution_id", "programme_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3053,14 +2886,8 @@
           "tableFrom": "offer",
           "tableTo": "degree",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "origin_institution_id",
-            "degree_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
+          "columnsFrom": ["origin_institution_id", "degree_id"],
+          "columnsTo": ["institution_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3133,14 +2960,8 @@
           "tableFrom": "plan_cohort",
           "tableTo": "study_plan",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "degree_id",
-            "study_plan_id"
-          ],
-          "columnsTo": [
-            "degree_id",
-            "id"
-          ],
+          "columnsFrom": ["degree_id", "study_plan_id"],
+          "columnsTo": ["degree_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3150,10 +2971,7 @@
         "plan_cohort_degree_id_academic_year_unique": {
           "name": "plan_cohort_degree_id_academic_year_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "degree_id",
-            "academic_year"
-          ]
+          "columns": ["degree_id", "academic_year"]
         }
       },
       "policies": {},
@@ -3218,9 +3036,7 @@
         "programme_code_unique": {
           "name": "programme_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -3331,12 +3147,8 @@
           "tableFrom": "rule",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3345,12 +3157,8 @@
           "tableFrom": "rule",
           "tableTo": "rule",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "previous_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["previous_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3359,14 +3167,8 @@
           "tableFrom": "rule",
           "tableTo": "centre",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id",
-            "centre_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
+          "columnsFrom": ["institution_id", "centre_id"],
+          "columnsTo": ["institution_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3375,14 +3177,8 @@
           "tableFrom": "rule",
           "tableTo": "degree",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id",
-            "degree_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
+          "columnsFrom": ["institution_id", "degree_id"],
+          "columnsTo": ["institution_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3391,16 +3187,8 @@
           "tableFrom": "rule",
           "tableTo": "degree",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id",
-            "degree_id",
-            "centre_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id",
-            "centre_id"
-          ],
+          "columnsFrom": ["institution_id", "degree_id", "centre_id"],
+          "columnsTo": ["institution_id", "id", "centre_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3409,14 +3197,8 @@
           "tableFrom": "rule",
           "tableTo": "study_plan",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "degree_id",
-            "study_plan_id"
-          ],
-          "columnsTo": [
-            "degree_id",
-            "id"
-          ],
+          "columnsFrom": ["degree_id", "study_plan_id"],
+          "columnsTo": ["degree_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3426,9 +3208,7 @@
         "rule_previous_id_unique": {
           "name": "rule_previous_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "previous_id"
-          ]
+          "columns": ["previous_id"]
         }
       },
       "policies": {},
@@ -3529,12 +3309,8 @@
           "tableFrom": "study_plan",
           "tableTo": "degree",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "degree_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["degree_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3543,14 +3319,8 @@
           "tableFrom": "study_plan",
           "tableTo": "study_plan",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "degree_id",
-            "previous_id"
-          ],
-          "columnsTo": [
-            "degree_id",
-            "id"
-          ],
+          "columnsFrom": ["degree_id", "previous_id"],
+          "columnsTo": ["degree_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3560,17 +3330,12 @@
         "study_plan_previous_id_unique": {
           "name": "study_plan_previous_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "previous_id"
-          ]
+          "columns": ["previous_id"]
         },
         "study_plan_degree_id_id_unique": {
           "name": "study_plan_degree_id_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "degree_id",
-            "id"
-          ]
+          "columns": ["degree_id", "id"]
         }
       },
       "policies": {},
@@ -3653,12 +3418,8 @@
           "tableFrom": "vocabulary_term",
           "tableTo": "institution",
           "schemaTo": "institutions",
-          "columnsFrom": [
-            "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3668,12 +3429,7 @@
         "vocabulary_term_institution_id_key_scope_valid_from_unique": {
           "name": "vocabulary_term_institution_id_key_scope_valid_from_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "key",
-            "scope",
-            "valid_from"
-          ]
+          "columns": ["institution_id", "key", "scope", "valid_from"]
         }
       },
       "policies": {},
@@ -3726,10 +3482,7 @@
         "course_institution_id_code_unique": {
           "name": "course_institution_id_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "institution_id",
-            "code"
-          ]
+          "columns": ["institution_id", "code"]
         }
       },
       "policies": {},
@@ -3869,12 +3622,8 @@
           "tableFrom": "course_edition",
           "tableTo": "course",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3888,11 +3637,7 @@
             "academic_year",
             "supersedes_edition_id"
           ],
-          "columnsTo": [
-            "course_id",
-            "academic_year",
-            "id"
-          ],
+          "columnsTo": ["course_id", "academic_year", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3902,18 +3647,12 @@
         "course_edition_supersedes_edition_id_unique": {
           "name": "course_edition_supersedes_edition_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "supersedes_edition_id"
-          ]
+          "columns": ["supersedes_edition_id"]
         },
         "course_edition_lineage_key": {
           "name": "course_edition_lineage_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "course_id",
-            "academic_year",
-            "id"
-          ]
+          "columns": ["course_id", "academic_year", "id"]
         }
       },
       "policies": {},
@@ -4019,12 +3758,8 @@
           "tableFrom": "course_edition_embedding",
           "tableTo": "course_edition",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "course_edition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_edition_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4034,10 +3769,7 @@
         "course_edition_embedding_edition_model_unique": {
           "name": "course_edition_embedding_edition_model_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "course_edition_id",
-            "model_version"
-          ]
+          "columns": ["course_edition_id", "model_version"]
         }
       },
       "policies": {},
@@ -4132,12 +3864,8 @@
           "tableFrom": "plan_course",
           "tableTo": "course",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4147,10 +3875,7 @@
         "plan_course_study_plan_id_course_id_unique": {
           "name": "plan_course_study_plan_id_course_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "study_plan_id",
-            "course_id"
-          ]
+          "columns": ["study_plan_id", "course_id"]
         }
       },
       "policies": {},
@@ -4266,10 +3991,7 @@
         "destination_interest_user_destination_unique": {
           "name": "destination_interest_user_destination_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "destination_institution_id"
-          ]
+          "columns": ["user_id", "destination_institution_id"]
         }
       },
       "policies": {},
@@ -4442,10 +4164,7 @@
         "proposal_draft_user_destination_unique": {
           "name": "proposal_draft_user_destination_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "destination_institution_id"
-          ]
+          "columns": ["user_id", "destination_institution_id"]
         }
       },
       "policies": {},
@@ -4560,12 +4279,8 @@
           "tableFrom": "proposal_export",
           "tableTo": "proposal_version",
           "schemaTo": "mobility",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4575,10 +4290,7 @@
         "proposal_export_version_format_unique": {
           "name": "proposal_export_version_format_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "version_id",
-            "format"
-          ]
+          "columns": ["version_id", "format"]
         }
       },
       "policies": {},
@@ -4703,19 +4415,12 @@
         "proposal_version_user_idempotency_unique": {
           "name": "proposal_version_user_idempotency_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "idempotency_key"
-          ]
+          "columns": ["user_id", "idempotency_key"]
         },
         "proposal_version_user_destination_number_unique": {
           "name": "proposal_version_user_destination_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "destination_institution_id",
-            "version_number"
-          ]
+          "columns": ["user_id", "destination_institution_id", "version_number"]
         }
       },
       "policies": {},
@@ -4844,9 +4549,7 @@
         "student_context_user_id_unique": {
           "name": "student_context_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {},
@@ -4928,12 +4631,8 @@
           "tableFrom": "analysis_dependency",
           "tableTo": "analysis_memory",
           "schemaTo": "memory",
-          "columnsFrom": [
-            "analysis_memory_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["analysis_memory_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4943,11 +4642,7 @@
         "analysis_dependency_unique": {
           "name": "analysis_dependency_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "analysis_memory_id",
-            "dependency_kind",
-            "dependency_id"
-          ]
+          "columns": ["analysis_memory_id", "dependency_kind", "dependency_id"]
         }
       },
       "policies": {},
@@ -5083,9 +4778,7 @@
         "analysis_memory_analysis_id_unique": {
           "name": "analysis_memory_analysis_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "analysis_id"
-          ]
+          "columns": ["analysis_id"]
         }
       },
       "policies": {},
@@ -5179,12 +4872,8 @@
           "tableFrom": "invalidation_event",
           "tableTo": "analysis_memory",
           "schemaTo": "memory",
-          "columnsFrom": [
-            "analysis_memory_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["analysis_memory_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -5518,12 +5207,8 @@
           "tableFrom": "analysis_block",
           "tableTo": "analysis",
           "schemaTo": "engine",
-          "columnsFrom": [
-            "analysis_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["analysis_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -5533,10 +5218,7 @@
         "analysis_block_order_unique": {
           "name": "analysis_block_order_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "analysis_id",
-            "block_index"
-          ]
+          "columns": ["analysis_id", "block_index"]
         }
       },
       "policies": {},
@@ -5631,12 +5313,8 @@
           "tableFrom": "analysis_claim",
           "tableTo": "analysis_block",
           "schemaTo": "engine",
-          "columnsFrom": [
-            "block_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["block_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -5736,12 +5414,8 @@
           "tableFrom": "analysis_doubt",
           "tableTo": "analysis",
           "schemaTo": "engine",
-          "columnsFrom": [
-            "analysis_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["analysis_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -5750,12 +5424,8 @@
           "tableFrom": "analysis_doubt",
           "tableTo": "analysis_block",
           "schemaTo": "engine",
-          "columnsFrom": [
-            "block_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["block_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -5784,37 +5454,22 @@
     "identity.membership_role": {
       "name": "membership_role",
       "schema": "identity",
-      "values": [
-        "student",
-        "team"
-      ]
+      "values": ["student", "team"]
     },
     "identity.membership_scope_type": {
       "name": "membership_scope_type",
       "schema": "identity",
-      "values": [
-        "global",
-        "institution"
-      ]
+      "values": ["global", "institution"]
     },
     "sources.capture_review_decision": {
       "name": "capture_review_decision",
       "schema": "sources",
-      "values": [
-        "in_review",
-        "published",
-        "rejected"
-      ]
+      "values": ["in_review", "published", "rejected"]
     },
     "sources.capture_status": {
       "name": "capture_status",
       "schema": "sources",
-      "values": [
-        "discovered",
-        "downloaded",
-        "unavailable",
-        "reserved"
-      ]
+      "values": ["discovered", "downloaded", "unavailable", "reserved"]
     },
     "sources.fetch_outcome": {
       "name": "fetch_outcome",
@@ -5833,42 +5488,22 @@
     "sources.robots_status": {
       "name": "robots_status",
       "schema": "sources",
-      "values": [
-        "allowed",
-        "disallowed",
-        "missing",
-        "error",
-        "unknown"
-      ]
+      "values": ["allowed", "disallowed", "missing", "error", "unknown"]
     },
     "sources.source_kind": {
       "name": "source_kind",
       "schema": "sources",
-      "values": [
-        "html",
-        "pdf",
-        "index",
-        "sitemap"
-      ]
+      "values": ["html", "pdf", "index", "sitemap"]
     },
     "sources.source_status": {
       "name": "source_status",
       "schema": "sources",
-      "values": [
-        "active",
-        "paused",
-        "blocked",
-        "retired"
-      ]
+      "values": ["active", "paused", "blocked", "retired"]
     },
     "sources.tdm_reservation": {
       "name": "tdm_reservation",
       "schema": "sources",
-      "values": [
-        "none",
-        "reserved",
-        "unknown"
-      ]
+      "values": ["none", "reserved", "unknown"]
     }
   },
   "schemas": {

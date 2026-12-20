@@ -553,13 +553,16 @@ describe("createAiPort", () => {
       monthlyBudgetMicroEur: 1_000_000,
       budgetWarningRatio: 0.8,
     };
-    const gate = Promise.withResolvers<void>();
+    let releaseGate!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
 
     const firstAdapter = new FakeAiAdapter({
       structuredCostMicroEur: 250_000,
       structuredMaxCostMicroEur: 600_000,
       onGenerateStructured: async () => {
-        await gate.promise;
+        await gate;
         return { status: "recomendada", quote: "pruebas automatizadas" };
       },
     });
@@ -609,7 +612,7 @@ describe("createAiPort", () => {
     expect(secondAdapter.callCount).toBe(0);
 
     // Release first call -> settles at 250_000 and frees unused 350_000 reserve.
-    gate.resolve();
+    releaseGate();
     const firstResult = await inFlight;
     expect(firstResult).toMatchObject({
       ok: true,

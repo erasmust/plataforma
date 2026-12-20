@@ -353,16 +353,22 @@ describe("@ea/ai-port AR-18 budget reservations, short locks, reconciliation, an
       budgetWarningRatio: 0.8,
     };
 
-    const adapterEntered = Promise.withResolvers<void>();
-    const releaseAdapter = Promise.withResolvers<void>();
+    let markAdapterEntered!: () => void;
+    const adapterEntered = new Promise<void>((resolve) => {
+      markAdapterEntered = resolve;
+    });
+    let releaseAdapter!: () => void;
+    const releaseGate = new Promise<void>((resolve) => {
+      releaseAdapter = resolve;
+    });
 
     const firstAdapter = new FakeAiAdapter({
       provider,
       structuredCostMicroEur: 350_000,
       structuredMaxCostMicroEur: 600_000,
       onGenerateStructured: async () => {
-        adapterEntered.resolve();
-        await releaseAdapter.promise;
+        markAdapterEntered();
+        await releaseGate;
         return { status: "recomendada", evidenceQuote: "transacciones cortas" };
       },
     });
@@ -398,7 +404,7 @@ describe("@ea/ai-port AR-18 budget reservations, short locks, reconciliation, an
       outputSchema: verdictSchema,
     });
 
-    await adapterEntered.promise;
+    await adapterEntered;
 
     // 1. No ea_app session may be held open in a transaction while awaiting the provider.
     const { rows: openTxRows } = await sql().query<{
@@ -441,7 +447,7 @@ describe("@ea/ai-port AR-18 budget reservations, short locks, reconciliation, an
     expect(secondAdapter.callCount).toBe(0);
 
     // 4. Release the first provider call -> settles at 350,000 and frees 250,000.
-    releaseAdapter.resolve();
+    releaseAdapter();
     const firstResult = await inFlight;
     expect(firstResult).toMatchObject({
       ok: true,
