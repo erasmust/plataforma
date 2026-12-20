@@ -14,7 +14,6 @@ import { closeSql, sql } from "./helpers.ts";
 
 const CAP = 1_000_000;
 const WARNING_THRESHOLD = 800_000;
-const BARRIER_MAX_WAIT_MS = 1_000;
 
 const verdictSchema = z.object({
   status: z.enum(["recomendada", "condicional", "sin_evaluar"]),
@@ -26,51 +25,6 @@ type AutocommitSession = {
   close: () => Promise<void>;
   pid: number;
 };
-
-function createLaunchGate(total: number) {
-  let ready = 0;
-  const gate = Promise.withResolvers<void>();
-  return async () => {
-    ready += 1;
-    if (ready >= total) {
-      gate.resolve();
-      return;
-    }
-    await gate.promise;
-  };
-}
-
-function createBoundedBarrier(total: number, maxWaitMs: number) {
-  const arrived = new Set<number>();
-  const settled = new Set<number>();
-  const gate = Promise.withResolvers<void>();
-  let released = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const open = () => {
-    if (released) return;
-    released = true;
-    clearTimeout(timer);
-    gate.resolve();
-  };
-  const check = () => {
-    if (arrived.size + settled.size >= total) open();
-  };
-  return {
-    async wait(index: number) {
-      arrived.add(index);
-      if (released) return;
-      timer ??= setTimeout(open, maxWaitMs);
-      timer.unref?.();
-      check();
-      if (!released) await gate.promise;
-    },
-    markSettled(index: number) {
-      if (!arrived.has(index)) settled.add(index);
-      check();
-    },
-    release: open,
-  };
-}
 
 async function assertIdleAppSessions(pids: readonly number[]) {
   expect(new Set(pids).size).toBe(pids.length);
@@ -170,62 +124,53 @@ async function runBatch(
     budgetWarningRatio: 0.8,
   };
   const sessions = await openAutocommitSessions(operations.length);
-  const barrier =
-    mode === "concurrent"
-      ? createBoundedBarrier(operations.length, BARRIER_MAX_WAIT_MS)
-      : undefined;
-  const waitToLaunch =
-    mode === "concurrent" ? createLaunchGate(operations.length) : undefined;
-
-  const slots = operations.map((operation, index) => {
-    const session = sessions[index];
-    if (!session) throw new Error(`Missing session for slot ${index}`);
-    const slot = `slot-${index}`;
-    const adapter = new FakeAiAdapter({
-      provider,
-      structuredCostMicroEur: costMicroEur,
-      embeddingsCostMicroEur: costMicroEur,
-      onGenerateStructured: async () => {
-        if (barrier) await barrier.wait(index);
-        return { status: "recomendada", evidenceQuote: slot };
-      },
-      onEmbedTexts: async (request) => {
-        if (barrier) await barrier.wait(index);
-        return request.texts.map(() => [0.6, 0.8, 0, 0, 0, 0, 0, 0]);
-      },
-    });
-    const port = createAiPort({
-      adapter,
-      db: session.db,
-      now: () => fixedNow,
-      config,
-    });
-    const run = async (): Promise<AiPortResult<unknown>> =>
-      operation === "structured_generation"
-        ? port.generateStructured({
-            model: "fake-llm-v1",
-            schemaVersion: `concurrent-gen (${tag}) ${slot}`,
-            systemInstruction: "Compara guías citando literalmente.",
-            taskInstruction: "Devuelve estado y cita literal.",
-            documents: [
-              {
-                kind: "guide",
-                label: `Guía ${slot}`,
-                content: `Temario independiente (${tag}) ${slot}.`,
-              },
-            ],
-            outputSchema: verdictSchema,
-          })
-        : port.embedTexts({
-            model: "fake-embed-v1",
-            schemaVersion: `concurrent-emb (${tag}) ${slot}`,
-            texts: [`Temario vectorial (${tag}) ${slot}.`],
-          });
-    return { index, session, adapter, run };
-  });
-
   let inFlight: Promise<AiPortResult<unknown>>[] = [];
   try {
+    const slots = operations.map((operation, index) => {
+      const session = sessions[index];
+      if (!session) throw new Error(`Missing session for slot ${index}`);
+      const slot = `slot-${index}`;
+      const adapter = new FakeAiAdapter({
+        provider,
+        structuredCostMicroEur: costMicroEur,
+        embeddingsCostMicroEur: costMicroEur,
+        onGenerateStructured: () => ({
+          status: "recomendada",
+          evidenceQuote: slot,
+        }),
+        onEmbedTexts: (request) =>
+          request.texts.map(() => [0.6, 0.8, 0, 0, 0, 0, 0, 0]),
+      });
+      const port = createAiPort({
+        adapter,
+        db: session.db,
+        now: () => fixedNow,
+        config,
+      });
+      const run = async (): Promise<AiPortResult<unknown>> =>
+        operation === "structured_generation"
+          ? port.generateStructured({
+              model: "fake-llm-v1",
+              schemaVersion: `concurrent-gen (${tag}) ${slot}`,
+              systemInstruction: "Compara guías citando literalmente.",
+              taskInstruction: "Devuelve estado y cita literal.",
+              documents: [
+                {
+                  kind: "guide",
+                  label: `Guía ${slot}`,
+                  content: `Temario independiente (${tag}) ${slot}.`,
+                },
+              ],
+              outputSchema: verdictSchema,
+            })
+          : port.embedTexts({
+              model: "fake-embed-v1",
+              schemaVersion: `concurrent-emb (${tag}) ${slot}`,
+              texts: [`Temario vectorial (${tag}) ${slot}.`],
+            });
+      return { adapter, run };
+    });
+
     let results: AiPortResult<unknown>[];
     if (mode === "serial") {
       results = [];
@@ -233,12 +178,11 @@ async function runBatch(
         results.push(await slot.run());
       }
     } else {
-      inFlight = slots.map((slot) =>
-        (async () => {
-          await waitToLaunch?.();
-          return slot.run();
-        })().finally(() => barrier?.markSettled(slot.index)),
-      );
+      // Release all prepared sessions together. The adapter never holds up
+      // a caller waiting for peers that a budget lock might rightly block.
+      const gate = Promise.withResolvers<void>();
+      inFlight = slots.map((slot) => gate.promise.then(slot.run));
+      gate.resolve();
       results = await Promise.all(inFlight);
     }
 
@@ -250,6 +194,7 @@ async function runBatch(
         return Number(probe.rows[0]?.pid);
       }),
     );
+    expect(postPids).toEqual(sessions.map((s) => s.pid));
     await assertIdleAppSessions(postPids);
 
     return {
@@ -262,7 +207,6 @@ async function runBatch(
       summary: await getAiCostSummary({ now: fixedNow, config }),
     };
   } finally {
-    barrier?.release();
     await Promise.allSettled(inFlight);
     await Promise.allSettled(sessions.map((s) => s.close()));
   }
