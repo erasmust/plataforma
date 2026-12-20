@@ -21,6 +21,7 @@ import {
 } from "@ea/sources";
 import { expect, type Page } from "@playwright/test";
 import pg from "pg";
+import { captureJourneyEvidence } from "./evidence.ts";
 import {
   attachRandomAuthIp,
   expectPath,
@@ -237,7 +238,7 @@ test("a visitor is redirected to sign in on /estudiante/propuestas and gets 401 
 test("student creates, edits, saves with conflict handling, versions, exports and deletes a proposal draft with WCAG 2.1 AA, and another student is refused", async ({
   page,
   browser,
-}) => {
+}, testInfo) => {
   const scenario = await seedProposalScenario();
 
   await signUpAndVerify(page, newEmail());
@@ -272,6 +273,11 @@ test("student creates, edits, saves with conflict handling, versions, exports an
       .filter({ visible: true }),
   ).toBeVisible();
   await checkAxe(page);
+  await captureJourneyEvidence(
+    page,
+    testInfo,
+    "student-proposal-unofficial-notice",
+  );
 
   // Create a draft.
   await page
