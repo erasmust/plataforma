@@ -229,6 +229,8 @@ function findRuleMatches(
   sourceUrl: string | null,
   pdfPeriod?: ConnectorExtractionProfile["pdfPeriodEvidence"],
   titleRows?: ReadonlyMap<StructuredSection, Set<number>>,
+  runningHeaderOffsets?: ReadonlyMap<StructuredSection, number>,
+  onRunningHeaderOnly?: () => void,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -268,16 +270,23 @@ function findRuleMatches(
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&
         section.text.length > 0
       ) {
+        const startFrom = runningHeaderOffsets?.get(section) ?? 0;
+        const bodyText =
+          startFrom > 0 ? section.text.slice(startFrom) : section.text;
+        if (bodyText.length === 0) {
+          if (startFrom > 0) onRunningHeaderOnly?.();
+          continue;
+        }
         const literal =
           pdfPeriod && matchesRegex(section.heading, pdfPeriod.heading)
-            ? applyValuePattern(section.text, pdfPeriod.valuePattern)
+            ? applyValuePattern(bodyText, pdfPeriod.valuePattern)
             : null;
         const extracted =
-          literal ?? applyValuePattern(section.text, rule.valuePattern);
+          literal ?? applyValuePattern(bodyText, rule.valuePattern);
         if (!extracted) continue;
         candidates.push({
           text: extracted,
-          locator: computeLocator(section, extracted),
+          locator: computeLocator(section, extracted, undefined, startFrom),
           section,
         });
       }
@@ -443,6 +452,7 @@ export async function extractDocument(
     profile.pii,
     htmlResult?.textAnchors,
     profile.pdfPeriodEvidence?.heading,
+    profile.pdfRunningTitle,
   );
   const cleanDoc = sanitized.document;
   const pdfPeriods = checkPdfPeriodEvidence(parsedDoc, cleanDoc, profile);
@@ -612,6 +622,7 @@ export async function extractDocument(
     }
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
+    let hadRunningHeaderOnly = false;
     for (const rule of rules) {
       // Only a separate, intact heading can still supply direct evidence.
       if (interrupted && !rule.sectionHeadingPattern) continue;
@@ -630,6 +641,12 @@ export async function extractDocument(
         input.sourceUrl ?? null,
         field === "period" ? profile.pdfPeriodEvidence : undefined,
         sanitized.pdfTitles?.rows,
+        isMultiPartField(field) ? sanitized.pdfRunningHeaderOffsets : undefined,
+        isMultiPartField(field)
+          ? () => {
+              hadRunningHeaderOnly = true;
+            }
+          : undefined,
       );
       if (found.length > 0) {
         if (!matchedRule) {
@@ -642,7 +659,12 @@ export async function extractDocument(
       }
     }
 
-    if (matches.length === 0 || !matchedRule) continue;
+    if (matches.length === 0 || !matchedRule) {
+      if (hadRunningHeaderOnly) {
+        doubtfulFields.push({ field, reason: "repeated_header_only" });
+      }
+      continue;
+    }
 
     if (field === "code") {
       // Fail closed when a single capture contains multiple distinct course
@@ -915,7 +937,8 @@ export async function extractDocument(
         reviewUnstructuredLanguage) ||
       issue.reason === "conditional_period" ||
       issue.reason === "unlocatable_evidence" ||
-      issue.reason === "conflicting_values"
+      issue.reason === "conflicting_values" ||
+      issue.reason === "repeated_header_only"
     ) {
       reasons.push(`doubtful:${issue.field}:${issue.reason}`);
     }
@@ -965,7 +988,13 @@ export function createExtractionNormalizer(
           : profile.format === "pdf"
             ? await parsePdfDocument(bytes, profile)
             : parseXlsxDocument(bytes, profile);
-      const { document } = sanitizeDocumentPii(parsed, profile.pii);
+      const { document } = sanitizeDocumentPii(
+        parsed,
+        profile.pii,
+        undefined,
+        undefined,
+        profile.pdfRunningTitle,
+      );
       return document.sections
         .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
         .filter((part) => part.length > 0)

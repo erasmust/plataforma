@@ -192,7 +192,7 @@ describe("capture extraction, PII stripping and quality review (I1-06)", () => {
 
     expect(result.extraction.id).not.toBe(previous.extraction.id);
     expect(result.extraction.extractorVersion).toMatch(
-      /urjc-guias-pdf@1\.7\.0$/,
+      /urjc-guias-pdf@1\.8\.0$/,
     );
     expect(result.extraction.extractedFields).toMatchObject({
       languages: [],
