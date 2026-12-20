@@ -239,7 +239,6 @@ export function StudentContextForm({
   const [focusTrigger, setFocusTrigger] = useState(0);
   const stageFormRef = useRef<HTMLFormElement>(null);
   const confirmDialogRef = useRef<HTMLDialogElement>(null);
-  const pendingChangeKindRef = useRef<PendingChange["kind"] | null>(null);
   const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const deleteFocusTargetRef = useRef<"cancel" | "trigger" | null>(null);
@@ -260,43 +259,25 @@ export function StudentContextForm({
     headingRef.current?.focus({ preventScroll: true });
   }, [focusTrigger]);
 
-  const restorePendingChangeFocus = useCallback(
-    (kind: PendingChange["kind"]) => {
-      const checked = stageFormRef.current?.querySelector<HTMLInputElement>(
-        'input[type="radio"]:checked',
-      );
-      if (checked) {
-        checked.focus();
-        return;
-      }
-      if (kind === "university") {
-        stageFormRef.current
-          ?.querySelector<HTMLInputElement>("#institution-filter")
-          ?.focus();
-      }
-    },
-    [],
-  );
-
   // Open/close the native confirmation dialog when pendingChange toggles, and
   // restore focus only after dialog.close() clears modal inertness.
   useEffect(() => {
     const dialog = confirmDialogRef.current;
     if (!dialog) return;
-    if (pendingChange) {
-      pendingChangeKindRef.current = pendingChange.kind;
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      const closedKind = pendingChangeKindRef.current;
-      pendingChangeKindRef.current = null;
+    if (pendingChange && !dialog.open) {
+      dialog.showModal();
+    } else if (!pendingChange && dialog.open) {
       dialog.close();
-      if (closedKind) {
-        restorePendingChangeFocus(closedKind);
-      }
+      const target =
+        stageFormRef.current?.querySelector<HTMLInputElement>(
+          'input[type="radio"]:checked',
+        ) ??
+        stageFormRef.current?.querySelector<HTMLInputElement>(
+          "#institution-filter",
+        );
+      target?.focus();
     }
-  }, [pendingChange, restorePendingChangeFocus]);
+  }, [pendingChange]);
 
   // Move focus intentionally when opening or cancelling inline profile
   // deletion, without stealing focus on initial load or after saving.
@@ -1500,13 +1481,6 @@ export function StudentContextForm({
         onCancel={(event) => {
           event.preventDefault();
           handleCancelPendingChange();
-        }}
-        onClose={() => {
-          const closedKind = pendingChangeKindRef.current;
-          if (!closedKind) return;
-          pendingChangeKindRef.current = null;
-          setPendingChange(null);
-          restorePendingChangeFocus(closedKind);
         }}
         onClick={(event) => {
           if (event.target === event.currentTarget) {
