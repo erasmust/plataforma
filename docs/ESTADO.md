@@ -28,7 +28,7 @@
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
 
-**Movilidad compartida.** La [hoja de ruta](https://github.com/erasmust/plataforma/issues/306) se ensaya con expedientes ficticios. Medir el tiempo de revisión en #278 y comprobar qué ve cada actor al asignar el caso, compartir una versión, pedir un cambio, retirar el acceso o reasignar. Los ensayos M5-01 a M5-07 e I1-20 se detallan en [el plan](PLAN.md#74-ensayos-de-movilidad-y-cobertura). No se habilitan contactos, integraciones ni permisos.
+**Movilidad compartida.** La [hoja de ruta](https://github.com/erasmust/plataforma/issues/306) se ensaya con expedientes ficticios. Medir el tiempo de revisión en #278 y comprobar qué ve cada actor al asignar el caso, compartir una versión, pedir un cambio, retirar el acceso o reasignar. Los ensayos M5-01 a M5-08 e I1-20 se detallan en [el plan](PLAN.md#74-ensayos-de-movilidad-y-cobertura). No se habilitan contactos, integraciones ni permisos.
 
 **Protección y calidad.** Fernán contrasta en privado la respuesta a #56 y #129 antes de acordar los criterios de Q-06. Preparar por separado los cuatro controles de #334. Documentar la complejidad y dividir funciones con pruebas (#335). Preparar en local las evidencias de navegación y la evaluación de cinco tareas con datos ficticios (#297 y #298).
 
@@ -125,7 +125,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 - 20/12/2026 · Se incorporan los controles S-20 a S-24, los ensayos de movilidad y la revisión de posibles fuentes. Cada issue abierta tiene una persona responsable y una condición de avance.
 - 20/12/2026 · M6-12 (#369). Al cancelar un cambio, el foco vuelve a la opción conservada o al buscador si el filtro la oculta. Al iniciar el borrado se enfoca «Cancelar» y al cancelar se vuelve a «Borrar mi perfil».
-- 20/12/2026 · Acordados la reserva previa de IA, la estabilidad de las candidatas, los inventarios privados y los ensayos de comprensión y revisión. PR-20 queda pendiente de configuración.
+- 20/12/2026 · Acordados la reserva previa de IA, la estabilidad de las candidatas, los inventarios privados y los ensayos de comprensión y revisión. Se activó la exigencia de `pr-body` junto con `ci` (PR-20).
 - 20/12/2026 · S-19 (#299). Fernán y Juan acuerdan la segunda opinión a petición expresa, con cuota incluida y publicación manual. Se mantienen los requisitos de D09 y PR-17.
 - 20/12/2026 · I2-02a (#368). El filtro detecta las claves personales y las etiquetas de teléfono con tildes compuestas y descompuestas. Verificado en generación y vectores con datos ficticios.
 - 20/12/2026 · I2-02a (#26). Con datos ficticios se comprobaron el cambio de mes UTC, la caché y los reintentos. Se reprodujeron omisiones del filtro de datos personales, exceso de gasto simultáneo y consumos sin registrar. Sin proveedor real.
