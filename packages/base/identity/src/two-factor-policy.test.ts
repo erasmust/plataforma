@@ -3,12 +3,26 @@ import {
   attachCommittedTwoFactorUser,
   extractTwoFactorSession,
   isDisabledTwoFactorOtpRequest,
+  isSessionIssuanceAccepted,
   isSuccessfulBackupCodesResponse,
   isTwoFactorActivationUpdate,
   needsFreshSessionTwoFactorCheck,
   needsFreshSignInTwoFactorCheck,
   readCommittedTwoFactorUser,
 } from "./auth.ts";
+
+describe("session issuance with two-factor authentication (S-20 #334)", () => {
+  it("only requires the current issuance version for accounts with 2FA", () => {
+    const historical = "abc123DEF";
+    expect(isSessionIssuanceAccepted(historical, false)).toBe(true);
+    expect(isSessionIssuanceAccepted(historical, null)).toBe(true);
+    expect(isSessionIssuanceAccepted(historical, true)).toBe(false);
+    expect(isSessionIssuanceAccepted("session-v1-", true)).toBe(false);
+    expect(isSessionIssuanceAccepted("session-v0-abc123DEF", true)).toBe(false);
+    expect(isSessionIssuanceAccepted(undefined, true)).toBe(false);
+    expect(isSessionIssuanceAccepted("session-v1-abc123DEF", true)).toBe(true);
+  });
+});
 
 describe("two-factor OTP policy (S-04)", () => {
   it("blocks every OTP endpoint and enable with method otp", () => {

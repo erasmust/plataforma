@@ -21,6 +21,7 @@ import * as schema from "./schema.ts";
 
 const MIN_PASSWORD_LENGTH = 10;
 const RESET_PASSWORD_TOKEN_EXPIRES_IN = 3600;
+const SESSION_ISSUANCE_PREFIX = "session-v1-";
 const DISABLE_TWO_FACTOR_PATH = "/two-factor/disable";
 const ENABLE_TWO_FACTOR_PATH = "/two-factor/enable";
 const VERIFY_TOTP_PATH = "/two-factor/verify-totp";
@@ -206,6 +207,18 @@ export function needsFreshSessionTwoFactorCheck(
   );
 }
 
+export function isSessionIssuanceAccepted(
+  sessionId: unknown,
+  twoFactorEnabled: unknown,
+): boolean {
+  return (
+    twoFactorEnabled !== true ||
+    (typeof sessionId === "string" &&
+      sessionId.startsWith(SESSION_ISSUANCE_PREFIX) &&
+      sessionId.length > SESSION_ISSUANCE_PREFIX.length)
+  );
+}
+
 type UserRow = typeof schema.user.$inferSelect;
 type PendingFactor = Pick<
   typeof schema.twoFactor.$inferSelect,
@@ -306,7 +319,10 @@ async function lockAndVerifyTwoFactorSession(
 
   // Lock the session too so revocations and 2FA changes have a definite order.
   const [session] = await tx
-    .select({ expiresAt: schema.session.expiresAt })
+    .select({
+      id: schema.session.id,
+      expiresAt: schema.session.expiresAt,
+    })
     .from(schema.session)
     .where(
       and(
@@ -316,7 +332,11 @@ async function lockAndVerifyTwoFactorSession(
     )
     .for("update");
 
-  if (!session || session.expiresAt.getTime() <= Date.now()) {
+  if (
+    !session ||
+    session.expiresAt.getTime() <= Date.now() ||
+    !isSessionIssuanceAccepted(session.id, lockedUser.twoFactorEnabled)
+  ) {
     throw new APIError("UNAUTHORIZED", {
       code: "UNAUTHORIZED",
       message: "Unauthorized",
@@ -603,7 +623,25 @@ function createAuth() {
     return {
       ...adapter,
       create: (data) => authStorage(() => adapter.create(data)),
-      findOne: (data) => authStorage(() => adapter.findOne(data)),
+      async findOne<T>(data: Parameters<AuthAdapter["findOne"]>[0]) {
+        const row = await authStorage(() => adapter.findOne<T>(data));
+        if (row && data.model === "session" && data.join?.user) {
+          // Use the joined account state from the same snapshot as the session.
+          const session = row as {
+            id?: unknown;
+            user?: { twoFactorEnabled?: unknown };
+          };
+          if (
+            !isSessionIssuanceAccepted(
+              session.id,
+              session.user?.twoFactorEnabled,
+            )
+          ) {
+            return null;
+          }
+        }
+        return row;
+      },
       findMany: (data) => authStorage(() => adapter.findMany(data)),
       delete: (data) => authStorage(() => adapter.delete(data)),
       deleteMany: (data) => authStorage(() => adapter.deleteMany(data)),
@@ -620,7 +658,7 @@ function createAuth() {
     };
   };
 
-  return betterAuth({
+  const instance = betterAuth({
     appName: env.APP_NAME,
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
@@ -880,8 +918,28 @@ function createAuth() {
       },
       session: {
         create: {
-          // Minimal personal data: do not keep the IP address or user agent.
-          before: async () => ({ data: { ipAddress: null, userAgent: null } }),
+          before: async (
+            _session,
+            ctx,
+          ): Promise<{
+            data: { id: string; ipAddress: null; userAgent: null };
+          }> => {
+            // Version the stored row ID using Better Auth's native generator.
+            const context = ctx?.context ?? (await instance.$context);
+            const id = context.generateId({ model: "session" });
+            if (!id) {
+              throw new APIError("INTERNAL_SERVER_ERROR", {
+                message: "Failed to generate session ID",
+              });
+            }
+            return {
+              data: {
+                id: SESSION_ISSUANCE_PREFIX + id,
+                ipAddress: null,
+                userAgent: null,
+              },
+            };
+          },
           after: async (session, ctx) => {
             // Check after insertion and before cookie issuance. Activation
             // either observes and revokes this row, or this check observes 2FA.
@@ -920,6 +978,7 @@ function createAuth() {
       },
     },
   });
+  return instance;
 }
 
 export type Auth = ReturnType<typeof createAuth>;
