@@ -310,19 +310,6 @@ export function discoverAppRoutes(appDir: string): string[] {
   return routes.sort();
 }
 
-export function extractSpecTestNames(specSource: string): Set<string> {
-  const names = new Set<string>();
-  const pattern =
-    /\btest(?:\.(?:only|skip|fixme))?\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g;
-  for (const match of specSource.matchAll(pattern)) {
-    const raw = match[1] ?? match[2];
-    if (raw !== undefined) {
-      names.add(raw.replace(/\\(["'])/g, "$1"));
-    }
-  }
-  return names;
-}
-
 export function validateFeatureMap(options: {
   entries: readonly FeatureMapEntry[];
   discoveredRoutes: readonly string[];

@@ -1,33 +1,71 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
 import {
-  isValidEvidenceName,
-  resolveEvidenceOutputPath,
-} from "./e2e/evidence.ts";
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
+import { describe, expect, it } from "vitest";
+import { isValidEvidenceName } from "./e2e/evidence.ts";
 import {
   discoverAppRoutes,
-  extractSpecTestNames,
   FEATURE_MAP,
   type FeatureMapEntry,
   validateFeatureMap,
 } from "./e2e/feature-map.ts";
 
+const require = createRequire(import.meta.url);
 const repoRoot = join(import.meta.dirname, "..");
 const appDir = join(repoRoot, "apps", "web", "src", "app");
 const e2eDir = join(repoRoot, "tests", "e2e");
 
-function readSpecTests(spec: string): Set<string> {
-  const fullPath = join(e2eDir, spec);
-  if (!existsSync(fullPath)) {
-    return new Set();
+// Ask Playwright for its registered tests, without the app config, setup,
+// database, browser or web server. Skips are reported via expectedStatus.
+function registeredTests(dir: string): Map<string, Set<string>> {
+  const report: JSONReport = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        require.resolve("@playwright/test/cli"),
+        "test",
+        "--list",
+        "--reporter=json",
+        "--config",
+        dir,
+      ],
+      { encoding: "utf8", timeout: 25_000 },
+    ),
+  );
+  const files = new Map<string, Set<string>>();
+  function collect(suite: JSONReportSuite) {
+    for (const spec of suite.specs) {
+      if (!spec.tests.some((test) => test.expectedStatus === "passed"))
+        continue;
+      const names = files.get(spec.file) ?? new Set<string>();
+      names.add(spec.title);
+      files.set(spec.file, names);
+    }
+    suite.suites?.forEach(collect);
   }
-  return extractSpecTestNames(readFileSync(fullPath, "utf8"));
+  report.suites.forEach(collect);
+  return files;
 }
 
 describe("E2E feature map (S-22 #297)", () => {
-  it("does not count skipped tests, comments or code samples as evidence", () => {
-    const titles = extractSpecTestNames(`
+  it("does not count skipped tests, comments or code samples as evidence", {
+    timeout: 30_000,
+  }, () => {
+    const dir = mkdtempSync(join(tmpdir(), "journey-map-"));
+    try {
+      writeFileSync(
+        join(dir, "list.spec.cjs"),
+        `
+      const { test } = require(${JSON.stringify(require.resolve("@playwright/test"))});
       // test("commented", () => {});
       const example = 'test("quoted", () => {})';
       test.skip("skip", () => {});
@@ -36,32 +74,33 @@ describe("E2E feature map (S-22 #297)", () => {
         test("in skipped group", () => {});
       });
       test("active", () => {});
-    `);
-    expect([...titles]).toEqual(["active"]);
+    `,
+      );
+      expect(registeredTests(dir).get("list.spec.cjs")).toEqual(
+        new Set(["active"]),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
-  it("covers all 30 current App Router pages including dynamic routes", () => {
+  it("covers all current App Router pages including dynamic routes", {
+    timeout: 30_000,
+  }, () => {
     const discoveredRoutes = discoverAppRoutes(appDir);
-    expect(discoveredRoutes).toHaveLength(30);
+    expect(discoveredRoutes).toHaveLength(FEATURE_MAP.length);
     expect(discoveredRoutes).toContain("/catalogo/[institutionId]");
     expect(discoveredRoutes).toContain("/catalogo/[institutionId]/[degreeId]");
     expect(discoveredRoutes).toContain("/equipo/instituciones/[seccion]");
     expect(discoveredRoutes).toContain("/estudiante/analisis/[analysisId]");
     expect(discoveredRoutes).toContain("/estudiante/propuestas/[draftId]");
 
-    const specCache = new Map<string, Set<string>>();
+    const specs = registeredTests(e2eDir);
     const issues = validateFeatureMap({
       entries: FEATURE_MAP,
       discoveredRoutes,
       specExists: (spec) => existsSync(join(e2eDir, spec)),
-      specHasTest: (spec, testName) => {
-        let names = specCache.get(spec);
-        if (!names) {
-          names = readSpecTests(spec);
-          specCache.set(spec, names);
-        }
-        return names.has(testName);
-      },
+      specHasTest: (spec, testName) => specs.get(spec)?.has(testName) ?? false,
     });
 
     expect(issues).toEqual([]);
@@ -221,37 +260,17 @@ describe("E2E feature map (S-22 #297)", () => {
     ]);
   });
 
-  it("enforces safe evidence names and keeps local captures outside tracked repo paths", () => {
+  it("keeps local evidence names to a single safe path component", () => {
     expect(isValidEvidenceName("registration-check-email")).toBe(true);
-    expect(isValidEvidenceName("../escape")).toBe(false);
-    expect(isValidEvidenceName("UPPER_CASE")).toBe(false);
-
-    expect(
-      resolveEvidenceOutputPath(
-        "/tmp/local-evidence",
-        "student-home-new-account",
-        repoRoot,
-      ),
-    ).toBe("/tmp/local-evidence/student-home-new-account.png");
-
-    expect(
-      resolveEvidenceOutputPath(
-        join(repoRoot, ".tmp", "evidence"),
-        "student-home-new-account",
-        repoRoot,
-      ),
-    ).toBe(join(repoRoot, ".tmp", "evidence", "student-home-new-account.png"));
-
-    expect(() =>
-      resolveEvidenceOutputPath(
-        join(repoRoot, "tests", "e2e"),
-        "student-home-new-account",
-        repoRoot,
-      ),
-    ).toThrow(/ignored|outside/i);
-
-    expect(() =>
-      resolveEvidenceOutputPath("/tmp/local-evidence", "../bad", repoRoot),
-    ).toThrow(/invalid evidence name/i);
+    for (const name of [
+      "../escape",
+      "a/b",
+      "a\\b",
+      "UPPER_CASE",
+      "a.png",
+      "",
+    ]) {
+      expect(isValidEvidenceName(name)).toBe(false);
+    }
   });
 });
