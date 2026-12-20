@@ -6,7 +6,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { twoFactor } from "better-auth/plugins";
-import { and, eq, gt, relations } from "drizzle-orm";
+import { and, eq, relations } from "drizzle-orm";
 import { drizzle, type NodePgClient } from "drizzle-orm/node-postgres";
 import { runAccountDeletionCleanups } from "./account-deletion.ts";
 import { readIdentityEnv } from "./env.ts";
@@ -16,6 +16,7 @@ import * as schema from "./schema.ts";
 
 const MIN_PASSWORD_LENGTH = 10;
 const RESET_PASSWORD_TOKEN_EXPIRES_IN = 3600;
+const DISABLE_TWO_FACTOR_PATH = "/two-factor/disable";
 
 const authTables = {
   user: schema.user,
@@ -133,10 +134,9 @@ export function isTwoFactorActivationUpdate(
 }
 
 /**
- * Extracts the enrolling user id and session token required to authorize an
- * atomic 2FA activation. Fails closed (returns null) if either is missing.
+ * Extracts the user id and session token required for an atomic 2FA change.
  */
-export function extractActivationSession(
+export function extractTwoFactorSession(
   session:
     | {
         user?: { id?: unknown };
@@ -175,50 +175,59 @@ export function needsFreshSignInTwoFactorCheck(
 }
 
 /**
- * Checks whether `/change-password` is creating a replacement session from a
- * pre-2FA request snapshot that must be rejected if 2FA was activated in the
- * meantime (S-20 #334).
+ * Password sign-in is checked by the challenge hook before returning.
+ * TOTP and recovery create sessions only after verifying the second factor.
+ * A password change can also rotate a session that already passed 2FA.
  */
-export function isPreMfaPasswordChangeSessionCreate(
+export function needsFreshSessionTwoFactorCheck(
   path: string | undefined,
+  userId: string,
   session: { user?: Record<string, unknown> } | null | undefined,
 ): boolean {
-  return (
+  if (
+    path === "/sign-in/email" ||
+    path === "/two-factor/verify-totp" ||
+    path === "/two-factor/verify-backup-code"
+  ) {
+    return false;
+  }
+  return !(
     path === "/change-password" &&
-    session != null &&
-    session.user?.twoFactorEnabled !== true
+    session?.user?.id === userId &&
+    session.user.twoFactorEnabled === true
   );
 }
 
 type UserRow = typeof schema.user.$inferSelect;
 
-const COMMITTED_ACTIVATION_USER = Symbol("committedActivationUser");
+const COMMITTED_TWO_FACTOR_USER = Symbol("committedTwoFactorUser");
 
 /**
- * Attaches the committed user row returned by the atomic activation
+ * Attaches the committed user row returned by the atomic 2FA
  * transaction onto Better Auth's per-call update payload via a non-serializable
  * symbol, avoiding any shared cross-request state or lingering PII in memory
  * (S-20 #334).
  */
-export function attachCommittedActivationUser<
-  T extends Record<string, unknown>,
->(data: T, user: UserRow): T & { [COMMITTED_ACTIVATION_USER]: UserRow } {
+export function attachCommittedTwoFactorUser<T extends Record<string, unknown>>(
+  data: T,
+  user: UserRow,
+): T & { [COMMITTED_TWO_FACTOR_USER]: UserRow } {
   return {
     ...data,
-    [COMMITTED_ACTIVATION_USER]: user,
+    [COMMITTED_TWO_FACTOR_USER]: user,
   };
 }
 
 /**
- * Reads the committed user row attached to an atomic activation update payload,
+ * Reads the committed user row attached to an atomic 2FA update payload,
  * or returns undefined for normal updates.
  */
-export function readCommittedActivationUser(
+export function readCommittedTwoFactorUser(
   update: unknown,
 ): UserRow | undefined {
   if (typeof update !== "object" || update === null) return undefined;
   const candidate = (update as Record<PropertyKey, unknown>)[
-    COMMITTED_ACTIVATION_USER
+    COMMITTED_TWO_FACTOR_USER
   ];
   return typeof candidate === "object" && candidate !== null
     ? (candidate as UserRow)
@@ -228,9 +237,7 @@ export function readCommittedActivationUser(
 async function readFreshUserTwoFactorState(
   userId: string,
 ): Promise<{ exists: false } | { exists: true; twoFactorEnabled: boolean }> {
-  // FOR SHARE serializes against activateTwoFactorAtomically()'s FOR UPDATE
-  // row lock so concurrent sign-ins and password-change session checks observe
-  // the committed post-activation flag.
+  // Serialize session checks with the user lock taken by 2FA transitions.
   const [row] = await getDb()
     .select({ twoFactorEnabled: schema.user.twoFactorEnabled })
     .from(schema.user)
@@ -240,46 +247,44 @@ async function readFreshUserTwoFactorState(
   return { exists: true, twoFactorEnabled: row.twoFactorEnabled === true };
 }
 
-async function lockAndVerifyEnrollingSession(
+async function lockAndVerifyTwoFactorSession(
   tx: DbTransaction,
   userId: string,
   sessionToken: string,
-  now: Date,
+  expectedEnabled: boolean,
 ): Promise<void> {
   // Lock the user row first so concurrent session inserts (which hold
   // FOR KEY SHARE via the session.user_id foreign key), concurrent
   // activations, and concurrent sign-in checks serialize cleanly.
   const [lockedUser] = await tx
-    .select({
-      id: schema.user.id,
-      twoFactorEnabled: schema.user.twoFactorEnabled,
-    })
+    .select({ twoFactorEnabled: schema.user.twoFactorEnabled })
     .from(schema.user)
     .where(eq(schema.user.id, userId))
     .for("update");
 
-  if (!lockedUser || lockedUser.twoFactorEnabled === true) {
+  if (
+    !lockedUser ||
+    (lockedUser.twoFactorEnabled === true) !== expectedEnabled
+  ) {
     throw new APIError("UNAUTHORIZED", {
       code: "UNAUTHORIZED",
       message: "Unauthorized",
     });
   }
 
-  // Confirm the enrolling session itself is still live and unexpired under
-  // the lock before revoking every pre-2FA session and activating 2FA.
-  const [enrollingSession] = await tx
-    .select({ id: schema.session.id })
+  // Lock the session too so revocations and 2FA changes have a definite order.
+  const [session] = await tx
+    .select({ expiresAt: schema.session.expiresAt })
     .from(schema.session)
     .where(
       and(
         eq(schema.session.token, sessionToken),
         eq(schema.session.userId, userId),
-        gt(schema.session.expiresAt, now),
       ),
     )
-    .limit(1);
+    .for("update");
 
-  if (!enrollingSession) {
+  if (!session || session.expiresAt.getTime() <= Date.now()) {
     throw new APIError("UNAUTHORIZED", {
       code: "UNAUTHORIZED",
       message: "Unauthorized",
@@ -293,7 +298,7 @@ async function activateTwoFactorAtomically(
 ): Promise<UserRow> {
   const now = new Date();
   return getDb().transaction(async (tx) => {
-    await lockAndVerifyEnrollingSession(tx, userId, sessionToken, now);
+    await lockAndVerifyTwoFactorSession(tx, userId, sessionToken, false);
 
     // Revoke every pre-2FA session, flip two_factor_enabled = true, mark the
     // TOTP factor verified, and audit mfa.enabled in one atomic transaction.
@@ -341,7 +346,53 @@ async function activateTwoFactorAtomically(
   });
 }
 
-async function rejectPreMfaPasswordChangeIfTwoFactorActive(
+async function disableTwoFactorAtomically(
+  userId: string,
+  sessionToken: string,
+): Promise<UserRow> {
+  return getDb().transaction(async (tx) => {
+    await lockAndVerifyTwoFactorSession(tx, userId, sessionToken, true);
+
+    const factors = await tx
+      .delete(schema.twoFactor)
+      .where(eq(schema.twoFactor.userId, userId))
+      .returning({ verified: schema.twoFactor.verified });
+    if (!factors.some(({ verified }) => verified !== false)) {
+      throw new APIError("UNAUTHORIZED", {
+        code: "UNAUTHORIZED",
+        message: "Unauthorized",
+      });
+    }
+
+    await tx
+      .delete(schema.session)
+      .where(eq(schema.session.token, sessionToken));
+    const [updatedUser] = await tx
+      .update(schema.user)
+      .set({ twoFactorEnabled: false, updatedAt: new Date() })
+      .where(eq(schema.user.id, userId))
+      .returning();
+    if (!updatedUser) {
+      throw new APIError("UNAUTHORIZED", {
+        code: "UNAUTHORIZED",
+        message: "Unauthorized",
+      });
+    }
+
+    await recordAuditEvent(
+      {
+        actorUserId: userId,
+        action: "mfa.disabled",
+        subjectType: "user",
+        subjectId: userId,
+      },
+      tx,
+    );
+    return updatedUser;
+  });
+}
+
+async function rejectUnverifiedSessionIfTwoFactorActive(
   sessionId: string,
   userId: string,
 ): Promise<void> {
@@ -430,10 +481,7 @@ function createAuth() {
     // Better Auth model name -> Drizzle table (all in the "identity" schema).
     schema: authTables,
   });
-  // Return the user row already committed by the atomic activation transaction
-  // in user.update.before instead of issuing a second unguarded UPDATE that
-  // could overwrite a concurrent disable with stale twoFactorEnabled=true
-  // (S-20 #334).
+  // Reuse the committed 2FA transition instead of issuing an unguarded update.
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
     const originalUpdate = adapter.update.bind(adapter);
@@ -441,7 +489,7 @@ function createAuth() {
       ...adapter,
       async update(data) {
         if (data.model === "user") {
-          const committedUser = readCommittedActivationUser(data.update);
+          const committedUser = readCommittedTwoFactorUser(data.update);
           if (committedUser) {
             return committedUser as never;
           }
@@ -562,6 +610,23 @@ function createAuth() {
             message: "Password is required to delete account",
           });
         }
+        if (ctx.path === DISABLE_TWO_FACTOR_PATH) {
+          const adapter = ctx.context.adapter;
+          return {
+            context: {
+              context: {
+                adapter: {
+                  ...adapter,
+                  async delete(data: Parameters<typeof adapter.delete>[0]) {
+                    // user.update.before already removes the factor under the
+                    // user lock. A second delete can remove a new enrollment.
+                    if (data.model !== "twoFactor") await adapter.delete(data);
+                  },
+                },
+              },
+            },
+          };
+        }
       }),
       after: createAuthMiddleware(async (ctx) => {
         await syncSignInTwoFactorState(ctx);
@@ -607,37 +672,36 @@ function createAuth() {
         },
         update: {
           before: async (data, ctx) => {
-            if (
-              !isTwoFactorActivationUpdate(ctx?.path, data.twoFactorEnabled)
-            ) {
-              return;
-            }
-            const activationSession = extractActivationSession(
-              ctx?.context.session,
+            const activating = isTwoFactorActivationUpdate(
+              ctx?.path,
+              data.twoFactorEnabled,
             );
-            if (!activationSession) {
+            const disabling =
+              ctx?.path === DISABLE_TWO_FACTOR_PATH &&
+              data.twoFactorEnabled === false;
+            if (!activating && !disabling) return;
+
+            const requestSession = ctx?.context.session;
+            const session = extractTwoFactorSession(requestSession);
+            if (
+              !session ||
+              (disabling && requestSession?.user.twoFactorEnabled !== true)
+            ) {
               throw new APIError("UNAUTHORIZED", {
                 code: "UNAUTHORIZED",
                 message: "Unauthorized",
               });
             }
-            const activatedUser = await activateTwoFactorAtomically(
-              activationSession.userId,
-              activationSession.sessionToken,
+            const transition = disabling
+              ? disableTwoFactorAtomically
+              : activateTwoFactorAtomically;
+            const updatedUser = await transition(
+              session.userId,
+              session.sessionToken,
             );
             return {
-              data: attachCommittedActivationUser(data, activatedUser),
+              data: attachCommittedTwoFactorUser(data, updatedUser),
             };
-          },
-          after: async (user, ctx) => {
-            if (ctx?.path === "/two-factor/disable") {
-              await recordAuditEvent({
-                actorUserId: user.id,
-                action: "mfa.disabled",
-                subjectType: "user",
-                subjectId: user.id,
-              });
-            }
           },
         },
       },
@@ -646,17 +710,16 @@ function createAuth() {
           // Minimal personal data: do not keep the IP address or user agent.
           before: async () => ({ data: { ipAddress: null, userAgent: null } }),
           after: async (session, ctx) => {
-            // Post-insert check for /change-password (revokeOtherSessions):
-            // verifying after INSERT commits (and before setSessionCookie) with
-            // FOR SHARE closes the TOCTOU window between read and write if 2FA
-            // was activated concurrently (S-20 #334).
+            // Check after insertion and before cookie issuance. Activation
+            // either observes and revokes this row, or this check observes 2FA.
             if (
-              isPreMfaPasswordChangeSessionCreate(
+              needsFreshSessionTwoFactorCheck(
                 ctx?.path,
+                session.userId,
                 ctx?.context.session,
               )
             ) {
-              await rejectPreMfaPasswordChangeIfTwoFactorActive(
+              await rejectUnverifiedSessionIfTwoFactorActive(
                 session.id,
                 session.userId,
               );

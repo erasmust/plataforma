@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  attachCommittedActivationUser,
-  extractActivationSession,
+  attachCommittedTwoFactorUser,
+  extractTwoFactorSession,
   isDisabledTwoFactorOtpRequest,
-  isPreMfaPasswordChangeSessionCreate,
   isSuccessfulBackupCodesResponse,
   isTwoFactorActivationUpdate,
+  needsFreshSessionTwoFactorCheck,
   needsFreshSignInTwoFactorCheck,
-  readCommittedActivationUser,
+  readCommittedTwoFactorUser,
 } from "./auth.ts";
 
 describe("two-factor OTP policy (S-04)", () => {
@@ -103,27 +103,25 @@ describe("pre-2FA session revocation guard on activation (S-20 #334)", () => {
     expect(isTwoFactorActivationUpdate(undefined, true)).toBe(false);
   });
 
-  it("fails closed when extracting the enrolling session for atomic activation", () => {
+  it("fails closed when extracting the session for an atomic 2FA transition", () => {
     expect(
-      extractActivationSession({
+      extractTwoFactorSession({
         user: { id: "user-1" },
         session: { token: "tok-1" },
       }),
     ).toEqual({ userId: "user-1", sessionToken: "tok-1" });
-    expect(extractActivationSession(null)).toBeNull();
-    expect(extractActivationSession(undefined)).toBeNull();
-    expect(extractActivationSession({ user: { id: "user-1" } })).toBeNull();
+    expect(extractTwoFactorSession(null)).toBeNull();
+    expect(extractTwoFactorSession(undefined)).toBeNull();
+    expect(extractTwoFactorSession({ user: { id: "user-1" } })).toBeNull();
+    expect(extractTwoFactorSession({ session: { token: "tok-1" } })).toBeNull();
     expect(
-      extractActivationSession({ session: { token: "tok-1" } }),
-    ).toBeNull();
-    expect(
-      extractActivationSession({
+      extractTwoFactorSession({
         user: { id: "" },
         session: { token: "tok-1" },
       }),
     ).toBeNull();
     expect(
-      extractActivationSession({
+      extractTwoFactorSession({
         user: { id: "user-1" },
         session: { token: "" },
       }),
@@ -162,33 +160,51 @@ describe("pre-2FA session revocation guard on activation (S-20 #334)", () => {
     ).toBe(false);
   });
 
-  it("guards replacement sessions created by /change-password from pre-2FA snapshots", () => {
+  it("checks newly issued sessions unless the endpoint checks the second factor", () => {
+    const userId = "user-1";
+    const verified = { user: { id: userId, twoFactorEnabled: true } };
+    for (const path of [
+      "/verify-email",
+      "/two-factor/disable",
+      "/sign-up/email",
+      "/unknown",
+      undefined,
+    ]) {
+      expect(needsFreshSessionTwoFactorCheck(path, userId, verified)).toBe(
+        true,
+      );
+      expect(needsFreshSessionTwoFactorCheck(path, userId, null)).toBe(true);
+    }
+
+    for (const path of [
+      "/sign-in/email",
+      "/two-factor/verify-totp",
+      "/two-factor/verify-backup-code",
+    ]) {
+      expect(needsFreshSessionTwoFactorCheck(path, userId, null)).toBe(false);
+    }
+  });
+
+  it("only exempts password rotation for an already verified session of the same user", () => {
+    const userId = "user-1";
+    for (const session of [
+      { user: { id: userId, twoFactorEnabled: false } },
+      { user: { id: userId, twoFactorEnabled: null } },
+      { user: { id: "another-user", twoFactorEnabled: true } },
+      null,
+    ]) {
+      expect(
+        needsFreshSessionTwoFactorCheck("/change-password", userId, session),
+      ).toBe(true);
+    }
     expect(
-      isPreMfaPasswordChangeSessionCreate("/change-password", {
-        user: { twoFactorEnabled: false },
-      }),
-    ).toBe(true);
-    expect(
-      isPreMfaPasswordChangeSessionCreate("/change-password", {
-        user: { twoFactorEnabled: null },
-      }),
-    ).toBe(true);
-    expect(
-      isPreMfaPasswordChangeSessionCreate("/change-password", {
-        user: { twoFactorEnabled: true },
-      }),
-    ).toBe(false);
-    expect(isPreMfaPasswordChangeSessionCreate("/change-password", null)).toBe(
-      false,
-    );
-    expect(
-      isPreMfaPasswordChangeSessionCreate("/two-factor/verify-totp", {
-        user: { twoFactorEnabled: false },
+      needsFreshSessionTwoFactorCheck("/change-password", userId, {
+        user: { id: userId, twoFactorEnabled: true },
       }),
     ).toBe(false);
   });
 
-  it("carries the committed activation user ephemerally on the update payload across object spread", () => {
+  it("carries the committed two-factor user ephemerally on the update payload across object spread", () => {
     const now = new Date();
     const committedUser = {
       id: "user-1",
@@ -201,16 +217,16 @@ describe("pre-2FA session revocation guard on activation (S-20 #334)", () => {
       twoFactorEnabled: true,
     };
     const initial = { twoFactorEnabled: true };
-    const payload = attachCommittedActivationUser(initial, committedUser);
+    const payload = attachCommittedTwoFactorUser(initial, committedUser);
     // Matches Better Auth updateWithHooks's `{ ...actualData, ...result.data }` spread.
     const merged = { ...initial, ...payload };
 
-    expect(readCommittedActivationUser(merged)).toBe(committedUser);
+    expect(readCommittedTwoFactorUser(merged)).toBe(committedUser);
     expect(Object.keys(merged)).toEqual(["twoFactorEnabled"]);
-    expect(readCommittedActivationUser({ twoFactorEnabled: true })).toBe(
+    expect(readCommittedTwoFactorUser({ twoFactorEnabled: true })).toBe(
       undefined,
     );
-    expect(readCommittedActivationUser(null)).toBe(undefined);
-    expect(readCommittedActivationUser(undefined)).toBe(undefined);
+    expect(readCommittedTwoFactorUser(null)).toBe(undefined);
+    expect(readCommittedTwoFactorUser(undefined)).toBe(undefined);
   });
 });
