@@ -536,25 +536,33 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
       await expect(page.locator("main")).toContainText("Cohorte 2025-26");
 
-      // Recoverable save failure: fail first PUT, verify answers persist, retry succeeds.
-      let failOnce = true;
+      // A stale profile and a temporary failure must both keep the answers.
+      const failures = [
+        { status: 409, json: { error: "conflict" } },
+        { status: 500, json: { error: "server_error" } },
+      ];
       await page.route("**/api/estudiante/contexto", async (route) => {
-        if (route.request().method() === "PUT" && failOnce) {
-          failOnce = false;
-          await route.fulfill({
-            status: 500,
-            contentType: "application/json",
-            body: JSON.stringify({ error: "server_error" }),
-          });
+        const failure = route.request().method() === "PUT" && failures.shift();
+        if (failure) {
+          await route.fulfill(failure);
           return;
         }
         await route.continue();
       });
 
+      const reload = page.getByRole("button", { name: "Recargar datos" });
+      await page.getByRole("button", { name: "Guardar perfil" }).click();
+      await expect(page.locator("main").getByRole("alert")).toContainText(
+        "Tu perfil o tu selección de asignaturas cambiaron en otra pestaña.",
+      );
+      await expect(reload).toBeVisible();
+      await expect(page.locator("main")).toContainText("Inglés, Polaco");
+
       await page.getByRole("button", { name: "Guardar perfil" }).click();
       await expect(page.locator("main").getByRole("alert")).toContainText(
         "No hemos podido guardar tu perfil. Tus respuestas siguen aquí: inténtalo de nuevo.",
       );
+      await expect(reload).toBeHidden();
       await expect(page.locator("main")).toContainText("Inglés, Polaco");
 
       await page.getByRole("button", { name: "Guardar perfil" }).click();
