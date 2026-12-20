@@ -16,7 +16,12 @@ import {
   recordCaptureReview,
   registerSource,
 } from "@ea/sources";
-import { expect, type Page, type Request } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import pg from "pg";
 import {
   attachRandomAuthIp,
@@ -54,6 +59,42 @@ async function waitForSettledFocus(page: Page) {
         });
       }),
   );
+}
+
+async function verifyDialogCancelRestoresFocus(
+  page: Page,
+  options: {
+    dialogName: string;
+    retainedRadio: Locator;
+    rejectedRadio?: Locator;
+    cancelKeys: readonly ("Enter" | "Escape")[];
+    afterCancel?: () => Promise<void>;
+  },
+) {
+  const dialog = page.getByRole("dialog", { name: options.dialogName });
+  const cancelButton = dialog.getByRole("button", { name: "Cancelar" });
+
+  await options.retainedRadio.focus();
+  await expect(options.retainedRadio).toBeFocused();
+
+  for (const key of options.cancelKeys) {
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog).toBeVisible();
+    await waitForSettledFocus(page);
+    await expect(dialog).toBeVisible();
+    if (key === "Enter") {
+      await expect(cancelButton).toBeFocused();
+    }
+    await page.keyboard.press(key);
+    await expect(dialog).toBeHidden();
+    await waitForSettledFocus(page);
+    await expect(options.retainedRadio).toBeChecked();
+    await expect(options.retainedRadio).toBeFocused();
+    if (options.rejectedRadio) {
+      await expect(options.rejectedRadio).not.toBeFocused();
+    }
+    await options.afterCancel?.();
+  }
 }
 
 async function verifyInlineDeleteKeyboardFocus(
@@ -359,52 +400,24 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       // Switching degree via keyboard when plan/cohort exist asks for
       // confirmation; cancelling with Enter on Cancelar or Escape keeps them
       // and restores focus to the retained selected option.
-      const degreeA1Radio = page.getByRole("radio", {
-        name: new RegExp(`Grado Alfa Uno ${suffix}`),
+      await verifyDialogCancelRestoresFocus(page, {
+        dialogName: "Cambiar de titulación",
+        retainedRadio: page.getByRole("radio", {
+          name: new RegExp(`Grado Alfa Uno ${suffix}`),
+        }),
+        rejectedRadio: page.getByRole("radio", {
+          name: new RegExp(`Grado Alfa Dos ${suffix}`),
+        }),
+        cancelKeys: ["Enter", "Escape"],
+        afterCancel: async () => {
+          await expect(
+            page.getByLabel("Plan de estudios (opcional)"),
+          ).toHaveValue(studyPlanId);
+          await expect(
+            page.getByLabel("Cohorte o año de acceso (opcional)"),
+          ).toHaveValue(cohortId);
+        },
       });
-      const degreeA2Radio = page.getByRole("radio", {
-        name: new RegExp(`Grado Alfa Dos ${suffix}`),
-      });
-      const confirmDialog = page.getByRole("dialog", {
-        name: "Cambiar de titulación",
-      });
-
-      await degreeA1Radio.focus();
-      await expect(degreeA1Radio).toBeFocused();
-      await page.keyboard.press("ArrowDown");
-      await expect(confirmDialog).toBeVisible();
-      const cancelDegreeBtn = confirmDialog.getByRole("button", {
-        name: "Cancelar",
-      });
-      await expect(cancelDegreeBtn).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(confirmDialog).toBeHidden();
-      await waitForSettledFocus(page);
-      await expect(degreeA1Radio).toBeChecked();
-      await expect(degreeA1Radio).toBeFocused();
-      await expect(degreeA2Radio).not.toBeFocused();
-      await expect(page.getByLabel("Plan de estudios (opcional)")).toHaveValue(
-        studyPlanId,
-      );
-      await expect(
-        page.getByLabel("Cohorte o año de acceso (opcional)"),
-      ).toHaveValue(cohortId);
-
-      // Cancel the same degree change dialog with Escape from the focused radio.
-      await page.keyboard.press("ArrowDown");
-      await expect(confirmDialog).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(confirmDialog).toBeHidden();
-      await waitForSettledFocus(page);
-      await expect(degreeA1Radio).toBeChecked();
-      await expect(degreeA1Radio).toBeFocused();
-      await expect(degreeA2Radio).not.toBeFocused();
-      await expect(page.getByLabel("Plan de estudios (opcional)")).toHaveValue(
-        studyPlanId,
-      );
-      await expect(
-        page.getByLabel("Cohorte o año de acceso (opcional)"),
-      ).toHaveValue(cohortId);
 
       await page.getByRole("button", { name: "Continuar" }).click();
 
@@ -475,31 +488,13 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       // Edit university from summary -> cancel change via Escape and Enter on
       // Cancelar keeps answers intact and returns focus to the retained radio.
       await page.getByRole("button", { name: "Editar Universidad" }).click();
-      const uniARadio = page.getByRole("radio", {
-        name: new RegExp(`Universidad Alfa ${suffix}`),
+      await verifyDialogCancelRestoresFocus(page, {
+        dialogName: "Cambiar de universidad",
+        retainedRadio: page.getByRole("radio", {
+          name: new RegExp(`Universidad Alfa ${suffix}`),
+        }),
+        cancelKeys: ["Escape", "Enter"],
       });
-      const uniDialog = page.getByRole("dialog", {
-        name: "Cambiar de universidad",
-      });
-      await uniARadio.focus();
-      await expect(uniARadio).toBeFocused();
-      await page.keyboard.press("ArrowDown");
-      await expect(uniDialog).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(uniDialog).toBeHidden();
-      await waitForSettledFocus(page);
-      await expect(uniARadio).toBeChecked();
-      await expect(uniARadio).toBeFocused();
-
-      await page.keyboard.press("ArrowDown");
-      await expect(uniDialog).toBeVisible();
-      const cancelUniBtn = uniDialog.getByRole("button", { name: "Cancelar" });
-      await expect(cancelUniBtn).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(uniDialog).toBeHidden();
-      await waitForSettledFocus(page);
-      await expect(uniARadio).toBeChecked();
-      await expect(uniARadio).toBeFocused();
 
       await page.getByRole("button", { name: "Ver resumen" }).click();
       await expect(
