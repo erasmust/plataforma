@@ -514,11 +514,15 @@ test.describe("HTTP security headers (S-20 #334)", () => {
     await page.evaluate(() => localStorage.removeItem("ea-theme"));
 
     // 2. Authentication (sign-up, verification, sign-out, sign-in) and navigation.
+    // Wait for the /estudiante home-visit beacon to finish before signing out so
+    // it cannot race with session revocation.
     const email = newEmail();
     await signUpAndVerify(page, email);
+    await page.waitForLoadState("networkidle");
     await signOut(page);
     await signIn(page, email);
     await expectPath(page, "/estudiante");
+    await page.waitForLoadState("networkidle");
 
     // 3. 2FA QR image (data:image/png;base64,...) renders under img-src 'self' data:.
     await page.goto("/cuenta/seguridad");
