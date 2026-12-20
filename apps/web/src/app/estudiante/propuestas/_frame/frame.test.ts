@@ -41,6 +41,9 @@ const version = (
   draftId: string | null = `d-${destination}`,
 ) => ({
   id: `v${n}-${destination}`,
+  snapshot: {
+    destinationInstitution: { name: "Nombre histórico", code: "PR" },
+  },
   draftId,
   destinationInstitutionId: destination,
   versionNumber: n,
@@ -106,6 +109,7 @@ describe("proposalFrame (M6-11, block 1)", () => {
     });
     expect(proposalFrame(input()).lastVersion).toEqual({
       id: "v2-bo",
+      filename: "propuesta-nombre-historico-pr-bo-no-oficial-v2.pdf",
       number: 2,
     });
     const saved = draft("d-bo", "bo", {

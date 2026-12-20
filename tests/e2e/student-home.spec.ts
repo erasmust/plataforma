@@ -5,6 +5,7 @@ import { closeJobs } from "@ea/jobs";
 import { expect, type Page } from "@playwright/test";
 import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { captureJourneyEvidence } from "./evidence.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
 
 // Student home (M6-04). A new account sees the headline, the next step and
@@ -44,7 +45,7 @@ async function expectNoAxeViolations(page: Page) {
 test.describe("student home, first visit (M6-04, M6-12)", () => {
   test("a new account sees «Construye tu perfil» with a single primary action, in light and dark", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
 
@@ -73,6 +74,7 @@ test.describe("student home, first visit (M6-04, M6-12)", () => {
     await expect(steps.nth(1)).toContainText("Asignaturas");
     await expect(steps.nth(2)).toContainText("Destinos");
     await expectNoAxeViolations(page);
+    await captureJourneyEvidence(page, testInfo, "student-home-new-account");
 
     // Reload in dark mode so axe never samples colours mid-transition.
     await page.emulateMedia({ colorScheme: "dark" });

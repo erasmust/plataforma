@@ -23,6 +23,7 @@ import {
   exportProposalVersion,
   getProposalDraft,
   getProposalVersion,
+  getProposalVersionExport,
   listProposalDrafts,
   listProposalVersions,
   saveProposalDraft,
@@ -708,6 +709,8 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       expect(await files.exists(export1.exportRecord.fileKey)).toBe(true);
 
       const pdfLatin1 = Buffer.from(export1.bytes).toString("latin1");
+      expect(v1Res.version.snapshot.schemaVersion).toBe(2);
+      expect(pdfLatin1).toContain("/Producer (Erasmust)");
       expect(pdfLatin1.startsWith("%PDF-1.4\n")).toBe(true);
       expect(pdfLatin1.endsWith("%%EOF\n")).toBe(true);
       expect(pdfLatin1).toContain("NO OFICIAL");
@@ -778,6 +781,34 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       const serializedAudit = JSON.stringify(auditRows);
       expect(serializedAudit).not.toContain(secretDraftNote);
       expect(serializedAudit).not.toContain("Propuesta revisada");
+
+      // Seed a separate historical snapshot without altering an immutable row.
+      const legacyId = randomUUID();
+      await sql().query(
+        `INSERT INTO mobility.proposal_version
+           (id, user_id, origin_institution_id, destination_institution_id,
+            version_number, idempotency_key, snapshot, created_at)
+         SELECT $1, user_id, origin_institution_id, destination_institution_id,
+                12, $2, jsonb_set(snapshot, '{schemaVersion}', '1'), created_at
+         FROM mobility.proposal_version WHERE id = $3`,
+        [legacyId, randomUUID(), v1Res.version.id],
+      );
+      const legacy = await exportProposalVersion(actor, legacyId, {
+        files,
+        now,
+      });
+      if (!legacy.ok) throw new Error(legacy.error);
+      expect(legacy.created).toBe(true);
+      expect(Buffer.from(legacy.bytes).toString("latin1")).toContain(
+        "/Producer (Erasmus Academic)",
+      );
+      const download = await getProposalVersionExport(actor, legacyId, {
+        files,
+        now,
+      });
+      if (!download.ok) throw new Error(download.error);
+      expect(download.exportRecord.id).toBe(legacy.exportRecord.id);
+      expect(download.bytes).toEqual(legacy.bytes);
     } finally {
       await rm(tempFilesDir, { recursive: true, force: true });
     }

@@ -39,7 +39,12 @@ const version = (
   id: `v${n}`,
   versionNumber: n,
   createdAt: new Date(`2026-12-0${n}T10:00:00Z`),
-  snapshot: { blocks, doubts },
+  destinationInstitutionId: "norte",
+  snapshot: {
+    blocks,
+    doubts,
+    destinationInstitution: { name: "Campus histórico", code: "PR" },
+  },
 });
 
 describe("proposal versions (M6-11, block 4)", () => {
@@ -52,6 +57,7 @@ describe("proposal versions (M6-11, block 4)", () => {
     ).toEqual([
       {
         id: "v2",
+        filename: "propuesta-campus-historico-pr-norte-no-oficial-v2.pdf",
         number: 2,
         createdAt: "2026-12-02T10:00:00.000Z",
         blocks: 2,
@@ -59,6 +65,7 @@ describe("proposal versions (M6-11, block 4)", () => {
       },
       {
         id: "v1",
+        filename: "propuesta-campus-historico-pr-norte-no-oficial-v1.pdf",
         number: 1,
         createdAt: "2026-12-01T10:00:00.000Z",
         blocks: 1,
