@@ -301,7 +301,7 @@ En paralelo van dos líneas: **S** (seguridad y operación; lo obligatorio, ante
 | `packages/core/*` | Módulos del **núcleo**: `institutions`, `catalog`, `sources`, `engine`, `memory`, `mobility`, `collaboration`, `tracking` y `services` | Núcleo |
 | `packages/base/*` | **Base común**: `db`, `identity`, `audit`, `notifications`, `ai-port`, `files`, `jobs` y `error-reporting` | Base |
 | `infra/` | Bicep: `platform.bicep` (registros, entorno de Container Apps, PostgreSQL con TLS obligatorio y la regla de AR-14, correo y Blob Storage para archivos), `web.bicep` (la web) y `worker.bicep` (el proceso en segundo plano, como Container Apps Job en su propio entorno estándar). `postgres-firewall.mjs check` comprueba las reglas de PostgreSQL en `pruebas` y retira las antiguas `ea-outbound-*`. Los comandos `open` y `close` gestionan las aperturas de los runners (S-03) | — |
-| `.github/` | Flujos (`ci`, `deploy`, `admin-team-role` y `worker-watch`, con acciones fijadas por SHA) y `dependabot.yml` (actualización semanal) | — |
+| `.github/` | Flujos (`ci`, `pr-body`, `deploy`, `admin-team-role`, `backup-restore-drill` y `worker-watch`, con acciones fijadas por SHA) y `dependabot.yml` (actualización semanal) | — |
 | `tests/` | Pruebas transversales: módulos, integración (`tests/integration`) y extremo a extremo (`tests/e2e`) | — |
 | `docs/` | Los documentos vivos | — |
 | `brand/` | Entregables finales de marca. Se crea en la fase M (PLAN.md) | — |
@@ -364,7 +364,7 @@ En FU-01, la sesión técnica y las redirecciones se limitan al portal de guías
   - `apps/web` accede a los datos mediante las APIs de los módulos. `check:boundaries` bloquea las importaciones directas de `@ea/db`, `pg`, `drizzle-orm`, `postgres` y `pg-boss`.
   - el chequeo de importaciones de `@ea/files` reserva `getCaptureFileStore()` para `sources` y exige importaciones estáticas con nombre para los demás consumidores.
 - **Superficie pública:** cada paquete expone solo su `src/index.ts`. Los `schema.ts` (tablas) **nunca** se exportan.
-- **Calidad:** TypeScript estricto y Biome (lint y formato). Las acciones de GitHub están fijadas por SHA y verificadas por `tests/workflows.test.ts` (S-12).
+- **Calidad:** TypeScript estricto y Biome (lint y formato). `tests/workflows.test.ts` lee el YAML de los flujos de GitHub y comprueba los permisos, las acciones fijadas por SHA y la descarga sin credenciales persistentes (S-12, S-25). Comprueba también que `ci` y `pr-body` se ejecutan sin filtros de rutas ni condiciones que los omitan. `pr-body` se ejecuta al abrir, editar, actualizar y reabrir una PR.
 - **Pruebas:** Vitest (unitarias), integración contra PostgreSQL real y Playwright (de extremo a extremo y accesibilidad con axe). La CI ejecuta todo en menos de 2 minutos.
 - **`main` protegida:** solo se integra por PR con la CI `ci` en verde; sin *force push* y sin *squash* (PR-13).
 
