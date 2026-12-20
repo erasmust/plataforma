@@ -190,6 +190,20 @@ describe("ai-port input privacy controls (I2-02a)", () => {
     );
   });
 
+  it.each(["Tele\u0341fono", "Mo\u0341vil"])(
+    "blocks canonically equivalent acute accents in %s on both paths",
+    async (label) => {
+      const sample = `${label}: 000000000`;
+      await expectPiiBlocked(
+        { documents: [guide(sample)] },
+        "phone",
+        "documents[0].content",
+        "000000000",
+      );
+      await expectPiiBlocked([sample], "phone", "texts[0]", "000000000");
+    },
+  );
+
   it("normalizes only for detection without altering clean inputs, prompts or cache keys", async () => {
     const { adapter, store, port } = createPrivacyPort();
     const nfcContent = "Evaluación académica (6,0 ECTS).";
