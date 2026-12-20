@@ -12,6 +12,14 @@ const SKIP_OR_FOCUS_IDENTIFIERS = new Set([
 const TEST_ROOT_NAMES = new Set(["it", "test", "describe"]);
 const SKIP_MODIFIERS = new Set(["skip", "only", "todo", "skipIf"]);
 const ACTIVE_TEST_NAMES = new Set(["it", "test"]);
+const SUITE_NAMES = new Set(["describe"]);
+const VALUE_MATCHERS = new Set([
+  "toBe",
+  "toEqual",
+  "toStrictEqual",
+  "toMatchObject",
+]);
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 
 function forEachAstChild(node, fn) {
   if (!node || typeof node !== "object") return;
@@ -93,24 +101,23 @@ function isSkippedOrFocusedCall(node) {
   return false;
 }
 
-function getActiveTestCallback(node) {
+function getTestCallback(node, names) {
   if (node.type !== "CallExpression" || isSkippedOrFocusedCall(node)) {
     return null;
   }
   const callee = node.callee;
-  const isDirectTest =
-    callee?.type === "Identifier" && ACTIVE_TEST_NAMES.has(callee.value);
+  const isDirectTest = callee?.type === "Identifier" && names.has(callee.value);
   const isConcurrentTest =
     callee?.type === "MemberExpression" &&
     readMemberPropName(callee) === "concurrent" &&
     callee.object?.type === "Identifier" &&
-    ACTIVE_TEST_NAMES.has(callee.object.value);
+    names.has(callee.object.value);
   const isEachTest =
     callee?.type === "CallExpression" &&
     callee.callee?.type === "MemberExpression" &&
     readMemberPropName(callee.callee) === "each" &&
     callee.callee.object?.type === "Identifier" &&
-    ACTIVE_TEST_NAMES.has(callee.callee.object.value);
+    names.has(callee.callee.object.value);
   if (!isDirectTest && !isConcurrentTest && !isEachTest) return null;
   for (const idx of [1, 2]) {
     const arg = node.arguments?.[idx]?.expression;
@@ -125,75 +132,229 @@ function getActiveTestCallback(node) {
 }
 
 function crossesYearBoundary(isoDate, deltaDays) {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(isoDate)) return false;
+  if (!ISO_DATE_PATTERN.test(isoDate)) return false;
   const startMs = Date.parse(`${isoDate}T00:00:00Z`);
   if (!Number.isFinite(startMs)) return false;
-  const endIso = new Date(startMs + deltaDays * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-  return isoDate.slice(0, 4) !== endIso.slice(0, 4);
+  const endYear = new Date(startMs + deltaDays * 86_400_000).getUTCFullYear();
+  return Number.isFinite(endYear) && Number(isoDate.slice(0, 4)) !== endYear;
 }
 
-function isOkTrueProperty(node) {
-  if (node.type !== "KeyValueProperty") return false;
-  const keyMatches =
-    (node.key?.type === "Identifier" || node.key?.type === "StringLiteral") &&
-    node.key.value === "ok";
-  return (
-    keyMatches &&
-    node.value?.type === "BooleanLiteral" &&
-    node.value.value === true
-  );
+function unwrap(node) {
+  return node?.type === "ParenthesisExpression"
+    ? unwrap(node.expression)
+    : node;
 }
 
-function recordCallNode(node, stats) {
-  const name = node.callee.value;
-  if (name === "expect") stats.hasExpect = true;
-  else if (name === "parseEvalEngineArgs") stats.parseEvalEngineArgsCalls += 1;
-  else if (name === "checkSeedEnvironment") {
-    stats.checkSeedEnvironmentCalls += 1;
-  } else if (name === "addDays" && node.arguments.length >= 2) {
-    const isoDate = readStringLiteral(node.arguments[0]?.expression);
-    const deltaDays = readIntegerLiteral(node.arguments[1]?.expression);
-    if (
-      isoDate !== null &&
-      deltaDays !== null &&
-      crossesYearBoundary(isoDate, deltaDays)
-    ) {
-      stats.addDaysYearBoundaryPairs.push(`${isoDate}:${deltaDays}`);
+function readBinding(node, bindings) {
+  return bindings.get(`${node.ctxt}:${node.value}`);
+}
+
+function resolveExpected(expression, bindings) {
+  const node = unwrap(expression);
+  return node?.type === "Identifier"
+    ? (readBinding(node, bindings)?.expected ?? node)
+    : node;
+}
+
+function readStaticCondition(expression) {
+  const node = unwrap(expression);
+  switch (node?.type) {
+    case "BooleanLiteral":
+    case "NumericLiteral":
+    case "StringLiteral":
+      return Boolean(node.value);
+    case "NullLiteral":
+      return false;
+    case "UnaryExpression": {
+      const value = readStaticCondition(node.argument);
+      return node.operator === "!" && value !== null ? !value : null;
     }
+    default:
+      return null;
   }
 }
 
-function inspectTestCallbackBody(callbackNode) {
-  const stats = {
-    hasExpect: false,
-    parseEvalEngineArgsCalls: 0,
-    checkSeedEnvironmentCalls: 0,
-    hasProductionLiteral: false,
-    hasRemoteDatabaseLiteral: false,
-    hasPositiveOkTrue: false,
-    addDaysYearBoundaryPairs: [],
-  };
+// Only inspect direct statements, known branches and returned assertions. In
+// particular, an assertion inside a nested function or a conditional expression
+// does not prove that the callback runs it.
+function walkStatements(node, visitExpression, bindings = new Map()) {
+  switch (node?.type) {
+    case "Module":
+    case "BlockStatement":
+    case "FunctionBody": {
+      const locals = new Map(bindings);
+      return (node.body ?? node.stmts).some((statement) =>
+        walkStatements(statement, visitExpression, locals),
+      );
+    }
+    case "IfStatement": {
+      const test = readStaticCondition(node.test);
+      if (test === null) return false;
+      return walkStatements(
+        test ? node.consequent : node.alternate,
+        visitExpression,
+        bindings,
+      );
+    }
+    case "VariableDeclaration":
+      for (const { id, init } of node.declarations) {
+        if (node.kind === "const" && id.type === "Identifier" && init) {
+          bindings.set(`${id.ctxt}:${id.value}`, {
+            expected: resolveExpected(init, bindings),
+            result: resolveResult(init, bindings),
+          });
+        }
+      }
+      return false;
+    case "ReturnStatement":
+      visitExpression(unwrap(node.argument), bindings);
+      return true;
+    case "ThrowStatement":
+      return true;
+    case "ExpressionStatement":
+      visitExpression(unwrap(node.expression), bindings);
+      return false;
+    case "CallExpression": // an expression-bodied test or suite
+      visitExpression(node, bindings);
+      return false;
+    default:
+      return false;
+  }
+}
 
+function resolveResult(expression, bindings) {
+  const node = unwrap(expression);
+  if (node?.type === "Identifier")
+    return readBinding(node, bindings)?.result ?? null;
+  if (node?.type === "MemberExpression") {
+    const result = resolveResult(node.object, bindings);
+    const property = readMemberPropName(node);
+    return result && result.property === null && property !== null
+      ? { call: result.call, property }
+      : null;
+  }
+  if (
+    node?.type === "CallExpression" &&
+    node.callee.type === "Identifier" &&
+    (node.callee.value === "addDays" ||
+      node.callee.value === "checkSeedEnvironment")
+  ) {
+    return { call: node, property: null };
+  }
+  return null;
+}
+
+function readAssertion(node, bindings) {
+  if (
+    node?.type !== "CallExpression" ||
+    node.callee.type !== "MemberExpression"
+  )
+    return null;
+  const expectCall = unwrap(node.callee.object);
+  if (
+    expectCall?.type !== "CallExpression" ||
+    expectCall.callee.type !== "Identifier" ||
+    expectCall.callee.value !== "expect"
+  )
+    return null;
+  const [subject] = expectCall.arguments;
+  if (!subject || subject.spread) return null;
+  const actual = resolveResult(subject.expression, bindings);
+  if (!actual) return null;
+
+  const matcher = readMemberPropName(node.callee);
+  const [first, second] = node.arguments;
+  if (VALUE_MATCHERS.has(matcher) && first && !first.spread) {
+    return { ...actual, expected: resolveExpected(first.expression, bindings) };
+  }
+  if (
+    matcher === "toHaveProperty" &&
+    actual.property === null &&
+    second &&
+    !first.spread &&
+    !second.spread
+  ) {
+    const property = readStringLiteral(first.expression);
+    if (property !== null)
+      return {
+        ...actual,
+        property,
+        expected: resolveExpected(second.expression, bindings),
+      };
+  }
+  return null;
+}
+
+function recordGuardControls(summary, { property, expected }, bindings) {
+  const fields =
+    property === null
+      ? (expected.type === "ObjectExpression"
+          ? expected.properties
+          : []
+        ).flatMap((item) =>
+          item.type === "KeyValueProperty"
+            ? [[item.key.value, resolveExpected(item.value, bindings)]]
+            : [],
+        )
+      : [[property, expected]];
+  let checked = false;
+  for (const [key, value] of fields) {
+    if (key === "ok" && value.type === "BooleanLiteral") {
+      checked = true;
+      summary.hasPositiveOkTrue ||= value.value;
+    }
+    if (key === "reason") {
+      const reason = readStringLiteral(value);
+      checked ||= reason !== null;
+      summary.hasProductionLiteral ||= reason === "production";
+      summary.hasRemoteDatabaseLiteral ||= reason === "remote_database";
+    }
+  }
+  return checked;
+}
+
+function recordAssertedCalls(summary, body) {
+  const seedCalls = new Set();
+  walkStatements(unwrap(body), (node, bindings) => {
+    const assertion = readAssertion(node, bindings);
+    if (!assertion) return;
+    const { call, property, expected } = assertion;
+    if (call.callee.value === "checkSeedEnvironment") {
+      if (recordGuardControls(summary, assertion, bindings))
+        seedCalls.add(call);
+    } else if (
+      property === null &&
+      ISO_DATE_PATTERN.test(readStringLiteral(expected) ?? "")
+    ) {
+      const isoDate = readStringLiteral(call.arguments[0]?.expression);
+      const deltaDays = readIntegerLiteral(call.arguments[1]?.expression);
+      if (
+        isoDate !== null &&
+        deltaDays !== null &&
+        crossesYearBoundary(isoDate, deltaDays)
+      ) {
+        summary.addDaysYearBoundaryPairs.add(`${isoDate}:${deltaDays}`);
+      }
+    }
+  });
+  if (seedCalls.size > 0) {
+    summary.checkSeedEnvironmentTestCount += 1;
+    summary.checkSeedEnvironmentCalls += seedCalls.size;
+  }
+}
+
+function countEngineArgsCalls(body) {
+  let hasExpect = false;
+  let calls = 0;
   function visit(node) {
     if (node.type === "CallExpression" && node.callee?.type === "Identifier") {
-      recordCallNode(node, stats);
-    } else if (
-      node.type === "StringLiteral" ||
-      node.type === "TemplateLiteral"
-    ) {
-      const text = readStringLiteral(node);
-      if (text === "production") stats.hasProductionLiteral = true;
-      if (text === "remote_database") stats.hasRemoteDatabaseLiteral = true;
-    } else if (isOkTrueProperty(node)) {
-      stats.hasPositiveOkTrue = true;
+      if (node.callee.value === "expect") hasExpect = true;
+      if (node.callee.value === "parseEvalEngineArgs") calls += 1;
     }
     forEachAstChild(node, visit);
   }
-
-  visit(callbackNode.body);
-  return stats;
+  visit(body);
+  return hasExpect ? calls : 0;
 }
 
 function createEmptyAstResult(parseError) {
@@ -211,21 +372,6 @@ function createEmptyAstResult(parseError) {
   };
 }
 
-function mergeTestBodyIntoSummary(summary, body) {
-  if (!body.hasExpect) return;
-  summary.parseEvalEngineArgsCalls += body.parseEvalEngineArgsCalls;
-  for (const pair of body.addDaysYearBoundaryPairs) {
-    summary.addDaysYearBoundaryPairs.add(pair);
-  }
-  if (body.checkSeedEnvironmentCalls > 0) {
-    summary.checkSeedEnvironmentTestCount += 1;
-    summary.checkSeedEnvironmentCalls += body.checkSeedEnvironmentCalls;
-    summary.hasProductionLiteral ||= body.hasProductionLiteral;
-    summary.hasRemoteDatabaseLiteral ||= body.hasRemoteDatabaseLiteral;
-    summary.hasPositiveOkTrue ||= body.hasPositiveOkTrue;
-  }
-}
-
 /**
  * Parses a TypeScript test file with `@swc/core` so comments and dead strings
  * cannot spoof test presence, assertions, or security checks.
@@ -239,15 +385,24 @@ export function inspectTestFileAst(source) {
   }
 
   const summary = createEmptyAstResult(false);
-  function walk(node) {
+  function checkModifiers(node) {
     if (isSkippedOrFocusedCall(node)) summary.hasSkippedOrFocusedTests = true;
-    const callback = getActiveTestCallback(node);
-    if (callback) {
-      summary.activeTestCount += 1;
-      mergeTestBodyIntoSummary(summary, inspectTestCallbackBody(callback));
-    }
-    forEachAstChild(node, walk);
+    forEachAstChild(node, checkModifiers);
   }
-  walk(ast);
+  function registerTest(node) {
+    if (!node) return;
+    const suite = getTestCallback(node, SUITE_NAMES);
+    if (suite) {
+      walkStatements(unwrap(suite.body), registerTest);
+      return;
+    }
+    const test = getTestCallback(node, ACTIVE_TEST_NAMES);
+    if (!test) return;
+    summary.activeTestCount += 1;
+    summary.parseEvalEngineArgsCalls += countEngineArgsCalls(test.body);
+    recordAssertedCalls(summary, test.body);
+  }
+  checkModifiers(ast);
+  walkStatements(ast, registerTest);
   return summary;
 }
