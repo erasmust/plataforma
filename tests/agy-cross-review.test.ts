@@ -17,6 +17,7 @@ const cli = join(import.meta.dirname, "../scripts/agy-cross-review/index.mjs");
 let root: string;
 let folder: string;
 let header: string;
+let base: string;
 let sha: string;
 let number: string;
 const read = (file: string) => readFileSync(join(root, file), "utf8");
@@ -37,22 +38,18 @@ beforeEach(() => {
     chmodSync(join(root, name), 0o700);
   }
   git("init", "-q");
+  git("config", "user.name", "Test");
+  git("config", "user.email", "test@example.invalid");
+  git("commit", "--allow-empty", "-qm", "base");
+  base = git("rev-parse", "HEAD");
   writeFileSync(join(root, "file"), "tracked");
   git("add", "file");
-  git(
-    "-c",
-    "user.name=Test",
-    "-c",
-    "user.email=test@example.invalid",
-    "commit",
-    "-qm",
-    "fixture",
-  );
+  git("commit", "-qm", "fixture");
   sha = git("rev-parse", "HEAD");
   writeFileSync(join(root, "file"), "dirty");
   writeFileSync(join(root, "untracked"), "private");
   number = String(randomInt(10000000, 99999999));
-  folder = `/tmp/agy-review-${number}-${sha}`;
+  folder = `/tmp/agy-review-${number}-${base}-${sha}`;
   header = `Revisión cruzada (Antigravity · gemini-4-neon · high) · opinión, no bloquea · SHA ${sha.slice(0, 12)}`;
   writeFileSync(join(root, "calls"), "");
 });
@@ -72,7 +69,7 @@ function run(
   const pr = {
     headRefOid: sha,
     baseRefName: "main",
-    baseRefOid: "b".repeat(40),
+    baseRefOid: base,
     body: body("amarillo"),
     state: "OPEN",
     isCrossRepository: false,
@@ -118,8 +115,10 @@ it("renders an advisory in Spanish, neutralizes markup and keeps the declared le
     "Primero",
     "Segundo",
     "Búsquedas web: 0",
-    "orquestado por el bot Erasmust",
-    "no sustituye la revisión de Fernán en las PRs rojas",
+    "fuera de la CI",
+    "revisión independiente de D09",
+    "visto bueno humano",
+    base,
   ])
     expect(comment).toContain(text);
   expect(comment).not.toMatch(/@|\[clic\]\(|https:\/\/|\n# título|<\/code>/);
@@ -147,6 +146,8 @@ it("reviews exactly the archive with a clean environment and denied operations",
   expect(observed.args).toEqual(
     expect.arrayContaining([
       "-p",
+      "--no-server",
+      "--disable-slash-commands",
       "--mode",
       "plan",
       "--print-timeout",
@@ -175,6 +176,7 @@ it.each([
   "outside",
   "search_web",
   "missingDiff",
+  "missingPath",
   "incomplete",
   "tamper",
   "added",
@@ -265,6 +267,85 @@ it.each(["edited", "removedRisk"])(
   },
 );
 
+it("reads the exact patch from Git, ignoring the worktree and external diff settings", () => {
+  const patch = git("diff", base, sha);
+  git("config", "diff.noprefix", "true");
+  git("config", "diff.external", "false");
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+  expect(read("calls")).not.toContain("pr diff");
+  const observed = JSON.parse(read("observed"));
+  expect(observed.patch.trim()).toBe(patch);
+  expect(observed.description).toContain(base);
+  expect(observed.description).toContain(sha);
+});
+
+it.each(["base", "head", "shallow", "empty"])(
+  "stops before spending quota on an invalid pair (%s)",
+  (problem) => {
+    if (problem === "shallow")
+      writeFileSync(join(root, ".git/shallow"), base + "\n");
+    const result = run("ok", ["--publish"], {
+      headRefOid: problem === "head" ? "d".repeat(40) : sha,
+      baseRefOid:
+        problem === "base" ? "e".repeat(40) : problem === "empty" ? sha : base,
+    });
+    expect(result.status).toBe(1);
+    expect(read("calls")).not.toMatch(/agy|pr comment/);
+  },
+);
+
+it("fetches missing commits but never substitutes a moved reference", () => {
+  const origin = join(root, "remote.git");
+  git("init", "--bare", "-q", origin);
+  git("remote", "add", "origin", origin);
+  git(
+    "push",
+    "-q",
+    "origin",
+    base + ":refs/heads/main",
+    sha + ":refs/pull/" + number + "/head",
+  );
+  git("update-ref", "-d", "refs/heads/" + git("branch", "--show-current"));
+  rmSync(join(root, ".git/objects", sha.slice(0, 2), sha.slice(2)));
+  expect(run("ok", ["--publish"], { headRefOid: "a".repeat(40) }).status).toBe(
+    1,
+  );
+  expect(read("calls")).not.toMatch(/agy|pr comment/);
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(read("observed")).head).toBe("tracked");
+});
+
+it("reads only visible risk declarations and preserves the green exclusion", () => {
+  const fields = {
+    body: body("rojo <!-- aclaración -->\n~~~\n- Nivel de riesgo: verde\n~~~"),
+  };
+  const result = run("ok", [], fields);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("Riesgo declarado: rojo");
+  expect(
+    run("ok", ["--risk", "red"], { body: body("verde <!-- ejemplo -->") })
+      .stderr,
+  ).toContain("verde");
+});
+
+it("handles an absent body as an undeclared risk", () => {
+  expect(run("ok", [], { body: null }).stderr).toContain("falta el nivel");
+  expect(read("calls")).not.toMatch(/agy|pr comment/);
+});
+
+it("recognizes exhausted credits in stdout without retrying", () => {
+  const result = run("credits", ["--publish"]);
+  expect(result.stderr).toContain("cuota agotada");
+  expect(
+    read("calls")
+      .split("\n")
+      .filter((line) => line === "agy"),
+  ).toHaveLength(1);
+  expect(read("calls")).not.toContain("pr comment");
+});
+
 it("requests both base fields before and after the review", () => {
   const result = run();
   expect(result.status, result.stderr).toBe(0);
@@ -319,7 +400,7 @@ it.each(["symlink", "submodule", "export-ignore", "export-subst"])(
       "archive",
     );
     sha = git("rev-parse", "HEAD");
-    folder = `/tmp/agy-review-${number}-${sha}`;
+    folder = `/tmp/agy-review-${number}-${base}-${sha}`;
     const result = run("ok", ["--publish"]);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("revisión cruzada pendiente:");
@@ -437,6 +518,7 @@ it("retains the web search count when rendering an advisory independently of val
     },
     { risk: "rojo", origin: "declarado" },
     sha,
+    base,
   );
   expect(comment).toContain("Búsquedas web: 1");
 });

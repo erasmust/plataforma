@@ -31,7 +31,7 @@ if (basename(process.argv[1]) === "gh") {
     }
     emit(pr);
   } else if (args[1] === "diff") {
-    console.log("diff --git a/file b/file");
+    process.exit(3);
   } else if (args[1] === "comment") {
     const file = args[args.indexOf("--body-file") + 1];
     appendFileSync(join(root, "published"), readFileSync(file));
@@ -78,6 +78,7 @@ if (basename(process.argv[1]) === "gh") {
       args,
       env: Object.keys(process.env),
       mode: statSync(cwd).mode & 0o777,
+      patch: readFileSync("diff.patch", "utf8"),
       head: readFileSync("repo/file", "utf8"),
       untracked: existsSync("repo/untracked"),
       criteria: readFileSync("criteria.md", "utf8"),
@@ -85,6 +86,10 @@ if (basename(process.argv[1]) === "gh") {
     }),
   );
   if (scenario === "error") process.exit(1);
+  if (scenario === "credits") {
+    console.log("Out of AI credits");
+    process.exit(1);
+  }
   if (scenario === "quota") {
     console.error("Quota exhausted");
     process.exit(1);
@@ -118,9 +123,14 @@ if (basename(process.argv[1]) === "gh") {
   };
   tool(2, "read_file", {
     Path:
-      scenario === "outside"
-        ? "/etc/hosts"
-        : join(cwd, scenario === "missingDiff" ? "criteria.md" : "diff.patch"),
+      scenario === "missingPath"
+        ? undefined
+        : scenario === "outside"
+          ? "/etc/hosts"
+          : join(
+              cwd,
+              scenario === "missingDiff" ? "criteria.md" : "diff.patch",
+            ),
   });
   if (["write_file", "run_command", "unknown", "search_web"].includes(scenario))
     tool(3, scenario, {});
