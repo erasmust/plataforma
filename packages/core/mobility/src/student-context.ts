@@ -495,11 +495,24 @@ export async function deleteStudentContext(
     return { ok: false, error: "invalid" };
   }
 
+  if (target.ownerUserId !== undefined && target.ownerUserId !== actor.userId) {
+    const decision = authorize(
+      actor,
+      "student.context.manage",
+      { kind: "user", ownerUserId: target.ownerUserId, institutionId: null },
+      now,
+    );
+    return {
+      ok: false,
+      error: decision.allowed ? "forbidden" : decision.reason,
+    };
+  }
+
   return getDb().transaction(async (tx) => {
     const [row] = await tx
       .select()
       .from(studentContext)
-      .where(eq(studentContext.userId, target.ownerUserId ?? actor.userId))
+      .where(eq(studentContext.userId, actor.userId))
       .for("update");
     if (target.contextId !== undefined && target.contextId !== row?.id) {
       return { ok: false, error: "forbidden" };
@@ -527,19 +540,6 @@ export async function deleteStudentContext(
         tx,
       );
       return { ok: true, deleted: true, id: row.id };
-    }
-
-    if (target.ownerUserId && target.ownerUserId !== actor.userId) {
-      const decision = authorize(
-        actor,
-        "student.context.manage",
-        { kind: "user", ownerUserId: target.ownerUserId, institutionId: null },
-        now,
-      );
-      return {
-        ok: false,
-        error: decision.allowed ? "forbidden" : decision.reason,
-      };
     }
 
     if (!canManageBlankOwnContext(actor, now)) {

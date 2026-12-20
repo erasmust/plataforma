@@ -282,9 +282,17 @@ describe("student academic context and UserResource authorization through real r
     );
     expect(ownRead.status).toBe(200);
     expect(await ownRead.json()).toEqual({ context: createdBody.context });
-    for (const headers of [headersB, headersTeam, headersScoped, undefined]) {
+    for (const headers of [
+      headersA,
+      headersB,
+      headersTeam,
+      headersScoped,
+      undefined,
+    ]) {
       const expected = headers ? "forbidden" : "unauthenticated";
-      for (const id of [contextIdA, missingId]) {
+      const inaccessible =
+        headers === headersA ? [missingId] : [contextIdA, missingId];
+      for (const id of inaccessible) {
         for (const [method, route, body] of [
           ["GET", getByIdRoute],
           ["DELETE", deleteByIdRoute],
