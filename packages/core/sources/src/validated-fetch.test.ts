@@ -1,4 +1,6 @@
 import type { LookupAddress } from "node:dns";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import type { Socket } from "node:net";
 import type { Db } from "@ea/db";
 import { fileKeyOf } from "@ea/files";
@@ -114,6 +116,52 @@ afterEach(() => {
 });
 
 describe("validated-address fetch binding (S-20 #334)", () => {
+  it("uses the authorized address for real HTTP connections while preserving Host", async () => {
+    const seen: [string | undefined, string | undefined][] = [];
+    const server = createServer((request, response) => {
+      seen.push([request.headers.host, request.url]);
+      response.setHeader("Content-Type", "text/plain");
+      if (request.url === "/robots.txt")
+        response.end("User-agent: *\nAllow: /\n");
+      else if (request.url === "/start") {
+        response.writeHead(302, { location: "/final" });
+        response.end();
+      } else response.end("synthetic response");
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string")
+        throw new Error("Missing test port");
+      const host = `pinned.invalid:${address.port}`;
+      const result = await politeHttpRequest({
+        url: `http://${host}/start`,
+        allowPrivateAddresses: true,
+        lookupAddresses: async () => ["127.0.0.1"],
+        robotsCache: new RobotsCache(),
+        rateLimiter: new HostRateLimiter(),
+        ...createVirtualClock(),
+      });
+      expect(result.outcome).toBe("ok");
+      expect(seen).toEqual([
+        [host, "/robots.txt"],
+        [host, "/start"],
+        [host, "/final"],
+      ]);
+      if (result.outcome === "ok") {
+        expect(new TextDecoder().decode(result.bytes)).toBe(
+          "synthetic response",
+        );
+      }
+    } finally {
+      const closed = once(server, "close");
+      server.close();
+      server.closeAllConnections();
+      await closed;
+    }
+  });
+
   it("pins a fresh dispatcher on global fetch for robots, target and each redirect hop in politeHttpRequest", async () => {
     const clock = createVirtualClock();
     const seen: Array<{ url: string; init: FetchInitWithDispatcher }> = [];
@@ -722,6 +770,12 @@ describe("createValidatedConnector transport and TLS guards (S-20 #334)", () => 
         hostname: "tls.example.test",
         port: "443",
         socketPath: "/var/run/docker.sock",
+      },
+      {
+        protocol: "https:",
+        hostname: "tls.example.test",
+        port: "443",
+        httpSocket: fakeSocket,
       },
     ];
 
