@@ -25,23 +25,36 @@ const exercise =
 // A separated letter or a lower-case initial is not proof of an enumeration.
 // Infinitive endings also occur in names. Require an action verb, a plural
 // object in lower case and a complete sentence for an isolated list item.
+const plural = /\p{Ll}{3,}[aeo]s/u;
+// With an open-ended modifier, require a known object and plural agreement.
 const objective = new RegExp(
-  String.raw`^[dD]\. (?:Analizar|Aplicar|Comparar|Describir|Diseñar|Elaborar|Evaluar|Identificar|Interpretar|Resolver|Utilizar) \p{Ll}{3,}s(?: ${modifier.source})?\.$`,
+  String.raw`^[dD]\. (?:Analizar|Aplicar|Comparar|Describir|Diseñar|Elaborar|Evaluar|Identificar|Interpretar|Resolver|Utilizar) (?:\p{Ll}{3,}s(?: ${modifier.source})?|${subject.source} ${plural.source})\.$`,
   "u",
 );
-const researchAbbreviation = /^(?:\p{Lu}\p{Ll}+(?: \p{Ll}+)* )?I\+ ?D\.$/u;
+const researchAbbreviation =
+  /^(?:\p{Lu}\p{Ll}+(?: \p{Ll}+)* )?I\+ ?D\.(?: (\p{Lu}\p{Ll}+) [1-9]\d?D\.)?$/u;
 const listTopic =
   /^[dD]\. (\p{Lu}\p{Ll}+) (?:y|e|de|en|con|para) (\p{Ll}+)\.?$/u;
 const nominalization = /(?:ción|sión|miento|aje|dad)$/u;
+// A noun ending alone is weak evidence before "de". Require an action
+// noun (including stressed forms in -sis) and a lower-case plural complement.
+const actionTopic = new RegExp(
+  String.raw`^[dD]\. \p{Lu}\p{Ll}+(?:[cs]ión|miento|[áéíóú]\p{Ll}{1,3}sis) de ${plural.source}\.?$`,
+  "u",
+);
 
 export function academicPrefix(line: string, previous: string, next: string) {
-  if (objective.test(line) || researchAbbreviation.test(line)) return true;
-  // Even within a C/D/E sequence, require an academic subject and a
-  // second subject or action noun. A pair of surnames can include "de".
+  if (objective.test(line)) return true;
+  const research = researchAbbreviation.exec(line);
+  if (research) return !research[1] || object.test(research[1].toLowerCase());
+  // Both forms also need intact, consecutive markers of matching case.
   const topic = listTopic.exec(line);
-  if (!topic?.[1] || !topic[2] || !object.test(topic[1].toLowerCase()))
-    return false;
-  if (!object.test(topic[2]) && !nominalization.test(topic[2])) return false;
+  const coordinated =
+    topic?.[1] &&
+    topic[2] &&
+    object.test(topic[1].toLowerCase()) &&
+    (object.test(topic[2]) || nominalization.test(topic[2]));
+  if (!coordinated && !actionTopic.test(line)) return false;
   return line.startsWith("d.")
     ? /^c\. \p{L}/u.test(previous) && /^e\. \p{L}/u.test(next)
     : /^C\. \p{L}/u.test(previous) && /^E\. \p{L}/u.test(next);

@@ -1127,6 +1127,8 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     [cell("D. Fictilus de fictivento", 30, 700)],
     [cell("D. Fictimar fictiventos.", 30, 700)],
     [cell("D. Fictiluna de fictiventos", 30, 700)],
+    [cell("D. Fictidad de fictiventos", 30, 700)],
+    [cell("D. Fictisis de fictiventos", 30, 700)],
     [cell("D. Análisis de Fictivento", 30, 700)],
     [cell("D. Análisis de datos Fictiluna", 30, 700)],
     [cell("d.", 30, 700), cell("Resolver problemas Fictiluna.", 50, 700)],
