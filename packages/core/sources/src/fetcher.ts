@@ -4,9 +4,9 @@ import { type FileStore, getFileStore, MAX_FILE_BYTES } from "@ea/files";
 import { eq } from "drizzle-orm";
 import { lockCaptureOriginal } from "./capture-lock.ts";
 import {
-  assertPoliteHttpTarget,
   buildSafeRequestHeaders,
   cancelBodyQuietly,
+  classifyTargetError,
   DEFAULT_MAX_REDIRECTS,
   DEFAULT_REQUEST_TIMEOUT_MS,
   DEFAULT_ROBOTS_TIMEOUT_MS,
@@ -15,8 +15,8 @@ import {
   defaultSleep,
   evaluateRobotsForUrl,
   type FetchLike,
+  fetchWithValidatedTarget,
   type HttpRequestPolicy,
-  HttpTargetOutOfScopeError,
   isHtmlContentType,
   isRetryableStatus,
   MAX_RETRY_AFTER_MS,
@@ -26,6 +26,7 @@ import {
   REDIRECT_TO_GET_STATUSES,
   ResponseTooLargeError,
   readResponseBytesLimited,
+  resolvePoliteHttpTarget,
   type SleepFn,
 } from "./http-polite.ts";
 import {
@@ -58,10 +59,9 @@ import { capture, fetchAttempt, source } from "./schema.ts";
 import { hasTdmReservationHeader, hasTdmReservationMeta } from "./tdm.ts";
 import {
   assertHttpUrl,
-  BlockedFetchHostError,
   type DnsLookupFn,
-  UnsafeFetchTargetError,
   type UrlSafetyOptions,
+  type ValidatedFetchTarget,
 } from "./url-safety.ts";
 
 export {
@@ -598,30 +598,25 @@ async function fetchRegisteredSource(
   }
 
   // 2. Verify initial target and request host safety before issuing any request.
+  let initialRequestTarget: ValidatedFetchTarget;
   try {
-    await assertPoliteHttpTarget(parsedTargetUrl, {
+    const canonicalTarget = await resolvePoliteHttpTarget(parsedTargetUrl, {
       allowPrivateAddresses,
       blockedHosts,
       lookupAddresses: input.lookupAddresses,
       requestPolicy,
     });
-    if (parsedUrl.href !== parsedTargetUrl.href) {
-      await assertPoliteHttpTarget(parsedUrl, {
-        allowPrivateAddresses,
-        blockedHosts,
-        lookupAddresses: input.lookupAddresses,
-        requestPolicy,
-      });
-    }
+    initialRequestTarget =
+      parsedUrl.href === parsedTargetUrl.href
+        ? canonicalTarget
+        : await resolvePoliteHttpTarget(parsedUrl, {
+            allowPrivateAddresses,
+            blockedHosts,
+            lookupAddresses: input.lookupAddresses,
+            requestPolicy,
+          });
   } catch (err) {
-    const code =
-      err instanceof BlockedFetchHostError
-        ? "BLOCKED_HOST"
-        : err instanceof HttpTargetOutOfScopeError
-          ? "OUT_OF_SCOPE"
-          : err instanceof UnsafeFetchTargetError
-            ? "UNSAFE_TARGET"
-            : "INVALID_TARGET";
+    const code = classifyTargetError(err, false);
     await insertAttempt(db, {
       sourceId: src.id,
       targetUrl: initialAttemptUrl,
@@ -743,9 +738,12 @@ async function fetchRegisteredSource(
 
     for (let hop = 0; hop <= maxRedirects; hop++) {
       const hopHost = currentUrl.host.toLowerCase();
-      if (hop > 0) {
+      let hopTarget: ValidatedFetchTarget;
+      if (hop === 0 && attempt === 1) {
+        hopTarget = initialRequestTarget;
+      } else {
         try {
-          await assertPoliteHttpTarget(currentUrl, {
+          hopTarget = await resolvePoliteHttpTarget(currentUrl, {
             allowPrivateAddresses,
             blockedHosts,
             lookupAddresses: input.lookupAddresses,
@@ -754,18 +752,15 @@ async function fetchRegisteredSource(
         } catch (err) {
           redirectAbort = {
             outcome: "failed",
-            errorCode:
-              err instanceof BlockedFetchHostError
-                ? "BLOCKED_HOST"
-                : err instanceof HttpTargetOutOfScopeError
-                  ? "OUT_OF_SCOPE"
-                  : "UNSAFE_REDIRECT",
+            errorCode: classifyTargetError(err, hop > 0),
             httpStatus: null,
             hopUrl: currentUrl,
           };
           break;
         }
+      }
 
+      if (hop > 0) {
         const hopRobots = await evaluateRobotsForUrl({
           url: currentUrl,
           minIntervalMs: baseIntervalMs,
@@ -832,11 +827,10 @@ async function fetchRegisteredSource(
           hopHost,
           currentIntervalMs,
           () =>
-            fetchFn(currentUrl.href, {
+            fetchWithValidatedTarget(fetchFn, hopTarget, {
               method: currentMethod,
               headers,
               body: currentMethod === "POST" ? currentBody : undefined,
-              redirect: "manual",
               signal: AbortSignal.timeout(requestTimeoutMs),
             }),
         );
