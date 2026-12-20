@@ -688,6 +688,15 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     ["dash", ["Módulo 1—Tutora: Fictiluna"]],
     ["brackets", ["[Tutor/a: Fictiluna]"]],
     ["bare label", ["-Tutor:", "Fictiluna"]],
+    ["hyphenated label", ["-Tu-", "tor: Fictiluna"]],
+    [
+      "role spanning text items",
+      [
+        cell("Módulo 1-Tu", 30, 720),
+        cell("tor: Fictiluna", 140, 720),
+        cell("Fictimonte", 30, 704),
+      ],
+    ],
     [
       "embedded label in the second cell",
       [
