@@ -997,6 +997,74 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     },
   );
 
+  it.each([
+    ["c. Diseño", "d. Análisis de datos", "e. Validación"],
+    ["C. Medición", "D. Clasificación de muestras", "E. Interpretación"],
+  ])(
+    "quotes the whole sequence including %s and the next topic",
+    async (...items) => {
+      const body = [...items, "Tema 2. Álgebra lineal."];
+      const guide = await read([...body, ...nextSection]);
+      expectContents(guide, [[activity, ...body].join("\n")]);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(["Resolver problemas complejos.", "Diseñar pruebas automatizadas."])(
+    "keeps the split objective %s and its successor in III",
+    async (objective) => {
+      const section = "III.-Resultados de aprendizaje";
+      const next = "e. Interpretar resultados.";
+      const guide = await read([
+        cell(section, 30, 736),
+        cell("d.", 30, 700),
+        cell(objective, 50, 700),
+        cell(next, 30, 680),
+        ...nextSection,
+      ]);
+      const text = `d. ${objective}\n${next}`;
+      expect(guide.extraction.fields.learningOutcomes).toBe(text);
+      expect(
+        guide.extraction.fragments.filter(
+          (f) => f.field === "learningOutcomes",
+        ),
+      ).toMatchObject([
+        {
+          text,
+          locator: { page: 1, section, startOffset: 0, endOffset: text.length },
+        },
+      ]);
+      expect(guide.normalized).toContain(text);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(["Modelos 3D.", "Diseños 2D."])(
+    "keeps dimensional notation after a split research abbreviation (%s)",
+    async (description) => {
+      const next = "Tema 2. Álgebra lineal.";
+      const guide = await read([
+        cell("Proyectos I+", 30, 700),
+        cell(`D. ${description}`, 95, 700),
+        cell(next, 30, 680),
+        ...nextSection,
+      ]);
+      expectContents(guide, [
+        `${activity}\nProyectos I+ D. ${description}\n${next}`,
+      ]);
+      expect(guide.extraction.qualityReport.needsReview).toBe(false);
+      expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+        false,
+      );
+    },
+  );
+
   it.each(["abcde", "ABCDE"])(
     "keeps consecutive lettered topics complete (%s)",
     async (letters) => {
@@ -1056,6 +1124,17 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     [cell("D. Fictiluna y Fictivento", 30, 700)],
     [cell("D. Fictilus de fictivento", 30, 700)],
     [cell("D. Fictimar fictiventos.", 30, 700)],
+    [cell("D. Fictiluna de fictiventos", 30, 700)],
+    [cell("D. Análisis de Fictivento", 30, 700)],
+    [cell("D. Análisis de datos Fictiluna", 30, 700)],
+    [cell("d.", 30, 700), cell("Resolver problemas Fictiluna.", 50, 700)],
+    [
+      cell("d.", 30, 700),
+      cell("Resolver problemas complejos. Fictiluna", 50, 700),
+    ],
+    [cell("Proyectos I+", 30, 700), cell("D. Fictiluna 3D.", 95, 700)],
+    [cell("Proyectos I+", 30, 700), cell("D. Modelos 3D. Fictiluna", 95, 700)],
+    [cell("Proyectos I+", 30, 700), cell("D. Modelos 3D.", 240, 700)],
     [cell("Dª. Fictiluna", 30, 700)],
     [cell("D.", 30, 700), cell("Fictiluna", 50, 700)],
     [cell("d.", 30, 700), cell("Fictiluna Fictivento.", 50, 700)],
