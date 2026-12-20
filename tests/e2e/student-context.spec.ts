@@ -16,7 +16,12 @@ import {
   recordCaptureReview,
   registerSource,
 } from "@ea/sources";
-import { expect, type Page } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import pg from "pg";
 import {
   attachRandomAuthIp,
@@ -44,6 +49,116 @@ const profile: ConnectorExtractionProfile = {
     learningOutcomes: [{ selector: "#outcomes" }],
   },
 };
+
+async function waitForSettledFocus(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      }),
+  );
+}
+
+async function verifyDialogCancelRestoresFocus(
+  page: Page,
+  options: {
+    dialogName: string;
+    retainedRadio: Locator;
+    rejectedRadio?: Locator;
+    cancelKeys: readonly ("Enter" | "Escape")[];
+    afterCancel?: () => Promise<void>;
+  },
+) {
+  const dialog = page.getByRole("dialog", { name: options.dialogName });
+  const cancelButton = dialog.getByRole("button", { name: "Cancelar" });
+
+  await options.retainedRadio.focus();
+  await expect(options.retainedRadio).toBeFocused();
+
+  for (const key of options.cancelKeys) {
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog).toBeVisible();
+    await waitForSettledFocus(page);
+    await expect(dialog).toBeVisible();
+    if (key === "Enter") {
+      await expect(cancelButton).toBeFocused();
+    }
+    await page.keyboard.press(key);
+    await expect(dialog).toBeHidden();
+    await waitForSettledFocus(page);
+    await expect(options.retainedRadio).toBeChecked();
+    await expect(options.retainedRadio).toBeFocused();
+    if (options.rejectedRadio) {
+      await expect(options.rejectedRadio).not.toBeFocused();
+    }
+    await options.afterCancel?.();
+  }
+}
+
+async function verifyInlineDeleteKeyboardFocus(
+  page: Page,
+  options: { confirmDelete: boolean },
+) {
+  let deleteRequests = 0;
+  const trackDeleteRequest = (request: Request) => {
+    if (
+      request.method() === "DELETE" &&
+      new URL(request.url()).pathname === "/api/estudiante/contexto"
+    ) {
+      deleteRequests += 1;
+    }
+  };
+  page.on("request", trackDeleteRequest);
+  try {
+    const deleteButton = page.getByRole("button", {
+      name: "Borrar mi perfil",
+    });
+    const confirmDeleteButton = page.getByRole("button", {
+      name: "Confirmar borrado",
+    });
+    const cancelDeleteButton = page.getByRole("button", {
+      name: "Cancelar",
+    });
+
+    await deleteButton.focus();
+    await expect(deleteButton).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(confirmDeleteButton).toBeVisible();
+    await expect(cancelDeleteButton).toBeVisible();
+    await waitForSettledFocus(page);
+    await expect(cancelDeleteButton).toBeFocused();
+    await expect(confirmDeleteButton).not.toBeFocused();
+    expect(deleteRequests).toBe(0);
+
+    await page.keyboard.press("Enter");
+    await expect(confirmDeleteButton).toBeHidden();
+    await waitForSettledFocus(page);
+    await expect(deleteButton).toBeFocused();
+    expect(deleteRequests).toBe(0);
+
+    if (options.confirmDelete) {
+      await page.keyboard.press("Enter");
+      await expect(confirmDeleteButton).toBeVisible();
+      await waitForSettledFocus(page);
+      await expect(cancelDeleteButton).toBeFocused();
+      expect(deleteRequests).toBe(0);
+
+      await page.keyboard.press("Shift+Tab");
+      await expect(confirmDeleteButton).toBeFocused();
+      expect(deleteRequests).toBe(0);
+
+      await page.keyboard.press("Enter");
+      await expect(
+        page.locator('main [role="status"][data-slot="alert"]'),
+      ).toContainText("Hemos borrado tu perfil.");
+      expect(deleteRequests).toBe(1);
+    }
+  } finally {
+    page.off("request", trackDeleteRequest);
+  }
+}
 
 async function checkAxe(page: Page) {
   await page.waitForFunction(() =>
@@ -180,6 +295,14 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         country: "ES",
         website: REGISTRY_URL,
       });
+      for (let index = 1; index <= 7; index += 1) {
+        await save("institution", {
+          code: `UNI-X${index}-${suffix}`,
+          name: `Universidad Extra ${index} ${suffix}`,
+          country: "ES",
+          website: REGISTRY_URL,
+        });
+      }
       const degreeA1Id = await save("degree", {
         institutionId: uniAId,
         centreId: null,
@@ -282,24 +405,27 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         .getByLabel("Cohorte o año de acceso (opcional)")
         .selectOption(cohortId);
 
-      // Switching degree when plan/cohort exist asks for confirmation; cancel keeps them.
-      await page
-        .getByRole("radio", { name: new RegExp(`Grado Alfa Dos ${suffix}`) })
-        .click();
-      const confirmDialog = page.getByRole("dialog", {
-        name: "Cambiar de titulación",
-      });
-      await expect(confirmDialog).toBeVisible();
-      await confirmDialog.getByRole("button", { name: "Cancelar" }).click();
-      await expect(confirmDialog).toBeHidden();
-      await expect(
-        page.getByRole("radio", {
+      // Switching degree via keyboard when plan/cohort exist asks for
+      // confirmation; cancelling with Enter on Cancelar or Escape keeps them
+      // and restores focus to the retained selected option.
+      await verifyDialogCancelRestoresFocus(page, {
+        dialogName: "Cambiar de titulación",
+        retainedRadio: page.getByRole("radio", {
           name: new RegExp(`Grado Alfa Uno ${suffix}`),
         }),
-      ).toBeChecked();
-      await expect(page.getByLabel("Plan de estudios (opcional)")).toHaveValue(
-        studyPlanId,
-      );
+        rejectedRadio: page.getByRole("radio", {
+          name: new RegExp(`Grado Alfa Dos ${suffix}`),
+        }),
+        cancelKeys: ["Enter", "Escape"],
+        afterCancel: async () => {
+          await expect(
+            page.getByLabel("Plan de estudios (opcional)"),
+          ).toHaveValue(studyPlanId);
+          await expect(
+            page.getByLabel("Cohorte o año de acceso (opcional)"),
+          ).toHaveValue(cohortId);
+        },
+      });
 
       await page.getByRole("button", { name: "Continuar" }).click();
 
@@ -367,26 +493,48 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       await expect(page.locator("main")).toContainText("Inglés, Polaco");
       await checkAxe(page);
 
-      // Edit university from summary -> cancel change via Escape keeps answers intact.
+      // Edit university from summary -> cancel change via Escape and Enter on
+      // Cancelar keeps answers intact and returns focus to the retained radio.
       await page.getByRole("button", { name: "Editar Universidad" }).click();
-      await page
-        .getByRole("radio", { name: new RegExp(`Universidad Beta ${suffix}`) })
-        .click();
-      const uniDialog = page.getByRole("dialog", {
+      const universityAlfaRadio = page.getByRole("radio", {
+        name: new RegExp(`Universidad Alfa ${suffix}`),
+      });
+      await verifyDialogCancelRestoresFocus(page, {
+        dialogName: "Cambiar de universidad",
+        retainedRadio: universityAlfaRadio,
+        cancelKeys: ["Escape", "Enter"],
+      });
+
+      // When the selected university is filtered out, cancelling with Escape
+      // restores focus to the filter input and keeps its query and selection.
+      const institutionFilter = page.getByLabel("Buscar universidad");
+      const universityDialog = page.getByRole("dialog", {
         name: "Cambiar de universidad",
       });
-      await expect(uniDialog).toBeVisible();
+      const betaName = `Universidad Beta ${suffix}`;
+      await institutionFilter.fill(betaName);
+      await expect(universityAlfaRadio).toHaveCount(0);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await expect(universityDialog).toBeVisible();
+      await waitForSettledFocus(page);
       await page.keyboard.press("Escape");
-      await expect(uniDialog).toBeHidden();
-      await expect(
-        page.getByRole("radio", {
-          name: new RegExp(`Universidad Alfa ${suffix}`),
-        }),
-      ).toBeChecked();
+      await expect(universityDialog).toBeHidden();
+      await waitForSettledFocus(page);
+      await expect(institutionFilter).toBeFocused();
+      await expect(institutionFilter).toHaveValue(betaName);
+      await institutionFilter.fill("");
+      await expect(universityAlfaRadio).toBeChecked();
+
       await page.getByRole("button", { name: "Ver resumen" }).click();
       await expect(
         page.getByRole("heading", { name: "Revisa tu perfil", level: 1 }),
       ).toBeVisible();
+      await expect(page.locator("main")).toContainText(
+        `Grado Alfa Uno ${suffix}`,
+      );
+      await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
+      await expect(page.locator("main")).toContainText("Cohorte 2025-26");
 
       // Recoverable save failure: fail first PUT, verify answers persist, retry succeeds.
       let failOnce = true;
@@ -447,11 +595,15 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         page.getByRole("heading", { name: "Explora tus destinos", level: 1 }),
       ).toBeVisible();
 
-      // Open «Mi perfil»: shows saved course summary.
+      // Open «Mi perfil»: shows saved course summary without stealing focus to delete.
       await page.goto(CONTEXT_PATH);
       await expect(
         page.getByRole("heading", { name: "Mi perfil", level: 1 }),
       ).toBeVisible();
+      await waitForSettledFocus(page);
+      await expect(
+        page.getByRole("button", { name: "Borrar mi perfil" }),
+      ).not.toBeFocused();
       await expect(page.locator("#asignaturas")).toContainText(`CTX-${suffix}`);
 
       // Editing an unrelated profile field (Periodo) MUST preserve selected courses, plan, cohort and future year.
@@ -462,6 +614,10 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       await expect(
         page.locator('main [role="status"][data-slot="alert"]'),
       ).toContainText("Hemos guardado tu perfil.");
+      await waitForSettledFocus(page);
+      await expect(
+        page.getByRole("button", { name: "Borrar mi perfil" }),
+      ).not.toBeFocused();
       await expect(page.locator("#asignaturas")).toContainText(`CTX-${suffix}`);
 
       const ownResponse = await page.request.get("/api/estudiante/contexto");
@@ -576,11 +732,10 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       );
       await expect(page.locator("#asignaturas")).toContainText(`CTX-${suffix}`);
 
-      await page.getByRole("button", { name: "Borrar mi perfil" }).click();
-      await page.getByRole("button", { name: "Confirmar borrado" }).click();
-      await expect(
-        page.locator('main [role="status"][data-slot="alert"]'),
-      ).toContainText("Hemos borrado tu perfil.");
+      // Inline delete confirmation with keyboard: opening focuses Cancelar (safe
+      // option), cancelling returns focus to Borrar mi perfil without firing
+      // DELETE, and explicit keyboard confirmation still deletes the profile.
+      await verifyInlineDeleteKeyboardFocus(page, { confirmDelete: true });
       await expect(page).toHaveTitle(/Mi perfil/);
       await checkAxe(page);
 
@@ -666,6 +821,20 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
     await expect(
       page.getByRole("link", { name: "Ver sección de asignaturas" }),
     ).toHaveAttribute("href", "/estudiante/asignaturas");
+    await checkAxe(page);
+
+    // Open saved profile on mobile/dark/reduced-motion and verify inline delete
+    // keyboard safety without stealing focus on load or triggering DELETE.
+    await page.getByRole("link", { name: "Mi perfil" }).click();
+    await expectPath(page, CONTEXT_PATH);
+    await expect(
+      page.getByRole("heading", { name: "Mi perfil", level: 1 }),
+    ).toBeVisible();
+    await waitForSettledFocus(page);
+    await expect(
+      page.getByRole("button", { name: "Borrar mi perfil" }),
+    ).not.toBeFocused();
+    await verifyInlineDeleteKeyboardFocus(page, { confirmDelete: false });
     await checkAxe(page);
 
     await closeDb();
