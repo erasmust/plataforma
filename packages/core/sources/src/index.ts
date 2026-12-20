@@ -364,6 +364,10 @@ export {
   RAW_BYTES_NORMALIZER_VERSION,
   sha256Hex,
 } from "./normalizer.ts";
+export {
+  ORIGIN_PLAN_RELATIONS,
+  type OriginPlanRelation,
+} from "./plan-provenance.ts";
 export { PostgresHostRateLimiter } from "./postgres-host-rate-limiter.ts";
 export { purgeOriginals } from "./purge-originals.ts";
 export { DEFAULT_MIN_INTERVAL_MS, HostRateLimiter } from "./rate-limiter.ts";

@@ -1,5 +1,6 @@
 import { parse } from "node-html-parser";
 import { normalizeLine } from "../extraction/text.ts";
+import type { OriginPlanRelation } from "../plan-provenance.ts";
 import {
   buildUrjcGuideUrl,
   type DiscoverUrjcGuidesResult,
@@ -55,7 +56,7 @@ export type UrjcPlanCandidate = {
   entries: UrjcDirectoryEntry[];
   evidence: Evidence;
   portalOption: UrjcPortalPlan | null;
-  relation: "official_itinerary" | "portal_variant";
+  relation: Exclude<OriginPlanRelation, "unknown">;
 };
 export type UrjcListing = {
   connectorId: typeof URJC_CONNECTOR_ID;
@@ -65,6 +66,9 @@ export type UrjcListing = {
   listingUrl: string;
   expectedCount: number | null;
   evidence: Evidence;
+  /** Absent in receipts written before #347: never inferred from the title. */
+  relation?: OriginPlanRelation;
+  variantLabel?: string | null;
   guides: {
     code: string;
     title: string;
@@ -344,6 +348,8 @@ export function buildUrjcInventoryListing(
     listingUrl: LISTING_URL,
     expectedCount: result.totalListed || null,
     evidence: candidate.evidence,
+    relation: candidate.relation,
+    variantLabel: candidate.portalOption?.title ?? null,
     guides: [],
     incidents: [],
   };
@@ -409,6 +415,29 @@ export function buildUrjcInventoryListing(
   return { listing, subjects };
 }
 
+/**
+ * A receipt written before #347 lacks the relation. It is only recovered when
+ * the current checkpoint reconciles the same plan with the very same evidence,
+ * which is itinerary-specific or selector-specific. Otherwise it stays unknown.
+ */
+export function withCheckpointRelation(
+  listing: UrjcListing,
+  candidate: UrjcPlanCandidate | undefined,
+): UrjcListing {
+  if (listing.relation) return listing;
+  const same =
+    candidate?.planCode === listing.planCode &&
+    candidate.evidence.url === listing.evidence.url &&
+    candidate.evidence.quote === listing.evidence.quote;
+  return same
+    ? {
+        ...listing,
+        relation: candidate.relation,
+        variantLabel: candidate.portalOption?.title ?? null,
+      }
+    : { ...listing, relation: "unknown", variantLabel: null };
+}
+
 export function buildUrjcSharedGuideManifest(
   listings: readonly UrjcListing[],
   doubleDegrees: ReadonlyMap<string, readonly UrjcDoubleDegreeSubject[]>,
@@ -467,6 +496,8 @@ export function buildUrjcSharedGuideManifest(
     }
     return {
       ...listing,
+      relation: listing.relation ?? ("unknown" as const),
+      variantLabel: listing.variantLabel ?? null,
       evidence: manifestEvidence(listing.evidence),
       guides,
       incidents: incidents

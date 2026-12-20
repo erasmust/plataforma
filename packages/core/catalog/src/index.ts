@@ -31,6 +31,11 @@ export {
   reportOriginPlanCoverage,
 } from "./origin-plan-coverage.ts";
 export {
+  type OriginPlanProvenance,
+  originPlanProvenance,
+  summarizeOriginPlanProvenance,
+} from "./origin-plan-provenance.ts";
+export {
   type AnalysisCourseEdition,
   type CourseSummaryRecord,
   type EditionFilter,

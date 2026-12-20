@@ -116,6 +116,47 @@ describe("I1-17 origin guide manifest", () => {
     }
   });
 
+  it("reads a v1 manifest without link method as unknown and rejects any other method", async () => {
+    const variant = {
+      ...urjc,
+      planCode: "886",
+      relation: "portal_variant",
+      variantLabel: "GRADO EN ESTUDIO FICTICIO (INGLÉS)",
+      guides: [],
+    };
+    const bytes = JSON.stringify({ version: 1, plans: [urjc, variant] });
+    const directory = await mkdtemp(join(tmpdir(), "origin-manifest-"));
+    try {
+      const path = join(directory, "manifest.json");
+      await writeFile(path, bytes);
+      const input = await readOriginGuideManifest(path);
+      expect(
+        input.manifest.plans.map(({ relation, variantLabel }) => [
+          relation,
+          variantLabel,
+        ]),
+      ).toEqual([
+        ["unknown", undefined],
+        ["portal_variant", variant.variantLabel],
+      ]);
+      expect(input.digest).toBe(
+        createHash("sha256").update(bytes).digest("hex"),
+      );
+      expect(await readFile(path, "utf8")).toBe(bytes);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+    for (const plan of [
+      { ...urjc, relation: "confirmed" },
+      { ...urjc, relation: null },
+      { ...urjc, variantLabel: "x".repeat(281) },
+    ]) {
+      expect(() =>
+        parseOriginGuideManifest({ version: 1, plans: [plan] }),
+      ).toThrow("expected v1");
+    }
+  });
+
   it("keeps a smaller legacy SIGMA total unverified without double counting codes", () => {
     const parse = (code: string) =>
       parseOriginGuideManifest({
@@ -203,6 +244,30 @@ describe("I1-17 origin guide manifest", () => {
         { ...preflight, cursor: first.nextCursor ?? undefined },
       ),
     ).rejects.toThrow("Cursor");
+  });
+
+  it("runs a guide shared by an itinerary plan and a selector hypothesis once", () => {
+    const manifest = parseOriginGuideManifest({
+      version: 1,
+      plans: [
+        { ...urjc, relation: "official_itinerary" },
+        { ...urjc, planCode: "886", relation: "portal_variant" },
+        { ...urjc, planCode: "885" },
+      ],
+    });
+    expect(manifest.plans.map(({ relation }) => relation)).toEqual([
+      "official_itinerary",
+      "portal_variant",
+      "unknown",
+    ]);
+    expect(validateOriginGuidePlans(manifest)).toEqual([
+      {
+        connectorId: URJC_CONNECTOR_ID,
+        guide: expect.objectContaining({
+          guideUrl: urjc.guides[0]?.guideUrl,
+        }),
+      },
+    ]);
   });
 
   it.each([

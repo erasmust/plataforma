@@ -568,11 +568,21 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
       reason: "identificador o título de asignatura no interpretable",
       evidence: { url: baseUrl, quote: "Listado ficticio" },
     };
+    const urjcEvidence = { url: baseUrl, quote: "Listado ficticio" };
     const urjcPlan = {
       ...urjcInput,
       centerCode: null,
       listingUrl: baseUrl,
-      evidence: { url: baseUrl, quote: "Listado ficticio" },
+      evidence: urjcEvidence,
+    };
+    const itinerary = {
+      ...urjcPlan,
+      relation: "official_itinerary",
+      variantLabel: "GRADO EN CIENCIA FICTICIA",
+    };
+    const variantEvidence = {
+      url: baseUrl,
+      quote: "GRADO EN CIENCIA FICTICIA (INGLÉS)",
     };
     const scope = {
       connectorId,
@@ -591,11 +601,18 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
             ...scope,
             evidence: { url: baseUrl, quote: "Listado ficticio" },
           },
-          urjcPlan,
+          itinerary,
           {
             ...urjcPlan,
             planCode: "URJC-LEGACY",
             incidents: [legacyIncident],
+          },
+          {
+            ...urjcPlan,
+            planCode: "URJC-VARIANT",
+            evidence: variantEvidence,
+            relation: "portal_variant",
+            variantLabel: variantEvidence.quote,
           },
         ],
       }),
@@ -616,17 +633,56 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
       manifestPath,
       bindingsPath,
     ]);
+    const unknown = (quote: string) => ({
+      method: "unknown",
+      evidence: { url: baseUrl, quote },
+      variantLabel: null,
+    });
     expect(JSON.parse(stdout)).toEqual({
       version: 1,
+      // A selector hypothesis or an undetermined plan never counts as accredited.
+      provenance: {
+        official_itinerary: { plans: 1, boundToStudyPlan: 0 },
+        portal_variant: { plans: 1, boundToStudyPlan: 0 },
+        unknown: { plans: 2, boundToStudyPlan: 1 },
+      },
       plans: [
-        { centerCode: "TEST", listingUrl: baseUrl, ...report },
-        { centerCode: null, listingUrl: baseUrl, ...urjcReport, incidents: [] },
+        {
+          centerCode: "TEST",
+          listingUrl: baseUrl,
+          provenance: unknown("Listado ficticio"),
+          ...report,
+        },
         {
           centerCode: null,
           listingUrl: baseUrl,
+          provenance: {
+            method: "official_itinerary",
+            evidence: urjcEvidence,
+            variantLabel: itinerary.variantLabel,
+          },
+          ...urjcReport,
+          incidents: [],
+        },
+        {
+          centerCode: null,
+          listingUrl: baseUrl,
+          provenance: unknown("Listado ficticio"),
           ...urjcReport,
           planCode: "URJC-LEGACY",
           incidents: [{ code: null, reason: legacyIncident.reason }],
+        },
+        {
+          centerCode: null,
+          listingUrl: baseUrl,
+          provenance: {
+            method: "portal_variant",
+            evidence: variantEvidence,
+            variantLabel: variantEvidence.quote,
+          },
+          ...urjcReport,
+          planCode: "URJC-VARIANT",
+          incidents: [],
         },
       ],
     });

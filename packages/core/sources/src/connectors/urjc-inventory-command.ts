@@ -32,6 +32,7 @@ import {
   type UrjcDoubleDegreeSubject,
   type UrjcListing,
   type UrjcPortalPlan,
+  withCheckpointRelation,
 } from "./urjc-inventory.ts";
 
 const ACADEMIC_YEAR = "2026-27";
@@ -334,8 +335,17 @@ async function inventory(
       doubles.set(candidate.planCode, subjects);
     }
   }
+  const candidateByCode = new Map(
+    reconciled.candidates.map((candidate) => [candidate.planCode, candidate]),
+  );
+  // Receipts stay untouched: the relation is resolved only for the manifest.
   const { version, plans, shared } = buildUrjcSharedGuideManifest(
-    listings.map((row) => row.listing),
+    listings.map((row) =>
+      withCheckpointRelation(
+        row.listing,
+        candidateByCode.get(row.listing.planCode),
+      ),
+    ),
     doubles,
   );
   writeJson(join(root, "manifest.json"), { version, plans });
