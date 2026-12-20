@@ -4,6 +4,7 @@ import { open } from "node:fs/promises";
 import {
   normalizeUamListingTotal,
   normalizeUrjcIncidentCode,
+  ORIGIN_PLAN_RELATIONS,
   requireSourceConnector,
   UAM_CONNECTOR_ID,
   UAM_DEFAULT_BASE_URL,
@@ -46,6 +47,9 @@ const manifestSchema = z.object({
         listingUrl: publicUrl,
         expectedCount: z.number().int().nonnegative().nullable(),
         evidence,
+        // Optional in v1: manifests written before #347 read as unknown.
+        relation: z.enum(ORIGIN_PLAN_RELATIONS).default("unknown"),
+        variantLabel: academicText.max(280).nullish(),
         guides: z.array(guide),
         incidents: z.array(
           z.object({
