@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  extractActivationSession,
+  extractSingleIdFromWhere,
   isDisabledTwoFactorOtpRequest,
+  isPreMfaPasswordChangeSessionCreate,
   isSuccessfulBackupCodesResponse,
   isTwoFactorActivationUpdate,
+  needsFreshSignInTwoFactorCheck,
 } from "./auth.ts";
 
 describe("two-factor OTP policy (S-04)", () => {
@@ -96,5 +100,117 @@ describe("pre-2FA session revocation guard on activation (S-20 #334)", () => {
     expect(isTwoFactorActivationUpdate("/two-factor/enable", true)).toBe(false);
     expect(isTwoFactorActivationUpdate("/update-user", true)).toBe(false);
     expect(isTwoFactorActivationUpdate(undefined, true)).toBe(false);
+  });
+
+  it("fails closed when extracting the enrolling session for atomic activation", () => {
+    expect(
+      extractActivationSession({
+        user: { id: "user-1" },
+        session: { token: "tok-1" },
+      }),
+    ).toEqual({ userId: "user-1", sessionToken: "tok-1" });
+    expect(extractActivationSession(null)).toBeNull();
+    expect(extractActivationSession(undefined)).toBeNull();
+    expect(extractActivationSession({ user: { id: "user-1" } })).toBeNull();
+    expect(
+      extractActivationSession({ session: { token: "tok-1" } }),
+    ).toBeNull();
+    expect(
+      extractActivationSession({
+        user: { id: "" },
+        session: { token: "tok-1" },
+      }),
+    ).toBeNull();
+    expect(
+      extractActivationSession({
+        user: { id: "user-1" },
+        session: { token: "" },
+      }),
+    ).toBeNull();
+  });
+
+  it("re-checks committed 2FA status only for password sign-ins with a stale non-2FA session", () => {
+    expect(
+      needsFreshSignInTwoFactorCheck("/sign-in/email", {
+        user: { twoFactorEnabled: false },
+      }),
+    ).toBe(true);
+    expect(
+      needsFreshSignInTwoFactorCheck("/sign-in/email", {
+        user: { twoFactorEnabled: null },
+      }),
+    ).toBe(true);
+    expect(
+      needsFreshSignInTwoFactorCheck("/sign-in/email", {
+        user: {},
+      }),
+    ).toBe(true);
+    expect(
+      needsFreshSignInTwoFactorCheck("/sign-in/email", {
+        user: { twoFactorEnabled: true },
+      }),
+    ).toBe(false);
+    expect(needsFreshSignInTwoFactorCheck("/sign-in/email", null)).toBe(false);
+    expect(needsFreshSignInTwoFactorCheck("/sign-in/email", undefined)).toBe(
+      false,
+    );
+    expect(
+      needsFreshSignInTwoFactorCheck("/two-factor/verify-totp", {
+        user: { twoFactorEnabled: false },
+      }),
+    ).toBe(false);
+  });
+
+  it("guards replacement sessions created by /change-password from pre-2FA snapshots", () => {
+    expect(
+      isPreMfaPasswordChangeSessionCreate("/change-password", {
+        user: { twoFactorEnabled: false },
+      }),
+    ).toBe(true);
+    expect(
+      isPreMfaPasswordChangeSessionCreate("/change-password", {
+        user: { twoFactorEnabled: null },
+      }),
+    ).toBe(true);
+    expect(
+      isPreMfaPasswordChangeSessionCreate("/change-password", {
+        user: { twoFactorEnabled: true },
+      }),
+    ).toBe(false);
+    expect(isPreMfaPasswordChangeSessionCreate("/change-password", null)).toBe(
+      false,
+    );
+    expect(
+      isPreMfaPasswordChangeSessionCreate("/two-factor/verify-totp", {
+        user: { twoFactorEnabled: false },
+      }),
+    ).toBe(false);
+  });
+
+  it("extracts a single id equality predicate from adapter where clauses", () => {
+    expect(extractSingleIdFromWhere([{ field: "id", value: "user-1" }])).toBe(
+      "user-1",
+    );
+    expect(
+      extractSingleIdFromWhere([
+        { field: "id", value: "user-1", operator: "eq" },
+      ]),
+    ).toBe("user-1");
+    expect(
+      extractSingleIdFromWhere([
+        { field: "id", value: "user-1", operator: "ne" },
+      ]),
+    ).toBeNull();
+    expect(
+      extractSingleIdFromWhere([{ field: "email", value: "a@example.test" }]),
+    ).toBeNull();
+    expect(
+      extractSingleIdFromWhere([
+        { field: "id", value: "user-1" },
+        { field: "email", value: "a@example.test" },
+      ]),
+    ).toBeNull();
+    expect(extractSingleIdFromWhere([{ field: "id", value: "" }])).toBeNull();
+    expect(extractSingleIdFromWhere([])).toBeNull();
   });
 });
