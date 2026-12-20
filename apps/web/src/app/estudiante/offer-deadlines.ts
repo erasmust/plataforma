@@ -42,6 +42,20 @@ function isApplication(key: string) {
   return key === "solicitud" || key === "application";
 }
 
+type EvidenceIdentity = Pick<
+  CallDeadline,
+  "sourceUrl" | "sourceQuote" | "startsAt" | "endsAt"
+>;
+
+function sameEvidence(a: EvidenceIdentity, b: EvidenceIdentity) {
+  return (
+    a.sourceUrl === b.sourceUrl &&
+    a.sourceQuote === b.sourceQuote &&
+    a.startsAt === b.startsAt &&
+    a.endsAt === b.endsAt
+  );
+}
+
 /** Retain the identity of each event before applying any view-specific limit. */
 function callEvidence(call: OfferCall) {
   const {
@@ -51,17 +65,12 @@ function callEvidence(call: OfferCall) {
   } = call;
   const events: (CallDeadline & { applicationWindow?: boolean })[] =
     call.callDeadlines.filter((d) => d.sourceQuote.trim());
-  // An unrelated step can have the very same interval.
-  const explicit = events.some(
-    (d) => isApplication(d.key) && d.startsAt === start && d.endsAt === end,
-  );
   if (
     (start || end) &&
-    !explicit &&
     call.callSourceQuote?.trim() &&
     call.callSourceUrl?.trim()
   ) {
-    events.unshift({
+    const window: CallDeadline & { applicationWindow?: boolean } = {
       key: "application",
       applicationWindow: true,
       label: callTitle,
@@ -69,7 +78,9 @@ function callEvidence(call: OfferCall) {
       endsAt: end,
       sourceUrl: call.callSourceUrl,
       sourceQuote: call.callSourceQuote,
-    });
+    };
+    if (!events.some((d) => isApplication(d.key) && sameEvidence(d, window)))
+      events.unshift(window);
   }
   return events;
 }
@@ -85,15 +96,7 @@ export function callSteps(call: OfferCall) {
   for (const evidence of callEvidence(call)) {
     const step = isApplication(evidence.key) ? "application" : evidence.key;
     const entries = byStep.get(step) ?? [];
-    if (
-      !entries.some(
-        (other) =>
-          other.sourceUrl === evidence.sourceUrl &&
-          other.sourceQuote === evidence.sourceQuote &&
-          other.startsAt === evidence.startsAt &&
-          other.endsAt === evidence.endsAt,
-      )
-    )
+    if (!entries.some((other) => sameEvidence(other, evidence)))
       entries.push(evidence);
     byStep.set(step, entries);
   }
@@ -120,13 +123,27 @@ export function offerDeadlines(
   const calls = new Map(offers.map((o) => [o.callId, o]));
   const result: OfferDeadline[] = [];
   for (const [callId, call] of calls) {
-    for (const { evidence, first, conflict } of callSteps(call)) {
+    for (const { step, evidence, conflict } of callSteps(call)) {
       // One sourced closure per step in Home. Never count down a disputed date.
       if (mode === "summary" && conflict) continue;
+      // When an explicit application milestone matches the call window without
+      // conflict, prefer it in summarised views instead of repeating the window.
+      const explicit =
+        step === "application" &&
+        !conflict &&
+        evidence.some(
+          (d) =>
+            !d.applicationWindow &&
+            d.startsAt === call.applicationOpensAt &&
+            d.endsAt === call.applicationClosesAt,
+        );
+      const scoped = explicit
+        ? evidence.filter((d) => !d.applicationWindow)
+        : evidence;
+      const first = scoped[0];
+      if (!first) continue;
       const entries =
-        mode === "summary"
-          ? [evidence.find((d) => d.endsAt) ?? first]
-          : evidence;
+        mode === "summary" ? [scoped.find((d) => d.endsAt) ?? first] : scoped;
       for (const [index, d] of entries.entries()) {
         const key = d.applicationWindow
           ? `${callId}:window`

@@ -771,6 +771,132 @@ describe("student home: deadlines and alerts", () => {
     ]);
   });
 
+  it("omits disputed application dates even with a matching milestone, counts identical ones once and caps at three (#362)", () => {
+    const { screening, interests } = sources();
+    const dest = screening[0];
+    const a = dest?.offers[0];
+    const milestone = a?.callDeadlines[0];
+    if (!dest || !a || !milestone) throw new Error("Missing home fixture");
+    const disputed = {
+      ...a,
+      applicationOpensAt: "2026-12-01",
+      applicationClosesAt: "2026-12-06",
+      callDeadlines: [
+        {
+          ...milestone,
+          key: "solicitud",
+          label: "Solicitud",
+          startsAt: "2026-12-01",
+          endsAt: "2026-12-06",
+          sourceUrl: "https://example.test/portal-solicitud",
+          sourceQuote: "Portal: 1 al 6 de diciembre.",
+        },
+        {
+          ...milestone,
+          key: "application",
+          label: "Solicitud",
+          startsAt: null,
+          endsAt: "2026-12-08",
+          sourceUrl: "https://example.test/aviso-ampliacion",
+          sourceQuote: "Aviso: cierre el 8 de diciembre.",
+        },
+        ...[9, 10, 11, 12].map((day, index) => ({
+          ...milestone,
+          key: index === 0 ? "subsanacion" : `hito-${index}`,
+          label: index === 0 ? "Subsanación" : `Hito ${index}`,
+          startsAt: null,
+          endsAt: `2026-12-${String(day).padStart(2, "0")}`,
+        })),
+      ],
+    };
+    const home = buildStudentHome(
+      sources({ screening: [{ ...dest, offers: [disputed] }] }),
+    );
+    expect(home.deadlines.map((d) => [d.label, d.endsAt])).toEqual([
+      ["Subsanación", "2026-12-09"],
+      ["Hito 1", "2026-12-10"],
+      ["Hito 2", "2026-12-11"],
+    ]);
+    expect(home.alerts[0]).toMatchObject({
+      kind: "plazo",
+      deadline: { label: "Subsanación", daysLeft: 5 },
+    });
+    expect(home.nextStep).toMatchObject({
+      rule: "plazo_cercano",
+      deadline: { label: "Subsanación" },
+    });
+
+    const startConflict = {
+      ...a,
+      applicationOpensAt: "2026-12-01",
+      applicationClosesAt: "2026-12-06",
+      callDeadlines: [
+        {
+          ...milestone,
+          key: "solicitud",
+          startsAt: "2026-12-03",
+          endsAt: "2026-12-06",
+        },
+      ],
+    };
+    expect(
+      upcomingDeadlines(
+        [{ ...dest, offers: [startConflict] }],
+        interests,
+        "2026-12-04",
+      ),
+    ).toEqual([]);
+    expect(
+      buildStudentHome(
+        sources({ screening: [{ ...dest, offers: [startConflict] }] }),
+      ).alerts.some((alert) => alert.kind === "plazo"),
+    ).toBe(false);
+
+    const sameAsCall = {
+      key: "solicitud",
+      label: "Solicitud",
+      startsAt: "2026-12-01",
+      endsAt: "2026-12-06",
+      sourceUrl: a.callSourceUrl,
+      sourceQuote: a.callSourceQuote,
+    };
+    const otherExplicit = {
+      ...sameAsCall,
+      sourceUrl: "https://example.test/portal-b",
+      sourceQuote: "Portal B: solicitudes del 1 al 6 de diciembre.",
+    };
+    const identical = {
+      ...a,
+      applicationOpensAt: "2026-12-01",
+      applicationClosesAt: "2026-12-06",
+      callDeadlines: [sameAsCall],
+    };
+    expect(
+      upcomingDeadlines(
+        [{ ...dest, offers: [identical] }],
+        interests,
+        "2026-12-04",
+      ),
+    ).toHaveLength(1);
+    for (const [ordered, expected] of [
+      [[sameAsCall, otherExplicit], sameAsCall],
+      [[otherExplicit, sameAsCall], otherExplicit],
+    ] as const) {
+      expect(
+        upcomingDeadlines(
+          [
+            {
+              ...dest,
+              offers: [{ ...identical, callDeadlines: [...ordered] }],
+            },
+          ],
+          interests,
+          "2026-12-04",
+        ).map((d) => [d.sourceUrl, d.sourceQuote]),
+      ).toEqual([[expected.sourceUrl, expected.sourceQuote]]);
+    }
+  });
+
   it("limits the summary after merging, excluding past dates and sorting", () => {
     const { screening, interests } = sources();
     const dest = screening[0];

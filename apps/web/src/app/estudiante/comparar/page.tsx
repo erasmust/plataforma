@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
+import { madridDate } from "../../../lib/madrid-date";
 import { HomeNotice } from "../_home/home-proposal";
 import { getOriginSelection } from "../_home/origin-selection";
 import { provenTotalsFor } from "../analisis/_motor/proven-totals";
@@ -44,6 +45,7 @@ export default async function StudentExplorerPage({
   searchParams,
 }: ExplorerPageProps) {
   const actor = await requireAccess("student.area.enter", PATH);
+  const now = new Date();
   const [
     params,
     contextResult,
@@ -53,10 +55,10 @@ export default async function StudentExplorerPage({
     t,
   ] = await Promise.all([
     searchParams,
-    getStudentContext(actor),
-    screenDestinationsForStudent(actor),
-    listDestinationInterests(actor),
-    listDestinationAnalyses(actor),
+    getStudentContext(actor, {}, now),
+    screenDestinationsForStudent(actor, { asOf: madridDate(now) }, now),
+    listDestinationInterests(actor, {}, now),
+    listDestinationAnalyses(actor, {}, now),
     getTranslations("StudentExplorer"),
   ]);
 

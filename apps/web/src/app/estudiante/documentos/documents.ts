@@ -11,10 +11,31 @@ function course({ title, code }: Course, position: number) {
   return { title, code, position };
 }
 
-function slug(value: string) {
+function slug(value: string, maxLength: number) {
   return normalizeText(value)
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(/^-|-$/g, "")
+    .slice(0, maxLength)
+    .replace(/-+$/g, "");
+}
+
+function documentFilename(
+  name: string,
+  code: string,
+  destinationId: string,
+  versionNumber: number,
+) {
+  // Institution IDs are public. Derive local filenames only from this
+  // snapshot and the stable institution ID so adding other versions never
+  // renames an existing download. Never include account IDs, titles or notes.
+  const parts = [
+    "propuesta",
+    slug(name, 55),
+    slug(code, 40),
+    slug(destinationId, 64),
+    `no-oficial-v${versionNumber}`,
+  ].filter(Boolean);
+  return `${parts.join("-")}.pdf`;
 }
 
 /**
@@ -69,19 +90,11 @@ export function documentIndex(versions: readonly Saved[]) {
   // but use just one filter per institution, named from its latest snapshot.
   const destinations = new Map<string, string>();
   const names = new Map<string, Set<string>>();
-  const files = new Map<string, Set<string>>();
-  function record(map: Map<string, Set<string>>, key: string, id: string) {
-    const owners = map.get(key) ?? new Set<string>();
-    owners.add(id);
-    map.set(key, owners);
-  }
-  const fileStem = (d: (typeof entries)[number]) =>
-    [slug(d.name).slice(0, 55), slug(d.code).slice(0, 40)]
-      .filter(Boolean)
-      .join("-");
   for (const entry of entries) {
-    record(names, normalizeText(entry.name), entry.destinationId);
-    record(files, fileStem(entry), entry.destinationId);
+    const key = normalizeText(entry.name);
+    const owners = names.get(key) ?? new Set<string>();
+    owners.add(entry.destinationId);
+    names.set(key, owners);
   }
   const documents = entries.map((entry) => {
     const { name, code, destinationId } = entry;
@@ -91,17 +104,10 @@ export function documentIndex(versions: readonly Saved[]) {
         : name;
     if (!destinations.has(destinationId))
       destinations.set(destinationId, label);
-    const stem = fileStem(entry);
-    // Institution IDs are public. Use one only if the codes collapse after
-    // normalization. No account IDs, draft titles or notes in filenames.
-    const token =
-      !stem || (files.get(stem)?.size ?? 0) > 1
-        ? [stem, destinationId].filter(Boolean).join("-")
-        : stem;
     return {
       ...entry,
       label,
-      filename: `propuesta-${token}-no-oficial-v${entry.number}.pdf`,
+      filename: documentFilename(name, code, destinationId, entry.number),
     };
   });
   return {
