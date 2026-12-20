@@ -1015,6 +1015,99 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     },
   );
 
+  describe.each(["single", "split"])(
+    "corroborated lists with %s rows",
+    (layout) => {
+      function item(body: string) {
+        return layout === "split"
+          ? [cell("d.", 30, 700), cell(body, 50, 700)]
+          : [cell(`d. ${body}`, 30, 700)];
+      }
+
+      it.each([
+        "Diseñar sistemas distribuidos.",
+        "Analizar señales digitales.",
+      ])(
+        "preserves the complete learning outcomes and their citation for %s",
+        async (body) => {
+          const section = "III.-Resultados de aprendizaje";
+          const previous = "c. Analizar requisitos.";
+          const next = "e. Evaluar modelos.";
+          const guide = await read([
+            cell(section, 30, 736),
+            cell(previous, 30, 720),
+            ...item(body),
+            cell(next, 30, 680),
+            ...nextSection,
+          ]);
+          const text = `${previous}\nd. ${body}\n${next}`;
+          expect(guide.extraction.fields.learningOutcomes).toBe(text);
+          expect(
+            guide.extraction.fragments.filter(
+              (f) => f.field === "learningOutcomes",
+            ),
+          ).toMatchObject([
+            {
+              text,
+              locator: {
+                page: 1,
+                section,
+                startOffset: 0,
+                endOffset: text.length,
+              },
+            },
+          ]);
+          expect(guide.normalized).toContain(text);
+          expect(guide.extraction.qualityReport.needsReview).toBe(false);
+          expect(
+            isPartialNormalizer(guide.fingerprints.normalizerVersion),
+          ).toBe(false);
+        },
+      );
+
+      it.each([
+        "Diseño de algoritmos",
+        "Estudio de modelos",
+        "Ensayo de materiales",
+      ])("preserves the whole syllabus after %s", async (body) => {
+        const guide = await read([
+          cell("c. Diseño", 30, 720),
+          ...item(body),
+          cell("e. Validación", 30, 680),
+          cell("Tema 2. Álgebra lineal.", 30, 660),
+          ...nextSection,
+        ]);
+        expectContents(guide, [
+          `${activity}\nc. Diseño\nd. ${body}\ne. Validación\nTema 2. Álgebra lineal.`,
+        ]);
+        expect(guide.extraction.qualityReport.needsReview).toBe(false);
+        expect(isPartialNormalizer(guide.fingerprints.normalizerVersion)).toBe(
+          false,
+        );
+      });
+
+      it.each([
+        "Diseño de Fictivento",
+        "Diseñar sistemas Fictiluna.",
+        "Fictiluna de modelos",
+        "Diseño de algoritmos Fictiluna",
+      ])(
+        "does not release an ambiguous name between list items (%s)",
+        async (body) => {
+          const guide = await read([
+            cell("c. Diseño", 30, 720),
+            ...item(body),
+            cell("e. Validación", 30, 680),
+            cell("Fictimonte.", 30, 660),
+            ...nextSection,
+          ]);
+          expectAmbiguous(guide);
+          expectContents(guide, [`${activity}\nc. Diseño`]);
+        },
+      );
+    },
+  );
+
   it.each(["Resolver problemas complejos.", "Diseñar pruebas automatizadas."])(
     "keeps the split objective %s and its successor in III",
     async (objective) => {
