@@ -816,6 +816,30 @@ async function expectRacingSignInRequiredTwoFactor(
 }
 
 describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)", () => {
+  it("allows restarting pending enrollment and keeps the factor once confirmed", async () => {
+    const { email, userId, verificationHeaders } = await signUpVerified();
+    await startTotpEnrollment(verificationHeaders);
+    const { secret, verifiedHeaders } =
+      await enableAndVerifyTotp(verificationHeaders);
+
+    await expect(
+      getAuth().api.enableTwoFactor({
+        body: { password: PASSWORD, method: "totp" },
+        headers: verifiedHeaders,
+      }),
+    ).rejects.toMatchObject({ status: "BAD_REQUEST" });
+    const { rows } = await sql().query(
+      "SELECT verified FROM identity.two_factor WHERE user_id = $1",
+      [userId],
+    );
+    expect(rows).toEqual([{ verified: true }]);
+    expect(
+      await getAuth().api.getSession({
+        headers: await signInWithTotp(email, secret),
+      }),
+    ).toMatchObject({ user: { id: userId, twoFactorEnabled: true } });
+  });
+
   it("keeps the verified session and factor if disabling cannot revoke the initiating session", async () => {
     const { userId, verificationHeaders } = await signUpVerified();
     const { secret, verifiedHeaders } =
@@ -823,12 +847,17 @@ describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)",
     const before = await activeSessionTokensFor(userId);
     const removeBlocker = await installSessionDeleteBlockerForUser(userId);
     try {
-      await expect(
-        getAuth().api.disableTwoFactor({
+      const error = await getAuth()
+        .api.disableTwoFactor({
           body: { password: PASSWORD },
           headers: verifiedHeaders,
-        }),
-      ).rejects.toThrow();
+        })
+        .catch((failure: unknown) => failure);
+      expect(
+        error instanceof Error &&
+          error.message === "Authentication storage operation failed" &&
+          error.cause === undefined,
+      ).toBe(true);
       expect(await activeSessionTokensFor(userId)).toEqual(before);
       expect(await auditRowsAbout(userId)).not.toContainEqual(
         expect.objectContaining({ action: "mfa.disabled" }),
@@ -1277,7 +1306,7 @@ describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)",
     expect(events.filter((e) => e.action === "mfa.enabled")).toHaveLength(1);
   });
 
-  it("rejects a pre-2FA /change-password replacement session when 2FA activates before session creation completes", async () => {
+  it("rejects password rotation after activation revokes the initiating session", async () => {
     const authContext = await getAuth().$context;
     const { email, userId, verificationHeaders } = await signUpVerified();
     await grantTeamRole({ email });
@@ -1313,24 +1342,27 @@ describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)",
       });
       await verifyEntered.promise;
 
-      await getAuth().api.verifyTOTP({
+      const activation = await getAuth().api.verifyTOTP({
         body: { code: totp(secret) },
         headers: verificationHeaders,
         returnHeaders: true,
       });
 
       releaseVerify.resolve();
-      await expect(changePasswordPromise).rejects.toThrow();
+      await expect(changePasswordPromise).rejects.toMatchObject({
+        status: "UNAUTHORIZED",
+      });
 
-      // The post-insert check must delete the replacement session before any
-      // cookie is issued; no session created by the pre-2FA caller survives.
-      expect(await activeSessionTokensFor(userId)).toHaveLength(0);
+      // The revoked request cannot change the password or revoke the verified session.
+      expect(await activeSessionTokensFor(userId)).toHaveLength(1);
+      await expectAllTeamActions(cookieHeaders(activation.headers), {
+        allowed: true,
+      });
       expect(await getActor(otherPreMfaHeaders)).toEqual({ kind: "visitor" });
       expect((await requestTeamOriginal(otherPreMfaHeaders)).status).toBe(401);
 
-      // Signing in with the rotated password still enforces 2FA cleanly.
       const pending = await getAuth().api.signInEmail({
-        body: { email, password: newPassword },
+        body: { email, password: PASSWORD },
         returnHeaders: true,
       });
       expect(pending.response).toMatchObject({
