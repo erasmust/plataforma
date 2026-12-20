@@ -128,10 +128,19 @@ export type SecurityHeadersOptions =
       isHttps: boolean;
     };
 
+export type SecurityHeaders = {
+  "Content-Security-Policy": string;
+  "X-Content-Type-Options": string;
+  "X-Frame-Options": string;
+  "Referrer-Policy": string;
+  "Permissions-Policy": string;
+  "Strict-Transport-Security"?: string;
+};
+
 export function buildSecurityHeaders(
   options: SecurityHeadersOptions,
-): Record<string, string> {
-  const headers: Record<string, string> = {
+): SecurityHeaders {
+  const headers: SecurityHeaders = {
     "Content-Security-Policy":
       options.kind === "api"
         ? buildApiCsp({ isHttps: options.isHttps })
