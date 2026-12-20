@@ -1,7 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { reportOriginPlanCoverage } from "@ea/catalog";
+import {
+  originPlanProvenance,
+  reportOriginPlanCoverage,
+  summarizeOriginPlanProvenance,
+} from "@ea/catalog";
 import { closeDb } from "@ea/db";
-import { normalizeUamListingTotal } from "@ea/sources";
+import { normalizeUamListingTotal, ORIGIN_PLAN_RELATIONS } from "@ea/sources";
 import { z } from "zod";
 
 const connector = z.enum(["uam-sigma-html", "urjc-guias-pdf"]);
@@ -27,6 +31,9 @@ const manifestSchema = z.object({
       .extend({
         expectedCount: z.number().int().nonnegative().nullable(),
         evidence,
+        // Manifests written before #347 omit the method: it stays unknown.
+        relation: z.enum(ORIGIN_PLAN_RELATIONS).optional(),
+        variantLabel: nonBlank.max(280).nullish(),
         guides: z.array(z.object({ code: nonBlank, guideUrl: url })),
         incidents: z.array(
           z.object({
@@ -94,10 +101,14 @@ async function main(manifestPath: string, bindingsPath: string) {
     plans.push({
       centerCode: plan.centerCode,
       listingUrl: plan.listingUrl,
+      provenance: originPlanProvenance(plan),
       ...report,
     });
   }
-  process.stdout.write(`${JSON.stringify({ version: 1, plans }, null, 2)}\n`);
+  const provenance = summarizeOriginPlanProvenance(plans);
+  process.stdout.write(
+    `${JSON.stringify({ version: 1, provenance, plans }, null, 2)}\n`,
+  );
 }
 
 const [manifestPath, bindingsPath, ...extra] = process.argv.slice(2);
