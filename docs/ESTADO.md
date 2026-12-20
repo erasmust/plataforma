@@ -123,6 +123,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 20/12/2026 · I2-11 (D35, #35). ARQUITECTURA (apartado 14) define cómo comparar el análisis con y sin modelo sobre las mismas candidatas, y la hoja de resultados por materia: candidatas, acierto, errores críticos, citas, duda, tiempo y coste. La pertinencia de las citas requiere revisión humana a ciegas. Los umbrales para elegir proveedor siguen por acordar con Q-03.
 - 20/12/2026 · I1-17 (#305). FU-01 `1.8.0` excluye el título de portada acreditado cuando se repite aislado en el margen superior de contenidos y resultados, conservando el cuerpo, las posiciones de cita y las huellas AR-13. Comprobado en 26 casos sintéticos con `urjc-guias-pdf-norm@1.8.0` y reprocesamiento compatible con originales retenidos (`1.1.0`–`1.7.0`, D18).
 - 20/12/2026 · I2-05a (#338). Al recortar a K candidatas dentro del mismo catálogo, la capa base conserva las puntuaciones iniciales por par calculadas sobre el catálogo elegible completo para evitar inversiones en el modo parcial (D30). Se mantienen intactos el reparto por código, el desempate y la abstención (`sin_evaluar`), con pruebas sintéticas y control de I2-11 a 0 errores críticos.
 - 20/12/2026 · M1 (#58). Reserva del dominio verificada en privado. Actualizados los pasos de la evaluación, las pantallas, las sesiones con estudiantes y la comparación de costes.
@@ -132,4 +133,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · S-23 (#298). Se comprobaron cinco ejercicios de agentes en copias locales. Se separan las pruebas del corrector de lo declarado por el agente. En la primera pasada no se pudo atribuir el consumo de tokens a cada tarea.
 - 20/12/2026 · S-20 (#334). Cada descarga fija las direcciones comprobadas, también en robots.txt, reintentos y redirecciones. Se verificaron la conexión HTTP local y los rechazos con datos ficticios.
 - 20/12/2026 · M6-11 (#378). El resumen del borrador, la lista de versiones y el historial de borradores borrados usan el nombre de Documentos. Se comprobó en Chromium que se descarga la misma versión y que no cambian los bytes.
-- 20/12/2026 · S-22 (#297). Se cotejaron 30 rutas con las pruebas que registra Playwright. Los recorridos de registro, Inicio y propuesta dejan tres capturas locales con datos ficticios. La CI conserva su configuración.
