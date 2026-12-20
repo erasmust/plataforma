@@ -43,6 +43,14 @@ Consulta el [estado del proyecto](docs/ESTADO.md) y el [plan de trabajo](docs/PL
 
 Trabaja en una rama corta, añade pruebas para el comportamiento que cambies y usa datos ficticios. La PR enlaza su issue y se integra con la CI en verde. Para revisar modelos, límites entre módulos y casos de autorización, consulta las [recetas de arquitectura](docs/ARQUITECTURA.md). **Si trabajas con un agente, su punto de entrada es [AGENTS.md](AGENTS.md).**
 
+### Evidencias de navegación
+
+Al añadir una pantalla, enlázala en [el mapa de recorridos](tests/e2e/feature-map.ts) con su actor, el archivo y el título de la prueba, o explica por qué se excluye. `pnpm test tests/feature-map.test.ts` compara las páginas de la aplicación con las pruebas registradas por Playwright sin arrancar el navegador. Comprueba los enlaces del mapa. Para verificar el recorrido hay que ejecutar la prueba y revisar el resultado.
+
+Con la base de pruebas disponible, ejecuta `pnpm test:e2e tests/e2e/visitor-and-student.spec.ts tests/e2e/student-home.spec.ts tests/e2e/student-proposals.spec.ts`. En local, abre `pnpm exec playwright show-report` y revisa los adjuntos `registration-check-email.png`, `student-home-new-account.png` y `student-proposal-unofficial-notice.png`. También están en las carpetas de cada prueba en `test-results/`. Playwright reemplaza esos resultados en la siguiente ejecución.
+
+Usa solo datos ficticios. Mantén fuera de Git las capturas, los informes y cualquier material de fuentes. Estas capturas de recorridos correctos se generan en local y se omiten en CI. En la PR deja la revisión de Git, el entorno, el comando, lo observado y lo que no se comprobó. Para una regresión incluye el fallo en la revisión anterior y el resultado de la misma comprobación tras corregirlo.
+
 ## Comandos de desarrollo
 
 - `pnpm check`: lint, tipos, límites entre módulos y pruebas (lo que exige la CI).
