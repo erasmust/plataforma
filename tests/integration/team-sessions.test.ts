@@ -670,3 +670,574 @@ describe("server-side validity of team sessions (S-20 #334)", () => {
     );
   });
 });
+
+async function startTotpEnrollment(headers: Headers) {
+  const enabled = await getAuth().api.enableTwoFactor({
+    body: { password: PASSWORD, method: "totp" },
+    headers,
+  });
+  if (!("totpURI" in enabled)) {
+    throw new Error("expected TOTP enrollment payload");
+  }
+  const secret = new URL(enabled.totpURI).searchParams.get("secret");
+  if (!secret) throw new Error("expected TOTP secret in URI");
+  return { secret, backupCodes: enabled.backupCodes };
+}
+
+async function installSessionDeleteBlockerForUser(userId: string) {
+  const suffix = randomUUID().replaceAll("-", "_");
+  const fnName = `identity.block_session_delete_${suffix}`;
+  const triggerName = `block_session_delete_${suffix}`;
+  const escapedUserId = userId.replaceAll("'", "''");
+
+  await sql().query(`
+    CREATE FUNCTION ${fnName}() RETURNS trigger AS $$
+    BEGIN
+      IF OLD.user_id = '${escapedUserId}' THEN
+        RAISE EXCEPTION 'simulated session revocation failure';
+      END IF;
+      RETURN OLD;
+    END;
+    $$ LANGUAGE plpgsql;
+  `);
+  await sql().query(`
+    CREATE TRIGGER ${triggerName}
+      BEFORE DELETE ON identity.session
+      FOR EACH ROW
+      EXECUTE FUNCTION ${fnName}();
+  `);
+
+  return async () => {
+    await sql().query(
+      `DROP TRIGGER IF EXISTS ${triggerName} ON identity.session`,
+    );
+    await sql().query(`DROP FUNCTION IF EXISTS ${fnName}()`);
+  };
+}
+
+async function expectRacingSignInRequiredTwoFactor(
+  signInResult: { headers: Headers; response: unknown },
+  userId: string,
+  secret: string,
+  activatedHeaders: Headers,
+) {
+  expect(signInResult.response).toMatchObject({
+    twoFactorRedirect: true,
+    twoFactorMethods: ["totp"],
+  });
+
+  const signInHeaders = cookieHeaders(signInResult.headers);
+  expect(await getActor(signInHeaders)).toEqual({ kind: "visitor" });
+  await expectAllTeamActions(signInHeaders, {
+    allowed: false,
+    reason: "unauthenticated",
+  });
+  expect((await requestTeamOriginal(signInHeaders)).status).toBe(401);
+  expect(await activeSessionTokensFor(userId)).toHaveLength(1);
+
+  // Completing the 2FA challenge from the racing sign-in works cleanly.
+  const completed = await getAuth().api.verifyTOTP({
+    body: { code: totp(secret) },
+    headers: signInHeaders,
+    returnHeaders: true,
+  });
+  await expectAllTeamActions(cookieHeaders(completed.headers), {
+    allowed: true,
+  });
+  await expectAllTeamActions(activatedHeaders, { allowed: true });
+}
+
+describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)", () => {
+  it("keeps 2FA inactive and blocks pre-2FA sessions from team access when session revocation fails, then succeeds cleanly on retry", async () => {
+    const { email, userId, verificationHeaders } = await signUpVerified();
+    await grantTeamRole({ email });
+    const otherDeviceHeaders = await signIn(email);
+    const enrollingHeaders = await signIn(email);
+    const tokensBefore = await activeSessionTokensFor(userId);
+    expect(tokensBefore).toHaveLength(3);
+
+    const { secret, backupCodes } = await startTotpEnrollment(enrollingHeaders);
+
+    const removeBlocker = await installSessionDeleteBlockerForUser(userId);
+    try {
+      await expect(
+        getAuth().api.verifyTOTP({
+          body: { code: totp(secret) },
+          headers: enrollingHeaders,
+        }),
+      ).rejects.toThrow();
+
+      // Failure during revocation must roll back activation completely:
+      // two_factor_enabled and two_factor.verified stay false, no mfa.enabled
+      // audit event is recorded, and no pre-2FA session gains team access.
+      const {
+        rows: [userRow],
+      } = await sql().query<{ two_factor_enabled: boolean | null }>(
+        'SELECT two_factor_enabled FROM identity."user" WHERE id = $1',
+        [userId],
+      );
+      expect(userRow?.two_factor_enabled).toBe(false);
+
+      const {
+        rows: [tfRow],
+      } = await sql().query<{ verified: boolean | null }>(
+        "SELECT verified FROM identity.two_factor WHERE user_id = $1",
+        [userId],
+      );
+      expect(tfRow?.verified).toBe(false);
+
+      for (const headers of [
+        verificationHeaders,
+        otherDeviceHeaders,
+        enrollingHeaders,
+      ]) {
+        const actor = await expectAllTeamActions(headers, {
+          allowed: false,
+          reason: "mfa_required",
+        });
+        expect(actor).toMatchObject({
+          kind: "user",
+          userId,
+          mfaEnabled: false,
+        });
+        expect((await requestTeamOriginal(headers)).status).toBe(403);
+      }
+
+      const eventsBeforeRetry = await auditRowsAbout(userId);
+      expect(eventsBeforeRetry.map((e) => e.action)).not.toContain(
+        "mfa.enabled",
+      );
+    } finally {
+      await removeBlocker();
+    }
+
+    // Once the transient failure clears, retrying verifyTOTP must activate 2FA,
+    // revoke every pre-2FA session, and record mfa.enabled once.
+    const verified = await getAuth().api.verifyTOTP({
+      body: { code: totp(secret) },
+      headers: enrollingHeaders,
+      returnHeaders: true,
+    });
+    const verifiedHeaders = cookieHeaders(verified.headers);
+
+    const tokensAfterRetry = await activeSessionTokensFor(userId);
+    expect(tokensAfterRetry).toHaveLength(1);
+    for (const oldToken of tokensBefore) {
+      expect(tokensAfterRetry).not.toContain(oldToken);
+    }
+
+    await expectAllTeamActions(verifiedHeaders, { allowed: true });
+    expect((await requestTeamOriginal(verifiedHeaders)).status).toBe(404);
+
+    for (const staleHeaders of [
+      verificationHeaders,
+      otherDeviceHeaders,
+      enrollingHeaders,
+    ]) {
+      expect(await getActor(staleHeaders)).toEqual({ kind: "visitor" });
+      await expectAllTeamActions(staleHeaders, {
+        allowed: false,
+        reason: "unauthenticated",
+      });
+      expect((await requestTeamOriginal(staleHeaders)).status).toBe(401);
+    }
+
+    const eventsAfterRetry = await auditRowsAbout(userId);
+    expect(
+      eventsAfterRetry.filter((e) => e.action === "mfa.enabled"),
+    ).toHaveLength(1);
+    for (const event of eventsAfterRetry) {
+      const serialized = JSON.stringify(event);
+      expect(serialized).not.toContain("@");
+      expect(serialized).not.toContain(email);
+      expect(serialized).not.toContain(PASSWORD);
+      expect(serialized).not.toContain(secret);
+      for (const code of backupCodes) {
+        expect(serialized).not.toContain(code);
+      }
+    }
+  });
+
+  it("never exposes a pre-2FA session as MFA-enabled during concurrent TOTP activation or across session/user reads", async () => {
+    const authContext = await getAuth().$context;
+
+    // 1. Check immediately after Better Auth's user update step (before any
+    // user.update.after hook runs) that a pre-2FA session is never observed
+    // with two_factor_enabled = true.
+    const first = await signUpVerified();
+    await grantTeamRole({ email: first.email });
+    const otherDeviceHeaders = await signIn(first.email);
+    const { secret: firstSecret } = await startTotpEnrollment(
+      first.verificationHeaders,
+    );
+
+    const originalUpdate = authContext.adapter.update;
+    let observedDuringUserUpdate = false;
+    authContext.adapter.update = (async (params) => {
+      const isTargetUserUpdate =
+        params.model === "user" &&
+        !observedDuringUserUpdate &&
+        params.where.some((w) => w.field === "id" && w.value === first.userId);
+      const xminBefore = isTargetUserUpdate
+        ? (
+            await sql().query<{ xmin: string }>(
+              'SELECT xmin::text AS xmin FROM identity."user" WHERE id = $1',
+              [first.userId],
+            )
+          ).rows[0]?.xmin
+        : undefined;
+      const updated = await originalUpdate(params);
+      if (isTargetUserUpdate) {
+        observedDuringUserUpdate = true;
+        // The atomic activation transaction in user.update.before already
+        // wrote two_factor_enabled = true; adapter.update must not execute a
+        // second unguarded UPDATE that could overwrite a concurrent disable.
+        const xminAfter = (
+          await sql().query<{ xmin: string }>(
+            'SELECT xmin::text AS xmin FROM identity."user" WHERE id = $1',
+            [first.userId],
+          )
+        ).rows[0]?.xmin;
+        expect(xminAfter).toBe(xminBefore);
+
+        const actor = await getActor(otherDeviceHeaders);
+        expect(actor).toEqual({ kind: "visitor" });
+        await expectAllTeamActions(otherDeviceHeaders, {
+          allowed: false,
+          reason: "unauthenticated",
+        });
+        expect((await requestTeamOriginal(otherDeviceHeaders)).status).toBe(
+          401,
+        );
+      }
+      return updated;
+    }) as typeof authContext.adapter.update;
+
+    try {
+      const verified = await getAuth().api.verifyTOTP({
+        body: { code: totp(firstSecret) },
+        headers: first.verificationHeaders,
+        returnHeaders: true,
+      });
+      expect(observedDuringUserUpdate).toBe(true);
+      await expectAllTeamActions(cookieHeaders(verified.headers), {
+        allowed: true,
+      });
+    } finally {
+      authContext.adapter.update = originalUpdate;
+    }
+
+    // 2. Check that reading a session resolves session + user in a single
+    // database snapshot (never a separate follow-up findOne on user that could
+    // observe post-activation two_factor_enabled=true for a pre-activation row).
+    const second = await signUpVerified();
+    await grantTeamRole({ email: second.email });
+    const racingHeaders = await signIn(second.email);
+    const { secret: secondSecret } = await startTotpEnrollment(
+      second.verificationHeaders,
+    );
+
+    const originalFindOne = authContext.adapter.findOne;
+    let sessionReadSawUnjoinedUser = false;
+    let separateUserFindOneCalled = false;
+    let activatedDuringSplitRead = false;
+    authContext.adapter.findOne = (async (params) => {
+      if (
+        params.model === "user" &&
+        sessionReadSawUnjoinedUser &&
+        !activatedDuringSplitRead
+      ) {
+        separateUserFindOneCalled = true;
+        activatedDuringSplitRead = true;
+        // If session lookup fell back to a second query for user, activating
+        // 2FA in between would elevate the pre-2FA session on this read.
+        authContext.adapter.findOne = originalFindOne;
+        await getAuth().api.verifyTOTP({
+          body: { code: totp(secondSecret) },
+          headers: second.verificationHeaders,
+        });
+        return originalFindOne(params);
+      }
+      const row = await originalFindOne(params);
+      if (
+        params.model === "session" &&
+        row &&
+        typeof row === "object" &&
+        (row as { userId?: string }).userId === second.userId &&
+        !("user" in row && (row as { user?: unknown }).user)
+      ) {
+        sessionReadSawUnjoinedUser = true;
+      }
+      return row;
+    }) as typeof authContext.adapter.findOne;
+
+    try {
+      const actor = await getActor(racingHeaders);
+      expect(separateUserFindOneCalled).toBe(false);
+      expect(sessionReadSawUnjoinedUser).toBe(false);
+      expect(
+        authorize(actor, "team.backoffice.enter", GLOBAL_RESOURCE),
+      ).toEqual({
+        allowed: false,
+        reason: "mfa_required",
+      });
+    } finally {
+      authContext.adapter.findOne = originalFindOne;
+    }
+  });
+
+  it("forces a 2FA challenge when a password sign-in starts before TOTP activation and finishes after it", async () => {
+    const authContext = await getAuth().$context;
+
+    // Ordering A: sign-in reads user (twoFactorEnabled=false) and pauses inside
+    // password.verify while verifyTOTP completes activation.
+    {
+      const { email, userId, verificationHeaders } = await signUpVerified();
+      await grantTeamRole({ email });
+      const { secret } = await startTotpEnrollment(verificationHeaders);
+
+      const verifyEntered = Promise.withResolvers<void>();
+      const releaseVerify = Promise.withResolvers<void>();
+      const originalPasswordVerify = authContext.password.verify;
+      let pausedOnce = false;
+      authContext.password.verify = async (data) => {
+        const matched = await originalPasswordVerify(data);
+        if (!pausedOnce) {
+          pausedOnce = true;
+          verifyEntered.resolve();
+          await releaseVerify.promise;
+        }
+        return matched;
+      };
+
+      try {
+        const signInPromise = getAuth().api.signInEmail({
+          body: { email, password: PASSWORD },
+          returnHeaders: true,
+        });
+        await verifyEntered.promise;
+
+        const activation = await getAuth().api.verifyTOTP({
+          body: { code: totp(secret) },
+          headers: verificationHeaders,
+          returnHeaders: true,
+        });
+        const activatedHeaders = cookieHeaders(activation.headers);
+
+        releaseVerify.resolve();
+        const signInResult = await signInPromise;
+        await expectRacingSignInRequiredTwoFactor(
+          signInResult,
+          userId,
+          secret,
+          activatedHeaders,
+        );
+      } finally {
+        releaseVerify.resolve();
+        authContext.password.verify = originalPasswordVerify;
+      }
+    }
+
+    // Ordering B: sign-in inserts its temporary session before activation, then
+    // pauses right before hooks.after while verifyTOTP completes activation.
+    {
+      const { email, userId, verificationHeaders } = await signUpVerified();
+      await grantTeamRole({ email });
+      const { secret } = await startTotpEnrollment(verificationHeaders);
+
+      const sessionCreated = Promise.withResolvers<void>();
+      const releaseAfterCreate = Promise.withResolvers<void>();
+      const originalCreateSession = authContext.internalAdapter.createSession;
+      let pausedOnce = false;
+      authContext.internalAdapter.createSession = (async (
+        targetUserId,
+        dontRememberMe,
+        override,
+        overrideAll,
+        storageOptions,
+      ) => {
+        const created = await originalCreateSession(
+          targetUserId,
+          dontRememberMe,
+          override,
+          overrideAll,
+          storageOptions,
+        );
+        if (targetUserId === userId && !pausedOnce) {
+          pausedOnce = true;
+          sessionCreated.resolve();
+          await releaseAfterCreate.promise;
+        }
+        return created;
+      }) as typeof authContext.internalAdapter.createSession;
+
+      try {
+        const signInPromise = getAuth().api.signInEmail({
+          body: { email, password: PASSWORD },
+          returnHeaders: true,
+        });
+        await sessionCreated.promise;
+
+        const activation = await getAuth().api.verifyTOTP({
+          body: { code: totp(secret) },
+          headers: verificationHeaders,
+          returnHeaders: true,
+        });
+        const activatedHeaders = cookieHeaders(activation.headers);
+
+        releaseAfterCreate.resolve();
+        const signInResult = await signInPromise;
+        await expectRacingSignInRequiredTwoFactor(
+          signInResult,
+          userId,
+          secret,
+          activatedHeaders,
+        );
+      } finally {
+        releaseAfterCreate.resolve();
+        authContext.internalAdapter.createSession = originalCreateSession;
+      }
+    }
+  });
+
+  it("serializes concurrent TOTP activations so only one verified session wins and mfa.enabled is audited once", async () => {
+    const authContext = await getAuth().$context;
+    const { email, userId, verificationHeaders } = await signUpVerified();
+    await grantTeamRole({ email });
+    const secondPreMfaHeaders = await signIn(email);
+    const { secret } = await startTotpEnrollment(verificationHeaders);
+
+    // Deterministic barrier: hold both requests at the entry of updateUser so
+    // both pass TOTP verification with twoFactorEnabled=false and contend on
+    // the atomic activation transaction at the exact same point.
+    const bothAtUpdateUser = Promise.withResolvers<void>();
+    const originalUpdateUser = authContext.internalAdapter.updateUser;
+    let arrived = 0;
+    authContext.internalAdapter.updateUser = (async (targetUserId, data) => {
+      if (targetUserId === userId && data.twoFactorEnabled === true) {
+        arrived += 1;
+        if (arrived === 2) bothAtUpdateUser.resolve();
+        await bothAtUpdateUser.promise;
+      }
+      return originalUpdateUser(targetUserId, data);
+    }) as typeof authContext.internalAdapter.updateUser;
+
+    const code = totp(secret);
+    let results: PromiseSettledResult<{
+      headers: Headers;
+      response: unknown;
+    }>[];
+    try {
+      results = await Promise.allSettled([
+        getAuth().api.verifyTOTP({
+          body: { code },
+          headers: verificationHeaders,
+          returnHeaders: true,
+        }),
+        getAuth().api.verifyTOTP({
+          body: { code },
+          headers: secondPreMfaHeaders,
+          returnHeaders: true,
+        }),
+      ]);
+    } finally {
+      bothAtUpdateUser.resolve();
+      authContext.internalAdapter.updateUser = originalUpdateUser;
+    }
+
+    expect(arrived).toBe(2);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const winner = fulfilled[0];
+    if (!winner) throw new Error("expected one winning activation");
+    const winningHeaders = cookieHeaders(winner.value.headers);
+    expect(await activeSessionTokensFor(userId)).toHaveLength(1);
+    await expectAllTeamActions(winningHeaders, { allowed: true });
+    expect((await requestTeamOriginal(winningHeaders)).status).toBe(404);
+
+    for (const staleHeaders of [verificationHeaders, secondPreMfaHeaders]) {
+      expect(await getActor(staleHeaders)).toEqual({ kind: "visitor" });
+      expect((await requestTeamOriginal(staleHeaders)).status).toBe(401);
+    }
+
+    const events = await auditRowsAbout(userId);
+    expect(events.filter((e) => e.action === "mfa.enabled")).toHaveLength(1);
+  });
+
+  it("rejects a pre-2FA /change-password replacement session when 2FA activates before session creation completes", async () => {
+    const authContext = await getAuth().$context;
+    const { email, userId, verificationHeaders } = await signUpVerified();
+    await grantTeamRole({ email });
+    const otherPreMfaHeaders = await signIn(email);
+    const { secret } = await startTotpEnrollment(verificationHeaders);
+
+    // Pause /change-password inside password.verify (after it authenticated the
+    // pre-2FA session), activate 2FA on the enrolling session, then resume.
+    const verifyEntered = Promise.withResolvers<void>();
+    const releaseVerify = Promise.withResolvers<void>();
+    const originalPasswordVerify = authContext.password.verify;
+    let pausedOnce = false;
+    authContext.password.verify = async (data) => {
+      const matched = await originalPasswordVerify(data);
+      if (!pausedOnce) {
+        pausedOnce = true;
+        verifyEntered.resolve();
+        await releaseVerify.promise;
+      }
+      return matched;
+    };
+
+    const newPassword = `${PASSWORD}-rotated`;
+    try {
+      const changePasswordPromise = getAuth().api.changePassword({
+        body: {
+          currentPassword: PASSWORD,
+          newPassword,
+          revokeOtherSessions: true,
+        },
+        headers: otherPreMfaHeaders,
+        returnHeaders: true,
+      });
+      await verifyEntered.promise;
+
+      await getAuth().api.verifyTOTP({
+        body: { code: totp(secret) },
+        headers: verificationHeaders,
+        returnHeaders: true,
+      });
+
+      releaseVerify.resolve();
+      await expect(changePasswordPromise).rejects.toThrow();
+
+      // The post-insert check must delete the replacement session before any
+      // cookie is issued; no session created by the pre-2FA caller survives.
+      expect(await activeSessionTokensFor(userId)).toHaveLength(0);
+      expect(await getActor(otherPreMfaHeaders)).toEqual({ kind: "visitor" });
+      expect((await requestTeamOriginal(otherPreMfaHeaders)).status).toBe(401);
+
+      // Signing in with the rotated password still enforces 2FA cleanly.
+      const pending = await getAuth().api.signInEmail({
+        body: { email, password: newPassword },
+        returnHeaders: true,
+      });
+      expect(pending.response).toMatchObject({
+        twoFactorRedirect: true,
+        twoFactorMethods: ["totp"],
+      });
+      const verified = await getAuth().api.verifyTOTP({
+        body: { code: totp(secret) },
+        headers: cookieHeaders(pending.headers),
+        returnHeaders: true,
+      });
+      await expectAllTeamActions(cookieHeaders(verified.headers), {
+        allowed: true,
+      });
+    } finally {
+      releaseVerify.resolve();
+      authContext.password.verify = originalPasswordVerify;
+    }
+  });
+});
