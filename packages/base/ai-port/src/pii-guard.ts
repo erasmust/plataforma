@@ -108,8 +108,15 @@ const PHONE_PATTERNS: readonly RegExp[] = [
 const NATIONAL_ID_PATTERN =
   /(?<![A-Za-z0-9-])(?:[0-9]{8}|[XYZ][0-9]{7})[-\s]?[TRWAGMYFPDXBNJZSQVHLCKE](?![A-Za-z0-9-])/;
 
-function normalizeKey(key: string): string {
+function normalizeKeyAscii(key: string): string {
   return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function isForbiddenKey(key: string): boolean {
+  return (
+    FORBIDDEN_NORMALIZED_KEYS.has(normalizeKeyAscii(key.normalize("NFD"))) ||
+    FORBIDDEN_NORMALIZED_KEYS.has(normalizeKeyAscii(key))
+  );
 }
 
 // Canonical UUIDs (the ids of editions, fragments and rules in prompts). A
@@ -128,7 +135,15 @@ function scanString(
   }
   // Each UUID becomes a word, so digits around it never join into a number.
   const withoutIds = text.replace(UUID_PATTERN, " uuid ");
-  if (PHONE_PATTERNS.some((pattern) => pattern.test(withoutIds))) {
+  // Keep the original matches. Composition can change word boundaries.
+  const composed = withoutIds.normalize("NFC");
+  if (
+    PHONE_PATTERNS.some(
+      (pattern) =>
+        pattern.test(withoutIds) ||
+        (composed !== withoutIds && pattern.test(composed)),
+    )
+  ) {
     violations.push({ kind: "phone", path });
   }
   if (NATIONAL_ID_PATTERN.test(withoutIds)) {
@@ -160,7 +175,7 @@ function walkValue(
 
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     const childPath = path ? `${path}.${key}` : key;
-    if (FORBIDDEN_NORMALIZED_KEYS.has(normalizeKey(key))) {
+    if (isForbiddenKey(key)) {
       violations.push({ kind: "forbidden_field", path: childPath });
     }
     walkValue(child, childPath, violations, seen);

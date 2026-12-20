@@ -13,6 +13,7 @@ function version(
   number: number,
   savedAt: string,
   code = destination,
+  name = "Universidad del Norte",
 ) {
   const entry = (title: string) => ({
     title,
@@ -30,7 +31,7 @@ function version(
       title: "Un título privado",
       academicYear: null,
       period: "desconocido",
-      destinationInstitution: { name: "Universidad del Norte", code },
+      destinationInstitution: { name, code },
       blocks: [
         {
           id: "b1",
@@ -90,19 +91,91 @@ describe("M6-15 · immutable proposal index", () => {
       items: [],
     });
   });
-  it("keeps historical labels when an institution changes name", () => {
-    const v = version("renamed", "east", 13, recent.snapshot.savedAt);
-    v.snapshot.destinationInstitution.name = "Universidad del Sur";
+  it("keeps historical labels and filenames when an institution changes name", () => {
+    const before = documentIndex([old]).documents[0]?.filename;
+    const v = version(
+      "renamed",
+      "east",
+      13,
+      recent.snapshot.savedAt,
+      "east",
+      "Universidad del Sur",
+    );
     const view = documentIndex([old, v]);
     expect(view.destinations).toEqual([
       { id: "east", label: "Universidad del Sur" },
     ]);
     expect(filterDocuments(view, "norte", "east").selected?.id).toBe("old");
+    expect(view.documents.find((d) => d.id === "old")?.filename).toBe(before);
+    expect(view.documents.find((d) => d.id === "old")?.filename).toBe(
+      "propuesta-universidad-del-norte-east-east-no-oficial-v12.pdf",
+    );
+    expect(view.documents.find((d) => d.id === "renamed")?.filename).toBe(
+      "propuesta-universidad-del-sur-east-east-no-oficial-v13.pdf",
+    );
   });
-  it("distinguishes homonyms and numbers even when their codes normalize to the same filename", () => {
+  it("keeps local filenames stable when another destination collides on the normalized slug (#363)", () => {
+    const northId = "11111111-1111-4111-8111-111111111111";
+    const collidingId = "22222222-2222-4222-8222-222222222222";
+    const north = version(
+      "v-north",
+      northId,
+      1,
+      "2026-03-19T10:00:00Z",
+      "SUR",
+      "Universidad de Prueba Norte",
+    );
+    const colliding = version(
+      "v-colliding",
+      collidingId,
+      1,
+      "2026-03-20T10:00:00Z",
+      "NORTE-SUR",
+      "Universidad de Prueba",
+    );
+    const alone = documentIndex([north]).documents[0];
+    const together = documentIndex([north, colliding]);
+    const reversed = documentIndex([colliding, north]);
+    const northAfter = together.documents.find((d) => d.id === north.id);
+    const collidingAfter = together.documents.find(
+      (d) => d.id === colliding.id,
+    );
+    const northReversed = reversed.documents.find((d) => d.id === north.id);
+
+    expect(northAfter?.filename).toBe(alone?.filename);
+    expect(northReversed?.filename).toBe(alone?.filename);
+    expect(alone?.filename).toBe(
+      `propuesta-universidad-de-prueba-norte-sur-${northId}-no-oficial-v1.pdf`,
+    );
+    expect(collidingAfter?.filename).toBe(
+      `propuesta-universidad-de-prueba-norte-sur-${collidingId}-no-oficial-v1.pdf`,
+    );
+    expect(collidingAfter?.filename).not.toBe(northAfter?.filename);
+    expect(together.destinations).toEqual([
+      { id: collidingId, label: "Universidad de Prueba" },
+      { id: northId, label: "Universidad de Prueba Norte" },
+    ]);
+    for (const file of [northAfter?.filename, collidingAfter?.filename]) {
+      expect(file).not.toContain("privado");
+      expect(file).not.toContain("omitted");
+      expect(file).not.toContain("laboratorio");
+    }
+  });
+  it("distinguishes homonyms and two v1 versions stably even when codes normalize to the same slug", () => {
     const a = version("a", "north", 1, old.snapshot.savedAt, "A/B");
     const b = version("b", "south", 1, recent.snapshot.savedAt, "A B");
-    const files = documentIndex([a, b]).documents.map((d) => d.filename);
+    const aloneA = documentIndex([a]).documents[0]?.filename;
+    const aloneB = documentIndex([b]).documents[0]?.filename;
+    const view = documentIndex([a, b]);
+    const reversed = documentIndex([b, a]);
+    expect(view.documents.find((d) => d.id === "a")?.filename).toBe(aloneA);
+    expect(view.documents.find((d) => d.id === "b")?.filename).toBe(aloneB);
+    expect(reversed.documents.find((d) => d.id === "a")?.filename).toBe(aloneA);
+    expect(view.destinations).toEqual([
+      { id: "south", label: "Universidad del Norte · A B" },
+      { id: "north", label: "Universidad del Norte · A/B" },
+    ]);
+    const files = view.documents.map((d) => d.filename);
     expect(new Set(files).size).toBe(2);
     for (const name of files) {
       expect(name).toMatch(
@@ -110,6 +183,37 @@ describe("M6-15 · immutable proposal index", () => {
       );
       expect(name).not.toContain("privado");
     }
+  });
+  it("keeps filenames readable, bounded and free of double hyphens or empty stems", () => {
+    const longId = "33333333-3333-4333-8333-333333333333";
+    const boundaryName = `${"a".repeat(54)} bbbbbbbbbbbbbbbbb`;
+    const boundaryCode = `${"c".repeat(39)} ddddddddddddddddd`;
+    const longDoc = documentIndex([
+      version(
+        "long",
+        longId,
+        1,
+        recent.snapshot.savedAt,
+        boundaryCode,
+        boundaryName,
+      ),
+    ]).documents[0];
+    expect(longDoc?.filename).toMatch(
+      /^propuesta-[a-z0-9-]+-no-oficial-v1\.pdf$/,
+    );
+    expect(longDoc?.filename).not.toContain("--");
+    expect(longDoc?.filename).toContain(longId);
+    expect((longDoc?.filename ?? "").length).toBeLessThanOrEqual(200);
+    expect(longDoc?.filename).not.toContain("privado");
+    expect(longDoc?.filename).not.toContain("omitted");
+
+    const emptyStemId = "44444444-4444-4444-8444-444444444444";
+    const emptyStemDoc = documentIndex([
+      version("empty", emptyStemId, 2, recent.snapshot.savedAt, "///", "---"),
+    ]).documents[0];
+    expect(emptyStemDoc?.filename).toBe(
+      `propuesta-${emptyStemId}-no-oficial-v2.pdf`,
+    );
   });
   it("keeps the recommendation notice and honest labels", () => {
     expect(messages.StudentDocuments.notice).toBe(
