@@ -96,8 +96,8 @@ const PHONE_PATTERNS: readonly RegExp[] = [
   /(?:^|[^\w])(?:\+|00)[1-9]\d{0,2}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){2,4}\d{2,4}(?!\d)/,
   // Contiguous international numbers (+34612345678, 0034612345678).
   /(?:^|[^\w])(?:\+|00)[1-9]\d{7,14}(?!\d)/,
-  // Explicitly labeled phone numbers (tel:, tfno:, teléfono:, phone:, móvil:, fax:).
-  /\b(?:tel(?:[eé]fono|\.)?|tfno\.?|telf\.?|phone|m[oó]vil|mobile|fax)\s*[:#-]?\s*(?:\+|00)?\(?\d[\d\s().-]{6,17}\d/i,
+  // Explicitly labeled phone numbers (tel:, tfno:, teléfono:, phone:, móvil:, fax:), NFC and NFD.
+  /\b(?:tel(?:(?:[eé]|e\u0301)fono|\.)?|tfno\.?|telf\.?|phone|m(?:[oó]|o\u0301)vil|mobile|fax)\s*[:#-]?\s*(?:\+|00)?\(?\d[\d\s().-]{6,17}\d/i,
   // Grouped Spanish/European 9-digit mobile or landline numbers (612 345 678, 91-497-50-00).
   /(?<!\d)[6789]\d{2}(?:[\s.-]\d{3}[\s.-]\d{3}|[\s.-]\d{2}[\s.-]\d{2}[\s.-]\d{2})(?!\d)/,
   /(?<!\d)[89]\d[\s.-]\d{3}[\s.-]\d{2}[\s.-]\d{2}(?!\d)/,
@@ -130,12 +130,11 @@ function scanString(
   path: string,
   violations: AiPiiViolation[],
 ): void {
-  const normalized = text.normalize("NFC");
-  if (EMAIL_PATTERNS.some((pattern) => pattern.test(normalized))) {
+  if (EMAIL_PATTERNS.some((pattern) => pattern.test(text))) {
     violations.push({ kind: "email", path });
   }
   // Each UUID becomes a word, so digits around it never join into a number.
-  const withoutIds = normalized.replace(UUID_PATTERN, " uuid ");
+  const withoutIds = text.replace(UUID_PATTERN, " uuid ");
   if (PHONE_PATTERNS.some((pattern) => pattern.test(withoutIds))) {
     violations.push({ kind: "phone", path });
   }
