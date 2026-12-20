@@ -859,6 +859,9 @@ describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
     { historical: "urjc-guias-pdf-norm@1.6.0", expired: false },
     { historical: "urjc-guias-pdf-norm@1.6.0", expired: true },
     { historical: "urjc-guias-pdf-norm@1.6.0+partial", expired: false },
+    { historical: "urjc-guias-pdf-norm@1.7.0", expired: false },
+    { historical: "urjc-guias-pdf-norm@1.7.0", expired: true },
+    { historical: "urjc-guias-pdf-norm@1.7.0+partial", expired: false },
   ])(
     "rejects a historical tie for $historical (expired $expired)",
     async (options) => {
