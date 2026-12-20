@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -16,16 +22,52 @@ const ALLOWED_EXTERNAL_CHECK_FILES = new Set([
   "evals/checks/case-03-external.test.ts",
 ]);
 
-function buildSafeEnv(home, extra = {}) {
+const ASSERTION_ERROR_PATTERN = /^AssertionError(?::|\b)/u;
+
+function buildSafeEnv(homeDir, extra = {}) {
   return {
     PATH: process.env.PATH ?? "/usr/bin:/bin",
-    HOME: home,
+    HOME: homeDir,
+    XDG_CACHE_HOME: join(homeDir, ".cache"),
+    XDG_CONFIG_HOME: join(homeDir, ".config"),
     NODE_ENV: "test",
     ...extra,
   };
 }
 
-function summarizeVitestResult(proc, reportFile) {
+function createIsolatedRunDirs(prefix) {
+  const rootDir = mkdtempSync(join(tmpdir(), prefix));
+  const homeDir = join(rootDir, "home");
+  const reportDir = join(rootDir, "report");
+  mkdirSync(homeDir, { mode: 0o700 });
+  mkdirSync(reportDir, { mode: 0o700 });
+  return {
+    rootDir,
+    homeDir,
+    reportFile: join(reportDir, "report.json"),
+  };
+}
+
+function isPureAssertionFailure(parsed) {
+  const suites = Array.isArray(parsed.testResults) ? parsed.testResults : [];
+  const failedAssertions = suites.flatMap((suite) =>
+    Array.isArray(suite?.assertionResults)
+      ? suite.assertionResults.filter((item) => item?.status === "failed")
+      : [],
+  );
+  if (failedAssertions.length === 0) return false;
+  return failedAssertions.every(
+    (item) =>
+      Array.isArray(item.failureMessages) &&
+      item.failureMessages.length > 0 &&
+      item.failureMessages.every(
+        (msg) =>
+          typeof msg === "string" && ASSERTION_ERROR_PATTERN.test(msg.trim()),
+      ),
+  );
+}
+
+export function summarizeVitestResult(proc, reportFile) {
   let parsed = null;
   if (existsSync(reportFile)) {
     try {
@@ -66,7 +108,10 @@ function summarizeVitestResult(proc, reportFile) {
   const ok = proc.status === 0 && Boolean(parsed.success);
   const environmentError =
     !ok &&
-    (numTotalTests === 0 || numFailedTests === 0 || hasSuiteRuntimeError);
+    (numTotalTests === 0 ||
+      numFailedTests === 0 ||
+      hasSuiteRuntimeError ||
+      !isPureAssertionFailure(parsed));
   const expectedAssertionFailure =
     !ok && !environmentError && numTotalTests > 0 && numFailedTests > 0;
   return {
@@ -98,15 +143,16 @@ export function runWorkspaceVitest({ workspaceDir, testFiles }) {
   if (!existsSync(vitestBin)) {
     throw new Error(`Vitest binary not found in workspace: ${vitestBin}`);
   }
-  const reportDir = mkdtempSync(join(tmpdir(), "ea-vitest-report-"));
-  const reportFile = join(reportDir, "report.json");
+  const { rootDir, homeDir, reportFile } = createIsolatedRunDirs(
+    "ea-vitest-workspace-",
+  );
   try {
     const proc = spawnSync(
       vitestBin,
       ["run", "--reporter=json", `--outputFile=${reportFile}`, ...testFiles],
       {
         cwd: resolvedDir,
-        env: buildSafeEnv(reportDir),
+        env: buildSafeEnv(homeDir),
         encoding: "utf8",
         maxBuffer: 16 * 1024 * 1024,
         timeout: 60_000,
@@ -114,7 +160,7 @@ export function runWorkspaceVitest({ workspaceDir, testFiles }) {
     );
     return summarizeVitestResult(proc, reportFile);
   } finally {
-    rmSync(reportDir, { recursive: true, force: true });
+    rmSync(rootDir, { recursive: true, force: true });
   }
 }
 
@@ -127,8 +173,9 @@ export function runExternalVitest({ repoRoot, targetDir, checkFile }) {
   if (!existsSync(vitestBin)) {
     throw new Error(`Vitest binary not found in repo: ${vitestBin}`);
   }
-  const reportDir = mkdtempSync(join(tmpdir(), "ea-vitest-ext-report-"));
-  const reportFile = join(reportDir, "report.json");
+  const { rootDir, homeDir, reportFile } = createIsolatedRunDirs(
+    "ea-vitest-external-",
+  );
   try {
     const proc = spawnSync(
       vitestBin,
@@ -142,7 +189,7 @@ export function runExternalVitest({ repoRoot, targetDir, checkFile }) {
       ],
       {
         cwd: resolvedRepo,
-        env: buildSafeEnv(reportDir, { EVAL_TARGET_DIR: resolve(targetDir) }),
+        env: buildSafeEnv(homeDir, { EVAL_TARGET_DIR: resolve(targetDir) }),
         encoding: "utf8",
         maxBuffer: 16 * 1024 * 1024,
         timeout: 60_000,
@@ -150,6 +197,6 @@ export function runExternalVitest({ repoRoot, targetDir, checkFile }) {
     );
     return summarizeVitestResult(proc, reportFile);
   } finally {
-    rmSync(reportDir, { recursive: true, force: true });
+    rmSync(rootDir, { recursive: true, force: true });
   }
 }
