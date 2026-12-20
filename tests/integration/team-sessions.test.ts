@@ -466,6 +466,66 @@ describe("revoking pre-2FA sessions on two-factor activation (S-20 #334)", () =>
 });
 
 describe("server-side validity of team sessions (S-20 #334)", () => {
+  it("requires a fresh second-factor sign-in for a historical session regardless of its dates", async () => {
+    const { email, userId, verificationHeaders } = await signUpVerified();
+    await grantTeamRole({ email });
+    const { secret, verifiedHeaders } =
+      await enableAndVerifyTotp(verificationHeaders);
+    await sql().query(
+      `UPDATE identity.session
+          SET id = $2, created_at = now() - interval '1 day'
+        WHERE user_id = $1`,
+      [userId, randomUUID().replaceAll("-", "")],
+    );
+
+    expect(await getActor(verifiedHeaders)).toEqual({ kind: "visitor" });
+    await sql().query(
+      `UPDATE identity.session
+          SET created_at = now(), updated_at = now(),
+              expires_at = now() + interval '1 day'
+        WHERE user_id = $1`,
+      [userId],
+    );
+    expect(
+      await getAuth().api.getSession({ headers: verifiedHeaders }),
+    ).toBeNull();
+    expect((await requestTeamOriginal(verifiedHeaders)).status).toBe(401);
+    await expect(
+      getAuth().api.disableTwoFactor({
+        body: { password: PASSWORD },
+        headers: verifiedHeaders,
+      }),
+    ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    await expect(
+      getAuth().api.changePassword({
+        body: {
+          currentPassword: PASSWORD,
+          newPassword: `${PASSWORD}-rotated`,
+          revokeOtherSessions: true,
+        },
+        headers: verifiedHeaders,
+      }),
+    ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    expect(await activeSessionTokensFor(userId)).toHaveLength(1);
+    await expectAllTeamActions(await signInWithTotp(email, secret), {
+      allowed: true,
+    });
+    expect(await getActor(verifiedHeaders)).toEqual({ kind: "visitor" });
+  });
+
+  it("keeps a live historical session for an account without 2FA", async () => {
+    const { userId, verificationHeaders } = await signUpVerified();
+    await sql().query(
+      "UPDATE identity.session SET id = $2 WHERE user_id = $1",
+      [userId, randomUUID().replaceAll("-", "")],
+    );
+
+    const actor = await getActor(verificationHeaders);
+    expect(authorize(actor, "student.area.enter", GLOBAL_RESOURCE)).toEqual({
+      allowed: true,
+    });
+  });
+
   it("preserves verified team access when changing the password and rotating the session", async () => {
     const { email, verificationHeaders } = await signUpVerified();
     await grantTeamRole({ email });
