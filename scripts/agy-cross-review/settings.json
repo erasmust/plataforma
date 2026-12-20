@@ -1,0 +1,25 @@
+{
+  "useG1Credits": false,
+  "allowNonWorkspaceAccess": false,
+  "toolPermission": "request-review",
+  "permissions": {
+    "allow": [],
+    "deny": [
+      "write_file(*)",
+      "command(*)",
+      "unsandboxed(*)",
+      "mcp(*)",
+      "read_url(*)",
+      "execute_url(*)",
+      "read_file(<HOME>)",
+      "read_file(/home)",
+      "read_file(/root)",
+      "read_file(/etc)",
+      "read_file(/proc)",
+      "read_file(/sys)",
+      "read_file(/dev)",
+      "read_file(/run)",
+      "read_file(/var)"
+    ]
+  }
+}
