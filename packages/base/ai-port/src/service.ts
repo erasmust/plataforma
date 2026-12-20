@@ -111,6 +111,16 @@ export type AiPort = {
   embedTexts(input: EmbedTextsInput): Promise<AiPortResult<number[][]>>;
 };
 
+// Zod refinements and transforms supplied by the caller can throw even in
+// safeParse. Reject them like any invalid output so a paid call is settled.
+function parseOutput<T>(validate: () => T): T | { success: false } {
+  try {
+    return validate();
+  } catch {
+    return { success: false };
+  }
+}
+
 function elapsedMs(startedAt: number): number {
   const diff = Math.max(0, Math.round(performance.now() - startedAt));
   return Math.min(diff, MAX_PG_INT);
@@ -224,7 +234,9 @@ async function executePortOperation<
   });
 
   if (prepared.kind === "cache_hit") {
-    const validated = spec.validateCachedOutput(prepared.responseJson);
+    const validated = parseOutput(() =>
+      spec.validateCachedOutput(prepared.responseJson),
+    );
     const durationMs = elapsedMs(startedAt);
     if (!validated.success) {
       const { runId } = await store.recordCacheHitOutcome({
@@ -386,7 +398,9 @@ async function executePortOperation<
   }
 
   const usage = parsedUsage.data;
-  const parsedOutput = spec.validateAdapterOutput(rawResponse);
+  const parsedOutput = parseOutput(() =>
+    spec.validateAdapterOutput(rawResponse),
+  );
   if (!parsedOutput.success) {
     const { runId } = await settleWithReconciliation({
       status: "failed",
