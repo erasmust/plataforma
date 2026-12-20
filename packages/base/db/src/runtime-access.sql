@@ -161,9 +161,16 @@ GRANT SELECT, INSERT ON memory.analysis_memory TO ea_app;
 GRANT UPDATE (review_status, needs_review_reason, marked_for_review_at) ON memory.analysis_memory TO ea_app;
 GRANT SELECT, INSERT ON memory.analysis_dependency, memory.invalidation_event TO ea_app;
 
--- AI Port (I2-02a): ai_run and ai_cache are append-only (SELECT and INSERT only;
--- no UPDATE or DELETE). ai_run is also protected by the `ai_run_append_only` trigger.
-GRANT SELECT, INSERT ON ai_port.ai_run, ai_port.ai_cache TO ea_app;
+-- AI Port (I2-02a, AR-18): ai_run, ai_cache and budget reservation/settlement/
+-- reconciliation ledgers are strictly append-only (SELECT and INSERT only;
+-- no UPDATE or DELETE). Ledger tables are also protected by append-only triggers.
+GRANT SELECT, INSERT ON
+  ai_port.ai_run,
+  ai_port.ai_cache,
+  ai_port.ai_budget_reservation,
+  ai_port.ai_budget_settlement,
+  ai_port.ai_budget_reconciliation
+TO ea_app;
 
 -- Engine (I2-06a): analysis blocks, claims and doubts are insert-only;
 -- engine.analysis allows column-scoped lifecycle updates only. No DELETE.
