@@ -174,6 +174,19 @@ function makeSnapshot(
 }
 
 describe("renderProposalPdf (I2-10)", () => {
+  it("uses the saved schema rather than the version number for the producer", () => {
+    const old = renderProposalPdf(makeSnapshot({ schemaVersion: 1 }), 12);
+    const current = renderProposalPdf(makeSnapshot({ schemaVersion: 2 }), 1);
+    expect(Buffer.from(old).toString("latin1")).toContain(
+      "/Producer (Erasmus Academic)",
+    );
+    const text = Buffer.from(current).toString("latin1");
+    expect(text).toContain("/Producer (Erasmust)");
+    expect(text).not.toContain("Erasmus Academic");
+    expect(text).toContain("NO OFICIAL");
+    expect(text).toContain(PROPOSAL_RECOMMENDATION_NOTICE);
+  });
+
   it("produces a structurally valid PDF 1.4 with exact xref offsets and %%EOF", () => {
     const pdf = renderProposalPdf(makeSnapshot(), 1);
     const latin1 = Buffer.from(pdf).toString("latin1");
@@ -229,6 +242,10 @@ describe("renderProposalPdf (I2-10)", () => {
     expect(first).toEqual(second);
     expect(fileKeyOf(first, "exports")).toBe(fileKeyOf(second, "exports"));
     expect(fileKeyOf(first, "exports")).toMatch(/^exports\/[0-9a-f]{64}$/);
+    // Pin the original file key for versions saved before MA-05.
+    expect(fileKeyOf(first, "exports")).toBe(
+      "exports/54d871f0fc7ee63a17dfdb031ce86aab0aeb5477f833406ee8f865c78b78ab0e",
+    );
   });
 
   it("paginates cleanly across multiple pages with NO OFICIAL in every page footer", () => {

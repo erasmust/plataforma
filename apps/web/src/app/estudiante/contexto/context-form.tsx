@@ -54,6 +54,7 @@ import {
   suggestedAcademicYears,
   validateStep,
 } from "./profile-model";
+import { readProfileSaveResponse } from "./profile-save";
 
 export type {
   ContextDegreeOption,
@@ -136,40 +137,6 @@ function ArrowRightIcon() {
       <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" />
     </svg>
   );
-}
-
-function parseContextResponse(raw: unknown): InitialStudentContext | null {
-  if (!raw || typeof raw !== "object") return null;
-  const ctx = raw as Partial<InitialStudentContext>;
-  if (
-    typeof ctx.id !== "string" ||
-    typeof ctx.institutionId !== "string" ||
-    typeof ctx.degreeId !== "string" ||
-    (ctx.period !== "S1" && ctx.period !== "S2" && ctx.period !== "anual")
-  ) {
-    return null;
-  }
-  return {
-    id: ctx.id,
-    institutionId: ctx.institutionId,
-    degreeId: ctx.degreeId,
-    studyPlanId: typeof ctx.studyPlanId === "string" ? ctx.studyPlanId : null,
-    planCohortId:
-      typeof ctx.planCohortId === "string" ? ctx.planCohortId : null,
-    academicYear:
-      typeof ctx.academicYear === "string" ? ctx.academicYear : null,
-    period: ctx.period,
-    languages: Array.isArray(ctx.languages)
-      ? ctx.languages.filter((x): x is string => typeof x === "string")
-      : [],
-    originCourseIds: Array.isArray(ctx.originCourseIds)
-      ? ctx.originCourseIds.filter((x): x is string => typeof x === "string")
-      : [],
-    updatedAt:
-      typeof ctx.updatedAt === "string"
-        ? ctx.updatedAt
-        : new Date().toISOString(),
-  };
 }
 
 export function StudentContextForm({
@@ -500,33 +467,15 @@ export function StudentContextForm({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(requestBody),
       });
-      const data = (await response.json().catch(() => null)) as {
-        context?: unknown;
-        error?: string;
-      } | null;
-      const savedContext = parseContextResponse(data?.context);
-
-      if (!response.ok || !savedContext) {
-        if (response.status === 409 || data?.error === "conflict") {
-          setSaveConflict(true);
-          setSaveErrors({ summary: t("errorConflict") });
-        } else {
-          switch (data?.error) {
-            case "reference":
-              setSaveErrors({ summary: t("errorReference") });
-              break;
-            case "invalid":
-              setSaveErrors({ summary: t("errorInvalid") });
-              break;
-            default:
-              setSaveErrors({ summary: t("errorGeneric") });
-              break;
-          }
-        }
+      const result = await readProfileSaveResponse(response);
+      if ("error" in result) {
+        setSaveConflict(result.error === "errorConflict");
+        setSaveErrors({ summary: t(result.error) });
         setSubmitting(false);
         return;
       }
 
+      const savedContext = result.context;
       setSaved(savedContext);
       setDraft(draftFromContext(savedContext, yearPresets));
       setConfirmDelete(false);

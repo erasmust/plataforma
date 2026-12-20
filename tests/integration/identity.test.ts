@@ -1340,3 +1340,314 @@ describe("account deletion and retention cleanup (S-07)", () => {
     ]);
   });
 });
+
+describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
+  function resetAuthForEnvChange(): void {
+    setAuthBackgroundTaskHandler((task) => {
+      void task;
+    });
+    setAuthBackgroundTaskHandler(undefined);
+  }
+
+  async function withAppName<T>(
+    value: string | undefined,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const previous = process.env.APP_NAME;
+    if (value === undefined) {
+      delete process.env.APP_NAME;
+    } else {
+      process.env.APP_NAME = value;
+    }
+    resetAuthForEnvChange();
+    try {
+      return await fn();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.APP_NAME;
+      } else {
+        process.env.APP_NAME = previous;
+      }
+      resetAuthForEnvChange();
+    }
+  }
+
+  function latestOutboxMessage(email: string, subject: string) {
+    const message = readOutbox()
+      .filter((m) => m.to === email && m.subject === subject)
+      .at(-1);
+    if (!message) {
+      throw new Error(`no outbox message with subject "${subject}"`);
+    }
+    return message;
+  }
+
+  function resetTokenFromMessage(text: string): string {
+    const match = text.match(/\/reset-password\/([^?\s]+)/);
+    if (!match?.[1]) throw new Error("no reset token in the email");
+    return match[1];
+  }
+
+  it("uses Erasmust by default in activation emails, recovery emails and new TOTP enrollments", async () => {
+    await withAppName(undefined, async () => {
+      const { email, userId } = await signUp();
+
+      const activation = latestOutboxMessage(
+        email,
+        "Confirma tu correo electrónico",
+      );
+      expect(activation.text).toContain("Para activar tu cuenta en Erasmust,");
+      expect(activation.text).not.toContain("Erasmus Academic");
+
+      await getAuth().api.verifyEmail({
+        query: { token: verificationTokenFor(email) },
+      });
+      const firstHeaders = await signIn(email);
+
+      const enabled = await getAuth().api.enableTwoFactor({
+        body: { password: PASSWORD, method: "totp" },
+        headers: firstHeaders,
+      });
+      if (!("totpURI" in enabled)) {
+        throw new Error("expected TOTP enrollment payload");
+      }
+      const totpUrl = new URL(enabled.totpURI);
+      expect(totpUrl.searchParams.get("issuer")).toBe("Erasmust");
+      expect(decodeURIComponent(totpUrl.pathname)).toMatch(/^\/Erasmust:/);
+      expect(enabled.totpURI).not.toContain("Erasmus Academic");
+
+      const secret = totpUrl.searchParams.get("secret");
+      if (!secret) throw new Error("no secret in the TOTP URI");
+      const verified = await getAuth().api.verifyTOTP({
+        body: { code: totp(secret) },
+        headers: firstHeaders,
+        returnHeaders: true,
+      });
+      const mfaHeaders = cookieHeaders(verified.headers);
+      expect(await getActor(mfaHeaders)).toMatchObject({
+        kind: "user",
+        userId,
+        mfaEnabled: true,
+      });
+
+      await getAuth().api.requestPasswordReset({
+        body: { email, redirectTo: "/restablecer-contrasena" },
+      });
+      const recovery = latestOutboxMessage(email, "Restablece tu contraseña");
+      expect(recovery.text).toContain("tu cuenta en Erasmust.");
+      expect(recovery.text).not.toContain("Erasmus Academic");
+
+      const newPassword = "erasmust brand recovery password";
+      await getAuth().api.resetPassword({
+        body: { token: resetTokenFromMessage(recovery.text), newPassword },
+      });
+      expect(await getActor(mfaHeaders)).toEqual({ kind: "visitor" });
+
+      const pending = await getAuth().api.signInEmail({
+        body: { email, password: newPassword },
+        returnHeaders: true,
+      });
+      expect(pending.response).toMatchObject({ twoFactorRedirect: true });
+      const secondFactor = await getAuth().api.verifyTOTP({
+        body: { code: totp(secret, Date.now() + 30_000) },
+        headers: cookieHeaders(pending.headers),
+        returnHeaders: true,
+      });
+      expect(await getActor(cookieHeaders(secondFactor.headers))).toMatchObject(
+        {
+          kind: "user",
+          userId,
+          mfaEnabled: true,
+        },
+      );
+    });
+  });
+
+  it("normalizes inherited APP_NAME while preserving the (pruebas) suffix in emails and new TOTP issuers", async () => {
+    await withAppName("Erasmus Academic (pruebas)", async () => {
+      const { email, userId } = await signUp();
+
+      const activation = latestOutboxMessage(
+        email,
+        "Confirma tu correo electrónico",
+      );
+      expect(activation.text).toContain(
+        "Para activar tu cuenta en Erasmust (pruebas),",
+      );
+      expect(activation.text).not.toContain("Erasmus Academic");
+
+      await getAuth().api.verifyEmail({
+        query: { token: verificationTokenFor(email) },
+      });
+      const headers = await signIn(email);
+
+      const enabled = await getAuth().api.enableTwoFactor({
+        body: { password: PASSWORD, method: "totp" },
+        headers,
+      });
+      if (!("totpURI" in enabled)) {
+        throw new Error("expected TOTP enrollment payload");
+      }
+      const totpUrl = new URL(enabled.totpURI);
+      expect(totpUrl.searchParams.get("issuer")).toBe("Erasmust (pruebas)");
+      expect(decodeURIComponent(totpUrl.pathname)).toMatch(
+        /^\/Erasmust \(pruebas\):/,
+      );
+      expect(enabled.totpURI).not.toContain("Erasmus Academic");
+
+      const secret = totpUrl.searchParams.get("secret");
+      if (!secret) throw new Error("no secret in the TOTP URI");
+      const verified = await getAuth().api.verifyTOTP({
+        body: { code: totp(secret) },
+        headers,
+        returnHeaders: true,
+      });
+      expect(await getActor(cookieHeaders(verified.headers))).toMatchObject({
+        kind: "user",
+        userId,
+        mfaEnabled: true,
+      });
+
+      await getAuth().api.requestPasswordReset({
+        body: { email, redirectTo: "/restablecer-contrasena" },
+      });
+      const recovery = latestOutboxMessage(email, "Restablece tu contraseña");
+      expect(recovery.text).toContain("tu cuenta en Erasmust (pruebas).");
+      expect(recovery.text).not.toContain("Erasmus Academic");
+    });
+  });
+
+  it("keeps sign-in, TOTP, backup codes and recovery working for accounts previously enrolled with the legacy issuer", async () => {
+    const { email, userId } = await signUpVerified();
+    await grantTeamRole({ email });
+    const initialHeaders = await signIn(email);
+
+    // Simulate a pre-S-24 enrollment whose authenticator app stored the legacy issuer.
+    const legacyEnrollment = await getAuth().api.enableTwoFactor({
+      body: {
+        password: PASSWORD,
+        method: "totp",
+        issuer: "Erasmus Academic (pruebas)",
+      },
+      headers: initialHeaders,
+    });
+    if (!("totpURI" in legacyEnrollment)) {
+      throw new Error("expected TOTP enrollment payload");
+    }
+    const legacyUrl = new URL(legacyEnrollment.totpURI);
+    expect(legacyUrl.searchParams.get("issuer")).toBe(
+      "Erasmus Academic (pruebas)",
+    );
+    const legacySecret = legacyUrl.searchParams.get("secret");
+    const legacyBackupCode = legacyEnrollment.backupCodes[0];
+    if (!legacySecret || !legacyBackupCode) {
+      throw new Error("expected legacy TOTP secret and backup code");
+    }
+
+    await getAuth().api.verifyTOTP({
+      body: { code: totp(legacySecret) },
+      headers: initialHeaders,
+    });
+
+    await withAppName("Erasmus Academic (pruebas)", async () => {
+      // Sign in and complete TOTP with the pre-existing secret under the new issuer.
+      const pendingTotp = await getAuth().api.signInEmail({
+        body: { email, password: PASSWORD },
+        returnHeaders: true,
+      });
+      expect(pendingTotp.response).toMatchObject({ twoFactorRedirect: true });
+      const verifiedTotp = await getAuth().api.verifyTOTP({
+        body: { code: totp(legacySecret) },
+        headers: cookieHeaders(pendingTotp.headers),
+        returnHeaders: true,
+      });
+      const totpActor = await getActor(cookieHeaders(verifiedTotp.headers));
+      expect(totpActor).toMatchObject({
+        kind: "user",
+        userId,
+        mfaEnabled: true,
+      });
+      expect(
+        authorize(totpActor, "team.backoffice.enter", GLOBAL_RESOURCE),
+      ).toEqual({ allowed: true });
+
+      // Existing backup codes remain valid too.
+      const pendingBackup = await getAuth().api.signInEmail({
+        body: { email, password: PASSWORD },
+        returnHeaders: true,
+      });
+      const verifiedBackup = await getAuth().api.verifyBackupCode({
+        body: { code: legacyBackupCode },
+        headers: cookieHeaders(pendingBackup.headers),
+        returnHeaders: true,
+      });
+      expect(
+        await getActor(cookieHeaders(verifiedBackup.headers)),
+      ).toMatchObject({
+        kind: "user",
+        userId,
+        mfaEnabled: true,
+      });
+
+      // Recovery email uses Erasmust (pruebas) and the legacy TOTP secret keeps working afterwards.
+      await getAuth().api.requestPasswordReset({
+        body: { email, redirectTo: "/restablecer-contrasena" },
+      });
+      const recovery = latestOutboxMessage(email, "Restablece tu contraseña");
+      expect(recovery.text).toContain("tu cuenta en Erasmust (pruebas).");
+      expect(recovery.text).not.toContain("Erasmus Academic");
+
+      const newPassword = "legacy account recovered password";
+      await getAuth().api.resetPassword({
+        body: { token: resetTokenFromMessage(recovery.text), newPassword },
+      });
+
+      const pendingAfterReset = await getAuth().api.signInEmail({
+        body: { email, password: newPassword },
+        returnHeaders: true,
+      });
+      expect(pendingAfterReset.response).toMatchObject({
+        twoFactorRedirect: true,
+      });
+      const verifiedAfterReset = await getAuth().api.verifyTOTP({
+        body: { code: totp(legacySecret, Date.now() + 30_000) },
+        headers: cookieHeaders(pendingAfterReset.headers),
+        returnHeaders: true,
+      });
+      const recoveredActor = await getActor(
+        cookieHeaders(verifiedAfterReset.headers),
+      );
+      expect(recoveredActor).toMatchObject({
+        kind: "user",
+        userId,
+        mfaEnabled: true,
+      });
+      expect(
+        authorize(recoveredActor, "team.backoffice.enter", GLOBAL_RESOURCE),
+      ).toEqual({ allowed: true });
+    });
+
+    // Also verify access remains intact with default APP_NAME ("Erasmust").
+    await withAppName(undefined, async () => {
+      const pendingDefault = await getAuth().api.signInEmail({
+        body: { email, password: "legacy account recovered password" },
+        returnHeaders: true,
+      });
+      expect(pendingDefault.response).toMatchObject({
+        twoFactorRedirect: true,
+      });
+      const verifiedDefault = await getAuth().api.verifyTOTP({
+        body: { code: totp(legacySecret) },
+        headers: cookieHeaders(pendingDefault.headers),
+        returnHeaders: true,
+      });
+      expect(
+        await getActor(cookieHeaders(verifiedDefault.headers)),
+      ).toMatchObject({
+        kind: "user",
+        userId,
+        mfaEnabled: true,
+      });
+    });
+  });
+});
