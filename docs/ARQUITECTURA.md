@@ -379,6 +379,8 @@ En FU-01, la sesión técnica y las redirecciones se limitan al portal de guías
 
 ### 12.5 Permisos
 
+**Sesiones y activación del segundo factor (S-20).** Al confirmar la primera clave temporal se bloquea la fila de usuario y se comprueba la vigencia de la sesión de alta. Una transacción invalida las sesiones anteriores, activa y verifica el segundo factor y registra `mfa.enabled`. La sesión verificada de reemplazo se emite después. Si falla la revocación se revierte la activación. Si falla la creación de la nueva sesión hay que volver a iniciar sesión con ambos factores. La lectura de sesión y cuenta usa una misma consulta. Los accesos con contraseña y los cambios de contraseña en curso vuelven a comprobar la activación antes de entregar una sesión. Los permisos del equipo siguen requiriendo la pertenencia vigente y el segundo factor.
+
 **Nombre en cuentas (S-24, MA-05).** `@ea/identity` usa Erasmust de forma predeterminada en los mensajes de activación y recuperación y en las altas del segundo factor. Si el entorno todavía proporciona `Erasmus Academic (pruebas)` como `APP_NAME`, el nombre visible es `Erasmust (pruebas)`. Las cuentas ya configuradas conservan su secreto y sus códigos de respaldo. No se requiere otra alta.
 
 - **La única decisión** es `authorize(actor, action, resource)` en `packages/base/identity/src/authorization.ts`. Deniega por defecto.

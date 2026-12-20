@@ -30,7 +30,7 @@ La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades)
 
 **Movilidad compartida.** La [hoja de ruta](https://github.com/erasmust/plataforma/issues/306) se ensaya con expedientes ficticios. Medir el tiempo de revisión en #278 y comprobar qué ve cada actor al asignar el caso, compartir una versión, pedir un cambio, retirar el acceso o reasignar. Los ensayos M5-01 a M5-08 e I1-20 se detallan en [el plan](PLAN.md#74-ensayos-de-movilidad-y-cobertura). No se habilitan contactos, integraciones ni permisos.
 
-**Protección y calidad.** Fernán contrasta en privado la respuesta a #56 y #129 antes de acordar los criterios de Q-06. Al modificar un flujo, revisar los permisos y ejecutar `pnpm test tests/workflows.test.ts` (#296). Tras las cabeceras de #334, comprobar por separado las sesiones del equipo, el acceso a perfiles y las descargas de fuentes. Usar `pnpm lint:complexity` para orientar las siguientes revisiones. En #335 se separó la lectura de la respuesta al guardar el perfil. El formulario todavía supera los umbrales de longitud y complejidad. El mapa de #297 enlaza las pantallas con sus pruebas. Revisar las capturas locales de registro, Inicio y propuesta al cambiar los recorridos. Preparar la evaluación de cinco tareas con datos ficticios (#298).
+**Protección y calidad.** Fernán contrasta en privado la respuesta a #56 y #129 antes de acordar los criterios de Q-06. Al modificar un flujo, revisar los permisos y ejecutar `pnpm test tests/workflows.test.ts` (#296). En #334 ya se han comprobado las cabeceras y la revocación de sesiones al activar el segundo factor. Quedan el acceso a perfiles y las descargas de fuentes. Usar `pnpm lint:complexity` para orientar las siguientes revisiones. En #335 se separó la lectura de la respuesta al guardar el perfil. El formulario todavía supera los umbrales de longitud y complejidad. El mapa de #297 enlaza las pantallas con sus pruebas. Revisar las capturas locales de registro, Inicio y propuesta al cambiar los recorridos. Preparar la evaluación de cinco tareas con datos ficticios (#298).
 
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
 
@@ -123,6 +123,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 20/12/2026 · S-20 (#334). Las sesiones anteriores dejan de ser válidas al activar el segundo factor. Se comprobaron la revocación, las solicitudes simultáneas y la recuperación ante fallos con cuentas ficticias.
 - 20/12/2026 · M6-11 (#378). El resumen del borrador, la lista de versiones y el historial de borradores borrados usan el nombre de Documentos. Se comprobó en Chromium que se descarga la misma versión y que no cambian los bytes.
 - 20/12/2026 · S-22 (#297). Se cotejaron 30 rutas con las pruebas que registra Playwright. Los recorridos de registro, Inicio y propuesta dejan tres capturas locales con datos ficticios. La CI conserva su configuración.
 - 20/12/2026 · S-20 (#334). Las páginas y la API envían cabeceras de protección. Chromium bloqueó la carga en un marco externo y permitió el inicio de sesión, el código QR y la descarga de un PDF ficticio.
@@ -132,4 +133,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · I1-17 (#304). En 41 casos sintéticos se comprobó la retirada de nombres partidos, la continuidad de las citas y la detección de empates dudosos en las guías de la URJC. Quedan los márgenes de #305 y el cotejo privado de #235.
 - 20/12/2026 · S-19 (#299). Comprobación local de #373 con los dos commits fijados. La lectura del diff quedó verificada y no hubo búsquedas web ni publicación.
 - 20/12/2026 · Se incorporan los controles S-20 a S-25, los ensayos de movilidad y la revisión de posibles fuentes. Cada issue abierta tiene una persona responsable y una condición de avance.
-- 20/12/2026 · M6-12 (#369). Al cancelar un cambio, el foco vuelve a la opción conservada o al buscador si el filtro la oculta. Al iniciar el borrado se enfoca «Cancelar» y al cancelar se vuelve a «Borrar mi perfil».
