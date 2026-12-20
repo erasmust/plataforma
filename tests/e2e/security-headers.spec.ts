@@ -194,6 +194,9 @@ test.describe("HTTP security headers (S-20 #334)", () => {
     expect(h1["x-content-type-options"]).toBe("nosniff");
     expect(h1["x-frame-options"]).toBe("DENY");
     expect(h1["referrer-policy"]).toBe("same-origin");
+    expect(h1["permissions-policy"]).toBe(
+      "camera=(), microphone=(), geolocation=()",
+    );
     expect(h1["x-powered-by"]).toBeUndefined();
     expect(h1["x-nonce"]).toBeUndefined();
 
@@ -517,12 +520,25 @@ test.describe("HTTP security headers (S-20 #334)", () => {
     // Wait for the /estudiante home-visit beacon to finish before signing out so
     // it cannot race with session revocation.
     const email = newEmail();
-    await signUpAndVerify(page, email);
-    await page.waitForLoadState("networkidle");
+    const waitForVisit = () =>
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            "/api/estudiante/inicio/visita" &&
+          response.request().method() === "POST",
+      );
+    const [firstVisit] = await Promise.all([
+      waitForVisit(),
+      signUpAndVerify(page, email),
+    ]);
+    expect(firstVisit.status()).toBe(204);
     await signOut(page);
-    await signIn(page, email);
+    const [secondVisit] = await Promise.all([
+      waitForVisit(),
+      signIn(page, email),
+    ]);
     await expectPath(page, "/estudiante");
-    await page.waitForLoadState("networkidle");
+    expect(secondVisit.status()).toBe(204);
 
     // 3. 2FA QR image (data:image/png;base64,...) renders under img-src 'self' data:.
     await page.goto("/cuenta/seguridad");

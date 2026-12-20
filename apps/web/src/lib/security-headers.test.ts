@@ -37,6 +37,7 @@ describe("isHttpsRequest", () => {
   it("matches the static next.config x-forwarded-proto regex consistently", () => {
     const regex = new RegExp(HTTPS_FORWARDED_PROTO_PATTERN);
     expect(regex.test("https")).toBe(true);
+    expect(regex.test("https ")).toBe(true);
     expect(regex.test("HTTPS, http")).toBe(true);
     expect(regex.test(" https , http ")).toBe(true);
     expect(regex.test("http")).toBe(false);

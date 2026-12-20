@@ -34,7 +34,7 @@ export const HSTS_HEADER_VALUE = "max-age=31536000; includeSubDomains";
 
 /** Regex matching an HTTPS first-hop value in `x-forwarded-proto` (case-insensitive). */
 export const HTTPS_FORWARDED_PROTO_PATTERN =
-  "^\\s*[Hh][Tt][Tt][Pp][Ss](?:\\s*,.*)?$";
+  "^\\s*[Hh][Tt][Tt][Pp][Ss]\\s*(?:,.*)?$";
 
 export const STATIC_SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: X_CONTENT_TYPE_OPTIONS_VALUE },
