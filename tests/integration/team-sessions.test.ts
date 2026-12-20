@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeDb } from "@ea/db";
+import { closeDb, getDb } from "@ea/db";
 import {
   type Action,
   authorize,
@@ -9,7 +9,7 @@ import {
   grantTeamRole,
   revokeTeamRole,
 } from "@ea/identity";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { GET as getReviewOriginalRoute } from "../../apps/web/src/app/api/equipo/revision/[captureId]/original/route.ts";
 import {
   closeSql,
@@ -812,35 +812,53 @@ async function startTotpEnrollment(headers: Headers) {
   return { secret, backupCodes: enabled.backupCodes };
 }
 
-async function installSessionDeleteBlockerForUser(userId: string) {
+async function installStorageBlocker(
+  table: "session" | "two_factor" | "verification",
+  operation: "DELETE" | "UPDATE",
+  column: "user_id" | "value",
+  value: string,
+) {
   const suffix = randomUUID().replaceAll("-", "_");
-  const fnName = `identity.block_session_delete_${suffix}`;
-  const triggerName = `block_session_delete_${suffix}`;
-  const escapedUserId = userId.replaceAll("'", "''");
+  const triggerName = `block_auth_write_${suffix}`;
+  const fnName = `identity.${triggerName}`;
+  const escapedValue = value.replaceAll("'", "''");
 
   await sql().query(`
     CREATE FUNCTION ${fnName}() RETURNS trigger AS $$
     BEGIN
-      IF OLD.user_id = '${escapedUserId}' THEN
-        RAISE EXCEPTION 'simulated session revocation failure';
+      IF OLD.${column} = '${escapedValue}' THEN
+        RAISE EXCEPTION 'simulated authentication storage failure';
       END IF;
-      RETURN OLD;
+      RETURN ${operation === "DELETE" ? "OLD" : "NEW"};
     END;
     $$ LANGUAGE plpgsql;
   `);
   await sql().query(`
     CREATE TRIGGER ${triggerName}
-      BEFORE DELETE ON identity.session
+      BEFORE ${operation} ON identity.${table}
       FOR EACH ROW
       EXECUTE FUNCTION ${fnName}();
   `);
 
   return async () => {
     await sql().query(
-      `DROP TRIGGER IF EXISTS ${triggerName} ON identity.session`,
+      `DROP TRIGGER IF EXISTS ${triggerName} ON identity.${table}`,
     );
     await sql().query(`DROP FUNCTION IF EXISTS ${fnName}()`);
   };
+}
+
+function installSessionDeleteBlockerForUser(userId: string) {
+  return installStorageBlocker("session", "DELETE", "user_id", userId);
+}
+
+async function expectSanitizedStorageFailure(operation: Promise<unknown>) {
+  const error = await operation.catch((failure: unknown) => failure);
+  expect(
+    error instanceof Error &&
+      error.message === "Authentication storage operation failed" &&
+      error.cause === undefined,
+  ).toBe(true);
 }
 
 async function expectRacingSignInRequiredTwoFactor(
@@ -876,6 +894,122 @@ async function expectRacingSignInRequiredTwoFactor(
 }
 
 describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)", () => {
+  it.each([false, true])(
+    "expires the password session cookie on a late storage failure (revocation unavailable: %s)",
+    async (deleteFails) => {
+      const { email, userId } = await signUpVerified();
+      const auth = getAuth();
+      const authContext = await auth.$context;
+      const tokenCookie = authContext.authCookies.sessionToken.name;
+      const originalSetSession = authContext.setNewSession;
+      const select = vi.spyOn(getDb(), "select");
+      const setSession = vi
+        .spyOn(authContext, "setNewSession")
+        .mockImplementation(function (this: typeof authContext, value) {
+          originalSetSession.call(this, value);
+          if (value) {
+            select.mockImplementationOnce(() => {
+              throw new Error("simulated late authentication read failure");
+            });
+          }
+        });
+      const removeBlocker = deleteFails
+        ? await installSessionDeleteBlockerForUser(userId)
+        : undefined;
+      try {
+        const response = await auth.handler(
+          new Request(new URL("/api/auth/sign-in/email", BASE_URL), {
+            method: "POST",
+            headers: { "content-type": "application/json", origin: BASE_URL },
+            body: JSON.stringify({ email, password: PASSWORD }),
+          }),
+        );
+        expect(response.status).toBe(500);
+        const cookies = response.headers
+          .getSetCookie()
+          .filter((cookie) => cookie.startsWith(`${tokenCookie}=`));
+        expect(cookies.length).toBeGreaterThan(0);
+        expect(
+          cookies.every(
+            (cookie) =>
+              cookie.startsWith(`${tokenCookie}=;`) &&
+              /max-age=0/i.test(cookie),
+          ),
+        ).toBe(true);
+        expect(await response.json()).toEqual({
+          message: "Authentication storage operation failed",
+        });
+        expect(await activeSessionTokensFor(userId)).toHaveLength(
+          deleteFails ? 2 : 1,
+        );
+      } finally {
+        setSession.mockRestore();
+        select.mockRestore();
+        await removeBlocker?.();
+      }
+
+      expect((await getActor(await signIn(email))).kind).toBe("user");
+    },
+  );
+
+  it("sanitizes a failed backup-code update and preserves the code for one successful retry", async () => {
+    const { userId, verificationHeaders } = await signUpVerified();
+    const { backupCodes, verifiedHeaders } =
+      await enableAndVerifyTotp(verificationHeaders);
+    const [code] = backupCodes;
+    if (!code) throw new Error("expected a backup code");
+    const verify = () =>
+      getAuth().api.verifyBackupCode({
+        body: { code },
+        headers: verifiedHeaders,
+      });
+    const removeBlocker = await installStorageBlocker(
+      "two_factor",
+      "UPDATE",
+      "user_id",
+      userId,
+    );
+    try {
+      await expectSanitizedStorageFailure(verify());
+    } finally {
+      await removeBlocker();
+    }
+
+    await expect(verify()).resolves.toMatchObject({ user: { id: userId } });
+    await expect(verify()).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+  });
+
+  it("sanitizes a failed verification consume and preserves single use on retry", async () => {
+    const { internalAdapter } = await getAuth().$context;
+    const identifier = `storage-test-${randomUUID()}`;
+    const value = randomUUID();
+    await internalAdapter.createVerificationValue({
+      identifier,
+      value,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const removeBlocker = await installStorageBlocker(
+      "verification",
+      "DELETE",
+      "value",
+      value,
+    );
+    try {
+      await expectSanitizedStorageFailure(
+        internalAdapter.consumeVerificationValue(identifier),
+      );
+    } finally {
+      await removeBlocker();
+    }
+
+    await expect(
+      internalAdapter.consumeVerificationValue(identifier),
+    ).resolves.toMatchObject({ value });
+    await expect(
+      internalAdapter.consumeVerificationValue(identifier),
+    ).resolves.toBeNull();
+  });
+
   it("allows restarting pending enrollment and keeps the factor once confirmed", async () => {
     const { email, userId, verificationHeaders } = await signUpVerified();
     await startTotpEnrollment(verificationHeaders);
