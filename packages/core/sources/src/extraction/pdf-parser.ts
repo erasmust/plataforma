@@ -68,6 +68,10 @@ type PositionedLine = {
   text: string;
   x: number;
   y: number;
+  visibleX: number;
+  fontSize: number;
+  fontFamily: string;
+  uniformTypography: boolean;
   sourceIndex: number;
 };
 
@@ -230,6 +234,7 @@ function reconstructPageLines(
       const role =
         notCover &&
         (roleInItems || tutoringInItems || rules.personalRole.test(cleaned));
+      const typography = lineTypography(bucket.items);
       lines.push({
         personalCell: notCover && (prefixInItems || role),
         tutoringCell: notCover && (prefixInItems || tutoringInItems),
@@ -237,12 +242,108 @@ function reconstructPageLines(
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,
+        visibleX: typography.x,
+        fontSize: typography.fontSize,
+        fontFamily: typography.fontFamily,
+        uniformTypography: typography.uniform,
         sourceIndex,
       });
     }
   }
 
   return lines;
+}
+
+function lineTypography(items: readonly StructuredTextItem[]): {
+  x: number;
+  fontSize: number;
+  fontFamily: string;
+  uniform: boolean;
+} {
+  let first: StructuredTextItem | undefined;
+  let previous: StructuredTextItem | undefined;
+  let uniform = true;
+  for (const item of items) {
+    if (!item.str.trim()) continue;
+    if (!first) {
+      first = item;
+      if (
+        item.dir !== "ltr" ||
+        !Number.isFinite(item.fontSize) ||
+        item.fontSize <= 0
+      ) {
+        uniform = false;
+      }
+    } else if (uniform && previous) {
+      const gap = item.x - (previous.x + previous.width);
+      if (
+        item.dir !== "ltr" ||
+        !Number.isFinite(item.fontSize) ||
+        Math.abs(item.fontSize - first.fontSize) > 0.01 ||
+        item.fontFamily !== first.fontFamily ||
+        Math.abs(item.y - first.y) > 0.5 ||
+        gap < -0.25 * first.fontSize ||
+        gap > 1.25 * first.fontSize
+      ) {
+        uniform = false;
+      }
+    }
+    previous = item;
+  }
+  return {
+    x: first?.x ?? 0,
+    fontSize: first?.fontSize ?? 0,
+    fontFamily: first?.fontFamily ?? "",
+    uniform: Boolean(first) && uniform,
+  };
+}
+
+function detectRunningHeader(
+  pages: PositionedLine[][],
+  profile: ConnectorExtractionProfile,
+): string | undefined {
+  if (
+    !profile.pdfRunningTitle ||
+    pages.length < 3 ||
+    (profile.piiPages?.length ?? 0) > 0
+  ) {
+    return undefined;
+  }
+  const interior = pages.slice(1);
+  const anchor = interior[0]?.[0];
+  if (
+    !anchor?.uniformTypography ||
+    anchor.personalCell ||
+    matchHeadingLine(anchor.text, profile.sectionHeadingPatterns) ||
+    shouldExcludeLine(anchor.text, profile.pii?.sectionHeadingPatterns) ||
+    isInlinePiiLine(anchor.text, profile.pii?.inlineLabelPatterns)
+  ) {
+    return undefined;
+  }
+  let observedGap = false;
+  for (const lines of interior) {
+    const first = lines[0];
+    if (
+      !first ||
+      first.text !== anchor.text ||
+      !first.uniformTypography ||
+      first.personalCell ||
+      Math.abs(first.visibleX - anchor.visibleX) > 0.01 ||
+      Math.abs(first.y - anchor.y) > 0.01 ||
+      Math.abs(first.fontSize - anchor.fontSize) > 0.01 ||
+      first.fontFamily !== anchor.fontFamily
+    ) {
+      return undefined;
+    }
+    const second = lines[1];
+    if (second) {
+      const gap = first.y - second.y;
+      const minGap = Math.max(first.fontSize * 2, second.fontSize * 1.8);
+      if (!Number.isFinite(gap) || gap < minGap) return undefined;
+      observedGap = true;
+    }
+  }
+  return observedGap ? anchor.text : undefined;
 }
 
 // Ignore synthetic space items. A gap wider than ordinary list indentation,
@@ -374,6 +475,7 @@ export async function parsePdfDocument(
       skippedPiiPages.has(i + 1) ? [] : reconstructPageLines(items, profile),
     );
     removeRepeatedMargins(positioned, profile);
+    const pdfRunningHeaderCandidate = detectRunningHeader(positioned, profile);
     const topicEnd = profile.pdfTopicEndPattern;
     let remainingEnds = topicEnd
       ? positioned.reduce(
@@ -464,6 +566,14 @@ export async function parsePdfDocument(
           continue;
         }
         const sec = currentSection ?? startSection(activeHeading);
+        if (
+          pdfRunningHeaderCandidate !== undefined &&
+          pageIdx >= 1 &&
+          index === 0 &&
+          sec.lines.length === 0
+        ) {
+          sec.pdfRunningHeaderRow0 = true;
+        }
         if (layout[index]?.personalCell) {
           sec.pdfPersonalCells ??= { heading: false, rows: [] };
           sec.pdfPersonalCells.rows.push(sec.lines.length);
@@ -525,6 +635,7 @@ export async function parsePdfDocument(
       droppedPiiSectionsCount,
       droppedPiiTableColumnsCount: 0,
       ...(ambiguousNameBoundary ? { ambiguousNameBoundary } : {}),
+      ...(pdfRunningHeaderCandidate ? { pdfRunningHeaderCandidate } : {}),
     };
   } finally {
     try {

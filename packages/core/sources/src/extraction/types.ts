@@ -52,6 +52,8 @@ export type StructuredSection = {
   pdfRoleEnds?: number[];
   /** Rows preceded by an excluded line. Discarded during sanitization. */
   pdfLineBreaks?: number[];
+  /** Transient marker for a repeated top-margin header candidate on row 0. */
+  pdfRunningHeaderRow0?: true;
   /** Private cell boundaries lost when the visual row is read as prose. */
   pdfPersonalCells?: {
     heading: boolean;
@@ -78,6 +80,8 @@ export type StructuredDocument = {
   droppedPiiInlineZonesCount?: number;
   /** A possible personal continuation was withheld without a structural end marker. */
   ambiguousNameBoundary?: boolean;
+  /** Transient candidate text for a repeated interior top-margin header. */
+  pdfRunningHeaderCandidate?: string;
 };
 
 export type ExtractedCredits = {
@@ -364,6 +368,11 @@ export type ConnectorExtractionProfile = {
   excludeLinePatterns?: RegExp[];
   /** Paired running lines anchored by the PDF cover and repeated on every page. */
   pdfRepeatedMargins?: { coverHeading: RegExp; footer: RegExp };
+  /** Repeated accredited cover title isolated in the top margin of interior PDF pages. */
+  pdfRunningTitle?: {
+    excludeFromHeadings: RegExp[];
+    placeholderPatterns?: RegExp[];
+  };
   /** Two complete margin items at the left edge, before unrelated body text. */
   pdfSignaturePair?: { issuer: RegExp; stamp: RegExp };
   /** 1-based PDF page numbers to skip entirely as declared PII directories. */

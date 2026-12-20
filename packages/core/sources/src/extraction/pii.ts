@@ -12,11 +12,13 @@ import {
   type IntactRow,
   type PdfDeclarations,
   type PdfTitleEvidence,
+  pdfLocatorCheck,
   pdfTitleSpans,
   trackPdfDeclarations,
 } from "./pdf-evidence.ts";
 import { normalizeLine } from "./text.ts";
 import type {
+  ConnectorExtractionProfile,
   HtmlSectionAnchors,
   HtmlTextAnchor,
   KeyValuePair,
@@ -669,10 +671,78 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** Start offset of body text after an excluded repeated cover-title header. */
+  pdfRunningHeaderOffsets?: Map<StructuredSection, number>;
   /** Complete, sanitized PDF declarations and coverage of the original spans. */
   pdfTitles?: PdfTitleEvidence;
   pdfDeclarations?: PdfDeclarations;
 };
+
+const RUNNING_TITLE_PLACEHOLDER_PATTERN =
+  /^(?:n\/?a\.?|none|null|tbd|tba|n\.?\s*d\.?|-+|—+|\.+)$/i;
+
+function resolveRunningHeaderOffsets(
+  candidateHeader: string | undefined,
+  candidates: ReadonlyMap<StructuredSection, number>,
+  runningTitle: ConnectorExtractionProfile["pdfRunningTitle"],
+  literalRules: PiiProfileRules["pdfLiteralEvidence"],
+  pdfTitles: PdfTitleEvidence | undefined,
+  pdfTextRanges: Map<StructuredSection, TextRange[]>,
+): Map<StructuredSection, number> | undefined {
+  if (
+    !candidateHeader ||
+    candidates.size === 0 ||
+    !runningTitle ||
+    !literalRules ||
+    !pdfTitles ||
+    pdfTitles.incomplete ||
+    pdfTitles.citations.length === 0
+  ) {
+    return undefined;
+  }
+  const values = new Set(
+    pdfTitles.citations.map(({ text }) => displayPdfTitle(text)),
+  );
+  if (values.size !== 1) return undefined;
+  const accreditedTitle = [...values][0];
+  if (
+    accreditedTitle !== candidateHeader ||
+    RUNNING_TITLE_PLACEHOLDER_PATTERN.test(accreditedTitle) ||
+    matchesAny(accreditedTitle, runningTitle.placeholderPatterns)
+  ) {
+    return undefined;
+  }
+  const canCite = pdfLocatorCheck(pdfTextRanges);
+  const hasAccreditedCover = pdfTitles.citations.some(
+    ({ locator, text }) =>
+      locator.page === 1 &&
+      locator.section !== null &&
+      literalRules.cover.test(locator.section) &&
+      canCite(locator, text),
+  );
+  if (!hasAccreditedCover) return undefined;
+
+  const excluded = new Map<StructuredSection, number>();
+  for (const [section, bodyStart] of candidates) {
+    if (
+      section.heading === null ||
+      !matchesAny(section.heading, runningTitle.excludeFromHeadings)
+    ) {
+      continue;
+    }
+    excluded.set(section, bodyStart);
+    const ranges = pdfTextRanges.get(section);
+    if (!ranges) continue;
+    const clipped = ranges
+      .map((range) => ({
+        startOffset: Math.max(range.startOffset, bodyStart),
+        endOffset: range.endOffset,
+      }))
+      .filter((range) => range.endOffset > range.startOffset);
+    pdfTextRanges.set(section, clipped);
+  }
+  return excluded.size > 0 ? excluded : undefined;
+}
 
 /**
  * Applies Layer 2 (connector-declared PII sections and inline zones) and
@@ -680,11 +750,13 @@ export type SanitizedDocumentResult = {
  * parsed StructuredDocument. Never returns or stores the removed PII values.
  */
 export function sanitizeDocumentPii(
-  document: StructuredDocument,
+  rawDocument: StructuredDocument,
   rules?: PiiProfileRules,
   htmlTextAnchors?: ReadonlyMap<string, RawHtmlSectionAnchors>,
   literalPdfHeading?: RegExp,
+  runningTitle?: ConnectorExtractionProfile["pdfRunningTitle"],
 ): SanitizedDocumentResult {
+  const { pdfRunningHeaderCandidate, ...document } = rawDocument;
   const breakdown = emptyPiiBreakdown();
   breakdown.metadata = document.droppedMetadataCount;
   breakdown.sections = document.droppedPiiSectionsCount;
@@ -693,6 +765,7 @@ export function sanitizeDocumentPii(
 
   const cleanSections: StructuredSection[] = [];
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
+  const runningHeaderCandidates = new Map<StructuredSection, number>();
   const cleanHtmlTextAnchors = htmlTextAnchors
     ? new Map<StructuredSection, HtmlSectionAnchors>()
     : undefined;
@@ -780,7 +853,13 @@ export function sanitizeDocumentPii(
     : undefined;
   for (const [
     sectionIndex,
-    { pdfRoleEnds, pdfLineBreaks, pdfPersonalCells, ...section },
+    {
+      pdfRoleEnds,
+      pdfLineBreaks,
+      pdfPersonalCells,
+      pdfRunningHeaderRow0,
+      ...section
+    },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
     const reprinted =
@@ -1222,6 +1301,20 @@ export function sanitizeDocumentPii(
       if (cleanHeading.text || text.length > 0)
         cleanSections.push(cleanSection);
       if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+      if (pdfRunningHeaderRow0 && pdfRunningHeaderCandidate) {
+        const row0 = intactRows.get(0);
+        if (
+          row0 &&
+          row0.index === 0 &&
+          row0.offset === 0 &&
+          row0.text === pdfRunningHeaderCandidate
+        ) {
+          runningHeaderCandidates.set(
+            cleanSection,
+            cleanLines.length > 1 ? row0.text.length + 1 : text.length,
+          );
+        }
+      }
       if (literalRules && pdfDeclarations)
         trackPdfDeclarations(
           pdfDeclarations,
@@ -1293,6 +1386,15 @@ export function sanitizeDocumentPii(
   if (name?.hiddenBeforeEnd || name?.bareTutor === "corroborated")
     name.ambiguous = true;
 
+  const pdfRunningHeaderOffsets = resolveRunningHeaderOffsets(
+    pdfRunningHeaderCandidate,
+    runningHeaderCandidates,
+    runningTitle,
+    literalRules,
+    pdfTitles,
+    pdfTextRanges,
+  );
+
   // Also sanitize page texts for PDFs so no raw PII remains in the returned document.
   const cleanPages = document.pages.map((page) => {
     const pageSections = cleanSections.filter(
@@ -1313,6 +1415,7 @@ export function sanitizeDocumentPii(
     ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
+    ...(pdfRunningHeaderOffsets ? { pdfRunningHeaderOffsets } : {}),
     document: {
       ...document,
       ...(name?.ambiguous || contacts?.partial
