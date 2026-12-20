@@ -423,6 +423,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Hecho cuando:** hay pruebas de idempotencia, de conflicto y de inmutabilidad, y una versión guardada se muestra igual aunque después cambien sus fuentes.
 
 ### I2-11 · Puerta de evaluación
+- **Preparación (#30 y #35).** A 0 €, definir los criterios de comparación del análisis y la hoja de resultados. Separar tiempos, errores críticos, pertinencia de citas y aciertos por materia. Reutilizar las pruebas sintéticas. La medición real espera al banco revisado y, para comparar al proveedor, a Q-03 y #26.
 - **Crítico:** sí.
 - **Qué:** una suite de evaluación del motor contra el conjunto de I2-03, fuera de la CI de cada PR. Se lanza a mano y antes de integrar cambios del motor, y publica las métricas y los errores críticos.
   - **Una métrica común para las dos capas:** recall@K y aciertos sobre las etiquetas de I2-03, para la capa base sola y para la base más el LLM. Así se ve cuánto aporta el LLM (ADR-020).
@@ -506,6 +507,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 | S-22 | Evidencia de recorridos (#297). Asociar pantallas y actores a pruebas o exclusiones justificadas. Empezar por registro, Inicio y propuesta. Conservar capturas de datos ficticios incluso en recorridos correctos, sin fuentes reales. Documentar la versión, el fallo previo, la recuperación y los límites de lo probado. | Empezar en local. Los cambios de configuración requieren autorización | Sí |
 | S-23 | Evaluación de agentes (#298). Comparar cinco casos fijos con datos ficticios y criterios independientes del cambio evaluado. Medir reproducción previa, respeto del alcance, conservación de controles, petición de autorización y rigor del texto académico. Registrar resultado por caso y consumo. | Ya, sin servicios de pago | Sin cambios de producto |
 | S-24 | Nombre público (#288, MA-05). Usar Erasmust en correos y altas nuevas del segundo factor. Comprobar con cuentas ficticias que funcionan el alta, el acceso previo y la recuperación. Aplicar el nombre en los PDF de versiones nuevas. Probar también el primer PDF de una versión anterior y la descarga de uno ya generado. | Ya, sin cambiar configuración externa | Sí |
+| S-25 | Controles preventivos de integración (#296, PR-20). Desactivar la persistencia de credenciales en el paso de descarga del repositorio de CI y comprobar en pruebas los flujos vigentes. Verificar permisos explícitos, acciones fijadas por SHA, descarga sin credenciales persistentes, ausencia de `pull_request_target` y de filtros de rutas o condiciones que omitan el trabajo `ci`. Conservar las condiciones del despliegue existente. | Tras S-18 | Sí |
 
 ### 7.2 Fase M · Marca, diseño y experiencia
 
@@ -589,6 +591,7 @@ En cada issue registrar el caso, el resultado observable, las dudas y el siguien
 | M5-05 | Simular el itinerario desde la elección (#320), la llegada y una incidencia (#321) hasta el regreso (#322). | Registrar por etapa la acción, el responsable, la evidencia y el trámite pendiente. Separar hechos oficiales y recordatorios. |
 | M5-06 | Simular administración de centros y vigencias (#323), indicadores agregados (#324) y continuidad con el canal oficial (#325). | Explicar el efecto del vencimiento, mostrar utilidad y coste sin exponer a una persona e identificar el paso que corresponde al campus. Sin conexiones ni permisos reales. |
 | M5-07 | Evaluar riesgos del apoyo voluntario entre estudiantes (#326). | Ejemplos ficticios de exposición de identidad, moderación y retirada. Anotar medidas y dudas antes de plantear un servicio. Sin contactar a personas. |
+| M5-08 | Preparar con #62 los guiones para I2-12 (#36) e I3-06 (#42). | Definir con ejemplos ficticios qué observar en la propuesta y la elección de destino. El cierre exige las ventanas reales y las condiciones para trabajar con estudiantes. |
 
 ## 8. Incrementos 4–8 (alcance; se detallan al cerrar el 3)
 
