@@ -282,7 +282,7 @@ jq -se 'if all(.[]; .version == 1) then {version: 1, plans: (map(.plans) | add)}
   "$PRIVATE_DIR/uam/manifest.json" "$PRIVATE_DIR/urjc/manifest.json" > "$MANIFEST"
 ```
 
-Cada plan del manifiesto conserva `connectorId`, `academicYear`, `centerCode` (nulo en URJC), `planCode`, `listingUrl`, `expectedCount`, `evidence`, `guides` e `incidents`. Una cifra oficial sin acreditar se representa con `expectedCount: null`. Cada guía aporta `code`, `title` y `guideUrl` canónica, y las de URJC declaran `status: "Finalizada"`. Los planes sin identificador verificado se conservan en el inventario general hasta poder conciliarlos.
+Cada plan del manifiesto conserva `connectorId`, `academicYear`, `centerCode` (nulo en URJC), `planCode`, `listingUrl`, `expectedCount`, `evidence`, `relation`, `variantLabel`, `guides` e `incidents`. `relation` indica el método de cruce del plan (#347, D31). `official_itinerary` es un vínculo acreditado por el itinerario oficial de la ficha. `portal_variant` es una hipótesis del selector por coincidencia de título, pendiente de acreditar. `unknown` indica que no consta el método. `variantLabel` es la etiqueta del selector de FU-01, también en los itinerarios, y no acredita ningún vínculo. Los manifiestos v1 sin estos campos se leen como `unknown` sin editarlos ni cambiar su huella. Por ahora el inventario UAM no declara método, así que sus planes figuran como `unknown`. Una cifra oficial sin acreditar se representa con `expectedCount: null`. Cada guía aporta `code`, `title` y `guideUrl` canónica, y las de URJC declaran `status: "Finalizada"`. Los planes sin identificador verificado se conservan en el inventario general hasta poder conciliarlos.
 
 ### Encolado y reanudación
 
@@ -331,7 +331,7 @@ Comprueba el resultado del trabajo y de su extracción en PostgreSQL, incluidas 
 
 ### Cobertura e incidencias
 
-Para el [verificador de cobertura](../scripts/origin-plan-coverage.ts), guarda en `bindings.json` los UUID del entorno. `institutions` vincula cada `connectorId` con el UUID de su institución. Cada objeto de `plans` copia `connectorId`, `centerCode`, `planCode`, `academicYear` y `listingUrl` del manifiesto y añade el `studyPlanId` curado. Si un plan está pendiente de curar, omite su vínculo. El informe contrasta la captura, la extracción, el estado de revisión y las ediciones persistidas con el manifiesto de entrada.
+Para el [verificador de cobertura](../scripts/origin-plan-coverage.ts), guarda en `bindings.json` los UUID del entorno. `institutions` vincula cada `connectorId` con el UUID de su institución. Cada objeto de `plans` copia `connectorId`, `centerCode`, `planCode`, `academicYear` y `listingUrl` del manifiesto y añade el `studyPlanId` curado. Si un plan está pendiente de curar, omite su vínculo. El informe contrasta la captura, la extracción, el estado de revisión y las ediciones persistidas con el manifiesto de entrada. Cada plan añade `provenance` con su método, evidencia y etiqueta. El resumen `provenance` cuenta por separado los planes y vínculos curados de cada método. Nunca suma las hipótesis ni los planes indeterminados a los acreditados.
 
 ```bash
 umask 077
@@ -339,7 +339,7 @@ BINDINGS="$PRIVATE_DIR/bindings.json"
 COVERAGE_REPORT="${MANIFEST%.json}-coverage.json"
 INCIDENTS_REPORT="${MANIFEST%.json}-incidents.json"
 node --experimental-transform-types scripts/origin-plan-coverage.ts "$MANIFEST" "$BINDINGS" > "$COVERAGE_REPORT"
-jq '[.plans[] | {connectorId, planCode, officialCountDelta, incidents, rows: [.rows[] | select(.issues | length > 0) | {code, issues}]}]' \
+jq '[.plans[] | {connectorId, planCode, method: .provenance.method, officialCountDelta, incidents, rows: [.rows[] | select(.issues | length > 0) | {code, issues}]}]' \
   "$COVERAGE_REPORT" > "$INCIDENTS_REPORT"
 ```
 
@@ -520,7 +520,7 @@ pnpm sources:urjc-inventory --output-dir "$INVENTORY_DIR" --phase plans --max-pl
 pnpm sources:urjc-inventory --output-dir "$INVENTORY_DIR" --offline
 ```
 
-`directory` abre los directorios y fichas académicas enlazadas del portal oficial. `plans` comprueba el curso `2026-27`, cruza los planes con el selector de FU-01 y consulta el estado de cada código. `--offline` reconstruye los resultados desde los recibos saneados. Ejecuta las fases con red dentro de la ventana coordinada para URJC. El comando aplica un intervalo de 10 segundos por host y conserva el último inicio de petición para reanudarlo.
+`directory` abre los directorios y fichas académicas enlazadas del portal oficial. `plans` comprueba el curso `2026-27`, cruza los planes con el selector de FU-01 y consulta el estado de cada código. `--offline` reconstruye los resultados desde los recibos saneados sin modificarlos. Un recibo anterior a #347 solo recupera su método de cruce si el checkpoint vuelve a conciliar el mismo plan con idéntica evidencia. En otro caso queda `unknown`. Ejecuta las fases con red dentro de la ventana coordinada para URJC. El comando aplica un intervalo de 10 segundos por host y conserva el último inicio de petición para reanudarlo.
 
 `inventory.json` reúne itinerarios, variantes, citas e incidencias y conserva las anclas que localizan la evidencia. `manifest.json` registra el denominador del listado y las guías `Finalizada` acreditadas por código, con URL compatibles con `sources:origin-batch`. `shared-editions.json` conserva la evidencia de la asociación y las URL candidatas para resolver casos ambiguos. Los recibos contienen los campos académicos seleccionados. La descarga de guías y su revisión siguen el circuito de fuentes.
 
