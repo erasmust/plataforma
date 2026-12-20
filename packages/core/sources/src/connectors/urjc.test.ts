@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { extractDocument } from "../extraction/extractor.ts";
 import { buildSyntheticPdf } from "../extraction/test-pdf.ts";
-import { computeFingerprints } from "../normalizer.ts";
+import { computeFingerprints, isPartialNormalizer } from "../normalizer.ts";
 import { HostRateLimiter } from "../rate-limiter.ts";
 import { DEFAULT_USER_AGENT, RobotsCache } from "../robots.ts";
 import {
@@ -665,13 +665,48 @@ describe("URJC PDF connector parsers, normalizer and extraction profile (I1-09, 
       urjcExtractionProfile,
     );
 
-  it.each(["MARCADOR DOCENTE FICTICIO", "Nombre:MARCADOR DOCENTE FICTICIO"])(
-    "removes a tutor value across pages and retains the following topic (%s)",
-    async (tutorValue) => {
-      const output = await extractSyntheticGuide([
-        ["IV.-Contenidos", "Tema anterior.", "Tutor:", "Página 1 de 2"],
-        [tutorValue, "Tema siguiente."],
-      ]);
+  it.each([
+    {
+      tutorValue: "MARCADOR DOCENTE FICTICIO",
+      needsReview: true,
+      partial: true,
+      reasons: ["ambiguous_name_boundary"],
+    },
+    {
+      tutorValue: "Nombre:MARCADOR DOCENTE FICTICIO",
+      needsReview: false,
+      partial: false,
+      reasons: [],
+    },
+  ])(
+    "removes a tutor value across pages and retains the following topic ($tutorValue)",
+    async ({ tutorValue, needsReview, partial, reasons }) => {
+      const bytes = buildSyntheticPdf({
+        pages: [
+          [
+            "GUÍA DOCENTE",
+            "VERIFICACIÓN FICTICIA",
+            "GRADO FICTICIO",
+            "I.-Identificación de la asignatura",
+            "Código: 99000001",
+            "Créditos: 6 ECTS",
+            "IV.-Contenidos",
+            "Tema anterior.",
+            "Tutor:",
+            "Página 1 de 2",
+          ],
+          [tutorValue, "Tema siguiente."],
+        ],
+      });
+      const output = await extractDocument({ bytes }, urjcExtractionProfile);
+      const fingerprints = await computeFingerprints(
+        {
+          bytes,
+          url: "https://example.invalid/guide",
+          contentType: "application/pdf",
+        },
+        urjcPdfNormalizer,
+      );
 
       expect(JSON.stringify(output)).not.toContain("MARCADOR DOCENTE FICTICIO");
       expect(output.fields.contents).toBe("Tema anterior.\n\nTema siguiente.");
@@ -680,7 +715,9 @@ describe("URJC PDF connector parsers, normalizer and extraction profile (I1-09, 
           ?.locator.page,
       ).toBe(2);
       expect(output.pii.breakdown.inlineZones).toBe(1);
-      expect(output.qualityReport.needsReview).toBe(false);
+      expect(output.qualityReport.needsReview).toBe(needsReview);
+      expect(output.qualityReport.reasons).toEqual(reasons);
+      expect(isPartialNormalizer(fingerprints.normalizerVersion)).toBe(partial);
     },
   );
 

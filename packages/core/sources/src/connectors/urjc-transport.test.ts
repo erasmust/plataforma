@@ -897,6 +897,197 @@ describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
     expect(transport.captures).toHaveBeenCalledTimes(2);
     expect(transport.put).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    {
+      name: "multi-word prose on same page (A -> B)",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:", hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "Topografía de tres zonas.",
+      after: "Topografía de seis zonas.",
+    },
+    {
+      name: "multi-word prose on same page (B -> A)",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:", hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "Topografía de seis zonas.",
+      after: "Topografía de tres zonas.",
+    },
+    {
+      name: "uppercase TOPOGRAFIA DE CAMPO vs CARTOGRAFIA DE CAMPO across page break (A -> B)",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:"] : []),
+        ],
+        [
+          ...(hidden ? [hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "TOPOGRAFIA DE CAMPO",
+      after: "CARTOGRAFIA DE CAMPO",
+    },
+    {
+      name: "uppercase CARTOGRAFIA DE CAMPO vs TOPOGRAFIA DE CAMPO across page break (B -> A)",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:"] : []),
+        ],
+        [
+          ...(hidden ? [hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "CARTOGRAFIA DE CAMPO",
+      after: "TOPOGRAFIA DE CAMPO",
+    },
+    {
+      name: "second synthetic uppercase passage across page break (A -> B)",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:"] : []),
+        ],
+        [
+          ...(hidden ? [hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "GEOMETRIA DESCRIPTIVA BASICA",
+      after: "ANALISIS NUMERICO APLICADO",
+    },
+    {
+      name: "second synthetic uppercase passage across page break (B -> A)",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:"] : []),
+        ],
+        [
+          ...(hidden ? [hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "ANALISIS NUMERICO APLICADO",
+      after: "GEOMETRIA DESCRIPTIVA BASICA",
+    },
+    {
+      name: "clean guide then uppercase hidden passage across page break",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:"] : []),
+        ],
+        [
+          ...(hidden ? [hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: null,
+      after: "TOPOGRAFIA DE CAMPO",
+    },
+    {
+      name: "uppercase hidden passage then clean guide across page break",
+      pages: (hidden: string | null) => [
+        [
+          "IV.-Contenidos",
+          "Se resolverán dos problemas.",
+          ...(hidden ? ["Tutor:"] : []),
+        ],
+        [
+          ...(hidden ? [hidden] : []),
+          "Tema siguiente.",
+          "V.-Evaluación",
+          "Se evaluará el informe.",
+        ],
+      ],
+      before: "TOPOGRAFIA DE CAMPO",
+      after: null,
+    },
+  ])(
+    "marks AR-13 ties after bare Tutor: as indeterminate in both orders ($name)",
+    async ({ pages, before, after }) => {
+      const original = Buffer.from(buildSyntheticPdf({ pages: pages(before) }));
+      const next = Buffer.from(buildSyntheticPdf({ pages: pages(after) }));
+      expect(next.equals(original)).toBe(false);
+      let bytes = original;
+      const transport = setup(canonicalUrl, () => new Response(bytes));
+      const download = () =>
+        fetchUrjcGuide(transport.src, {
+          ...transport.options,
+          sessionCookie: "JSESSIONID=SYNTHETIC",
+        });
+
+      const first = await download();
+      expect(first).toMatchObject({
+        outcome: "downloaded",
+        normalizerVersion: before ? partial : URJC_NORMALIZER_VERSION,
+      });
+      vi.mocked(getLatestContentCapture).mockResolvedValue({
+        id: first.captureId,
+        sourceUrl: canonicalUrl,
+        contentType: "application/pdf",
+        fileKey: first.fileKey,
+        fileSizeBytes: original.byteLength,
+        fileSha256: first.fileSha256,
+        normalizedTextSha256: first.normalizedTextSha256,
+        normalizerVersion: first.normalizerVersion,
+      } as CaptureRecord);
+      vi.mocked(mayRecheckOriginal).mockReset().mockResolvedValue(true);
+      transport.options.files.get.mockResolvedValue(original);
+      transport.attempts.mockClear();
+
+      bytes = next;
+      const second = await download();
+      expect(second).toMatchObject({
+        outcome: "failed",
+        captureId: null,
+        storedNewCapture: false,
+      });
+      expect(transport.attempts).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          errorCode: "GUIDE_TEXT_INDETERMINATE",
+          captureId: null,
+        }),
+      );
+      expect(transport.options.files.get).not.toHaveBeenCalled();
+      expect(transport.captures).toHaveBeenCalledOnce();
+      expect(transport.put).toHaveBeenCalledOnce();
+    },
+  );
 });
 
 it("retains redirect behavior for polite requests without a connector HTTP policy", async () => {

@@ -69,7 +69,8 @@ async function read(first: Page, ...rest: Page[]) {
   const extraction = await extractDocument(input, urjcExtractionProfile);
   const normalized = await urjcPdfNormalizer.normalize(input);
   const fingerprints = await computeFingerprints(input, urjcPdfNormalizer);
-  const privateText = /fictiluna|fictivento|buzonficticio|@example\.test/iu;
+  const privateText =
+    /fictiluna|fictivento|fictimonte|fictivalle|buzonficticio|@example\.test/iu;
   expect.assert(normalized);
   expect({
     extraction: privateText.test(JSON.stringify(extraction)),
@@ -990,6 +991,301 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
         expectContents(guide, ...expectedContents);
         expect(guide.normalized).not.toContain("Topografía");
         expect(guide.normalized).not.toContain("Cartografía");
+      }
+    },
+  );
+
+  it.each([
+    {
+      name: "single-word first line plus punctuated second line on same page",
+      pages: [["Tutor:", "Fictiluna", "Fictivento.", ...nextSection]],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "compound first line plus punctuated second line on same page",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento", "Fictimonte.", ...nextSection],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "compound first line plus two-word punctuated second line",
+      pages: [
+        [
+          "Tutor:",
+          "Fictiluna Fictivento",
+          "Fictimonte Fictivalle.",
+          ...nextSection,
+        ],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "compound first line plus particle second line",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento", "de la Fictimonte.", ...nextSection],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "compound first line plus initialled second line",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento", "F. Fictimonte.", ...nextSection],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "two-line value after page break following bare Tutor:",
+      pages: [
+        ["Tutor:"],
+        ["Fictiluna Fictivento", "Fictimonte.", ...nextSection],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "page break between first and second line of compound value",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento"],
+        ["Fictimonte.", ...nextSection],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "reprinted section heading between first and second line",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento"],
+        ["IV.-CONTENIDOS .", "Fictimonte.", ...nextSection],
+      ],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "explicit Nombre: line followed by second personal line before topic",
+      pages: [
+        [
+          "Tutor:",
+          "Nombre: Fictiluna Fictivento",
+          "Fictimonte.",
+          "Tema siguiente.",
+          ...nextSection,
+        ],
+      ],
+      expectedContents: [[activity, "Tema siguiente."]],
+    },
+    {
+      name: "explicit Nombre: line split from second personal line across page break",
+      pages: [
+        ["Tutor:", "Nombre: Fictiluna Fictivento"],
+        ["Fictimonte.", "Tema siguiente.", ...nextSection],
+      ],
+      expectedContents: [[activity], ["Tema siguiente."]],
+    },
+    {
+      name: "two-line value followed by explicit topic heading on same page",
+      pages: [
+        [
+          "Tutor:",
+          "Fictiluna Fictivento",
+          "Fictimonte.",
+          "Tema siguiente.",
+          ...nextSection,
+        ],
+      ],
+      expectedContents: [[activity, "Tema siguiente."]],
+    },
+    {
+      name: "two-line value across page break followed by explicit topic heading",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento"],
+        ["Fictimonte.", "Tema siguiente.", ...nextSection],
+      ],
+      expectedContents: [[activity], ["Tema siguiente."]],
+    },
+    {
+      name: "two-line value followed by numbered academic topic on same page",
+      pages: [
+        [
+          "Tutor:",
+          "Fictiluna Fictivento",
+          "Fictimonte.",
+          "Tema 2. Mediciones.",
+          ...nextSection,
+        ],
+      ],
+      expectedContents: [[activity, "Tema 2. Mediciones."]],
+    },
+    {
+      name: "two-line value followed by independent exercise on same page",
+      pages: [
+        [
+          "Tutor:",
+          "Fictiluna Fictivento",
+          "Fictimonte.",
+          "Se resolverán dos problemas.",
+          ...nextSection,
+        ],
+      ],
+      expectedContents: [[activity, "Se resolverán dos problemas."]],
+    },
+    {
+      name: "two-line value across page break followed by independent exercise",
+      pages: [
+        ["Tutor:", "Fictiluna Fictivento"],
+        ["Fictimonte.", "Se resolverán dos problemas.", ...nextSection],
+      ],
+      expectedContents: [[activity], ["Se resolverán dos problemas."]],
+    },
+  ])(
+    "withholds two-line fictitious values after single-column Tutor: ($name)",
+    async ({ pages, expectedContents }) => {
+      const guide = await read(pages[0] ?? [], ...pages.slice(1));
+      expectAmbiguous(guide);
+      expectContents(guide, ...expectedContents);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    "Tema.",
+    "Tema Fictimonte.",
+    "Unidad 4: Fictimonte.",
+    "Fictimonte siguiente.",
+    "Semana 8. Ejercicios.",
+  ])(
+    "does not treat %s as an independent topic boundary after bare Tutor:",
+    async (line) => {
+      const guide = await read([
+        "Tutor:",
+        "Fictiluna Fictivento",
+        line,
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expectContents(guide, [activity]);
+      expect(guide.normalized).not.toContain(line);
+      expect(guide.normalized).toContain(evaluation);
+    },
+  );
+
+  it.each([
+    {
+      name: "complete Nombre: reaching section end without following topic",
+      pages: [["Tutor:", "Nombre: Fictiluna Fictivento", ...nextSection]],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "complete Nombre: reaching document end without following topic",
+      pages: [["Tutor:", "Nombre: Fictiluna Fictivento"]],
+      expectedContents: [[activity]],
+    },
+    {
+      name: "single-word Nombre: before explicit topic",
+      pages: [
+        ["Tutor:", "Nombre: Fictiluna", "Tema siguiente.", ...nextSection],
+      ],
+      expectedContents: [[activity, "Tema siguiente."]],
+    },
+    {
+      name: "sentence-like Nombre: before explicit topic",
+      pages: [
+        [
+          "Tutor:",
+          "Nombre: Topografía de tres zonas.",
+          "Tema siguiente.",
+          ...nextSection,
+        ],
+      ],
+      expectedContents: [[activity, "Tema siguiente."]],
+    },
+  ])(
+    "marks uncorroborated or trailing Nombre: after Tutor: as partial ($name)",
+    async ({ pages, expectedContents }) => {
+      const guide = await read(pages[0] ?? [], ...pages.slice(1));
+      expectAmbiguous(guide);
+      expectContents(guide, ...expectedContents);
+      expect(guide.normalized).not.toContain("Topografía");
+    },
+  );
+
+  it.each([
+    {
+      name: "multi-word prose before explicit topic on same page",
+      pages: (term: string) => [
+        ["Tutor:", term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity, "Tema siguiente."]],
+      forbidden: /Topografía/u,
+    },
+    {
+      name: "multi-word prose across page break before explicit topic",
+      pages: (term: string) => [
+        ["Tutor:"],
+        [term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity], ["Tema siguiente."]],
+      forbidden: /Topografía/u,
+    },
+    {
+      name: "uppercase academic phrase before explicit topic on same page",
+      pages: (term: string) => [
+        ["Tutor:", term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "TOPOGRAFIA DE CAMPO",
+      second: "CARTOGRAFIA DE CAMPO",
+      expectedContents: [[activity, "Tema siguiente."]],
+      forbidden: /TOPOGRAFIA|CARTOGRAFIA/u,
+    },
+    {
+      name: "uppercase academic phrase across page break before explicit topic",
+      pages: (term: string) => [
+        ["Tutor:"],
+        [term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "TOPOGRAFIA DE CAMPO",
+      second: "CARTOGRAFIA DE CAMPO",
+      expectedContents: [[activity], ["Tema siguiente."]],
+      forbidden: /TOPOGRAFIA|CARTOGRAFIA/u,
+    },
+    {
+      name: "second synthetic uppercase passage across page break before explicit topic",
+      pages: (term: string) => [
+        ["Tutor:"],
+        [term, "Tema siguiente.", ...nextSection],
+      ],
+      first: "GEOMETRIA DESCRIPTIVA BASICA",
+      second: "ANALISIS NUMERICO APLICADO",
+      expectedContents: [[activity], ["Tema siguiente."]],
+      forbidden: /GEOMETRIA|ANALISIS/u,
+    },
+    {
+      name: "multi-word prose before independent exercise on same page",
+      pages: (term: string) => [
+        ["Tutor:", term, "Se resolverán dos problemas.", ...nextSection],
+      ],
+      first: "Topografía de tres zonas.",
+      second: "Topografía de seis zonas.",
+      expectedContents: [[activity, "Se resolverán dos problemas."]],
+      forbidden: /Topografía/u,
+    },
+  ])(
+    "flags equal sanitized projections as partial when multi-word text after Tutor: changes before a surviving topic ($name)",
+    async ({ pages, first, second, expectedContents, forbidden }) => {
+      const aPages = pages(first);
+      const bPages = pages(second);
+      const a = await read(aPages[0] ?? [], ...aPages.slice(1));
+      const b = await read(bPages[0] ?? [], ...bPages.slice(1));
+      expect(a.fingerprints.fileSha256).not.toBe(b.fingerprints.fileSha256);
+      expect(a.fingerprints.normalizedTextSha256).toBe(
+        b.fingerprints.normalizedTextSha256,
+      );
+      for (const guide of [a, b]) {
+        expectAmbiguous(guide);
+        expectContents(guide, ...expectedContents);
+        expect(guide.normalized).not.toMatch(forbidden);
+        expect(guide.normalized).toContain(evaluation);
       }
     },
   );
