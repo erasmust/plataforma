@@ -676,7 +676,61 @@ describe("application database login (S-02)", () => {
       );
       expect(selectedCache).toEqual([{ id: cacheRow?.id }]);
 
-      // CHECK constraints reject negative costs and malformed SHA-256 hashes.
+      const {
+        rows: [reservationRow],
+      } = await app.query<{ id: string; reserved_micro_eur: number }>(
+        `
+        INSERT INTO ai_port.ai_budget_reservation
+          (month_utc, operation, provider, model, input_hash, reserved_micro_eur)
+        VALUES ('2099-01', 'structured_generation', 'fake', 'fake-v1', $1, 2000)
+        RETURNING id, reserved_micro_eur
+      `,
+        [digest],
+      );
+      expect(reservationRow).toEqual({
+        id: expect.any(String),
+        reserved_micro_eur: 2000,
+      });
+
+      const {
+        rows: [settlementRow],
+      } = await app.query<{ id: string }>(
+        `
+        INSERT INTO ai_port.ai_budget_settlement
+          (reservation_id, run_id, settled_cost_micro_eur)
+        VALUES ($1, $2, 1250)
+        RETURNING id
+      `,
+        [reservationRow?.id, runRow?.id],
+      );
+      expect(settlementRow?.id).toBeTruthy();
+
+      const {
+        rows: [reconciliationRow],
+      } = await app.query<{ id: string }>(
+        `
+        INSERT INTO ai_port.ai_budget_reconciliation
+          (reservation_id, status, input_tokens, output_tokens, cost_micro_eur, duration_ms)
+        VALUES ($1, 'succeeded', 100, 40, 1250, 12)
+        RETURNING id
+      `,
+        [reservationRow?.id],
+      );
+      expect(reconciliationRow?.id).toBeTruthy();
+
+      const { rows: selectedLedger } = await app.query<{ id: string }>(
+        `
+        SELECT r.id
+        FROM ai_port.ai_budget_reservation r
+        JOIN ai_port.ai_budget_settlement s ON s.reservation_id = r.id
+        JOIN ai_port.ai_budget_reconciliation rec ON rec.reservation_id = r.id
+        WHERE r.id = $1
+      `,
+        [reservationRow?.id],
+      );
+      expect(selectedLedger).toEqual([{ id: reservationRow?.id }]);
+
+      // CHECK and UNIQUE constraints reject negative costs, malformed fields, and duplicate settlements.
       await app.query("SAVEPOINT ai_port_checks");
       await expect(
         app.query(
@@ -699,6 +753,54 @@ describe("application database login (S-02)", () => {
         `),
       ).rejects.toMatchObject({ code: "23514" });
       await app.query("ROLLBACK TO SAVEPOINT ai_port_checks");
+
+      await expect(
+        app.query(
+          `
+          INSERT INTO ai_port.ai_budget_reservation
+            (month_utc, operation, provider, model, input_hash, reserved_micro_eur)
+          VALUES ('2099-13', 'structured_generation', 'fake', 'fake-v1', $1, 100)
+        `,
+          [digest],
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      await app.query("ROLLBACK TO SAVEPOINT ai_port_checks");
+
+      await expect(
+        app.query(
+          `
+          INSERT INTO ai_port.ai_budget_reservation
+            (month_utc, operation, provider, model, input_hash, reserved_micro_eur)
+          VALUES ('2099-01', 'structured_generation', 'fake', 'fake-v1', $1, -1)
+        `,
+          [digest],
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      await app.query("ROLLBACK TO SAVEPOINT ai_port_checks");
+
+      await expect(
+        app.query(
+          `
+          INSERT INTO ai_port.ai_budget_settlement
+            (reservation_id, run_id, settled_cost_micro_eur)
+          VALUES ($1, $2, 1250)
+        `,
+          [reservationRow?.id, runRow?.id],
+        ),
+      ).rejects.toMatchObject({ code: "23505" });
+      await app.query("ROLLBACK TO SAVEPOINT ai_port_checks");
+
+      await expect(
+        app.query(
+          `
+          INSERT INTO ai_port.ai_budget_reconciliation
+            (reservation_id, status, input_tokens, output_tokens, cost_micro_eur, duration_ms)
+          VALUES ($1, 'succeeded', 10, 5, -1, 1)
+        `,
+          [reservationRow?.id],
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      await app.query("ROLLBACK TO SAVEPOINT ai_port_checks");
     } finally {
       await app.query("ROLLBACK");
     }
@@ -712,8 +814,21 @@ describe("application database login (S-02)", () => {
       "DELETE FROM ai_port.ai_cache WHERE false",
       "TRUNCATE ai_port.ai_cache",
       "ALTER TABLE ai_port.ai_cache ADD COLUMN unexpected integer",
+      "UPDATE ai_port.ai_budget_reservation SET reserved_micro_eur = 0 WHERE false",
+      "DELETE FROM ai_port.ai_budget_reservation WHERE false",
+      "TRUNCATE ai_port.ai_budget_reservation",
+      "ALTER TABLE ai_port.ai_budget_reservation ADD COLUMN unexpected integer",
+      "UPDATE ai_port.ai_budget_settlement SET settled_cost_micro_eur = 0 WHERE false",
+      "DELETE FROM ai_port.ai_budget_settlement WHERE false",
+      "TRUNCATE ai_port.ai_budget_settlement",
+      "ALTER TABLE ai_port.ai_budget_settlement ADD COLUMN unexpected integer",
+      "UPDATE ai_port.ai_budget_reconciliation SET cost_micro_eur = 0 WHERE false",
+      "DELETE FROM ai_port.ai_budget_reconciliation WHERE false",
+      "TRUNCATE ai_port.ai_budget_reconciliation",
+      "ALTER TABLE ai_port.ai_budget_reconciliation ADD COLUMN unexpected integer",
       "CREATE TABLE ai_port.forbidden (id integer)",
       "SELECT ai_port.prevent_ai_run_mutation()",
+      "SELECT ai_port.prevent_ai_budget_ledger_mutation()",
     ]) {
       await expect(app.query(statement), statement).rejects.toMatchObject({
         code: "42501",
@@ -729,13 +844,19 @@ describe("application database login (S-02)", () => {
       ORDER BY table_name, privilege_type
     `);
     expect(grants).toEqual([
+      { table_name: "ai_budget_reconciliation", privilege_type: "INSERT" },
+      { table_name: "ai_budget_reconciliation", privilege_type: "SELECT" },
+      { table_name: "ai_budget_reservation", privilege_type: "INSERT" },
+      { table_name: "ai_budget_reservation", privilege_type: "SELECT" },
+      { table_name: "ai_budget_settlement", privilege_type: "INSERT" },
+      { table_name: "ai_budget_settlement", privilege_type: "SELECT" },
       { table_name: "ai_cache", privilege_type: "INSERT" },
       { table_name: "ai_cache", privilege_type: "SELECT" },
       { table_name: "ai_run", privilege_type: "INSERT" },
       { table_name: "ai_run", privilege_type: "SELECT" },
     ]);
 
-    // Even the schema owner is blocked from updating, deleting or truncating ai_port.ai_run.
+    // Even the schema owner is blocked from updating, deleting or truncating append-only ai_port ledgers.
     const adminClient = await sql().connect();
     try {
       await adminClient.query("BEGIN");
@@ -751,11 +872,53 @@ describe("application database login (S-02)", () => {
       `,
         [digest],
       );
+      const {
+        rows: [ownedReservation],
+      } = await adminClient.query<{ id: string }>(
+        `
+        INSERT INTO ai_port.ai_budget_reservation
+          (month_utc, operation, provider, model, input_hash, reserved_micro_eur)
+        VALUES ('2099-02', 'embeddings', 'fake', 'fake-emb', $1, 50)
+        RETURNING id
+      `,
+        [digest],
+      );
+      const {
+        rows: [ownedSettlement],
+      } = await adminClient.query<{ id: string }>(
+        `
+        INSERT INTO ai_port.ai_budget_settlement
+          (reservation_id, run_id, settled_cost_micro_eur)
+        VALUES ($1, $2, 50)
+        RETURNING id
+      `,
+        [ownedReservation?.id, ownedRun?.id],
+      );
+      const {
+        rows: [ownedReconciliation],
+      } = await adminClient.query<{ id: string }>(
+        `
+        INSERT INTO ai_port.ai_budget_reconciliation
+          (reservation_id, status, input_tokens, output_tokens, cost_micro_eur, duration_ms)
+        VALUES ($1, 'succeeded', 10, 0, 50, 2)
+        RETURNING id
+      `,
+        [ownedReservation?.id],
+      );
 
       for (const ownerStmt of [
         `UPDATE ai_port.ai_run SET cost_micro_eur = 0 WHERE id = '${ownedRun?.id}'`,
         `DELETE FROM ai_port.ai_run WHERE id = '${ownedRun?.id}'`,
-        "TRUNCATE ai_port.ai_run",
+        "TRUNCATE ai_port.ai_run, ai_port.ai_budget_settlement",
+        `UPDATE ai_port.ai_budget_reservation SET reserved_micro_eur = 0 WHERE id = '${ownedReservation?.id}'`,
+        `DELETE FROM ai_port.ai_budget_reservation WHERE id = '${ownedReservation?.id}'`,
+        "TRUNCATE ai_port.ai_budget_reservation, ai_port.ai_budget_settlement, ai_port.ai_budget_reconciliation",
+        `UPDATE ai_port.ai_budget_settlement SET settled_cost_micro_eur = 0 WHERE id = '${ownedSettlement?.id}'`,
+        `DELETE FROM ai_port.ai_budget_settlement WHERE id = '${ownedSettlement?.id}'`,
+        "TRUNCATE ai_port.ai_budget_settlement",
+        `UPDATE ai_port.ai_budget_reconciliation SET cost_micro_eur = 0 WHERE id = '${ownedReconciliation?.id}'`,
+        `DELETE FROM ai_port.ai_budget_reconciliation WHERE id = '${ownedReconciliation?.id}'`,
+        "TRUNCATE ai_port.ai_budget_reconciliation",
       ]) {
         await adminClient.query("SAVEPOINT ai_run_owner_guard");
         await expect(
