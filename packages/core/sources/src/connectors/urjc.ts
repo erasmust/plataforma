@@ -116,6 +116,7 @@ const outcomesHeading =
   /^III\s*\.?\s*[-–—]\s*(?:resultados\s+de\s+aprendizaje|competencias|learning outcomes)/i;
 const contentsHeading =
   /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?\b)/i;
+const contentsHeadings = [contentsHeading, /contenidos?/i];
 
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
@@ -205,7 +206,11 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       /^(?:(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\s*\.|(?:dr|prof|d|sr)(?:\s*\.)?\s*[ªº](?:\s*\.)?)/iu,
     pdfEmbeddedNamePrefix:
       /(?<![\p{L}\p{N}+])(?:(?:[Dd][Rr][Aa]?|[Pp][Rr][Oo][Ff][Aa]?|[Dd][ÑñNn][Aa]|[Ll][Ii][Cc]|[Ss][Rr][Aa]?|[Ss][RrÑñ][Tt][Aa])\s*\.|(?:[Dd][Rr]|[Pp][Rr][Oo][Ff]|[Dd]|[Ss][Rr])(?:\s*\.)?\s*[ªº](?:\s*\.)?|D\s*\.\s*\p{Lu})/u,
-    pdfAnonymousAssignment: { ...tutoringAssignment, cover },
+    pdfAnonymousAssignment: {
+      ...tutoringAssignment,
+      cover,
+      protectedHeadings: contentsHeadings,
+    },
     pdfLiteralEvidence: {
       cover,
       declarationField,
@@ -305,10 +310,9 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       { sectionHeadingPattern: outcomesHeading },
       { sectionHeadingPattern: /resultados\s+de\s+aprendizaje/i },
     ],
-    contents: [
-      { sectionHeadingPattern: contentsHeading },
-      { sectionHeadingPattern: /contenidos?/i },
-    ],
+    contents: contentsHeadings.map((sectionHeadingPattern) => ({
+      sectionHeadingPattern,
+    })),
   },
   conditionalLanguagePattern: /\bsi\s+procede\b/i,
   placeholderPatterns: [/^no\s+procede\.?$/i],

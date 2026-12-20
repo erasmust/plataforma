@@ -233,6 +233,7 @@ export function matchesEmbeddedLabel(text: string, pattern?: RegExp): boolean {
 
 type AssignmentContext = {
   rules: NonNullable<PiiProfileRules["pdfAnonymousAssignment"]>;
+  canRetainAssignment: boolean;
   original: readonly string[];
   breaks?: ReadonlySet<number>;
   roleEnds?: ReadonlySet<number>;
@@ -250,6 +251,7 @@ function provenAssignmentEnd(
   removed: ReadonlySet<string>,
 ) {
   const { rules, original } = context;
+  if (!context.canRetainAssignment) return;
   const table = context.roleEnds?.has(index);
   const start = table ? index - 2 : index;
   const end = index + (table ? rules.verifiedTailLines : 2);
@@ -721,7 +723,7 @@ export function sanitizeDocumentPii(
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
   const assignmentRules =
-    document.format === "pdf" && rules?.pdfAnonymousAssignment;
+    document.format === "pdf" ? rules?.pdfAnonymousAssignment : undefined;
   if (assignmentRules) {
     let prevAssignment = false;
     for (const [index, section] of document.sections.entries()) {
@@ -787,13 +789,23 @@ export function sanitizeDocumentPii(
       samePdfHeading(previous.heading, section.heading, literalRules);
     const guard =
       (name?.assignment || name?.bareTutor) && rules?.pdfAnonymousAssignment;
-    const assignment = assignmentSections.has(section.id)
-      ? rules?.pdfAnonymousAssignment
-      : undefined;
+    const canRetainAssignment = assignmentSections.has(section.id);
+    const assignment =
+      canRetainAssignment ||
+      (section.heading &&
+        matchesAny(section.heading, assignmentRules?.protectedHeadings))
+        ? assignmentRules
+        : undefined;
+    // A broad field match cannot vouch for a new heading inside a private
+    // continuation. Only inherit a long heading that already survived.
     const repeatedAssignment =
       guard &&
       section.heading &&
-      (assignment || guard.cover.test(section.heading));
+      (canRetainAssignment ||
+        (assignment &&
+          reprinted &&
+          cleanSections.at(-1)?.id === previous?.id) ||
+        guard.cover.test(section.heading));
     // An arbitrary Roman numeral cannot open a public section, including
     // when the next page inherits that same untrusted heading.
     const unknownHeading =
@@ -993,6 +1005,7 @@ export function sanitizeDocumentPii(
       assignment
         ? {
             rules: assignment,
+            canRetainAssignment,
             original: section.lines,
             breaks,
             roleEnds: pdfRoleEnds && new Set(pdfRoleEnds),

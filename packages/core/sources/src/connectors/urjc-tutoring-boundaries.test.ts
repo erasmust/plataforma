@@ -346,6 +346,8 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     "IV.—Contenidos:",
     "IV. Contenidos:",
     "IV - Temario",
+    "IV.-Contenidos Fictimonte",
+    "II.-Programa y contenidos Fictimonte",
     "V.-Talleres",
     "V.-Evaluación especial",
     "VII.-Fictiluna",

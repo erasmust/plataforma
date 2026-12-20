@@ -282,7 +282,10 @@ export type PiiProfileRules = {
   /** A bare role can introduce an impersonal assignment within a syllabus.
    * All three original lines must match in a single section on one page. */
   pdfAnonymousAssignment?: {
+    /** Only this heading can authorize keeping an anonymous assignment. */
     section: RegExp;
+    /** Additional extraction headings that need the same personal-value guards. */
+    protectedHeadings?: RegExp[];
     cover: RegExp;
     /** A complete subsequent heading that ends a possible personal continuation. */
     nextSection?: RegExp;
