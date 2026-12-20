@@ -30,7 +30,7 @@ La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades)
 
 **Movilidad compartida.** La [hoja de ruta](https://github.com/erasmust/plataforma/issues/306) se ensaya con expedientes ficticios. Medir el tiempo de revisión en #278 y comprobar qué ve cada actor al asignar el caso, compartir una versión, pedir un cambio, retirar el acceso o reasignar. Los ensayos M5-01 a M5-08 e I1-20 se detallan en [el plan](PLAN.md#74-ensayos-de-movilidad-y-cobertura). No se habilitan contactos, integraciones ni permisos.
 
-**Protección y calidad.** Fernán contrasta en privado la respuesta a #56 y #129 antes de acordar los criterios de Q-06. Preparar por separado los cuatro controles de #334. Documentar la complejidad y dividir funciones con pruebas (#335). Preparar en local las evidencias de navegación y la evaluación de cinco tareas con datos ficticios (#297 y #298).
+**Protección y calidad.** Fernán contrasta en privado la respuesta a #56 y #129 antes de acordar los criterios de Q-06. Preparar por separado los cuatro controles de #334. Usar `pnpm lint:complexity` para orientar las siguientes revisiones. En #335 se separó la lectura de la respuesta al guardar el perfil. El formulario todavía supera los umbrales de longitud y complejidad. Preparar en local las evidencias de navegación y la evaluación de cinco tareas con datos ficticios (#297 y #298).
 
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
 
@@ -123,6 +123,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 20/12/2026 · S-21 (#335). Se aclaró dónde se autorizan las peticiones y se añadió un informe local de complejidad. Al guardar el perfil se mantienen las respuestas tras un conflicto o un fallo temporal. Verificado en Chromium.
 - 20/12/2026 · I1-17 (#304). En 41 casos sintéticos se comprobó la retirada de nombres partidos, la continuidad de las citas y la detección de empates dudosos en las guías de la URJC. Quedan los márgenes de #305 y el cotejo privado de #235.
 - 20/12/2026 · S-19 (#299). Comprobación local de #373 con los dos commits fijados. La lectura del diff quedó verificada y no hubo búsquedas web ni publicación.
 - 20/12/2026 · Se incorporan los controles S-20 a S-25, los ensayos de movilidad y la revisión de posibles fuentes. Cada issue abierta tiene una persona responsable y una condición de avance.
@@ -132,4 +133,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · I2-02a (#368). El filtro detecta las claves personales y las etiquetas de teléfono con tildes compuestas y descompuestas. Verificado en generación y vectores con datos ficticios.
 - 20/12/2026 · I2-02a (#26). Con datos ficticios se comprobaron el cambio de mes UTC, la caché y los reintentos. Se reprodujeron omisiones del filtro de datos personales, exceso de gasto simultáneo y consumos sin registrar. Sin proveedor real.
 - 20/12/2026 · M3 (#60). En Chromium se comprobó el icono en pestañas claras y oscuras y se midió el foco con teclado en el perfil. Los 60 contornos se vieron completos. Se observaron dos fallos de foco al usar las confirmaciones.
-- 19/12/2026 · M6-15 (#363). Documentos usa el nombre y el código guardados del destino, su identificador institucional público y el número de versión para nombrar cada PDF. En Chromium, la misma v1 mantuvo nombre y contenido al añadir otro destino cuyos datos producían el mismo nombre de archivo.
