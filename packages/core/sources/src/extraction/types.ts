@@ -285,6 +285,12 @@ export type PiiProfileRules = {
     label: RegExp;
     /** A role with a possible value must also guard subsequent free text. */
     personalLabel?: RegExp;
+    /** A bare colon label whose value spans until an independent topic or section. */
+    barePersonalLabel?: RegExp;
+    /** An explicit independent topic heading that closes a barePersonalLabel guard. */
+    topicHeading?: (line: string) => boolean;
+    /** A single explicitly labeled personal-name value immediately after barePersonalLabel. */
+    corroboratedPersonalValue?: (line: string) => boolean;
     /** A role anywhere in a withheld cell must also guard subsequent free text. */
     cellLabel?: RegExp;
     /** A self-contained academic entry within an otherwise unresolved block. */

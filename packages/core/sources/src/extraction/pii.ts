@@ -200,6 +200,8 @@ type NameBoundary = {
   embeddedPrefix?: RegExp;
   active: boolean;
   assignment?: "verified" | "uncertain";
+  /** Bare personal label awaiting an explicit topic heading or next section. */
+  bareTutor?: "awaiting" | "corroborated" | "corroborated-active" | "ambiguous";
   /** A bare-label value was hidden in an assignment section with no surviving line after it yet. */
   hiddenBeforeEnd?: boolean;
   ambiguous: boolean;
@@ -306,16 +308,46 @@ export function stripInlinePiiLines(
           context.rules.personalLabel?.test(original) ||
           matchesAfterSpace(original, context.rules.cellLabel) ||
           hasNamePrefix(original, name))
-      )
+      ) {
         name.assignment = "uncertain";
+        name.bareTutor = undefined;
+      } else if (
+        context &&
+        !name.assignment &&
+        context.rules.barePersonalLabel?.test(original)
+      ) {
+        if (name.bareTutor) {
+          name.ambiguous = true;
+          name.bareTutor = "ambiguous";
+        } else {
+          name.bareTutor = "awaiting";
+        }
+        awaitingValue = false;
+        name.active = true;
+        count++;
+        continue;
+      } else if (name.bareTutor) {
+        name.ambiguous = true;
+        name.bareTutor = "ambiguous";
+        awaitingValue = false;
+        name.active = true;
+        count++;
+        continue;
+      }
       if (name.assignment) name.ambiguous = true;
       awaitingValue = pending;
       name.active = true;
       count++;
       continue;
     }
-    if (name?.assignment && context && rawLine !== context.original[lineIndex])
+    if (
+      (name?.assignment || name?.bareTutor) &&
+      context &&
+      rawLine !== context.original[lineIndex]
+    ) {
       name.ambiguous = true;
+      if (name.bareTutor) name.bareTutor = "ambiguous";
+    }
     let nextColumn = 0;
     for (const line of rawLine.split("\n")) {
       const column = nextColumn;
@@ -340,12 +372,66 @@ export function stripInlinePiiLines(
         count++;
         continue;
       }
+      if (name?.bareTutor) {
+        const intact =
+          rawLine === line &&
+          (!context || context.original[lineIndex] === line);
+        if (intact && assignment?.topicHeading?.(line)) {
+          name.bareTutor = undefined;
+          name.active = false;
+          awaitingValue = false;
+          kept.push(line);
+          keptOrigins?.push({ lineIndex, column });
+          continue;
+        }
+        if (intact && assignment?.independentActivity(line, false)) {
+          if (
+            name.bareTutor === "awaiting" ||
+            name.bareTutor === "corroborated"
+          ) {
+            name.bareTutor = "corroborated-active";
+          }
+          kept.push(line);
+          keptOrigins?.push({ lineIndex, column });
+          continue;
+        }
+        if (
+          intact &&
+          name.bareTutor === "awaiting" &&
+          assignment?.corroboratedPersonalValue?.(line)
+        ) {
+          name.bareTutor = "corroborated";
+        } else {
+          name.bareTutor = "ambiguous";
+          name.ambiguous = true;
+        }
+        removed.add(line);
+        continue;
+      }
       if (matchesAny(line, linePatterns)) {
         awaitingValue = false;
         if (name) name.active = isInlinePiiLine(line, name.labels);
         removed.add(line);
         count++;
       } else if (isInlinePiiLine(line, patterns)) {
+        if (
+          context &&
+          name &&
+          !name.assignment &&
+          context.rules.barePersonalLabel?.test(line)
+        ) {
+          if (name.bareTutor) {
+            name.ambiguous = true;
+            name.bareTutor = "ambiguous";
+          } else {
+            name.bareTutor = "awaiting";
+          }
+          awaitingValue = false;
+          name.active = true;
+          removed.add(line);
+          count++;
+          continue;
+        }
         if (context && name && context.rules.label.test(line)) {
           const end =
             !awaitingValue && !name.active && rawLine === line
@@ -695,7 +781,8 @@ export function sanitizeDocumentPii(
       literalRules &&
       previous &&
       samePdfHeading(previous.heading, section.heading, literalRules);
-    const guard = name?.assignment && rules?.pdfAnonymousAssignment;
+    const guard =
+      (name?.assignment || name?.bareTutor) && rules?.pdfAnonymousAssignment;
     const assignment = assignmentSections.has(section.id)
       ? rules?.pdfAnonymousAssignment
       : undefined;
@@ -717,12 +804,13 @@ export function sanitizeDocumentPii(
       !repeatedAssignment &&
       !unknownHeading
     ) {
-      if (name.hiddenBeforeEnd) {
+      if (name.hiddenBeforeEnd || name.bareTutor === "corroborated") {
         name.ambiguous = true;
         name.hiddenBeforeEnd = false;
       }
       name.active = false;
       name.assignment = undefined;
+      name.bareTutor = undefined;
     }
     const omitSection = () => {
       // Any private section can conceal a second course. Count label
@@ -740,9 +828,10 @@ export function sanitizeDocumentPii(
       }
       pendingPersonalValue = false;
       if (name) {
-        if (name.hiddenBeforeEnd) {
+        if (name.hiddenBeforeEnd || name.bareTutor === "corroborated") {
           name.ambiguous = true;
           name.hiddenBeforeEnd = false;
+          if (name.bareTutor) name.bareTutor = "ambiguous";
         }
         name.active = false;
       }
@@ -809,6 +898,7 @@ export function sanitizeDocumentPii(
       (assignment &&
         (pdfRoleEnds ||
           name?.assignment ||
+          name?.bareTutor ||
           section.lines.some((line) =>
             isInlinePiiLine(line.trim(), [assignment.label]),
           )));
@@ -1164,7 +1254,8 @@ export function sanitizeDocumentPii(
     }
   }
 
-  if (name?.hiddenBeforeEnd) name.ambiguous = true;
+  if (name?.hiddenBeforeEnd || name?.bareTutor === "corroborated")
+    name.ambiguous = true;
 
   // Also sanitize page texts for PDFs so no raw PII remains in the returned document.
   const cleanPages = document.pages.map((page) => {
