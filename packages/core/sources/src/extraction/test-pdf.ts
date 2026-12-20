@@ -29,14 +29,29 @@ function escapePdfString(text: string): string {
   return out;
 }
 
+export type SyntheticPdfFont = "Helvetica" | "Times-Roman" | "Courier";
+
 export type SyntheticPdfInput = {
   author?: string;
   title?: string;
   pages: (
     | string
-    | { text: string; x: number; y: number; vertical?: boolean }
+    | {
+        text: string;
+        x: number;
+        y: number;
+        vertical?: boolean;
+        fontSize?: number;
+        font?: SyntheticPdfFont;
+      }
   )[][];
 };
+
+const SYNTHETIC_FONTS: readonly SyntheticPdfFont[] = [
+  "Helvetica",
+  "Times-Roman",
+  "Courier",
+];
 
 export function buildSyntheticPdf(input: SyntheticPdfInput): Uint8Array {
   const objects: string[] = [];
@@ -45,20 +60,53 @@ export function buildSyntheticPdf(input: SyntheticPdfInput): Uint8Array {
     return objects.length;
   };
 
-  // Reserve object numbers: 1 = Catalog, 2 = Pages, 3 = Font
+  // Reserve object numbers: 1 = Catalog, 2 = Pages, 3 = primary Font (/F1)
   addObject(""); // 1
   addObject(""); // 2
   const fontObjId = addObject(
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
   );
+  const extraFonts = new Set<SyntheticPdfFont>();
+  for (const lines of input.pages) {
+    for (const line of lines) {
+      if (
+        typeof line !== "string" &&
+        line.font &&
+        line.font !== "Helvetica" &&
+        SYNTHETIC_FONTS.includes(line.font)
+      ) {
+        extraFonts.add(line.font);
+      }
+    }
+  }
+  const fontKeys = new Map<SyntheticPdfFont, string>([["Helvetica", "F1"]]);
+  const fontResourceParts = [`/F1 ${fontObjId} 0 R`];
+  for (const font of extraFonts) {
+    const key = `F${fontKeys.size + 1}`;
+    const id = addObject(
+      `<< /Type /Font /Subtype /Type1 /BaseFont /${font} /Encoding /WinAnsiEncoding >>`,
+    );
+    fontKeys.set(font, key);
+    fontResourceParts.push(`/${key} ${id} 0 R`);
+  }
+  const fontResources = fontResourceParts.join(" ");
 
   const pageIds: number[] = [];
   for (const lines of input.pages) {
     const ops: string[] = ["BT", "/F1 11 Tf"];
+    let activeFont = "F1";
+    let activeSize = 11;
     let y = 760;
     for (const line of lines) {
       const position =
         typeof line === "string" ? { text: line, x: 48, y } : line;
+      const fontKey = fontKeys.get(position.font ?? "Helvetica") ?? "F1";
+      const fontSize = position.fontSize ?? 11;
+      if (fontKey !== activeFont || fontSize !== activeSize) {
+        ops.push(`/${fontKey} ${fontSize} Tf`);
+        activeFont = fontKey;
+        activeSize = fontSize;
+      }
       ops.push(
         `${position.vertical ? "0 1 -1 0" : "1 0 0 1"} ${position.x} ${position.y} Tm (${escapePdfString(position.text)}) Tj`,
       );
@@ -70,7 +118,7 @@ export function buildSyntheticPdf(input: SyntheticPdfInput): Uint8Array {
       `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
     );
     const pageId = addObject(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontObjId} 0 R >> >> /Contents ${contentId} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << ${fontResources} >> >> /Contents ${contentId} 0 R >>`,
     );
     pageIds.push(pageId);
   }
