@@ -87,8 +87,10 @@ function validateConnectOptions(
   isIpLiteral: boolean,
   opts: buildConnector.Options,
 ): UnsafeFetchTargetError | null {
-  if (opts.socketPath) {
-    return new UnsafeFetchTargetError("unix socket transport is not allowed");
+  if (opts.socketPath || opts.httpSocket) {
+    return new UnsafeFetchTargetError(
+      "only new direct connections are allowed",
+    );
   }
   if (opts.protocol !== target.protocol) {
     return new UnsafeFetchTargetError("fetch transport protocol mismatch");

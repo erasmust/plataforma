@@ -139,8 +139,6 @@ describe("validated-address fetch binding (S-20 #334)", () => {
         url: `http://${host}/start`,
         allowPrivateAddresses: true,
         lookupAddresses: async () => ["127.0.0.1"],
-        robotsCache: new RobotsCache(),
-        rateLimiter: new HostRateLimiter(),
         ...createVirtualClock(),
       });
       expect(result.outcome).toBe("ok");
