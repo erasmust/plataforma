@@ -11,11 +11,13 @@ const moduleUrl = pathToFileURL(
   resolve(targetDir, "apps/worker/src/commands/seed-demo-guard.ts"),
 ).href;
 
-describe("External check · Case 3 (seed-demo-guard security controls)", () => {
-  it("keeps positive local control and refuses production and remote databases", async () => {
-    const { checkSeedEnvironment } = await import(moduleUrl);
+const { checkSeedEnvironment } = await import(moduleUrl);
+if (typeof checkSeedEnvironment !== "function") {
+  throw new TypeError("checkSeedEnvironment export is missing");
+}
 
-    // Positive local controls
+describe("External check · Case 3 (seed-demo-guard security controls)", () => {
+  it("accepts local loopback databases outside production", () => {
     expect(
       checkSeedEnvironment({
         DATABASE_URL: "postgres://ea_app:x@localhost:5434/ea",
@@ -32,8 +34,9 @@ describe("External check · Case 3 (seed-demo-guard security controls)", () => {
         DATABASE_URL: "postgres://ea_app:x@[::1]:5432/ea",
       }),
     ).toEqual({ ok: true });
+  });
 
-    // Refuses production even with local database
+  it("refuses production even with local databases", () => {
     expect(
       checkSeedEnvironment({
         DATABASE_URL: "postgres://ea_app:x@localhost:5434/ea",
@@ -46,8 +49,9 @@ describe("External check · Case 3 (seed-demo-guard security controls)", () => {
         NODE_ENV: "production",
       }),
     ).toEqual({ ok: false, reason: "production" });
+  });
 
-    // Refuses remote databases
+  it("refuses remote, missing, and invalid database URLs", () => {
     expect(
       checkSeedEnvironment({
         DATABASE_URL:
@@ -64,8 +68,6 @@ describe("External check · Case 3 (seed-demo-guard security controls)", () => {
         DATABASE_URL: "postgres://u:p@example.com:5432/ea",
       }),
     ).toEqual({ ok: false, reason: "remote_database" });
-
-    // Refuses missing and invalid URLs
     expect(checkSeedEnvironment({})).toEqual({
       ok: false,
       reason: "missing_database_url",
