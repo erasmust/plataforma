@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AiOperation, AiPortResult } from "@ea/ai-port";
+import type { AiPortResult } from "@ea/ai-port";
 import { closeDb } from "@ea/db";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
@@ -8,7 +8,6 @@ import {
   type LedgerOperationCase,
   type LedgerSnapshot,
   readLedgerSnapshot,
-  recommendationSchema,
   utcAt,
 } from "./ai-ledger-helpers.ts";
 import { closeSql, sql } from "./helpers.ts";
@@ -324,9 +323,19 @@ function zeroCostFailedRunsCount(snap: LedgerSnapshot): number {
   ).length;
 }
 
-function isValidOperationData(operation: AiOperation, data: unknown): boolean {
-  if (operation === "structured_generation") {
-    return recommendationSchema.safeParse(data).success;
+function isValidOperationData(
+  spec: LedgerOperationCase,
+  data: unknown,
+): boolean {
+  if (spec.operation === "structured_generation") {
+    return (
+      typeof data === "object" &&
+      data !== null &&
+      "status" in data &&
+      data.status === "recomendada" &&
+      "evidenceQuote" in data &&
+      data.evidenceQuote === spec.topic
+    );
   }
   return (
     Array.isArray(data) &&
@@ -362,9 +371,7 @@ function assertRecoveredAfterRetry(params: {
     .soft(
       {
         retryOk: retry.ok,
-        validData: retry.ok
-          ? isValidOperationData(spec.operation, retry.data)
-          : false,
+        validData: retry.ok ? isValidOperationData(spec, retry.data) : false,
         validAdapterCalls:
           afterRetry.adapterCalls >= 1 &&
           (retryCalledAdapter || retryReusedWithoutCallingAdapter),
@@ -523,7 +530,7 @@ describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
                 ? attempt1.result.usage.costMicroEur
                 : null,
               validData: attempt1.result.ok
-                ? isValidOperationData(spec.operation, attempt1.result.data)
+                ? isValidOperationData(spec, attempt1.result.data)
                 : false,
               adapterCalls: beforeRetry.adapterCalls,
               failedRuns: beforeRetry.summary.failedRunsCount,
