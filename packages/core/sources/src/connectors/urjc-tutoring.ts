@@ -22,6 +22,31 @@ const explicitNameValue =
 const exercise =
   /^(?:(Método|Metodología|Ejercicios?|Actividad(?:es)?|Tareas?|Prácticas?|Materiales): )?Se (?:analizarán|compararán|diseñarán|documentarán|elaborarán|estudiarán|evaluarán|realizarán|resolverán) (?:(?:[1-9]\d?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|varios|varias|los|las) )?(.+)\.$/u;
 
+// A separated letter or a lower-case initial is not proof of an enumeration.
+// Infinitive endings also occur in names. Require an action verb, a plural
+// object in lower case and a complete sentence for an isolated list item.
+const objective = new RegExp(
+  String.raw`^[dD]\. (?:Analizar|Aplicar|Comparar|Describir|Diseñar|Elaborar|Evaluar|Identificar|Interpretar|Resolver|Utilizar) \p{Ll}{3,}s(?: ${modifier.source})?\.$`,
+  "u",
+);
+const researchAbbreviation = /^(?:\p{Lu}\p{Ll}+(?: \p{Ll}+)* )?I\+ ?D\.$/u;
+const listTopic =
+  /^[dD]\. (\p{Lu}\p{Ll}+) (?:y|e|de|en|con|para) (\p{Ll}+)\.?$/u;
+const nominalization = /(?:ción|sión|miento|aje|dad)$/u;
+
+export function academicPrefix(line: string, previous: string, next: string) {
+  if (objective.test(line) || researchAbbreviation.test(line)) return true;
+  // Even within a C/D/E sequence, require an academic subject and a
+  // second subject or action noun. A pair of surnames can include "de".
+  const topic = listTopic.exec(line);
+  if (!topic?.[1] || !topic[2] || !object.test(topic[1].toLowerCase()))
+    return false;
+  if (!object.test(topic[2]) && !nominalization.test(topic[2])) return false;
+  return line.startsWith("d.")
+    ? /^c\. \p{L}/u.test(previous) && /^e\. \p{L}/u.test(next)
+    : /^C\. \p{L}/u.test(previous) && /^E\. \p{L}/u.test(next);
+}
+
 function independentActivity(line: string, verified: boolean) {
   const title = topic.exec(line)?.[1];
   if (title) return verified && object.test(title.toLowerCase());

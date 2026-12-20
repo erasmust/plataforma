@@ -64,6 +64,7 @@ function extractInlineKeyValue(
 type PositionedLine = {
   personalCell?: boolean;
   tutoringCell?: boolean;
+  inlinePrefix?: boolean;
   text: string;
   x: number;
   y: number;
@@ -162,6 +163,7 @@ function reconstructPageLines(
       : [];
     let roleInItems = false;
     let tutoringInItems = false;
+    let prefixInItems = false;
     if (rules && parts.length > 1) {
       let joinedSpaced = "";
       let joinedCompact = "";
@@ -183,7 +185,7 @@ function reconstructPageLines(
           joinedNoSpace += part.replace(/\s+/g, "");
         }
       }
-      const prefixInItems =
+      prefixInItems =
         (!!prefix &&
           (parts.some((part) => prefix.test(part)) ||
             startsMatch(spacedStarts, joinedSpaced, prefix) ||
@@ -194,16 +196,14 @@ function reconstructPageLines(
             embeddedPrefix.test(joinedSpaced) ||
             embeddedPrefix.test(joinedCompact)));
       roleInItems =
-        prefixInItems ||
         parts.some((part) => rules.personalRole.test(part)) ||
         rules.personalRole.test(joinedSpaced) ||
         rules.personalRole.test(joinedCompact);
       tutoringInItems =
-        prefixInItems ||
-        (!!cellLabel &&
-          (startsMatch(spacedStarts, joinedSpaced, cellLabel) ||
-            startsMatch(compactStarts, joinedCompact, cellLabel) ||
-            matchesEmbeddedLabel(joinedCompact, cellLabel)));
+        !!cellLabel &&
+        (startsMatch(spacedStarts, joinedSpaced, cellLabel) ||
+          startsMatch(compactStarts, joinedCompact, cellLabel) ||
+          matchesEmbeddedLabel(joinedCompact, cellLabel));
     }
     let line = "";
     let prevEnd: number | null = null;
@@ -227,13 +227,13 @@ function reconstructPageLines(
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
       const notCover =
         !!rules && parts.length > 1 && !rules.cover.test(cleaned);
+      const role =
+        notCover &&
+        (roleInItems || tutoringInItems || rules.personalRole.test(cleaned));
       lines.push({
-        personalCell:
-          notCover &&
-          (roleInItems ||
-            !!tutoringInItems ||
-            rules.personalRole.test(cleaned)),
-        tutoringCell: notCover && !!tutoringInItems,
+        personalCell: notCover && (prefixInItems || role),
+        tutoringCell: notCover && (prefixInItems || tutoringInItems),
+        inlinePrefix: prefixInItems && !role && isInlineRun(bucket.items),
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,
@@ -243,6 +243,22 @@ function reconstructPageLines(
   }
 
   return lines;
+}
+
+// Ignore synthetic space items. A gap wider than ordinary list indentation,
+// an overlap or a different baseline can join unrelated columns.
+function isInlineRun(items: StructuredTextItem[]): boolean {
+  let previous: StructuredTextItem | undefined;
+  for (const item of items) {
+    if (!item.str.trim()) continue;
+    if (previous) {
+      const gap = item.x - previous.x - previous.width;
+      const em = Math.min(previous.fontSize, item.fontSize);
+      if (item.y !== previous.y || gap < 0 || gap > 1.25 * em) return false;
+    }
+    previous = item;
+  }
+  return true;
 }
 
 // Keep the original text items for the row check, including items filtered
@@ -451,6 +467,10 @@ export async function parsePdfDocument(
         if (layout[index]?.personalCell) {
           sec.pdfPersonalCells ??= { heading: false, rows: [] };
           sec.pdfPersonalCells.rows.push(sec.lines.length);
+          if (layout[index]?.inlinePrefix) {
+            sec.pdfPersonalCells.inlinePrefixRows ??= [];
+            sec.pdfPersonalCells.inlinePrefixRows.push(sec.lines.length);
+          }
           if (layout[index]?.tutoringCell) {
             sec.pdfPersonalCells.tutoringRows ??= [];
             sec.pdfPersonalCells.tutoringRows.push(sec.lines.length);

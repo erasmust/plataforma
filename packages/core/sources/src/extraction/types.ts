@@ -57,6 +57,8 @@ export type StructuredSection = {
     heading: boolean;
     rows: number[];
     tutoringRows?: number[];
+    /** A possible honorific alone triggered the guard within one run of text. */
+    inlinePrefixRows?: number[];
   };
   path: string[];
   page: number | null;
@@ -275,6 +277,8 @@ export type PiiProfileRules = {
   pdfNamePrefix?: RegExp;
   /** Honorifics embedded after academic text within a single PDF item or line. */
   pdfEmbeddedNamePrefix?: RegExp;
+  /** Positive evidence distinguishing academic notation from an honorific. */
+  pdfAcademicPrefix?: (line: string, previous: string, next: string) => boolean;
   /** A bare role can introduce an impersonal assignment within a syllabus.
    * All three original lines must match in a single section on one page. */
   pdfAnonymousAssignment?: {

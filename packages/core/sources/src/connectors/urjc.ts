@@ -22,7 +22,7 @@ import {
 import type { ContentNormalizer } from "../normalizer.ts";
 import type { SourceRecord } from "../repository.ts";
 import type { ConnectorFetchOptions, SourceConnector } from "./types.ts";
-import { tutoringAssignment } from "./urjc-tutoring.ts";
+import { academicPrefix, tutoringAssignment } from "./urjc-tutoring.ts";
 
 export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 /** FU-01: 1 request every 10 seconds (matching www.urjc.es Crawl-delay: 10). */
@@ -200,6 +200,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   pii: {
     continueInlineAcrossPages: true,
     pdfWrappedContacts: true,
+    pdfAcademicPrefix: academicPrefix,
     pdfNamePrefix:
       /^(?:(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\s*\.|(?:dr|prof|d|sr)(?:\s*\.)?\s*[ªº](?:\s*\.)?)/iu,
     pdfEmbeddedNamePrefix:

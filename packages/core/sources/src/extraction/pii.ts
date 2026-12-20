@@ -938,7 +938,26 @@ export function sanitizeDocumentPii(
     }
     if (name) {
       const personal = cells.get(section.id) ?? new Map<number, PrivateCell>();
+      const inlinePrefixes = new Set(pdfPersonalCells?.inlinePrefixRows);
+      // Only intact neighbours in this section can corroborate an enumeration.
+      // This check never clears an existing mask or a pending name guard.
+      const intact = (row: number) =>
+        lines[row] === section.lines[row] && !personal.has(row)
+          ? (lines[row] ?? "")
+          : "";
+      const academicPrefix = (row: number) => {
+        const line = intact(row);
+        return (
+          !!line &&
+          rules?.pdfAcademicPrefix?.(
+            line,
+            breaks?.has(row) ? "" : intact(row - 1),
+            breaks?.has(row + 1) ? "" : intact(row + 1),
+          )
+        );
+      };
       for (const row of pdfPersonalCells?.rows ?? []) {
+        if (inlinePrefixes.has(row) && academicPrefix(row)) continue;
         name.ambiguous = true;
         if (!personal.has(row)) personal.set(row, { pending: true });
       }
@@ -955,7 +974,7 @@ export function sanitizeDocumentPii(
             (tutoring &&
               (line !== original || !assignment?.label.test(line))) ||
             literalRules.standaloneRole.test(line) ||
-            (assignment && hasNamePrefix(line, name))
+            (assignment && hasNamePrefix(line, name) && !academicPrefix(row))
           ) {
             name.ambiguous = true;
             personal.set(row, { pending: false });
