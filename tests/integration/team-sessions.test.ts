@@ -894,6 +894,111 @@ async function expectRacingSignInRequiredTwoFactor(
 }
 
 describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)", () => {
+  it.each(["read", "rotate"] as const)(
+    "expires the password session cookie when trusted-device storage fails during %s",
+    async (operation) => {
+      const { email, userId, verificationHeaders } = await signUpVerified();
+      const { secret } = await enableAndVerifyTotp(verificationHeaders);
+      const auth = getAuth();
+      const authContext = await auth.$context;
+      const pending = await auth.api.signInEmail({
+        body: { email, password: PASSWORD },
+        returnHeaders: true,
+      });
+      expect(pending.response).toMatchObject({ twoFactorRedirect: true });
+      const confirmed = await auth.api.verifyTOTP({
+        body: { code: totp(secret), trustDevice: true },
+        headers: cookieHeaders(pending.headers),
+        returnHeaders: true,
+      });
+      const trustCookieName = authContext.createAuthCookie("trust_device").name;
+      const trustCookie = confirmed.headers
+        .getSetCookie()
+        .find((cookie) => cookie.startsWith(`${trustCookieName}=`))
+        ?.split(";", 1)[0];
+      if (!trustCookie) throw new Error("expected a trusted-device cookie");
+
+      const signInFromDevice = () =>
+        auth.handler(
+          new Request(new URL("/api/auth/sign-in/email", BASE_URL), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              origin: BASE_URL,
+              "x-envoy-external-address":
+                operation === "read" ? "192.0.2.40" : "192.0.2.41",
+              cookie: trustCookie,
+            },
+            body: JSON.stringify({ email, password: PASSWORD }),
+          }),
+        );
+      const removeBlocker =
+        operation === "rotate"
+          ? await installStorageBlocker(
+              "verification",
+              "DELETE",
+              "value",
+              userId,
+            )
+          : undefined;
+      const read =
+        operation === "read"
+          ? vi
+              .spyOn(authContext.internalAdapter, "findVerificationValue")
+              .mockImplementationOnce(async (identifier) => {
+                // Make the normal adapter surface a sanitized PostgreSQL read failure.
+                await authContext.adapter.findMany({
+                  model: "verification",
+                  where: [{ field: "identifier", value: identifier }],
+                  offset: -1,
+                });
+                return null;
+              })
+          : undefined;
+      const before = (await activeSessionTokensFor(userId)).length;
+      const tokenCookie = authContext.authCookies.sessionToken.name;
+      try {
+        const response = await signInFromDevice();
+        expect(response.status).toBe(500);
+        const cookies = response.headers
+          .getSetCookie()
+          .filter((cookie) => cookie.startsWith(`${tokenCookie}=`));
+        expect(cookies.length).toBeGreaterThan(0);
+        expect(
+          cookies.every(
+            (cookie) =>
+              cookie.startsWith(`${tokenCookie}=;`) &&
+              /max-age=0/i.test(cookie),
+          ),
+        ).toBe(true);
+        expect(await response.json()).toEqual({
+          message: "Authentication storage operation failed",
+        });
+        expect(await activeSessionTokensFor(userId)).toHaveLength(before);
+      } finally {
+        read?.mockRestore();
+        await removeBlocker?.();
+      }
+
+      const retry = await signInFromDevice();
+      expect(retry.status).toBe(200);
+      expect(
+        await getAuth().api.getSession({
+          headers: cookieHeaders(retry.headers),
+        }),
+      ).toMatchObject({ user: { id: userId, twoFactorEnabled: true } });
+      expect(
+        retry.headers
+          .getSetCookie()
+          .some(
+            (cookie) =>
+              cookie.startsWith(`${trustCookieName}=`) &&
+              cookie.split(";", 1)[0] !== trustCookie,
+          ),
+      ).toBe(true);
+    },
+  );
+
   it.each([false, true])(
     "expires the password session cookie on a late storage failure (revocation unavailable: %s)",
     async (deleteFails) => {
