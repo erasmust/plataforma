@@ -13,6 +13,26 @@ export type FakeAiAdapterOptions = {
   provider?: string;
   structuredCostMicroEur?: number;
   embeddingsCostMicroEur?: number;
+  /**
+   * Optional pre-call upper-bound cost estimator or fixed value in micro-euros
+   * (AR-18). Defaults to `structuredCostMicroEur`. Pass `null` or a custom
+   * value/function to simulate unknown, conservative, or invalid estimates.
+   */
+  structuredMaxCostMicroEur?:
+    | number
+    | null
+    | ((
+        request: StructuredGenerationAdapterRequest,
+      ) => number | null | undefined);
+  /**
+   * Optional pre-call upper-bound cost estimator or fixed value in micro-euros
+   * (AR-18). Defaults to `embeddingsCostMicroEur`. Pass `null` or a custom
+   * value/function to simulate unknown, conservative, or invalid estimates.
+   */
+  embeddingsMaxCostMicroEur?:
+    | number
+    | null
+    | ((request: EmbedTextsAdapterRequest) => number | null | undefined);
   embeddingDimensions?: number;
   onGenerateStructured?: (
     request: StructuredGenerationAdapterRequest,
@@ -63,6 +83,10 @@ export class FakeAiAdapter implements AiProviderAdapter {
 
   private readonly structuredCostMicroEur: number;
   private readonly embeddingsCostMicroEur: number;
+  private readonly structuredMaxCostOverride?: FakeAiAdapterOptions["structuredMaxCostMicroEur"];
+  private readonly embeddingsMaxCostOverride?: FakeAiAdapterOptions["embeddingsMaxCostMicroEur"];
+  private readonly hasStructuredMaxCostOverride: boolean;
+  private readonly hasEmbeddingsMaxCostOverride: boolean;
   private readonly embeddingDimensions: number;
   private readonly onGenerateStructured?: FakeAiAdapterOptions["onGenerateStructured"];
   private readonly onEmbedTexts?: FakeAiAdapterOptions["onEmbedTexts"];
@@ -85,6 +109,14 @@ export class FakeAiAdapter implements AiProviderAdapter {
     this.provider = provider;
     this.structuredCostMicroEur = structuredCost;
     this.embeddingsCostMicroEur = embeddingsCost;
+    this.hasStructuredMaxCostOverride =
+      "structuredMaxCostMicroEur" in options &&
+      options.structuredMaxCostMicroEur !== undefined;
+    this.hasEmbeddingsMaxCostOverride =
+      "embeddingsMaxCostMicroEur" in options &&
+      options.embeddingsMaxCostMicroEur !== undefined;
+    this.structuredMaxCostOverride = options.structuredMaxCostMicroEur;
+    this.embeddingsMaxCostOverride = options.embeddingsMaxCostMicroEur;
     this.embeddingDimensions = dimensions;
     this.onGenerateStructured = options.onGenerateStructured;
     this.onEmbedTexts = options.onEmbedTexts;
@@ -93,6 +125,30 @@ export class FakeAiAdapter implements AiProviderAdapter {
 
   get callCount(): number {
     return this.structuredCalls.length + this.embedCalls.length;
+  }
+
+  estimateStructuredMaxCostMicroEur(
+    request: StructuredGenerationAdapterRequest,
+  ): number | null | undefined {
+    if (!this.hasStructuredMaxCostOverride) {
+      return this.structuredCostMicroEur;
+    }
+    if (typeof this.structuredMaxCostOverride === "function") {
+      return this.structuredMaxCostOverride(request);
+    }
+    return this.structuredMaxCostOverride;
+  }
+
+  estimateEmbedMaxCostMicroEur(
+    request: EmbedTextsAdapterRequest,
+  ): number | null | undefined {
+    if (!this.hasEmbeddingsMaxCostOverride) {
+      return this.embeddingsCostMicroEur;
+    }
+    if (typeof this.embeddingsMaxCostOverride === "function") {
+      return this.embeddingsMaxCostOverride(request);
+    }
+    return this.embeddingsMaxCostOverride;
   }
 
   async generateStructured(

@@ -35,6 +35,7 @@ export {
   type UtcMonthRange,
 } from "./service.ts";
 export {
+  type AiBudgetBlockReason,
   type AiCostBreakdownRow,
   type AiCostSummary,
   type AiOperation,
@@ -46,6 +47,7 @@ export {
   type AiRunStatus,
   type AiRunSummary,
   type AiUsage,
+  aiBudgetBlockReasons,
   aiOperations,
   aiRunStatuses,
   type EmbedTextsAdapterRequest,

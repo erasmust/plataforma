@@ -1,7 +1,12 @@
 import { type Db, getDb } from "@ea/db";
-import { and, desc, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { computeWarningThresholdMicroEur, readAiPortEnv } from "./env.ts";
-import { aiRun } from "./schema.ts";
+import {
+  aiBudgetReconciliation,
+  aiBudgetReservation,
+  aiBudgetSettlement,
+  aiRun,
+} from "./schema.ts";
 import { getUtcMonthRange } from "./service.ts";
 import type {
   AiCostBreakdownRow,
@@ -47,64 +52,87 @@ export async function getAiCostSummary(
     lt(aiRun.createdAt, end),
   );
 
-  const [totalsRows, breakdownRows, recentRows] = await Promise.all([
-    db
-      .select({
-        runsCount: sql<string>`COUNT(*)::text`,
-        succeededRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'succeeded')::text`,
-        failedRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'failed')::text`,
-        disabledRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'disabled')::text`,
-        budgetExceededRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'budget_exceeded')::text`,
-        cacheHitsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.cacheHit} = true AND ${aiRun.status} = 'succeeded')::text`,
-        spentMicroEur: sql<string>`COALESCE(SUM(${aiRun.costMicroEur}), 0)::text`,
-      })
-      .from(aiRun)
-      .where(monthFilter),
+  const [totalsRows, reservationRows, breakdownRows, recentRows] =
+    await Promise.all([
+      db
+        .select({
+          runsCount: sql<string>`COUNT(*)::text`,
+          succeededRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'succeeded')::text`,
+          failedRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'failed')::text`,
+          disabledRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'disabled')::text`,
+          budgetExceededRunsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.status} = 'budget_exceeded')::text`,
+          cacheHitsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.cacheHit} = true AND ${aiRun.status} = 'succeeded')::text`,
+          spentMicroEur: sql<string>`COALESCE(SUM(${aiRun.costMicroEur}), 0)::bigint::text`,
+        })
+        .from(aiRun)
+        .where(monthFilter),
 
-    db
-      .select({
-        operation: aiRun.operation,
-        provider: aiRun.provider,
-        model: aiRun.model,
-        runsCount: sql<string>`COUNT(*)::text`,
-        cacheHitsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.cacheHit} = true AND ${aiRun.status} = 'succeeded')::text`,
-        inputTokens: sql<string>`COALESCE(SUM(${aiRun.inputTokens}), 0)::text`,
-        outputTokens: sql<string>`COALESCE(SUM(${aiRun.outputTokens}), 0)::text`,
-        costMicroEur: sql<string>`COALESCE(SUM(${aiRun.costMicroEur}), 0)::text`,
-      })
-      .from(aiRun)
-      .where(monthFilter)
-      .groupBy(aiRun.operation, aiRun.provider, aiRun.model)
-      .orderBy(
-        desc(sql`COALESCE(SUM(${aiRun.costMicroEur}), 0)`),
-        desc(sql`COUNT(*)`),
-        aiRun.operation,
-        aiRun.provider,
-        aiRun.model,
-      ),
+      db
+        .select({
+          pendingReservationsCount: sql<string>`COUNT(*)::text`,
+          reservedMicroEur: sql<string>`COALESCE(SUM(GREATEST(${aiBudgetReservation.reservedMicroEur}, COALESCE(${aiBudgetReconciliation.costMicroEur}, 0))), 0)::bigint::text`,
+        })
+        .from(aiBudgetReservation)
+        .leftJoin(
+          aiBudgetReconciliation,
+          eq(aiBudgetReconciliation.reservationId, aiBudgetReservation.id),
+        )
+        .where(
+          and(
+            eq(aiBudgetReservation.monthUtc, monthUtc),
+            sql`NOT EXISTS (
+              SELECT 1
+              FROM ${aiBudgetSettlement}
+              WHERE ${aiBudgetSettlement.reservationId} = ${aiBudgetReservation.id}
+            )`,
+          ),
+        ),
 
-    db
-      .select({
-        id: aiRun.id,
-        operation: aiRun.operation,
-        provider: aiRun.provider,
-        model: aiRun.model,
-        inputHash: aiRun.inputHash,
-        cacheHit: aiRun.cacheHit,
-        status: aiRun.status,
-        inputTokens: aiRun.inputTokens,
-        outputTokens: aiRun.outputTokens,
-        costMicroEur: aiRun.costMicroEur,
-        durationMs: aiRun.durationMs,
-        createdAt: aiRun.createdAt,
-      })
-      .from(aiRun)
-      .where(monthFilter)
-      .orderBy(desc(aiRun.createdAt), desc(aiRun.id))
-      .limit(recentLimit),
-  ]);
+      db
+        .select({
+          operation: aiRun.operation,
+          provider: aiRun.provider,
+          model: aiRun.model,
+          runsCount: sql<string>`COUNT(*)::text`,
+          cacheHitsCount: sql<string>`COUNT(*) FILTER (WHERE ${aiRun.cacheHit} = true AND ${aiRun.status} = 'succeeded')::text`,
+          inputTokens: sql<string>`COALESCE(SUM(${aiRun.inputTokens}), 0)::text`,
+          outputTokens: sql<string>`COALESCE(SUM(${aiRun.outputTokens}), 0)::text`,
+          costMicroEur: sql<string>`COALESCE(SUM(${aiRun.costMicroEur}), 0)::text`,
+        })
+        .from(aiRun)
+        .where(monthFilter)
+        .groupBy(aiRun.operation, aiRun.provider, aiRun.model)
+        .orderBy(
+          desc(sql`COALESCE(SUM(${aiRun.costMicroEur}), 0)`),
+          desc(sql`COUNT(*)`),
+          aiRun.operation,
+          aiRun.provider,
+          aiRun.model,
+        ),
+
+      db
+        .select({
+          id: aiRun.id,
+          operation: aiRun.operation,
+          provider: aiRun.provider,
+          model: aiRun.model,
+          inputHash: aiRun.inputHash,
+          cacheHit: aiRun.cacheHit,
+          status: aiRun.status,
+          inputTokens: aiRun.inputTokens,
+          outputTokens: aiRun.outputTokens,
+          costMicroEur: aiRun.costMicroEur,
+          durationMs: aiRun.durationMs,
+          createdAt: aiRun.createdAt,
+        })
+        .from(aiRun)
+        .where(monthFilter)
+        .orderBy(desc(aiRun.createdAt), desc(aiRun.id))
+        .limit(recentLimit),
+    ]);
 
   const totals = totalsRows[0];
+  const reservations = reservationRows[0];
   const runsCount = parseSafeInt(totals?.runsCount);
   const succeededRunsCount = parseSafeInt(totals?.succeededRunsCount);
   const failedRunsCount = parseSafeInt(totals?.failedRunsCount);
@@ -112,6 +140,10 @@ export async function getAiCostSummary(
   const budgetExceededRunsCount = parseSafeInt(totals?.budgetExceededRunsCount);
   const cacheHitsCount = parseSafeInt(totals?.cacheHitsCount);
   const spentMicroEur = parseSafeInt(totals?.spentMicroEur);
+  const reservedMicroEur = parseSafeInt(reservations?.reservedMicroEur);
+  const pendingReservationsCount = parseSafeInt(
+    reservations?.pendingReservationsCount,
+  );
 
   const warningThresholdMicroEur = computeWarningThresholdMicroEur(
     config.monthlyBudgetMicroEur,
@@ -159,6 +191,8 @@ export async function getAiCostSummary(
     monthUtc,
     aiEnabled: config.aiEnabled,
     spentMicroEur,
+    reservedMicroEur,
+    pendingReservationsCount,
     budgetMicroEur: config.monthlyBudgetMicroEur,
     warningRatio: config.budgetWarningRatio,
     warningThresholdMicroEur,
