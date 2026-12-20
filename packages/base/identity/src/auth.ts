@@ -3,7 +3,12 @@ import { type DbTransaction, getDb } from "@ea/db";
 import { createEmailSender } from "@ea/notifications";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+  isAPIError,
+} from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { twoFactor } from "better-auth/plugins";
 import { and, eq, relations } from "drizzle-orm";
@@ -17,6 +22,9 @@ import * as schema from "./schema.ts";
 const MIN_PASSWORD_LENGTH = 10;
 const RESET_PASSWORD_TOKEN_EXPIRES_IN = 3600;
 const DISABLE_TWO_FACTOR_PATH = "/two-factor/disable";
+const ENABLE_TWO_FACTOR_PATH = "/two-factor/enable";
+const VERIFY_TOTP_PATH = "/two-factor/verify-totp";
+const CHANGE_PASSWORD_PATH = "/change-password";
 
 const authTables = {
   user: schema.user,
@@ -130,7 +138,7 @@ export function isTwoFactorActivationUpdate(
   path: string | undefined,
   twoFactorEnabled: unknown,
 ): boolean {
-  return path === "/two-factor/verify-totp" && twoFactorEnabled === true;
+  return path === VERIFY_TOTP_PATH && twoFactorEnabled === true;
 }
 
 /**
@@ -186,19 +194,41 @@ export function needsFreshSessionTwoFactorCheck(
 ): boolean {
   if (
     path === "/sign-in/email" ||
-    path === "/two-factor/verify-totp" ||
+    path === VERIFY_TOTP_PATH ||
     path === "/two-factor/verify-backup-code"
   ) {
     return false;
   }
   return !(
-    path === "/change-password" &&
+    path === CHANGE_PASSWORD_PATH &&
     session?.user?.id === userId &&
     session.user.twoFactorEnabled === true
   );
 }
 
 type UserRow = typeof schema.user.$inferSelect;
+type PendingFactor = Pick<
+  typeof schema.twoFactor.$inferSelect,
+  "id" | "secret"
+>;
+
+async function authStorage<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (isAPIError(error)) throw error;
+    // Drizzle errors include bound values, which can contain live credentials.
+    throw new APIError("INTERNAL_SERVER_ERROR", {
+      message: "Authentication storage operation failed",
+    });
+  }
+}
+
+function authTransaction<T>(
+  work: (tx: DbTransaction) => Promise<T>,
+): Promise<T> {
+  return authStorage(() => getDb().transaction(work));
+}
 
 const COMMITTED_TWO_FACTOR_USER = Symbol("committedTwoFactorUser");
 
@@ -238,17 +268,19 @@ async function readFreshUserTwoFactorState(
   userId: string,
 ): Promise<{ exists: false } | { exists: true; twoFactorEnabled: boolean }> {
   // Serialize session checks with the user lock taken by 2FA transitions.
-  const [row] = await getDb()
-    .select({ twoFactorEnabled: schema.user.twoFactorEnabled })
-    .from(schema.user)
-    .where(eq(schema.user.id, userId))
-    .for("share");
+  const [row] = await authStorage(async () =>
+    getDb()
+      .select({ twoFactorEnabled: schema.user.twoFactorEnabled })
+      .from(schema.user)
+      .where(eq(schema.user.id, userId))
+      .for("share"),
+  );
   if (!row) return { exists: false };
   return { exists: true, twoFactorEnabled: row.twoFactorEnabled === true };
 }
 
 async function lockAndVerifyTwoFactorSession(
-  tx: DbTransaction,
+  tx: Pick<DbTransaction, "select">,
   userId: string,
   sessionToken: string,
   expectedEnabled: boolean,
@@ -295,10 +327,29 @@ async function lockAndVerifyTwoFactorSession(
 async function activateTwoFactorAtomically(
   userId: string,
   sessionToken: string,
+  pendingFactor: PendingFactor,
 ): Promise<UserRow> {
   const now = new Date();
-  return getDb().transaction(async (tx) => {
+  return authTransaction(async (tx) => {
     await lockAndVerifyTwoFactorSession(tx, userId, sessionToken, false);
+
+    // Confirm the exact pending factor whose TOTP Better Auth verified.
+    const [updatedTwoFactor] = await tx
+      .update(schema.twoFactor)
+      .set({ verified: true })
+      .where(
+        and(
+          eq(schema.twoFactor.id, pendingFactor.id),
+          eq(schema.twoFactor.userId, userId),
+          eq(schema.twoFactor.secret, pendingFactor.secret),
+          eq(schema.twoFactor.verified, false),
+        ),
+      )
+      .returning({ id: schema.twoFactor.id });
+
+    if (!updatedTwoFactor) {
+      throw enrollmentChanged();
+    }
 
     // Revoke every pre-2FA session, flip two_factor_enabled = true, mark the
     // TOTP factor verified, and audit mfa.enabled in one atomic transaction.
@@ -316,19 +367,6 @@ async function activateTwoFactorAtomically(
       throw new APIError("UNAUTHORIZED", {
         code: "UNAUTHORIZED",
         message: "Unauthorized",
-      });
-    }
-
-    const updatedTwoFactor = await tx
-      .update(schema.twoFactor)
-      .set({ verified: true })
-      .where(eq(schema.twoFactor.userId, userId))
-      .returning({ id: schema.twoFactor.id });
-
-    if (updatedTwoFactor.length === 0) {
-      throw new APIError("BAD_REQUEST", {
-        code: "TOTP_NOT_ENABLED",
-        message: "Two-factor TOTP is not enabled",
       });
     }
 
@@ -350,7 +388,7 @@ async function disableTwoFactorAtomically(
   userId: string,
   sessionToken: string,
 ): Promise<UserRow> {
-  return getDb().transaction(async (tx) => {
+  return authTransaction(async (tx) => {
     await lockAndVerifyTwoFactorSession(tx, userId, sessionToken, true);
 
     const factors = await tx
@@ -398,9 +436,9 @@ async function rejectUnverifiedSessionIfTwoFactorActive(
 ): Promise<void> {
   const fresh = await readFreshUserTwoFactorState(userId);
   if (!fresh.exists || fresh.twoFactorEnabled) {
-    await getDb()
-      .delete(schema.session)
-      .where(eq(schema.session.id, sessionId));
+    await authStorage(async () =>
+      getDb().delete(schema.session).where(eq(schema.session.id, sessionId)),
+    );
     throw new APIError("UNAUTHORIZED", {
       code: "UNAUTHORIZED",
       message: "Unauthorized",
@@ -471,22 +509,105 @@ async function syncSignInTwoFactorState(ctx: AuthHookContext): Promise<void> {
   }
 }
 
+type AuthAdapter = AuthHookContext["context"]["adapter"];
+
+function enrollmentChanged() {
+  return new APIError("BAD_REQUEST", {
+    code: "TOTP_NOT_ENABLED",
+    message: "Two-factor enrollment changed",
+  });
+}
+
+/** Only an inactive account with a live session can write a pending factor. */
+function guardPendingEnrollment(
+  adapter: AuthAdapter,
+  userId: string,
+  write: AuthAdapter["transaction"],
+): AuthAdapter {
+  return {
+    ...adapter,
+    create(data) {
+      if (data.model !== "twoFactor") return adapter.create(data);
+      return write(async (tx) => {
+        const existing = await tx.findOne({
+          model: "twoFactor",
+          where: [{ field: "userId", value: userId }],
+        });
+        if (existing) throw enrollmentChanged();
+        return tx.create(data);
+      });
+    },
+    update<T>(data: Parameters<AuthAdapter["update"]>[0]) {
+      if (data.model !== "twoFactor") return adapter.update<T>(data);
+      return write(async (tx) => {
+        const updated = await tx.update<T>({
+          ...data,
+          where: [
+            ...data.where,
+            { field: "userId", value: userId },
+            { field: "verified", value: false },
+          ],
+        });
+        if (!updated) throw enrollmentChanged();
+        return updated;
+      });
+    },
+  };
+}
+
+/** Keep the pending factor read by the verifier in this request only. */
+function observePendingEnrollment(adapter: AuthAdapter) {
+  let pendingFactor: PendingFactor | undefined;
+  const scopedAdapter: AuthAdapter = {
+    ...adapter,
+    async findOne<T>(data: Parameters<AuthAdapter["findOne"]>[0]) {
+      const row = await adapter.findOne<T>(data);
+      if (
+        data.model === "twoFactor" &&
+        row &&
+        typeof row === "object" &&
+        "verified" in row &&
+        row.verified === false &&
+        "id" in row &&
+        typeof row.id === "string" &&
+        "secret" in row &&
+        typeof row.secret === "string"
+      ) {
+        pendingFactor = { id: row.id, secret: row.secret };
+      }
+      return row;
+    },
+  };
+  return {
+    adapter: scopedAdapter,
+    getPendingTotpFactor: () => pendingFactor,
+  };
+}
+
 function createAuth() {
   const env = readIdentityEnv();
   // Throws at startup if the transport is invalid (e.g. console in production).
   const email = createEmailSender();
   const authDb = createAuthDb();
-  const baseDatabase = drizzleAdapter(authDb, {
-    provider: "pg",
-    // Better Auth model name -> Drizzle table (all in the "identity" schema).
-    schema: authTables,
-  });
+  const makeDatabase = (db: Parameters<typeof drizzleAdapter>[0]) =>
+    drizzleAdapter(db, {
+      provider: "pg",
+      // Better Auth model name -> Drizzle table (all in the "identity" schema).
+      schema: authTables,
+    });
+  const baseDatabase = makeDatabase(authDb);
   // Reuse the committed 2FA transition instead of issuing an unguarded update.
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
     const originalUpdate = adapter.update.bind(adapter);
     return {
       ...adapter,
+      create: (data) => authStorage(() => adapter.create(data)),
+      findOne: (data) => authStorage(() => adapter.findOne(data)),
+      findMany: (data) => authStorage(() => adapter.findMany(data)),
+      delete: (data) => authStorage(() => adapter.delete(data)),
+      deleteMany: (data) => authStorage(() => adapter.deleteMany(data)),
+      updateMany: (data) => authStorage(() => adapter.updateMany(data)),
       async update(data) {
         if (data.model === "user") {
           const committedUser = readCommittedTwoFactorUser(data.update);
@@ -494,7 +615,7 @@ function createAuth() {
             return committedUser as never;
           }
         }
-        return originalUpdate(data);
+        return authStorage(() => originalUpdate(data));
       },
     };
   };
@@ -610,8 +731,49 @@ function createAuth() {
             message: "Password is required to delete account",
           });
         }
+        const adapter = ctx.context.adapter;
+        if (
+          ctx.path === ENABLE_TWO_FACTOR_PATH ||
+          ctx.path === CHANGE_PASSWORD_PATH
+        ) {
+          const current = await getSessionFromCtx(ctx, {
+            disableCookieCache: true,
+            disableRefresh: true,
+          });
+          const session = extractTwoFactorSession(current);
+          if (!session) {
+            throw new APIError("UNAUTHORIZED", {
+              code: "UNAUTHORIZED",
+              message: "Unauthorized",
+            });
+          }
+          const { userId, sessionToken } = session;
+          const rotating = ctx.path === CHANGE_PASSWORD_PATH;
+          const expectedEnabled =
+            rotating && current?.user.twoFactorEnabled === true;
+          // Better Auth deletes the original session before it creates the
+          // replacement. Validate it and hold the locks across that transaction.
+          const withLockedSession: AuthAdapter["transaction"] = (operation) =>
+            authStorage(() =>
+              authDb.transaction(async (tx) => {
+                await lockAndVerifyTwoFactorSession(
+                  tx,
+                  userId,
+                  sessionToken,
+                  expectedEnabled,
+                );
+                return operation(makeDatabase(tx)(ctx.context.options));
+              }),
+            );
+          const scopedAdapter = rotating
+            ? { ...adapter, transaction: withLockedSession }
+            : guardPendingEnrollment(adapter, userId, withLockedSession);
+          return { context: { context: { adapter: scopedAdapter } } };
+        }
+        if (ctx.path === VERIFY_TOTP_PATH) {
+          return { context: { context: observePendingEnrollment(adapter) } };
+        }
         if (ctx.path === DISABLE_TWO_FACTOR_PATH) {
-          const adapter = ctx.context.adapter;
           return {
             context: {
               context: {
@@ -692,13 +854,24 @@ function createAuth() {
                 message: "Unauthorized",
               });
             }
-            const transition = disabling
-              ? disableTwoFactorAtomically
-              : activateTwoFactorAtomically;
-            const updatedUser = await transition(
-              session.userId,
-              session.sessionToken,
-            );
+            let updatedUser: UserRow;
+            if (disabling) {
+              updatedUser = await disableTwoFactorAtomically(
+                session.userId,
+                session.sessionToken,
+              );
+            } else {
+              const enrollmentContext = ctx?.context as
+                | { getPendingTotpFactor?: () => PendingFactor | undefined }
+                | undefined;
+              const pendingFactor = enrollmentContext?.getPendingTotpFactor?.();
+              if (!pendingFactor) throw enrollmentChanged();
+              updatedUser = await activateTwoFactorAtomically(
+                session.userId,
+                session.sessionToken,
+                pendingFactor,
+              );
+            }
             return {
               data: attachCommittedTwoFactorUser(data, updatedUser),
             };
