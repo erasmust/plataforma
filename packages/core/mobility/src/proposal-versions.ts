@@ -497,7 +497,7 @@ export async function saveProposalVersion(
         .map(([analysisId, blockIds]) => ({ analysisId, blockIds }));
 
       const snapshot: ProposalSnapshot = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         unofficialMark: PROPOSAL_UNOFFICIAL_MARK,
         notice: PROPOSAL_RECOMMENDATION_NOTICE,
         savedAt: now.toISOString(),
