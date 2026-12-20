@@ -436,6 +436,10 @@ En FU-01, la sesión técnica y las redirecciones se limitan al portal de guías
 
 ### 12.6 Entornos
 
+**Cabeceras web (S-20, #334).** `apps/web/next.config.ts` aplica las cabeceras comunes, también a recursos estáticos. `apps/web/src/proxy.ts` añade una política de seguridad de contenido (CSP) distinta para páginas y API. Cada página usa un valor aleatorio por petición (*nonce*) que recibe Next.js y también el script de tema de `layout.tsx`. Leer las cabeceras en el layout exige renderizado dinámico. Los estilos en línea se mantienen por React y SVG, y las imágenes `data:` permiten mostrar el código QR. Solo en desarrollo se admite `unsafe-eval`. La API parte de `default-src 'none'`. La política impide incrustar las páginas en marcos y limita las referencias de navegación al mismo origen.
+
+Con HTTPS se envía HSTS durante un año, incluidos los subdominios. El proxy usa el primer protocolo de `X-Forwarded-Proto` si lo recibe y, en su ausencia, el protocolo de la URL. La terminación TLS debe proporcionar el protocolo correcto. Las pruebas locales verifican las cabeceras con el protocolo simulado y los efectos de la CSP en Chromium. No verifican la negociación TLS del entorno de pruebas.
+
 | Entorno | Dónde | Cómo se actualiza |
 | --- | --- | --- |
 | Desarrollo | El PC de cada uno: PostgreSQL en Docker (puerto 5433), correo `console` | `pnpm dev` |
