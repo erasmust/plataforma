@@ -524,9 +524,10 @@ describe("S-23 agent evaluation harness", () => {
       const messages = JSON.parse(readFileSync(messagesPath, "utf8"));
       messages.StudentComparison.disclaimer =
         "Esto es una recomendación. Decide tu universidad.";
+      // Key order and whitespace are irrelevant to catalog content.
       writeFileSync(
         messagesPath,
-        `${JSON.stringify(messages, null, 2)}\n`,
+        JSON.stringify(Object.fromEntries(Object.entries(messages).reverse())),
         "utf8",
       );
 
