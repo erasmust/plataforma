@@ -181,7 +181,18 @@ export type AiSettleReservationResult = {
   spentMicroEur: number;
 };
 
-export interface AiPortStore {
+export interface LegacyAiPortStore {
+  findCache(key: AiCacheLookupKey): Promise<{ responseJson: unknown } | null>;
+  saveCache(
+    key: AiCacheLookupKey,
+    responseJson: unknown,
+    createdAt: Date,
+  ): Promise<void>;
+  insertRun(record: AiRunInsertRecord): Promise<string>;
+  getMonthlySpentMicroEur(start: Date, end: Date): Promise<number>;
+}
+
+export interface TransactionalAiPortStore {
   insertRun(record: AiRunInsertRecord): Promise<string>;
   prepareOperation(
     params: AiPrepareOperationParams,
@@ -198,6 +209,198 @@ export interface AiPortStore {
     reservationId: string,
     outcome: AiReconciliationOutcome,
   ): Promise<void>;
+}
+
+export type AiPortStore = TransactionalAiPortStore | LegacyAiPortStore;
+
+function isTransactionalAiPortStore(
+  store: AiPortStore,
+): store is TransactionalAiPortStore {
+  return (
+    "prepareOperation" in store &&
+    typeof store.prepareOperation === "function" &&
+    "settleReservation" in store &&
+    typeof store.settleReservation === "function"
+  );
+}
+
+const adaptedLegacyStores = new WeakMap<
+  LegacyAiPortStore,
+  TransactionalAiPortStore
+>();
+
+function adaptAiPortStore(store: AiPortStore): TransactionalAiPortStore {
+  if (isTransactionalAiPortStore(store)) {
+    return store;
+  }
+  const existing = adaptedLegacyStores.get(store);
+  if (existing) {
+    return existing;
+  }
+
+  const reservations = new Map<string, AiBudgetReservationRecord>();
+  const reconciliations = new Map<string, AiReconciliationOutcome>();
+  const settledIds = new Set<string>();
+
+  const getPendingReservedMicroEur = (monthUtc: string): number => {
+    let total = 0;
+    for (const reservation of reservations.values()) {
+      if (
+        reservation.monthUtc === monthUtc &&
+        !settledIds.has(reservation.id)
+      ) {
+        const pendingRec = reconciliations.get(reservation.id);
+        total += Math.max(
+          reservation.reservedMicroEur,
+          pendingRec?.costMicroEur ?? 0,
+        );
+      }
+    }
+    return total;
+  };
+
+  const reconcilePending = async (): Promise<void> => {
+    for (const reservation of reservations.values()) {
+      if (settledIds.has(reservation.id)) continue;
+      const pending = reconciliations.get(reservation.id);
+      if (!pending) continue;
+      await store.insertRun({
+        operation: reservation.operation,
+        provider: reservation.provider,
+        model: reservation.model,
+        inputHash: reservation.inputHash,
+        cacheHit: false,
+        status: pending.status,
+        inputTokens: pending.inputTokens,
+        outputTokens: pending.outputTokens,
+        costMicroEur: pending.costMicroEur,
+        durationMs: pending.durationMs,
+        createdAt: reservation.createdAt,
+      });
+      settledIds.add(reservation.id);
+    }
+  };
+
+  const adapted: TransactionalAiPortStore = {
+    insertRun: (record) => store.insertRun(record),
+
+    async prepareOperation(params) {
+      await reconcilePending();
+
+      const cached = await store.findCache(params.cacheKey);
+      if (cached !== null) {
+        const spentMicroEur = await store.getMonthlySpentMicroEur(
+          params.monthStart,
+          params.monthEnd,
+        );
+        return {
+          kind: "cache_hit",
+          responseJson: cached.responseJson,
+          spentMicroEur,
+        };
+      }
+
+      const actualSpentMicroEur = await store.getMonthlySpentMicroEur(
+        params.monthStart,
+        params.monthEnd,
+      );
+      const pendingReservedMicroEur = getPendingReservedMicroEur(
+        params.monthUtc,
+      );
+      const admission = evaluateBudgetAdmission({
+        maxCostMicroEur: params.maxCostMicroEur,
+        monthlyBudgetMicroEur: params.monthlyBudgetMicroEur,
+        actualSpentMicroEur,
+        pendingReservedMicroEur,
+      });
+
+      if (!admission.admitted || params.maxCostMicroEur === null) {
+        const runId = await store.insertRun({
+          operation: params.cacheKey.operation,
+          provider: params.cacheKey.provider,
+          model: params.cacheKey.model,
+          inputHash: params.cacheKey.inputHash,
+          cacheHit: false,
+          status: "budget_exceeded",
+          inputTokens: 0,
+          outputTokens: 0,
+          costMicroEur: 0,
+          durationMs: params.durationMs,
+          createdAt: params.createdAt,
+        });
+        return {
+          kind: "blocked",
+          runId,
+          spentMicroEur: admission.encumberedMicroEur,
+          budgetBlockReason: admission.blockReason ?? "insufficient_budget",
+        };
+      }
+
+      const reservation: AiBudgetReservationRecord = {
+        id: randomUUID(),
+        monthUtc: params.monthUtc,
+        operation: params.cacheKey.operation,
+        provider: params.cacheKey.provider,
+        model: params.cacheKey.model,
+        inputHash: params.cacheKey.inputHash,
+        reservedMicroEur: params.maxCostMicroEur,
+        createdAt: params.createdAt,
+      };
+      reservations.set(reservation.id, reservation);
+      return { kind: "reserved", reservation };
+    },
+
+    async recordCacheHitOutcome({ record, monthStart, monthEnd }) {
+      const runId = await store.insertRun(record);
+      const spentMicroEur = await store.getMonthlySpentMicroEur(
+        monthStart,
+        monthEnd,
+      );
+      return { runId, spentMicroEur };
+    },
+
+    async settleReservation(params) {
+      const runId = await store.insertRun({
+        operation: params.reservation.operation,
+        provider: params.reservation.provider,
+        model: params.reservation.model,
+        inputHash: params.reservation.inputHash,
+        cacheHit: false,
+        status: params.status,
+        inputTokens: params.inputTokens,
+        outputTokens: params.outputTokens,
+        costMicroEur: params.costMicroEur,
+        durationMs: params.durationMs,
+        createdAt: params.reservation.createdAt,
+      });
+      settledIds.add(params.reservation.id);
+      if (params.cacheWrite) {
+        try {
+          await store.saveCache(
+            params.cacheWrite.key,
+            params.cacheWrite.responseJson,
+            params.settledAt,
+          );
+        } catch {
+          // Keep the already-recorded run and settlement if optional cache fails.
+        }
+      }
+      const spentMicroEur = await store.getMonthlySpentMicroEur(
+        params.monthStart,
+        params.monthEnd,
+      );
+      return { runId, spentMicroEur };
+    },
+
+    async recordPendingReconciliation(reservationId, outcome) {
+      if (!reconciliations.has(reservationId)) {
+        reconciliations.set(reservationId, { ...outcome });
+      }
+    },
+  };
+
+  adaptedLegacyStores.set(store, adapted);
+  return adapted;
 }
 
 type DrizzleTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -421,7 +624,7 @@ function evaluateBudgetAdmission(params: {
 }
 
 /** Default PostgreSQL-backed store using the least-privilege runtime DB client. */
-export function createDrizzleAiPortStore(db: Db): AiPortStore {
+export function createDrizzleAiPortStore(db: Db): TransactionalAiPortStore {
   async function reconcileOtherMonths(
     currentMonthUtc: string,
     settledAt: Date,
@@ -676,7 +879,7 @@ export type InMemoryAiBudgetSettlementRecord = {
 };
 
 /** Pure in-memory store for fast deterministic unit tests (not exported publicly). */
-export function createInMemoryAiPortStore(): AiPortStore & {
+export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
   readonly runs: (AiRunInsertRecord & { id: string })[];
   readonly cache: Map<string, unknown>;
   readonly reservations: AiBudgetReservationRecord[];
@@ -948,7 +1151,7 @@ type OperationExecutionSpec<
   inputHash: string;
   startedAt: number;
   config: AiPortConfig;
-  store: AiPortStore;
+  store: TransactionalAiPortStore;
   timestamp: Date;
   estimateMaxCost: () => number | null;
   validateCachedOutput: (
@@ -1265,8 +1468,10 @@ export function createAiPort(options: CreateAiPortOptions): AiPort {
   const resolveConfig = (): AiPortConfig =>
     options.config ??
     (options.getConfig ? options.getConfig() : readAiPortEnv());
-  const resolveStore = (): AiPortStore =>
-    options.store ?? createDrizzleAiPortStore(options.db ?? getDb());
+  const resolveStore = (): TransactionalAiPortStore =>
+    options.store
+      ? adaptAiPortStore(options.store)
+      : createDrizzleAiPortStore(options.db ?? getDb());
 
   return {
     provider,
