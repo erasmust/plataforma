@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
@@ -51,6 +52,27 @@ describe("S-23 agent evaluation harness", () => {
       estimatedCostEur: "unknown",
       source: "reported",
     });
+  });
+
+  it("refuses a previously used output folder before writing anything", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-path-"));
+    const brief = join(dir, "EXERCISE.md");
+    try {
+      writeFileSync(brief, "Keep this file");
+      assert.throws(
+        () =>
+          prepareCaseWorkspace({
+            repoRoot: REPO_ROOT,
+            caseId: EVAL_CASES[1].id,
+            outputDir: dir,
+          }),
+        { code: "EEXIST" },
+      );
+      assert.equal(readFileSync(brief, "utf8"), "Keep this file");
+      assert.equal(existsSync(join(dir, "workspace")), false);
+    } finally {
+      cleanupWorkspace(dir);
+    }
   });
 
   it("materializes disposable copies without grader files", () => {
