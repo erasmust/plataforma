@@ -22,13 +22,14 @@ import {
 import type { ContentNormalizer } from "../normalizer.ts";
 import type { SourceRecord } from "../repository.ts";
 import type { ConnectorFetchOptions, SourceConnector } from "./types.ts";
+import { academicPrefix, tutoringAssignment } from "./urjc-tutoring.ts";
 
 export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 /** FU-01: 1 request every 10 seconds (matching www.urjc.es Crawl-delay: 10). */
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.6.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.7.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
 const codeName =
@@ -88,7 +89,7 @@ const staffHeading =
   /^(?:[IVX]{1,5}(?:\s*(?:\.\s*[-–—]?|[-–—])\s*|\s+)(?:profesorado|equipo docente|tutores|teaching staff|professors?|lecturers?|teachers?|tutors?|faculty)\b.*|(?:profesorado|equipo docente|teaching staff|professors|lecturers|teachers|faculty(?: members| directory| contacts| information)?)\s*[:.]?)$/i;
 const fullName = /(?:(?:first\s+)?name\s+and\s+surname|nombre\s+y\s+apellidos)/;
 const staffRole =
-  /(?:profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
+  /(?:(?:profesor(?:a|\/a)?|docente)\s+responsable(?:\s+de\s+la\s+asignatura)?|profesor(?:a|ado|es|as)?|docentes?|equipo\s+docente|responsable\s+de\s+la\s+asignatura|tutor(?:a|\/a|es|as|s|[ií]as?)?|teachers?|lecturers?|professors?|teaching\s+staff|subject\s+coordinator|person\s+responsible\s+for\s+the\s+subject)/;
 const personalLabel = new RegExp(
   `^(?:${fullName.source}|${staffRole.source})$`,
   "iu",
@@ -115,6 +116,7 @@ const outcomesHeading =
   /^III\s*\.?\s*[-–—]\s*(?:resultados\s+de\s+aprendizaje|competencias|learning outcomes)/i;
 const contentsHeading =
   /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?\b)/i;
+const contentsHeadings = [contentsHeading, /contenidos?/i];
 
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
@@ -145,7 +147,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.6.0",
+  version: "1.7.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -164,10 +166,12 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   sectionHeadingPatterns: [
     cover,
     staffHeading,
-    /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*:?$/i,
+    /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*[:.]?$/i,
+    tutoringAssignment.nextSection,
     /^(?:I|II(?:\.[AB])?|III|IV|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*.+/i,
   ],
-  pdfTopicEndPattern: /^V\s*\.?\s*[-–—]\s*.+/i,
+  pdfTopicEndPattern:
+    /^V\s*(?:\.?\s*[-–—]\s*.+|\.\s+(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$)/iu,
   isPdfTopic: (heading, line, beforeEnd, previous) =>
     // A numbered subheading within the directory does not end the private section.
     (staffHeading.test(heading) &&
@@ -197,6 +201,16 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
   pii: {
     continueInlineAcrossPages: true,
     pdfWrappedContacts: true,
+    pdfAcademicPrefix: academicPrefix,
+    pdfNamePrefix:
+      /^(?:(?:dra?|prof(?:a)?|d|d[ñn]a|lic|sra?|s[rñ]ta)\s*\.|(?:dr|prof|d|sr)(?:\s*\.)?\s*[ªº](?:\s*\.)?)/iu,
+    pdfEmbeddedNamePrefix:
+      /(?<![\p{L}\p{N}+])(?:(?:[Dd][Rr][Aa]?|[Pp][Rr][Oo][Ff][Aa]?|[Dd][ÑñNn][Aa]|[Ll][Ii][Cc]|[Ss][Rr][Aa]?|[Ss][RrÑñ][Tt][Aa])\s*\.|(?:[Dd][Rr]|[Pp][Rr][Oo][Ff]|[Dd]|[Ss][Rr])(?:\s*\.)?\s*[ªº](?:\s*\.)?|D\s*\.\s*\p{Lu})/u,
+    pdfAnonymousAssignment: {
+      ...tutoringAssignment,
+      cover,
+      protectedHeadings: contentsHeadings,
+    },
     pdfLiteralEvidence: {
       cover,
       declarationField,
@@ -296,10 +310,9 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
       { sectionHeadingPattern: outcomesHeading },
       { sectionHeadingPattern: /resultados\s+de\s+aprendizaje/i },
     ],
-    contents: [
-      { sectionHeadingPattern: contentsHeading },
-      { sectionHeadingPattern: /contenidos?/i },
-    ],
+    contents: contentsHeadings.map((sectionHeadingPattern) => ({
+      sectionHeadingPattern,
+    })),
   },
   conditionalLanguagePattern: /\bsi\s+procede\b/i,
   placeholderPatterns: [/^no\s+procede\.?$/i],

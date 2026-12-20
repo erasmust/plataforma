@@ -4,7 +4,7 @@ import {
   getMeta,
   type StructuredTextItem,
 } from "unpdf";
-import { isInlinePiiLine } from "./pii.ts";
+import { isInlinePiiLine, matchesEmbeddedLabel } from "./pii.ts";
 import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
@@ -63,11 +63,42 @@ function extractInlineKeyValue(
 
 type PositionedLine = {
   personalCell?: boolean;
+  tutoringCell?: boolean;
+  inlinePrefix?: boolean;
   text: string;
   x: number;
   y: number;
   sourceIndex: number;
 };
+
+const stickyCache = new WeakMap<RegExp, RegExp>();
+
+function toSticky(pattern: RegExp): RegExp {
+  const cached = stickyCache.get(pattern);
+  if (cached) return cached;
+  const source = pattern.source.startsWith("^")
+    ? pattern.source.slice(1)
+    : pattern.source;
+  const flags = pattern.flags.includes("y")
+    ? pattern.flags
+    : `${pattern.flags}y`;
+  const sticky = new RegExp(source, flags);
+  stickyCache.set(pattern, sticky);
+  return sticky;
+}
+
+function startsMatch(
+  starts: readonly number[],
+  text: string,
+  pattern: RegExp,
+): boolean {
+  const sticky = toSticky(pattern);
+  for (const offset of starts) {
+    sticky.lastIndex = offset;
+    if (sticky.test(text)) return true;
+  }
+  return false;
+}
 
 /**
  * Reconstructs ordered visual lines from PDF text items by grouping items with
@@ -130,12 +161,50 @@ function reconstructPageLines(
     const parts = rules
       ? bucket.items.map((item) => normalizeLine(item.str)).filter(Boolean)
       : [];
-    const roleInItems =
-      rules &&
-      parts.length > 1 &&
-      (parts.some((part) => rules.personalRole.test(part)) ||
-        rules.personalRole.test(parts.join(" ")) ||
-        rules.personalRole.test(parts.join("")));
+    let roleInItems = false;
+    let tutoringInItems = false;
+    let prefixInItems = false;
+    if (rules && parts.length > 1) {
+      let joinedSpaced = "";
+      let joinedCompact = "";
+      let joinedNoSpace = "";
+      const spacedStarts: number[] = [];
+      const compactStarts: number[] = [];
+      const noSpaceStarts: number[] = [];
+      const prefix = pii?.pdfNamePrefix;
+      const embeddedPrefix = pii?.pdfEmbeddedNamePrefix;
+      const cellLabel = pii?.pdfAnonymousAssignment?.cellLabel;
+      for (const [index, part] of parts.entries()) {
+        if (index > 0) joinedSpaced += " ";
+        spacedStarts.push(joinedSpaced.length);
+        joinedSpaced += part;
+        compactStarts.push(joinedCompact.length);
+        joinedCompact += part;
+        if (prefix) {
+          noSpaceStarts.push(joinedNoSpace.length);
+          joinedNoSpace += part.replace(/\s+/g, "");
+        }
+      }
+      prefixInItems =
+        (!!prefix &&
+          (parts.some((part) => prefix.test(part)) ||
+            startsMatch(spacedStarts, joinedSpaced, prefix) ||
+            startsMatch(compactStarts, joinedCompact, prefix) ||
+            startsMatch(noSpaceStarts, joinedNoSpace, prefix))) ||
+        (!!embeddedPrefix &&
+          (parts.some((part) => embeddedPrefix.test(part)) ||
+            embeddedPrefix.test(joinedSpaced) ||
+            embeddedPrefix.test(joinedCompact)));
+      roleInItems =
+        parts.some((part) => rules.personalRole.test(part)) ||
+        rules.personalRole.test(joinedSpaced) ||
+        rules.personalRole.test(joinedCompact);
+      tutoringInItems =
+        !!cellLabel &&
+        (startsMatch(spacedStarts, joinedSpaced, cellLabel) ||
+          startsMatch(compactStarts, joinedCompact, cellLabel) ||
+          matchesEmbeddedLabel(joinedCompact, cellLabel));
+    }
     let line = "";
     let prevEnd: number | null = null;
     for (const item of bucket.items) {
@@ -156,12 +225,15 @@ function reconstructPageLines(
     }
     const cleaned = normalizeLine(line);
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
+      const notCover =
+        !!rules && parts.length > 1 && !rules.cover.test(cleaned);
+      const role =
+        notCover &&
+        (roleInItems || tutoringInItems || rules.personalRole.test(cleaned));
       lines.push({
-        personalCell:
-          !!rules &&
-          parts.length > 1 &&
-          !rules.cover.test(cleaned) &&
-          (roleInItems || rules.personalRole.test(cleaned)),
+        personalCell: notCover && (prefixInItems || role),
+        tutoringCell: notCover && (prefixInItems || tutoringInItems),
+        inlinePrefix: prefixInItems && !role && isInlineRun(bucket.items),
         text: cleaned,
         x: bucket.items[0]?.x ?? 0,
         y: bucket.y,
@@ -171,6 +243,22 @@ function reconstructPageLines(
   }
 
   return lines;
+}
+
+// Ignore synthetic space items. A gap wider than ordinary list indentation,
+// an overlap or a different baseline can join unrelated columns.
+function isInlineRun(items: StructuredTextItem[]): boolean {
+  let previous: StructuredTextItem | undefined;
+  for (const item of items) {
+    if (!item.str.trim()) continue;
+    if (previous) {
+      const gap = item.x - previous.x - previous.width;
+      const em = Math.min(previous.fontSize, item.fontSize);
+      if (item.y !== previous.y || gap < 0 || gap > 1.25 * em) return false;
+    }
+    previous = item;
+  }
+  return true;
 }
 
 // Keep the original text items for the row check, including items filtered
@@ -379,6 +467,14 @@ export async function parsePdfDocument(
         if (layout[index]?.personalCell) {
           sec.pdfPersonalCells ??= { heading: false, rows: [] };
           sec.pdfPersonalCells.rows.push(sec.lines.length);
+          if (layout[index]?.inlinePrefix) {
+            sec.pdfPersonalCells.inlinePrefixRows ??= [];
+            sec.pdfPersonalCells.inlinePrefixRows.push(sec.lines.length);
+          }
+          if (layout[index]?.tutoringCell) {
+            sec.pdfPersonalCells.tutoringRows ??= [];
+            sec.pdfPersonalCells.tutoringRows.push(sec.lines.length);
+          }
         }
         const previous = layout[index - 1];
         if (

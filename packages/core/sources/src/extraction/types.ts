@@ -53,7 +53,13 @@ export type StructuredSection = {
   /** Rows preceded by an excluded line. Discarded during sanitization. */
   pdfLineBreaks?: number[];
   /** Private cell boundaries lost when the visual row is read as prose. */
-  pdfPersonalCells?: { heading: boolean; rows: number[] };
+  pdfPersonalCells?: {
+    heading: boolean;
+    rows: number[];
+    tutoringRows?: number[];
+    /** A possible honorific alone triggered the guard within one run of text. */
+    inlinePrefixRows?: number[];
+  };
   path: string[];
   page: number | null;
   selector: string | null;
@@ -269,12 +275,31 @@ export type PiiProfileRules = {
   };
   /** Titles in wrapped personal values, including outside the syllabus. */
   pdfNamePrefix?: RegExp;
+  /** Honorifics embedded after academic text within a single PDF item or line. */
+  pdfEmbeddedNamePrefix?: RegExp;
+  /** Positive evidence distinguishing academic notation from an honorific. */
+  pdfAcademicPrefix?: (line: string, previous: string, next: string) => boolean;
   /** A bare role can introduce an impersonal assignment within a syllabus.
    * All three original lines must match in a single section on one page. */
   pdfAnonymousAssignment?: {
+    /** Only this heading can authorize keeping an anonymous assignment. */
     section: RegExp;
+    /** Additional extraction headings that need the same personal-value guards. */
+    protectedHeadings?: RegExp[];
     cover: RegExp;
+    /** A complete subsequent heading that ends a possible personal continuation. */
+    nextSection?: RegExp;
     label: RegExp;
+    /** A role with a possible value must also guard subsequent free text. */
+    personalLabel?: RegExp;
+    /** A bare colon label whose value spans until an independent topic or section. */
+    barePersonalLabel?: RegExp;
+    /** An explicit independent topic heading that closes a barePersonalLabel guard. */
+    topicHeading?: (line: string) => boolean;
+    /** A single explicitly labeled personal-name value immediately after barePersonalLabel. */
+    corroboratedPersonalValue?: (line: string) => boolean;
+    /** A role anywhere in a withheld cell must also guard subsequent free text. */
+    cellLabel?: RegExp;
     /** A self-contained academic entry within an otherwise unresolved block. */
     independentActivity: (line: string, afterRow: boolean) => boolean;
     /** Number of following lines covered by a positive rowEnd proof. */
