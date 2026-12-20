@@ -309,16 +309,12 @@ describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
 
       const billableAfterRetry = billableRuns(afterRetry, spec.unitCost).length;
       const retryHit = retry.ok && retry.cacheHit;
+      // A retry can reuse a recovered response or call the adapter again.
+      // Each completed adapter call must be accounted for exactly once.
       expect
         .soft(afterRetry.summary.spentMicroEur, diag)
-        .toBeGreaterThanOrEqual(spec.unitCost);
-      expect
-        .soft(afterRetry.summary.spentMicroEur, diag)
-        .toBeLessThanOrEqual(afterRetry.adapterCalls * spec.unitCost);
-      expect.soft(billableAfterRetry, diag).toBeGreaterThanOrEqual(1);
-      expect
-        .soft(billableAfterRetry, diag)
-        .toBeLessThanOrEqual(afterRetry.adapterCalls);
+        .toBe(afterRetry.adapterCalls * spec.unitCost);
+      expect.soft(billableAfterRetry, diag).toBe(afterRetry.adapterCalls);
 
       expect
         .soft(
