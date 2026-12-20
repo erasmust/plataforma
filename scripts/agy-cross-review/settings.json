@@ -3,7 +3,7 @@
   "allowNonWorkspaceAccess": false,
   "toolPermission": "request-review",
   "permissions": {
-    "allow": ["read_file(<CWD>)"],
+    "allow": [],
     "deny": [
       "write_file(*)",
       "command(*)",

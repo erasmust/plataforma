@@ -1,8 +1,9 @@
 import { accessSync, constants, readFileSync, statSync } from "node:fs";
-import { delimiter, isAbsolute, resolve, sep } from "node:path";
+import { delimiter, isAbsolute, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { declarationLines } from "../pr-declarations.mjs";
+import { publicInput } from "./public-input.mjs";
 
 export const asset = (file) =>
   readFileSync(new URL(file, import.meta.url), "utf8");
@@ -33,7 +34,9 @@ export function requireOpenInternalPr(pr) {
 }
 
 export function riskOf(pr, override) {
-  const sections = declarationLines(pr.body ?? "")
+  const lines = declarationLines(pr.body ?? "");
+  const visible = lines.filter((line) => line.startsWith("- Nivel de riesgo:"));
+  const sections = lines
     .join("\n")
     .split(/^## /m)
     .slice(1)
@@ -44,12 +47,14 @@ export function riskOf(pr, override) {
     ),
   );
   if (declarations.includes("verde")) throw new Error("PR verde");
-  if (sections.length > 1 || declarations.length > 1)
+  if (sections.length > 1 || visible.length > 1)
     throw new Error("nivel ambiguo");
+  if (visible.length !== declarations.length)
+    throw new Error("nivel fuera de la sección Riesgo");
   const declared = declarations[0];
   if (declared && !["amarillo", "rojo"].includes(declared))
     throw new Error("nivel inválido");
-  if (override && !declared)
+  if (override && !visible.length)
     return { risk: levels[override], origin: "forzado" };
   if (!declared) throw new Error("falta el nivel de riesgo");
   if (override) throw new Error("la PR ya tiene nivel declarado");
@@ -120,8 +125,8 @@ export function validateStream(raw, cwd) {
     if (typeof info.parameters?.Path !== "string")
       throw new Error("ruta de lectura inválida");
     const path = resolve(cwd, info.parameters.Path);
-    if (!path.startsWith(cwd + sep))
-      throw new Error("lectura fuera de la carpeta");
+    if (!publicInput(cwd, path))
+      throw new Error("lectura fuera del contexto público");
     const previous = calls.get(index);
     if (
       previous &&
@@ -178,8 +183,7 @@ const list = (items) =>
 export function render({ review, searches }, risk, sha, base) {
   const fields = {
     ...risk,
-    sha: sha.slice(0, 12),
-    head: sha,
+    sha,
     base,
     searches,
     proposed: levels[review.risk_level],

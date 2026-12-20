@@ -193,9 +193,7 @@ function review(number, pr, cwd) {
 }
 
 function published(number, sha) {
-  const header = asset("comment.md")
-    .split("\n")[0]
-    .replace("{{sha}}", sha.slice(0, 12));
+  const header = asset("comment.md").split("\n")[0].replace("{{sha}}", sha);
   const login = gh("api", "user", "--jq", ".login").trim();
   const pages = JSON.parse(
     gh(
@@ -209,7 +207,11 @@ function published(number, sha) {
     .flat()
     .some(
       (comment) =>
-        comment.user?.login === login &&
+        comment.user?.login &&
+        (comment.user.login === login ||
+          ["OWNER", "MEMBER", "COLLABORATOR"].includes(
+            comment.author_association,
+          )) &&
         (comment.body ?? "").split("\n")[0].trim() === header,
     );
 }

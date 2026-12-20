@@ -1,6 +1,6 @@
 Revisión cruzada (Antigravity · gemini-4-neon · high) · opinión, no bloquea · SHA {{sha}}
 
-Base `{{base}}` · Cabeza `{{head}}`
+Base `{{base}}`
 
 - Riesgo {{origin}}: {{risk}}
 - Riesgo propuesto: {{proposed}} · {{rationale}}

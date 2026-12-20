@@ -231,11 +231,16 @@ it("never overrides green", () => {
   ).toContain("verde");
   expect(read("calls")).not.toContain("agy");
 });
-it.each(["verde","ver&#100;e", "verde <!-- comentario -->", "rojo"])("never overrides a visible declaration outside the risk section (%s)", (level) => {
-  const result = run("ok",["--risk","red","--publish"],{body:"## Resumen\n- Nivel de riesgo: "+level});
-  expect(result.status).toBe(1);
-  expect(read("calls")).not.toMatch(/agy|pr comment/);
-});
+it.each(["verde", "ver&#100;e", "verde <!-- comentario -->", "rojo"])(
+  "never overrides a visible declaration outside the risk section (%s)",
+  (level) => {
+    const result = run("ok", ["--risk", "red", "--publish"], {
+      body: `## Resumen\n- Nivel de riesgo: ${level}`,
+    });
+    expect(result.status).toBe(1);
+    expect(read("calls")).not.toMatch(/agy|pr comment/);
+  },
+);
 
 it("protects an existing folder", () => {
   mkdirSync(folder);
@@ -256,15 +261,15 @@ it("publishes the exact file once when forced for an old PR", () => {
   );
 });
 it("does not repeat a full-head review by another repository member", () => {
-  const result=run("peer",["--publish"]);
-  expect(result.status,result.stderr).toBe(0);
+  const result = run("peer", ["--publish"]);
+  expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain("ya existe");
   expect(read("calls")).not.toMatch(/agy|pr comment/);
 });
 
 it("does not confuse different full heads with identical abbreviated SHAs", () => {
-  const result=run("otherHead",["--publish"]);
-  expect(result.status,result.stderr).toBe(0);
+  const result = run("otherHead", ["--publish"]);
+  expect(result.status, result.stderr).toBe(0);
   expect(read("published")).toContain(sha);
 });
 
@@ -491,6 +496,11 @@ it("restricts outside reads and guards tool calls before execution", () => {
   expect(result.status, result.stderr).toBe(0);
   const { settings } = JSON.parse(read("observed"));
   expect(settings.allowNonWorkspaceAccess).toBe(false);
+  expect(settings.permissions.allow.sort()).toEqual(
+    ["criteria.md", "diff.patch", "pr-description.md", "repo"]
+      .map((name) => `read_file(${join(folder, name)})`)
+      .sort(),
+  );
   expect(settings.permissions.deny).toEqual(
     expect.arrayContaining([
       "read_file(/etc)",
@@ -517,7 +527,8 @@ it("restricts outside reads and guards tool calls before execution", () => {
     return JSON.parse(response).decision;
   };
   expect(check("read_file", "diff.patch")).toBe("allow");
-  for (const path of ["criteria.md","pr-description.md","repo/file"]) expect(check("read_file",path)).toBe("allow");
+  for (const path of ["criteria.md", "pr-description.md", "repo/file"])
+    expect(check("read_file", path)).toBe("allow");
   symlinkSync(join(root, "untracked"), join(folder, "link"));
   for (const path of [
     "/",
