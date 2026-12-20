@@ -55,7 +55,8 @@ if (basename(process.argv[1]) === "gh") {
       [
         {
           user: { login: duplicate ? "publisher" : "other" },
-          body: `${header}\n\nOpinión`,
+          author_association: scenario === "peer" || scenario === "otherHead" ? "MEMBER" : "NONE",
+          body: `${scenario==="otherHead" ? header.slice(0,-1)+(header.endsWith("a")?"b":"a") : header}\n\nOpinión`,
         },
       ],
     ]);
@@ -132,6 +133,7 @@ if (basename(process.argv[1]) === "gh") {
               scenario === "missingDiff" ? "criteria.md" : "diff.patch",
             ),
   });
+  if (["settings.json", ".agents/hooks.json", ".agents/guard.mjs", "repo/../settings.json"].includes(scenario)) tool(3,"read_file",{Path:join(cwd,scenario)});
   if (["write_file", "run_command", "unknown", "search_web"].includes(scenario))
     tool(3, scenario, {});
   const review = {
