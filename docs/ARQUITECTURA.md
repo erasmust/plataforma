@@ -629,6 +629,33 @@ Los hallazgos del informe identifican el escenario por su posición a partir de 
 
 El [validador](../packages/core/engine/src/evaluation-csv.ts) comprueba el formato, los identificadores, las etiquetas admitidas y los pares duplicados dentro del fichero. El [segundo comando](../apps/worker/src/commands/eval-engine.ts) usa los escenarios sintéticos al omitir `--suite`. Ninguno coteja dos muestras, verifica las citas ni acredita la calidad de las recomendaciones reales. Mantén fuera de Git los índices, las respuestas y la salida detallada.
 
+**Comparar el análisis con y sin modelo (I2-11, D35)**
+
+Compara siempre sobre las mismas candidatas: el mismo commit, catálogo, banco y K. Con K principal 10, repite con K 5 (I2-01). Ejecuta por separado la IA desactivada, el simulador y, cuando se acuerde Q-03, el proveedor elegido. A 0 € solo se comprueba que la hoja se rellena y que el informe separa cada medida. La calidad académica se mide con el banco revisado de I2-03.
+
+La hoja de resultados tiene una fila por ejecución, escenario y materia de origen. Contiene etiquetas y juicios: guárdala fuera de Git, como el banco.
+
+| Medida | Qué se anota | De dónde sale |
+| --- | --- | --- |
+| Ejecución | Commit, modo (`disabled`, `simulated` o el proveedor), versiones de similitud y de instrucciones, K | Informe (`judgment.mode`, `primaryK`) y análisis guardado |
+| Candidatas | Si alguna candidata relevante del banco quedó dentro del corte K | Informe (`recallByK`), por materia a partir de la salida detallada |
+| Acierto por materia | Destinos y estado del bloque propuesto; `acierto`, `fallo` o `abstención` frente a la etiqueta del banco. Una materia sin bloque cuenta como abstención | Salida detallada, contrastada a mano con el banco |
+| Errores críticos | Código (`PERIODO`, `IDIOMA`, `CREDITOS`, `EVIDENCIA`, `ESTADO`, `DATOS`) o ninguno | Informe (`criticalErrors`) |
+| Citas | Citas del bloque, cuántas verificó el control literal y cuántas son pertinentes para la justificación (`sí`, `no` o `dudosa`) | Verificación automática; la pertinencia, por revisión humana |
+| Duda | Si se conserva la duda cuando falta evidencia | Revisión humana |
+| Tiempo | Percentiles 50 y 95 de extremo a extremo por análisis | Informe (`latencyMs`) |
+| Coste | Tokens de entrada y salida, y coste reservado y conciliado (AR-18). Si falta un dato, `desconocido` | Puerto de IA: `ai_run` y `ai_budget_reservation`; con el simulador, 0 |
+
+Para comparar dos ejecuciones:
+
+1. Un error crítico descarta la ejecución, aunque mejore el resto (I2-11).
+2. Cuenta por separado aciertos, fallos y abstenciones por materia. Una abstención no es un fallo, pero reduce la cobertura. Indica qué materias mejoran y cuáles empeoran respecto a la capa base.
+3. Revisa la pertinencia de las citas sin saber qué ejecución las produjo. Las discrepancias las resuelven entre los dos revisores. Que una cita sea literal no basta para que respalde la justificación (I2-06).
+4. No compares los tiempos locales con los de un proveedor. Mide la latencia del proveedor con su propia ejecución.
+5. Calcula el coste por análisis a partir de lo conciliado, no de lo reservado.
+
+Los umbrales de pertinencia, latencia y coste para elegir proveedor no están acordados. Se proponen en #35 y se deciden con Q-03.
+
 **Una acción de permiso nueva**
 1. Añádela a `ResourceFor` con el tipo de recurso sobre el que actúa (`GlobalResource`, `InstitutionResource` o `UserResource`), y a `EXPECTED_KIND`. Escribe su regla en el `switch` de `authorize` (los helpers `hasActiveMembership`, `membershipCovers` y `ownsResource` son internos de `authorization.ts` y nunca salen de `@ea/identity`).
    - **Acciones del equipo** (por ejemplo, `team.institutions.manage` en I1-07): son globales (`GlobalResource`), exigen `team` global y verificación en dos pasos, y usan la función común `authorizeTeamAction` para no olvidar la 2FA. El identificador que llega en la petición solo elige el registro, nunca decide el acceso.
