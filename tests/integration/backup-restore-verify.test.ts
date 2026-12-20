@@ -10,6 +10,18 @@ const adminUrl = process.env.DATABASE_ADMIN_URL;
 const appUrl = process.env.DATABASE_URL;
 
 describe("restored database verification (S-10)", () => {
+  it.each(["reservation", "settlement", "reconciliation"])(
+    "checks the restored AI budget %s guard",
+    (name) => {
+      const table = `ai_budget_${name}`;
+      expect(REQUIRED_TRIGGERS).toContainEqual({
+        schema: "ai_port",
+        table,
+        trigger: `${table}_append_only`,
+      });
+    },
+  );
+
   it("verifies schemas, migrations, immutability triggers, ea_app login, and audit delete denial", async () => {
     if (!adminUrl || !appUrl) {
       throw new Error("DATABASE_ADMIN_URL and DATABASE_URL are required");

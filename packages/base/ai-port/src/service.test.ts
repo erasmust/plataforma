@@ -37,6 +37,45 @@ function baseStructuredInput() {
 }
 
 describe("createAiPort", () => {
+  it("settles usage without leaking thrown validation errors or caching an invalid output", async () => {
+    const store = createInMemoryAiPortStore();
+    const adapter = new FakeAiAdapter({
+      structuredCostMicroEur: 20_000,
+      onGenerateStructured: () => ({ status: "condicional", quote: "ejemplo" }),
+    });
+    const port = createAiPort({
+      adapter,
+      store,
+      config: {
+        aiEnabled: true,
+        monthlyBudgetMicroEur: 40_000,
+        budgetWarningRatio: 0.8,
+      },
+    });
+    const outputSchema = verdictSchema.transform(() => {
+      throw new Error("synthetic private value");
+    });
+    const invalid = () =>
+      port.generateStructured({ ...baseStructuredInput(), outputSchema });
+    const first = await invalid();
+    expect(first).toMatchObject({ ok: false, reason: "invalid_output" });
+    expect(store.runs).toMatchObject([
+      { status: "failed", costMicroEur: 20_000 },
+    ]);
+    expect(await port.generateStructured(baseStructuredInput())).toMatchObject({
+      ok: true,
+      cacheHit: false,
+      spentMicroEur: 40_000,
+    });
+    const cached = await invalid();
+    expect(cached).toMatchObject({ ok: false, reason: "invalid_output" });
+    expect(store.runs.map((r) => r.costMicroEur)).toEqual([20_000, 20_000, 0]);
+    expect(adapter.callCount).toBe(2);
+    expect(JSON.stringify([first, cached, store.runs])).not.toContain(
+      "synthetic private value",
+    );
+  });
+
   it("exposes the live switch independently of the adapter and the store", () => {
     let enabled = true;
     const adapter = new FakeAiAdapter();
