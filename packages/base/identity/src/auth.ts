@@ -89,7 +89,6 @@ export function setAuthBackgroundTaskHandler(
   if (backgroundTaskHandler !== handler) {
     backgroundTaskHandler = handler;
     auth = undefined;
-    authAppName = undefined;
   }
 }
 
@@ -315,14 +314,9 @@ function createAuth() {
 export type Auth = ReturnType<typeof createAuth>;
 
 let auth: Auth | undefined;
-let authAppName: string | undefined;
 
 /** The Better Auth instance, created on first use. */
 export function getAuth(): Auth {
-  const currentAppName = process.env.APP_NAME;
-  if (!auth || authAppName !== currentAppName) {
-    auth = createAuth();
-    authAppName = currentAppName;
-  }
+  auth ??= createAuth();
   return auth;
 }

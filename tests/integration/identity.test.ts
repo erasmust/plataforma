@@ -1342,6 +1342,13 @@ describe("account deletion and retention cleanup (S-07)", () => {
 });
 
 describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
+  function resetAuthForEnvChange(): void {
+    setAuthBackgroundTaskHandler((task) => {
+      void task;
+    });
+    setAuthBackgroundTaskHandler(undefined);
+  }
+
   async function withAppName<T>(
     value: string | undefined,
     fn: () => Promise<T>,
@@ -1352,6 +1359,7 @@ describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
     } else {
       process.env.APP_NAME = value;
     }
+    resetAuthForEnvChange();
     try {
       return await fn();
     } finally {
@@ -1360,6 +1368,7 @@ describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
       } else {
         process.env.APP_NAME = previous;
       }
+      resetAuthForEnvChange();
     }
   }
 

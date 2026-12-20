@@ -10,11 +10,7 @@ const LEGACY_APP_NAME_PREFIX = /^erasmus\s+academic(?=$|[^a-z0-9])/i;
  * "Erasmus Academic (pruebas)" -> "Erasmust (pruebas)".
  */
 export function resolvePublicAppName(appName: string): string {
-  const trimmed = appName.trim();
-  if (trimmed.length === 0) {
-    return DEFAULT_APP_NAME;
-  }
-  return trimmed.replace(LEGACY_APP_NAME_PREFIX, DEFAULT_APP_NAME);
+  return appName.trim().replace(LEGACY_APP_NAME_PREFIX, DEFAULT_APP_NAME);
 }
 
 const envSchema = z.object({
