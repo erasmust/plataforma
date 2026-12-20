@@ -11,9 +11,10 @@ import type {
 } from "./analysis-types.ts";
 import { DEFAULT_ANALYSIS_TOP_K } from "./analysis-types.ts";
 import {
+  type CandidateRankingCorpus,
   computePairHybridScore,
   createCandidateRankingCorpus,
-  rankCandidateEditions,
+  rankCandidateEditionsWithPairScores,
 } from "./candidate-ranking.ts";
 import {
   evaluateLanguageCompatibility,
@@ -162,7 +163,7 @@ export function selectBaseLayerCandidates(
     });
   }
 
-  const rankedScores = rankCandidateEditions({
+  const rankedScores = rankCandidateEditionsWithPairScores({
     originEditions: input.originEditions,
     destinationEditions: eligibleEntries.map((entry) => entry.edition),
     vectorsByEditionId: input.vectorsByEditionId,
@@ -175,6 +176,13 @@ export function selectBaseLayerCandidates(
 
   const allCandidates: BaseLayerCandidate[] = eligibleEntries.map((entry) => {
     const score = scoreByEditionId.get(entry.edition.editionId);
+    const pairScoresByOriginEditionId = score
+      ? new Map(
+          [...score.pairScoresByOriginEditionId.entries()].map(
+            ([originId, pair]) => [originId, pair.hybridScore],
+          ),
+        )
+      : undefined;
     return {
       edition: entry.edition,
       screeningStatus: entry.screeningStatus,
@@ -183,6 +191,7 @@ export function selectBaseLayerCandidates(
       lexicalScore: score?.lexicalScore ?? 0,
       vectorScore: score?.vectorScore ?? null,
       bestOriginEditionId: score?.bestOriginEditionId ?? null,
+      ...(pairScoresByOriginEditionId ? { pairScoresByOriginEditionId } : {}),
       periodVerdicts: entry.periodVerdicts,
       languageVerdicts: entry.languageVerdicts,
     };
@@ -223,9 +232,80 @@ export type PartialModeProposalOptions = {
   lexicalWeight?: number;
 };
 
+function compareOriginsByCode(
+  left: AnalysisEditionInput,
+  right: AnalysisEditionInput,
+): number {
+  if (left.code !== right.code) {
+    return left.code < right.code ? -1 : 1;
+  }
+  if (left.editionId !== right.editionId) {
+    return left.editionId < right.editionId ? -1 : 1;
+  }
+  return 0;
+}
+
+function isBetterPartialCandidate(
+  candidate: BaseLayerCandidate,
+  pairScore: number,
+  bestCandidate: BaseLayerCandidate | null,
+  bestScore: number,
+): boolean {
+  if (bestCandidate === null || pairScore > bestScore) {
+    return true;
+  }
+  if (pairScore !== bestScore) {
+    return false;
+  }
+  if (candidate.edition.code !== bestCandidate.edition.code) {
+    return candidate.edition.code < bestCandidate.edition.code;
+  }
+  return candidate.edition.editionId < bestCandidate.edition.editionId;
+}
+
+function pickPartialModeCandidate(
+  origin: AnalysisEditionInput,
+  candidates: readonly BaseLayerCandidate[],
+  usedDestinationIds: ReadonlySet<string>,
+  getFallbackCorpus: () => CandidateRankingCorpus,
+  options: PartialModeProposalOptions,
+): BaseLayerCandidate | null {
+  let bestCandidate: BaseLayerCandidate | null = null;
+  let bestScore = -1;
+
+  for (const candidate of candidates) {
+    if (usedDestinationIds.has(candidate.edition.editionId)) continue;
+    const preserved = candidate.pairScoresByOriginEditionId?.get(
+      origin.editionId,
+    );
+    const pairScore =
+      preserved !== undefined && Number.isFinite(preserved)
+        ? preserved
+        : computePairHybridScore({
+            origin,
+            destination: candidate.edition,
+            corpus: getFallbackCorpus(),
+            vectorsByEditionId: options.vectorsByEditionId,
+            vectorWeight: options.vectorWeight,
+            lexicalWeight: options.lexicalWeight,
+          }).hybridScore;
+
+    if (
+      isBetterPartialCandidate(candidate, pairScore, bestCandidate, bestScore)
+    ) {
+      bestCandidate = candidate;
+      bestScore = pairScore;
+    }
+  }
+
+  return bestCandidate;
+}
+
 /**
  * Builds deterministic, disjoint `sin_evaluar` block proposals for partial mode
  * (AI disabled, budget exceeded, or provider unavailable; AR-12).
+ * Uses each candidate's initial full-catalogue pair scores when available
+ * (D30, #338) so top-K truncation does not invert surviving candidates.
  * Each block carries an explicit "parecido de temario, sin evaluar" note and
  * zero LLM claims.
  */
@@ -238,47 +318,28 @@ export function buildPartialModeProposals(
     return [];
   }
 
-  const corpus = createCandidateRankingCorpus(
-    candidates.map((candidate) => candidate.edition),
-  );
-  const orderedOrigins = [...originEditions].sort((a, b) =>
-    a.code !== b.code
-      ? a.code < b.code
-        ? -1
-        : 1
-      : a.editionId < b.editionId
-        ? -1
-        : Number(a.editionId > b.editionId),
-  );
+  let fallbackCorpus: CandidateRankingCorpus | null = null;
+  const getFallbackCorpus = (): CandidateRankingCorpus => {
+    fallbackCorpus ??= createCandidateRankingCorpus(
+      candidates.map((candidate) => candidate.edition),
+    );
+    return fallbackCorpus;
+  };
+
+  const orderedOrigins = [...originEditions].sort(compareOriginsByCode);
   const usedDestinationIds = new Set<string>();
   const proposals: ProposedBlockInput[] = [];
 
   for (const origin of orderedOrigins) {
-    let bestCandidate: BaseLayerCandidate | null = null;
-    let bestScore = -1;
-
-    for (const candidate of candidates) {
-      if (usedDestinationIds.has(candidate.edition.editionId)) continue;
-      const pairScore = computePairHybridScore({
-        origin,
-        destination: candidate.edition,
-        corpus,
-        vectorsByEditionId: options.vectorsByEditionId,
-        vectorWeight: options.vectorWeight,
-        lexicalWeight: options.lexicalWeight,
-      }).hybridScore;
-      if (
-        bestCandidate === null ||
-        pairScore > bestScore ||
-        (pairScore === bestScore &&
-          candidate.edition.code < bestCandidate.edition.code)
-      ) {
-        bestCandidate = candidate;
-        bestScore = pairScore;
-      }
-    }
-
+    const bestCandidate = pickPartialModeCandidate(
+      origin,
+      candidates,
+      usedDestinationIds,
+      getFallbackCorpus,
+      options,
+    );
     if (!bestCandidate) break;
+
     usedDestinationIds.add(bestCandidate.edition.editionId);
     proposals.push({
       originCourseEditionIds: [origin.editionId],

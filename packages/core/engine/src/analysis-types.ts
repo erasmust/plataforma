@@ -225,6 +225,11 @@ export type BaseLayerCandidate = {
   lexicalScore?: number;
   vectorScore?: number | null;
   bestOriginEditionId?: string | null;
+  /**
+   * Initial hybrid scores per origin edition computed against the full
+   * eligible destination catalogue before top-K truncation (D30, #338).
+   */
+  pairScoresByOriginEditionId?: ReadonlyMap<string, number>;
   periodVerdicts: AnalysisRuleVerdict[];
   languageVerdicts: AnalysisRuleVerdict[];
 };
