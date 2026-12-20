@@ -71,3 +71,4 @@ Las variables de entorno están documentadas en `.env.example`. En producción s
 
 
 El entorno de pruebas, las copias de seguridad y las tareas de administración están en la [guía de operación](infra/README.md).
+- `pnpm lint:complexity apps/web/src/app/estudiante/contexto/context-form.tsx` muestra avisos locales de complejidad cognitiva y longitud por función. Puedes indicar otro archivo o directorio. Compara los avisos antes y después de separar una función y comprueba el comportamiento con las mismas pruebas. El informe queda fuera de `pnpm check` y de la CI.
