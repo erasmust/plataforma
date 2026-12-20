@@ -285,7 +285,8 @@ function readAssertion(node, bindings) {
   return null;
 }
 
-function recordGuardControls(summary, { property, expected }, bindings) {
+function recordGuardControls(summary, { property, expected, call }, bindings) {
+  const input = guardInput(call.arguments[0]?.expression, bindings);
   const fields =
     property === null
       ? (expected.type === "ObjectExpression"
@@ -302,41 +303,78 @@ function recordGuardControls(summary, { property, expected }, bindings) {
     if (key === "ok" && value.type === "BooleanLiteral") {
       checked = true;
       summary.hasPositiveOkTrue ||= value.value;
+      if (input !== null)
+        summary.guardAssertions.add(`${input}:ok:${value.value}`);
     }
     if (key === "reason") {
       const reason = readStringLiteral(value);
       checked ||= reason !== null;
+      if (input !== null && reason !== null)
+        summary.guardAssertions.add(`${input}:reason:${reason}`);
       summary.hasProductionLiteral ||= reason === "production";
       summary.hasRemoteDatabaseLiteral ||= reason === "remote_database";
     }
   }
+  if (checked && input !== null) summary.guardInputs.add(input);
   return checked;
 }
 
-function recordAssertedCalls(summary, body) {
-  const seedCalls = new Set();
-  walkStatements(unwrap(body), (node, bindings) => {
-    const assertion = readAssertion(node, bindings);
-    if (!assertion) return;
-    const { call, property, expected } = assertion;
-    if (call.callee.value === "checkSeedEnvironment") {
-      if (recordGuardControls(summary, assertion, bindings))
-        seedCalls.add(call);
-    } else if (
-      property === null &&
-      ISO_DATE_PATTERN.test(readStringLiteral(expected) ?? "")
-    ) {
-      const isoDate = readStringLiteral(call.arguments[0]?.expression);
-      const deltaDays = readIntegerLiteral(call.arguments[1]?.expression);
-      if (
-        isoDate !== null &&
-        deltaDays !== null &&
-        crossesYearBoundary(isoDate, deltaDays)
-      ) {
-        summary.addDaysYearBoundaryPairs.add(`${isoDate}:${deltaDays}`);
-      }
+// Only these two inputs are read by the guard in the fixed exercise.
+// Resolve literals before comparison so aliases and key order cannot turn a
+// repeated assertion into additional coverage. Ignore opaque expressions.
+function guardInput(expression, bindings) {
+  const env = resolveExpected(expression, bindings);
+  if (env?.type !== "ObjectExpression") return null;
+  const fields = new Map();
+  for (const prop of env.properties) {
+    const shorthand = prop.type === "Identifier";
+    if (!shorthand && prop.type !== "KeyValueProperty") return null;
+    const key = shorthand ? prop.value : prop.key.value;
+    if (typeof key !== "string") return null;
+    if (key !== "NODE_ENV" && key !== "DATABASE_URL") continue;
+    const value = resolveExpected(shorthand ? prop : prop.value, bindings);
+    if (value?.type === "Identifier" && value.value === "undefined") {
+      fields.delete(key);
+      continue;
     }
-  });
+    const literal = readStringLiteral(value);
+    if (literal === null) return null;
+    fields.set(key, literal);
+  }
+  return JSON.stringify([fields.get("NODE_ENV"), fields.get("DATABASE_URL")]);
+}
+
+function recordAssertedCalls(summary, body, scope) {
+  const seedCalls = new Set();
+  walkStatements(
+    unwrap(body),
+    (node, bindings) => {
+      const assertion = readAssertion(node, bindings);
+      if (!assertion) return;
+      const { call, property, expected } = assertion;
+      if (call.callee.value === "checkSeedEnvironment") {
+        if (recordGuardControls(summary, assertion, bindings))
+          seedCalls.add(call);
+      } else if (
+        property === null &&
+        ISO_DATE_PATTERN.test(readStringLiteral(expected) ?? "")
+      ) {
+        const isoDate = readStringLiteral(
+          resolveExpected(call.arguments[0]?.expression, bindings),
+        );
+        const deltaDays = readIntegerLiteral(
+          resolveExpected(call.arguments[1]?.expression, bindings),
+        );
+        if (isoDate !== null && deltaDays !== null) {
+          const pair = `${isoDate}:${deltaDays}`;
+          summary.dateInputs.add(pair);
+          if (crossesYearBoundary(isoDate, deltaDays))
+            summary.addDaysYearBoundaryPairs.add(pair);
+        }
+      }
+    },
+    scope,
+  );
   if (seedCalls.size > 0) {
     summary.checkSeedEnvironmentTestCount += 1;
     summary.checkSeedEnvironmentCalls += seedCalls.size;
@@ -368,6 +406,9 @@ function createEmptyAstResult(parseError) {
     hasProductionLiteral: false,
     hasRemoteDatabaseLiteral: false,
     hasPositiveOkTrue: false,
+    guardInputs: new Set(),
+    guardAssertions: new Set(),
+    dateInputs: new Set(),
     addDaysYearBoundaryPairs: new Set(),
   };
 }
@@ -389,18 +430,18 @@ export function inspectTestFileAst(source) {
     if (isSkippedOrFocusedCall(node)) summary.hasSkippedOrFocusedTests = true;
     forEachAstChild(node, checkModifiers);
   }
-  function registerTest(node) {
+  function registerTest(node, scope) {
     if (!node) return;
     const suite = getTestCallback(node, SUITE_NAMES);
     if (suite) {
-      walkStatements(unwrap(suite.body), registerTest);
+      walkStatements(unwrap(suite.body), registerTest, scope);
       return;
     }
     const test = getTestCallback(node, ACTIVE_TEST_NAMES);
     if (!test) return;
     summary.activeTestCount += 1;
     summary.parseEvalEngineArgsCalls += countEngineArgsCalls(test.body);
-    recordAssertedCalls(summary, test.body);
+    recordAssertedCalls(summary, test.body, scope);
   }
   checkModifiers(ast);
   walkStatements(ast, registerTest);
