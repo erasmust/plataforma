@@ -220,34 +220,75 @@ describe("@ea/ai-port PostgreSQL integration (I2-02a)", () => {
     expect(r2.budgetWarning).toBe(true);
     expect(r2.spentMicroEur).toBe(800_000);
 
-    // 1_200_000 / 1_000_000 -> succeeds because pre-call spend was 800_000 < 1_000_000.
+    // 800_000 + 400_000 > 1_000_000 -> blocked before calling the adapter (AR-18).
     const r3 = await makeCall("c");
-    expect(r3.ok).toBe(true);
-    if (!r3.ok) throw new Error("expected r3 ok");
-    expect(r3.spentMicroEur).toBe(1_200_000);
+    expect(r3).toMatchObject({
+      ok: false,
+      reason: "budget_exceeded",
+      budgetBlockReason: "insufficient_budget",
+      spentMicroEur: 800_000,
+      budgetMicroEur: 1_000_000,
+    });
+    expect(adapter.structuredCalls).toHaveLength(2);
+
+    // A smaller call fitting the remaining 200_000 reaches the exact 1_000_000 cap.
+    const exactFitAdapter = new FakeAiAdapter({
+      provider: adapter.provider,
+      structuredCostMicroEur: 200_000,
+      onGenerateStructured: () => ({
+        status: "condicional",
+        evidenceQuote: "sistemas operativos",
+      }),
+    });
+    const exactFitPort = createAiPort({
+      adapter: exactFitAdapter,
+      now: () => clock,
+      config,
+    });
+    const rExact = await exactFitPort.generateStructured({
+      model: "fake-llm-v1",
+      schemaVersion: `v1-${tag}-exact`,
+      systemInstruction: "Compara.",
+      taskInstruction: "Evalúa.",
+      documents: [
+        {
+          kind: "guide",
+          label: "Guía exact",
+          content: `Contenidos de sistemas operativos ${tag} exact.`,
+        },
+      ],
+      outputSchema: recommendationSchema,
+    });
+    expect(rExact.ok).toBe(true);
+    if (!rExact.ok) throw new Error("expected rExact ok");
+    expect(rExact.spentMicroEur).toBe(1_000_000);
+    expect(rExact.budgetWarning).toBe(true);
 
     // Next uncached call must be blocked because spent >= monthly budget.
     const r4 = await makeCall("d");
     expect(r4).toMatchObject({
       ok: false,
       reason: "budget_exceeded",
-      spentMicroEur: 1_200_000,
+      spentMicroEur: 1_000_000,
       budgetMicroEur: 1_000_000,
     });
-    expect(adapter.structuredCalls).toHaveLength(3);
+    expect(adapter.structuredCalls).toHaveLength(2);
+    expect(exactFitAdapter.structuredCalls).toHaveLength(1);
 
     const marchSummary = await getAiCostSummary({ now: clock, config });
     expect(marchSummary.monthUtc).toBe("2091-03");
-    expect(marchSummary.spentMicroEur).toBe(1_200_000);
+    expect(marchSummary.spentMicroEur).toBe(1_000_000);
+    expect(marchSummary.reservedMicroEur).toBe(0);
+    expect(marchSummary.pendingReservationsCount).toBe(0);
     expect(marchSummary.warningReached).toBe(true);
     expect(marchSummary.budgetExceeded).toBe(true);
-    expect(marchSummary.budgetExceededRunsCount).toBe(1);
+    expect(marchSummary.budgetExceededRunsCount).toBe(2);
     expect(marchSummary.byModelAndOperation).toEqual([
       expect.objectContaining({
         operation: "structured_generation",
         provider: adapter.provider,
         model: "fake-llm-v1",
-        costMicroEur: 1_200_000,
+        costMicroEur: 1_000_000,
       }),
     ]);
 
@@ -258,7 +299,7 @@ describe("@ea/ai-port PostgreSQL integration (I2-02a)", () => {
     if (!r5.ok) throw new Error("expected r5 ok in April");
     expect(r5.spentMicroEur).toBe(400_000);
     expect(r5.budgetWarning).toBe(false);
-    expect(adapter.structuredCalls).toHaveLength(4);
+    expect(adapter.structuredCalls).toHaveLength(3);
   });
 
   it("fails closed on invalid JSON output and rejects PII before DB/adapter", async () => {
@@ -375,7 +416,9 @@ describe("@ea/ai-port PostgreSQL integration (I2-02a)", () => {
       sql().query("DELETE FROM ai_port.ai_run WHERE id = $1", [run.runId]),
     ).rejects.toMatchObject({ code: "42501" });
 
-    await expect(sql().query("TRUNCATE ai_port.ai_run")).rejects.toMatchObject({
+    await expect(
+      sql().query("TRUNCATE ai_port.ai_run, ai_port.ai_budget_settlement"),
+    ).rejects.toMatchObject({
       code: "42501",
     });
   });

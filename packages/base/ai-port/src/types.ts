@@ -58,12 +58,35 @@ export type EmbedTextsAdapterResponse = {
   usage: AiUsage;
 };
 
+export const aiBudgetBlockReasons = [
+  "budget_disabled",
+  "unknown_max_cost",
+  "insufficient_budget",
+] as const;
+export type AiBudgetBlockReason = (typeof aiBudgetBlockReasons)[number];
+
 /**
  * Provider-agnostic adapter contract (ADR-006, I2-02a).
  * Concrete provider implementations arrive in I2-02b after Q-03 is decided.
  */
 export interface AiProviderAdapter {
   readonly provider: string;
+  /**
+   * Returns a conservative upper-bound cost in exact non-negative integer
+   * micro-euros before invoking the provider (AR-18). Missing, null/undefined,
+   * negative, non-integer or throwing estimators fail closed and block the call.
+   */
+  estimateStructuredMaxCostMicroEur?(
+    request: StructuredGenerationAdapterRequest,
+  ): number | null | undefined;
+  /**
+   * Returns a conservative upper-bound cost in exact non-negative integer
+   * micro-euros before invoking the provider (AR-18). Missing, null/undefined,
+   * negative, non-integer or throwing estimators fail closed and block the call.
+   */
+  estimateEmbedMaxCostMicroEur?(
+    request: EmbedTextsAdapterRequest,
+  ): number | null | undefined;
   generateStructured(
     request: StructuredGenerationAdapterRequest,
   ): Promise<StructuredGenerationAdapterResponse>;
@@ -128,6 +151,7 @@ export type AiPortFailure =
       inputHash: string;
       spentMicroEur: number;
       budgetMicroEur: number;
+      budgetBlockReason?: AiBudgetBlockReason;
     }
   | {
       ok: false;
@@ -172,6 +196,8 @@ export type AiCostSummary = {
   monthUtc: string;
   aiEnabled: boolean;
   spentMicroEur: number;
+  reservedMicroEur: number;
+  pendingReservationsCount: number;
   budgetMicroEur: number;
   warningRatio: number;
   warningThresholdMicroEur: number;

@@ -68,4 +68,45 @@ describe("FakeAiAdapter", () => {
       RangeError,
     );
   });
+
+  it("estimates pre-call upper-bound costs and supports custom/unknown overrides (AR-18)", () => {
+    const prompt = buildSafePromptEnvelope({
+      systemInstruction: "Compara.",
+      taskInstruction: "Evalúa.",
+      documents: [{ kind: "guide", label: "Guía", content: "Temario." }],
+    });
+    const structuredReq = { model: "fake-llm-v1", schemaVersion: "v1", prompt };
+    const embedReq = {
+      model: "fake-embed-v1",
+      schemaVersion: "v1",
+      texts: ["Algoritmos"],
+    };
+
+    const defaults = new FakeAiAdapter({
+      structuredCostMicroEur: 1_500,
+      embeddingsCostMicroEur: 250,
+    });
+    expect(defaults.estimateStructuredMaxCostMicroEur(structuredReq)).toBe(
+      1_500,
+    );
+    expect(defaults.estimateEmbedMaxCostMicroEur(embedReq)).toBe(250);
+
+    const unknown = new FakeAiAdapter({
+      structuredMaxCostMicroEur: null,
+      embeddingsMaxCostMicroEur: () => undefined,
+    });
+    expect(unknown.estimateStructuredMaxCostMicroEur(structuredReq)).toBeNull();
+    expect(unknown.estimateEmbedMaxCostMicroEur(embedReq)).toBeUndefined();
+
+    const conservative = new FakeAiAdapter({
+      structuredCostMicroEur: 1_500,
+      structuredMaxCostMicroEur: 5_000,
+      embeddingsCostMicroEur: 250,
+      embeddingsMaxCostMicroEur: (req) => req.texts.length * 1_000,
+    });
+    expect(conservative.estimateStructuredMaxCostMicroEur(structuredReq)).toBe(
+      5_000,
+    );
+    expect(conservative.estimateEmbedMaxCostMicroEur(embedReq)).toBe(1_000);
+  });
 });

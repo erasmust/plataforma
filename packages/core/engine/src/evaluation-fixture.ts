@@ -1,6 +1,7 @@
 import {
   type AiPort,
   createAiPort,
+  createInMemoryAiPortStore,
   FakeAiAdapter,
   type StructuredGenerationAdapterRequest,
 } from "@ea/ai-port";
@@ -390,9 +391,6 @@ export function createSyntheticEvaluationFixture(): {
   }: {
     enabled?: boolean;
   } = {}): AiPort {
-    const cache = new Map<string, unknown>();
-    const runs: Array<{ costMicroEur: number }> = [];
-
     const adapter = new FakeAiAdapter({
       onGenerateStructured(request: StructuredGenerationAdapterRequest) {
         const promptText = request.prompt.userPayload;
@@ -474,23 +472,7 @@ export function createSyntheticEvaluationFixture(): {
         monthlyBudgetMicroEur: 5_000_000,
         budgetWarningRatio: 0.8,
       },
-      store: {
-        async findCache(key) {
-          const k = `${key.operation}|${key.provider}|${key.model}|${key.schemaVersion}|${key.inputHash}`;
-          return cache.has(k) ? { responseJson: cache.get(k) } : null;
-        },
-        async saveCache(key, responseJson) {
-          const k = `${key.operation}|${key.provider}|${key.model}|${key.schemaVersion}|${key.inputHash}`;
-          cache.set(k, responseJson);
-        },
-        async insertRun(record) {
-          runs.push(record);
-          return `eval-run-${runs.length}`;
-        },
-        async getMonthlySpentMicroEur() {
-          return runs.reduce((sum, r) => sum + r.costMicroEur, 0);
-        },
-      },
+      store: createInMemoryAiPortStore(),
     });
   }
 

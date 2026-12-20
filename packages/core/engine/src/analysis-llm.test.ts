@@ -1,4 +1,10 @@
-import { type AiPort, createAiPort, FakeAiAdapter } from "@ea/ai-port";
+import {
+  type AiPort,
+  createAiPort,
+  createInMemoryAiPortStore,
+  FakeAiAdapter,
+  type InMemoryAiPortStoreOptions,
+} from "@ea/ai-port";
 import type { RuleRecord } from "@ea/institutions";
 import { describe, expect, it, vi } from "vitest";
 import { computeDestinationAnalysis } from "./analysis-llm.ts";
@@ -18,42 +24,8 @@ const EXT_ORIG_1 = "aaaa0000-0000-4000-8000-000000000001";
 const EXT_DEST_1 = "bbbb0000-0000-4000-8000-000000000001";
 const FRAG_DEST_1 = "f1111111-1111-4111-8111-111111111111";
 
-function createTestStore() {
-  const runs: Array<{ costMicroEur: number; createdAt: Date }> = [];
-  const cache = new Map<string, unknown>();
-  return {
-    async findCache(key: {
-      operation: string;
-      provider: string;
-      model: string;
-      schemaVersion: string;
-      inputHash: string;
-    }) {
-      const k = `${key.operation}|${key.provider}|${key.model}|${key.schemaVersion}|${key.inputHash}`;
-      if (!cache.has(k)) return null;
-      return { responseJson: cache.get(k) };
-    },
-    async saveCache(
-      key: {
-        operation: string;
-        provider: string;
-        model: string;
-        schemaVersion: string;
-        inputHash: string;
-      },
-      responseJson: unknown,
-    ) {
-      const k = `${key.operation}|${key.provider}|${key.model}|${key.schemaVersion}|${key.inputHash}`;
-      cache.set(k, responseJson);
-    },
-    async insertRun(record: { costMicroEur: number; createdAt: Date }) {
-      runs.push(record);
-      return `run-${runs.length}`;
-    },
-    async getMonthlySpentMicroEur() {
-      return runs.reduce((sum, r) => sum + r.costMicroEur, 0);
-    },
-  };
+function createTestStore(options?: InMemoryAiPortStoreOptions) {
+  return createInMemoryAiPortStore(options);
 }
 
 function makeOriginEdition(): AnalysisEditionInput {
@@ -276,8 +248,9 @@ describe("analysis-llm (FakeAiAdapter & partial fallback on AI off / budget / er
     if (!rule) throw new Error("Missing test rule");
     const foreign = { ...rule, studyPlanId: "another-plan" };
     const doubt = { code: "detail", message: "Consultar el temario." };
-    const store = createTestStore();
-    const cache = vi.spyOn(store, "saveCache");
+    const cache =
+      vi.fn<NonNullable<InMemoryAiPortStoreOptions["onSaveCache"]>>();
+    const store = createTestStore({ onSaveCache: cache });
     const adapter = new FakeAiAdapter({
       onGenerateStructured: () => ({
         blocks: [

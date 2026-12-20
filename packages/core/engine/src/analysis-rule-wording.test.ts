@@ -1,7 +1,8 @@
 import {
-  type CreateAiPortOptions,
   createAiPort,
+  createInMemoryAiPortStore,
   FakeAiAdapter,
+  type InMemoryAiPortStoreOptions,
 } from "@ea/ai-port";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -226,20 +227,26 @@ async function analyze(
   output: LlmAnalysisOutput,
   cached: boolean,
 ) {
-  type Store = NonNullable<CreateAiPortOptions["store"]>;
   const adapter = new FakeAiAdapter({ onGenerateStructured: () => output });
   // The analysis performs a single lookup. Seed that slot with the older response.
   let entry: { responseJson: unknown } | null = cached
     ? { responseJson: structuredClone(output) }
     : null;
-  const store = {
-    findCache: vi.fn<Store["findCache"]>(async () => entry),
-    saveCache: vi.fn<Store["saveCache"]>(async (_key, responseJson) => {
-      entry = { responseJson: structuredClone(responseJson) };
-    }),
-    insertRun: vi.fn<Store["insertRun"]>(async () => "synthetic-run"),
-    getMonthlySpentMicroEur: async () => 0,
-  };
+  const findCache = vi.fn<
+    NonNullable<InMemoryAiPortStoreOptions["onFindCache"]>
+  >(() => entry);
+  const saveCache = vi.fn<
+    NonNullable<InMemoryAiPortStoreOptions["onSaveCache"]>
+  >((_key, responseJson) => {
+    entry = { responseJson: structuredClone(responseJson) };
+  });
+  const insertRun =
+    vi.fn<NonNullable<InMemoryAiPortStoreOptions["onInsertRun"]>>();
+  const store = createInMemoryAiPortStore({
+    onFindCache: findCache,
+    onSaveCache: saveCache,
+    onInsertRun: insertRun,
+  });
   const aiPort = createAiPort({
     adapter,
     store,
@@ -251,8 +258,8 @@ async function analyze(
   });
   const outcome = await computeDestinationAnalysis({ ...input, aiPort });
   expect(adapter.callCount).toBe(cached ? 0 : 1);
-  expect(store.findCache).toHaveBeenCalledTimes(1);
-  return { outcome, store };
+  expect(findCache).toHaveBeenCalledTimes(1);
+  return { outcome, store: { findCache, saveCache, insertRun } };
 }
 
 function ruleVerdicts(expected: Verdicts) {

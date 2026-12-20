@@ -1,22 +1,42 @@
-import { randomUUID } from "node:crypto";
 import { type Db, getDb } from "@ea/db";
-import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { computeWarningThresholdMicroEur, readAiPortEnv } from "./env.ts";
 import { computeCanonicalInputHash } from "./hash.ts";
 import { assertNoPiiInput } from "./pii-guard.ts";
 import { buildSafePromptEnvelope } from "./prompt-framing.ts";
-import { aiCache, aiRun } from "./schema.ts";
+import {
+  type AiCacheLookupKey,
+  type AiPortStore,
+  type AiSettleReservationParams,
+  type AiSettleReservationResult,
+  createDrizzleAiPortStore,
+} from "./store.ts";
 import type {
   AiOperation,
   AiPortConfig,
   AiPortResult,
   AiProviderAdapter,
-  AiRunStatus,
   AiUsage,
   EmbedTextsInput,
   GenerateStructuredInput,
 } from "./types.ts";
+
+export {
+  type AiBudgetReservationRecord,
+  type AiCacheLookupKey,
+  type AiPortStore,
+  type AiPrepareOperationParams,
+  type AiPrepareOperationResult,
+  type AiReconciliationOutcome,
+  type AiRunInsertRecord,
+  type AiSettleReservationParams,
+  type AiSettleReservationResult,
+  createDrizzleAiPortStore,
+  createInMemoryAiPortStore,
+  type InMemoryAiBudgetSettlementRecord,
+  type InMemoryAiPortStore,
+  type InMemoryAiPortStoreOptions,
+} from "./store.ts";
 
 const MAX_PG_INT = 2_147_483_647;
 
@@ -38,6 +58,23 @@ function embeddingsOutputSchema(expectedCount: number) {
   return z.array(z.array(z.number().finite()).min(1)).length(expectedCount);
 }
 
+function parseValidMaxCostMicroEur(raw: unknown): number | null {
+  if (typeof raw !== "number") return null;
+  if (!Number.isSafeInteger(raw) || raw < 0 || raw > MAX_PG_INT) return null;
+  return raw;
+}
+
+function estimateMaxCostMicroEur(
+  estimator: (() => number | null | undefined) | undefined,
+): number | null {
+  if (typeof estimator !== "function") return null;
+  try {
+    return parseValidMaxCostMicroEur(estimator());
+  } catch {
+    return null;
+  }
+}
+
 export type UtcMonthRange = {
   monthUtc: string;
   start: Date;
@@ -52,171 +89,6 @@ export function getUtcMonthRange(now: Date): UtcMonthRange {
   const end = new Date(Date.UTC(year, month + 1, 1, 0, 0, 0, 0));
   const monthUtc = `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}`;
   return { monthUtc, start, end };
-}
-
-export type AiCacheLookupKey = {
-  operation: AiOperation;
-  provider: string;
-  model: string;
-  schemaVersion: string;
-  inputHash: string;
-};
-
-export type AiRunInsertRecord = {
-  operation: AiOperation;
-  provider: string;
-  model: string;
-  inputHash: string;
-  cacheHit: boolean;
-  status: AiRunStatus;
-  inputTokens: number;
-  outputTokens: number;
-  costMicroEur: number;
-  durationMs: number;
-  createdAt: Date;
-};
-
-export interface AiPortStore {
-  findCache(key: AiCacheLookupKey): Promise<{ responseJson: unknown } | null>;
-  saveCache(
-    key: AiCacheLookupKey,
-    responseJson: unknown,
-    createdAt: Date,
-  ): Promise<void>;
-  insertRun(record: AiRunInsertRecord): Promise<string>;
-  getMonthlySpentMicroEur(start: Date, end: Date): Promise<number>;
-}
-
-/** Default PostgreSQL-backed store using the least-privilege runtime DB client. */
-export function createDrizzleAiPortStore(db: Db): AiPortStore {
-  return {
-    async findCache(key) {
-      const [row] = await db
-        .select({ responseJson: aiCache.responseJson })
-        .from(aiCache)
-        .where(
-          and(
-            eq(aiCache.operation, key.operation),
-            eq(aiCache.provider, key.provider),
-            eq(aiCache.model, key.model),
-            eq(aiCache.schemaVersion, key.schemaVersion),
-            eq(aiCache.inputHash, key.inputHash),
-          ),
-        )
-        .limit(1);
-      return row ?? null;
-    },
-
-    async saveCache(key, responseJson, createdAt) {
-      await db
-        .insert(aiCache)
-        .values({
-          operation: key.operation,
-          provider: key.provider,
-          model: key.model,
-          schemaVersion: key.schemaVersion,
-          inputHash: key.inputHash,
-          responseJson,
-          createdAt,
-        })
-        .onConflictDoNothing({
-          target: [
-            aiCache.operation,
-            aiCache.provider,
-            aiCache.model,
-            aiCache.schemaVersion,
-            aiCache.inputHash,
-          ],
-        });
-    },
-
-    async insertRun(record) {
-      const [inserted] = await db
-        .insert(aiRun)
-        .values({
-          operation: record.operation,
-          provider: record.provider,
-          model: record.model,
-          inputHash: record.inputHash,
-          cacheHit: record.cacheHit,
-          status: record.status,
-          inputTokens: record.inputTokens,
-          outputTokens: record.outputTokens,
-          costMicroEur: record.costMicroEur,
-          durationMs: record.durationMs,
-          createdAt: record.createdAt,
-        })
-        .returning({ id: aiRun.id });
-      if (!inserted) {
-        throw new Error("ai-port: failed to persist ai_run record");
-      }
-      return inserted.id;
-    },
-
-    async getMonthlySpentMicroEur(start, end) {
-      const [row] = await db
-        .select({
-          spent: sql<string>`COALESCE(SUM(${aiRun.costMicroEur}), 0)::text`,
-        })
-        .from(aiRun)
-        .where(and(gte(aiRun.createdAt, start), lt(aiRun.createdAt, end)));
-      const total = Number(row?.spent ?? "0");
-      if (!Number.isSafeInteger(total) || total < 0) {
-        throw new RangeError(
-          "ai-port: monthly spend exceeds safe integer range",
-        );
-      }
-      return total;
-    },
-  };
-}
-
-/** Pure in-memory store for fast deterministic unit tests (not exported publicly). */
-export function createInMemoryAiPortStore(): AiPortStore & {
-  readonly runs: (AiRunInsertRecord & { id: string })[];
-  readonly cache: Map<string, unknown>;
-} {
-  const runs: (AiRunInsertRecord & { id: string })[] = [];
-  const cache = new Map<string, unknown>();
-
-  const cacheKeyOf = (key: AiCacheLookupKey) =>
-    [
-      key.operation,
-      key.provider,
-      key.model,
-      key.schemaVersion,
-      key.inputHash,
-    ].join("|");
-
-  return {
-    runs,
-    cache,
-    async findCache(key) {
-      const serialized = cacheKeyOf(key);
-      if (!cache.has(serialized)) return null;
-      return { responseJson: cache.get(serialized) };
-    },
-    async saveCache(key, responseJson) {
-      const serialized = cacheKeyOf(key);
-      if (!cache.has(serialized)) {
-        cache.set(serialized, structuredClone(responseJson));
-      }
-    },
-    async insertRun(record) {
-      const id = randomUUID();
-      runs.push({ ...record, id });
-      return id;
-    },
-    async getMonthlySpentMicroEur(start, end) {
-      let total = 0;
-      for (const run of runs) {
-        if (run.createdAt >= start && run.createdAt < end) {
-          total += run.costMicroEur;
-        }
-      }
-      return total;
-    },
-  };
 }
 
 export type CreateAiPortOptions = {
@@ -239,6 +111,16 @@ export type AiPort = {
   embedTexts(input: EmbedTextsInput): Promise<AiPortResult<number[][]>>;
 };
 
+// Zod refinements and transforms supplied by the caller can throw even in
+// safeParse. Reject them like any invalid output so a paid call is settled.
+function parseOutput<T>(validate: () => T): T | { success: false } {
+  try {
+    return validate();
+  } catch {
+    return { success: false };
+  }
+}
+
 function elapsedMs(startedAt: number): number {
   const diff = Math.max(0, Math.round(performance.now() - startedAt));
   return Math.min(diff, MAX_PG_INT);
@@ -255,13 +137,329 @@ function zeroUsage(): AiUsage {
   return { inputTokens: 0, outputTokens: 0, costMicroEur: 0 };
 }
 
+type OperationExecutionSpec<
+  TOutput,
+  TRawResponse extends { usage: AiUsage },
+> = {
+  operation: AiOperation;
+  provider: string;
+  model: string;
+  schemaVersion: string;
+  inputHash: string;
+  startedAt: number;
+  config: AiPortConfig;
+  store: AiPortStore;
+  timestamp: Date;
+  estimateMaxCost: () => number | null;
+  validateCachedOutput: (
+    raw: unknown,
+  ) => { success: true; data: TOutput } | { success: false };
+  cachedInvalidMessage: string;
+  invokeAdapter: () => Promise<TRawResponse>;
+  validateAdapterOutput: (
+    raw: TRawResponse,
+  ) => { success: true; data: TOutput } | { success: false };
+  outputInvalidMessage: string;
+};
+
+async function executePortOperation<
+  TOutput,
+  TRawResponse extends { usage: AiUsage },
+>(
+  spec: OperationExecutionSpec<TOutput, TRawResponse>,
+): Promise<AiPortResult<TOutput>> {
+  const {
+    operation,
+    provider,
+    model,
+    schemaVersion,
+    inputHash,
+    startedAt,
+    config,
+    store,
+    timestamp,
+  } = spec;
+  const {
+    monthUtc,
+    start: monthStart,
+    end: monthEnd,
+  } = getUtcMonthRange(timestamp);
+
+  if (!config.aiEnabled) {
+    const runId = await store.insertRun({
+      operation,
+      provider,
+      model,
+      inputHash,
+      cacheHit: false,
+      status: "disabled",
+      inputTokens: 0,
+      outputTokens: 0,
+      costMicroEur: 0,
+      durationMs: 0,
+      createdAt: timestamp,
+    });
+    return {
+      ok: false,
+      reason: "ai_disabled",
+      runId,
+      provider,
+      model,
+      inputHash,
+    };
+  }
+
+  const cacheKey: AiCacheLookupKey = {
+    operation,
+    provider,
+    model,
+    schemaVersion,
+    inputHash,
+  };
+  const warningThreshold = computeWarningThresholdMicroEur(
+    config.monthlyBudgetMicroEur,
+    config.budgetWarningRatio,
+  );
+  const maxCostMicroEur = spec.estimateMaxCost();
+
+  const prepared = await store.prepareOperation({
+    cacheKey,
+    monthUtc,
+    monthStart,
+    monthEnd,
+    maxCostMicroEur,
+    monthlyBudgetMicroEur: config.monthlyBudgetMicroEur,
+    createdAt: timestamp,
+    durationMs: elapsedMs(startedAt),
+  });
+
+  if (prepared.kind === "cache_hit") {
+    const validated = parseOutput(() =>
+      spec.validateCachedOutput(prepared.responseJson),
+    );
+    const durationMs = elapsedMs(startedAt);
+    if (!validated.success) {
+      const { runId } = await store.recordCacheHitOutcome({
+        record: {
+          operation,
+          provider,
+          model,
+          inputHash,
+          cacheHit: true,
+          status: "failed",
+          inputTokens: 0,
+          outputTokens: 0,
+          costMicroEur: 0,
+          durationMs,
+          createdAt: timestamp,
+        },
+        monthStart,
+        monthEnd,
+      });
+      return {
+        ok: false,
+        reason: "invalid_output",
+        runId,
+        provider,
+        model,
+        inputHash,
+        errorMessage: spec.cachedInvalidMessage,
+        durationMs,
+      };
+    }
+
+    const { runId, spentMicroEur } = await store.recordCacheHitOutcome({
+      record: {
+        operation,
+        provider,
+        model,
+        inputHash,
+        cacheHit: true,
+        status: "succeeded",
+        inputTokens: 0,
+        outputTokens: 0,
+        costMicroEur: 0,
+        durationMs,
+        createdAt: timestamp,
+      },
+      monthStart,
+      monthEnd,
+    });
+    return {
+      ok: true,
+      data: validated.data,
+      runId,
+      provider,
+      model,
+      inputHash,
+      cacheHit: true,
+      usage: zeroUsage(),
+      durationMs,
+      budgetWarning:
+        config.monthlyBudgetMicroEur > 0 && spentMicroEur >= warningThreshold,
+      spentMicroEur,
+      budgetMicroEur: config.monthlyBudgetMicroEur,
+    };
+  }
+
+  if (prepared.kind === "blocked") {
+    return {
+      ok: false,
+      reason: "budget_exceeded",
+      runId: prepared.runId,
+      provider,
+      model,
+      inputHash,
+      spentMicroEur: prepared.spentMicroEur,
+      budgetMicroEur: config.monthlyBudgetMicroEur,
+      budgetBlockReason: prepared.budgetBlockReason,
+    };
+  }
+
+  const { reservation } = prepared;
+  const settleWithReconciliation = async (
+    settleParams: Omit<
+      AiSettleReservationParams,
+      "reservation" | "monthStart" | "monthEnd" | "settledAt"
+    >,
+  ): Promise<AiSettleReservationResult> => {
+    try {
+      return await store.settleReservation({
+        ...settleParams,
+        reservation,
+        monthStart,
+        monthEnd,
+        settledAt: timestamp,
+      });
+    } catch (settleError) {
+      try {
+        await store.recordPendingReconciliation(reservation.id, {
+          status: settleParams.status,
+          inputTokens: settleParams.inputTokens,
+          outputTokens: settleParams.outputTokens,
+          costMicroEur: settleParams.costMicroEur,
+          durationMs: settleParams.durationMs,
+          recordedAt: timestamp,
+        });
+      } catch {
+        // Leave the unsettled reservation holding its upper bound in PostgreSQL
+        // and rethrow the original settlement write error.
+      }
+      throw settleError;
+    }
+  };
+
+  let rawResponse: TRawResponse;
+  try {
+    rawResponse = await spec.invokeAdapter();
+  } catch (error) {
+    const durationMs = elapsedMs(startedAt);
+    const { runId } = await settleWithReconciliation({
+      status: "failed",
+      inputTokens: 0,
+      outputTokens: 0,
+      costMicroEur: 0,
+      durationMs,
+    });
+    return {
+      ok: false,
+      reason: "provider_error",
+      runId,
+      provider,
+      model,
+      inputHash,
+      errorMessage: sanitizeProviderError(error),
+      durationMs,
+    };
+  }
+
+  const durationMs = elapsedMs(startedAt);
+  const parsedUsage = aiUsageSchema.safeParse(rawResponse?.usage);
+  if (!parsedUsage.success) {
+    // Fail closed on billing: charge the reserved upper bound if the provider
+    // completed a call but returned non-integer or negative usage metrics.
+    const { runId } = await settleWithReconciliation({
+      status: "failed",
+      inputTokens: 0,
+      outputTokens: 0,
+      costMicroEur: reservation.reservedMicroEur,
+      durationMs,
+    });
+    return {
+      ok: false,
+      reason: "invalid_output",
+      runId,
+      provider,
+      model,
+      inputHash,
+      errorMessage: "Provider returned non-integer or negative usage metrics",
+      durationMs,
+    };
+  }
+
+  const usage = parsedUsage.data;
+  const parsedOutput = parseOutput(() =>
+    spec.validateAdapterOutput(rawResponse),
+  );
+  if (!parsedOutput.success) {
+    const { runId } = await settleWithReconciliation({
+      status: "failed",
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costMicroEur: usage.costMicroEur,
+      durationMs,
+    });
+    return {
+      ok: false,
+      reason: "invalid_output",
+      runId,
+      provider,
+      model,
+      inputHash,
+      errorMessage: spec.outputInvalidMessage,
+      durationMs,
+    };
+  }
+
+  const { runId, spentMicroEur } = await settleWithReconciliation({
+    status: "succeeded",
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    costMicroEur: usage.costMicroEur,
+    durationMs,
+    cacheWrite: {
+      key: cacheKey,
+      responseJson: parsedOutput.data,
+    },
+  });
+
+  return {
+    ok: true,
+    data: parsedOutput.data,
+    runId,
+    provider,
+    model,
+    inputHash,
+    cacheHit: false,
+    usage,
+    durationMs,
+    budgetWarning:
+      config.monthlyBudgetMicroEur > 0 && spentMicroEur >= warningThreshold,
+    spentMicroEur,
+    budgetMicroEur: config.monthlyBudgetMicroEur,
+  };
+}
+
 /**
  * Creates the provider-agnostic AI port with:
  * - strict PII input guard (fail-closed before any call),
  * - anti prompt-injection framing for guides and rules,
  * - kill-switch (`AI_ENABLED=false` returns cleanly without throwing),
  * - SHA-256 response cache (`ai_port.ai_cache`),
- * - exact integer micro-euro monthly UTC budget cap and warning threshold,
+ * - pre-call operation registration and max-cost budget reservation in exact
+ *   integer micro-euros under short per-month UTC transactions (AR-18),
+ * - write-fault reconciliation without losing spend, double charging or caching
+ *   unbilled responses,
  * - Zod validation of structured outputs (fail-closed),
  * - append-only execution ledger (`ai_port.ai_run`).
  */
@@ -317,271 +515,40 @@ export function createAiPort(options: CreateAiPortOptions): AiPort {
         metadata: input.metadata,
       });
 
-      const config = resolveConfig();
-      const store = resolveStore();
-      const timestamp = nowFn();
-      const { start: monthStart, end: monthEnd } = getUtcMonthRange(timestamp);
+      const adapterRequest = {
+        model,
+        schemaVersion,
+        prompt,
+        outputSchemaDescription: input.outputSchemaDescription,
+      };
 
-      if (!config.aiEnabled) {
-        const runId = await store.insertRun({
-          operation: "structured_generation",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "disabled",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs: 0,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "ai_disabled",
-          runId,
-          provider,
-          model,
-          inputHash,
-        };
-      }
-
-      const cacheKey: AiCacheLookupKey = {
+      return executePortOperation({
         operation: "structured_generation",
         provider,
         model,
         schemaVersion,
         inputHash,
-      };
-      const warningThreshold = computeWarningThresholdMicroEur(
-        config.monthlyBudgetMicroEur,
-        config.budgetWarningRatio,
-      );
-
-      const cached = await store.findCache(cacheKey);
-      if (cached !== null) {
-        const validated = input.outputSchema.safeParse(cached.responseJson);
-        const durationMs = elapsedMs(startedAt);
-        if (!validated.success) {
-          const runId = await store.insertRun({
-            operation: "structured_generation",
-            provider,
-            model,
-            inputHash,
-            cacheHit: true,
-            status: "failed",
-            inputTokens: 0,
-            outputTokens: 0,
-            costMicroEur: 0,
-            durationMs,
-            createdAt: timestamp,
-          });
-          return {
-            ok: false,
-            reason: "invalid_output",
-            runId,
-            provider,
-            model,
-            inputHash,
-            errorMessage: "Cached response failed caller schema validation",
-            durationMs,
-          };
-        }
-
-        const spentMicroEur = await store.getMonthlySpentMicroEur(
-          monthStart,
-          monthEnd,
-        );
-        const runId = await store.insertRun({
-          operation: "structured_generation",
-          provider,
-          model,
-          inputHash,
-          cacheHit: true,
-          status: "succeeded",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: true,
-          data: validated.data,
-          runId,
-          provider,
-          model,
-          inputHash,
-          cacheHit: true,
-          usage: zeroUsage(),
-          durationMs,
-          budgetWarning:
-            config.monthlyBudgetMicroEur > 0 &&
-            spentMicroEur >= warningThreshold,
-          spentMicroEur,
-          budgetMicroEur: config.monthlyBudgetMicroEur,
-        };
-      }
-
-      const spentMicroEur = await store.getMonthlySpentMicroEur(
-        monthStart,
-        monthEnd,
-      );
-      if (
-        config.monthlyBudgetMicroEur === 0 ||
-        spentMicroEur >= config.monthlyBudgetMicroEur
-      ) {
-        const runId = await store.insertRun({
-          operation: "structured_generation",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "budget_exceeded",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs: elapsedMs(startedAt),
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "budget_exceeded",
-          runId,
-          provider,
-          model,
-          inputHash,
-          spentMicroEur,
-          budgetMicroEur: config.monthlyBudgetMicroEur,
-        };
-      }
-
-      let rawResponse: Awaited<
-        ReturnType<AiProviderAdapter["generateStructured"]>
-      >;
-      try {
-        rawResponse = await options.adapter.generateStructured({
-          model,
-          schemaVersion,
-          prompt,
-          outputSchemaDescription: input.outputSchemaDescription,
-        });
-      } catch (error) {
-        const durationMs = elapsedMs(startedAt);
-        const runId = await store.insertRun({
-          operation: "structured_generation",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "failed",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "provider_error",
-          runId,
-          provider,
-          model,
-          inputHash,
-          errorMessage: sanitizeProviderError(error),
-          durationMs,
-        };
-      }
-
-      const durationMs = elapsedMs(startedAt);
-      const parsedUsage = aiUsageSchema.safeParse(rawResponse?.usage);
-      if (!parsedUsage.success) {
-        const runId = await store.insertRun({
-          operation: "structured_generation",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "failed",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "invalid_output",
-          runId,
-          provider,
-          model,
-          inputHash,
-          errorMessage:
-            "Provider returned non-integer or negative usage metrics",
-          durationMs,
-        };
-      }
-
-      const usage = parsedUsage.data;
-      const parsedOutput = input.outputSchema.safeParse(rawResponse.rawOutput);
-      if (!parsedOutput.success) {
-        const runId = await store.insertRun({
-          operation: "structured_generation",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "failed",
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          costMicroEur: usage.costMicroEur,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "invalid_output",
-          runId,
-          provider,
-          model,
-          inputHash,
-          errorMessage: "Provider output failed caller Zod schema validation",
-          durationMs,
-        };
-      }
-
-      await store.saveCache(cacheKey, parsedOutput.data, timestamp);
-      const runId = await store.insertRun({
-        operation: "structured_generation",
-        provider,
-        model,
-        inputHash,
-        cacheHit: false,
-        status: "succeeded",
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costMicroEur: usage.costMicroEur,
-        durationMs,
-        createdAt: timestamp,
+        startedAt,
+        config: resolveConfig(),
+        store: resolveStore(),
+        timestamp: nowFn(),
+        estimateMaxCost: () =>
+          estimateMaxCostMicroEur(
+            options.adapter.estimateStructuredMaxCostMicroEur
+              ? () =>
+                  options.adapter.estimateStructuredMaxCostMicroEur?.(
+                    adapterRequest,
+                  )
+              : undefined,
+          ),
+        validateCachedOutput: (raw) => input.outputSchema.safeParse(raw),
+        cachedInvalidMessage: "Cached response failed caller schema validation",
+        invokeAdapter: () => options.adapter.generateStructured(adapterRequest),
+        validateAdapterOutput: (raw) =>
+          input.outputSchema.safeParse(raw.rawOutput),
+        outputInvalidMessage:
+          "Provider output failed caller Zod schema validation",
       });
-
-      const totalSpentMicroEur = spentMicroEur + usage.costMicroEur;
-      return {
-        ok: true,
-        data: parsedOutput.data,
-        runId,
-        provider,
-        model,
-        inputHash,
-        cacheHit: false,
-        usage,
-        durationMs,
-        budgetWarning:
-          config.monthlyBudgetMicroEur > 0 &&
-          totalSpentMicroEur >= warningThreshold,
-        spentMicroEur: totalSpentMicroEur,
-        budgetMicroEur: config.monthlyBudgetMicroEur,
-      };
     },
 
     async embedTexts(
@@ -600,269 +567,36 @@ export function createAiPort(options: CreateAiPortOptions): AiPort {
         texts,
       });
 
-      const config = resolveConfig();
-      const store = resolveStore();
-      const timestamp = nowFn();
-      const { start: monthStart, end: monthEnd } = getUtcMonthRange(timestamp);
+      const vectorsSchema = embeddingsOutputSchema(texts.length);
+      const adapterRequest = {
+        model,
+        schemaVersion,
+        texts,
+      };
 
-      if (!config.aiEnabled) {
-        const runId = await store.insertRun({
-          operation: "embeddings",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "disabled",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs: 0,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "ai_disabled",
-          runId,
-          provider,
-          model,
-          inputHash,
-        };
-      }
-
-      const cacheKey: AiCacheLookupKey = {
+      return executePortOperation({
         operation: "embeddings",
         provider,
         model,
         schemaVersion,
         inputHash,
-      };
-      const warningThreshold = computeWarningThresholdMicroEur(
-        config.monthlyBudgetMicroEur,
-        config.budgetWarningRatio,
-      );
-      const vectorsSchema = embeddingsOutputSchema(texts.length);
-
-      const cached = await store.findCache(cacheKey);
-      if (cached !== null) {
-        const validated = vectorsSchema.safeParse(cached.responseJson);
-        const durationMs = elapsedMs(startedAt);
-        if (!validated.success) {
-          const runId = await store.insertRun({
-            operation: "embeddings",
-            provider,
-            model,
-            inputHash,
-            cacheHit: true,
-            status: "failed",
-            inputTokens: 0,
-            outputTokens: 0,
-            costMicroEur: 0,
-            durationMs,
-            createdAt: timestamp,
-          });
-          return {
-            ok: false,
-            reason: "invalid_output",
-            runId,
-            provider,
-            model,
-            inputHash,
-            errorMessage: "Cached embeddings failed schema validation",
-            durationMs,
-          };
-        }
-
-        const spentMicroEur = await store.getMonthlySpentMicroEur(
-          monthStart,
-          monthEnd,
-        );
-        const runId = await store.insertRun({
-          operation: "embeddings",
-          provider,
-          model,
-          inputHash,
-          cacheHit: true,
-          status: "succeeded",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: true,
-          data: validated.data,
-          runId,
-          provider,
-          model,
-          inputHash,
-          cacheHit: true,
-          usage: zeroUsage(),
-          durationMs,
-          budgetWarning:
-            config.monthlyBudgetMicroEur > 0 &&
-            spentMicroEur >= warningThreshold,
-          spentMicroEur,
-          budgetMicroEur: config.monthlyBudgetMicroEur,
-        };
-      }
-
-      const spentMicroEur = await store.getMonthlySpentMicroEur(
-        monthStart,
-        monthEnd,
-      );
-      if (
-        config.monthlyBudgetMicroEur === 0 ||
-        spentMicroEur >= config.monthlyBudgetMicroEur
-      ) {
-        const runId = await store.insertRun({
-          operation: "embeddings",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "budget_exceeded",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs: elapsedMs(startedAt),
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "budget_exceeded",
-          runId,
-          provider,
-          model,
-          inputHash,
-          spentMicroEur,
-          budgetMicroEur: config.monthlyBudgetMicroEur,
-        };
-      }
-
-      let rawResponse: Awaited<ReturnType<AiProviderAdapter["embedTexts"]>>;
-      try {
-        rawResponse = await options.adapter.embedTexts({
-          model,
-          schemaVersion,
-          texts,
-        });
-      } catch (error) {
-        const durationMs = elapsedMs(startedAt);
-        const runId = await store.insertRun({
-          operation: "embeddings",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "failed",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "provider_error",
-          runId,
-          provider,
-          model,
-          inputHash,
-          errorMessage: sanitizeProviderError(error),
-          durationMs,
-        };
-      }
-
-      const durationMs = elapsedMs(startedAt);
-      const parsedUsage = aiUsageSchema.safeParse(rawResponse?.usage);
-      if (!parsedUsage.success) {
-        const runId = await store.insertRun({
-          operation: "embeddings",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "failed",
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroEur: 0,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "invalid_output",
-          runId,
-          provider,
-          model,
-          inputHash,
-          errorMessage:
-            "Provider returned non-integer or negative usage metrics",
-          durationMs,
-        };
-      }
-
-      const usage = parsedUsage.data;
-      const parsedVectors = vectorsSchema.safeParse(rawResponse.vectors);
-      if (!parsedVectors.success) {
-        const runId = await store.insertRun({
-          operation: "embeddings",
-          provider,
-          model,
-          inputHash,
-          cacheHit: false,
-          status: "failed",
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          costMicroEur: usage.costMicroEur,
-          durationMs,
-          createdAt: timestamp,
-        });
-        return {
-          ok: false,
-          reason: "invalid_output",
-          runId,
-          provider,
-          model,
-          inputHash,
-          errorMessage: "Provider returned invalid embedding vectors",
-          durationMs,
-        };
-      }
-
-      await store.saveCache(cacheKey, parsedVectors.data, timestamp);
-      const runId = await store.insertRun({
-        operation: "embeddings",
-        provider,
-        model,
-        inputHash,
-        cacheHit: false,
-        status: "succeeded",
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costMicroEur: usage.costMicroEur,
-        durationMs,
-        createdAt: timestamp,
+        startedAt,
+        config: resolveConfig(),
+        store: resolveStore(),
+        timestamp: nowFn(),
+        estimateMaxCost: () =>
+          estimateMaxCostMicroEur(
+            options.adapter.estimateEmbedMaxCostMicroEur
+              ? () =>
+                  options.adapter.estimateEmbedMaxCostMicroEur?.(adapterRequest)
+              : undefined,
+          ),
+        validateCachedOutput: (raw) => vectorsSchema.safeParse(raw),
+        cachedInvalidMessage: "Cached embeddings failed schema validation",
+        invokeAdapter: () => options.adapter.embedTexts(adapterRequest),
+        validateAdapterOutput: (raw) => vectorsSchema.safeParse(raw.vectors),
+        outputInvalidMessage: "Provider returned invalid embedding vectors",
       });
-
-      const totalSpentMicroEur = spentMicroEur + usage.costMicroEur;
-      return {
-        ok: true,
-        data: parsedVectors.data,
-        runId,
-        provider,
-        model,
-        inputHash,
-        cacheHit: false,
-        usage,
-        durationMs,
-        budgetWarning:
-          config.monthlyBudgetMicroEur > 0 &&
-          totalSpentMicroEur >= warningThreshold,
-        spentMicroEur: totalSpentMicroEur,
-        budgetMicroEur: config.monthlyBudgetMicroEur,
-      };
     },
   };
 }

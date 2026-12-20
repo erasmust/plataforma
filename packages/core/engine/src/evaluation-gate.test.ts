@@ -1,4 +1,8 @@
-import { createAiPort, FakeAiAdapter } from "@ea/ai-port";
+import {
+  createAiPort,
+  createInMemoryAiPortStore,
+  FakeAiAdapter,
+} from "@ea/ai-port";
 import { describe, expect, it } from "vitest";
 import {
   ANALYSIS_DISCLAIMER,
@@ -12,7 +16,6 @@ import {
 } from "./evaluation-gate.ts";
 
 function makeInMemoryAiPort(adapter: FakeAiAdapter, enabled = true) {
-  const cache = new Map<string, unknown>();
   return createAiPort({
     adapter,
     config: {
@@ -20,22 +23,7 @@ function makeInMemoryAiPort(adapter: FakeAiAdapter, enabled = true) {
       monthlyBudgetMicroEur: 5_000_000,
       budgetWarningRatio: 0.8,
     },
-    store: {
-      async findCache(key) {
-        const k = `${key.operation}|${key.provider}|${key.model}|${key.schemaVersion}|${key.inputHash}`;
-        return cache.has(k) ? { responseJson: cache.get(k) } : null;
-      },
-      async saveCache(key, responseJson) {
-        const k = `${key.operation}|${key.provider}|${key.model}|${key.schemaVersion}|${key.inputHash}`;
-        cache.set(k, responseJson);
-      },
-      async insertRun() {
-        return "run-test";
-      },
-      async getMonthlySpentMicroEur() {
-        return 0;
-      },
-    },
+    store: createInMemoryAiPortStore(),
   });
 }
 
