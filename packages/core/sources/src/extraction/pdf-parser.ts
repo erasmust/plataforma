@@ -4,7 +4,7 @@ import {
   getMeta,
   type StructuredTextItem,
 } from "unpdf";
-import { isInlinePiiLine } from "./pii.ts";
+import { isInlinePiiLine, matchesEmbeddedLabel } from "./pii.ts";
 import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
@@ -202,7 +202,8 @@ function reconstructPageLines(
         prefixInItems ||
         (!!cellLabel &&
           (startsMatch(spacedStarts, joinedSpaced, cellLabel) ||
-            startsMatch(compactStarts, joinedCompact, cellLabel)));
+            startsMatch(compactStarts, joinedCompact, cellLabel) ||
+            matchesEmbeddedLabel(joinedCompact, cellLabel)));
     }
     let line = "";
     let prevEnd: number | null = null;

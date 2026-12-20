@@ -192,9 +192,10 @@ export function isWrappedNamePart(text: string): boolean {
   );
 }
 
+type PrivateCell = { pending: boolean; wrappedRole?: boolean };
+
 type NameBoundary = {
-  /** Removed cells mapped to whether a value still follows on the next line. */
-  cells?: ReadonlyMap<number, boolean>;
+  cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
   prefix?: RegExp;
   embeddedPrefix?: RegExp;
@@ -215,26 +216,19 @@ function hasNamePrefix(text: string, name?: NameBoundary): boolean {
   return !!(name?.prefix?.test(text) || name?.embeddedPrefix?.test(text));
 }
 
-const stickyLabelCache = new WeakMap<RegExp, RegExp>();
+const embeddedLabelCache = new WeakMap<RegExp, RegExp>();
 
-function matchesAfterSpace(text: string, pattern?: RegExp): boolean {
+// Match the same word boundary as the PDF role detector. Leave a label
+// at offset zero to the dedicated rules for whole rows (including bare Tutor:).
+export function matchesEmbeddedLabel(text: string, pattern?: RegExp): boolean {
   if (!pattern) return false;
-  let sticky = stickyLabelCache.get(pattern);
-  if (!sticky) {
-    const source = pattern.source.startsWith("^")
-      ? pattern.source.slice(1)
-      : pattern.source;
-    const flags = pattern.flags.includes("y")
-      ? pattern.flags
-      : `${pattern.flags}y`;
-    sticky = new RegExp(source, flags);
-    stickyLabelCache.set(pattern, sticky);
+  let embedded = embeddedLabelCache.get(pattern);
+  if (!embedded) {
+    const source = pattern.source.replace(/^\^/, "");
+    embedded = new RegExp(String.raw`(?<=.)\b(?:${source})`, pattern.flags);
+    embeddedLabelCache.set(pattern, embedded);
   }
-  for (let i = text.indexOf(" "); i >= 0; i = text.indexOf(" ", i + 1)) {
-    sticky.lastIndex = i + 1;
-    if (sticky.test(text)) return true;
-  }
-  return false;
+  return embedded.test(text);
 }
 
 type AssignmentContext = {
@@ -299,14 +293,15 @@ export function stripInlinePiiLines(
   const assignment = context?.rules;
   let lastProvenLine = -1;
   for (const [lineIndex, rawLine] of lines.entries()) {
-    const pending = name?.cells?.get(lineIndex);
-    if (name && pending !== undefined) {
+    const cell = name?.cells?.get(lineIndex);
+    if (name && cell) {
       const original = context?.original[lineIndex] ?? "";
       if (
         context &&
-        (context.tutoringCells?.has(lineIndex) ||
+        (cell.wrappedRole ||
+          context.tutoringCells?.has(lineIndex) ||
           context.rules.personalLabel?.test(original) ||
-          matchesAfterSpace(original, context.rules.cellLabel) ||
+          matchesEmbeddedLabel(original, context.rules.cellLabel) ||
           hasNamePrefix(original, name))
       ) {
         name.assignment = "uncertain";
@@ -335,7 +330,7 @@ export function stripInlinePiiLines(
         continue;
       }
       if (name.assignment) name.ambiguous = true;
-      awaitingValue = pending;
+      awaitingValue = cell.pending;
       name.active = true;
       count++;
       continue;
@@ -502,7 +497,7 @@ type TextRange = { startOffset: number; endOffset: number };
 function protectPdfRows(
   lines: string[],
   rows: readonly { sectionId: string; index: number }[],
-  cells: Map<string, Map<number, boolean>>,
+  cells: Map<string, Map<number, PrivateCell>>,
   cell: RegExp,
   rules: PiiProfileRules,
   name: NameBoundary,
@@ -587,8 +582,17 @@ function protectPdfRows(
       const pending = /^[ \t]*[:：]?[ \t]*(?:\n|$)/u.test(suffix);
       if (pending && !/[:：]$/.test(match[0]) && !/^[ \t]*[:：]/.test(suffix))
         name.ambiguous = true;
-      const section = cells.get(row.sectionId) ?? new Map<number, boolean>();
-      section.set(row.index, pending || !!section.get(row.index));
+      const section =
+        cells.get(row.sectionId) ?? new Map<number, PrivateCell>();
+      const previous = section.get(row.index);
+      // The final physical row alone cannot identify a dehyphenated role.
+      section.set(row.index, {
+        pending: pending || !!previous?.pending,
+        wrappedRole:
+          previous?.wrappedRole ||
+          (first !== last &&
+            !!rules.pdfAnonymousAssignment?.cellLabel?.test(match[0])),
+      });
       cells.set(row.sectionId, section);
       lines.fill("", first, last + 1);
     }
@@ -714,7 +718,7 @@ export function sanitizeDocumentPii(
       : undefined;
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
-  const cells = new Map<string, Map<number, boolean>>();
+  const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
   const assignmentRules =
     document.format === "pdf" && rules?.pdfAnonymousAssignment;
@@ -933,10 +937,10 @@ export function sanitizeDocumentPii(
       for (let row = first; row <= last; row++) withheld.add(row);
     }
     if (name) {
-      const personal = cells.get(section.id) ?? new Map<number, boolean>();
+      const personal = cells.get(section.id) ?? new Map<number, PrivateCell>();
       for (const row of pdfPersonalCells?.rows ?? []) {
         name.ambiguous = true;
-        if (!personal.has(row)) personal.set(row, true);
+        if (!personal.has(row)) personal.set(row, { pending: true });
       }
       if (literalRules) {
         const tableLabels = new Set(pdfRoleEnds?.map((row) => row - 1));
@@ -954,7 +958,7 @@ export function sanitizeDocumentPii(
             (assignment && hasNamePrefix(line, name))
           ) {
             name.ambiguous = true;
-            personal.set(row, false);
+            personal.set(row, { pending: false });
           }
         }
       }
