@@ -295,6 +295,14 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         country: "ES",
         website: REGISTRY_URL,
       });
+      for (let index = 1; index <= 7; index += 1) {
+        await save("institution", {
+          code: `UNI-X${index}-${suffix}`,
+          name: `Universidad Extra ${index} ${suffix}`,
+          country: "ES",
+          website: REGISTRY_URL,
+        });
+      }
       const degreeA1Id = await save("degree", {
         institutionId: uniAId,
         centreId: null,
@@ -488,13 +496,35 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       // Edit university from summary -> cancel change via Escape and Enter on
       // Cancelar keeps answers intact and returns focus to the retained radio.
       await page.getByRole("button", { name: "Editar Universidad" }).click();
+      const universityAlfaRadio = page.getByRole("radio", {
+        name: new RegExp(`Universidad Alfa ${suffix}`),
+      });
       await verifyDialogCancelRestoresFocus(page, {
         dialogName: "Cambiar de universidad",
-        retainedRadio: page.getByRole("radio", {
-          name: new RegExp(`Universidad Alfa ${suffix}`),
-        }),
+        retainedRadio: universityAlfaRadio,
         cancelKeys: ["Escape", "Enter"],
       });
+
+      // When the selected university is filtered out, cancelling with Escape
+      // restores focus to the filter input and keeps its query and selection.
+      const institutionFilter = page.getByLabel("Buscar universidad");
+      const universityDialog = page.getByRole("dialog", {
+        name: "Cambiar de universidad",
+      });
+      const betaName = `Universidad Beta ${suffix}`;
+      await institutionFilter.fill(betaName);
+      await expect(universityAlfaRadio).toHaveCount(0);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await expect(universityDialog).toBeVisible();
+      await waitForSettledFocus(page);
+      await page.keyboard.press("Escape");
+      await expect(universityDialog).toBeHidden();
+      await waitForSettledFocus(page);
+      await expect(institutionFilter).toBeFocused();
+      await expect(institutionFilter).toHaveValue(betaName);
+      await institutionFilter.fill("");
+      await expect(universityAlfaRadio).toBeChecked();
 
       await page.getByRole("button", { name: "Ver resumen" }).click();
       await expect(
