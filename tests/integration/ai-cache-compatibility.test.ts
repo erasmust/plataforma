@@ -86,6 +86,10 @@ async function readState(
     ),
     getAiCostSummary({ now, config }),
   ]);
+  // Match the summary to every seeded run before checking its text exposure.
+  expect(summary.recentRuns.map((run) => run.id)).toEqual(
+    runs.map((run) => run.id).reverse(),
+  );
   for (const r of runs) {
     for (const n of [
       r.input_tokens,
@@ -195,6 +199,7 @@ describe("@ea/ai-port cache incompatibility and version recovery (I2-02a)", () =
     const stillRejectedId = expectRejected(
       await callCurrent(v1),
       seeded.inputHash,
+      [QUOTE, GUIDE],
     );
     const legacyHit = mustOk(await callLegacy(v1));
     expect(legacyHit.data).toEqual(LEGACY_DATA);
@@ -323,10 +328,18 @@ describe("@ea/ai-port cache incompatibility and version recovery (I2-02a)", () =
 
     const v2Hit = mustOk(await call(v2));
     expect([v2Hit.data, v2Hit.usage]).toEqual([recovered.data, ZERO_USAGE]);
-    const stillRejectedId = expectRejected(await call(v1), probe.inputHash);
+    const stillRejectedId = expectRejected(
+      await call(v1),
+      probe.inputHash,
+      EMBEDDING_TEXTS,
+    );
     expect(adapter.embedCalls).toHaveLength(1);
 
     const final = await readState(provider, clock.now(), config, aprilStart);
+    const recentRuns = JSON.stringify(final.summary.recentRuns);
+    for (const text of EMBEDDING_TEXTS) {
+      expect(recentRuns).not.toContain(text);
+    }
     expect(final.cache).toEqual([
       v1Cache,
       expect.objectContaining({

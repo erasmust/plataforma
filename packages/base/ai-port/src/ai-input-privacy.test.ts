@@ -31,6 +31,9 @@ describe("ai-port input privacy controls (I2-02a)", () => {
     const ledger = JSON.stringify(store.runs);
     expect(ledger).not.toContain("Grado Ficticio");
     expect(ledger).not.toContain("Programación");
+    for (const text of texts) {
+      expect(ledger.normalize("NFC")).not.toContain(text.normalize("NFC"));
+    }
   });
 
   it("allows canonical 00-prefixed UUIDs on both paths while rejecting adjacent PII", async () => {
