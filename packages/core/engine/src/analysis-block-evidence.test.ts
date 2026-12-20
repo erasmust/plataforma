@@ -1,7 +1,8 @@
 import {
-  type CreateAiPortOptions,
   createAiPort,
+  createInMemoryAiPortStore,
   FakeAiAdapter,
+  type InMemoryAiPortStoreOptions,
 } from "@ea/ai-port";
 import type { RuleRecord } from "@ea/institutions";
 import { describe, expect, it, vi } from "vitest";
@@ -150,8 +151,16 @@ async function analyze(
   onCache?: (response: unknown) => void,
 ) {
   const adapter = new FakeAiAdapter({ onGenerateStructured: () => output });
-  type Store = NonNullable<CreateAiPortOptions["store"]>;
-  const insertRun = vi.fn<Store["insertRun"]>(async () => "run-fixture");
+  const insertRun =
+    vi.fn<NonNullable<InMemoryAiPortStoreOptions["onInsertRun"]>>();
+  const store = createInMemoryAiPortStore({
+    // Seed a response cached before block scoping was applied.
+    onFindCache: () => (cached ? { responseJson: output } : null),
+    onSaveCache: (_key, response) => {
+      onCache?.(response);
+    },
+    onInsertRun: insertRun,
+  });
   const aiPort = createAiPort({
     adapter,
     config: {
@@ -159,19 +168,7 @@ async function analyze(
       monthlyBudgetMicroEur: 1_000_000,
       budgetWarningRatio: 0.8,
     },
-    store: {
-      // Seed a response cached before block scoping was applied.
-      async findCache() {
-        return cached ? { responseJson: output } : null;
-      },
-      async saveCache(_key, response) {
-        onCache?.(response);
-      },
-      insertRun,
-      async getMonthlySpentMicroEur() {
-        return 0;
-      },
-    },
+    store,
   });
   const result = await computeDestinationAnalysis({
     aiPort,

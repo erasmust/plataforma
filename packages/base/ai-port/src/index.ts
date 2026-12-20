@@ -28,10 +28,15 @@ export {
   getAiCostSummary,
 } from "./queries.ts";
 export {
+  type AiCacheLookupKey,
   type AiPort,
+  type AiPortStore,
   type CreateAiPortOptions,
   createAiPort,
+  createInMemoryAiPortStore,
   getUtcMonthRange,
+  type InMemoryAiPortStore,
+  type InMemoryAiPortStoreOptions,
   type UtcMonthRange,
 } from "./service.ts";
 export {

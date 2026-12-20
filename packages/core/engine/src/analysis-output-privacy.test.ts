@@ -1,4 +1,9 @@
-import { createAiPort, FakeAiAdapter } from "@ea/ai-port";
+import {
+  createAiPort,
+  createInMemoryAiPortStore,
+  FakeAiAdapter,
+  type InMemoryAiPortStoreOptions,
+} from "@ea/ai-port";
 import { describe, expect, it, vi } from "vitest";
 import { computeDestinationAnalysis } from "./analysis-llm.ts";
 import type { AnalysisEditionInput } from "./analysis-types.ts";
@@ -80,22 +85,29 @@ function makeEdition(
 
 async function runAnalysis(rawOutput: LlmAnalysisOutput, cached = false) {
   const adapter = new FakeAiAdapter({ onGenerateStructured: () => rawOutput });
-  const store = {
-    findCache: vi.fn(async () => (cached ? { responseJson: rawOutput } : null)),
-    saveCache: vi.fn(async () => {}),
-    insertRun: vi.fn(async () => "run-1"),
-    getMonthlySpentMicroEur: async () => 0,
-  };
+  const findCache = vi.fn<
+    NonNullable<InMemoryAiPortStoreOptions["onFindCache"]>
+  >(() => (cached ? { responseJson: rawOutput } : null));
+  const saveCache =
+    vi.fn<NonNullable<InMemoryAiPortStoreOptions["onSaveCache"]>>();
+  const insertRun =
+    vi.fn<NonNullable<InMemoryAiPortStoreOptions["onInsertRun"]>>();
+  const backingStore = createInMemoryAiPortStore({
+    onFindCache: findCache,
+    onSaveCache: saveCache,
+    onInsertRun: insertRun,
+  });
   const originInstitutionId = "44444444-4444-4444-8444-444444444444";
   const aiPort = createAiPort({
     adapter,
-    store,
+    store: backingStore,
     config: {
       aiEnabled: true,
       monthlyBudgetMicroEur: 1_000_000,
       budgetWarningRatio: 0.8,
     },
   });
+  const store = { findCache, saveCache, insertRun };
   const outcome = await computeDestinationAnalysis({
     aiPort,
     originEditions: [makeEdition(originId, originInstitutionId)],
