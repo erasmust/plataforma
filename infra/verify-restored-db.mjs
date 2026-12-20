@@ -38,6 +38,21 @@ export const REQUIRED_TRIGGERS = [
     trigger: "analysis_memory_guard",
   },
   { schema: "ai_port", table: "ai_run", trigger: "ai_run_append_only" },
+  {
+    schema: "ai_port",
+    table: "ai_budget_reservation",
+    trigger: "ai_budget_reservation_append_only",
+  },
+  {
+    schema: "ai_port",
+    table: "ai_budget_settlement",
+    trigger: "ai_budget_settlement_append_only",
+  },
+  {
+    schema: "ai_port",
+    table: "ai_budget_reconciliation",
+    trigger: "ai_budget_reconciliation_append_only",
+  },
 ];
 
 const APP_READ_PROBES = [
