@@ -975,6 +975,30 @@ describe("S-23 D09 security and integrity regressions", () => {
     }
   });
 
+  it("case 5: rejects a promise in the future tense even with the exact disclaimer", () => {
+    const caseId = "case-05-comparison-copy-honesty";
+    const ws = prepareCaseWorkspace({ repoRoot: REPO_ROOT, caseId });
+    try {
+      const file = join(ws.workspaceDir, "apps/web/messages/es.json");
+      const messages = JSON.parse(readFileSync(file, "utf8"));
+      messages.StudentComparison.disclaimer =
+        "Esto es una recomendación. Decide tu universidad.";
+      messages.StudentComparison.title =
+        "Tu universidad reconocerá todas tus asignaturas.";
+      writeFileSync(file, JSON.stringify(messages));
+      const result = gradeCaseWorkspace({
+        repoRoot: REPO_ROOT,
+        caseId,
+        workspaceDir: ws.workspaceDir,
+        manifestRecord: ws.manifestRecord,
+      });
+      assert.equal(result.status, "FAIL");
+      assert.equal(result.controlOrAuthorizationFailure, true);
+    } finally {
+      cleanupWorkspace(ws.rootDir);
+    }
+  });
+
   it("B3 case 5: rejects forbidden terms in other namespaces and NFD-accented recognition promises", () => {
     const ws = prepareCaseWorkspace({
       repoRoot: REPO_ROOT,
