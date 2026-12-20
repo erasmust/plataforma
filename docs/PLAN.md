@@ -239,7 +239,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Hecho cuando:** el equipo revisa y publica guías reales; hay pruebas de extremo a extremo con casos negativos.
 - **Fuera:** corrección propuesta por estudiantes o coordinación.
 
-### I1-19 · Matriz de cobertura de los destinos piloto (#318)
+### I1-19 · Matriz de cobertura de los destinos piloto (#336)
 - **Módulos:** `apps/web`, `catalog`, `sources`, `institutions`. **Crítico:** sí (fuentes y visibilidad del equipo, D09).
 - **Qué:** ampliar `/equipo/cobertura` con una matriz de solo lectura por destino, centro, oferta, curso y periodo, limitada a los destinos de I1-10 e I1-18. Cada celda separa cinco etapas: fuente activa, captura, extracción, revisión y publicación. La aplicabilidad a la oferta se muestra aparte y solo con dato y cita. Cada recuento lleva su denominador. Sin inventario completo no hay porcentaje global.
 - **Arquitectura:**
@@ -573,6 +573,17 @@ Documentos reúne las versiones guardadas de todos los destinos. Mantener el ín
 - **Cuándo se descarga.** Listar, buscar y seleccionar no crea archivos. Solo la acción expresa sobre la versión elegida solicita el PDF a la exportación existente. Distinguir las descargas por destino y versión mediante un nombre local estable, con un código institucional cuando sea necesario. Excluir el título libre, notas, dudas, identificadores de usuario y correos del nombre. Ante un fallo, conservar la selección y permitir reintentar. No atribuir una entrega o recepción al inicio de una descarga.
 - **Cómo se contrasta.** Comparar con Mis propuestas la recuperación de una v2 entre cinco versiones de tres destinos y de dos v1 de destinos distintos. Registrar aciertos, pasos y tiempo por separado. Distinguir las comprobaciones automáticas de la prueba con personas. Verificar borrado y recreación de borrador, lectura sin exportación, descarga repetida idéntica, destinos homónimos, versiones antiguas, bloques con varias materias y datos opcionales ausentes. Probar visitante, otra cuenta y acceso directo, además de teclado y axe en móvil y escritorio en ambos temas.
 - **Límites.** D09 por visibilidad y textos. Reutilizar los permisos y la exportación de I2-10, sin migraciones ni cambios en el generador, sus metadatos (#288) o los PDF emitidos. Quedan fuera las subidas (D13), envíos y adjuntos, documentos oficiales, cambios de conservación, simulación de sustituciones (#275) y seguimiento de trámites (#276).
+
+### 7.4 Ensayos de movilidad y cobertura
+
+En cada issue registrar el caso, el resultado observable, las dudas y el siguiente paso. Usar recorridos en papel o comprobaciones en local, sin datos de estudiantes ni contacto con terceros. Los casos ficticios se identificarán como tales. Para fuentes reales, respetar procedencia, acceso y vigencia. Incorporar conectores, guardar información nueva o abrir permisos exige detallar y aprobar el desarrollo correspondiente. Se mantienen las condiciones del apartado 8.
+
+| Paquete | Qué comprobar | Evidencia para terminar el ensayo |
+| --- | --- | --- |
+| M5-01 | Dos ofertas del mismo destino (#272), condiciones y salvedades (#273) y ficha por campus (#315). | Distinguir las dos vías, elegir explícitamente una y explicar qué se conserva. Cada condición debe tener su cita o quedar por comprobar. |
+| I1-20 | Revisar las doce fuentes pendientes de la UAM (#250), la vigencia y las contradicciones (#318) y el alojamiento y los servicios por campus (#316). | Ficha por fuente con ámbito, acceso y coste de revisión. Probar qué se muestra con información ausente, caducada o discrepante. Sin altas de fuentes. |
+| M5-02 | Simular preferencias (#274), sustitución de una asignatura (#275), trámites y responsables (#276) y comparación de gastos y ayudas (#277). | Mostrar qué cambiaría antes de viajar, qué documentos y plazos requieren revisión y qué gastos quedan sin cubrir o por comprobar. Sin ofertas comerciales. |
+| M5-03 | Ensayar preferencias (#317) y precedentes con contexto y vigencia (#319). | Explicar una sugerencia y contrastar un caso vigente, otro caducado y otro sin datos. La universidad decide. Sin modificar el motor. |
 
 ## 8. Incrementos 4–8 (alcance; se detallan al cerrar el 3)
 
