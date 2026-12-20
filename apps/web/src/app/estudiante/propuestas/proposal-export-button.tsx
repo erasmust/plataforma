@@ -12,10 +12,13 @@ import { downloadProposalPdf } from "./download-pdf";
 export function ProposalExportButton({
   versionId,
   versionNumber,
+  filename,
   appearance = "table",
 }: {
   versionId: string;
   versionNumber: number;
+  /** Home has only the version number and keeps its existing generic name. */
+  filename?: string;
   /** "home": the canvas card button, «PDF NO OFICIAL», with the message below. */
   appearance?: "table" | "home";
 }) {
@@ -33,7 +36,7 @@ export function ProposalExportButton({
     try {
       await downloadProposalPdf(
         versionId,
-        `propuesta-no-oficial-v${versionNumber}.pdf`,
+        filename ?? `propuesta-no-oficial-v${versionNumber}.pdf`,
       );
       setMessage({
         kind: "done",

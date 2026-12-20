@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { captureJourneyEvidence } from "./evidence.ts";
 import {
   expectPath,
   newEmail,
@@ -23,9 +24,15 @@ test("a visitor is sent to sign-in from the protected areas", async ({
   await expect(page).toHaveURL(/\/entrar\?siguiente=%2Fcuenta%2Fseguridad$/);
 });
 
-test("sign-up, email link and sign-out", async ({ page }) => {
+test("sign-up, email link and sign-out", async ({ page }, testInfo) => {
   const email = newEmail();
-  await signUpAndVerify(page, email);
+  await signUp(page, email);
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo", level: 1 }),
+  ).toBeVisible();
+  await captureJourneyEvidence(page, testInfo, "registration-check-email");
+  await page.goto(await verificationLinkFor(email));
+  await expectPath(page, "/estudiante");
   await expect(
     page.getByRole("heading", {
       name: "Construye tu perfil",

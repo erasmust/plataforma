@@ -1,5 +1,6 @@
 import type { ProposalVersionRecord } from "@ea/mobility";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { proposalPdfFilename } from "./pdf-filename";
 import { ProposalExportButton } from "./proposal-export-button";
 
 /**
@@ -100,6 +101,7 @@ export async function ProposalVersionsTable({
                       <ProposalExportButton
                         versionId={version.id}
                         versionNumber={version.versionNumber}
+                        filename={proposalPdfFilename(version)}
                       />
                     </td>
                   </tr>

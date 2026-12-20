@@ -685,7 +685,11 @@ export function renderProposalPdf(
     ),
     asciiBytes(" /Subject "),
     encodePdfLiteral(PROPOSAL_RECOMMENDATION_NOTICE),
-    asciiBytes(" /Producer (Erasmus Academic) /CreationDate ("),
+    asciiBytes(
+      snapshot.schemaVersion === 2
+        ? " /Producer (Erasmust) /CreationDate ("
+        : " /Producer (Erasmus Academic) /CreationDate (",
+    ),
     asciiBytes(formatPdfDate(snapshot.savedAt)),
     asciiBytes(") >>"),
   ]);
