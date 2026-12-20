@@ -7,8 +7,8 @@ import {
   getAiCostSummary,
   getUtcMonthRange,
 } from "@ea/ai-port";
-import { closeDb, getDb } from "@ea/db";
-import { afterAll, describe, expect, it } from "vitest";
+import { closeDb, type Db } from "@ea/db";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { closeSql, sql } from "./helpers.ts";
 
@@ -20,6 +20,25 @@ const verdictSchema = z.object({
   status: z.enum(["recomendada", "condicional", "sin_evaluar"]),
   evidenceQuote: z.string().min(1),
 });
+
+type AutocommitSession = {
+  db: Db;
+  close: () => Promise<void>;
+  pid: number;
+};
+
+function createLaunchGate(total: number) {
+  let ready = 0;
+  const gate = Promise.withResolvers<void>();
+  return async () => {
+    ready += 1;
+    if (ready >= total) {
+      gate.resolve();
+      return;
+    }
+    await gate.promise;
+  };
+}
 
 function createBoundedBarrier(total: number, maxWaitMs: number) {
   const arrived = new Set<number>();
@@ -53,6 +72,59 @@ function createBoundedBarrier(total: number, maxWaitMs: number) {
   };
 }
 
+async function assertIdleAppSessions(pids: readonly number[]) {
+  expect(new Set(pids).size).toBe(pids.length);
+  const { rows } = await sql().query<{
+    pid: number;
+    usename: string;
+    datname: string;
+    state: string;
+  }>(
+    `SELECT pid, usename, datname, state
+     FROM pg_stat_activity
+     WHERE pid = ANY($1::int[])`,
+    [pids],
+  );
+  expect(rows).toHaveLength(pids.length);
+  for (const row of rows) {
+    expect(row.usename).toBe("ea_app");
+    expect(row.datname).toBe("ea_test");
+    expect(row.state).toBe("idle");
+  }
+}
+
+async function openAutocommitSessions(
+  count: number,
+): Promise<AutocommitSession[]> {
+  const sessions: AutocommitSession[] = [];
+  try {
+    for (let i = 0; i < count; i += 1) {
+      vi.resetModules();
+      const dbModule = await import("@ea/db");
+      const db = dbModule.getDb();
+      const session: AutocommitSession = {
+        db,
+        close: () => dbModule.closeDb(),
+        pid: -1,
+      };
+      sessions.push(session);
+      const probe = await db.execute(
+        "SELECT pg_backend_pid() AS pid, current_user AS role_name, current_database() AS db_name",
+      );
+      const info = probe.rows[0];
+      expect(String(info?.role_name)).toBe("ea_app");
+      expect(String(info?.db_name)).toBe("ea_test");
+      session.pid = Number(info?.pid);
+      expect(Number.isInteger(session.pid) && session.pid > 0).toBe(true);
+    }
+    await assertIdleAppSessions(sessions.map((s) => s.pid));
+    return sessions;
+  } catch (error) {
+    await Promise.allSettled(sessions.map((s) => s.close()));
+    throw error;
+  }
+}
+
 async function queryMonthRuns(now: Date) {
   const { start, end } = getUtcMonthRange(now);
   const { rows } = await sql().query<{
@@ -83,100 +155,152 @@ async function queryMonthRuns(now: Date) {
   };
 }
 
-async function runConcurrentBatch(
+async function runBatch(
+  mode: "serial" | "concurrent",
   monthUtc: string,
   operations: readonly AiOperation[],
   costMicroEur: number,
 ) {
   const tag = randomUUID();
   const fixedNow = new Date(`${monthUtc}-15T10:00:00.000Z`);
-  const provider = `concurrent-budget-${tag}`;
+  const provider = `budget-${mode}-${tag}`;
   const config = {
     aiEnabled: true,
     monthlyBudgetMicroEur: CAP,
     budgetWarningRatio: 0.8,
   };
-  const barrier = createBoundedBarrier(operations.length, BARRIER_MAX_WAIT_MS);
-  const inFlight = operations.map((operation, index) => {
+  const sessions = await openAutocommitSessions(operations.length);
+  const barrier =
+    mode === "concurrent"
+      ? createBoundedBarrier(operations.length, BARRIER_MAX_WAIT_MS)
+      : undefined;
+  const waitToLaunch =
+    mode === "concurrent" ? createLaunchGate(operations.length) : undefined;
+
+  const slots = operations.map((operation, index) => {
+    const session = sessions[index];
+    if (!session) throw new Error(`Missing session for slot ${index}`);
     const slot = `slot-${index}`;
-    return getDb()
-      .transaction(async (tx) => {
-        const session = await tx.execute(
-          "select pg_backend_pid() as pid, current_user as role_name, current_database() as db_name",
-        );
-        const info = session.rows[0];
-        const adapter = new FakeAiAdapter({
-          provider,
-          structuredCostMicroEur: costMicroEur,
-          embeddingsCostMicroEur: costMicroEur,
-          onGenerateStructured: async () => {
-            await barrier.wait(index);
-            return { status: "recomendada", evidenceQuote: slot };
-          },
-          onEmbedTexts: async (request) => {
-            await barrier.wait(index);
-            return request.texts.map(() => [0.6, 0.8, 0, 0, 0, 0, 0, 0]);
-          },
-        });
-        const port = createAiPort({
-          adapter,
-          db: tx,
-          now: () => fixedNow,
-          config,
-        });
-        const result: AiPortResult<unknown> =
-          operation === "structured_generation"
-            ? await port.generateStructured({
-                model: "fake-llm-v1",
-                schemaVersion: `concurrent-gen (${tag}) ${slot}`,
-                systemInstruction: "Compara guías citando literalmente.",
-                taskInstruction: "Devuelve estado y cita literal.",
-                documents: [
-                  {
-                    kind: "guide",
-                    label: `Guía ${slot}`,
-                    content: `Temario independiente (${tag}) ${slot}.`,
-                  },
-                ],
-                outputSchema: verdictSchema,
-              })
-            : await port.embedTexts({
-                model: "fake-embed-v1",
-                schemaVersion: `concurrent-emb (${tag}) ${slot}`,
-                texts: [`Temario vectorial (${tag}) ${slot}.`],
-              });
-        return {
-          pid: Number(info?.pid),
-          role: String(info?.role_name),
-          database: String(info?.db_name),
-          adapterCalls: adapter.callCount,
-          result,
-        };
-      })
-      .finally(() => barrier.markSettled(index));
+    const adapter = new FakeAiAdapter({
+      provider,
+      structuredCostMicroEur: costMicroEur,
+      embeddingsCostMicroEur: costMicroEur,
+      onGenerateStructured: async () => {
+        if (barrier) await barrier.wait(index);
+        return { status: "recomendada", evidenceQuote: slot };
+      },
+      onEmbedTexts: async (request) => {
+        if (barrier) await barrier.wait(index);
+        return request.texts.map(() => [0.6, 0.8, 0, 0, 0, 0, 0, 0]);
+      },
+    });
+    const port = createAiPort({
+      adapter,
+      db: session.db,
+      now: () => fixedNow,
+      config,
+    });
+    const run = async (): Promise<AiPortResult<unknown>> =>
+      operation === "structured_generation"
+        ? port.generateStructured({
+            model: "fake-llm-v1",
+            schemaVersion: `concurrent-gen (${tag}) ${slot}`,
+            systemInstruction: "Compara guías citando literalmente.",
+            taskInstruction: "Devuelve estado y cita literal.",
+            documents: [
+              {
+                kind: "guide",
+                label: `Guía ${slot}`,
+                content: `Temario independiente (${tag}) ${slot}.`,
+              },
+            ],
+            outputSchema: verdictSchema,
+          })
+        : port.embedTexts({
+            model: "fake-embed-v1",
+            schemaVersion: `concurrent-emb (${tag}) ${slot}`,
+            texts: [`Temario vectorial (${tag}) ${slot}.`],
+          });
+    return { index, session, adapter, run };
   });
 
+  let inFlight: Promise<AiPortResult<unknown>>[] = [];
   try {
-    const outcomes = await Promise.all(inFlight);
-    expect(new Set(outcomes.map((o) => o.pid)).size).toBe(operations.length);
-    for (const outcome of outcomes) {
-      expect(outcome.role).toBe("ea_app");
-      expect(outcome.database).toBe("ea_test");
+    let results: AiPortResult<unknown>[];
+    if (mode === "serial") {
+      results = [];
+      for (const slot of slots) {
+        results.push(await slot.run());
+      }
+    } else {
+      inFlight = slots.map((slot) =>
+        (async () => {
+          await waitToLaunch?.();
+          return slot.run();
+        })().finally(() => barrier?.markSettled(slot.index)),
+      );
+      results = await Promise.all(inFlight);
     }
-    const results = outcomes.map((o) => o.result);
+
+    const postPids = await Promise.all(
+      sessions.map(async (session) => {
+        const probe = await session.db.execute(
+          "SELECT pg_backend_pid() AS pid",
+        );
+        return Number(probe.rows[0]?.pid);
+      }),
+    );
+    await assertIdleAppSessions(postPids);
+
     return {
       succeeded: results.filter((r) => r.ok),
       budgetExceeded: results.filter(
         (r) => !r.ok && r.reason === "budget_exceeded",
       ),
-      totalAdapterCalls: outcomes.reduce((sum, o) => sum + o.adapterCalls, 0),
+      totalAdapterCalls: slots.reduce((sum, s) => sum + s.adapter.callCount, 0),
       aggregate: await queryMonthRuns(fixedNow),
       summary: await getAiCostSummary({ now: fixedNow, config }),
     };
   } finally {
-    barrier.release();
+    barrier?.release();
     await Promise.allSettled(inFlight);
+    await Promise.allSettled(sessions.map((s) => s.close()));
   }
+}
+
+type BatchOutcome = Awaited<ReturnType<typeof runBatch>>;
+
+function expectBatchAccounting(
+  outcome: BatchOutcome,
+  monthUtc: string,
+  operationCount: number,
+  costMicroEur: number,
+) {
+  const { succeeded, budgetExceeded, totalAdapterCalls, aggregate, summary } =
+    outcome;
+  expect(succeeded.length + budgetExceeded.length).toBe(operationCount);
+  expect(succeeded.every((r) => !r.cacheHit)).toBe(true);
+  expect(totalAdapterCalls).toBe(succeeded.length);
+  expect(aggregate).toEqual({
+    totalRuns: operationCount,
+    succeededRuns: succeeded.length,
+    budgetExceededRuns: budgetExceeded.length,
+    cacheHits: 0,
+    distinctInputHashes: operationCount,
+    spentMicroEur: succeeded.length * costMicroEur,
+  });
+  expect(summary).toMatchObject({
+    monthUtc,
+    spentMicroEur: aggregate.spentMicroEur,
+    runsCount: operationCount,
+    succeededRunsCount: succeeded.length,
+    budgetExceededRunsCount: budgetExceeded.length,
+    warningReached: aggregate.spentMicroEur >= WARNING_THRESHOLD,
+    budgetExceeded: aggregate.spentMicroEur >= CAP,
+  });
+  expect(
+    summary.byModelAndOperation.reduce((s, r) => s + r.costMicroEur, 0),
+  ).toBe(aggregate.spentMicroEur);
 }
 
 afterAll(async () => {
@@ -184,7 +308,52 @@ afterAll(async () => {
   await closeSql();
 });
 
-describe("@ea/ai-port shared monthly budget under concurrent PostgreSQL sessions (I2-02a, #26)", () => {
+describe("@ea/ai-port shared monthly budget under concurrent autocommit PostgreSQL sessions (I2-02a, #26)", () => {
+  it("matches serial 3 x 500,000 admission (2 admitted, 1 blocked, exact 1,000,000 cap) under concurrent sessions (2081-09 vs 2081-10)", async () => {
+    const operations = [
+      "structured_generation",
+      "embeddings",
+      "structured_generation",
+    ] as const;
+
+    const serial = await runBatch("serial", "2081-09", operations, 500_000);
+    expectBatchAccounting(serial, "2081-09", operations.length, 500_000);
+    expect(serial.succeeded).toHaveLength(2);
+    expect(serial.budgetExceeded).toHaveLength(1);
+    expect(serial.totalAdapterCalls).toBe(2);
+    expect(serial.aggregate.spentMicroEur).toBe(CAP);
+    expect(serial.summary.spentMicroEur).toBe(CAP);
+    expect(serial.succeeded.some((r) => r.budgetWarning)).toBe(true);
+    expect(Math.max(...serial.succeeded.map((r) => r.spentMicroEur))).toBe(CAP);
+    expect(serial.budgetExceeded[0]?.spentMicroEur).toBe(CAP);
+
+    const concurrent = await runBatch(
+      "concurrent",
+      "2081-10",
+      operations,
+      500_000,
+    );
+    expectBatchAccounting(concurrent, "2081-10", operations.length, 500_000);
+    expect(concurrent.aggregate.spentMicroEur).toBe(
+      serial.aggregate.spentMicroEur,
+    );
+    expect(concurrent.summary.spentMicroEur).toBe(CAP);
+    expect(concurrent.succeeded).toHaveLength(serial.succeeded.length);
+    expect(concurrent.budgetExceeded).toHaveLength(
+      serial.budgetExceeded.length,
+    );
+    expect(concurrent.totalAdapterCalls).toBe(serial.totalAdapterCalls);
+    expect(concurrent.succeeded.some((r) => r.budgetWarning)).toBe(true);
+    expect(Math.max(...concurrent.succeeded.map((r) => r.spentMicroEur))).toBe(
+      CAP,
+    );
+    expect(concurrent.budgetExceeded[0]?.spentMicroEur).toBe(CAP);
+  });
+
+  // Strict-cap target pending pricing/reservation decision: under post-call
+  // accounting, 3 x 600,000 also crosses 1,000,000 serially (1,200,000) because
+  // final cost is unknown until the adapter returns; concurrently all 3 enter
+  // today (1,800,000).
   it.each([
     [
       "2 structured + 1 embeddings",
@@ -202,79 +371,55 @@ describe("@ea/ai-port shared monthly budget under concurrent PostgreSQL sessions
       ["structured_generation", "structured_generation", "embeddings"],
     ],
   ] as const)(
-    "enforces the 1,000,000 micro-EUR cap across 3 concurrent 600,000 calls (%s, %s)",
+    "strict-cap target (pending decision): enforces <= 1,000,000 across 3 concurrent 600,000 calls (%s, %s)",
     async (_label, monthUtc, operations) => {
-      const {
-        succeeded,
-        budgetExceeded,
-        totalAdapterCalls,
-        aggregate,
-        summary,
-      } = await runConcurrentBatch(monthUtc, operations, 600_000);
-
-      expect(succeeded.length + budgetExceeded.length).toBe(operations.length);
-      expect(succeeded.every((r) => !r.cacheHit)).toBe(true);
-      expect(totalAdapterCalls).toBe(succeeded.length);
-      expect(aggregate).toEqual({
-        totalRuns: operations.length,
-        succeededRuns: succeeded.length,
-        budgetExceededRuns: budgetExceeded.length,
-        cacheHits: 0,
-        distinctInputHashes: operations.length,
-        spentMicroEur: succeeded.length * 600_000,
-      });
-      expect(summary).toMatchObject({
+      const outcome = await runBatch(
+        "concurrent",
         monthUtc,
-        spentMicroEur: aggregate.spentMicroEur,
-        runsCount: operations.length,
-        succeededRunsCount: succeeded.length,
-        budgetExceededRunsCount: budgetExceeded.length,
-        warningReached: aggregate.spentMicroEur >= WARNING_THRESHOLD,
-        budgetExceeded: aggregate.spentMicroEur >= CAP,
-      });
-      expect(
-        summary.byModelAndOperation.reduce((s, r) => s + r.costMicroEur, 0),
-      ).toBe(aggregate.spentMicroEur);
-
-      expect(aggregate.spentMicroEur).toBeLessThanOrEqual(CAP);
-      expect(summary.spentMicroEur).toBeLessThanOrEqual(CAP);
-      expect(succeeded.length).toBeGreaterThanOrEqual(1);
-      expect(budgetExceeded.length).toBeGreaterThanOrEqual(1);
-      expect(succeeded.some((r) => r.budgetWarning)).toBe(
-        aggregate.spentMicroEur >= WARNING_THRESHOLD,
+        operations,
+        600_000,
       );
-      expect(Math.max(...succeeded.map((r) => r.spentMicroEur))).toBe(
-        aggregate.spentMicroEur,
+      expectBatchAccounting(outcome, monthUtc, operations.length, 600_000);
+
+      expect(outcome.aggregate.spentMicroEur).toBeLessThanOrEqual(CAP);
+      expect(outcome.summary.spentMicroEur).toBeLessThanOrEqual(CAP);
+      expect(outcome.succeeded.length).toBeGreaterThanOrEqual(1);
+      expect(outcome.budgetExceeded.length).toBeGreaterThanOrEqual(1);
+      expect(outcome.succeeded.some((r) => r.budgetWarning)).toBe(
+        outcome.aggregate.spentMicroEur >= WARNING_THRESHOLD,
+      );
+      expect(Math.max(...outcome.succeeded.map((r) => r.spentMicroEur))).toBe(
+        outcome.aggregate.spentMicroEur,
       );
     },
   );
 
-  it("allows both concurrent 450,000 calls within the cap and reports the 80% warning at 900,000 (2081-08)", async () => {
-    const { succeeded, budgetExceeded, totalAdapterCalls, aggregate, summary } =
-      await runConcurrentBatch(
-        "2081-08",
-        ["structured_generation", "embeddings"],
-        450_000,
+  it("allows both 450,000 calls within the cap and reports the 80% warning at 900,000 in serial and concurrent runs (2081-11 vs 2081-08)", async () => {
+    const operations = ["structured_generation", "embeddings"] as const;
+    const assertWarningRun = (outcome: BatchOutcome, monthUtc: string) => {
+      expectBatchAccounting(outcome, monthUtc, operations.length, 450_000);
+      expect(outcome.succeeded).toHaveLength(2);
+      expect(outcome.budgetExceeded).toHaveLength(0);
+      expect(outcome.totalAdapterCalls).toBe(2);
+      expect(outcome.summary).toMatchObject({
+        monthUtc,
+        spentMicroEur: 900_000,
+        warningReached: true,
+        budgetExceeded: false,
+      });
+      expect(outcome.succeeded.some((r) => r.budgetWarning)).toBe(true);
+      expect(Math.max(...outcome.succeeded.map((r) => r.spentMicroEur))).toBe(
+        900_000,
       );
+    };
 
-    expect(succeeded).toHaveLength(2);
-    expect(budgetExceeded).toHaveLength(0);
-    expect(totalAdapterCalls).toBe(2);
-    expect(aggregate).toEqual({
-      totalRuns: 2,
-      succeededRuns: 2,
-      budgetExceededRuns: 0,
-      cacheHits: 0,
-      distinctInputHashes: 2,
-      spentMicroEur: 900_000,
-    });
-    expect(summary).toMatchObject({
-      monthUtc: "2081-08",
-      spentMicroEur: 900_000,
-      warningReached: true,
-      budgetExceeded: false,
-    });
-    expect(succeeded.some((r) => r.budgetWarning)).toBe(true);
-    expect(Math.max(...succeeded.map((r) => r.spentMicroEur))).toBe(900_000);
+    assertWarningRun(
+      await runBatch("serial", "2081-11", operations, 450_000),
+      "2081-11",
+    );
+    assertWarningRun(
+      await runBatch("concurrent", "2081-08", operations, 450_000),
+      "2081-08",
+    );
   });
 });
