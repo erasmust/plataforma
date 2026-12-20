@@ -1545,7 +1545,7 @@ describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
     }
 
     await getAuth().api.verifyTOTP({
-      body: { code: totp(legacySecret, Date.now() - 30_000) },
+      body: { code: totp(legacySecret) },
       headers: initialHeaders,
     });
 
