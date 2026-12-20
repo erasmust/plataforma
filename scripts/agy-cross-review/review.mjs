@@ -86,8 +86,7 @@ export function validateStream(raw, cwd) {
   const last = events.pop();
   if (start?.event !== "init" || start.init?.cwd !== cwd)
     throw new Error("sesión inesperada de agy");
-  if (start.init.model !== model)
-    throw new Error("modelo inesperado de agy");
+  if (start.init.model !== model) throw new Error("modelo inesperado de agy");
   if (last?.event !== "result" || last.result?.status !== "SUCCESS")
     throw new Error("agy no terminó con SUCCESS");
   const finish = events.at(-1)?.step_update;

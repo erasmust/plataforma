@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -284,7 +285,7 @@ it.each(["base", "head", "shallow", "empty"])(
   "stops before spending quota on an invalid pair (%s)",
   (problem) => {
     if (problem === "shallow")
-      writeFileSync(join(root, ".git/shallow"), base + "\n");
+      writeFileSync(join(root, ".git/shallow"), `${base}\n`);
     const result = run("ok", ["--publish"], {
       headRefOid: problem === "head" ? "d".repeat(40) : sha,
       baseRefOid:
@@ -297,17 +298,13 @@ it.each(["base", "head", "shallow", "empty"])(
 
 it("fetches missing commits but never substitutes a moved reference", () => {
   const origin = join(root, "remote.git");
-  git("init", "--bare", "-q", origin);
+  git("update-ref", "refs/heads/main", base);
+  git("update-ref", `refs/pull/${number}/head`, sha);
+  renameSync(join(root, ".git"), origin);
+  git("init", "-q");
   git("remote", "add", "origin", origin);
-  git(
-    "push",
-    "-q",
-    "origin",
-    base + ":refs/heads/main",
-    sha + ":refs/pull/" + number + "/head",
-  );
-  git("update-ref", "-d", "refs/heads/" + git("branch", "--show-current"));
-  rmSync(join(root, ".git/objects", sha.slice(0, 2), sha.slice(2)));
+  // Neither commit is in the new checkout. The fixture remote has only
+  // the advertised refs, not the obsolete SHA from the first request.
   expect(run("ok", ["--publish"], { headRefOid: "a".repeat(40) }).status).toBe(
     1,
   );
@@ -315,6 +312,29 @@ it("fetches missing commits but never substitutes a moved reference", () => {
   const result = run();
   expect(result.status, result.stderr).toBe(0);
   expect(JSON.parse(read("observed")).head).toBe("tracked");
+});
+
+it("uses the merge base for a diverged main without publishing twice per head", () => {
+  const prior = base;
+  base = git(
+    "commit-tree",
+    git("rev-parse", `${prior}^{tree}`),
+    "-p",
+    prior,
+    "-m",
+    "advance main",
+  );
+  folder = `/tmp/agy-review-${number}-${base}-${sha}`;
+  const duplicate = run("duplicate", ["--publish"]);
+  expect(duplicate.status, duplicate.stderr).toBe(0);
+  expect(read("calls").split("\n")).not.toContain("agy");
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+  const observed = JSON.parse(read("observed"));
+  expect(observed.description).toContain(`Ancestro común ${prior}`);
+  expect(observed.patch.trim()).toBe(git("diff", prior, sha));
+  expect(readFileSync(join(folder, "comment.md"), "utf8")).toContain(base);
+  expect(read("calls")).not.toContain("pr comment");
 });
 
 it("reads only visible risk declarations and preserves the green exclusion", () => {
