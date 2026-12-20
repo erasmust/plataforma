@@ -1,7 +1,7 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
 import { createEmailSender } from "@ea/notifications";
-import { betterAuth } from "better-auth";
+import { betterAuth, type DBTransactionAdapter } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import {
   APIError,
@@ -500,16 +500,33 @@ type AuthHookContext = Parameters<
   Parameters<typeof createAuthMiddleware>[0]
 >[0];
 
+async function discardPasswordSession(
+  ctx: AuthHookContext,
+  token: string,
+): Promise<void> {
+  // Remove Better Auth's pending cookie before any further storage operation.
+  deleteSessionCookie(ctx);
+  ctx.context.setNewSession(null);
+  try {
+    await ctx.context.internalAdapter.deleteSession(token);
+  } catch {
+    // The failed sign-in still returns only expired cookies if storage is down.
+  }
+}
+
 async function syncSignInTwoFactorState(ctx: AuthHookContext): Promise<void> {
   const newSession = ctx.context.newSession;
   if (!needsFreshSignInTwoFactorCheck(ctx.path, newSession) || !newSession) {
     return;
   }
-  const fresh = await readFreshUserTwoFactorState(newSession.user.id);
+  const fresh = await readFreshUserTwoFactorState(newSession.user.id).catch(
+    async (error: unknown) => {
+      await discardPasswordSession(ctx, newSession.session.token);
+      throw error;
+    },
+  );
   if (!fresh.exists) {
-    deleteSessionCookie(ctx, true);
-    await ctx.context.internalAdapter.deleteSession(newSession.session.token);
-    ctx.context.setNewSession(null);
+    await discardPasswordSession(ctx, newSession.session.token);
     throw new APIError("UNAUTHORIZED", {
       code: "UNAUTHORIZED",
       message: "Unauthorized",
@@ -530,6 +547,46 @@ async function syncSignInTwoFactorState(ctx: AuthHookContext): Promise<void> {
 }
 
 type AuthAdapter = AuthHookContext["context"]["adapter"];
+
+function protectAuthStorage(
+  adapter: DBTransactionAdapter,
+): DBTransactionAdapter {
+  return {
+    ...adapter,
+    count: (data) => authStorage(() => adapter.count(data)),
+    create: (data) => authStorage(() => adapter.create(data)),
+    async findOne<T>(data: Parameters<AuthAdapter["findOne"]>[0]) {
+      const row = await authStorage(() => adapter.findOne<T>(data));
+      if (row && data.model === "session" && data.join?.user) {
+        // Use the joined account state from the same snapshot as the session.
+        const session = row as {
+          id?: unknown;
+          user?: { twoFactorEnabled?: unknown };
+        };
+        if (
+          !isSessionIssuanceAccepted(session.id, session.user?.twoFactorEnabled)
+        ) {
+          return null;
+        }
+      }
+      return row;
+    },
+    findMany: (data) => authStorage(() => adapter.findMany(data)),
+    delete: (data) => authStorage(() => adapter.delete(data)),
+    deleteMany: (data) => authStorage(() => adapter.deleteMany(data)),
+    updateMany: (data) => authStorage(() => adapter.updateMany(data)),
+    consumeOne: (data) => authStorage(() => adapter.consumeOne(data)),
+    incrementOne: (data) => authStorage(() => adapter.incrementOne(data)),
+    async update(data) {
+      if (data.model === "user") {
+        // Reuse the committed 2FA transition instead of an unguarded update.
+        const committedUser = readCommittedTwoFactorUser(data.update);
+        if (committedUser) return committedUser as never;
+      }
+      return authStorage(() => adapter.update(data));
+    },
+  };
+}
 
 function enrollmentChanged() {
   return new APIError("BAD_REQUEST", {
@@ -616,45 +673,14 @@ function createAuth() {
       schema: authTables,
     });
   const baseDatabase = makeDatabase(authDb);
-  // Reuse the committed 2FA transition instead of issuing an unguarded update.
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
-    const originalUpdate = adapter.update.bind(adapter);
     return {
-      ...adapter,
-      create: (data) => authStorage(() => adapter.create(data)),
-      async findOne<T>(data: Parameters<AuthAdapter["findOne"]>[0]) {
-        const row = await authStorage(() => adapter.findOne<T>(data));
-        if (row && data.model === "session" && data.join?.user) {
-          // Use the joined account state from the same snapshot as the session.
-          const session = row as {
-            id?: unknown;
-            user?: { twoFactorEnabled?: unknown };
-          };
-          if (
-            !isSessionIssuanceAccepted(
-              session.id,
-              session.user?.twoFactorEnabled,
-            )
-          ) {
-            return null;
-          }
-        }
-        return row;
-      },
-      findMany: (data) => authStorage(() => adapter.findMany(data)),
-      delete: (data) => authStorage(() => adapter.delete(data)),
-      deleteMany: (data) => authStorage(() => adapter.deleteMany(data)),
-      updateMany: (data) => authStorage(() => adapter.updateMany(data)),
-      async update(data) {
-        if (data.model === "user") {
-          const committedUser = readCommittedTwoFactorUser(data.update);
-          if (committedUser) {
-            return committedUser as never;
-          }
-        }
-        return authStorage(() => originalUpdate(data));
-      },
+      ...protectAuthStorage(adapter),
+      transaction: (operation) =>
+        authStorage(() =>
+          adapter.transaction((tx) => operation(protectAuthStorage(tx))),
+        ),
     };
   };
 
@@ -800,7 +826,9 @@ function createAuth() {
                   sessionToken,
                   expectedEnabled,
                 );
-                return operation(makeDatabase(tx)(ctx.context.options));
+                return operation(
+                  protectAuthStorage(makeDatabase(tx)(ctx.context.options)),
+                );
               }),
             );
           const scopedAdapter = rotating
