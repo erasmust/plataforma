@@ -19,7 +19,9 @@ import {
   parseUrjcDegreeDirectory,
   parseUrjcPortalPlans,
   reconcileUrjcPlans,
+  type UrjcListing,
   type UrjcPlanCandidate,
+  withCheckpointRelation,
 } from "./urjc-inventory.ts";
 
 const academicYear = "2026-27";
@@ -90,6 +92,10 @@ const census = reconcileUrjcPlans(
   details,
   portal,
 );
+
+function legacyReceipt({ relation, variantLabel, ...rest }: UrjcListing) {
+  return rest;
+}
 
 function listing(
   candidate: UrjcPlanCandidate,
@@ -299,6 +305,75 @@ describe("URJC origin inventory", () => {
     expect(mismatch.plans[1]?.incidents).toHaveLength(1);
   });
 
+  it("keeps the itinerary link apart from a selector hypothesis of the same title", () => {
+    const [ordinary, , variant] = census.candidates;
+    if (!ordinary || !variant) throw new Error("Synthetic plans missing");
+    const itinerary = listing(ordinary, true).listing;
+    const hypothesis = listing(variant, true).listing;
+    expect([itinerary.relation, hypothesis.relation]).toEqual([
+      "official_itinerary",
+      "portal_variant",
+    ]);
+    const { plans } = buildUrjcSharedGuideManifest(
+      [itinerary, hypothesis],
+      new Map(),
+    );
+    expect(
+      plans.map(({ planCode, relation, variantLabel, evidence }) => ({
+        planCode,
+        relation,
+        variantLabel,
+        evidence,
+      })),
+    ).toEqual([
+      {
+        planCode: "2200",
+        relation: "official_itinerary",
+        variantLabel: "GRADO EN CIENCIA FICTICIA",
+        evidence: { ...ordinary.evidence, url: degreeUrl },
+      },
+      {
+        planCode: "2201",
+        relation: "portal_variant",
+        variantLabel: "GRADO EN CIENCIA FICTICIA (INGLÉS)",
+        evidence: variant.evidence,
+      },
+    ]);
+  });
+
+  it("leaves a legacy receipt unknown unless the checkpoint shows the same evidence", () => {
+    const [ordinary, , variant] = census.candidates;
+    if (!ordinary || !variant) throw new Error("Synthetic plans missing");
+    const legacy = legacyReceipt(listing(ordinary, true).listing);
+    expect(
+      buildUrjcSharedGuideManifest([legacy], new Map()).plans[0],
+    ).toMatchObject({ relation: "unknown", variantLabel: null });
+
+    expect(withCheckpointRelation(legacy, ordinary)).toMatchObject({
+      relation: "official_itinerary",
+      variantLabel: "GRADO EN CIENCIA FICTICIA",
+    });
+    const reworded = {
+      ...legacy,
+      evidence: { ...legacy.evidence, quote: "Itinerario anterior" },
+    };
+    for (const [receipt, candidate] of [
+      [reworded, ordinary],
+      [legacy, undefined],
+      [legacy, variant],
+      [{ ...legacy, planCode: variant.planCode }, variant],
+    ] as const) {
+      expect(withCheckpointRelation(receipt, candidate)).toMatchObject({
+        relation: "unknown",
+        variantLabel: null,
+      });
+    }
+    // A recorded relation is never replaced by the current reconciliation.
+    const recorded = listing(variant, true).listing;
+    expect(withCheckpointRelation(recorded, ordinary)).toBe(recorded);
+    expect(legacy).not.toHaveProperty("relation");
+  });
+
   it("rebuilds the manifest offline from a clean synthetic checkpoint", () => {
     const root = mkdtempSync(join(tmpdir(), "urjc-inventory-"));
     try {
@@ -318,12 +393,21 @@ describe("URJC origin inventory", () => {
         reason: "identificador o título de asignatura no interpretable",
         evidence: { url: doubleUrl, quote: "Itinerario ficticio" },
       };
-      for (const candidate of census.candidates.slice(0, 2)) {
+      for (const candidate of census.candidates) {
         const receipt = listing(candidate, candidate.planCode === "2200");
         if (candidate.planCode === "2400")
           receipt.listing.incidents.push(legacy);
+        // Receipts written before #347: one still matches the checkpoint,
+        // the other was reconciled from different evidence.
+        const saved =
+          candidate.planCode === "2200"
+            ? receipt.listing
+            : legacyReceipt(receipt.listing);
+        if (candidate.planCode === "2201")
+          saved.evidence = { ...saved.evidence, quote: "Opción anterior" };
         save(`listings/${candidate.planCode}.json`, {
           ...receipt,
+          listing: saved,
           outcome: "ok",
         });
       }
@@ -348,18 +432,36 @@ describe("URJC origin inventory", () => {
         entries: 3,
         details: 2,
         candidates: 3,
-        plans: 2,
+        plans: 3,
         shared: 1,
       });
       const first = readFileSync(join(root, "manifest.json"), "utf8");
       exec();
       expect(readFileSync(join(root, "manifest.json"), "utf8")).toBe(first);
-      const { plans } = JSON.parse(first);
+      const plans = Object.fromEntries(
+        JSON.parse(first).plans.map((plan: { planCode: string }) => [
+          plan.planCode,
+          plan,
+        ]),
+      );
       expect(readFileSync(receiptPath, "utf8")).toBe(original);
-      expect(plans[1].incidents).toEqual([{ ...legacy, code: null }]);
-      expect(plans[1].guides).toHaveLength(1);
-      expect(plans[1].guides[0].guideUrl).toBe(plans[0].guides[0].guideUrl);
-      expect(plans[0].evidence.url).toBe(degreeUrl);
+      expect(JSON.parse(original).listing).not.toHaveProperty("relation");
+      expect(
+        Object.values(plans).map(({ planCode, relation }) => [
+          planCode,
+          relation,
+        ]),
+      ).toEqual([
+        ["2200", "official_itinerary"],
+        ["2201", "unknown"],
+        ["2400", "official_itinerary"],
+      ]);
+      expect(plans["2400"].incidents).toEqual([{ ...legacy, code: null }]);
+      expect(plans["2400"].guides).toHaveLength(1);
+      expect(plans["2400"].guides[0].guideUrl).toBe(
+        plans["2200"].guides[0].guideUrl,
+      );
+      expect(plans["2200"].evidence.url).toBe(degreeUrl);
       const { details: savedDetails } = JSON.parse(
         readFileSync(join(root, "inventory.json"), "utf8"),
       );
