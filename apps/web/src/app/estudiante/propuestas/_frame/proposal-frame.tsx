@@ -162,6 +162,7 @@ export async function ProposalFrameView({
             <ProposalExportButton
               versionId={frame.lastVersion.id}
               versionNumber={frame.lastVersion.number}
+              filename={frame.lastVersion.filename}
               appearance="home"
             />
           ) : (

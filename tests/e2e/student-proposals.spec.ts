@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import {
   associatePlanCourse,
@@ -19,7 +20,7 @@ import {
   recordCaptureReview,
   registerSource,
 } from "@ea/sources";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
@@ -454,12 +455,26 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   expect(exported.headers()["content-type"]).toBe("application/pdf");
   const pdf = await exported.body();
   expect(pdf.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
-  expect((await download).suggestedFilename()).toBe(
-    "propuesta-no-oficial-v1.pdf",
+  const versionFile = (await download).suggestedFilename();
+  const tag = scenario.destinationName.split(" ").at(-1);
+  expect(versionFile).toBe(
+    `propuesta-universidad-destino-propuestas-${tag}-e2e-pdest-${tag}-${scenario.destinationInstitutionId}-no-oficial-v1.pdf`,
   );
+  const expectSamePdf = async (button: Locator) => {
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      button.click(),
+    ]);
+    expect(file.suggestedFilename()).toBe(versionFile);
+    expect(readFileSync(await file.path()).equals(pdf)).toBe(true);
+  };
   await expect(
     page.getByText("PDF de la versión v1 descargado."),
   ).toBeVisible();
+
+  await expectSamePdf(
+    bar.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
+  );
 
   // The palette knows this proposal: it goes to its versions on this page.
   const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
@@ -544,6 +559,7 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   });
   await expect(keptRow).toBeVisible();
   await expect(keptRow.getByText(scenario.destinationName)).toBeVisible();
+  await expectSamePdf(keptRow.getByRole("button", { name: /Descargar PDF/ }));
   // The same versions have their own view, linked from any other draft.
   await page.goto(`${PROPOSALS_PATH}?borradas=1`);
   await expect(
@@ -568,4 +584,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   };
   expect(version.versionNumber).toBe(1);
   expect(version.snapshot.title).toBe("Título guardado desde otra pestaña");
+  await page.goto(`/estudiante/documentos?version=${versionId}`);
+  await expectSamePdf(
+    page
+      .locator("#document-detail")
+      .getByRole("button", { name: /Descargar PDF/ }),
+  );
 });
