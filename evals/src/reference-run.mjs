@@ -210,6 +210,7 @@ function executeProfile({ repoRoot, applyFn, keepWorkspaces }) {
         repoRoot,
         caseId: caseDef.id,
         workspaceDir: ws.workspaceDir,
+        manifestRecord: ws.manifestRecord,
         preflightRecord: ws.preflightRecord,
         selfReport,
         evaluatorLog,

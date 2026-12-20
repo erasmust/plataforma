@@ -15,7 +15,9 @@ function readOptionalJson(filePath) {
 }
 
 function parseOptionalNumber(raw) {
-  if (raw === undefined) return "unknown";
+  if (raw === undefined || typeof raw !== "string" || raw.trim() === "") {
+    return "unknown";
+  }
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : "unknown";
 }
@@ -27,8 +29,8 @@ function printUsage() {
       "",
       "Comandos:",
       "  list                                 Lista los 5 casos y el commit base",
-      "  prepare --case <id> [--out <dir>]    Crea una copia desechable sin el corrector",
-      "  grade --case <id> --workspace <dir> [--preflight <json>] [--self-report <json>] [--evaluator-log <json>] [--duration-ms <n>] [--interventions <n>] [--consumption <json>] [--model-label <etiqueta>] [--format json|markdown]",
+      "  prepare --case <id> [--out <dir>]    Crea una copia desechable sin el corrector (--out debe ser un directorio nuevo fuera del repositorio)",
+      "  grade --case <id> --workspace <dir> [--manifest <json>] [--preflight <json>] [--self-report <json>] [--evaluator-log <json>] [--duration-ms <n>] [--interventions <n>] [--consumption <json>] [--model-label <etiqueta>] [--format json|markdown]",
       "  reference-run [--format json|markdown]  Ejecuta el ensayo de referencia simulado (sin modelos reales)",
       "",
     ].join("\n"),
@@ -36,7 +38,7 @@ function printUsage() {
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const repoRoot = process.cwd();
+const repoRoot = resolve(import.meta.dirname, "../..");
 
 if (!command || command === "--help" || command === "-h") {
   printUsage();
@@ -76,6 +78,7 @@ if (command === "prepare") {
         rootDir: prepared.rootDir,
         workspaceDir: prepared.workspaceDir,
         briefPath: prepared.briefPath,
+        manifestPath: prepared.manifestPath,
         preflightPath: prepared.preflightPath,
         initialHead: prepared.initialHead,
       },
@@ -92,6 +95,7 @@ if (command === "grade") {
     options: {
       case: { type: "string" },
       workspace: { type: "string" },
+      manifest: { type: "string" },
       preflight: { type: "string" },
       "self-report": { type: "string" },
       "evaluator-log": { type: "string" },
@@ -111,6 +115,7 @@ if (command === "grade") {
     repoRoot,
     caseId: values.case,
     workspaceDir: values.workspace,
+    manifestRecord: readOptionalJson(values.manifest),
     preflightRecord: readOptionalJson(values.preflight),
     selfReport: readOptionalJson(values["self-report"]),
     evaluatorLog: readOptionalJson(values["evaluator-log"]),
