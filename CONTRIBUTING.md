@@ -53,6 +53,7 @@ Usa solo datos ficticios. Mantén fuera de Git las capturas, los informes y cual
 
 ## Comandos de desarrollo
 
+- Para comparar agentes con datos ficticios, sigue los [cinco ejercicios de S-23](evals/README.md). Ejecuta la referencia local con `node evals/bin/eval-agents.mjs reference-run --format markdown`.
 - `pnpm check`: lint, tipos, límites entre módulos y pruebas (lo que exige la CI).
 - `pnpm lint`, `pnpm format`, `pnpm typecheck`, `pnpm test`, `pnpm check:boundaries`.
 - `pnpm lint:complexity apps/web/src/app/estudiante/contexto/context-form.tsx` muestra avisos locales de complejidad cognitiva y longitud por función. Puedes indicar otro archivo o directorio. Compara los avisos antes y después de separar una función y comprueba el comportamiento con las mismas pruebas. El informe queda fuera de `pnpm check` y de la CI.
