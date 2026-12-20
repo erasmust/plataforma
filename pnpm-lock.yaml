@@ -649,6 +649,9 @@ importers:
       parse5:
         specifier: ^8.1.1
         version: 8.1.1
+      undici:
+        specifier: ^7.30.5
+        version: 7.30.5
       unpdf:
         specifier: ^3.1.0
         version: 3.1.0
@@ -3748,6 +3751,10 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  undici@7.30.5:
+    resolution: {integrity: sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==}
+    engines: {node: '>=20.18.1'}
+
   unpdf@3.1.0:
     resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
     peerDependencies:
@@ -6517,6 +6524,8 @@ snapshots:
   undici-types@7.24.6: {}
 
   undici-types@8.9.0: {}
+
+  undici@7.30.5: {}
 
   unpdf@3.1.0: {}
 

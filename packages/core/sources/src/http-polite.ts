@@ -1,4 +1,6 @@
+import { isIP } from "node:net";
 import { MAX_FILE_BYTES } from "@ea/files";
+import { Agent, buildConnector, type Dispatcher } from "undici";
 import { DEFAULT_MIN_INTERVAL_MS, HostRateLimiter } from "./rate-limiter.ts";
 import {
   type CachedRobotsEntry,
@@ -12,12 +14,15 @@ import {
 import { hasTdmReservationHeader, hasTdmReservationMeta } from "./tdm.ts";
 import {
   assertHttpUrl,
-  assertSafeFetchTarget,
   BlockedFetchHostError,
+  createPinnedLookup,
   type DnsLookupFn,
   isHostBlocked,
+  normalizeHostname,
+  resolveSafeFetchTarget,
   UnsafeFetchTargetError,
   type UrlSafetyOptions,
+  type ValidatedFetchTarget,
 } from "./url-safety.ts";
 
 export type FetchLike = typeof fetch;
@@ -33,13 +38,21 @@ export class HttpTargetOutOfScopeError extends Error {
   override name = "HttpTargetOutOfScopeError";
 }
 
-export async function assertPoliteHttpTarget(
+export function classifyTargetError(err: unknown, isRedirect: boolean): string {
+  if (err instanceof BlockedFetchHostError) return "BLOCKED_HOST";
+  if (err instanceof HttpTargetOutOfScopeError) return "OUT_OF_SCOPE";
+  if (isRedirect) return "UNSAFE_REDIRECT";
+  if (err instanceof UnsafeFetchTargetError) return "UNSAFE_TARGET";
+  return "INVALID_TARGET";
+}
+
+export async function resolvePoliteHttpTarget(
   url: URL,
   options: UrlSafetyOptions & {
     lookupAddresses?: DnsLookupFn;
     requestPolicy?: HttpRequestPolicy;
   },
-): Promise<void> {
+): Promise<ValidatedFetchTarget> {
   if (
     options.requestPolicy &&
     !options.requestPolicy.allowsTarget(url) &&
@@ -47,7 +60,129 @@ export async function assertPoliteHttpTarget(
   ) {
     throw new HttpTargetOutOfScopeError();
   }
-  await assertSafeFetchTarget(url, options);
+  return resolveSafeFetchTarget(url, options);
+}
+
+export async function assertPoliteHttpTarget(
+  url: URL,
+  options: UrlSafetyOptions & {
+    lookupAddresses?: DnsLookupFn;
+    requestPolicy?: HttpRequestPolicy;
+  },
+): Promise<void> {
+  await resolvePoliteHttpTarget(url, options);
+}
+
+export type ConnectorBuilder = (
+  options?: buildConnector.BuildOptions,
+) => buildConnector.connector;
+
+// @types/node v26 ships undici-types@8 while Node 24's runtime fetch uses undici@7.
+type RequestInitWithDispatcher = Omit<RequestInit, "dispatcher"> & {
+  dispatcher?: Dispatcher;
+};
+
+function validateConnectOptions(
+  target: ValidatedFetchTarget,
+  isIpLiteral: boolean,
+  opts: buildConnector.Options,
+): UnsafeFetchTargetError | null {
+  if (opts.socketPath || opts.httpSocket) {
+    return new UnsafeFetchTargetError(
+      "only new direct connections are allowed",
+    );
+  }
+  if (opts.protocol !== target.protocol) {
+    return new UnsafeFetchTargetError("fetch transport protocol mismatch");
+  }
+  if (normalizeHostname(opts.hostname) !== target.hostname) {
+    return new UnsafeFetchTargetError("fetch transport hostname mismatch");
+  }
+  const requestedPort = opts.port
+    ? String(opts.port)
+    : opts.protocol === "https:"
+      ? "443"
+      : "80";
+  if (requestedPort !== target.port) {
+    return new UnsafeFetchTargetError("fetch transport port mismatch");
+  }
+  if (target.protocol !== "https:") return null;
+  if (isIpLiteral) {
+    return opts.servername
+      ? new UnsafeFetchTargetError(
+          "unexpected TLS servername for IP literal target",
+        )
+      : null;
+  }
+  if (
+    opts.servername &&
+    normalizeHostname(opts.servername) !== target.hostname
+  ) {
+    return new UnsafeFetchTargetError("TLS servername mismatch");
+  }
+  return null;
+}
+
+/**
+ * Wraps undici's connector so every socket for `target` binds exclusively to
+ * the validated protocol, hostname, port, verified TLS identity and pinned IP
+ * address(es).
+ */
+export function createValidatedConnector(
+  target: ValidatedFetchTarget,
+  connectorBuilder: ConnectorBuilder = buildConnector,
+): buildConnector.connector {
+  const connectorOptions: buildConnector.BuildOptions = {
+    rejectUnauthorized: true,
+    ...(target.addresses !== null
+      ? { lookup: createPinnedLookup(target) }
+      : {}),
+  };
+  const baseConnector = connectorBuilder(connectorOptions);
+  const isIpLiteral = isIP(target.hostname) !== 0;
+
+  return (opts, callback) => {
+    const mismatch = validateConnectOptions(target, isIpLiteral, opts);
+    if (mismatch) {
+      callback(mismatch, null);
+      return;
+    }
+    const connectOpts =
+      target.protocol === "https:" && !isIpLiteral
+        ? { ...opts, servername: target.hostname }
+        : opts;
+    baseConnector(connectOpts, callback);
+  };
+}
+
+export function createValidatedDispatcher(
+  target: ValidatedFetchTarget,
+  connectorBuilder: ConnectorBuilder = buildConnector,
+): Agent {
+  return new Agent({
+    connections: 1,
+    keepAliveTimeout: 10,
+    keepAliveMaxTimeout: 10,
+    connect: createValidatedConnector(target, connectorBuilder),
+  });
+}
+
+export async function fetchWithValidatedTarget(
+  fetchFn: FetchLike,
+  target: ValidatedFetchTarget,
+  init: RequestInit,
+): Promise<Response> {
+  const dispatcher = createValidatedDispatcher(target);
+  try {
+    const requestInit: RequestInitWithDispatcher = {
+      ...init,
+      redirect: "manual",
+      dispatcher,
+    };
+    return await fetchFn(target.url.href, requestInit as RequestInit);
+  } finally {
+    void dispatcher.close().catch(() => {});
+  }
 }
 
 export const DEFAULT_MAX_REDIRECTS = 5;
@@ -235,23 +370,22 @@ const robotsCacheProvenance = new WeakMap<
   { origin: string; userAgent: string; hops: readonly RobotsCacheHop[] }
 >();
 
-async function canFetchRobotsUrl(
+async function resolveRobotsUrl(
   url: URL,
   input: RobotsResolutionInput,
-): Promise<boolean> {
+): Promise<ValidatedFetchTarget | null> {
   if (
     input.requestPolicy &&
     (url.origin !== input.origin ||
       (url.pathname !== "/robots.txt" &&
         !input.requestPolicy.allowsTarget(url)))
   ) {
-    return false;
+    return null;
   }
   try {
-    await assertSafeFetchTarget(url, input);
-    return true;
+    return await resolveSafeFetchTarget(url, input);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -271,7 +405,7 @@ async function reuseRobotsEntry(
   for (const [index, hop] of provenance.hops.entries()) {
     if (index > input.maxRedirects) return null;
     const url = new URL(hop.url);
-    if (!(await canFetchRobotsUrl(url, input))) return null;
+    if (!(await resolveRobotsUrl(url, input))) return null;
     if (
       input.requestPolicy?.prioritizeTdmHeader &&
       hop.reservedStatus !== null
@@ -317,7 +451,8 @@ export async function resolveRobots(
   let currentUrl = new URL(`${input.origin}/robots.txt`);
 
   for (let hop = 0; hop <= input.maxRedirects; hop++) {
-    if (!(await canFetchRobotsUrl(currentUrl, input))) {
+    const validatedTarget = await resolveRobotsUrl(currentUrl, input);
+    if (!validatedTarget) {
       // Do not cache transient or unsafe resolutions for the full TTL.
       return errorEntry();
     }
@@ -328,10 +463,9 @@ export async function resolveRobots(
         currentUrl.host,
         input.minIntervalMs,
         () =>
-          input.fetchFn(currentUrl.href, {
+          fetchWithValidatedTarget(input.fetchFn, validatedTarget, {
             method: "GET",
             headers: { "user-agent": input.userAgent },
-            redirect: "manual",
             signal: AbortSignal.timeout(input.timeoutMs),
           }),
       );
@@ -600,8 +734,9 @@ export async function politeHttpRequest(
 
   const parsedUrl = assertHttpUrl(input.url, { allowPrivateAddresses });
 
+  let initialTarget: ValidatedFetchTarget;
   try {
-    await assertPoliteHttpTarget(parsedUrl, {
+    initialTarget = await resolvePoliteHttpTarget(parsedUrl, {
       allowPrivateAddresses,
       blockedHosts,
       lookupAddresses: input.lookupAddresses,
@@ -611,14 +746,7 @@ export async function politeHttpRequest(
     return {
       outcome: "failed",
       httpStatus: null,
-      errorCode:
-        err instanceof BlockedFetchHostError
-          ? "BLOCKED_HOST"
-          : err instanceof HttpTargetOutOfScopeError
-            ? "OUT_OF_SCOPE"
-            : err instanceof UnsafeFetchTargetError
-              ? "UNSAFE_TARGET"
-              : "INVALID_TARGET",
+      errorCode: classifyTargetError(err, false),
     };
   }
 
@@ -682,9 +810,12 @@ export async function politeHttpRequest(
     let networkFailed = false;
 
     for (let hop = 0; hop <= maxRedirects; hop++) {
-      if (hop > 0) {
+      let hopTarget: ValidatedFetchTarget;
+      if (hop === 0 && attempt === 1) {
+        hopTarget = initialTarget;
+      } else {
         try {
-          await assertPoliteHttpTarget(currentUrl, {
+          hopTarget = await resolvePoliteHttpTarget(currentUrl, {
             allowPrivateAddresses,
             blockedHosts,
             lookupAddresses: input.lookupAddresses,
@@ -694,17 +825,14 @@ export async function politeHttpRequest(
           abortResult = {
             outcome: "failed",
             httpStatus: null,
-            errorCode:
-              err instanceof BlockedFetchHostError
-                ? "BLOCKED_HOST"
-                : err instanceof HttpTargetOutOfScopeError
-                  ? "OUT_OF_SCOPE"
-                  : "UNSAFE_REDIRECT",
+            errorCode: classifyTargetError(err, hop > 0),
             ...(requestPolicy && { attempts: attempt }),
           };
           break;
         }
+      }
 
+      if (hop > 0) {
         const hopRobots = await evaluateRobotsForUrl({
           url: currentUrl,
           minIntervalMs: baseIntervalMs,
@@ -767,11 +895,10 @@ export async function politeHttpRequest(
           currentUrl.host,
           currentIntervalMs,
           () =>
-            fetchFn(currentUrl.href, {
+            fetchWithValidatedTarget(fetchFn, hopTarget, {
               method: currentMethod,
               headers,
               body: currentMethod === "POST" ? currentBody : undefined,
-              redirect: "manual",
               signal: AbortSignal.timeout(requestTimeoutMs),
             }),
         );
