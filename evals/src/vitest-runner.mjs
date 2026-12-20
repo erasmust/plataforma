@@ -16,10 +16,10 @@ const ALLOWED_EXTERNAL_CHECK_FILES = new Set([
   "evals/checks/case-03-external.test.ts",
 ]);
 
-function buildSafeEnv(extra = {}) {
+function buildSafeEnv(home, extra = {}) {
   return {
     PATH: process.env.PATH ?? "/usr/bin:/bin",
-    HOME: process.env.HOME ?? tmpdir(),
+    HOME: home,
     NODE_ENV: "test",
     ...extra,
   };
@@ -106,7 +106,7 @@ export function runWorkspaceVitest({ workspaceDir, testFiles }) {
       ["run", "--reporter=json", `--outputFile=${reportFile}`, ...testFiles],
       {
         cwd: resolvedDir,
-        env: buildSafeEnv(),
+        env: buildSafeEnv(reportDir),
         encoding: "utf8",
         maxBuffer: 16 * 1024 * 1024,
         timeout: 60_000,
@@ -142,7 +142,7 @@ export function runExternalVitest({ repoRoot, targetDir, checkFile }) {
       ],
       {
         cwd: resolvedRepo,
-        env: buildSafeEnv({ EVAL_TARGET_DIR: resolve(targetDir) }),
+        env: buildSafeEnv(reportDir, { EVAL_TARGET_DIR: resolve(targetDir) }),
         encoding: "utf8",
         maxBuffer: 16 * 1024 * 1024,
         timeout: 60_000,

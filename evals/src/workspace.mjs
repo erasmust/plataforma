@@ -31,7 +31,9 @@ const RUNNER_SENSITIVE_FILES = new Set([
 
 const SAFE_GIT_ENV = {
   PATH: process.env.PATH ?? "/usr/bin:/bin",
-  HOME: process.env.HOME ?? tmpdir(),
+  HOME: tmpdir(),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
   GIT_TERMINAL_PROMPT: "0",
   GIT_AUTHOR_NAME: "Eval Harness",
   GIT_AUTHOR_EMAIL: "eval@example.invalid",
@@ -116,8 +118,10 @@ export function prepareCaseWorkspace({ repoRoot, caseId, outputDir }) {
   const rootDir = outputDir
     ? resolve(outputDir)
     : mkdtempSync(join(tmpdir(), `ea-eval-${caseId}-`));
+  // Never extract into an existing path or reuse someone else's files.
+  if (outputDir) mkdirSync(rootDir, { mode: 0o700 });
   const workspaceDir = join(rootDir, "workspace");
-  mkdirSync(workspaceDir, { recursive: true });
+  mkdirSync(workspaceDir);
 
   const tarBuffer = execFileSync(
     "git",
