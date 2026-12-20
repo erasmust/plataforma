@@ -368,6 +368,16 @@ describe("URJC origin inventory", () => {
         variantLabel: null,
       });
     }
+    // A legacy selector receipt comes back as a hypothesis, never as itinerary.
+    expect(
+      withCheckpointRelation(
+        legacyReceipt(listing(variant, true).listing),
+        variant,
+      ),
+    ).toMatchObject({
+      relation: "portal_variant",
+      variantLabel: "GRADO EN CIENCIA FICTICIA (INGLÉS)",
+    });
     // A recorded relation is never replaced by the current reconciliation.
     const recorded = listing(variant, true).listing;
     expect(withCheckpointRelation(recorded, ordinary)).toBe(recorded);
@@ -411,6 +421,10 @@ describe("URJC origin inventory", () => {
           outcome: "ok",
         });
       }
+      const receipts = ["2200", "2201", "2400"].map((code) => {
+        const path = join(root, `listings/${code}.json`);
+        return [path, readFileSync(path, "utf8")] as const;
+      });
       const receiptPath = join(root, "listings/2400.json");
       const original = readFileSync(receiptPath, "utf8");
       const command = fileURLToPath(
@@ -444,7 +458,8 @@ describe("URJC origin inventory", () => {
           plan,
         ]),
       );
-      expect(readFileSync(receiptPath, "utf8")).toBe(original);
+      for (const [path, bytes] of receipts)
+        expect(readFileSync(path, "utf8")).toBe(bytes);
       expect(JSON.parse(original).listing).not.toHaveProperty("relation");
       expect(
         Object.values(plans).map(({ planCode, relation }) => [

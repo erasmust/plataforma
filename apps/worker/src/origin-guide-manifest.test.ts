@@ -246,6 +246,30 @@ describe("I1-17 origin guide manifest", () => {
     ).rejects.toThrow("Cursor");
   });
 
+  it("runs a guide shared by an itinerary plan and a selector hypothesis once", () => {
+    const manifest = parseOriginGuideManifest({
+      version: 1,
+      plans: [
+        { ...urjc, relation: "official_itinerary" },
+        { ...urjc, planCode: "886", relation: "portal_variant" },
+        { ...urjc, planCode: "885" },
+      ],
+    });
+    expect(manifest.plans.map(({ relation }) => relation)).toEqual([
+      "official_itinerary",
+      "portal_variant",
+      "unknown",
+    ]);
+    expect(validateOriginGuidePlans(manifest)).toEqual([
+      {
+        connectorId: URJC_CONNECTOR_ID,
+        guide: expect.objectContaining({
+          guideUrl: urjc.guides[0]?.guideUrl,
+        }),
+      },
+    ]);
+  });
+
   it.each([
     { ...uam, listingUrl: "https://example.test/doa/consultaPublica" },
     {
