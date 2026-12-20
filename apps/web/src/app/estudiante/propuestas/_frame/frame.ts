@@ -2,6 +2,7 @@ import { sumExactCredits } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
 import { exactDifference, type Sign } from "../../_home/destinations";
 import { formatAcademicYear } from "../../_home/hero";
+import { type PdfVersion, proposalPdfFilename } from "../pdf-filename";
 
 /**
  * Frame of «Mis propuestas» (M6-11, block 1; ficha sections 2 and 3, canvas
@@ -20,11 +21,9 @@ type Draft = {
   blocks: readonly Pick<ProposalBlock, "originItems" | "destinationItems">[];
 };
 
-type Version = {
+type Version = PdfVersion & {
   id: string;
   draftId: string | null;
-  destinationInstitutionId: string;
-  versionNumber: number;
   createdAt: Date;
 };
 
@@ -72,7 +71,7 @@ export type ProposalFrame = {
   state: DraftState;
   balance: ProposalBalance;
   /** For «PDF NO OFICIAL»: only a saved version can be exported. */
-  lastVersion: { id: string; number: number } | null;
+  lastVersion: { id: string; number: number; filename: string } | null;
   /** Saved versions of destinations whose draft was deleted. */
   deletedVersions: number;
 };
@@ -182,7 +181,13 @@ export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
     tabs,
     state,
     balance: balanceOf(draft.blocks),
-    lastVersion: last ? { id: last.id, number: last.versionNumber } : null,
+    lastVersion: last
+      ? {
+          id: last.id,
+          number: last.versionNumber,
+          filename: proposalPdfFilename(last),
+        }
+      : null,
     deletedVersions: versionsWithoutDraft(
       [...input.drafts, draft],
       input.versions,

@@ -1,5 +1,6 @@
+import type { LookupAddress, LookupOneOptions, LookupOptions } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 
 export class InvalidSourceUrlError extends Error {
   override name = "InvalidSourceUrlError";
@@ -282,15 +283,76 @@ export function assertHttpUrl(
   return parsed;
 }
 
+export type ValidatedAddress = {
+  address: string;
+  family: 4 | 6;
+};
+
+export type ValidatedFetchTarget = {
+  url: URL;
+  protocol: "http:" | "https:";
+  hostname: string;
+  port: string;
+  allowPrivateAddresses: boolean;
+  /**
+   * Concrete IP addresses authorized for this connection. Only `null` when
+   * `allowPrivateAddresses` is explicitly set for a hostname without a
+   * `lookupAddresses` resolver (test-only opt-in).
+   */
+  addresses: readonly ValidatedAddress[] | null;
+};
+
+function parseValidatedAddresses(
+  rawAddresses: readonly string[],
+  allowPrivateAddresses: boolean,
+): ValidatedAddress[] {
+  if (rawAddresses.length === 0) {
+    throw new UnsafeFetchTargetError();
+  }
+  const validated: ValidatedAddress[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawAddresses) {
+    const bare = raw.trim().replace(/^\[|\]$/g, "");
+    const family = isIP(bare);
+    if (
+      (family !== 4 && family !== 6) ||
+      (!allowPrivateAddresses && isPrivateOrReservedIp(bare))
+    ) {
+      throw new UnsafeFetchTargetError();
+    }
+    if (!seen.has(bare)) {
+      seen.add(bare);
+      validated.push({ address: bare, family });
+    }
+  }
+  return validated;
+}
+
+async function resolveHostAddresses(
+  bareHost: string,
+  lookupFn: DnsLookupFn,
+  allowPrivateAddresses: boolean,
+): Promise<ValidatedAddress[]> {
+  let rawAddresses: string[];
+  try {
+    rawAddresses = await lookupFn(bareHost);
+  } catch {
+    throw new UnsafeFetchTargetError("could not resolve fetch target host");
+  }
+  return parseValidatedAddresses(rawAddresses, allowPrivateAddresses);
+}
+
 /**
- * Verifies both literal hostname rules and resolved DNS addresses before
- * issuing an outbound HTTP request, blocking SSRF to private networks.
+ * Validates literal hostname rules and resolved DNS addresses, returning the
+ * concrete authorized target and IP list so the transport can pin the
+ * connection without re-resolving DNS.
  */
-export async function assertSafeFetchTarget(
+export async function resolveSafeFetchTarget(
   url: URL,
   options: UrlSafetyOptions & { lookupAddresses?: DnsLookupFn } = {},
-): Promise<void> {
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
+): Promise<ValidatedFetchTarget> {
+  const protocol = url.protocol;
+  if (protocol !== "http:" && protocol !== "https:") {
     throw new UnsafeFetchTargetError("non-http fetch target");
   }
   if (url.username !== "" || url.password !== "") {
@@ -301,27 +363,133 @@ export async function assertSafeFetchTarget(
   if (isHostBlocked(url.hostname, options.blockedHosts)) {
     throw new BlockedFetchHostError(normalizeHostname(url.hostname));
   }
-  if (options.allowPrivateAddresses) return;
 
+  const allowPrivateAddresses = options.allowPrivateAddresses ?? false;
   const bareHost = url.hostname.replace(/^\[|\]$/g, "");
-  if (isBlockedHostname(bareHost)) {
+  const normalizedHost = normalizeHostname(bareHost);
+  if (!normalizedHost) {
     throw new UnsafeFetchTargetError();
   }
+  const base: Omit<ValidatedFetchTarget, "addresses"> = {
+    url,
+    protocol,
+    hostname: normalizedHost,
+    port: url.port || (protocol === "https:" ? "443" : "80"),
+    allowPrivateAddresses,
+  };
+  const ipVersion = isIP(bareHost);
 
-  // Literal public IPs need no DNS lookup; hostnames must resolve only to public IPs.
-  if (isIP(bareHost) !== 0) return;
+  if (!allowPrivateAddresses && isBlockedHostname(bareHost)) {
+    throw new UnsafeFetchTargetError();
+  }
+  if (ipVersion === 4 || ipVersion === 6) {
+    return { ...base, addresses: [{ address: bareHost, family: ipVersion }] };
+  }
+  if (allowPrivateAddresses && !options.lookupAddresses) {
+    return { ...base, addresses: null };
+  }
 
   const lookupFn = options.lookupAddresses ?? defaultDnsLookup;
-  let addresses: string[];
-  try {
-    addresses = await lookupFn(bareHost);
-  } catch {
-    throw new UnsafeFetchTargetError("could not resolve fetch target host");
+  const addresses = await resolveHostAddresses(
+    bareHost,
+    lookupFn,
+    allowPrivateAddresses,
+  );
+  return { ...base, addresses };
+}
+
+/**
+ * Verifies both literal hostname rules and resolved DNS addresses before
+ * issuing an outbound HTTP request, blocking SSRF to private networks.
+ */
+export async function assertSafeFetchTarget(
+  url: URL,
+  options: UrlSafetyOptions & { lookupAddresses?: DnsLookupFn } = {},
+): Promise<void> {
+  await resolveSafeFetchTarget(url, options);
+}
+
+function normalizeValidatedAddresses(
+  target: ValidatedFetchTarget,
+): readonly ValidatedAddress[] {
+  const authorized = target.addresses;
+  if (!authorized || authorized.length === 0) {
+    throw new UnsafeFetchTargetError("no validated addresses to pin");
   }
-  if (
-    addresses.length === 0 ||
-    addresses.some((address) => isPrivateOrReservedIp(address))
-  ) {
-    throw new UnsafeFetchTargetError();
-  }
+  return authorized.map(({ address, family }) => {
+    if (
+      isIP(address) !== family ||
+      (!target.allowPrivateAddresses && isPrivateOrReservedIp(address))
+    ) {
+      throw new UnsafeFetchTargetError();
+    }
+    return { address, family };
+  });
+}
+
+function requestedLookupFamily(
+  options: LookupOneOptions | LookupOptions,
+): 4 | 6 | null {
+  const familyOpt = typeof options === "number" ? options : options?.family;
+  if (familyOpt === 4 || familyOpt === "IPv4") return 4;
+  if (familyOpt === 6 || familyOpt === "IPv6") return 6;
+  return null;
+}
+
+/**
+ * Builds a `net.connect` / `tls.connect` lookup callback that only ever
+ * returns the addresses already validated in `target`, failing closed on
+ * hostname mismatch, missing family match, or disallowed private IPs.
+ */
+export function createPinnedLookup(
+  target: ValidatedFetchTarget,
+): LookupFunction {
+  const safeAddresses = normalizeValidatedAddresses(target);
+
+  return (
+    hostname: string,
+    options: LookupOneOptions | LookupOptions,
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      address: string | LookupAddress[],
+      family?: number,
+    ) => void,
+  ) => {
+    if (normalizeHostname(hostname) !== target.hostname) {
+      const err = new UnsafeFetchTargetError(
+        `refused DNS lookup for unvalidated host "${hostname}"`,
+      ) as NodeJS.ErrnoException;
+      queueMicrotask(() => callback(err, ""));
+      return;
+    }
+
+    const family = requestedLookupFamily(options);
+    const candidates =
+      family !== null
+        ? safeAddresses.filter((entry) => entry.family === family)
+        : safeAddresses;
+    const first = candidates[0];
+    if (!first) {
+      const err = Object.assign(
+        new Error(
+          `no validated IPv${String(family)} address for ${target.hostname}`,
+        ),
+        { code: "ENOTFOUND", hostname },
+      ) as NodeJS.ErrnoException;
+      queueMicrotask(() => callback(err, ""));
+      return;
+    }
+
+    const wantAll =
+      typeof options === "object" && options !== null && options.all === true;
+    if (wantAll) {
+      const results: LookupAddress[] = candidates.map((entry) => ({
+        address: entry.address,
+        family: entry.family,
+      }));
+      queueMicrotask(() => callback(null, results));
+      return;
+    }
+    queueMicrotask(() => callback(null, first.address, first.family));
+  };
 }
