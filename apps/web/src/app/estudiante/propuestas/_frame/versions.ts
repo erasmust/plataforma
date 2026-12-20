@@ -1,4 +1,5 @@
 import type { ProposalBlock } from "@ea/mobility";
+import { type PdfVersion, proposalPdfFilename } from "../pdf-filename";
 
 /**
  * «Versiones» of «Mis propuestas» (M6-11, block 4; canvas Propuestas): the
@@ -22,6 +23,7 @@ type Version = {
 export type VersionItem = {
   id: string;
   number: number;
+  filename: string;
   createdAt: string;
   blocks: number;
   openDoubts: number;
@@ -49,12 +51,15 @@ const nameOf = (b: Block) =>
     .map((i) => i.title)
     .join(" + ")}`;
 
-export function versionList(versions: readonly Version[]): VersionItem[] {
+export function versionList(
+  versions: readonly (Version & PdfVersion)[],
+): VersionItem[] {
   return [...versions]
     .sort((a, b) => b.versionNumber - a.versionNumber)
     .map((v) => ({
       id: v.id,
       number: v.versionNumber,
+      filename: proposalPdfFilename(v),
       createdAt: v.createdAt.toISOString(),
       blocks: v.snapshot.blocks.length,
       openDoubts: v.snapshot.doubts.filter((d) => !d.resolved).length,

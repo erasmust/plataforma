@@ -1,4 +1,5 @@
 import type { ProposalVersionRecord } from "@ea/mobility";
+import { proposalPdfFilename } from "../propuestas/pdf-filename";
 import { normalizeText } from "../shell/commands";
 
 type Course = { title: string; code: string };
@@ -9,33 +10,6 @@ type Saved = Pick<
 
 function course({ title, code }: Course, position: number) {
   return { title, code, position };
-}
-
-function slug(value: string, maxLength: number) {
-  return normalizeText(value)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, maxLength)
-    .replace(/-+$/g, "");
-}
-
-function documentFilename(
-  name: string,
-  code: string,
-  destinationId: string,
-  versionNumber: number,
-) {
-  // Institution IDs are public. Derive local filenames only from this
-  // snapshot and the stable institution ID so adding other versions never
-  // renames an existing download. Never include account IDs, titles or notes.
-  const parts = [
-    "propuesta",
-    slug(name, 55),
-    slug(code, 40),
-    slug(destinationId, 64),
-    `no-oficial-v${versionNumber}`,
-  ].filter(Boolean);
-  return `${parts.join("-")}.pdf`;
 }
 
 /**
@@ -63,6 +37,11 @@ export function documentIndex(versions: readonly Saved[]) {
         ].join(" "),
       );
       return {
+        filename: proposalPdfFilename({
+          destinationInstitutionId,
+          versionNumber,
+          snapshot: s,
+        }),
         id,
         number: versionNumber,
         destinationId: destinationInstitutionId,
@@ -107,7 +86,6 @@ export function documentIndex(versions: readonly Saved[]) {
     return {
       ...entry,
       label,
-      filename: documentFilename(name, code, destinationId, entry.number),
     };
   });
   return {
