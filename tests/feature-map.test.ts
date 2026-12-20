@@ -26,6 +26,20 @@ function readSpecTests(spec: string): Set<string> {
 }
 
 describe("E2E feature map (S-22 #297)", () => {
+  it("does not count skipped tests, comments or code samples as evidence", () => {
+    const titles = extractSpecTestNames(`
+      // test("commented", () => {});
+      const example = 'test("quoted", () => {})';
+      test.skip("skip", () => {});
+      test.fixme("fixme", () => {});
+      test.describe.skip("group", () => {
+        test("in skipped group", () => {});
+      });
+      test("active", () => {});
+    `);
+    expect([...titles]).toEqual(["active"]);
+  });
+
   it("covers all 30 current App Router pages including dynamic routes", () => {
     const discoveredRoutes = discoverAppRoutes(appDir);
     expect(discoveredRoutes).toHaveLength(30);
