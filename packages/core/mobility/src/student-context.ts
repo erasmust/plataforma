@@ -134,8 +134,8 @@ async function validateOriginCourses(
  * Reads a student's academic context after authorizing a `UserResource` read
  * action against the database row (never from request parameters).
  *
- * For `student.screening.read`, any tampered or nonexistent `contextId` or
- * foreign `ownerUserId` is denied with `forbidden` without leaking existence.
+ * Only the implicit own context may be blank. An explicit id must match the
+ * actor's stored context, without distinguishing absent and foreign profiles.
  */
 export async function getStudentContextForAction(
   actor: Actor,
@@ -166,26 +166,12 @@ export async function getStudentContextForAction(
   }
 
   const db = getDb();
-  let row: StudentContextRecord | undefined;
-
-  if (target.contextId !== undefined) {
-    [row] = await db
-      .select()
-      .from(studentContext)
-      .where(eq(studentContext.id, target.contextId));
-    if (!row) {
-      return action === "student.screening.read" ||
-        action === "student.analysis.manage"
-        ? { ok: false, error: "forbidden" }
-        : canAuthorizeBlankOwnContext(actor, action, now)
-          ? { ok: true, context: null }
-          : { ok: false, error: "forbidden" };
-    }
-  } else {
-    [row] = await db
-      .select()
-      .from(studentContext)
-      .where(eq(studentContext.userId, actor.userId));
+  const [row] = await db
+    .select()
+    .from(studentContext)
+    .where(eq(studentContext.userId, actor.userId));
+  if (target.contextId !== undefined && target.contextId !== row?.id) {
+    return { ok: false, error: "forbidden" };
   }
 
   if (row) {
@@ -223,10 +209,8 @@ export async function getStudentContext(
  * Creates or updates the authenticated student's own academic context.
  *
  * Authorization checks:
- * 1. If targeting an explicit `contextId`, loads that row from DB and checks
- *    `authorize(actor, "student.context.manage", dbRowResource)` first so a
- *    tampered `contextId` never grants access to another student's context.
- * 2. If the actor already owns a row, authorizes against that DB row.
+ * 1. An explicit id must match the actor's current row, also under lock.
+ * 2. Authorizes existing profiles using the stored institution.
  * 3. Validates the academic selection against `@ea/institutions` and `@ea/catalog`
  *    and authorizes `student.context.manage` against the DB-verified
  *    `institutionId` so institution-scoped students cannot cross institutions.
@@ -240,65 +224,18 @@ export async function saveStudentContext(
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
   }
-  if (
-    target.contextId !== undefined &&
-    !contextIdSchema.safeParse(target.contextId).success
-  ) {
-    return { ok: false, error: "invalid" };
-  }
+  // Check ownership and scope before validating input or resolving references.
+  const access = await getStudentContext(actor, target, now);
+  if (!access.ok) return access;
 
-  const db = getDb();
-
-  // 1. Check existing target row from DB before even validating input, so
-  // unauthorized actors receive `forbidden` on tampered context IDs.
-  if (target.contextId !== undefined) {
-    const [targetRow] = await db
-      .select()
-      .from(studentContext)
-      .where(eq(studentContext.id, target.contextId));
-    if (targetRow) {
-      const targetDecision = authorize(
-        actor,
-        "student.context.manage",
-        resourceFromRow(targetRow),
-        now,
-      );
-      if (!targetDecision.allowed) {
-        return { ok: false, error: targetDecision.reason };
-      }
-    } else if (!canManageBlankOwnContext(actor, now)) {
-      return { ok: false, error: "forbidden" };
-    }
-  }
-
-  // 2. Check actor's own existing row if any.
-  const [existingOwn] = await db
-    .select()
-    .from(studentContext)
-    .where(eq(studentContext.userId, actor.userId));
-  if (existingOwn) {
-    const ownDecision = authorize(
-      actor,
-      "student.context.manage",
-      resourceFromRow(existingOwn),
-      now,
-    );
-    if (!ownDecision.allowed) {
-      return { ok: false, error: ownDecision.reason };
-    }
-    if (target.contextId !== undefined && target.contextId !== existingOwn.id) {
-      return { ok: false, error: "forbidden" };
-    }
-  }
-
-  // 3. Strict schema validation (rejects unknown fields like files/grades/ownerUserId).
+  // Strict schema validation (rejects unknown fields like files/grades/ownerUserId).
   const parsed = studentContextInput.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "invalid" };
   }
 
-  return db.transaction(async (tx) => {
-    // 4. Verify academic references in institutions and catalog.
+  return getDb().transaction(async (tx) => {
+    // Verify academic references in institutions and catalog.
     const selection = await resolveAcademicSelection(
       {
         institutionId: parsed.data.institutionId,
@@ -312,7 +249,7 @@ export async function saveStudentContext(
       return { ok: false, error: "reference" };
     }
 
-    // 5. Authorize against the DB-verified institutionId before writing.
+    // Authorize against the DB-verified institutionId before writing.
     const writeDecision = authorize(
       actor,
       "student.context.manage",
@@ -332,6 +269,9 @@ export async function saveStudentContext(
       .from(studentContext)
       .where(eq(studentContext.userId, actor.userId))
       .for("update");
+    if (target.contextId !== undefined && target.contextId !== current?.id) {
+      return { ok: false, error: "forbidden" };
+    }
 
     if (current) {
       const currentDecision = authorize(
@@ -342,9 +282,6 @@ export async function saveStudentContext(
       );
       if (!currentDecision.allowed) {
         return { ok: false, error: currentDecision.reason };
-      }
-      if (target.contextId !== undefined && target.contextId !== current.id) {
-        return { ok: false, error: "forbidden" };
       }
     }
 
@@ -457,59 +394,11 @@ export async function saveStudentOriginCourses(
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
   }
-  if (
-    target.contextId !== undefined &&
-    !contextIdSchema.safeParse(target.contextId).success
-  ) {
-    return { ok: false, error: "invalid" };
-  }
+  // Check ownership and scope before validating input or resolving references.
+  const access = await getStudentContext(actor, target, now);
+  if (!access.ok) return access;
 
-  const db = getDb();
-
-  // 1. Check explicit target row from DB before validating input.
-  if (target.contextId !== undefined) {
-    const [targetRow] = await db
-      .select()
-      .from(studentContext)
-      .where(eq(studentContext.id, target.contextId));
-    if (targetRow) {
-      const targetDecision = authorize(
-        actor,
-        "student.context.manage",
-        resourceFromRow(targetRow),
-        now,
-      );
-      if (!targetDecision.allowed) {
-        return { ok: false, error: targetDecision.reason };
-      }
-    } else if (!canManageBlankOwnContext(actor, now)) {
-      return { ok: false, error: "forbidden" };
-    }
-  }
-
-  // 2. Check actor's own existing row before validating input.
-  const [existingOwn] = await db
-    .select()
-    .from(studentContext)
-    .where(eq(studentContext.userId, actor.userId));
-  if (existingOwn) {
-    const ownDecision = authorize(
-      actor,
-      "student.context.manage",
-      resourceFromRow(existingOwn),
-      now,
-    );
-    if (!ownDecision.allowed) {
-      return { ok: false, error: ownDecision.reason };
-    }
-    if (target.contextId !== undefined && target.contextId !== existingOwn.id) {
-      return { ok: false, error: "forbidden" };
-    }
-  } else if (!canManageBlankOwnContext(actor, now)) {
-    return { ok: false, error: "forbidden" };
-  }
-
-  // 3. Strict schema validation (rejects profile fields, files, grades, ownerUserId).
+  // Strict schema validation (rejects profile fields, files, grades, ownerUserId).
   const parsed = studentOriginCoursesInput.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "invalid" };
@@ -517,20 +406,20 @@ export async function saveStudentOriginCourses(
 
   const expectedTime = new Date(parsed.data.expectedUpdatedAt).getTime();
 
-  return db.transaction(async (tx) => {
+  return getDb().transaction(async (tx) => {
     const [current] = await tx
       .select()
       .from(studentContext)
       .where(eq(studentContext.userId, actor.userId))
       .for("update");
+    if (target.contextId !== undefined && target.contextId !== current?.id) {
+      return { ok: false, error: "forbidden" };
+    }
 
     if (!current) {
       return canManageBlankOwnContext(actor, now)
         ? { ok: false, error: "conflict" }
         : { ok: false, error: "forbidden" };
-    }
-    if (target.contextId !== undefined && target.contextId !== current.id) {
-      return { ok: false, error: "forbidden" };
     }
 
     const writeDecision = authorize(
@@ -606,19 +495,27 @@ export async function deleteStudentContext(
     return { ok: false, error: "invalid" };
   }
 
+  if (target.ownerUserId !== undefined && target.ownerUserId !== actor.userId) {
+    const decision = authorize(
+      actor,
+      "student.context.manage",
+      { kind: "user", ownerUserId: target.ownerUserId, institutionId: null },
+      now,
+    );
+    return {
+      ok: false,
+      error: decision.allowed ? "forbidden" : decision.reason,
+    };
+  }
+
   return getDb().transaction(async (tx) => {
-    let row: StudentContextRecord | undefined;
-    if (target.contextId !== undefined) {
-      [row] = await tx
-        .select()
-        .from(studentContext)
-        .where(eq(studentContext.id, target.contextId));
-    } else {
-      const ownerLookup = target.ownerUserId ?? actor.userId;
-      [row] = await tx
-        .select()
-        .from(studentContext)
-        .where(eq(studentContext.userId, ownerLookup));
+    const [row] = await tx
+      .select()
+      .from(studentContext)
+      .where(eq(studentContext.userId, actor.userId))
+      .for("update");
+    if (target.contextId !== undefined && target.contextId !== row?.id) {
+      return { ok: false, error: "forbidden" };
     }
 
     if (row) {
@@ -643,19 +540,6 @@ export async function deleteStudentContext(
         tx,
       );
       return { ok: true, deleted: true, id: row.id };
-    }
-
-    if (target.ownerUserId && target.ownerUserId !== actor.userId) {
-      const decision = authorize(
-        actor,
-        "student.context.manage",
-        { kind: "user", ownerUserId: target.ownerUserId, institutionId: null },
-        now,
-      );
-      return {
-        ok: false,
-        error: decision.allowed ? "forbidden" : decision.reason,
-      };
     }
 
     if (!canManageBlankOwnContext(actor, now)) {

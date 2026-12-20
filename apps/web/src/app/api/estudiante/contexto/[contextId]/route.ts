@@ -52,7 +52,7 @@ export async function GET(
     return jsonError(result.error, statusForError(result.error));
   }
   if (!result.context) {
-    return jsonError("not_found", 404);
+    return jsonError("forbidden", 403);
   }
   return Response.json(
     { context: result.context },
@@ -115,7 +115,7 @@ export async function DELETE(
     return jsonError(result.error, statusForError(result.error));
   }
   if (!result.deleted) {
-    return jsonError("not_found", 404);
+    return jsonError("forbidden", 403);
   }
   return Response.json(
     { deleted: result.deleted, id: result.id },
