@@ -325,6 +325,20 @@ describe("revoking pre-2FA sessions on two-factor activation (S-20 #334)", () =>
       allowed: false,
       reason: "unauthenticated",
     });
+    for (const headers of [firstMfa.verifiedHeaders, sessionWhileDisabled]) {
+      await expect(
+        getAuth().api.disableTwoFactor({
+          body: { password: PASSWORD },
+          headers,
+        }),
+      ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    }
+    await expectAllTeamActions(secondMfa.verifiedHeaders, { allowed: true });
+    expect(
+      (await auditRowsAbout(userId)).filter(
+        (row) => row.action === "mfa.disabled",
+      ),
+    ).toHaveLength(1);
   });
 
   it("revokes more than 100 pre-2FA sessions without hitting Better Auth's default findMany cap", async () => {
@@ -452,6 +466,60 @@ describe("revoking pre-2FA sessions on two-factor activation (S-20 #334)", () =>
 });
 
 describe("server-side validity of team sessions (S-20 #334)", () => {
+  it("preserves verified team access when changing the password and rotating the session", async () => {
+    const { email, verificationHeaders } = await signUpVerified();
+    await grantTeamRole({ email });
+    const { verifiedHeaders } = await enableAndVerifyTotp(verificationHeaders);
+    const rotated = await getAuth().api.changePassword({
+      body: {
+        currentPassword: PASSWORD,
+        newPassword: `${PASSWORD}-rotated`,
+        revokeOtherSessions: true,
+      },
+      headers: verifiedHeaders,
+      returnHeaders: true,
+    });
+
+    expect(await getActor(verifiedHeaders)).toEqual({ kind: "visitor" });
+    await expectAllTeamActions(cookieHeaders(rotated.headers), {
+      allowed: true,
+    });
+  });
+
+  it("denies internal session creation without an authenticated issuance context when 2FA is active", async () => {
+    const { userId, verificationHeaders } = await signUpVerified();
+    const { verifiedHeaders } = await enableAndVerifyTotp(verificationHeaders);
+    const before = await activeSessionTokensFor(userId);
+    const authContext = await getAuth().$context;
+    const auditBefore = await auditRowsAbout(userId);
+
+    const status = await authContext.internalAdapter.createSession(userId).then(
+      () => undefined,
+      (error: { status?: unknown }) => error.status,
+    );
+    expect(status).toBe("UNAUTHORIZED");
+    expect(await activeSessionTokensFor(userId)).toEqual(before);
+    expect(await auditRowsAbout(userId)).toEqual(auditBefore);
+    expect(
+      await getAuth().api.getSession({ headers: verifiedHeaders }),
+    ).toMatchObject({ user: { id: userId, twoFactorEnabled: true } });
+  });
+
+  it("requires active 2FA to disable it and only audits completed transitions", async () => {
+    const { userId, verificationHeaders } = await signUpVerified();
+
+    await expect(
+      getAuth().api.disableTwoFactor({
+        body: { password: PASSWORD },
+        headers: verificationHeaders,
+      }),
+    ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    expect(await auditRowsAbout(userId)).not.toContainEqual(
+      expect.objectContaining({ action: "mfa.disabled" }),
+    );
+    expect(await activeSessionTokensFor(userId)).toHaveLength(1);
+  });
+
   it("validates sessions against the server store without cookie cache, allows an active verified team session and rejects missing, forged or cached-only cookies", async () => {
     expect(getAuth().options.session?.cookieCache?.enabled).not.toBe(true);
 
@@ -748,6 +816,48 @@ async function expectRacingSignInRequiredTwoFactor(
 }
 
 describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)", () => {
+  it("keeps the verified session and factor if disabling cannot revoke the initiating session", async () => {
+    const { userId, verificationHeaders } = await signUpVerified();
+    const { secret, verifiedHeaders } =
+      await enableAndVerifyTotp(verificationHeaders);
+    const before = await activeSessionTokensFor(userId);
+    const removeBlocker = await installSessionDeleteBlockerForUser(userId);
+    try {
+      await expect(
+        getAuth().api.disableTwoFactor({
+          body: { password: PASSWORD },
+          headers: verifiedHeaders,
+        }),
+      ).rejects.toThrow();
+      expect(await activeSessionTokensFor(userId)).toEqual(before);
+      expect(await auditRowsAbout(userId)).not.toContainEqual(
+        expect.objectContaining({ action: "mfa.disabled" }),
+      );
+      await expect(
+        getAuth().api.verifyTOTP({
+          body: { code: totp(secret) },
+          headers: verifiedHeaders,
+        }),
+      ).resolves.toMatchObject({ user: { twoFactorEnabled: true } });
+    } finally {
+      await removeBlocker();
+    }
+
+    await expect(
+      getAuth().api.disableTwoFactor({
+        body: { password: PASSWORD },
+        headers: verifiedHeaders,
+      }),
+    ).resolves.toMatchObject({ status: true });
+    expect(
+      (await auditRowsAbout(userId)).filter(
+        (row) => row.action === "mfa.disabled",
+      ),
+    ).toEqual([
+      expect.objectContaining({ actor_user_id: userId, subject_id: userId }),
+    ]);
+  });
+
   it("keeps 2FA inactive and blocks pre-2FA sessions from team access when session revocation fails, then succeeds cleanly on retry", async () => {
     const { email, userId, verificationHeaders } = await signUpVerified();
     await grantTeamRole({ email });
