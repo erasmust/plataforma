@@ -170,49 +170,28 @@ async function withTransientWriteFault<T>(
   const name = `${PROCESS_FAULT_PREFIX}${table}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   assertOwnConstraintName(name);
   pendingConstraints.set(name, table);
+  let result: { ok: true; value: T } | { ok: false; error: unknown };
   try {
     await addOwnFaultConstraint(table, name, provider);
-  } catch (addError) {
-    try {
-      await dropOwnFaultConstraint(table, name);
-    } catch {
-      // Keep tracked for teardown retry; do not mask the add error.
-    }
-    throw addError;
-  }
-
-  let result: T | undefined;
-  let bodyError: unknown;
-  let bodyFailed = false;
-  try {
-    result = await fn(name);
+    result = { ok: true, value: await fn(name) };
   } catch (error) {
-    bodyError = error;
-    bodyFailed = true;
+    result = { ok: false, error };
   }
 
-  let cleanupError: unknown;
-  let cleanupFailed = false;
+  // Keep the exact name tracked for teardown without hiding the original error.
   try {
     await dropOwnFaultConstraint(table, name);
-  } catch (error) {
-    cleanupError = error;
-    cleanupFailed = true;
-  }
-
-  if (bodyFailed) {
-    if (cleanupFailed) {
+  } catch (cleanupError) {
+    if (!result.ok) {
       throw new AggregateError(
-        [bodyError, cleanupError],
-        `Transient constraint ${name} cleanup failed after an earlier error`,
+        [result.error, cleanupError],
+        "Write fault and cleanup failed",
       );
     }
-    throw bodyError;
-  }
-  if (cleanupFailed) {
     throw cleanupError;
   }
-  return result as T;
+  if (!result.ok) throw result.error;
+  return result.value;
 }
 
 function findPgConstraintError(
@@ -311,329 +290,165 @@ async function runFaultScenario(table: FaultTable, spec: LedgerOperationCase) {
   };
 }
 
-function allCacheHitsZeroCost(snap: LedgerSnapshot): boolean {
-  return snap.runHistory
-    .filter((row) => row.cacheHit)
-    .every((row) => row.costMicroEur === 0);
-}
-
-function zeroCostFailedRunsCount(snap: LedgerSnapshot): number {
-  return snap.runHistory.filter(
-    (row) => row.status === "failed" && row.costMicroEur === 0,
-  ).length;
-}
-
-function isValidOperationData(
+function expectResponse(
   spec: LedgerOperationCase,
   data: unknown,
-): boolean {
-  if (spec.operation === "structured_generation") {
-    return (
-      typeof data === "object" &&
-      data !== null &&
-      "status" in data &&
-      data.status === "recomendada" &&
-      "evidenceQuote" in data &&
-      data.evidenceQuote === spec.topic
-    );
+  diag: string,
+) {
+  const expected =
+    spec.operation === "structured_generation"
+      ? { status: "recomendada", evidenceQuote: spec.topic }
+      : [[0.6, 0.8, 0.1]];
+  expect.soft(data, diag).toEqual(expected);
+}
+
+function expectAccounted(
+  snap: LedgerSnapshot,
+  unitCost: number,
+  cacheHits: number,
+  diag: string,
+) {
+  const spent = snap.adapterCalls * unitCost;
+  expect.soft(snap, diag).toMatchObject({
+    dbTotalCostMicroEur: spent,
+    summary: { spentMicroEur: spent, cacheHitsCount: cacheHits },
+  });
+  expect
+    .soft(billableRuns(snap, unitCost), diag)
+    .toHaveLength(snap.adapterCalls);
+  const hits = snap.runHistory.filter((r) => r.cacheHit);
+  expect.soft(hits, diag).toHaveLength(cacheHits);
+  for (const hit of hits) {
+    expect
+      .soft(hit, diag)
+      .toMatchObject({ status: "succeeded", costMicroEur: 0 });
   }
-  return (
-    Array.isArray(data) &&
-    data.length === 1 &&
-    Array.isArray(data[0]) &&
-    data[0].length > 0 &&
-    data[0].every(
-      (value) => typeof value === "number" && Number.isFinite(value),
-    )
-  );
+  expect
+    .soft(snap.runHistory, diag)
+    .not.toContainEqual(
+      expect.objectContaining({ status: "failed", costMicroEur: 0 }),
+    );
 }
 
-function assertRecoveredAfterRetry(params: {
-  spec: LedgerOperationCase;
-  beforeRetry: LedgerSnapshot;
-  retry: AiPortResult<unknown>;
-  afterRetry: LedgerSnapshot;
-  diag: string;
-}): void {
-  const { spec, beforeRetry, retry, afterRetry, diag } = params;
-  const retryCalledAdapter =
-    afterRetry.adapterCalls === beforeRetry.adapterCalls + 1;
-  const retryReusedWithoutCallingAdapter =
-    beforeRetry.adapterCalls >= 1 &&
-    afterRetry.adapterCalls === beforeRetry.adapterCalls;
-  const retryHit = retry.ok && retry.cacheHit;
-  const expectedCostAfterRetry = afterRetry.adapterCalls * spec.unitCost;
+type Scenario = Awaited<ReturnType<typeof runFaultScenario>>;
 
-  // Each completed adapter call must be accounted for exactly once (no lost or
-  // duplicated spend), whether recovery calls the adapter again or reuses a
-  // previously completed response without faking a provider error.
-  expect
-    .soft(
-      {
-        retryOk: retry.ok,
-        validData: retry.ok ? isValidOperationData(spec, retry.data) : false,
-        validAdapterCalls:
-          afterRetry.adapterCalls >= 1 &&
-          (retryCalledAdapter || retryReusedWithoutCallingAdapter),
-        cacheRows: afterRetry.cacheRowsCount,
-        spentMicroEur: afterRetry.summary.spentMicroEur,
-        dbCostMicroEur: afterRetry.dbTotalCostMicroEur,
-        billableRuns: billableRuns(afterRetry, spec.unitCost).length,
-        cacheHitsZeroCost: allCacheHitsZeroCost(afterRetry),
-        cacheHits: afterRetry.summary.cacheHitsCount,
-        zeroCostFailedRuns: zeroCostFailedRunsCount(afterRetry),
-        retryCacheHitConsistent: retryCalledAdapter ? !retryHit : true,
-        retryUsageCostConsistent: retry.ok
-          ? retryCalledAdapter
-            ? retry.usage.costMicroEur === spec.unitCost
-            : retryHit
-              ? retry.usage.costMicroEur === 0
-              : retry.usage.costMicroEur === 0 ||
-                retry.usage.costMicroEur === spec.unitCost
-          : false,
-      },
-      diag,
-    )
-    .toEqual({
-      retryOk: true,
-      validData: true,
-      validAdapterCalls: true,
-      cacheRows: 1,
-      spentMicroEur: expectedCostAfterRetry,
-      dbCostMicroEur: expectedCostAfterRetry,
-      billableRuns: afterRetry.adapterCalls,
-      cacheHitsZeroCost: true,
-      cacheHits: beforeRetry.summary.cacheHitsCount + (retryHit ? 1 : 0),
-      zeroCostFailedRuns: 0,
-      retryCacheHitConsistent: true,
-      retryUsageCostConsistent: true,
-    });
-}
+function expectRecovery(spec: LedgerOperationCase, scenario: Scenario) {
+  const { beforeRetry, retry, afterRetry, followUp, afterFollowUp, diag } =
+    scenario;
+  const { unitCost } = spec;
+  expect.soft(retry.ok, diag).toBe(true);
+  const hits = retry.ok && retry.cacheHit ? 1 : 0;
+  const extraCalls = afterRetry.adapterCalls - beforeRetry.adapterCalls;
+  expect.soft([0, 1], diag).toContain(extraCalls);
+  expect.soft(afterRetry.adapterCalls, diag).toBeGreaterThanOrEqual(1);
+  expect.soft(afterRetry.cacheRowsCount, diag).toBe(1);
+  expectAccounted(afterRetry, unitCost, hits, diag);
 
-function assertLegitimateFollowUp(params: {
-  retry: AiPortResult<unknown>;
-  followUp: AiPortResult<unknown>;
-  afterRetry: LedgerSnapshot;
-  afterFollowUp: LedgerSnapshot;
-  diag: string;
-}): void {
-  const { retry, followUp, afterRetry, afterFollowUp, diag } = params;
-  expect
-    .soft(
-      {
-        legitimateHit:
-          followUp.ok && followUp.cacheHit && followUp.usage.costMicroEur === 0,
-        adapterCalls: afterFollowUp.adapterCalls,
-        spentMicroEur: afterFollowUp.summary.spentMicroEur,
-        dbCostMicroEur: afterFollowUp.dbTotalCostMicroEur,
-        cacheHits: afterFollowUp.summary.cacheHitsCount,
-      },
-      diag,
-    )
-    .toEqual({
-      legitimateHit: true,
-      adapterCalls: afterRetry.adapterCalls,
+  // The retry may recover an existing response or make a fresh billable call.
+  if (retry.ok) {
+    expectResponse(spec, retry.data, diag);
+    if (extraCalls === 1) {
+      expect.soft(retry, diag).toMatchObject({
+        cacheHit: false,
+        usage: { costMicroEur: unitCost },
+      });
+    } else if (retry.cacheHit) {
+      expect.soft(retry.usage.costMicroEur, diag).toBe(0);
+    } else {
+      expect.soft([0, unitCost], diag).toContain(retry.usage.costMicroEur);
+    }
+  }
+
+  expect.soft(followUp, diag).toMatchObject({
+    ok: true,
+    cacheHit: true,
+    usage: { costMicroEur: 0 },
+  });
+  expect.soft(afterFollowUp, diag).toMatchObject({
+    adapterCalls: afterRetry.adapterCalls,
+    cacheRowsCount: 1,
+    summary: {
       spentMicroEur: afterRetry.summary.spentMicroEur,
-      dbCostMicroEur: afterRetry.summary.spentMicroEur,
-      cacheHits: afterRetry.summary.cacheHitsCount + 1,
-    });
-
+      cacheHitsCount: afterRetry.summary.cacheHitsCount + 1,
+    },
+  });
+  expectAccounted(afterFollowUp, unitCost, hits + 1, diag);
   if (retry.ok && followUp.ok) {
     expect.soft(followUp.data, diag).toEqual(retry.data);
   }
 }
 
-afterEach(async () => {
+async function verifyCleanup() {
   await retryPendingConstraintCleanup();
   expect(await listOwnTransientConstraints()).toEqual([]);
-});
+}
 
+afterEach(verifyCleanup);
 afterAll(async () => {
-  let cleanupError: unknown;
-  let hasCleanupError = false;
-  try {
-    await retryPendingConstraintCleanup();
-    const leftovers = await listOwnTransientConstraints();
-    if (leftovers.length > 0) {
-      throw new Error(
-        `Transient fault constraints left behind in ea_test: ${leftovers.join(", ")}`,
-      );
-    }
-  } catch (error) {
-    cleanupError = error;
-    hasCleanupError = true;
-  }
-
-  const closeErrors: unknown[] = [];
-  for (const close of [closeDb, closeSql]) {
+  const errors: unknown[] = [];
+  for (const finish of [verifyCleanup, closeDb, closeSql]) {
     try {
-      await close();
+      await finish();
     } catch (error) {
-      closeErrors.push(error);
+      errors.push(error);
     }
   }
-
-  if (hasCleanupError) {
-    if (closeErrors.length > 0) {
-      throw new AggregateError(
-        [cleanupError, ...closeErrors],
-        "Transient constraint teardown and database connection cleanup failed",
-      );
-    }
-    throw cleanupError;
-  }
-  if (closeErrors.length === 1) {
-    throw closeErrors[0];
-  }
-  if (closeErrors.length > 1) {
-    throw new AggregateError(
-      closeErrors,
-      "Failed to close test database connections",
-    );
-  }
+  if (errors.length)
+    throw new AggregateError(errors, "Write fault teardown failed");
 });
 
 describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
   it.each(CACHE_FAULT_CASES)(
-    "accounts for $operation spend when ai_port.ai_cache write fails transiently ($monthUtc)",
+    "accounts for $operation spend when ai_cache rejects a write ($monthUtc)",
     async (spec) => {
-      const {
-        constraintName,
-        attempt1,
-        beforeRetry,
-        retry,
-        afterRetry,
-        followUp,
-        afterFollowUp,
-        diag,
-      } = await runFaultScenario("ai_cache", spec);
-
+      const scenario = await runFaultScenario("ai_cache", spec);
+      const { attempt1, beforeRetry, constraintName, diag } = scenario;
+      expect.soft([0, 1], diag).toContain(beforeRetry.adapterCalls);
       if (attempt1.outcome === "rejected") {
         expect.soft(attempt1, diag).toEqual({
           outcome: "rejected",
           code: PG_CHECK_VIOLATION_SQLSTATE,
           constraint: constraintName,
         });
-        expect
-          .soft(
-            beforeRetry.adapterCalls === 0 || beforeRetry.adapterCalls === 1,
-            diag,
-          )
-          .toBe(true);
       } else {
-        expect
-          .soft(
-            {
-              ok: attempt1.result.ok,
-              cacheHit: attempt1.result.ok ? attempt1.result.cacheHit : null,
-              costMicroEur: attempt1.result.ok
-                ? attempt1.result.usage.costMicroEur
-                : null,
-              validData: attempt1.result.ok
-                ? isValidOperationData(spec, attempt1.result.data)
-                : false,
-              adapterCalls: beforeRetry.adapterCalls,
-              failedRuns: beforeRetry.summary.failedRunsCount,
-            },
-            diag,
-          )
-          .toEqual({
-            ok: true,
-            cacheHit: false,
-            costMicroEur: spec.unitCost,
-            validData: true,
-            adapterCalls: 1,
-            failedRuns: 0,
-          });
-      }
-
-      const expectedCostBeforeRetry = beforeRetry.adapterCalls * spec.unitCost;
-      expect
-        .soft(
-          {
-            cacheRows: beforeRetry.cacheRowsCount,
-            spentMicroEur: beforeRetry.summary.spentMicroEur,
-            dbCostMicroEur: beforeRetry.dbTotalCostMicroEur,
-            billableRuns: billableRuns(beforeRetry, spec.unitCost).length,
-            cacheHits: beforeRetry.summary.cacheHitsCount,
-            zeroCostFailedRuns: zeroCostFailedRunsCount(beforeRetry),
-          },
-          diag,
-        )
-        .toEqual({
-          cacheRows: 0,
-          spentMicroEur: expectedCostBeforeRetry,
-          dbCostMicroEur: expectedCostBeforeRetry,
-          billableRuns: beforeRetry.adapterCalls,
-          cacheHits: 0,
-          zeroCostFailedRuns: 0,
+        expect.soft(attempt1.result, diag).toMatchObject({
+          ok: true,
+          cacheHit: false,
+          usage: { costMicroEur: spec.unitCost },
         });
-
-      assertRecoveredAfterRetry({ spec, beforeRetry, retry, afterRetry, diag });
-      if (attempt1.outcome === "resolved" && attempt1.result.ok && retry.ok) {
-        expect.soft(retry.data, diag).toEqual(attempt1.result.data);
+        expect.soft(beforeRetry, diag).toMatchObject({
+          adapterCalls: 1,
+          summary: { failedRunsCount: 0 },
+        });
+        if (attempt1.result.ok)
+          expectResponse(spec, attempt1.result.data, diag);
       }
-
-      assertLegitimateFollowUp({
-        retry,
-        followUp,
-        afterRetry,
-        afterFollowUp,
-        diag,
-      });
+      expect.soft(beforeRetry.cacheRowsCount, diag).toBe(0);
+      expectAccounted(beforeRetry, spec.unitCost, 0, diag);
+      expectRecovery(spec, scenario);
     },
   );
 
   it.each(RUN_FAULT_CASES)(
-    "prevents unbilled cache reuse and accounts for $operation spend when ai_port.ai_run write fails transiently ($monthUtc)",
+    "prevents an unbilled $operation cache hit when ai_run rejects a write ($monthUtc)",
     async (spec) => {
-      const {
-        constraintName,
-        attempt1,
-        beforeRetry,
-        retry,
-        afterRetry,
-        followUp,
-        afterFollowUp,
-        diag,
-      } = await runFaultScenario("ai_run", spec);
-
+      const scenario = await runFaultScenario("ai_run", spec);
+      const { attempt1, beforeRetry, constraintName, diag } = scenario;
       expect.soft(attempt1, diag).toEqual({
         outcome: "rejected",
         code: PG_CHECK_VIOLATION_SQLSTATE,
         constraint: constraintName,
       });
-
-      expect
-        .soft(
-          {
-            validInitialAdapterCalls:
-              beforeRetry.adapterCalls === 0 || beforeRetry.adapterCalls === 1,
-            orphanCacheRows: beforeRetry.cacheRowsCount,
-            runs: beforeRetry.runHistory.length,
-            spentMicroEur: beforeRetry.summary.spentMicroEur,
-            dbCostMicroEur: beforeRetry.dbTotalCostMicroEur,
-            cacheHits: beforeRetry.summary.cacheHitsCount,
-          },
-          diag,
-        )
-        .toEqual({
-          validInitialAdapterCalls: true,
-          orphanCacheRows: 0,
-          runs: 0,
-          spentMicroEur: 0,
-          dbCostMicroEur: 0,
-          cacheHits: 0,
-        });
-
-      assertRecoveredAfterRetry({ spec, beforeRetry, retry, afterRetry, diag });
-      assertLegitimateFollowUp({
-        retry,
-        followUp,
-        afterRetry,
-        afterFollowUp,
-        diag,
+      // A failed reservation could prevent the first call altogether. In either
+      // case there must be no reusable response without a matching charge.
+      expect.soft([0, 1], diag).toContain(beforeRetry.adapterCalls);
+      expect.soft(beforeRetry, diag).toMatchObject({
+        cacheRowsCount: 0,
+        runHistory: [],
+        dbTotalCostMicroEur: 0,
+        summary: { spentMicroEur: 0, cacheHitsCount: 0 },
       });
+      expectRecovery(spec, scenario);
     },
   );
 });
