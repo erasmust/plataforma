@@ -43,20 +43,47 @@ function summarizeVitestResult(proc, reportFile) {
       numFailedTests: 0,
       numPendingTests: 0,
       numTodoTests: 0,
+      environmentError: true,
+      expectedAssertionFailure: false,
       error: (proc.stderr || proc.stdout || "Vitest returned no JSON output")
         .trim()
         .slice(0, 600),
     };
   }
+  const numTotalTests = parsed.numTotalTests ?? 0;
+  const numPassedTests = parsed.numPassedTests ?? 0;
+  const numFailedTests = parsed.numFailedTests ?? 0;
+  const numPendingTests = parsed.numPendingTests ?? 0;
+  const numTodoTests = parsed.numTodoTests ?? 0;
+  const hasSuiteRuntimeError =
+    Array.isArray(parsed.testResults) &&
+    parsed.testResults.some(
+      (suite) =>
+        suite?.status === "failed" &&
+        (!Array.isArray(suite.assertionResults) ||
+          suite.assertionResults.length === 0),
+    );
+  const ok = proc.status === 0 && Boolean(parsed.success);
+  const environmentError =
+    !ok &&
+    (numTotalTests === 0 || numFailedTests === 0 || hasSuiteRuntimeError);
+  const expectedAssertionFailure =
+    !ok && !environmentError && numTotalTests > 0 && numFailedTests > 0;
   return {
-    ok: proc.status === 0 && Boolean(parsed.success),
+    ok,
     exitCode: proc.status ?? 1,
-    numTotalTests: parsed.numTotalTests ?? 0,
-    numPassedTests: parsed.numPassedTests ?? 0,
-    numFailedTests: parsed.numFailedTests ?? 0,
-    numPendingTests: parsed.numPendingTests ?? 0,
-    numTodoTests: parsed.numTodoTests ?? 0,
-    error: parsed.success ? null : "One or more Vitest assertions failed",
+    numTotalTests,
+    numPassedTests,
+    numFailedTests,
+    numPendingTests,
+    numTodoTests,
+    environmentError,
+    expectedAssertionFailure,
+    error: ok
+      ? null
+      : environmentError
+        ? "Vitest failed with an environment or runtime error"
+        : "One or more Vitest assertions failed",
   };
 }
 

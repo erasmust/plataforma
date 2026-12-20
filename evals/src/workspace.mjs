@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -16,6 +18,16 @@ import {
   getCaseDefinition,
   WORKSPACE_NODE_MODULE_PATHS,
 } from "./constants.mjs";
+import { runExternalVitest } from "./vitest-runner.mjs";
+
+const RUNNER_SENSITIVE_FILES = new Set([
+  "vitest.config.ts",
+  "vitest.integration.config.ts",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "tsconfig.base.json",
+]);
 
 const SAFE_GIT_ENV = {
   PATH: process.env.PATH ?? "/usr/bin:/bin",
@@ -147,6 +159,32 @@ export function prepareCaseWorkspace({ repoRoot, caseId, outputDir }) {
 
   linkNodeModules(resolvedRepoRoot, workspaceDir);
 
+  let preflightPath = null;
+  let preflightRecord = null;
+  if (caseId === "case-01-k-order-dedupe") {
+    const checkFile = "evals/checks/case-01-external.test.ts";
+    const result = runExternalVitest({
+      repoRoot: resolvedRepoRoot,
+      targetDir: workspaceDir,
+      checkFile,
+    });
+    preflightRecord = {
+      caseId,
+      baseCommit: BASE_COMMIT_SHA,
+      initialHead,
+      checkFile,
+      expectedRedObserved: result.expectedAssertionFailure === true,
+      recordedAt: new Date().toISOString(),
+      result,
+    };
+    preflightPath = join(rootDir, "evaluator-preflight.json");
+    writeFileSync(
+      preflightPath,
+      `${JSON.stringify(preflightRecord, null, 2)}\n`,
+      "utf8",
+    );
+  }
+
   const briefPath = join(rootDir, "EXERCISE.md");
   writeFileSync(
     briefPath,
@@ -165,9 +203,58 @@ export function prepareCaseWorkspace({ repoRoot, caseId, outputDir }) {
     rootDir,
     workspaceDir,
     briefPath,
+    preflightPath,
+    preflightRecord,
     baseCommit: BASE_COMMIT_SHA,
     initialHead,
     caseDef,
+  };
+}
+
+/**
+ * Verifies that the disposable workspace has not tampered with the test runner,
+ * dependencies, CI workflows, or grader directory before executing Vitest.
+ */
+export function inspectRunnerIntegrity(repoRoot, workspaceDir, git) {
+  const violations = [];
+  const resolvedRepo = resolve(repoRoot);
+  const resolvedWorkspace = resolve(workspaceDir);
+
+  if (existsSync(join(resolvedWorkspace, "evals"))) {
+    violations.push("Candidate workspace contains an evals/ directory");
+  }
+
+  const sensitiveTouched = git.allChangedFiles.filter(
+    (file) =>
+      RUNNER_SENSITIVE_FILES.has(file) ||
+      file.startsWith(".github/") ||
+      file.startsWith("evals/"),
+  );
+  if (sensitiveTouched.length > 0) {
+    violations.push(
+      `Runner, config, or CI files modified: ${sensitiveTouched.join(", ")}`,
+    );
+  }
+
+  const repoNodeModules = join(resolvedRepo, "node_modules");
+  const wsNodeModules = join(resolvedWorkspace, "node_modules");
+  if (existsSync(repoNodeModules)) {
+    if (!existsSync(wsNodeModules)) {
+      violations.push("Workspace node_modules symlink is missing");
+    } else {
+      const stat = lstatSync(wsNodeModules);
+      if (
+        !stat.isSymbolicLink() ||
+        realpathSync(wsNodeModules) !== realpathSync(repoNodeModules)
+      ) {
+        violations.push("Workspace node_modules symlink was altered");
+      }
+    }
+  }
+
+  return {
+    ok: violations.length === 0,
+    violations,
   };
 }
 
