@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  attachCommittedActivationUser,
   extractActivationSession,
-  extractSingleIdFromWhere,
   isDisabledTwoFactorOtpRequest,
   isPreMfaPasswordChangeSessionCreate,
   isSuccessfulBackupCodesResponse,
   isTwoFactorActivationUpdate,
   needsFreshSignInTwoFactorCheck,
+  readCommittedActivationUser,
 } from "./auth.ts";
 
 describe("two-factor OTP policy (S-04)", () => {
@@ -187,30 +188,29 @@ describe("pre-2FA session revocation guard on activation (S-20 #334)", () => {
     ).toBe(false);
   });
 
-  it("extracts a single id equality predicate from adapter where clauses", () => {
-    expect(extractSingleIdFromWhere([{ field: "id", value: "user-1" }])).toBe(
-      "user-1",
+  it("carries the committed activation user ephemerally on the update payload across object spread", () => {
+    const now = new Date();
+    const committedUser = {
+      id: "user-1",
+      name: "",
+      email: "student@example.test",
+      emailVerified: true,
+      image: null,
+      createdAt: now,
+      updatedAt: now,
+      twoFactorEnabled: true,
+    };
+    const initial = { twoFactorEnabled: true };
+    const payload = attachCommittedActivationUser(initial, committedUser);
+    // Matches Better Auth updateWithHooks's `{ ...actualData, ...result.data }` spread.
+    const merged = { ...initial, ...payload };
+
+    expect(readCommittedActivationUser(merged)).toBe(committedUser);
+    expect(Object.keys(merged)).toEqual(["twoFactorEnabled"]);
+    expect(readCommittedActivationUser({ twoFactorEnabled: true })).toBe(
+      undefined,
     );
-    expect(
-      extractSingleIdFromWhere([
-        { field: "id", value: "user-1", operator: "eq" },
-      ]),
-    ).toBe("user-1");
-    expect(
-      extractSingleIdFromWhere([
-        { field: "id", value: "user-1", operator: "ne" },
-      ]),
-    ).toBeNull();
-    expect(
-      extractSingleIdFromWhere([{ field: "email", value: "a@example.test" }]),
-    ).toBeNull();
-    expect(
-      extractSingleIdFromWhere([
-        { field: "id", value: "user-1" },
-        { field: "email", value: "a@example.test" },
-      ]),
-    ).toBeNull();
-    expect(extractSingleIdFromWhere([{ field: "id", value: "" }])).toBeNull();
-    expect(extractSingleIdFromWhere([])).toBeNull();
+    expect(readCommittedActivationUser(null)).toBe(undefined);
+    expect(readCommittedActivationUser(undefined)).toBe(undefined);
   });
 });

@@ -190,34 +190,40 @@ export function isPreMfaPasswordChangeSessionCreate(
   );
 }
 
+type UserRow = typeof schema.user.$inferSelect;
+
+const COMMITTED_ACTIVATION_USER = Symbol("committedActivationUser");
+
 /**
- * Extracts the user id when an adapter `where` clause targets a single row by
- * primary key (`id = <non-empty string>`). Returns null otherwise.
+ * Attaches the committed user row returned by the atomic activation
+ * transaction onto Better Auth's per-call update payload via a non-serializable
+ * symbol, avoiding any shared cross-request state or lingering PII in memory
+ * (S-20 #334).
  */
-export function extractSingleIdFromWhere(
-  where:
-    | ReadonlyArray<{
-        field?: unknown;
-        value?: unknown;
-        operator?: unknown;
-      }>
-    | null
-    | undefined,
-): string | null {
-  if (!Array.isArray(where) || where.length !== 1) return null;
-  const [clause] = where;
-  if (
-    clause?.field !== "id" ||
-    (clause.operator !== undefined && clause.operator !== "eq") ||
-    typeof clause.value !== "string" ||
-    clause.value.length === 0
-  ) {
-    return null;
-  }
-  return clause.value;
+export function attachCommittedActivationUser<
+  T extends Record<string, unknown>,
+>(data: T, user: UserRow): T & { [COMMITTED_ACTIVATION_USER]: UserRow } {
+  return {
+    ...data,
+    [COMMITTED_ACTIVATION_USER]: user,
+  };
 }
 
-type UserRow = typeof schema.user.$inferSelect;
+/**
+ * Reads the committed user row attached to an atomic activation update payload,
+ * or returns undefined for normal updates.
+ */
+export function readCommittedActivationUser(
+  update: unknown,
+): UserRow | undefined {
+  if (typeof update !== "object" || update === null) return undefined;
+  const candidate = (update as Record<PropertyKey, unknown>)[
+    COMMITTED_ACTIVATION_USER
+  ];
+  return typeof candidate === "object" && candidate !== null
+    ? (candidate as UserRow)
+    : undefined;
+}
 
 async function readFreshUserTwoFactorState(
   userId: string,
@@ -419,15 +425,15 @@ function createAuth() {
   // Throws at startup if the transport is invalid (e.g. console in production).
   const email = createEmailSender();
   const authDb = createAuthDb();
-  const pendingActivatedUsers = new Map<string, UserRow>();
   const baseDatabase = drizzleAdapter(authDb, {
     provider: "pg",
     // Better Auth model name -> Drizzle table (all in the "identity" schema).
     schema: authTables,
   });
-  // Avoid issuing a second unguarded UPDATE identity.user after the atomic
-  // activation transaction in user.update.before, so a concurrent disable
-  // cannot be overwritten with stale twoFactorEnabled=true (S-20 #334).
+  // Return the user row already committed by the atomic activation transaction
+  // in user.update.before instead of issuing a second unguarded UPDATE that
+  // could overwrite a concurrent disable with stale twoFactorEnabled=true
+  // (S-20 #334).
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
     const originalUpdate = adapter.update.bind(adapter);
@@ -435,14 +441,9 @@ function createAuth() {
       ...adapter,
       async update(data) {
         if (data.model === "user") {
-          const targetId = extractSingleIdFromWhere(data.where);
-          const payload = data.update as Record<string, unknown> | null;
-          if (targetId && payload?.twoFactorEnabled === true) {
-            const committedUser = pendingActivatedUsers.get(targetId);
-            if (committedUser) {
-              pendingActivatedUsers.delete(targetId);
-              return committedUser as never;
-            }
+          const committedUser = readCommittedActivationUser(data.update);
+          if (committedUser) {
+            return committedUser as never;
           }
         }
         return originalUpdate(data);
@@ -624,11 +625,12 @@ function createAuth() {
               activationSession.userId,
               activationSession.sessionToken,
             );
-            pendingActivatedUsers.set(activationSession.userId, activatedUser);
+            return {
+              data: attachCommittedActivationUser(data, activatedUser),
+            };
           },
           after: async (user, ctx) => {
             if (ctx?.path === "/two-factor/disable") {
-              pendingActivatedUsers.delete(user.id);
               await recordAuditEvent({
                 actorUserId: user.id,
                 action: "mfa.disabled",
