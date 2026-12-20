@@ -9,7 +9,7 @@ import {
 } from "./ai-ledger-helpers.ts";
 import { closeSql } from "./helpers.ts";
 
-const LEGITIMATE_HIT_CASES: readonly LedgerOperationCase[] = [
+const operations: readonly LedgerOperationCase[] = [
   {
     operation: "structured_generation",
     monthUtc: "2082-01",
@@ -24,7 +24,7 @@ const LEGITIMATE_HIT_CASES: readonly LedgerOperationCase[] = [
   },
 ];
 
-const PROVIDER_RETRY_CASES: readonly LedgerOperationCase[] = [
+const retries: readonly LedgerOperationCase[] = [
   {
     operation: "structured_generation",
     monthUtc: "2082-03",
@@ -44,192 +44,146 @@ afterAll(async () => {
   await closeSql();
 });
 
-describe("@ea/ai-port ledger and cache persistence controls (2082)", () => {
-  it.each(LEGITIMATE_HIT_CASES)(
-    "records one billable run and a zero-cost legitimate cache hit for $operation ($monthUtc)",
+function ledgerScenario(
+  spec: LedgerOperationCase,
+  failFirstProviderCall = false,
+) {
+  const harness = createOperationHarness({
+    ...spec,
+    prefix: "ctrl",
+    failFirstProviderCall,
+  });
+  return async (second: number) => {
+    const now = utcAt(spec.monthUtc, second);
+    const result = await harness.invoke(now);
+    const snapshot = await readLedgerSnapshot({
+      provider: harness.provider,
+      now,
+      adapterCalls: harness.adapterCalls(),
+    });
+    return { result, snapshot };
+  };
+}
+
+describe("@ea/ai-port cache hits and provider retries (I2-02a)", () => {
+  it.each(operations)(
+    "bills only the initial $operation and preserves the answer on a cache hit",
     async (spec) => {
-      const harness = createOperationHarness({ ...spec, prefix: "ctrl-hit" });
-      const firstAt = utcAt(spec.monthUtc, 0);
-      const secondAt = utcAt(spec.monthUtc, 10);
-
-      const first = await harness.invoke(firstAt);
-      const afterMiss = await readLedgerSnapshot({
-        provider: harness.provider,
-        now: firstAt,
-        adapterCalls: harness.adapterCalls(),
+      const run = ledgerScenario(spec);
+      const { unitCost, operation } = spec;
+      const { result: first, snapshot: miss } = await run(0);
+      if (!first.ok) throw new Error(first.reason);
+      expect(first).toMatchObject({
+        cacheHit: false,
+        usage: { costMicroEur: unitCost },
       });
-
-      const second = await harness.invoke(secondAt);
-      const afterHit = await readLedgerSnapshot({
-        provider: harness.provider,
-        now: secondAt,
-        adapterCalls: harness.adapterCalls(),
-      });
-
-      expect(first.ok).toBe(true);
-      expect(second.ok).toBe(true);
-      if (!first.ok || !second.ok) {
-        throw new Error("expected both calls to succeed");
-      }
-
-      expect(second.data).toEqual(first.data);
-      expect({
-        afterMiss: {
-          cacheHit: first.cacheHit,
-          costMicroEur: first.usage.costMicroEur,
-          adapterCalls: afterMiss.adapterCalls,
-          cacheRows: afterMiss.cacheRowsCount,
-          spentMicroEur: afterMiss.summary.spentMicroEur,
-          dbCostMicroEur: afterMiss.dbTotalCostMicroEur,
-          runs: afterMiss.runHistory.length,
-          billable: billableRuns(afterMiss, spec.unitCost).length,
-          cacheHits: afterMiss.summary.cacheHitsCount,
-          cacheHitRate: afterMiss.summary.cacheHitRate,
-        },
-        afterHit: {
-          cacheHit: second.cacheHit,
-          costMicroEur: second.usage.costMicroEur,
-          adapterCalls: afterHit.adapterCalls,
-          cacheRows: afterHit.cacheRowsCount,
-          spentMicroEur: afterHit.summary.spentMicroEur,
-          dbCostMicroEur: afterHit.dbTotalCostMicroEur,
-          runs: afterHit.runHistory.length,
-          billable: billableRuns(afterHit, spec.unitCost).length,
-          cacheHits: afterHit.summary.cacheHitsCount,
-          cacheHitRate: afterHit.summary.cacheHitRate,
-          statuses: afterHit.runHistory.map((r) => [
-            r.operation,
-            r.cacheHit,
-            r.status,
-            r.costMicroEur,
-          ]),
-        },
-      }).toEqual({
-        afterMiss: {
-          cacheHit: false,
-          costMicroEur: spec.unitCost,
-          adapterCalls: 1,
-          cacheRows: 1,
-          spentMicroEur: spec.unitCost,
-          dbCostMicroEur: spec.unitCost,
-          runs: 1,
-          billable: 1,
-          cacheHits: 0,
+      const paid = {
+        operation,
+        status: "succeeded",
+        cacheHit: false,
+        costMicroEur: unitCost,
+      };
+      const stored = {
+        adapterCalls: 1,
+        cacheRowsCount: 1,
+        dbTotalCostMicroEur: unitCost,
+      };
+      expect(miss).toMatchObject({
+        ...stored,
+        runHistory: [paid],
+        summary: {
+          spentMicroEur: unitCost,
+          cacheHitsCount: 0,
           cacheHitRate: 0,
         },
-        afterHit: {
-          cacheHit: true,
-          costMicroEur: 0,
-          adapterCalls: 1,
-          cacheRows: 1,
-          spentMicroEur: spec.unitCost,
-          dbCostMicroEur: spec.unitCost,
-          runs: 2,
-          billable: 1,
-          cacheHits: 1,
+      });
+
+      const { result: second, snapshot: hit } = await run(10);
+      expect(second).toMatchObject({
+        ok: true,
+        cacheHit: true,
+        usage: { costMicroEur: 0 },
+        data: first.data,
+      });
+      expect(hit).toMatchObject({
+        ...stored,
+        runHistory: [paid, { ...paid, cacheHit: true, costMicroEur: 0 }],
+        summary: {
+          spentMicroEur: unitCost,
+          cacheHitsCount: 1,
           cacheHitRate: 0.5,
-          statuses: [
-            [spec.operation, false, "succeeded", spec.unitCost],
-            [spec.operation, true, "succeeded", 0],
-          ],
         },
       });
+      expect(hit.runHistory[0]).toEqual(miss.runHistory[0]);
     },
   );
 
-  it.each(PROVIDER_RETRY_CASES)(
-    "recovers cleanly on retry after provider_error for $operation ($monthUtc)",
+  it.each(retries)(
+    "caches only the successful $operation after a provider error",
     async (spec) => {
-      const harness = createOperationHarness({
-        ...spec,
-        prefix: "ctrl-retry",
-        failFirstProviderCall: true,
-      });
-      const firstAt = utcAt(spec.monthUtc, 0);
-      const retryAt = utcAt(spec.monthUtc, 10);
-      const followUpAt = utcAt(spec.monthUtc, 20);
-
-      const first = await harness.invoke(firstAt);
-      const beforeRetry = await readLedgerSnapshot({
-        provider: harness.provider,
-        now: firstAt,
-        adapterCalls: harness.adapterCalls(),
-      });
-
-      const retry = await harness.invoke(retryAt);
-      const afterRetry = await readLedgerSnapshot({
-        provider: harness.provider,
-        now: retryAt,
-        adapterCalls: harness.adapterCalls(),
-      });
-
-      const followUp = await harness.invoke(followUpAt);
-      const afterFollowUp = await readLedgerSnapshot({
-        provider: harness.provider,
-        now: followUpAt,
-        adapterCalls: harness.adapterCalls(),
-      });
-
+      const run = ledgerScenario(spec, true);
+      const { unitCost, operation } = spec;
+      const { result: first, snapshot: failed } = await run(0);
       expect(first).toMatchObject({ ok: false, reason: "provider_error" });
-      expect(retry.ok && followUp.ok).toBe(true);
-      if (!retry.ok || !followUp.ok) {
-        throw new Error("expected retry and follow-up to succeed");
-      }
+      expect(failed).toMatchObject({
+        adapterCalls: 1,
+        cacheRowsCount: 0,
+        dbTotalCostMicroEur: 0,
+        runHistory: [
+          { operation, status: "failed", costMicroEur: 0, cacheHit: false },
+        ],
+        summary: { spentMicroEur: 0, failedRunsCount: 1, cacheHitsCount: 0 },
+      });
 
-      expect(followUp.data).toEqual(retry.data);
-      expect({
-        beforeRetry: {
-          adapterCalls: beforeRetry.adapterCalls,
-          cacheRows: beforeRetry.cacheRowsCount,
-          spentMicroEur: beforeRetry.summary.spentMicroEur,
-          failedRuns: beforeRetry.summary.failedRunsCount,
-          cacheHits: beforeRetry.summary.cacheHitsCount,
-        },
-        afterRetry: {
-          cacheHit: retry.cacheHit,
-          adapterCalls: afterRetry.adapterCalls,
-          cacheRows: afterRetry.cacheRowsCount,
-          spentMicroEur: afterRetry.summary.spentMicroEur,
-          dbCostMicroEur: afterRetry.dbTotalCostMicroEur,
-          runs: afterRetry.runHistory.length,
-          billable: billableRuns(afterRetry, spec.unitCost).length,
-          cacheHits: afterRetry.summary.cacheHitsCount,
-        },
-        afterFollowUp: {
-          cacheHit: followUp.cacheHit,
-          costMicroEur: followUp.usage.costMicroEur,
-          adapterCalls: afterFollowUp.adapterCalls,
-          spentMicroEur: afterFollowUp.summary.spentMicroEur,
-          runs: afterFollowUp.runHistory.length,
-          cacheHits: afterFollowUp.summary.cacheHitsCount,
-        },
-      }).toEqual({
-        beforeRetry: {
-          adapterCalls: 1,
-          cacheRows: 0,
-          spentMicroEur: 0,
-          failedRuns: 1,
-          cacheHits: 0,
-        },
-        afterRetry: {
-          cacheHit: false,
-          adapterCalls: 2,
-          cacheRows: 1,
-          spentMicroEur: spec.unitCost,
-          dbCostMicroEur: spec.unitCost,
-          runs: 2,
-          billable: 1,
-          cacheHits: 0,
-        },
-        afterFollowUp: {
-          cacheHit: true,
-          costMicroEur: 0,
-          adapterCalls: 2,
-          spentMicroEur: spec.unitCost,
-          runs: 3,
-          cacheHits: 1,
+      const { result: retry, snapshot: recovered } = await run(10);
+      if (!retry.ok) throw new Error(retry.reason);
+      expect(retry).toMatchObject({
+        cacheHit: false,
+        usage: { costMicroEur: unitCost },
+      });
+      const stored = {
+        adapterCalls: 2,
+        cacheRowsCount: 1,
+        dbTotalCostMicroEur: unitCost,
+      };
+      expect(recovered).toMatchObject({
+        ...stored,
+        runHistory: [
+          ...failed.runHistory,
+          {
+            operation,
+            status: "succeeded",
+            cacheHit: false,
+            costMicroEur: unitCost,
+          },
+        ],
+        summary: {
+          spentMicroEur: unitCost,
+          failedRunsCount: 1,
+          cacheHitsCount: 0,
         },
       });
+
+      const { result: followUp, snapshot: hit } = await run(20);
+      expect(followUp).toMatchObject({
+        ok: true,
+        cacheHit: true,
+        data: retry.data,
+        usage: { costMicroEur: 0 },
+      });
+      expect(hit).toMatchObject({
+        ...stored,
+        runHistory: [
+          ...recovered.runHistory,
+          { operation, status: "succeeded", cacheHit: true, costMicroEur: 0 },
+        ],
+        summary: {
+          spentMicroEur: unitCost,
+          failedRunsCount: 1,
+          cacheHitsCount: 1,
+        },
+      });
+      expect(billableRuns(hit, unitCost)).toHaveLength(1);
     },
   );
 });

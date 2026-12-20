@@ -11,18 +11,18 @@ import {
 import { z } from "zod";
 import { sql } from "./helpers.ts";
 
-export const LEDGER_TEST_CONFIG: AiPortConfig = {
+const LEDGER_TEST_CONFIG: AiPortConfig = {
   aiEnabled: true,
   monthlyBudgetMicroEur: 500_000,
   budgetWarningRatio: 0.8,
 };
 
-export const recommendationSchema = z.object({
+const recommendationSchema = z.object({
   status: z.enum(["recomendada", "condicional", "sin_evaluar"]),
   evidenceQuote: z.string().min(1),
 });
 
-export type PersistedRunRow = {
+type PersistedRunRow = {
   id: string;
   operation: AiOperation;
   provider: string;
@@ -53,7 +53,7 @@ export function createOperationHarness(
     failFirstProviderCall?: boolean;
   },
 ) {
-  // Full canonical UUID surrounded by non-hex delimiters avoids #365 PII false positives.
+  // Keep the entire UUID delimited so the input guard can distinguish it from a phone number.
   const runId = randomUUID();
   const provider = `${spec.prefix}_${runId}`;
   const expectedStructured = {
@@ -62,22 +62,21 @@ export function createOperationHarness(
   };
   let shouldFail = spec.failFirstProviderCall ?? false;
 
+  function simulateFirstFailure() {
+    if (!shouldFail) return;
+    shouldFail = false;
+    throw new Error("simulated transient upstream failure");
+  }
   const adapter = new FakeAiAdapter({
     provider,
     structuredCostMicroEur: spec.unitCost,
     embeddingsCostMicroEur: spec.unitCost,
     onGenerateStructured: () => {
-      if (shouldFail) {
-        shouldFail = false;
-        throw new Error("simulated transient upstream failure");
-      }
+      simulateFirstFailure();
       return expectedStructured;
     },
     onEmbedTexts: (request) => {
-      if (shouldFail) {
-        shouldFail = false;
-        throw new Error("simulated transient upstream failure");
-      }
+      simulateFirstFailure();
       return request.texts.map((_, index) => [0.6, 0.8, (index + 1) * 0.1]);
     },
   });
@@ -90,7 +89,7 @@ export function createOperationHarness(
     documents: [
       {
         kind: "guide" as const,
-        label: `Guia:${runId}`,
+        label: `Guía: ${runId}`,
         content: `Contenidos verificables (${runId}): ${spec.topic}.`,
       },
     ],
@@ -114,24 +113,17 @@ export function createOperationHarness(
       : port.embedTexts(embeddingsInput);
   };
 
-  const adapterCalls = () =>
-    spec.operation === "structured_generation"
-      ? adapter.structuredCalls.length
-      : adapter.embedCalls.length;
-
-  return { provider, adapter, invoke, adapterCalls };
+  return { provider, invoke, adapterCalls: () => adapter.callCount };
 }
 
 export async function readLedgerSnapshot(params: {
   provider: string;
   now: Date;
   adapterCalls: number;
-  config?: AiPortConfig;
 }) {
-  const config = params.config ?? LEDGER_TEST_CONFIG;
   const { start, end } = getUtcMonthRange(params.now);
   const [summary, runRowsResult, cacheCountResult] = await Promise.all([
-    getAiCostSummary({ now: params.now, config }),
+    getAiCostSummary({ now: params.now, config: LEDGER_TEST_CONFIG }),
     sql().query<PersistedRunRow>(
       `
         SELECT
