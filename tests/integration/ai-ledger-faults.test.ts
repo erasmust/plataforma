@@ -12,7 +12,16 @@ import {
 } from "./ai-ledger-helpers.ts";
 import { closeSql, sql } from "./helpers.ts";
 
-const FAULT_PREFIX = "ai_ledger_fault_";
+type FaultTable = "ai_cache" | "ai_run";
+
+const PG_CHECK_VIOLATION_SQLSTATE = "23514";
+const DDL_LOCK_TIMEOUT_MS = 3_000;
+const DDL_STATEMENT_TIMEOUT_MS = 5_000;
+const PROCESS_FAULT_PREFIX = `ai_ledger_fault_${randomUUID().replaceAll("-", "").slice(0, 8)}_`;
+const OWN_CONSTRAINT_NAME_RE =
+  /^ai_ledger_fault_[0-9a-f]{8}_ai_(?:cache|run)_[0-9a-f]{12}$/;
+
+const pendingConstraints = new Map<string, FaultTable>();
 
 const CACHE_FAULT_CASES: readonly LedgerOperationCase[] = [
   {
@@ -44,83 +53,190 @@ const RUN_FAULT_CASES: readonly LedgerOperationCase[] = [
   },
 ];
 
-async function assertDisposableTestDatabase(): Promise<void> {
-  const { rows } = await sql().query<{ db: string }>(
-    "SELECT current_database() AS db",
-  );
-  if (rows[0]?.db !== "ea_test") {
-    throw new Error(
-      `Refusing to install transient constraint outside ea_test (got ${rows[0]?.db ?? "unknown"})`,
-    );
+function assertOwnConstraintName(name: string): void {
+  if (
+    !name.startsWith(PROCESS_FAULT_PREFIX) ||
+    !OWN_CONSTRAINT_NAME_RE.test(name)
+  ) {
+    throw new Error(`Refusing to touch non-owned constraint name: ${name}`);
   }
 }
 
-async function listTransientConstraints(): Promise<string[]> {
+async function runBoundedDdl(statement: string): Promise<void> {
+  const client = await sql().connect();
+  let inTx = false;
+  let discardClient = false;
+  try {
+    await client.query("BEGIN");
+    inTx = true;
+    const { rows } = await client.query<{ db: string }>(
+      "SELECT current_database() AS db",
+    );
+    if (rows[0]?.db !== "ea_test") {
+      throw new Error(
+        `Refusing to run transient fault DDL outside ea_test (got ${rows[0]?.db ?? "unknown"})`,
+      );
+    }
+    await client.query(`SET LOCAL lock_timeout = '${DDL_LOCK_TIMEOUT_MS}ms'`);
+    await client.query(
+      `SET LOCAL statement_timeout = '${DDL_STATEMENT_TIMEOUT_MS}ms'`,
+    );
+    await client.query(statement);
+    await client.query("COMMIT");
+    inTx = false;
+  } catch (error) {
+    if (inTx) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        discardClient = true;
+      }
+    }
+    throw error;
+  } finally {
+    client.release(discardClient);
+  }
+}
+
+async function listOwnTransientConstraints(): Promise<string[]> {
   const { rows } = await sql().query<{ conname: string }>(
     `SELECT c.conname
      FROM pg_constraint c
      JOIN pg_class t ON t.oid = c.conrelid
      JOIN pg_namespace n ON n.oid = t.relnamespace
-     WHERE n.nspname = 'ai_port' AND t.relname IN ('ai_cache', 'ai_run') AND c.conname LIKE $1
+     WHERE n.nspname = 'ai_port'
+       AND t.relname IN ('ai_cache', 'ai_run')
+       AND starts_with(c.conname::text, $1)
      ORDER BY c.conname`,
-    [`${FAULT_PREFIX}%`],
+    [PROCESS_FAULT_PREFIX],
   );
   return rows.map((row) => row.conname);
 }
 
-async function applyFaultConstraint(
-  table: "ai_cache" | "ai_run",
-  mode: "add" | "drop",
+async function addOwnFaultConstraint(
+  table: FaultTable,
   name: string,
-  provider?: string,
+  provider: string,
 ): Promise<void> {
-  const addSql =
+  assertOwnConstraintName(name);
+  const statement =
     table === "ai_cache"
       ? `ALTER TABLE ai_port.ai_cache ADD CONSTRAINT "${name}" CHECK (provider <> '${provider}') NOT VALID`
       : `ALTER TABLE ai_port.ai_run ADD CONSTRAINT "${name}" CHECK (provider <> '${provider}') NOT VALID`;
-  const dropSql =
+  await runBoundedDdl(statement);
+}
+
+async function dropOwnFaultConstraint(
+  table: FaultTable,
+  name: string,
+): Promise<void> {
+  assertOwnConstraintName(name);
+  const statement =
     table === "ai_cache"
       ? `ALTER TABLE ai_port.ai_cache DROP CONSTRAINT IF EXISTS "${name}"`
       : `ALTER TABLE ai_port.ai_run DROP CONSTRAINT IF EXISTS "${name}"`;
-  await sql().query(mode === "add" ? addSql : dropSql);
+  await runBoundedDdl(statement);
+  pendingConstraints.delete(name);
+}
+
+async function retryPendingConstraintCleanup(): Promise<void> {
+  const errors: unknown[] = [];
+  for (const [name, table] of [...pendingConstraints.entries()]) {
+    try {
+      await dropOwnFaultConstraint(table, name);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length === 1) {
+    throw errors[0];
+  }
+  if (errors.length > 1) {
+    throw new AggregateError(
+      errors,
+      "Failed to drop one or more transient fault constraints",
+    );
+  }
 }
 
 async function withTransientWriteFault<T>(
-  table: "ai_cache" | "ai_run",
+  table: FaultTable,
   provider: string,
   fn: (constraintName: string) => Promise<T>,
 ): Promise<T> {
-  await assertDisposableTestDatabase();
   if (!/^[a-z0-9_-]+$/i.test(provider)) {
     throw new Error(`Invalid test provider identifier: ${provider}`);
   }
-  const name = `${FAULT_PREFIX}${table}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  await applyFaultConstraint(table, "add", name, provider);
+  const name = `${PROCESS_FAULT_PREFIX}${table}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  assertOwnConstraintName(name);
+  pendingConstraints.set(name, table);
   try {
-    return await fn(name);
-  } finally {
-    await applyFaultConstraint(table, "drop", name);
+    await addOwnFaultConstraint(table, name, provider);
+  } catch (addError) {
+    try {
+      await dropOwnFaultConstraint(table, name);
+    } catch {
+      // Keep tracked for teardown retry; do not mask the add error.
+    }
+    throw addError;
   }
+
+  let result: T | undefined;
+  let bodyError: unknown;
+  let bodyFailed = false;
+  try {
+    result = await fn(name);
+  } catch (error) {
+    bodyError = error;
+    bodyFailed = true;
+  }
+
+  let cleanupError: unknown;
+  let cleanupFailed = false;
+  try {
+    await dropOwnFaultConstraint(table, name);
+  } catch (error) {
+    cleanupError = error;
+    cleanupFailed = true;
+  }
+
+  if (bodyFailed) {
+    if (cleanupFailed) {
+      throw new AggregateError(
+        [bodyError, cleanupError],
+        `Transient constraint ${name} cleanup failed after an earlier error`,
+      );
+    }
+    throw bodyError;
+  }
+  if (cleanupFailed) {
+    throw cleanupError;
+  }
+  return result as T;
 }
 
-function findPgError(error: unknown): { code?: string; constraint?: string } {
+function findPgConstraintError(
+  error: unknown,
+): { code: string; constraint: string } | null {
+  const seen = new Set<unknown>();
   let cur: unknown = error;
-  for (let i = 0; i < 5 && cur && typeof cur === "object"; i += 1) {
+  for (
+    let i = 0;
+    i < 8 && cur && typeof cur === "object" && !seen.has(cur);
+    i += 1
+  ) {
+    seen.add(cur);
     const rec = cur as {
       code?: unknown;
       constraint?: unknown;
       cause?: unknown;
     };
-    if (typeof rec.code === "string") {
-      return {
-        code: rec.code,
-        constraint:
-          typeof rec.constraint === "string" ? rec.constraint : undefined,
-      };
+    if (typeof rec.code === "string" && typeof rec.constraint === "string") {
+      return { code: rec.code, constraint: rec.constraint };
     }
     cur = rec.cause;
   }
-  return {};
+  return null;
 }
 
 async function captureExpectedConstraintAttempt(
@@ -130,18 +246,18 @@ async function captureExpectedConstraintAttempt(
   try {
     return { outcome: "resolved" as const, result: await run() };
   } catch (error) {
-    const pgError = findPgError(error);
-    if (pgError.code === "23514" && pgError.constraint === constraintName) {
+    const pgError = findPgConstraintError(error);
+    if (
+      pgError?.code === PG_CHECK_VIOLATION_SQLSTATE &&
+      pgError.constraint === constraintName
+    ) {
       return { outcome: "rejected" as const, ...pgError };
     }
     throw error;
   }
 }
 
-async function runFaultScenario(
-  table: "ai_cache" | "ai_run",
-  spec: LedgerOperationCase,
-) {
+async function runFaultScenario(table: FaultTable, spec: LedgerOperationCase) {
   const harness = createOperationHarness({
     ...spec,
     prefix: table === "ai_cache" ? "fault-cache" : "fault-run",
@@ -155,7 +271,7 @@ async function runFaultScenario(
     harness.provider,
     (name) => captureExpectedConstraintAttempt(name, () => harness.invoke(t1)),
   );
-  expect(await listTransientConstraints()).toEqual([]);
+  expect(await listOwnTransientConstraints()).toEqual([]);
 
   const snap = (now: Date) =>
     readLedgerSnapshot({
@@ -215,12 +331,53 @@ function assertLegitimateFollowUp(
 }
 
 afterEach(async () => {
-  expect(await listTransientConstraints()).toEqual([]);
+  await retryPendingConstraintCleanup();
+  expect(await listOwnTransientConstraints()).toEqual([]);
 });
 
 afterAll(async () => {
-  await closeDb();
-  await closeSql();
+  let cleanupError: unknown;
+  let hasCleanupError = false;
+  try {
+    await retryPendingConstraintCleanup();
+    const leftovers = await listOwnTransientConstraints();
+    if (leftovers.length > 0) {
+      throw new Error(
+        `Transient fault constraints left behind in ea_test: ${leftovers.join(", ")}`,
+      );
+    }
+  } catch (error) {
+    cleanupError = error;
+    hasCleanupError = true;
+  }
+
+  const closeErrors: unknown[] = [];
+  for (const close of [closeDb, closeSql]) {
+    try {
+      await close();
+    } catch (error) {
+      closeErrors.push(error);
+    }
+  }
+
+  if (hasCleanupError) {
+    if (closeErrors.length > 0) {
+      throw new AggregateError(
+        [cleanupError, ...closeErrors],
+        "Transient constraint teardown and database connection cleanup failed",
+      );
+    }
+    throw cleanupError;
+  }
+  if (closeErrors.length === 1) {
+    throw closeErrors[0];
+  }
+  if (closeErrors.length > 1) {
+    throw new AggregateError(
+      closeErrors,
+      "Failed to close test database connections",
+    );
+  }
 });
 
 describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
