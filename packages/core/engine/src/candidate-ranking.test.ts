@@ -12,6 +12,7 @@ import {
   DEFAULT_HYBRID_VECTOR_WEIGHT,
   type RankedCandidateScore,
   rankCandidateEditions,
+  rankCandidateEditionsWithPairScores,
 } from "./candidate-ranking.ts";
 
 const INST_ORIG = "10000000-0000-4000-8000-000000000001";
@@ -471,6 +472,39 @@ describe("rankCandidateEditions — corpus BM25 IDF", () => {
       expect(pair.lexicalScore).toBe(ranked?.lexicalScore);
       expect(pair.hybridScore).toBe(ranked?.hybridScore);
       expect(pair.mode).toBe("lexical_only");
+    }
+  });
+
+  it("retains exact per-origin full-catalogue pair scores in rankCandidateEditionsWithPairScores", () => {
+    const origins = [ORIGIN_OS, compilersOrigin];
+    const corpus = createCandidateRankingCorpus(catalogue);
+    const rankedWithPairs = rankCandidateEditionsWithPairScores({
+      originEditions: origins,
+      destinationEditions: catalogue,
+    });
+    const ranked = rankCandidateEditions({
+      originEditions: origins,
+      destinationEditions: catalogue,
+    });
+
+    expect(rankedWithPairs.map(({ editionId }) => editionId)).toEqual(
+      ranked.map(({ editionId }) => editionId),
+    );
+    for (const destination of catalogue) {
+      const entry = rankedWithPairs.find(
+        (candidate) => candidate.editionId === destination.editionId,
+      );
+      expect(entry?.pairScoresByOriginEditionId.size).toBe(origins.length);
+      for (const originEdition of origins) {
+        const expected = computePairHybridScore({
+          origin: originEdition,
+          destination,
+          corpus,
+        });
+        expect(
+          entry?.pairScoresByOriginEditionId.get(originEdition.editionId),
+        ).toEqual(expected);
+      }
     }
   });
 });

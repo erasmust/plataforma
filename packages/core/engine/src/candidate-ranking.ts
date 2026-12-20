@@ -140,6 +140,14 @@ export type RankedCandidateScore = {
   mode: CandidateRankingMode;
 };
 
+export type RankedCandidateScoreWithPairs = RankedCandidateScore & {
+  /**
+   * Per-origin pair scores computed against the full destination catalogue
+   * before any top-K truncation (D30, #338).
+   */
+  readonly pairScoresByOriginEditionId: ReadonlyMap<string, PairHybridScore>;
+};
+
 export type RankCandidateEditionsInput = {
   originEditions: readonly AnalysisEditionInput[];
   destinationEditions: readonly AnalysisEditionInput[];
@@ -571,6 +579,97 @@ function isBetterPair(
   return compareText(candidateOrigin.editionId, bestOrigin.editionId) < 0;
 }
 
+function scoreDestinationAgainstOrigins(
+  destination: { edition: AnalysisEditionInput; analyzed: AnalyzedText },
+  origins: readonly {
+    edition: AnalysisEditionInput;
+    analyzed: AnalyzedText;
+  }[],
+  corpus: CandidateRankingCorpus,
+  vectorsByEditionId: ReadonlyMap<string, readonly number[]> | undefined,
+  weights: HybridWeights,
+): RankedCandidateScoreWithPairs {
+  let best: PairHybridScore | null = null;
+  let bestOrigin: AnalysisEditionInput | null = null;
+  const pairScoresByOriginEditionId = new Map<string, PairHybridScore>();
+
+  for (const origin of origins) {
+    const score = blend(
+      lexicalSimilarity(origin.analyzed, destination.analyzed, corpus),
+      vectorSimilarityFor(
+        origin.edition.editionId,
+        destination.edition.editionId,
+        vectorsByEditionId,
+      ),
+      weights,
+    );
+    pairScoresByOriginEditionId.set(origin.edition.editionId, score);
+    if (
+      best === null ||
+      bestOrigin === null ||
+      isBetterPair(score, origin.edition, best, bestOrigin)
+    ) {
+      best = score;
+      bestOrigin = origin.edition;
+    }
+  }
+
+  return {
+    editionId: destination.edition.editionId,
+    bestOriginEditionId: bestOrigin?.editionId ?? null,
+    lexicalScore: best?.lexicalScore ?? 0,
+    vectorScore: best?.vectorScore ?? null,
+    hybridScore: best?.hybridScore ?? 0,
+    mode: best?.mode ?? "lexical_only",
+    pairScoresByOriginEditionId,
+  };
+}
+
+/**
+ * Same ranking as `rankCandidateEditions`, also retaining each destination's
+ * per-origin pair scores computed against the full destination catalogue
+ * (D30, #338).
+ */
+export function rankCandidateEditionsWithPairScores(
+  input: RankCandidateEditionsInput,
+): RankedCandidateScoreWithPairs[] {
+  const weights = resolveWeights(input.vectorWeight, input.lexicalWeight);
+  const destinations = input.destinationEditions.map((edition) => ({
+    edition,
+    analyzed: analyzeEdition(edition),
+  }));
+  const corpus = buildCorpusFromAnalyzed(destinations.map((d) => d.analyzed));
+  const origins = input.originEditions.map((edition) => ({
+    edition,
+    analyzed: analyzeEdition(edition),
+  }));
+
+  const ranked = destinations.map((destination) => ({
+    result: scoreDestinationAgainstOrigins(
+      destination,
+      origins,
+      corpus,
+      input.vectorsByEditionId,
+      weights,
+    ),
+    code: destination.edition.code,
+  }));
+
+  ranked.sort((left, right) => {
+    if (left.result.hybridScore !== right.result.hybridScore) {
+      return right.result.hybridScore - left.result.hybridScore;
+    }
+    if (left.result.lexicalScore !== right.result.lexicalScore) {
+      return right.result.lexicalScore - left.result.lexicalScore;
+    }
+    const byCode = compareText(left.code, right.code);
+    if (byCode !== 0) return byCode;
+    return compareText(left.result.editionId, right.result.editionId);
+  });
+
+  return ranked.map((entry) => entry.result);
+}
+
 /**
  * Ranks destination editions against the student's origin editions.
  *
@@ -587,61 +686,7 @@ function isBetterPair(
 export function rankCandidateEditions(
   input: RankCandidateEditionsInput,
 ): RankedCandidateScore[] {
-  const weights = resolveWeights(input.vectorWeight, input.lexicalWeight);
-  const destinations = input.destinationEditions.map((edition) => ({
-    edition,
-    analyzed: analyzeEdition(edition),
-  }));
-  const corpus = buildCorpusFromAnalyzed(destinations.map((d) => d.analyzed));
-  const origins = input.originEditions.map((edition) => ({
-    edition,
-    analyzed: analyzeEdition(edition),
-  }));
-
-  const ranked = destinations.map(({ edition, analyzed }) => {
-    let best: PairHybridScore | null = null;
-    let bestOrigin: AnalysisEditionInput | null = null;
-    for (const origin of origins) {
-      const score = blend(
-        lexicalSimilarity(origin.analyzed, analyzed, corpus),
-        vectorSimilarityFor(
-          origin.edition.editionId,
-          edition.editionId,
-          input.vectorsByEditionId,
-        ),
-        weights,
-      );
-      if (
-        best === null ||
-        bestOrigin === null ||
-        isBetterPair(score, origin.edition, best, bestOrigin)
-      ) {
-        best = score;
-        bestOrigin = origin.edition;
-      }
-    }
-    const result: RankedCandidateScore = {
-      editionId: edition.editionId,
-      bestOriginEditionId: bestOrigin?.editionId ?? null,
-      lexicalScore: best?.lexicalScore ?? 0,
-      vectorScore: best?.vectorScore ?? null,
-      hybridScore: best?.hybridScore ?? 0,
-      mode: best?.mode ?? "lexical_only",
-    };
-    return { result, code: edition.code };
-  });
-
-  ranked.sort((left, right) => {
-    if (left.result.hybridScore !== right.result.hybridScore) {
-      return right.result.hybridScore - left.result.hybridScore;
-    }
-    if (left.result.lexicalScore !== right.result.lexicalScore) {
-      return right.result.lexicalScore - left.result.lexicalScore;
-    }
-    const byCode = compareText(left.code, right.code);
-    if (byCode !== 0) return byCode;
-    return compareText(left.result.editionId, right.result.editionId);
-  });
-
-  return ranked.map((entry) => entry.result);
+  return rankCandidateEditionsWithPairScores(input).map(
+    ({ pairScoresByOriginEditionId: _pairScores, ...score }) => score,
+  );
 }

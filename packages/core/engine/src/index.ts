@@ -127,7 +127,9 @@ export {
   type PairHybridScore,
   type RankCandidateEditionsInput,
   type RankedCandidateScore,
+  type RankedCandidateScoreWithPairs,
   rankCandidateEditions,
+  rankCandidateEditionsWithPairScores,
 } from "./candidate-ranking.ts";
 export {
   aggregateDimensionCompatibility,
