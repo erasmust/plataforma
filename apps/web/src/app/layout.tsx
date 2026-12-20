@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Lexend, Vollkorn } from "next/font/google";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { SiteChrome } from "../components/site-chrome";
+import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
@@ -45,7 +47,8 @@ export default async function RootLayout({
 }: {
   children: ReactNode;
 }) {
-  const t = await getTranslations();
+  const [t, requestHeaders] = await Promise.all([getTranslations(), headers()]);
+  const nonce = requestHeaders.get(X_NONCE_HEADER) ?? undefined;
   return (
     <html
       lang="es"
@@ -55,6 +58,7 @@ export default async function RootLayout({
     >
       <head>
         <script
+          nonce={nonce}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: constant script from lib/theme.ts with no user input; it must run before the first paint.
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
         />

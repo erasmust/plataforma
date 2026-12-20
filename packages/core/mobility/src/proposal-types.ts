@@ -129,7 +129,8 @@ export type ProposalSnapshotFragment = {
  * rules, or drafts later change.
  */
 export type ProposalSnapshot = {
-  schemaVersion: 1;
+  // Version 1 keeps the original PDF producer even on a first download.
+  schemaVersion: 1 | 2;
   unofficialMark: typeof PROPOSAL_UNOFFICIAL_MARK;
   notice: typeof PROPOSAL_RECOMMENDATION_NOTICE;
   savedAt: string;

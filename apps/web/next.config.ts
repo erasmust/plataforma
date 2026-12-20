@@ -1,6 +1,11 @@
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import {
+  HTTPS_FORWARDED_PROTO_PATTERN,
+  STATIC_HSTS_HEADERS,
+  STATIC_SECURITY_HEADERS,
+} from "./src/lib/security-headers";
 
 // Next.js only reads .env files in apps/web; the monorepo keeps one at the
 // root (README, «Cómo arrancar»). Load it if it exists. Variables already set
@@ -13,11 +18,34 @@ try {
 
 const config: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   // Do not write apps/web/AGENTS.md on `next dev`: AGENTS.md at the root is
   // the only entry point for agents (PR-10).
   agentRules: false,
   // Enables forbidden() and app/forbidden.tsx (HTTP 403).
   experimental: { authInterrupts: true },
+  // Baseline protective headers for all paths (including static bundles and
+  // public assets skipped by src/proxy.ts). Per-request CSP nonces and API CSP
+  // are applied in src/proxy.ts.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [...STATIC_SECURITY_HEADERS],
+      },
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "header",
+            key: "x-forwarded-proto",
+            value: HTTPS_FORWARDED_PROTO_PATTERN,
+          },
+        ],
+        headers: [...STATIC_HSTS_HEADERS],
+      },
+    ];
+  },
   // The monorepo root, so the standalone output traces workspace packages.
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   transpilePackages: [

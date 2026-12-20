@@ -61,6 +61,7 @@ export async function ProposalVersions({
                   <ProposalExportButton
                     versionId={v.id}
                     versionNumber={v.number}
+                    filename={v.filename}
                   />
                 </span>
               </span>
