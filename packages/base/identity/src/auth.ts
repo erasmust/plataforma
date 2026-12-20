@@ -22,6 +22,7 @@ import * as schema from "./schema.ts";
 const MIN_PASSWORD_LENGTH = 10;
 const RESET_PASSWORD_TOKEN_EXPIRES_IN = 3600;
 const SESSION_ISSUANCE_PREFIX = "session-v1-";
+const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
 const DISABLE_TWO_FACTOR_PATH = "/two-factor/disable";
 const ENABLE_TWO_FACTOR_PATH = "/two-factor/enable";
 const VERIFY_TOTP_PATH = "/two-factor/verify-totp";
@@ -177,7 +178,7 @@ export function needsFreshSignInTwoFactorCheck(
   newSession: { user?: Record<string, unknown> } | null | undefined,
 ): boolean {
   return (
-    path === "/sign-in/email" &&
+    path === PASSWORD_SIGN_IN_PATH &&
     newSession != null &&
     newSession.user?.twoFactorEnabled !== true
   );
@@ -194,7 +195,7 @@ export function needsFreshSessionTwoFactorCheck(
   session: { user?: Record<string, unknown> } | null | undefined,
 ): boolean {
   if (
-    path === "/sign-in/email" ||
+    path === PASSWORD_SIGN_IN_PATH ||
     path === VERIFY_TOTP_PATH ||
     path === "/two-factor/verify-backup-code"
   ) {
@@ -225,15 +226,19 @@ type PendingFactor = Pick<
   "id" | "secret"
 >;
 
+function authenticationStorageFailure() {
+  return new APIError("INTERNAL_SERVER_ERROR", {
+    message: "Authentication storage operation failed",
+  });
+}
+
 async function authStorage<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {
     if (isAPIError(error)) throw error;
     // Drizzle errors include bound values, which can contain live credentials.
-    throw new APIError("INTERNAL_SERVER_ERROR", {
-      message: "Authentication storage operation failed",
-    });
+    throw authenticationStorageFailure();
   }
 }
 
@@ -514,19 +519,18 @@ async function discardPasswordSession(
   }
 }
 
-async function syncSignInTwoFactorState(ctx: AuthHookContext): Promise<void> {
-  const newSession = ctx.context.newSession;
-  if (!needsFreshSignInTwoFactorCheck(ctx.path, newSession) || !newSession) {
+async function syncSignInTwoFactorState(
+  context: AuthHookContext["context"],
+): Promise<void> {
+  const newSession = context.newSession;
+  if (
+    !needsFreshSignInTwoFactorCheck(PASSWORD_SIGN_IN_PATH, newSession) ||
+    !newSession
+  ) {
     return;
   }
-  const fresh = await readFreshUserTwoFactorState(newSession.user.id).catch(
-    async (error: unknown) => {
-      await discardPasswordSession(ctx, newSession.session.token);
-      throw error;
-    },
-  );
+  const fresh = await readFreshUserTwoFactorState(newSession.user.id);
   if (!fresh.exists) {
-    await discardPasswordSession(ctx, newSession.session.token);
     throw new APIError("UNAUTHORIZED", {
       code: "UNAUTHORIZED",
       message: "Unauthorized",
@@ -536,7 +540,7 @@ async function syncSignInTwoFactorState(ctx: AuthHookContext): Promise<void> {
     // Refresh newSession before the twoFactor plugin's after hook runs so it
     // revokes the temporary session and emits the 2FA challenge instead of
     // leaking a password-only session (S-20 #334).
-    ctx.context.setNewSession({
+    context.setNewSession({
       session: newSession.session,
       user: {
         ...newSession.user,
@@ -544,6 +548,51 @@ async function syncSignInTwoFactorState(ctx: AuthHookContext): Promise<void> {
       },
     });
   }
+}
+
+function twoFactorWithSignInCleanup(issuer: string) {
+  const plugin = twoFactor({ issuer });
+  return {
+    ...plugin,
+    hooks: {
+      ...plugin.hooks,
+      after: plugin.hooks.after.map((hook) => ({
+        ...hook,
+        handler: Object.assign(
+          async (
+            input: Parameters<typeof hook.handler>[0] & {
+              path?: string;
+              context?: AuthHookContext["context"];
+            },
+          ) => {
+            const context = input.context;
+            const session = context?.newSession;
+            if (input.path !== PASSWORD_SIGN_IN_PATH || !context || !session) {
+              return hook.handler(input);
+            }
+
+            try {
+              await syncSignInTwoFactorState(context);
+              return await hook.handler(input);
+            } catch (error) {
+              // Let Better Auth merge only the cleanup headers on failure.
+              return createAuthMiddleware(async (ctx) => {
+                await discardPasswordSession(ctx, session.session.token);
+                if (isAPIError(error) && error.status === "UNAUTHORIZED") {
+                  throw new APIError("UNAUTHORIZED", {
+                    code: "UNAUTHORIZED",
+                    message: "Unauthorized",
+                  });
+                }
+                throw authenticationStorageFailure();
+              })(input);
+            }
+          },
+          { options: hook.handler.options },
+        ),
+      })),
+    },
+  };
 }
 
 type AuthAdapter = AuthHookContext["context"]["adapter"];
@@ -780,7 +829,7 @@ function createAuth() {
         : {}),
     },
     // Only TOTP (authenticator app) and backup codes are enabled (S-04).
-    plugins: [twoFactor({ issuer: env.APP_NAME })],
+    plugins: [twoFactorWithSignInCleanup(env.APP_NAME)],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (isDisabledTwoFactorOtpRequest(ctx.path, ctx.body)) {
@@ -857,7 +906,6 @@ function createAuth() {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
-        await syncSignInTwoFactorState(ctx);
         const userId = ctx.context.session?.user?.id;
         if (
           ctx.path === "/two-factor/generate-backup-codes" &&
