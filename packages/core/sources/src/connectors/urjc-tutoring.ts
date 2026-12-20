@@ -26,9 +26,17 @@ const exercise =
 // Infinitive endings also occur in names. Require an action verb, a plural
 // object in lower case and a complete sentence for an isolated list item.
 const plural = /\p{Ll}{3,}[aeo]s/u;
+const actionVerb =
+  /(?:Analizar|Aplicar|Comparar|Describir|Diseñar|Elaborar|Evaluar|Identificar|Interpretar|Resolver|Utilizar)/;
 // With an open-ended modifier, require a known object and plural agreement.
 const objective = new RegExp(
-  String.raw`^[dD]\. (?:Analizar|Aplicar|Comparar|Describir|Diseñar|Elaborar|Evaluar|Identificar|Interpretar|Resolver|Utilizar) (?:\p{Ll}{3,}s(?: ${modifier.source})?|${subject.source} ${plural.source})\.$`,
+  String.raw`^[dD]\. ${actionVerb.source} (?:\p{Ll}{3,}s(?: ${modifier.source})?|${subject.source} ${plural.source})\.$`,
+  "u",
+);
+// Only inside an intact C/D/E sequence, two lower-case plurals can
+// corroborate an unfamiliar object and modifier after an action verb.
+const listObjective = new RegExp(
+  String.raw`^[dD]\. ${actionVerb.source} ${plural.source} ${plural.source}\.$`,
   "u",
 );
 const researchAbbreviation =
@@ -36,10 +44,12 @@ const researchAbbreviation =
 const listTopic =
   /^[dD]\. (\p{Lu}\p{Ll}+) (?:y|e|de|en|con|para) (\p{Ll}+)\.?$/u;
 const nominalization = /(?:ción|sión|miento|aje|dad)$/u;
-// A noun ending alone is weak evidence before "de". Require an action
-// noun (including stressed forms in -sis) and a lower-case plural complement.
+// Keep list vocabulary separate from the rules that release text after
+// a personal label. A surname can also contain "de", so check both sides.
+const academicNoun =
+  /(?:Diseños?|Estudios?|Ensayos?|Desarrollos?|Métodos?|Técnicas?|Estructuras?|Bases?|Sistemas?|Fundamentos|\p{Lu}\p{Ll}+(?:[cs]ión|miento|[áéíóú]\p{Ll}{1,3}sis))/u;
 const actionTopic = new RegExp(
-  String.raw`^[dD]\. \p{Lu}\p{Ll}+(?:[cs]ión|miento|[áéíóú]\p{Ll}{1,3}sis) de ${plural.source}\.?$`,
+  String.raw`^[dD]\. ${academicNoun.source} de ${plural.source}\.?$`,
   "u",
 );
 
@@ -47,17 +57,18 @@ export function academicPrefix(line: string, previous: string, next: string) {
   if (objective.test(line)) return true;
   const research = researchAbbreviation.exec(line);
   if (research) return !research[1] || object.test(research[1].toLowerCase());
-  // Both forms also need intact, consecutive markers of matching case.
+  const consecutive = line.startsWith("d.")
+    ? /^c\. \p{L}/u.test(previous) && /^e\. \p{L}/u.test(next)
+    : /^C\. \p{L}/u.test(previous) && /^E\. \p{L}/u.test(next);
+  if (!consecutive) return false;
+  if (listObjective.test(line) || actionTopic.test(line)) return true;
   const topic = listTopic.exec(line);
-  const coordinated =
+  return !!(
     topic?.[1] &&
     topic[2] &&
     object.test(topic[1].toLowerCase()) &&
-    (object.test(topic[2]) || nominalization.test(topic[2]));
-  if (!coordinated && !actionTopic.test(line)) return false;
-  return line.startsWith("d.")
-    ? /^c\. \p{L}/u.test(previous) && /^e\. \p{L}/u.test(next)
-    : /^C\. \p{L}/u.test(previous) && /^E\. \p{L}/u.test(next);
+    (object.test(topic[2]) || nominalization.test(topic[2]))
+  );
 }
 
 function independentActivity(line: string, verified: boolean) {

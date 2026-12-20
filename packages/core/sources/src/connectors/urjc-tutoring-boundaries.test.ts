@@ -1108,6 +1108,24 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     },
   );
 
+  it.each([
+    ["D. Diseño de algoritmos", "e. Validación"],
+    ["D. Diseñar sistemas distribuidos.", "F. Validación"],
+  ])(
+    "requires consecutive markers of matching case around %s",
+    async (row, next) => {
+      const guide = await read([
+        "C. Diseño",
+        row,
+        next,
+        "Fictimonte.",
+        ...nextSection,
+      ]);
+      expectAmbiguous(guide);
+      expectContents(guide, [`${activity}\nC. Diseño`]);
+    },
+  );
+
   it.each(["Resolver problemas complejos.", "Diseñar pruebas automatizadas."])(
     "keeps the split objective %s and its successor in III",
     async (objective) => {
@@ -1224,6 +1242,8 @@ describe("FU-01 tutoring boundaries (I1-17)", () => {
     [cell("D. Fictisis de fictiventos", 30, 700)],
     [cell("D. Análisis de Fictivento", 30, 700)],
     [cell("D. Análisis de datos Fictiluna", 30, 700)],
+    [cell("D.", 30, 700), cell("Diseño de algoritmos", 240, 700)],
+    [cell("D.", 30, 700), cell("Diseñar sistemas distribuidos.", 240, 700)],
     [cell("d.", 30, 700), cell("Resolver problemas Fictiluna.", 50, 700)],
     [
       cell("d.", 30, 700),
