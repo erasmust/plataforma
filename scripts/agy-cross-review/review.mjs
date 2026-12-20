@@ -2,6 +2,7 @@ import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { declarationLines } from "../pr-declarations.mjs";
 
 export const asset = (file) =>
   readFileSync(new URL(file, import.meta.url), "utf8");
@@ -32,8 +33,8 @@ export function requireOpenInternalPr(pr) {
 }
 
 export function riskOf(pr, override) {
-  const sections = pr.body
-    .replaceAll("\r", "")
+  const sections = declarationLines(pr.body ?? "")
+    .join("\n")
     .split(/^## /m)
     .slice(1)
     .filter((s) => s.split("\n")[0].trim() === "Riesgo");
@@ -64,12 +65,9 @@ export function criteria() {
   if (points?.length !== 8)
     throw new Error("revisar la lista D09 de AGENTS.md");
   const risks = agents.match(/^- \*\*(Verde|Amarillo|Rojo)\*\* .+$/gm);
-  const fallback = `Según la propuesta #295 (https://github.com/erasmust/plataforma/issues/295):
-- Verde · Documentación, pruebas o refactorización sin cambio de comportamiento.
-- Amarillo · Cambia comportamiento o dependencias sin afectar a puntos rojos. Requiere contraste con otra familia de modelos.
-- Rojo · D09, datos de instituciones o fuentes, infraestructura, seguridad, privacidad o asuntos legales. Requiere revisión de Fernán.`;
+  if (risks?.length !== 3) throw new Error("revisar los niveles de AGENTS.md");
   return `## Niveles de riesgo
-${risks?.length === 3 ? risks.join("\n") : fallback}
+${risks.join("\n")}
 
 ## D09 según AGENTS.md
 ${points.map((line, i) => `${i + 1}. ${line.slice(4)}`).join("\n")}
@@ -86,13 +84,11 @@ export function validateStream(raw, cwd) {
     .map((line) => JSON.parse(line));
   const start = events.shift();
   const last = events.pop();
-  if (
-    start?.event !== "init" ||
-    start.init.model !== model ||
-    start.init.cwd !== cwd
-  )
+  if (start?.event !== "init" || start.init?.cwd !== cwd)
     throw new Error("sesión inesperada de agy");
-  if (last?.event !== "result" || last.result.status !== "SUCCESS")
+  if (start.init.model !== model)
+    throw new Error("modelo inesperado de agy");
+  if (last?.event !== "result" || last.result?.status !== "SUCCESS")
     throw new Error("agy no terminó con SUCCESS");
   const finish = events.at(-1)?.step_update;
   if (finish?.step_type !== "finish" || finish.state !== "DONE")
@@ -122,6 +118,8 @@ export function validateStream(raw, cwd) {
       throw new Error(
         `herramienta no permitida (${/^[a-z_]{1,40}$/.test(name) ? name : "desconocida"})`,
       );
+    if (typeof info.parameters?.Path !== "string")
+      throw new Error("ruta de lectura inválida");
     const path = resolve(cwd, info.parameters.Path);
     if (!path.startsWith(cwd + sep))
       throw new Error("lectura fuera de la carpeta");
@@ -178,10 +176,12 @@ const severity = {
 };
 const list = (items) =>
   items.map((item) => `- ${literal(item)}`).join("\n") || "Ninguno.";
-export function render({ review, searches }, risk, sha) {
+export function render({ review, searches }, risk, sha, base) {
   const fields = {
     ...risk,
     sha: sha.slice(0, 12),
+    head: sha,
+    base,
     searches,
     proposed: levels[review.risk_level],
     rationale: literal(review.risk_rationale),

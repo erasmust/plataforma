@@ -1,5 +1,7 @@
 Revisión cruzada (Antigravity · gemini-4-neon · high) · opinión, no bloquea · SHA {{sha}}
 
+Base `{{base}}` · Cabeza `{{head}}`
+
 - Riesgo {{origin}}: {{risk}}
 - Riesgo propuesto: {{proposed}} · {{rationale}}
 - Veredicto: {{verdict}}
@@ -19,4 +21,4 @@ Revisión cruzada (Antigravity · gemini-4-neon · high) · opinión, no bloquea
 
 ---
 
-Proceso orquestado por el bot Erasmust. Esta opinión no sustituye la revisión de Fernán en las PRs rojas.
+Segunda opinión opcional solicitada por coordinación fuera de la CI. Se mantienen la revisión independiente de D09 y el visto bueno humano cuando lo exige PR-17.

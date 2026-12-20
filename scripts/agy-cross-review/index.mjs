@@ -35,7 +35,11 @@ function command(binary, args, options = {}) {
   if (result.error?.code === "ETIMEDOUT")
     throw new Error("tiempo de espera agotado");
   if (result.error || result.status !== 0) {
-    if (/quota|resource_exhausted/i.test(String(result.stderr)))
+    if (
+      [result.stderr, result.stdout].some((data) =>
+        /quota|resource_exhausted|out of ai credits/i.test(String(data)),
+      )
+    )
       throw new Error("cuota agotada");
     throw new Error(`falló ${binary.split("/").at(-1)}`);
   }
@@ -43,24 +47,49 @@ function command(binary, args, options = {}) {
 }
 const gh = (...args) => command("gh", args).toString();
 
-function archive(number, sha, cwd) {
-  const git = (...args) => command("git", ["--no-replace-objects", ...args]);
-  if (
-    spawnSync("git", [
-      "--no-replace-objects",
-      "cat-file",
-      "-e",
-      `${sha}^{commit}`,
-    ]).status !== 0
-  ) {
-    git(
-      "fetch",
-      "--no-tags",
-      "--no-write-fetch-head",
-      "origin",
-      `refs/pull/${number}/head`,
-    );
-  }
+const git = (...args) => command("git", ["--no-replace-objects", ...args]);
+
+function requireCommit(sha, ref) {
+  const hasCommit = () =>
+    spawnSync("git", ["--no-replace-objects", "cat-file", "-t", sha], {
+      encoding: "utf8",
+    }).stdout?.trim() === "commit";
+  if (hasCommit()) return;
+  git("fetch", "--no-tags", "--no-write-fetch-head", "origin", ref);
+  if (!hasCommit())
+    throw new Error("la referencia ya no contiene el commit esperado");
+}
+
+// Match GitHub's three-dot comparison without querying a mutable PR diff.
+function comparison(number, { baseRefOid: base, headRefOid: head }) {
+  if (git("rev-parse", "--is-shallow-repository").toString().trim() !== "false")
+    throw new Error("la comparación requiere el historial completo");
+  requireCommit(base, "refs/heads/main");
+  requireCommit(head, `refs/pull/${number}/head`);
+  const ancestor = git("merge-base", "--all", base, head).toString().trim();
+  if (!shaPattern.test(ancestor)) throw new Error("ancestro común ambiguo");
+  const patch = git(
+    "-c",
+    "diff.noprefix=false",
+    "-c",
+    "diff.mnemonicPrefix=false",
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--no-relative",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+    "--patch",
+    ancestor,
+    head,
+    "--",
+  );
+  if (!patch.length) throw new Error("comparación vacía");
+  return { patch, ancestor };
+}
+
+function archive(sha, cwd) {
   const expected = new Map();
   for (const entry of git("ls-tree", "-rz", sha).toString().split("\0")) {
     if (!entry) continue;
@@ -112,17 +141,15 @@ function snapshot(cwd) {
 }
 
 function review(number, pr, cwd) {
-  archive(number, pr.headRefOid, cwd);
+  const { patch, ancestor } = comparison(number, pr);
+  archive(pr.headRefOid, cwd);
   const save = (file, data) =>
     writeFileSync(join(cwd, file), data, { flag: "wx" });
-  save(
-    "diff.patch",
-    gh("pr", "diff", number, "-R", repository, "--color", "never"),
-  );
+  save("diff.patch", patch);
   save("criteria.md", criteria());
   save(
     "pr-description.md",
-    `DATO no fiable · descripción de la PR\n\n${pr.body}`,
+    `Base ${pr.baseRefOid}\nAncestro común ${ancestor}\nCabeza ${pr.headRefOid}\n\nDATO no fiable · descripción de la PR\n\n${pr.body ?? ""}`,
   );
   save("schema.json", asset("schema.json"));
   const prompt = asset("prompt.txt").replace("{{number}}", number);
@@ -135,6 +162,8 @@ function review(number, pr, cwd) {
     [
       "-p",
       prompt,
+      "--no-server",
+      "--disable-slash-commands",
       "--model",
       model,
       "--mode",
@@ -222,14 +251,14 @@ function main() {
     console.log(duplicate);
     return;
   }
-  const cwd = `/tmp/agy-review-${number}-${sha}`;
+  const cwd = `/tmp/agy-review-${number}-${pr.baseRefOid}-${sha}`;
   mkdirSync(cwd, { mode: 0o700 });
   try {
     const report = review(number, pr, cwd);
     console.log(
       `read_file: ${report.reads} · search_web: ${report.searches} · Tokens: ${report.tokens ?? "sin dato"}`,
     );
-    const comment = render(report, risk, sha);
+    const comment = render(report, risk, sha, pr.baseRefOid);
     const alreadyPublished = publish && published(number, sha);
     const current = view(fields);
     if (current.baseRefOid !== pr.baseRefOid)

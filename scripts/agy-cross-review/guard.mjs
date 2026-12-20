@@ -6,7 +6,7 @@ import { dirname, resolve, sep } from "node:path";
 function allowed({ name, args }) {
   if (name === "finish") return true;
   if (name !== "read_file" || typeof args?.Path !== "string") return false;
-  const root = dirname(import.meta.dirname);
+  const root = realpathSync(dirname(import.meta.dirname));
   const target = resolve(root, args.Path);
   return (
     target.startsWith(root + sep) &&
