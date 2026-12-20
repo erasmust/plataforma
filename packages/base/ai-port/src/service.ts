@@ -181,7 +181,7 @@ export type AiSettleReservationResult = {
   spentMicroEur: number;
 };
 
-export interface LegacyAiPortStore {
+export interface AiPortStore {
   findCache(key: AiCacheLookupKey): Promise<{ responseJson: unknown } | null>;
   saveCache(
     key: AiCacheLookupKey,
@@ -190,10 +190,24 @@ export interface LegacyAiPortStore {
   ): Promise<void>;
   insertRun(record: AiRunInsertRecord): Promise<string>;
   getMonthlySpentMicroEur(start: Date, end: Date): Promise<number>;
+  prepareOperation?(
+    params: AiPrepareOperationParams,
+  ): Promise<AiPrepareOperationResult>;
+  recordCacheHitOutcome?(params: {
+    record: AiRunInsertRecord;
+    monthStart: Date;
+    monthEnd: Date;
+  }): Promise<{ runId: string; spentMicroEur: number }>;
+  settleReservation?(
+    params: AiSettleReservationParams,
+  ): Promise<AiSettleReservationResult>;
+  recordPendingReconciliation?(
+    reservationId: string,
+    outcome: AiReconciliationOutcome,
+  ): Promise<void>;
 }
 
-export interface TransactionalAiPortStore {
-  insertRun(record: AiRunInsertRecord): Promise<string>;
+export interface TransactionalAiPortStore extends AiPortStore {
   prepareOperation(
     params: AiPrepareOperationParams,
   ): Promise<AiPrepareOperationResult>;
@@ -211,21 +225,19 @@ export interface TransactionalAiPortStore {
   ): Promise<void>;
 }
 
-export type AiPortStore = TransactionalAiPortStore | LegacyAiPortStore;
-
 function isTransactionalAiPortStore(
   store: AiPortStore,
 ): store is TransactionalAiPortStore {
   return (
-    "prepareOperation" in store &&
     typeof store.prepareOperation === "function" &&
-    "settleReservation" in store &&
-    typeof store.settleReservation === "function"
+    typeof store.recordCacheHitOutcome === "function" &&
+    typeof store.settleReservation === "function" &&
+    typeof store.recordPendingReconciliation === "function"
   );
 }
 
 const adaptedLegacyStores = new WeakMap<
-  LegacyAiPortStore,
+  AiPortStore,
   TransactionalAiPortStore
 >();
 
@@ -282,7 +294,12 @@ function adaptAiPortStore(store: AiPortStore): TransactionalAiPortStore {
   };
 
   const adapted: TransactionalAiPortStore = {
+    findCache: (key) => store.findCache(key),
+    saveCache: (key, responseJson, createdAt) =>
+      store.saveCache(key, responseJson, createdAt),
     insertRun: (record) => store.insertRun(record),
+    getMonthlySpentMicroEur: (start, end) =>
+      store.getMonthlySpentMicroEur(start, end),
 
     async prepareOperation(params) {
       await reconcilePending();
@@ -661,6 +678,56 @@ export function createDrizzleAiPortStore(db: Db): TransactionalAiPortStore {
   }
 
   return {
+    async findCache(key) {
+      const [row] = await db
+        .select({ responseJson: aiCache.responseJson })
+        .from(aiCache)
+        .where(
+          and(
+            eq(aiCache.operation, key.operation),
+            eq(aiCache.provider, key.provider),
+            eq(aiCache.model, key.model),
+            eq(aiCache.schemaVersion, key.schemaVersion),
+            eq(aiCache.inputHash, key.inputHash),
+          ),
+        )
+        .limit(1);
+      return row ?? null;
+    },
+
+    async saveCache(key, responseJson, createdAt) {
+      await db
+        .insert(aiCache)
+        .values({
+          operation: key.operation,
+          provider: key.provider,
+          model: key.model,
+          schemaVersion: key.schemaVersion,
+          inputHash: key.inputHash,
+          responseJson,
+          createdAt,
+        })
+        .onConflictDoNothing({
+          target: [
+            aiCache.operation,
+            aiCache.provider,
+            aiCache.model,
+            aiCache.schemaVersion,
+            aiCache.inputHash,
+          ],
+        });
+    },
+
+    async getMonthlySpentMicroEur(start, end) {
+      const [row] = await db
+        .select({
+          spent: sql<string>`COALESCE(SUM(${aiRun.costMicroEur}), 0)::bigint::text`,
+        })
+        .from(aiRun)
+        .where(and(gte(aiRun.createdAt, start), lt(aiRun.createdAt, end)));
+      return parseSafeNonNegativeInt(row?.spent, "monthly spend");
+    },
+
     async insertRun(record) {
       const [inserted] = await db
         .insert(aiRun)
@@ -886,7 +953,6 @@ export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
   readonly settlements: Map<string, InMemoryAiBudgetSettlementRecord>;
   readonly reconciliations: Map<string, AiReconciliationOutcome>;
   getPendingReservedMicroEur(monthUtc: string): number;
-  getMonthlySpentMicroEur(start: Date, end: Date): number;
 } {
   const runs: (AiRunInsertRecord & { id: string })[] = [];
   const cache = new Map<string, unknown>();
@@ -903,7 +969,7 @@ export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
       key.inputHash,
     ].join("|");
 
-  const getMonthlySpentMicroEur = (start: Date, end: Date): number => {
+  const getMonthlySpentSync = (start: Date, end: Date): number => {
     let total = 0;
     for (const run of runs) {
       if (run.createdAt >= start && run.createdAt < end) {
@@ -966,7 +1032,23 @@ export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
     settlements,
     reconciliations,
     getPendingReservedMicroEur,
-    getMonthlySpentMicroEur,
+
+    async findCache(key) {
+      const serialized = cacheKeyOf(key);
+      if (!cache.has(serialized)) return null;
+      return { responseJson: structuredClone(cache.get(serialized)) };
+    },
+
+    async saveCache(key, responseJson) {
+      const serialized = cacheKeyOf(key);
+      if (!cache.has(serialized)) {
+        cache.set(serialized, structuredClone(responseJson));
+      }
+    },
+
+    async getMonthlySpentMicroEur(start, end) {
+      return getMonthlySpentSync(start, end);
+    },
 
     async insertRun(record) {
       const id = randomUUID();
@@ -982,14 +1064,14 @@ export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
         return {
           kind: "cache_hit",
           responseJson: structuredClone(cache.get(serialized)),
-          spentMicroEur: getMonthlySpentMicroEur(
+          spentMicroEur: getMonthlySpentSync(
             params.monthStart,
             params.monthEnd,
           ),
         };
       }
 
-      const actualSpentMicroEur = getMonthlySpentMicroEur(
+      const actualSpentMicroEur = getMonthlySpentSync(
         params.monthStart,
         params.monthEnd,
       );
@@ -1047,7 +1129,7 @@ export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
       runs.push({ ...record, id: runId });
       return {
         runId,
-        spentMicroEur: getMonthlySpentMicroEur(monthStart, monthEnd),
+        spentMicroEur: getMonthlySpentSync(monthStart, monthEnd),
       };
     },
 
@@ -1089,10 +1171,7 @@ export function createInMemoryAiPortStore(): TransactionalAiPortStore & {
       }
       return {
         runId,
-        spentMicroEur: getMonthlySpentMicroEur(
-          params.monthStart,
-          params.monthEnd,
-        ),
+        spentMicroEur: getMonthlySpentSync(params.monthStart, params.monthEnd),
       };
     },
 

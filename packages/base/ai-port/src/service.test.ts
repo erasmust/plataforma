@@ -590,7 +590,7 @@ describe("createAiPort", () => {
 
     expect(store.getPendingReservedMicroEur("2026-12")).toBe(600_000);
     expect(
-      store.getMonthlySpentMicroEur(
+      await store.getMonthlySpentMicroEur(
         new Date("2026-12-01T00:00:00Z"),
         new Date("2027-01-01T00:00:00Z"),
       ),
