@@ -164,4 +164,23 @@ describe("pii-guard", () => {
       }),
     ).toContainEqual({ kind: "phone", path: "input.content" });
   });
+
+  it.each([
+    ["email with combining mark in TLD", "alfa@example.te\u0301st", "email"],
+    [
+      "national ID followed by combining caron",
+      "00000000 T\u030c",
+      "national_id",
+    ],
+    [
+      "labeled phone preceded by Kelvin sign",
+      "\u212amóvil: 000000000",
+      "phone",
+    ],
+  ] as const)(
+    "preserves raw %s detection without duplicating violations",
+    (_label, sample, kind) => {
+      expect(scanForPii(sample)).toEqual([{ kind, path: "input" }]);
+    },
+  );
 });
