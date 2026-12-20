@@ -12,6 +12,7 @@
     "build": "pnpm --recursive --if-present run build",
     "typecheck": "pnpm --recursive --if-present run typecheck",
     "lint": "biome check .",
+    "lint:complexity": "biome lint --only=complexity/noExcessiveCognitiveComplexity --only=complexity/noExcessiveLinesPerFunction",
     "format": "biome format --write .",
     "test": "vitest run",
     "check:boundaries": "depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-capture-deletion.mjs",
