@@ -2,7 +2,7 @@
 #   docker build -f apps/web/Dockerfile -t plataforma-web .
 # No secret is needed (or read) at build time; configuration arrives at runtime.
 
-FROM node:24-slim AS base
+FROM node:25-slim AS base
 ENV PNPM_HOME=/pnpm CI=true NEXT_TELEMETRY_DISABLED=1
 ENV PATH=$PNPM_HOME:$PATH
 # The pnpm version comes from "packageManager" in package.json.
@@ -22,7 +22,7 @@ COPY tsconfig.base.json ./
 COPY apps/web apps/web
 RUN pnpm --filter @ea/web run build
 
-FROM node:24-slim AS runner
+FROM node:25-slim AS runner
 LABEL org.opencontainers.image.source="https://github.com/erasmust/plataforma"
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /repo
