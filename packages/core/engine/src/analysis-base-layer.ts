@@ -1,6 +1,7 @@
 import type { RuleRecord } from "@ea/institutions";
 import type { MobilityPeriod } from "@ea/mobility";
 import type {
+  AnalysisDoubtDraft,
   AnalysisEditionInput,
   AnalysisRuleScope,
   AnalysisRuleVerdict,
@@ -301,23 +302,29 @@ function pickPartialModeCandidate(
   return bestCandidate;
 }
 
+export type PartialModeAllocation = {
+  proposals: ProposedBlockInput[];
+  /**
+   * Origin courses that received no candidate because every candidate was
+   * already assigned to another origin course, in the order they were tried.
+   */
+  originsWithoutCandidate: AnalysisEditionInput[];
+};
+
 /**
- * Builds deterministic, disjoint `sin_evaluar` block proposals for partial mode
- * (AI disabled, budget exceeded, or provider unavailable; AR-12).
+ * Allocates candidates to origin courses for partial mode (AI disabled, budget
+ * exceeded or provider unavailable; AR-12) and reports the origin courses that
+ * ran out of candidates, so the caller can explain each one.
  * Uses each candidate's initial full-catalogue pair scores when available
  * (D30, #338) so top-K truncation does not invert surviving candidates.
- * Each block carries an explicit "parecido de temario, sin evaluar" note and
- * zero LLM claims.
+ * The allocation rule is the greedy one in origin-code order; it is not
+ * changed here (the joint rule is only rehearsed in tests, #29).
  */
-export function buildPartialModeProposals(
+export function allocatePartialMode(
   originEditions: readonly AnalysisEditionInput[],
   candidates: readonly BaseLayerCandidate[],
   options: PartialModeProposalOptions = {},
-): ProposedBlockInput[] {
-  if (originEditions.length === 0 || candidates.length === 0) {
-    return [];
-  }
-
+): PartialModeAllocation {
   let fallbackCorpus: CandidateRankingCorpus | null = null;
   const getFallbackCorpus = (): CandidateRankingCorpus => {
     fallbackCorpus ??= createCandidateRankingCorpus(
@@ -329,6 +336,7 @@ export function buildPartialModeProposals(
   const orderedOrigins = [...originEditions].sort(compareOriginsByCode);
   const usedDestinationIds = new Set<string>();
   const proposals: ProposedBlockInput[] = [];
+  const originsWithoutCandidate: AnalysisEditionInput[] = [];
 
   for (const origin of orderedOrigins) {
     const bestCandidate = pickPartialModeCandidate(
@@ -338,7 +346,10 @@ export function buildPartialModeProposals(
       getFallbackCorpus,
       options,
     );
-    if (!bestCandidate) break;
+    if (!bestCandidate) {
+      originsWithoutCandidate.push(origin);
+      continue;
+    }
 
     usedDestinationIds.add(bestCandidate.edition.editionId);
     proposals.push({
@@ -357,5 +368,112 @@ export function buildPartialModeProposals(
     });
   }
 
-  return proposals;
+  return { proposals, originsWithoutCandidate };
+}
+
+/**
+ * Builds deterministic, disjoint `sin_evaluar` block proposals for partial mode.
+ * Each block carries an explicit "parecido de temario, sin evaluar" note and
+ * zero LLM claims. See `allocatePartialMode` for the origins left without one.
+ */
+export function buildPartialModeProposals(
+  originEditions: readonly AnalysisEditionInput[],
+  candidates: readonly BaseLayerCandidate[],
+  options: PartialModeProposalOptions = {},
+): ProposedBlockInput[] {
+  return allocatePartialMode(originEditions, candidates, options).proposals;
+}
+
+export const ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE =
+  "origin_without_candidate_k_cut" as const;
+export const ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE =
+  "origin_without_candidate_catalogue_exhausted" as const;
+
+/**
+ * Names the course by its title. The code is only a fallback: numeric codes that
+ * start with "00" read as a phone number to the personal-data scan, and the
+ * title is what the student recognises.
+ */
+function describeOriginCourse(origin: AnalysisEditionInput): string {
+  return origin.title.trim() || origin.code.trim() || "sin título";
+}
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
+export type OriginExhaustionInput = {
+  originsWithoutCandidate: readonly AnalysisEditionInput[];
+  /** Number of origin courses in the analysis. */
+  originCount: number;
+  /** Candidates kept after the top-K cut (the ones that were allocated). */
+  consideredCount: number;
+  /** Candidates that passed the period and language rules, before the cut. */
+  eligibleCount: number;
+  /** Destination guides excluded by a cited period or language rule. */
+  excludedByRuleCount: number;
+};
+
+/**
+ * Explains, for each origin course left without a candidate in partial mode,
+ * why it ran out and how to widen the search (I2-05, #29). It never proposes a
+ * block, a candidate or an outcome for that course: the abstention stays.
+ * Two distinct reasons:
+ * - `k_cut`: eligible guides exist beyond the top-K cut, so asking for more
+ *   candidates would give the course at least one;
+ * - `catalogue_exhausted`: every eligible guide was already considered, so a
+ *   larger K changes nothing; only more guides or a review of the rule
+ *   exclusions can.
+ * Returns analysis-level doubts (no block exists for these courses).
+ */
+export function buildOriginExhaustionDoubts(
+  input: OriginExhaustionInput,
+): AnalysisDoubtDraft[] {
+  const { originsWithoutCandidate, originCount, consideredCount } = input;
+  if (originsWithoutCandidate.length === 0 || input.eligibleCount === 0) {
+    // With no eligible guide at all, `no_eligible_candidates` already applies.
+    return [];
+  }
+
+  const beyondCut = input.eligibleCount - consideredCount;
+  const neededCandidates = Math.min(originCount, input.eligibleCount);
+  const shortCatalogue =
+    originCount > input.eligibleCount
+      ? `Aun considerándolas todas, solo hay ${input.eligibleCount} ${plural(input.eligibleCount, "guía elegible", "guías elegibles")} para ${originCount} asignaturas de origen, así que no todas tendrán candidata. `
+      : "";
+
+  return originsWithoutCandidate.map((origin) => {
+    const label = describeOriginCourse(origin);
+    if (beyondCut > 0) {
+      return {
+        blockIndex: null,
+        code: ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE,
+        message:
+          `La asignatura de origen «${label}» se ha quedado sin candidata en el destino: ` +
+          `las ${consideredCount} candidatas consideradas (las más parecidas en conjunto) ya están asignadas a otras asignaturas de origen. ` +
+          `Quedan ${beyondCut} ${plural(beyondCut, "guía elegible", "guías elegibles")} del destino fuera de esa selección. ` +
+          `Para ampliar la búsqueda hay que considerar al menos ${neededCandidates} candidatas; ` +
+          "las que se añadan tendrán menos parecido de temario. " +
+          shortCatalogue +
+          "No se propone ningún bloque para esta asignatura.",
+        sourceUrl: null,
+      };
+    }
+    const excluded =
+      input.excludedByRuleCount > 0
+        ? ` o revisar ${input.excludedByRuleCount} ${plural(input.excludedByRuleCount, "guía excluida", "guías excluidas")} por normas citadas de periodo o idioma`
+        : "";
+    return {
+      blockIndex: null,
+      code: ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE,
+      message:
+        `La asignatura de origen «${label}» se ha quedado sin candidata en el destino: ` +
+        `solo hay ${input.eligibleCount} ${plural(input.eligibleCount, "guía elegible", "guías elegibles")} ` +
+        `para ${originCount} asignaturas de origen y ya están asignadas a otras. ` +
+        "Considerar más candidatas no cambia este resultado. " +
+        `Para ampliar la búsqueda hace falta que se publiquen más guías del destino${excluded}. ` +
+        "No se propone ningún bloque para esta asignatura.",
+      sourceUrl: null,
+    };
+  });
 }

@@ -2,8 +2,14 @@
 export const moduleInfo = { name: "engine", layer: "core" } as const;
 
 export {
+  allocatePartialMode,
+  buildOriginExhaustionDoubts,
   buildPartialModeProposals,
   computeLexicalSimilarity,
+  ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE,
+  ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE,
+  type OriginExhaustionInput,
+  type PartialModeAllocation,
   type PartialModeProposalOptions,
   type SelectBaseLayerCandidatesInput,
   selectBaseLayerCandidates,
