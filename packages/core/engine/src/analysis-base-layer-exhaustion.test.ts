@@ -175,7 +175,7 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
     expect(doubt?.sourceUrl).toBeNull();
     expect(doubt?.message).toContain("«Graph Theory and Graph Algorithms»");
     expect(doubt?.message).toContain(
-      "la única candidata considerada ya está asignada a otras asignaturas de origen",
+      "la única candidata considerada ya está asignada a otra asignatura de origen",
     );
     expect(doubt?.message).toContain(
       "El análisis considera 1 candidata y quedan 2 guías elegibles del destino fuera de esa selección.",
@@ -242,7 +242,7 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
     expect(messages[1]).toContain("«Extra Topics»");
     expect(messages[1]).toContain("Con 4 candidatas");
     expect(messages[0]).toContain(
-      "las 2 candidatas consideradas ya están asignadas",
+      "las 2 candidatas consideradas ya están asignadas a otras asignaturas de origen",
     );
     expect(messages[0]).toContain("quedan 2 guías elegibles");
   });
