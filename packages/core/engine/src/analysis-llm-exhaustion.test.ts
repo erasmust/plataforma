@@ -3,14 +3,26 @@ import {
   createInMemoryAiPortStore,
   FakeAiAdapter,
 } from "@ea/ai-port";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  buildOriginExhaustionDoubts,
   ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE,
   ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE,
 } from "./analysis-base-layer.ts";
 import { containsForbiddenAcademicTerm } from "./analysis-citations.ts";
 import { computeDestinationAnalysis } from "./analysis-llm.ts";
 import type { AnalysisEditionInput } from "./analysis-types.ts";
+
+// Passes through to the real module and records the calls, so a test can tell
+// whether `computeDestinationAnalysis` replays the allocation to explain it.
+vi.mock("./analysis-base-layer.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./analysis-base-layer.ts")>();
+  return {
+    ...actual,
+    buildOriginExhaustionDoubts: vi.fn(actual.buildOriginExhaustionDoubts),
+  };
+});
 
 // I2-05 (#29): in partial mode, an origin course that runs out of candidates
 // carries its own doubt in the analysis result, not only the global notice.
@@ -129,6 +141,10 @@ function exhaustionDoubts(outcome: Awaited<ReturnType<typeof analyse>>) {
 }
 
 describe("analysis-llm · origin courses without candidate in partial mode (I2-05, #29)", () => {
+  beforeEach(() => {
+    vi.mocked(buildOriginExhaustionDoubts).mockClear();
+  });
+
   it("adds a doubt for the course left out by the top-K cut, besides the global notice", async () => {
     const adapter = new FakeAiAdapter();
     const outcome = await analyse(
@@ -215,6 +231,23 @@ describe("analysis-llm · origin courses without candidate in partial mode (I2-0
       expect(outcome.blocks).toHaveLength(2);
       expect(exhaustionDoubts(outcome)).toEqual([]);
     }
+  });
+
+  it("does not replay the allocation to explain anything when every course has a candidate", async () => {
+    const whole = await analyse(
+      portFor({ aiEnabled: false, monthlyBudgetMicroEur: 0 }),
+      10,
+    );
+    expect(whole.blocks).toHaveLength(2);
+    expect(buildOriginExhaustionDoubts).not.toHaveBeenCalled();
+
+    // With a course left out the explanation is built, once.
+    const cut = await analyse(
+      portFor({ aiEnabled: false, monthlyBudgetMicroEur: 0 }),
+      1,
+    );
+    expect(exhaustionDoubts(cut)).toHaveLength(1);
+    expect(buildOriginExhaustionDoubts).toHaveBeenCalledTimes(1);
   });
 
   it("does not touch the analysis made with AI: the model keeps deciding", async () => {

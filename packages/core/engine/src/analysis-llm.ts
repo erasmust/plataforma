@@ -401,17 +401,22 @@ export async function computeDestinationAnalysis(
     );
     // Each origin course left without a candidate gets its own doubt, besides
     // the global partial-mode notice (I2-05, #29). No block is invented for it.
-    const exhaustionDoubts = buildOriginExhaustionDoubts({
-      originEditions: input.originEditions,
-      consideredCandidates: base.topCandidates,
-      eligibleCandidates: base.allCandidates,
-      excludedByRuleCount: base.excludedByRule.length,
-      options: {
-        vectorsByEditionId: input.vectorsByEditionId,
-        vectorWeight: input.vectorWeight,
-        lexicalWeight: input.lexicalWeight,
-      },
-    });
+    // When every course got a candidate there is nothing to explain, so the
+    // allocation is not replayed.
+    const exhaustionDoubts =
+      partialAllocation.originsWithoutCandidate.length > 0
+        ? buildOriginExhaustionDoubts({
+            originEditions: input.originEditions,
+            consideredCandidates: base.topCandidates,
+            eligibleCandidates: base.allCandidates,
+            excludedByRuleCount: base.excludedByRule.length,
+            options: {
+              vectorsByEditionId: input.vectorsByEditionId,
+              vectorWeight: input.vectorWeight,
+              lexicalWeight: input.lexicalWeight,
+            },
+          })
+        : [];
     const partialBuilt = buildDisjointAnalysisBlocks({
       proposedBlocks: partialAllocation.proposals,
       originEditionsById,
