@@ -150,7 +150,7 @@ describe("analysis-llm · origin courses without candidate in partial mode (I2-0
     expect(own[0]?.code).toBe(ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE);
     expect(own[0]?.blockIndex).toBeNull();
     expect(own[0]?.message).toContain("«Graph Theory and Graph Algorithms»");
-    expect(own[0]?.message).toContain("al menos 2 candidatas");
+    expect(own[0]?.message).toContain("Con 2 candidatas");
     // The course without a candidate is not in any block.
     expect(
       outcome.blocks.flatMap((b) => b.originCourseEditionIds),
@@ -202,7 +202,7 @@ describe("analysis-llm · origin courses without candidate in partial mode (I2-0
       ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE,
     ]);
     expect(own[0]?.message).toContain(
-      "solo hay 3 guías elegibles para 4 asignaturas de origen",
+      "solo hay 3 guías elegibles para 4 asignaturas de origen y ya están asignadas a otras",
     );
   });
 
