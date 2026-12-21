@@ -2,7 +2,7 @@
 #   docker build -f apps/worker/Dockerfile -t plataforma-worker .
 # No secret is needed (or read) at build time; configuration arrives at runtime.
 
-FROM node:24-slim AS base
+FROM node:25-slim AS base
 ENV PNPM_HOME=/pnpm CI=true
 ENV PATH=$PNPM_HOME:$PATH
 # The pnpm version comes from "packageManager" in package.json.
@@ -23,7 +23,7 @@ COPY apps/worker apps/worker
 RUN pnpm --filter @ea/worker run build
 
 # The build is a single bundle: the runtime image needs no node_modules.
-FROM node:24-slim AS runner
+FROM node:25-slim AS runner
 LABEL org.opencontainers.image.source="https://github.com/erasmust/plataforma"
 ENV NODE_ENV=production
 WORKDIR /app
