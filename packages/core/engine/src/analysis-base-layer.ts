@@ -482,12 +482,18 @@ function kCutMessage(
 ): string {
   const beyondCut = eligible - considered;
   const taken =
-    considered === 1
-      ? "la única candidata considerada ya está asignada a otra asignatura de origen"
-      : `las ${considered} candidatas consideradas ya están asignadas a otras asignaturas de origen`;
+    considered === 0
+      ? "el análisis no ha considerado ninguna candidata del destino"
+      : considered === 1
+        ? "la única candidata considerada ya está asignada a otra asignatura de origen"
+        : `las ${considered} candidatas consideradas ya están asignadas a otras asignaturas de origen`;
+  const consideredText =
+    considered === 0
+      ? "El análisis no considera ninguna candidata"
+      : `El análisis considera ${considered} ${plural(considered, "candidata", "candidatas")}`;
   return (
     `La asignatura de origen «${label}» se ha quedado sin candidata en el destino: ${taken}. ` +
-    `El análisis considera ${considered} ${plural(considered, "candidata", "candidatas")} ` +
+    `${consideredText} ` +
     `y ${plural(beyondCut, "queda", "quedan")} ${beyondCut} ${plural(beyondCut, "guía elegible", "guías elegibles")} del destino fuera de esa selección. ` +
     `Con ${needed} ${plural(needed, "candidata", "candidatas")} esta asignatura tendría una, que puede parecerse menos en temario. ` +
     "La búsqueda se amplía aumentando el número de candidatas que considera el análisis. " +

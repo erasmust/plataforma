@@ -361,6 +361,36 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
     expect(several?.message).toContain("Con 3 candidatas");
   });
 
+  it("does not claim assigned candidates when none was considered", () => {
+    // Direct use of the exported function: the base layer never keeps fewer than
+    // one candidate, but an empty selection is a valid prefix of the catalogue.
+    const eligible = baseFor([algorithms, graphTheory], 10).allCandidates;
+    expect(eligible).toHaveLength(3);
+    const doubts = buildOriginExhaustionDoubts({
+      originEditions: [algorithms, graphTheory],
+      consideredCandidates: [],
+      eligibleCandidates: eligible,
+      excludedByRuleCount: 0,
+    });
+    expect(doubts).toHaveLength(2);
+    for (const doubt of doubts) {
+      expect(doubt.code).toBe(ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE);
+      expect(doubt.message).not.toMatch(/\b0 candidatas?\b/);
+      expect(doubt.message).not.toContain("ya están asignadas");
+      expect(doubt.message).toContain(
+        "el análisis no ha considerado ninguna candidata del destino",
+      );
+      expect(doubt.message).toContain(
+        "El análisis no considera ninguna candidata y quedan 3 guías elegibles",
+      );
+      expect(containsForbiddenAcademicTerm(doubt.message)).toBe(false);
+      expect(scanForPii(doubt.message, "doubt")).toEqual([]);
+    }
+    // The figures still come from the allocation: one and two candidates.
+    expect(doubts[0]?.message).toContain("Con 1 candidata esta asignatura");
+    expect(doubts[1]?.message).toContain("Con 2 candidatas esta asignatura");
+  });
+
   it("leaves the case without any eligible guide to its own global doubt", () => {
     expect(
       buildOriginExhaustionDoubts({
