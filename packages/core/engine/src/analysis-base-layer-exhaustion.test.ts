@@ -184,7 +184,7 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
       "Con 2 candidatas esta asignatura tendría una",
     );
     expect(doubt?.message).toContain(
-      "La búsqueda se amplía aumentando el número de candidatas que considera el análisis.",
+      "Para ampliar la búsqueda, el análisis tendría que considerar más candidatas, y ese número no se puede cambiar desde la web.",
     );
     expect(doubt?.message).toContain(
       "No se propone ningún bloque para esta asignatura.",

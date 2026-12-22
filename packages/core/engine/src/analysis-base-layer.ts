@@ -496,7 +496,7 @@ function kCutMessage(
     `${consideredText} ` +
     `y ${plural(beyondCut, "queda", "quedan")} ${beyondCut} ${plural(beyondCut, "guía elegible", "guías elegibles")} del destino fuera de esa selección. ` +
     `Con ${needed} ${plural(needed, "candidata", "candidatas")} esta asignatura tendría una, que puede parecerse menos en temario. ` +
-    "La búsqueda se amplía aumentando el número de candidatas que considera el análisis. " +
+    "Para ampliar la búsqueda, el análisis tendría que considerar más candidatas, y ese número no se puede cambiar desde la web. " +
     "No se propone ningún bloque para esta asignatura."
   );
 }
