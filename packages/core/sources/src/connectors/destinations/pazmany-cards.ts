@@ -49,6 +49,16 @@ type Line = ReturnType<typeof identify>;
 
 type OriginalLine = (page: number, text: string) => boolean;
 
+// Sanitization may remove a comma at either line edge. A bare numeric
+// continuation is ambiguous too. Never assemble evidence from two lines.
+function hasSplitDecimal(value: string, next: Line | undefined): boolean {
+  return (
+    /^\d+[.,]?$/.test(value) &&
+    next !== undefined &&
+    /^(?:[.,]\s*)?\d+(?:\s*(?:ECTS|credits?))?$/i.test(next.text)
+  );
+}
+
 function readCard(
   lines: Line[],
   labelledTitle: boolean,
@@ -83,6 +93,10 @@ function readCard(
         evidence = next;
         value = next.text;
       }
+    }
+    if (field === "credits" && hasSplitDecimal(value, lines[index + 1])) {
+      doubtfulFields.push({ field, reason: "unparseable_credits" });
+      continue;
     }
     if (!isOriginalLine(evidence.page, evidence.text)) {
       if (field === "code") return null;
