@@ -24,6 +24,8 @@
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición.
 
+**Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
+
 **Cobertura de destinos (D29).** Fernán coordina la entrega de los dos documentos pendientes de recepción de I1-19 (#336) por carpeta privada de solo lectura. Verificar los dos documentos, conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo. La revisión de guías reales continúa en #24.
 
 **Identidad visual ([#60](https://github.com/erasmust/plataforma/issues/60)).** La nueva identidad está acordada. Fernán prepara la portada y las pantallas. Contrastar la entrega con el inventario de #61 y retomar entonces Intro en el Explorador y el foco en el editor (#63). Verificar el icono en pequeño y su contraste en oscuro cuando llegue la nueva entrega. Sigue vigente MA-03. #148 y #177 esperan su entrega. S-24 (#288) aplica Erasmust al correo y a las altas nuevas del segundo factor. Los PDF conservan el productor de la versión guardada. Mantener el acceso de las cuentas anteriores al comprobar la nueva identidad.
@@ -127,6 +129,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 24/12/2026 · I1-11 (#413). Las fichas privadas de FU-06 pasan a revisión cuando el salto de línea deja una cifra de créditos ambigua. El extractor conserva los decimales íntegros.
 - 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.
 - 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.
 - 21/12/2026 · M5-01 (#273) e I1-17 (#235). Prueba de mesa de las condiciones de cada oferta con casos ficticios, sin programar. Solo se excluye con una norma con fuente y el dato conocido, y la versión guardada es inmutable. El cribado y la propuesta trabajan por institución y, sin indicarlo, usan la guía del último curso publicado y mezclan centros y niveles. Anotado en #235 el recuento sintético de FU-01 `1.8.0` (26 de 26). El cotejo privado de las 3.038 guías sigue pendiente.
@@ -136,4 +139,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · I2-11 (D35, #35). ARQUITECTURA (apartado 14) define cómo comparar el análisis con y sin modelo sobre las mismas candidatas, y la hoja de resultados por materia: candidatas, acierto, errores críticos, citas, duda, tiempo y coste. La pertinencia de las citas requiere revisión humana a ciegas. Los umbrales para elegir proveedor siguen por acordar con Q-03.
 - 20/12/2026 · I1-17 (#305). FU-01 `1.8.0` excluye el título de portada acreditado cuando se repite aislado en el margen superior de contenidos y resultados, conservando el cuerpo, las posiciones de cita y las huellas AR-13. Comprobado en 26 casos sintéticos con `urjc-guias-pdf-norm@1.8.0` y reprocesamiento compatible con originales retenidos (`1.1.0`–`1.7.0`, D18).
 - 20/12/2026 · I2-05a (#338). Al recortar a K candidatas dentro del mismo catálogo, la capa base conserva las puntuaciones iniciales por par calculadas sobre el catálogo elegible completo para evitar inversiones en el modo parcial (D30). Se mantienen intactos el reparto por código, el desempate y la abstención (`sin_evaluar`), con pruebas sintéticas y control de I2-11 a 0 errores críticos.
-- 20/12/2026 · M1 (#58). Reserva del dominio verificada en privado. Actualizados los pasos de la evaluación, las pantallas, las sesiones con estudiantes y la comparación de costes.
