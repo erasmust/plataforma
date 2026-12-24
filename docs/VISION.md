@@ -21,7 +21,7 @@ Para preparar un acuerdo, el estudiante necesita reunir la oferta de plazas, los
 - **Estudiante.** Donde la cobertura esté verificada y la apertura autorizada, podrá preparar su propuesta por su cuenta. La ayuda académica es gratuita en la etapa inicial (D01 y D06).
 - **Coordinación.** Queremos que pueda comprobar de dónde sale cada propuesta, localizar las dudas y conservar su criterio sobre la revisión completa. El uso del servicio por un estudiante no da acceso a sus borradores.
 - **Oficina de movilidad.** Con acuerdo del centro, la entrada preferente sería desde el campus. La preparación conservaría el contexto al pasar de una etapa a otra y señalaría el canal oficial para cada trámite. Falta validar con cada centro qué puede integrarse y quién mantendría la información.
-- **Sostenibilidad.** Buscamos mantener la gratuidad para el estudiante compartiendo trabajo y costes efectivos con las instituciones que quieran participar. El presupuesto, el reparto, la forma jurídica y la continuidad de la gratuidad requieren una decisión conjunta. Las [decisiones vigentes](DECISIONES.md) distinguen el compromiso inicial (D06) de los recursos de partida (D16).
+- **Sostenibilidad.** Buscamos mantener la gratuidad para el estudiante compartiendo trabajo y costes efectivos con las instituciones que quieran participar. El presupuesto, el reparto, la forma jurídica y la continuidad de la gratuidad requieren una decisión documentada del proyecto (PR-22) y, cuando corresponda, el acuerdo de las instituciones participantes. Las [decisiones vigentes](DECISIONES.md) distinguen el compromiso inicial (D06) de los recursos de partida (D16).
 
 ## Qué estamos construyendo
 
