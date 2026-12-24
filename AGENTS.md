@@ -4,7 +4,7 @@ Erasmust busca que el estudiante pueda preparar y seguir su movilidad internacio
 
 Al describir el proyecto, distingue demostración, cobertura verificada y aspiraciones de la [visión](docs/VISION.md). La colaboración con los centros, la entrada desde el campus y el reparto de costes se contrastan en [#278](https://github.com/erasmust/plataforma/issues/278). Evita dar por hechos convenios, integraciones o financiación futura.
 
-Deciden Fernán y Juan; los agentes proponen y ejecutan.
+Fernán y Juan tienen la misma autoridad en el proyecto. Cada uno puede decidir, autorizar trabajo e integrar PR por su cuenta con los controles de esta guía. Los agentes proponen y ejecutan. Registra las decisiones en la issue, la PR o DECISIONES.md. Si detectas decisiones incompatibles o trabajo que se pisa, deja constancia y coordina solo el punto en conflicto.
 
 ## Empieza aquí
 
@@ -21,7 +21,7 @@ Deciden Fernán y Juan; los agentes proponen y ejecutan.
 | Cómo funciona cada universidad, fuentes y lecciones del proyecto anterior | [docs/DOMINIO.md](docs/DOMINIO.md) |
 | Instalar, ejecutar, probar y desplegar | [Desarrollo local](CONTRIBUTING.md) y [operación](infra/README.md) |
 
-4. Si una petición contradice algo de DECISIONES.md o del PLAN, avisa y pregunta antes de seguir.
+4. Si el encargo de Fernán o Juan cambia una decisión vigente, registra el cambio y actualiza DECISIONES.md y el PLAN donde corresponda. Si hay una contradicción sin resolver, pide aclaración sobre ese punto.
 
 ## Elegir una tarea en equipo
 
@@ -45,7 +45,7 @@ Si no tienes acceso al proyecto, consulta [mis issues abiertas](https://github.c
 ## Qué trabajo se puede hacer
 
 - **Solo paquetes de [PLAN.md](docs/PLAN.md)** que estén listos, con su issue de GitHub asignada a la persona que te encarga el trabajo.
-- **Lo que no está en el plan no se programa.** Se abre una issue «Propuesta: …» con el problema, la recomendación y su porqué. Si Fernán y Juan la aprueban, primero se añade al plan y después se programa.
+- **Lo que no está en el plan no se programa.** Se abre una issue «Propuesta: …» con el problema, la recomendación y su porqué. Si Fernán o Juan la aprueba, primero se añade al plan y después se programa.
 - **Si algo es ambiguo, no inventes:** pregunta en la issue. Nunca inventes datos de una institución: sin fuente con cita, la respuesta es «no se puede comprobar».
 - **Analizar, revisar o proponer** (sin cambiar código) se puede hacer siempre. El resultado va a una issue o a una PR de documentación.
 - **Marca y diseño:** los agentes no deciden ni inventan nombre, logo, colores ni tipografías. La identidad aprobada está en `brand/` (MA-03): la interfaz usa sus tokens (`brand/tokens.json`, aplicados en `apps/web/src/app/globals.css`) y no añade valores visuales fuera de ellos.
@@ -80,10 +80,10 @@ Si no tienes acceso al proyecto, consulta [mis issues abiertas](https://github.c
   - despliegue y secretos.
 
   Todo cambio crítico es rojo. Documenta en la PR la auditoría D09 punto por punto, incluidos los casos negativos de permisos, la ausencia de datos personales y secretos y la veracidad de los textos académicos. Deja constancia de la revisión independiente y de cómo se resolvió cada bloqueo.
-- **Decisiones humanas.** Si una tarea exige decidir algo nuevo que no está aprobado en `PLAN.md` o `DECISIONES.md` (decisiones abiertas `Q-xx`, fuentes nuevas sin aprobar `FU-xx`, alcance fuera de plan según `PR-14`, marca `M1`–`M5`, servicios o recursos con coste, dudas legales `Q-06`, configuración del repositorio, secretos o despliegue a producción), **se para y se consulta a Fernán y Juan** antes de ejecutar o integrar.
-- **Integración delegada.** En paquetes aprobados, Fernán y Juan pueden integrar o encargar a un agente que integre por ellos. Antes de hacerlo, comprueba la CI de la última revisión, las pruebas y los vistos buenos aplicables. Si quedan bloqueos, detente.
+- **Decisiones humanas.** Si una tarea exige decidir algo nuevo que no está aprobado en `PLAN.md` o `DECISIONES.md` (decisiones abiertas `Q-xx`, fuentes nuevas sin aprobar `FU-xx`, alcance fuera de plan según `PR-14`, marca `M1`–`M5`, servicios o recursos con coste, dudas legales `Q-06`, configuración del repositorio, secretos o despliegue a producción), **basta la decisión explícita de Fernán o Juan** antes de ejecutar o integrar. Si el encargo ya contiene esa decisión, regístrala sin pedir que se repita.
+- **Integración delegada.** En paquetes aprobados, cualquiera de los dos puede integrar o encargar la integración a un agente, incluso si es autor de la PR. Antes de hacerlo, comprueba la CI de la última revisión, las pruebas y los vistos buenos aplicables. Si quedan bloqueos, detente.
 - **Pruebas.** Cada cambio llega con las suyas, y los permisos se prueban con casos negativos para cada actor.
-- **Necesita permiso explícito:** publicar, desplegar a producción, contactar a personas, pagar o crear recursos con coste, o cambiar la configuración del repositorio.
+- **Necesita permiso explícito de Fernán o Juan:** publicar, desplegar a producción, contactar a personas, pagar o crear recursos con coste, o cambiar la configuración del repositorio.
 - **Nunca** debilites pruebas para que la CI pase ni subas secretos.
 
 ### Verificación por riesgo
@@ -94,7 +94,7 @@ Declara y justifica en el cuerpo de la PR el nivel más alto según lo que podr�
 - **Amarillo** · Cambio de comportamiento que no sea rojo. Exige prueba de aceptación y CI en verde.
 - **Rojo** · Siempre que afecte a un punto de D09, datos de instituciones o fuentes, despliegue o infraestructura (incluida la CI), seguridad, permisos, secretos, asuntos legales, privacidad o datos personales. Además de lo exigido en amarillo, requiere auditoría D09 punto por punto y revisión independiente por otra persona o por un agente que no haya elaborado el cambio.
 
-**Dentro de las rojas**, pide el visto bueno de **Fernán o Juan** si se cambian permisos, se amplía la exposición de datos personales, se arriesga una pérdida irreversible o se debilita un control. Explica qué cambia, el riesgo y las pruebas. Basta la conformidad explícita de uno en el chat o en GitHub. Registra en la PR quién la dio y qué cubre, sin copiar conversaciones privadas. Si cambia el riesgo, vuelve a consultarlo. Las decisiones conjuntas del apartado anterior siguen requiriendo a ambos.
+**Dentro de las rojas**, pide el visto bueno de **Fernán o Juan** si se cambian permisos, se amplía la exposición de datos personales, se arriesga una pérdida irreversible o se debilita un control. Explica qué cambia, el riesgo y las pruebas. Basta la conformidad explícita de uno en el chat o en GitHub. Registra en la PR quién la dio y qué cubre, sin copiar conversaciones privadas. Si cambia el riesgo, vuelve a consultarlo. La revisión independiente es técnica y puede hacerla otra persona o un agente que no haya elaborado el cambio.
 
 Para verificaciones sencillas, delega en un modelo ligero disponible, como Sol. Reserva una segunda opinión adicional para una duda concreta o un cambio especialmente delicado. Es opcional y no se ejecuta en cada PR. La CI comprueba el formato de la declaración. Quien integra verifica su contenido.
 
