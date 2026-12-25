@@ -20,6 +20,8 @@ import { DestinationInterestToggle } from "../destination-interest-toggle";
 import {
   EXPLORER_FILTERS,
   EXPLORER_SORTS,
+  type ExplorerAnalysis,
+  type ExplorerAnalysisCoverage,
   type ExplorerContextSummary,
   type ExplorerRow,
   type ExplorerRule,
@@ -319,6 +321,77 @@ export async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
   );
 }
 
+export async function AnalysisCoverageSummary({
+  coverage,
+}: {
+  coverage: ExplorerAnalysisCoverage;
+}) {
+  if (coverage.offered === 0) return null;
+  const t = await getTranslations("StudentExplorer");
+  return (
+    <p className="text-[13px] text-pretty text-ink-2">
+      <span>
+        {t("analysisCoverage", {
+          completed: coverage.completed,
+          partial: coverage.partial,
+          offered: coverage.offered,
+        })}
+      </span>
+      {coverage.hasMultipleOffers ? (
+        <>
+          {" "}
+          <span>{t("analysisCoverageScope")}</span>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+export async function DetailScopeNotes({
+  row,
+}: {
+  row: Pick<ExplorerRow, "missingOffer" | "offers" | "offerCount">;
+}) {
+  const showOfferNote = row.missingOffer || row.offers.length > 1;
+  const showInstitutionalScope = row.offerCount > 1;
+  if (!showOfferNote && !showInstitutionalScope) return null;
+  const t = await getTranslations("StudentExplorer");
+  return (
+    <div className="flex flex-col gap-1 text-[13px] text-pretty text-ink-2">
+      {showOfferNote ? (
+        <p>{row.missingOffer ? t("missingOffer") : t("separateOffers")}</p>
+      ) : null}
+      {showInstitutionalScope ? <p>{t("institutionalScope")}</p> : null}
+    </div>
+  );
+}
+
+export async function DetailAnalysisValue({
+  analysis,
+}: {
+  analysis: ExplorerAnalysis;
+}) {
+  const t = await getTranslations("StudentExplorer");
+  return (
+    <dd className="flex flex-col gap-0.5">
+      <span>
+        {analysis.kind === "resultado"
+          ? t("figureLong", {
+              recommended: formatCredits(analysis.recommended),
+              total: formatCredits(analysis.total),
+              system: analysis.system,
+            })
+          : t("analysis", { kind: analysis.kind })}
+      </span>
+      {analysis.kind === "sin_analisis" ? (
+        <span className="text-xs text-pretty text-ink-2">
+          {t("unanalyzedReason", { reason: analysis.reason })}
+        </span>
+      ) : null}
+    </dd>
+  );
+}
+
 async function Detail({ row }: { row: ExplorerRow }) {
   const t = await getTranslations("StudentExplorer");
   const tc = await getTranslations("StudentComparison");
@@ -345,11 +418,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
           <p className="text-[12.5px] text-pretty text-ink-2">{row.notice}</p>
         ) : null}
       </div>
-      {row.missingOffer || row.offers.length > 1 ? (
-        <p className="text-[13px] text-pretty text-ink-2">
-          {row.missingOffer ? t("missingOffer") : t("separateOffers")}
-        </p>
-      ) : null}
+      <DetailScopeNotes row={row} />
       <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
         <dt className="text-muted-foreground">{t("placesLabel")}</dt>
         <dd>
@@ -397,15 +466,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
           </>
         ) : null}
         <dt className="text-muted-foreground">{t("recommendedLabel")}</dt>
-        <dd>
-          {a.kind === "resultado"
-            ? t("figureLong", {
-                recommended: formatCredits(a.recommended),
-                total: formatCredits(a.total),
-                system: a.system,
-              })
-            : t("analysis", { kind: a.kind })}
-        </dd>
+        <DetailAnalysisValue analysis={a} />
         {row.candidates ? (
           <>
             <dt className="text-muted-foreground">{t("candidatesLabel")}</dt>
@@ -676,6 +737,7 @@ export async function ExplorerViewSection({
               : t("editSelectionLink")}
           </Link>
         </section>
+        <AnalysisCoverageSummary coverage={view.analysisCoverage} />
       </header>
 
       <HomeInteractions className="flex flex-wrap items-start gap-7">

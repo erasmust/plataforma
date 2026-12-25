@@ -1,5 +1,8 @@
 import type { DestinationScreeningItem } from "@ea/engine";
-import { describe, expect, it } from "vitest";
+import { createTranslator } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import es from "../../../../../messages/es.json";
 import {
   type ExplorerInput,
   explorerContextSummary,
@@ -9,6 +12,16 @@ import {
   parseExplorerQuery,
   ruleCourseKey,
 } from "./explorer";
+import {
+  AnalysisCoverageSummary,
+  DetailAnalysisValue,
+  DetailScopeNotes,
+} from "./explorer-view";
+
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: keyof typeof es) =>
+    createTranslator({ locale: "es", messages: es, namespace }),
+}));
 
 const offer = (
   over: Partial<DestinationScreeningItem["offers"][number]> = {},
@@ -1316,8 +1329,338 @@ describe("explorerView (M6-10)", () => {
       inStudy: false,
       interestId: null,
       status: "disponible",
-      analysis: { kind: "sin_analisis" },
+      analysis: { kind: "sin_analisis", reason: "sin_registro" },
       places: 2,
+    });
+  });
+
+  describe("analysis coverage and unanalyzed reasons (M7-01, #415)", () => {
+    const double = item("u1", "Doble oferta", "DE", {
+      offers: [
+        offer({ offerId: "of-1" }),
+        offer({
+          offerId: "of-2",
+          months: "10",
+          languages: ["Francés"],
+          places: 1,
+        }),
+      ],
+      totalPlaces: 3,
+    });
+    const favorite = (id: string, offerId: string | null = null) => ({
+      id: `i-${id}`,
+      destinationInstitutionId: id,
+      offerId,
+      priority: null,
+      notes: null,
+    });
+    const outside = ["ext-ok", "ext-partial"];
+    const external = {
+      interests: outside.map((id) => favorite(id)),
+      extraInstitutions: outside.map((id) => ({
+        id,
+        code: id,
+        name: id,
+        country: "PL",
+      })),
+      analyses: [
+        analysis("out1", "ext-ok"),
+        analysis("out2", "ext-partial", { isPartial: true }),
+      ],
+    };
+    it("counts complete and partial results once per offered university, independently of totals and filters", () => {
+      const baseInput = input({
+        ...external,
+        screening: [
+          double,
+          ...Array.from({ length: 9 }, (_, i) =>
+            item(`u${i + 2}`, `Destino ${i + 2}`, "DE"),
+          ),
+        ],
+        analyses: [
+          analysis("a1", "u1"),
+          analysis("a2", "u2"),
+          analysis("a3", "u3", {
+            blocks: [{ status: "condicional", originCreditsTotal: "6" }],
+          }),
+          analysis("a4", "u4", {
+            isPartial: true,
+            blocks: [{ status: "sin_evaluar", originCreditsTotal: "6" }],
+          }),
+          analysis("a5", "u5", { status: "failed", blocks: [] }),
+          analysis("a6", "u6", { status: "queued", blocks: [] }),
+          analysis("a7", "u7", { status: "running", blocks: [] }),
+          analysis("a8", "u8", { status: "needs_review" }),
+          analysis("a9", "u9", { status: "needs_review", isPartial: true }),
+          ...external.analyses,
+        ],
+        totals: new Map([
+          ["a1", { credits: "18", system: "ECTS" }],
+          ["a3", { credits: "6", system: "ECTS" }],
+        ]),
+      });
+      const view = explorerView(baseInput);
+      expect(view.offered).toBe(10);
+      expect(view.analysisCoverage).toEqual({
+        offered: 10,
+        completed: 3,
+        partial: 1,
+        hasMultipleOffers: true,
+      });
+
+      // Confirm u2 (sin_comparar) and u3 (0 recommended) kept honest display kinds.
+      expect(view.rows.find((r) => r.id === "u2")?.analysis.kind).toBe(
+        "sin_comparar",
+      );
+      expect(view.rows.find((r) => r.id === "u3")?.analysis).toMatchObject({
+        kind: "resultado",
+        recommended: "0",
+      });
+      expect(view.rows.find((r) => r.id === "u1")?.offerCount).toBe(2);
+
+      // Stable under search, filters, sorting, and selection.
+      for (const query of [
+        parseExplorerQuery({ q: "inexistente" }),
+        parseExplorerQuery({ filtro: "estudio" }),
+        parseExplorerQuery({ filtro: "analizados" }),
+        parseExplorerQuery({ filtro: "ingles,guias", orden: "plazas" }),
+        parseExplorerQuery({ destino: "u10" }),
+      ]) {
+        expect(explorerView({ ...baseInput, query }).analysisCoverage).toEqual({
+          offered: 10,
+          completed: 3,
+          partial: 1,
+          hasMultipleOffers: true,
+        });
+      }
+
+      // Filter «analizados» preserves attempts (failed, queued, running, needs_review, partial, completed).
+      const analyzedIds = explorerView({
+        ...baseInput,
+        query: parseExplorerQuery({ filtro: "analizados" }),
+      }).rows.map((r) => r.id);
+      expect(new Set(analyzedIds)).toEqual(
+        new Set([
+          "u1",
+          "u2",
+          "u3",
+          "u4",
+          "u5",
+          "u6",
+          "u7",
+          "u8",
+          "u9",
+          "ext-ok",
+          "ext-partial",
+        ]),
+      );
+      expect(analyzedIds).not.toContain("u10");
+    });
+
+    it.each([
+      ["failed", false, 0, 0],
+      ["running", false, 0, 0],
+      ["needs_review", false, 0, 0],
+      ["completed", true, 0, 1],
+      ["completed", false, 1, 0],
+    ] as const)(
+      "uses the latest attempt (%s, partial %s) in either order",
+      (status, isPartial, completed, partial) => {
+        const old = analysis("old", "u1", {
+          status: status === "completed" ? "failed" : "completed",
+          createdAt: new Date("2026-12-01T10:00:00Z"),
+        });
+        const current = analysis("new", "u1", { status, isPartial });
+        for (const analyses of [
+          [old, current],
+          [current, old],
+        ]) {
+          const view = explorerView(input({ screening: [double], analyses }));
+          expect(view.analysisCoverage).toEqual({
+            offered: 1,
+            completed,
+            partial,
+            hasMultipleOffers: true,
+          });
+        }
+      },
+    );
+
+    it("retains institutional scope after saving one of two offers", () => {
+      const view = explorerView(
+        input({
+          screening: [double],
+          interests: [favorite("u1", "of-2")],
+          extraInstitutions: [],
+          analyses: [],
+        }),
+      );
+      expect(view.analysisCoverage).toEqual({
+        offered: 1,
+        completed: 0,
+        partial: 0,
+        hasMultipleOffers: true,
+      });
+      expect(view.detail).toMatchObject({ offerId: "of-2", offerCount: 2 });
+      expect(view.detail?.offers).toHaveLength(1);
+    });
+
+    it("excludes favorites without an offer and explains missing analysis", () => {
+      const view = explorerView(input({ ...external, screening: [] }));
+      expect(view.offered).toBe(0);
+      expect(view.analysisCoverage).toEqual({
+        offered: 0,
+        completed: 0,
+        partial: 0,
+        hasMultipleOffers: false,
+      });
+      const statuses = [
+        "sin_guias",
+        "sin_candidatas_por_norma",
+        "disponible",
+        "con_datos_por_confirmar",
+        "sin_normas_verificables",
+      ] as const;
+      const reasons = explorerView(
+        input({
+          ...external,
+          analyses: [],
+          screening: statuses.map((screeningStatus) =>
+            item(screeningStatus, screeningStatus, "FR", { screeningStatus }),
+          ),
+        }),
+      );
+      for (const id of [...statuses, ...outside]) {
+        const reason = outside.includes(id)
+          ? "sin_oferta"
+          : id === "sin_guias" || id === "sin_candidatas_por_norma"
+            ? id
+            : "sin_registro";
+        expect(reasons.rows.find((r) => r.id === id)?.analysis).toEqual({
+          kind: "sin_analisis",
+          reason,
+        });
+      }
+    });
+
+    it("renders coverage summary, institutional scope without inferring campus, honest filter label, and unanalyzed reasons via i18n", async () => {
+      const singleOfferHtml = renderToStaticMarkup(
+        await AnalysisCoverageSummary({
+          coverage: {
+            offered: 4,
+            completed: 1,
+            partial: 2,
+            hasMultipleOffers: false,
+          },
+        }),
+      );
+      expect(singleOfferHtml).toContain(
+        "1 destino con último análisis completo",
+      );
+      expect(singleOfferHtml).toContain("2 con análisis parcial");
+      expect(singleOfferHtml).toContain("4 destinos ofertados");
+      expect(singleOfferHtml).not.toContain("varias ofertas");
+      expect(singleOfferHtml.toLowerCase()).not.toContain("campus");
+
+      const multiOfferHtml = renderToStaticMarkup(
+        await AnalysisCoverageSummary({
+          coverage: {
+            offered: 2,
+            completed: 1,
+            partial: 0,
+            hasMultipleOffers: true,
+          },
+        }),
+      );
+      expect(multiOfferHtml).toContain(
+        "1 destino con último análisis completo",
+      );
+      expect(multiOfferHtml).toContain("0 con análisis parcial");
+      expect(multiOfferHtml).toContain("2 destinos ofertados");
+      expect(multiOfferHtml).toContain("universidad de destino");
+      expect(multiOfferHtml.toLowerCase()).not.toContain("campus");
+
+      const emptyHtml = renderToStaticMarkup(
+        await AnalysisCoverageSummary({
+          coverage: {
+            offered: 0,
+            completed: 0,
+            partial: 0,
+            hasMultipleOffers: false,
+          },
+        }),
+      );
+      expect(emptyHtml).toBe("");
+
+      for (const offerId of [null, "of-2"]) {
+        const { detail } = explorerView(
+          input({
+            screening: [double],
+            interests: [favorite("u1", offerId)],
+            extraInstitutions: [],
+          }),
+        );
+        if (!detail) throw new Error("Missing offer detail");
+        const html = renderToStaticMarkup(
+          await DetailScopeNotes({ row: detail }),
+        );
+        expect(html).toContain("universidad de destino");
+        expect(html.toLowerCase()).not.toContain("campus");
+        if (!offerId)
+          expect(html).toContain("Cada oferta tiene sus propias condiciones");
+      }
+      expect(
+        renderToStaticMarkup(
+          await DetailScopeNotes({
+            row: { missingOffer: false, offerCount: 1, offers: [] },
+          }),
+        ),
+      ).toBe("");
+
+      // Unanalyzed reasons in detail panel: factual known state, no invented causality.
+      const reasons = [
+        ["sin_guias", "no tiene guías publicadas"],
+        [
+          "sin_candidatas_por_norma",
+          "ninguna asignatura publicada queda como candidata",
+        ],
+        ["sin_oferta", "no hay oferta publicada para tu titulación"],
+        ["sin_registro", "ningún análisis registrado para este destino"],
+      ] as const;
+
+      for (const [reason, expectedText] of reasons) {
+        const html = renderToStaticMarkup(
+          await DetailAnalysisValue({
+            analysis: { kind: "sin_analisis", reason },
+          }),
+        );
+        expect(html).toContain("Sin analizar");
+        expect(html).toContain(expectedText);
+      }
+
+      const completedHtml = renderToStaticMarkup(
+        await DetailAnalysisValue({
+          analysis: {
+            kind: "resultado",
+            recommended: "12",
+            total: "30",
+            system: "ECTS",
+            href: "/estudiante/analisis/a-1",
+          },
+        }),
+      );
+      expect(completedHtml).toContain("12 de 30 ECTS");
+      expect(completedHtml).not.toContain("No consta ningún análisis");
+
+      // Honest filter label for «analizados» (which includes attempts).
+      const t = createTranslator({
+        locale: "es",
+        messages: es,
+        namespace: "StudentExplorer",
+      });
+      expect(t("filter", { value: "analizados" })).toBe(
+        "Con análisis o intento",
+      );
     });
   });
 });

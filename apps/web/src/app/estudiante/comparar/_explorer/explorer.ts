@@ -36,6 +36,13 @@ export type ExplorerStatus =
   | DestinationScreeningItem["screeningStatus"]
   | "sin_oferta";
 
+/** Known factual state shown in the detail panel when a destination has no analysis. */
+export type ExplorerUnanalyzedReason =
+  | "sin_guias"
+  | "sin_candidatas_por_norma"
+  | "sin_oferta"
+  | "sin_registro";
+
 export type ExplorerAnalysis =
   | {
       kind: "resultado";
@@ -48,7 +55,7 @@ export type ExplorerAnalysis =
       kind: "a_revisar" | "sin_comparar" | "parcial" | "analizando" | "fallido";
       href: string;
     }
-  | { kind: "sin_analisis" };
+  | { kind: "sin_analisis"; reason: ExplorerUnanalyzedReason };
 
 /** Dimension evaluated by a centre rule in the Explorer. */
 export type ExplorerRuleDimension = "periodo" | "idioma";
@@ -129,6 +136,8 @@ export type ExplorerRow = {
     excluded: number;
   } | null;
   offers: ExplorerOffer[];
+  /** Total published offers for this destination institution before saved-offer scoping. */
+  offerCount: number;
   analysis: ExplorerAnalysis;
   deadlines: OfferDeadline[];
   missingOffer: boolean;
@@ -190,10 +199,26 @@ export type ExplorerContextSummary = {
   outsidePlan: number;
 };
 
+/**
+ * Latest-analysis coverage across unique offered destinations (M7-01, #415):
+ * stable under search/filters, excludes studied destinations outside the call,
+ * counts unique universities rather than offers, and separates completed
+ * analyses (even without a proven D20 total or recommended credits) from
+ * partial ones without counting queued/running/failed/needs_review attempts.
+ */
+export type ExplorerAnalysisCoverage = {
+  offered: number;
+  completed: number;
+  partial: number;
+  hasMultipleOffers: boolean;
+};
+
 export type ExplorerView = {
   rows: ExplorerRow[];
   /** All destinations of the offer, before filters. */
   offered: number;
+  /** Analysis coverage over unique offered destinations, stable under filters. */
+  analysisCoverage: ExplorerAnalysisCoverage;
   /** All destinations available before search and filters (offer + extra studied). */
   totalCount: number;
   /** Destinations marked as «en estudio», before search and filters. */
@@ -597,6 +622,47 @@ function rulesOf(item: DestinationScreeningItem): ExplorerRule[] {
     .sort(compareRules);
 }
 
+function unanalyzedReasonOf(status: ExplorerStatus): ExplorerUnanalyzedReason {
+  if (
+    status === "sin_guias" ||
+    status === "sin_candidatas_por_norma" ||
+    status === "sin_oferta"
+  ) {
+    return status;
+  }
+  return "sin_registro";
+}
+
+function computeAnalysisCoverage(
+  screening: readonly DestinationScreeningItem[],
+  latest: ReadonlyMap<string, ExplorerInput["analyses"][number]>,
+): ExplorerAnalysisCoverage {
+  const offeredById = new Map<string, number>();
+  for (const item of screening) {
+    offeredById.set(
+      item.destinationInstitutionId,
+      (offeredById.get(item.destinationInstitutionId) ?? 0) +
+        item.offers.length,
+    );
+  }
+  let completed = 0;
+  let partial = 0;
+  let hasMultipleOffers = false;
+  for (const [id, offerCount] of offeredById) {
+    if (offerCount > 1) hasMultipleOffers = true;
+    const latestAnalysis = latest.get(id);
+    if (latestAnalysis?.status !== "completed") continue;
+    if (latestAnalysis.isPartial) partial += 1;
+    else completed += 1;
+  }
+  return {
+    offered: offeredById.size,
+    completed,
+    partial,
+    hasMultipleOffers,
+  };
+}
+
 export function explorerView(input: ExplorerInput): ExplorerView {
   const { query } = input;
   const interestBy = new Map(
@@ -608,10 +674,11 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     if (!best || a.createdAt > best.createdAt)
       latest.set(a.destinationInstitutionId, a);
   }
+  const analysisCoverage = computeAnalysisCoverage(input.screening, latest);
 
-  const analysisOf = (id: string): ExplorerAnalysis => {
+  const analysisOf = (id: string, status: ExplorerStatus): ExplorerAnalysis => {
     const a = latest.get(id);
-    if (!a) return { kind: "sin_analisis" };
+    if (!a) return { kind: "sin_analisis", reason: unanalyzedReasonOf(status) };
     const href = `/estudiante/analisis/${a.id}`;
     if (a.status === "queued" || a.status === "running")
       return { kind: "analizando", href };
@@ -635,6 +702,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   const base = (
     id: string,
+    status: ExplorerStatus,
   ): Pick<
     ExplorerRow,
     | "inStudy"
@@ -652,13 +720,13 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       offerId: interest?.offerId ?? null,
       notes: interest?.notes?.trim() ? interest.notes : null,
       priority: interest?.priority ?? null,
-      analysis: analysisOf(id),
+      analysis: analysisOf(id, status),
       href: "",
     };
   };
 
   const screened: ExplorerRow[] = input.screening.map((item) => {
-    const b = base(item.destinationInstitutionId);
+    const b = base(item.destinationInstitutionId, item.screeningStatus);
     const { offer, scoped, missingOffer } = resolveOffer(
       item.offers,
       b.offerId,
@@ -706,6 +774,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
         languages: o.languages,
         languageRequirement: o.languageRequirement,
       })),
+      offerCount: item.offers.length,
       deadlines: offerDeadlines(scoped),
       selected: false,
     };
@@ -714,7 +783,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
   const extra: ExplorerRow[] = input.extraInstitutions
     .filter((i) => !screenedIds.has(i.id) && interestBy.has(i.id))
     .map((i) => ({
-      ...base(i.id),
+      ...base(i.id, "sin_oferta"),
       id: i.id,
       name: i.name,
       code: i.code,
@@ -732,6 +801,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       rules: [],
       candidates: null,
       offers: [],
+      offerCount: 0,
       missingOffer: Boolean(interestBy.get(i.id)?.offerId),
       deadlines: [],
       selected: false,
@@ -789,7 +859,8 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   return {
     rows: withLinks,
-    offered: screened.length,
+    offered: analysisCoverage.offered,
+    analysisCoverage,
     totalCount: all.length,
     studyCount,
     emptyKind,
