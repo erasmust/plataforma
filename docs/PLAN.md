@@ -15,10 +15,10 @@ Este documento solo cambia cuando cambia el alcance, nunca por cada avance. El e
 
 **Mientras trabajas**
 - **Haz solo lo que dice el paquete.** Su apartado «Fuera» no se toca.
-- **Si algo no está en el plan, no lo programes.** Abre una issue «Propuesta: …» con el problema, la opción que recomiendas y su porqué. Fernán y Juan deciden. Si se aprueba, primero se añade a este plan en una PR de documentación y después se programa.
+- **Si algo no está en el plan, no lo programes.** Abre una issue «Propuesta: …» con el problema, la opción que recomiendas y su porqué. Fernán o Juan puede aprobar la propuesta. Si se aprueba, primero se añade a este plan en una PR de documentación y después se programa.
 - **Si el paquete es ambiguo, no inventes:** pregunta en la issue. Solo si la duda es menor y reversible, elige la opción más conservadora y explícalo en la PR.
 - **Nunca inventes datos de una institución**: créditos, plazos, normas, vocabulario, asignaturas, destinos. Todo dato académico sale de una fuente con URL y cita. Sin fuente, el dato es «no se puede comprobar».
-- **Riesgo de la PR** (AGENTS.md, D09 y PR-17). En paquetes aprobados, cualquiera de los dos puede integrar o delegar la integración con CI en verde y sin bloqueos. Las amarillas y rojas requieren prueba de aceptación. Las rojas añaden auditoría D09 y revisión independiente, también delegable en otro agente. En los casos especialmente sensibles definidos en AGENTS.md se registra el visto bueno informado de Fernán o Juan. Las decisiones nuevas se consultan con ambos antes de seguir.
+- **Riesgo de la PR** (AGENTS.md, D09 y PR-17). En paquetes aprobados, cualquiera de los dos puede integrar o delegar la integración con CI en verde y sin bloqueos. Las amarillas y rojas requieren prueba de aceptación. Las rojas añaden auditoría D09 y revisión independiente, también delegable en otro agente. En los casos especialmente sensibles definidos en AGENTS.md se registra el visto bueno informado de Fernán o Juan. Una decisión nueva de Fernán o Juan basta para autorizar el trabajo. Regístrala antes de seguir (PR-22).
 - **Migraciones:** antes de integrar una PR con migración, actualiza la rama con `main` y vuelve a generar la migración si alguien integró otra mientras tanto. Nunca dos migraciones con el mismo número.
 - **Recursos:** si trabajas con varios worktrees o agentes en paralelo, evita lanzar a la vez compilaciones pesadas o contenedores Docker locales en el puerto 5432, y no generes dos migraciones en paralelo; cierra servidores y limpia worktrees al terminar. La CI de GitHub hace las comprobaciones pesadas.
 
@@ -335,7 +335,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
   - los textos de guías y normas se encapsulan como datos delimitados no confiables, nunca como instrucciones (DOMINIO, lección 11);
   - pantalla `/equipo/coste` protegida por `team.ai.cost.read` (equipo global con verificación en dos pasos).
 - **I2-02b · Adaptador concreto del proveedor elegido (bloqueado por Q-03 / I2-01, #25):**
-  - adaptador concreto de `AiProviderAdapter` para el proveedor y modelos que aprueben Fernán y Juan en I2-01 (`Q-03`), con residencia en la UE y condiciones verificadas de no entrenamiento.
+  - adaptador concreto de `AiProviderAdapter` para el proveedor y modelos que apruebe Fernán o Juan en I2-01 (`Q-03`), con residencia en la UE y condiciones verificadas de no entrenamiento.
 - **Hecho cuando:**
   - **I2-02a:** hay pruebas unitarias, de integración contra PostgreSQL y de extremo a extremo con `FakeAiAdapter`, el coste se ve en `/equipo/coste` sin textos ni PII, y apagar la IA no rompe nada;
   - **I2-02b:** el adaptador real pasa la suite del puerto con el proveedor y el presupuesto aprobados en `Q-03`.
@@ -528,7 +528,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 | ID | Entregable | Hecho cuando |
 | --- | --- | --- |
 | **M0 · Organización** | Herramienta elegida; carpeta `brand/` creada; quién decide y cómo se registra | Decisión `MA-01` registrada |
-| **M1 · Nombre** | Criterios; 5–10 candidatos; búsqueda en EUIPO y OEPM; dominios (`.es`, `.com`, `.eu`) y redes; **riesgo de usar «Erasmus»**, marca de la Comisión Europea; consulta legal (I-06) | Nombre elegido (`MA-02`) y dominio reservado con el visto bueno de los dos. Nombre ratificado: Erasmust. Reserva [verificada en privado](https://github.com/erasmust/plataforma/issues/58#issuecomment-7886551728) |
+| **M1 · Nombre** | Criterios; 5–10 candidatos; búsqueda en EUIPO y OEPM; dominios (`.es`, `.com`, `.eu`) y redes; **riesgo de usar «Erasmus»**, marca de la Comisión Europea; consulta legal (I-06) | Nombre elegido (`MA-02`) y dominio reservado tras su aprobación (PR-22). Nombre ratificado: Erasmust. Reserva [verificada en privado](https://github.com/erasmust/plataforma/issues/58#issuecomment-7886551728) |
 | **M2 · Estrategia y voz** | Propósito, público, personalidad, voz y tono en español (y en inglés), mensajes clave y **palabras prohibidas** (aprobado, convalidado, reconocido, garantizado…) | `brand/README.md`, primera versión |
 | **M3 · Identidad visual** | Logo (versiones, mínimos, favicon e icono), color con contraste AA comprobado, tipografía de licencia abierta, iconografía y estilo de ilustración o fotografía | Archivos finales en `brand/` |
 | **M4 · Sistema de diseño** | Tokens (color, tipografía, espaciado, radios, sombras, modo claro y modo oscuro) en `brand/tokens.json`; inventario de componentes; **representación de los estados académicos** (recomendada, condicional, sin evaluar, a revisar) con texto, icono y color, nunca solo color | Tokens listos para M6 |

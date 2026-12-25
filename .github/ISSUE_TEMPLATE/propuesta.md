@@ -15,4 +15,4 @@ labels: propuesta
 
 **¿Es un cambio crítico?** (lista en AGENTS.md)
 
-> Hasta que Fernán y Juan la aprueben y se añada a PLAN.md, no se programa.
+> Tras la aprobación de Fernán o Juan, registra la decisión y añade la propuesta a PLAN.md antes de programarla.
