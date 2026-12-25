@@ -3,6 +3,7 @@ import { type Db, type DbTransaction, getDb } from "@ea/db";
 import { getStudyPlanInstitutionId, institutionExists } from "@ea/institutions";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { insertPlanCourseEdition } from "./plan-course-edition.ts";
 import { course, planCourse } from "./schema.ts";
 import {
   CatalogError,
@@ -89,14 +90,40 @@ export async function associatePlanCourse(
   return savePlanCourse(input, actorUserId, executor);
 }
 
-/** Review confirms membership and preserves any existing plan-specific fields. */
-export function associateReviewedPlanCourse(
-  input: Pick<AssociatePlanCourseInput, "studyPlanId" | "courseId">,
-  review: { captureId: string; extractionId: string },
+/** Attach the reviewed extraction to the effective edition, even on reuse. */
+export async function associateReviewedEdition(
+  edition: { id: string; courseId: string; academicYear: string },
+  review: {
+    captureId: string;
+    extractionId: string;
+    studyPlanIds: readonly string[];
+  },
   actorUserId: string,
   tx: DbTransaction,
 ) {
-  return savePlanCourse(input, actorUserId, tx, review);
+  const { courseId, academicYear } = edition;
+  const { captureId, extractionId } = review;
+  for (const studyPlanId of review.studyPlanIds) {
+    await savePlanCourse({ studyPlanId, courseId }, actorUserId, tx, {
+      captureId,
+      extractionId,
+    });
+    const metadata = { studyPlanId, courseId, academicYear, extractionId };
+    if (
+      await insertPlanCourseEdition(tx, { ...metadata, editionId: edition.id })
+    ) {
+      await recordAuditEvent(
+        {
+          actorUserId,
+          action: "catalog.plan_course_edition_associated",
+          subjectType: "course_edition",
+          subjectId: edition.id,
+          metadata,
+        },
+        tx,
+      );
+    }
+  }
 }
 
 async function savePlanCourse(

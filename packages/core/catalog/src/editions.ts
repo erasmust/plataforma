@@ -6,12 +6,18 @@ import {
   getExtractionOrigin,
   listFragmentsForExtraction,
   listGuideEditionEvidence,
+  requiresOriginPlan,
 } from "@ea/sources";
 import { and, asc, eq, inArray, type SQLWrapper, sql } from "drizzle-orm";
 import { z } from "zod";
 import { sameGuideProvenance } from "./guide-provenance.ts";
+import { validatePublicationPlans } from "./publication-plans.ts";
 import { currentEdition, type EditionRecord } from "./queries.ts";
-import { type CourseRecord, loadCourse } from "./registry.ts";
+import {
+  associateReviewedEdition,
+  type CourseRecord,
+  loadCourse,
+} from "./registry.ts";
 import { courseEdition } from "./schema.ts";
 import {
   academicYear,
@@ -265,6 +271,14 @@ export async function publishCourseEdition(
       throw new CatalogError("extraction_invalid");
     }
 
+    // A standalone draft has no explicit plan selection. Neither a source
+    // decision nor an old membership authorizes an origin publication.
+    await validatePublicationPlans(
+      validated.origin,
+      draft.academicYear,
+      [],
+      tx,
+    );
     const { current, reuse } = await resolvePublication(draft, validated, tx);
     if (reuse) return { edition: reuse, changed: false };
     return publishDraft(draft.id, current?.id ?? null, actorUserId, tx, hooks);
@@ -273,7 +287,14 @@ export async function publishCourseEdition(
 
 /** Publishes a reviewed extraction in the caller's transaction. */
 export async function publishEditionFromReview(
-  input: Omit<CreateCourseDraftInput, "courseId">,
+  input: Omit<CreateCourseDraftInput, "courseId"> & {
+    review: {
+      captureId: string;
+      connector: string;
+      sourceUrl: string;
+      studyPlanIds: readonly string[];
+    };
+  },
   identity: CourseRecord,
   actorUserId: string,
   tx: DbTransaction,
@@ -281,6 +302,19 @@ export async function publishEditionFromReview(
 ): Promise<PublishCourseEditionResult> {
   const values = draftInput.parse({ ...input, courseId: identity.id });
   const validated = await validatedOrigin(values, identity, tx, true);
+  // The source read under review must still match the server evidence
+  // used to validate the plans before recording the terminal decision.
+  if (
+    input.review.captureId !== validated.origin.captureId ||
+    input.review.connector !== validated.origin.connector ||
+    input.review.sourceUrl !== validated.origin.sourceUrl
+  )
+    throw new CatalogError("extraction_invalid");
+  const review = {
+    captureId: validated.origin.captureId,
+    extractionId: values.extractionId,
+    studyPlanIds: input.review.studyPlanIds,
+  };
   const { current, reuse } = await resolvePublication(values, validated, tx);
   if (reuse) {
     // The capture becomes terminal even if all links already exist or no plan
@@ -302,6 +336,7 @@ export async function publishEditionFromReview(
     ) {
       throw new CatalogError("edition_provenance_conflict");
     }
+    await associateReviewedEdition(reuse, review, actorUserId, tx);
     return { edition: reuse, changed: false };
   }
   const draft = await insertDraft(
@@ -310,7 +345,14 @@ export async function publishEditionFromReview(
     actorUserId,
     tx,
   );
-  return publishDraft(draft.id, current?.id ?? null, actorUserId, tx, hooks);
+  return publishDraft(
+    draft.id,
+    current?.id ?? null,
+    actorUserId,
+    tx,
+    hooks,
+    review,
+  );
 }
 
 async function resolvePublication(
@@ -334,6 +376,12 @@ async function resolvePublication(
     previous.extraction.extractedFields.title ===
       origin.extraction.extractedFields.title
   ) {
+    if (
+      requiresOriginPlan(previous.connector) !==
+      requiresOriginPlan(origin.connector)
+    ) {
+      throw new CatalogError("edition_provenance_conflict");
+    }
     return { current, reuse: current };
   }
   if (origin.capturedAt <= previous.capturedAt) {
@@ -348,6 +396,7 @@ async function publishDraft(
   actorUserId: string,
   tx: DbTransaction,
   hooks?: PublishCourseEditionHooks,
+  review?: Parameters<typeof associateReviewedEdition>[1],
 ): Promise<PublishCourseEditionResult> {
   const [edition] = await tx
     .update(courseEdition)
@@ -374,6 +423,7 @@ async function publishDraft(
     },
     tx,
   );
+  if (review) await associateReviewedEdition(edition, review, actorUserId, tx);
   if (edition.supersedesEditionId && hooks?.onEditionSuperseded) {
     await hooks.onEditionSuperseded(
       {
