@@ -45,11 +45,33 @@ function belongsToInstitution(url: URL, website: URL) {
   );
 }
 
+function confirmsVersion(
+  plan: CurrentStudyPlanRecord,
+  label: string,
+  value: string,
+  sameCentreGuide: boolean,
+) {
+  const { code, degreeName } = plan;
+  const version = value.replace(/ (?:vigente (?:en el|para el)|del)$/iu, "");
+  if (version === code || version === `${code} - ${degreeName}`) return true;
+  // Only the guide that identifies this version and centre can substantiate
+  // the formal graduate title. Keep the complete discipline and quote intact.
+  const prefix = "Grado en ";
+  return (
+    sameCentreGuide &&
+    label === "titulación" &&
+    degreeName.startsWith(prefix) &&
+    degreeName.length > prefix.length &&
+    value === `${code} - Graduado/a en ${degreeName.slice(prefix.length)}`
+  );
+}
+
 // Read entire labelled values. Finding independent tokens in arbitrary prose
 // could join the year of one plan to another plan's subject or centre.
 function confirmsQuote(
   plan: CurrentStudyPlanRecord,
   guide: OriginGuideVerifiableFacts,
+  guideUrl: string,
 ) {
   const { code, sourceQuote } = plan;
   const { academicYear, portalCentreCode, subjectCode, portalPlanCode } = guide;
@@ -78,12 +100,11 @@ function confirmsQuote(
       case "plan de estudios":
       case "titulación": {
         key = "plan";
-        const version = value.replace(
-          / (?:vigente (?:en el|para el)|del)$/iu,
-          "",
-        );
-        if (version !== code && version !== `${code} - ${plan.degreeName}`)
-          return false;
+        const sameCentreGuide =
+          portalCentreCode !== null &&
+          code === portalPlanCode &&
+          plan.sourceUrl === guideUrl;
+        if (!confirmsVersion(plan, label, value, sameCentreGuide)) return false;
         break;
       }
       case "curso":
@@ -203,7 +224,7 @@ export async function validatePublicationPlans(
     if (
       codes.has(plan.code) ||
       !coversYear(plan, academicYear) ||
-      !confirmsQuote(plan, guide)
+      !confirmsQuote(plan, guide, origin.sourceUrl)
     ) {
       throw new CatalogError("plan_course_conflict");
     }

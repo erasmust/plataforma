@@ -190,6 +190,35 @@ describe("reviewed plans for one edition", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("recognizes the formal graduate title only on the exact guide with unchanged discipline", async () => {
+    const degreeName = "Grado en Estudios de Ejemplo";
+    const sourceQuote = centrePlan.sourceQuote.replace(
+      centrePlan.degreeName,
+      "Graduado/a en Estudios de Ejemplo",
+    );
+    const plan = { ...centrePlan, degreeName, sourceQuote };
+    await expect(verify([plan], centreGuide)).resolves.toBeUndefined();
+    for (const change of [
+      { degreeName: "Doble Grado en Estudios de Ejemplo" },
+      { degreeName: "Grado en Estudios de Ejemplos" },
+      { degreeName: "Grado en estudios de ejemplo" },
+      { degreeName: "Máster en Estudios de Ejemplo" },
+      { sourceQuote: sourceQuote.replace("Graduado/a", "Graduado") },
+      { sourceQuote: sourceQuote.replace("Titulación:", "Plan:") },
+      {
+        sourceQuote: sourceQuote.replace("Ejemplo Centro", "Ejemplo II Centro"),
+      },
+      { sourceQuote: sourceQuote.replace("861", "860") },
+      { sourceQuote: sourceQuote.replace("840", "841") },
+      { sourceQuote: sourceQuote.replace("2026/27", "2025/26") },
+      { sourceUrl: new URL("/other", plan.sourceUrl).href },
+    ]) {
+      await expect(
+        verify([{ ...plan, ...change }], centreGuide),
+      ).rejects.toBeInstanceOf(CatalogError);
+    }
+  });
+
   it("allows a registered name to start with a field label after the code", async () => {
     const degreeName = "Titulación de Ejemplo";
     const centreName = "Centro de Ejemplo";

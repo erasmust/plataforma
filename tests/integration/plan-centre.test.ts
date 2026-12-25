@@ -38,37 +38,40 @@ vi.mock(
 
 const actor = "synthetic-centre-reviewer";
 const academicYear = "2032-33";
-const code = `LAB-${randomUUID()}`;
 const centre = "Escuela de Ejemplo";
-const degree = "Grado de Ejemplo";
 // Exercise the connector's URL grammar without fetching any documents.
-const sourceUrl = buildUamGuideUrl({
-  formFields: {
-    _anoAcademico: "2032",
-    _centroDesc: "840",
-    _codAsignatura: code,
-    _codigoCurso: "3",
-    _codigoPlan: "861",
-    _estudioDesc: "1234",
-    _numGrupos: "11,12",
-    entradaPublica: "true",
-    idiomaPais: "es.ES",
-    incomingStudent: "N",
-  },
-});
+const guideUrl = (code: string) =>
+  buildUamGuideUrl({
+    formFields: {
+      _anoAcademico: "2032",
+      _centroDesc: "840",
+      _codAsignatura: code,
+      _codigoCurso: "3",
+      _codigoPlan: "861",
+      _estudioDesc: "1234",
+      _numGrupos: "11,12",
+      entradaPublica: "true",
+      idiomaPais: "es.ES",
+      incomingStudent: "N",
+    },
+  });
 
 async function register(kind: EntryKind, fields: object) {
   const saved = await saveEntry(
     kind,
     null,
-    { sourceUrl, sourceQuote: "Registro ficticio.", ...fields },
+    {
+      sourceUrl: "https://www.example.test/registry",
+      sourceQuote: "Registro ficticio.",
+      ...fields,
+    },
     actor,
   );
   if (!saved.ok) throw new Error(saved.error);
   return saved.id;
 }
 
-async function capture(institutionId: string) {
+async function capture(institutionId: string, sourceUrl: string, code: string) {
   const source = await registerSource({
     institutionId,
     url: sourceUrl,
@@ -106,51 +109,67 @@ async function capture(institutionId: string) {
 
 afterAll(closeDb);
 
-it("binds the portal centre code to the registered name in the literal plan evidence", async () => {
-  const institutionId = await register("institution", {
-    name: "Universidad de Ejemplo",
-    code: randomUUID(),
-    country: "País ficticio",
-    website: "https://www.example.test",
-  });
-  const centreId = await register("centre", { institutionId, name: centre });
-  const degreeId = await register("degree", {
-    institutionId,
-    centreId,
-    name: degree,
-    level: "Grado",
-  });
-  const guide = await capture(institutionId);
-  const publish = (studyPlanId: string) =>
-    publishReviewedCapture(
-      { ...guide, studyPlanId, academicYear, periodNormalized: "S1" },
+it.each([
+  ["Grado de Ejemplo", "Grado de Ejemplo"],
+  ["Grado en Estudios de Ejemplo", "Graduado/a en Estudios de Ejemplo"],
+])(
+  "binds the portal centre and the title of %s to the registered degree",
+  async (degree, title) => {
+    const code = `LAB-${randomUUID()}`;
+    const sourceUrl = guideUrl(code);
+    const institutionId = await register("institution", {
+      name: "Universidad de Ejemplo",
+      code: randomUUID(),
+      country: "País ficticio",
+      website: "https://www.example.test",
+    });
+    const centreId = await register("centre", { institutionId, name: centre });
+    const degreeId = await register("degree", {
+      institutionId,
+      centreId,
+      name: degree,
+      level: "Grado",
+    });
+    const guide = await capture(institutionId, sourceUrl, code);
+    const publish = (studyPlanId: string) =>
+      publishReviewedCapture(
+        { ...guide, studyPlanId, academicYear, periodNormalized: "S1" },
+        actor,
+      );
+    const record = (name: string) => ({
+      degreeId,
+      code: "861",
+      validAcademicYear: academicYear,
+      sourceUrl,
+      sourceQuote: `Titulación: 861 - ${title} Centro: 840 - ${name} Tipo de enseñanza: Presencial Curso Académico: 2032/33`,
+    });
+    const previous = await register("studyPlan", record("Escuela Ajena"));
+    const before = await getReviewDetail(guide.captureId);
+    await expect(publish(previous)).rejects.toMatchObject({
+      reason: "plan_course_conflict",
+    });
+    expect((await getReviewDetail(guide.captureId))?.reviews).toEqual(
+      before?.reviews,
+    );
+    expect(await listPublicEditions({ institutionId })).toEqual([]);
+
+    const current = await saveEntry(
+      "studyPlan",
+      previous,
+      record(centre),
       actor,
     );
-  const record = (name: string) => ({
-    degreeId,
-    code: "861",
-    validAcademicYear: academicYear,
-    sourceUrl,
-    sourceQuote: `Titulación: 861 - ${degree} Centro: 840 - ${name} Tipo de enseñanza: Presencial Curso Académico: 2032/33`,
-  });
-  const previous = await register("studyPlan", record("Escuela Ajena"));
-  const before = await getReviewDetail(guide.captureId);
-  await expect(publish(previous)).rejects.toMatchObject({
-    reason: "plan_course_conflict",
-  });
-  expect((await getReviewDetail(guide.captureId))?.reviews).toEqual(
-    before?.reviews,
-  );
-  expect(await listPublicEditions({ institutionId })).toEqual([]);
-
-  const current = await saveEntry("studyPlan", previous, record(centre), actor);
-  if (!current.ok) throw new Error(current.error);
-  await expect(publish(current.id)).resolves.toMatchObject({ changed: true });
-  expect(await listPublicEditions({ studyPlanId: previous })).toEqual([]);
-  expect(await listPublicEditions({ studyPlanId: current.id })).toEqual([
-    expect.objectContaining({ code, sourceUrl, periodNormalized: "S1" }),
-  ]);
-  expect(await listCurrentEditions({ studyPlanId: current.id })).toEqual([
-    expect.objectContaining({ academicYear, extractionId: guide.extractionId }),
-  ]);
-});
+    if (!current.ok) throw new Error(current.error);
+    await expect(publish(current.id)).resolves.toMatchObject({ changed: true });
+    expect(await listPublicEditions({ studyPlanId: previous })).toEqual([]);
+    expect(await listPublicEditions({ studyPlanId: current.id })).toEqual([
+      expect.objectContaining({ code, sourceUrl, periodNormalized: "S1" }),
+    ]);
+    expect(await listCurrentEditions({ studyPlanId: current.id })).toEqual([
+      expect.objectContaining({
+        academicYear,
+        extractionId: guide.extractionId,
+      }),
+    ]);
+  },
+);
