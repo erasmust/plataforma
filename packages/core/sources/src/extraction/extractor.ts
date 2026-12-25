@@ -524,6 +524,7 @@ function resolveCreditEvidence(
     baseOffset: number,
     source: CreditCandidateSource,
     lineStart?: number,
+    labelSystem?: string | null,
   ) => {
     const trimmed = rawText.trim();
     if (!trimmed) return;
@@ -575,7 +576,13 @@ function resolveCreditEvidence(
           startOffset,
           endOffset,
         },
-        parsed: hit.parsed,
+        // An explicit unit in a label is evidence, unlike a section default.
+        parsed:
+          hit.parsed.ok &&
+          labelSystem &&
+          labelSystem !== hit.parsed.credits.system
+            ? { ok: false, reason: "conflicting_values" }
+            : hit.parsed,
         source,
         explicitSystem: detectExplicitCreditSystem(hit.text) !== null,
       });
@@ -654,6 +661,8 @@ function resolveCreditEvidence(
               pair.selector ?? (profile.originalHtmlAnchors ? null : undefined),
               offset,
               "label",
+              undefined,
+              detectExplicitCreditSystem(pair.label),
             );
           }
         }

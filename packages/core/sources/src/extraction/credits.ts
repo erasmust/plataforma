@@ -12,7 +12,7 @@ const CREDIT_SYSTEM_PATTERNS: { pattern: RegExp; system: string }[] = [
   { pattern: /\bECTS\b/i, system: "ECTS" },
   { pattern: /\b(?:hp|h[oö]gskolepo[aä]ng)\b/i, system: "hp" },
   {
-    pattern: /\b(?:credit\s+points?|leistungspunkte?|CP|LP)\b/i,
+    pattern: /\b(?:credit\s+points?|leistungspunkte|CP|LP)\b/i,
     system: "CP",
   },
   { pattern: /\bCATS\b/i, system: "CATS" },
@@ -112,7 +112,7 @@ function parseUnitBoundSingleCredit(
     ok: true,
     credits: {
       value,
-      system: detectCreditSystem(raw, defaultSystem),
+      system: detectExplicitCreditSystem(raw) ?? defaultSystem ?? "unknown",
       raw,
     },
   };
@@ -216,6 +216,12 @@ export function findUnitBoundCreditMatches(
 }
 
 export function detectExplicitCreditSystem(raw: string): string | null {
+  return (
+    matchCreditSystem(raw) ?? (/\bleistungspunkt\b/i.test(raw) ? "CP" : null)
+  );
+}
+
+function matchCreditSystem(raw: string): string | null {
   for (const { pattern, system } of CREDIT_SYSTEM_PATTERNS) {
     if (pattern.test(raw)) return system;
   }
@@ -223,7 +229,7 @@ export function detectExplicitCreditSystem(raw: string): string | null {
 }
 
 function detectCreditSystem(raw: string, defaultSystem?: string): string {
-  return detectExplicitCreditSystem(raw) ?? defaultSystem ?? "unknown";
+  return matchCreditSystem(raw) ?? defaultSystem ?? "unknown";
 }
 
 function isZeroDecimal(exactValue: string): boolean {

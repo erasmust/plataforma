@@ -626,26 +626,6 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
       },
     ],
     [
-      "standalone ECTS label with German singular Leistungspunkt honors explicit CP",
-      ["ECTS: 1 Leistungspunkt"],
-      {
-        value: "1",
-        system: "CP",
-        raw: "1 Leistungspunkt",
-        section: "Content",
-      },
-    ],
-    [
-      "nested ECTS label with German singular Leistungspunkt inside Credits and grades",
-      ["Credits and grades", "ECTS: 1 Leistungspunkt"],
-      {
-        value: "1",
-        system: "CP",
-        raw: "1 Leistungspunkt",
-        section: "Credits and grades",
-      },
-    ],
-    [
       "en-dash punctuation separator before 6 CP",
       ["Credits and grades", "Written exam (90 min) – 6 CP."],
       { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
@@ -900,6 +880,21 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
       "dedicated Credit points label with en-dash negative",
       ["Credit points: \u20136"],
       "doubtful:credits:non_positive_credits",
+    ],
+    [
+      "standalone ECTS label disagrees with the singular German CP unit",
+      ["ECTS: 1 Leistungspunkt"],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "nested ECTS label disagrees with the singular German CP unit",
+      ["Credits and grades", "ECTS: 1 Leistungspunkt"],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "dedicated label conflicts with an explicit CP unit",
+      ["ECTS: 6 CP"],
+      "doubtful:credits:conflicting_values",
     ],
     [
       "contradictory slash units CP / ECTS",
