@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import type { Actor } from "@ea/identity";
 import { describe, expect, it, vi } from "vitest";
 import { type Link, reviewSemester } from "./fixtures/arrival-return-links.ts";
@@ -91,10 +90,28 @@ function journey(
         entry.url === source.url &&
         entry.url === task.evidence?.sourceUrl,
     );
-    const conflictingReviews = others.some(
-      (entry) => !isDeepStrictEqual(entry, candidate),
-    );
-    const review = conflictingReviews ? undefined : candidate;
+    // El ámbito puede incluir datos de configuración ajenos al resultado de la revisión.
+    const conflictingReviews =
+      candidate !== undefined &&
+      others.some(
+        (entry) =>
+          entry.reviewer !== candidate.reviewer ||
+          entry.status !== candidate.status ||
+          entry.instructionsVerifiedAt !== candidate.instructionsVerifiedAt,
+      );
+    const review: Reviews[number] | undefined =
+      candidate && !conflictingReviews
+        ? {
+            institution: source.institution,
+            campus: source.campus,
+            stage,
+            semester,
+            url: source.url,
+            reviewer: candidate.reviewer,
+            status: candidate.status,
+            instructionsVerifiedAt: candidate.instructionsVerifiedAt,
+          }
+        : undefined;
     const evidence =
       review?.status === "reachable" &&
       review.instructionsVerifiedAt !== null &&
@@ -104,6 +121,19 @@ function journey(
     return { ...task, evidence, review, conflictingReviews };
   }
   return { ...tasks, resume };
+}
+
+function completeAndReopen(
+  update: ReturnType<typeof journey>["update"],
+  stage: Link["stage"],
+  now: Date,
+) {
+  expect(update(owner, stage, now, 0, complete)).toBe("updated");
+  const remindAt = now.getTime() + 1;
+  expect(update(owner, stage, now, 1, { kind: "reopen", remindAt })).toBe(
+    "updated",
+  );
+  return new Date(remindAt);
 }
 
 describe("M5-05 · itinerario ficticio de una estancia", () => {
@@ -392,6 +422,8 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
   it.each([
     ["enlace roto", {}, 404],
     ["acceso restringido", { robots: false }, 200],
+    ["revisión pendiente", {}, 301],
+    ["fecha ausente", { instructionsVerifiedAt: null }, 200],
     [
       "otra fecha de verificación",
       { instructionsVerifiedAt: "2031-01-20" },
@@ -400,32 +432,77 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
   ] as const)(
     "retira la cita en ambos órdenes si las revisiones discrepan por %s",
     (_, change, response) => {
-      const { resume } = journey();
-      const simulate = vi
-        .fn<() => 200 | 404>()
-        .mockReturnValueOnce(200)
-        .mockReturnValue(response);
-      const reviews = reviewSemester(
-        guide,
-        "2031-1",
-        [guide, { ...guide, ...change }],
-        simulate,
-      );
+      for (const stage of ["arrival", "return"] as const) {
+        const { resume, update, read } = journey();
+        const link = sources[stage];
+        const reviews = [
+          ...reviewSemester(link, "2031-2", [link], () => 200),
+          ...reviewSemester(
+            link,
+            "2031-2",
+            [{ ...link, ...change }],
+            () => response,
+          ),
+        ];
+        expect(reviews).toHaveLength(2);
+        const histories = [reviews, reviews.toReversed()];
+        const original = structuredClone(histories);
+        for (const history of histories) {
+          expect(
+            resume(owner, stage, followUp, "2031-2", history),
+          ).toMatchObject({
+            revision: 0,
+            conflictingReviews: true,
+            evidence: null,
+            review: undefined,
+          });
+        }
+        const due = completeAndReopen(update, stage, followUp);
+        const reopened = read(owner, stage, due);
+        expect(reopened).toMatchObject({
+          reminderDue: true,
+          completedAt: null,
+          evidence: guidance[stage],
+          pending: pending(stage === "arrival" ? "registration" : "closure"),
+        });
+        for (const history of histories) {
+          expect(resume(owner, stage, due, "2031-2", history)).toEqual({
+            ...reopened,
+            conflictingReviews: true,
+            evidence: null,
+            review: undefined,
+          });
+        }
+        expect(histories).toEqual(original);
+        expect(read(owner, stage, due)).toEqual(reopened);
+      }
+    },
+  );
+
+  it.each(["arrival", "return"] as const)(
+    "en %s las revisiones equivalentes con ámbito mínimo o ampliado coinciden en ambos órdenes",
+    (stage) => {
+      const { resume, update } = journey();
+      const link = sources[stage];
+      const scope = { ...destination, stage };
+      const minimal = reviewSemester(scope, "2031-1", [link], () => 200);
+      const extended = reviewSemester(link, "2031-1", [link], () => 200);
+      const reviews = [...minimal, ...extended];
       expect(reviews).toHaveLength(2);
       const histories = [reviews, reviews.toReversed()];
       const original = structuredClone(histories);
-      const results = histories.map((history) =>
-        resume(owner, "arrival", arrival, "2031-1", history),
-      );
-      expect(histories).toEqual(original);
-      for (const result of results) {
+      const due = completeAndReopen(update, stage, departure);
+      for (const history of histories) {
+        const result = resume(owner, stage, due, "2031-1", history);
         expect(result).toMatchObject({
-          conflictingReviews: true,
-          evidence: null,
-          review: undefined,
-          pending: pending("registration"),
+          reminderDue: true,
+          completedAt: null,
+          evidence: guidance[stage],
+          conflictingReviews: false,
         });
+        expect(result.review).toEqual(minimal[0]);
       }
+      expect(histories).toEqual(original);
     },
   );
 
