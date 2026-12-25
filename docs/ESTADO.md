@@ -36,7 +36,7 @@
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
-**Fichas de destinos (#393, D41).** Preparar la evaluación por fuente y titulación de Amberes y Sapienza.
+**Fichas de destinos (#393, D41).** Contrastar las [fichas de Amberes y Sapienza](DOMINIO.md) con las condiciones de cada ruta y las restricciones de intercambio antes de plantear un conector. Ninguna fuente está activada. La aportación manual sigue limitada al ensayo ficticio de #420.
 
 **Cobertura de destinos (D29, D31 y D42).** El adaptador de I1-19 (#336) se ha probado con documentos ficticios. El montaje y la carga siguen en pausa. Por ahora, cotejar códigos y citas y hacer pruebas locales sin credenciales. Queda por comprobar el recorrido del equipo con el diseño de Fernán.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
 - 25/12/2026 · I1-09 (#19). Las extracciones posteriores a la decisión de su captura quedan fuera del recuento de revisadas, sin reabrir la cola.
 - 25/12/2026 · M7-01 (#396). El cribado diferencia el idioma docente del certificado, identifica los cursos de las guías y cuenta los destinos ocultos por falta de datos.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
 - 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
 - 25/12/2026 · M7-01 (#415). El contrato interno de oferta separa la identidad de la revisión de condiciones y fuentes. Los vínculos con las ediciones se ensayan con datos ficticios.
-- 25/12/2026 · I1-11 (#21). En las pruebas de Łódź, FU-10 1.3.2 retira cargos compuestos y señala para revisión las entradas ambiguas sin corroboración independiente.
