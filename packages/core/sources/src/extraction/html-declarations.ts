@@ -26,7 +26,7 @@ function matches(value: string, pattern: RegExp): boolean {
 }
 
 const CONDITIONAL_LANGUAGE_PATTERN =
-  /(?:\b(?:19|20)\d{2}\b|:|\b(?:except|unless|depends|upon\s+request|if\s+needed|semester|spring|autumn|fall|winter|summer|only\s+in|will\s+be)\b)/i;
+  /(?:\b(?:19|20)\d{2}\b|:|\b(?:except|unless|depends|(?:if|on|upon)\s+request(?:ed)?|if\s+needed|semester|spring|autumn|fall|winter|summer|only\s+in|will\s+be)\b)/i;
 
 export function isConditionalOrUnstructuredLanguage(
   raw: string,

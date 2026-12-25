@@ -424,6 +424,47 @@ describe("FU-03 · Brno FIT connector (brno-fit-html)", () => {
       expect(serialized).not.toContain(forbidden);
     }
   });
+
+  it.each([
+    "English if requested",
+    "English on request",
+    "English upon request",
+  ])(
+    "flags conditional language declaration %j for review without asserting it",
+    async (rawLanguage) => {
+      const html = `<html><body><main>
+        <h1>Synthetic Algorithms</h1>
+        <table>
+          <tr><th>Abbreviation</th><td>IALe</td></tr>
+          <tr><th>Credits</th><td>5 credits</td></tr>
+          <tr><th>Semester</th><td>Winter</td></tr>
+          <tr><th>Language of instruction</th><td>${rawLanguage}</td></tr>
+        </table>
+        <h2>Syllabus</h2>
+        <p>Graph algorithms and shortest paths.</p>
+      </main></body></html>`;
+
+      const extracted = await extractDocument(
+        { bytes: utf8(html), contentType: "text/html; charset=utf-8" },
+        brnoFitExtractionProfile,
+      );
+
+      expect(extracted.fields.languages).toEqual([]);
+      expect(extracted.qualityReport.needsReview).toBe(true);
+      expect(extracted.qualityReport.doubtfulFields).toContainEqual({
+        field: "languages",
+        reason: "conditional_language",
+      });
+      expect(extracted.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      const languageFragments = extracted.fragments.filter(
+        (fragment) => fragment.field === "languages",
+      );
+      expect(languageFragments).toHaveLength(1);
+      expect(languageFragments[0]?.text).toBe(rawLanguage);
+    },
+  );
 });
 
 describe("FU-04 · Jönköping JTH connector (jonkoping-syllabus-html)", () => {
