@@ -28,7 +28,7 @@
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. FU-01 `1.8.0` (#305) excluye el título de portada acreditado repetido en el margen superior de contenidos y resultados sobre PDF ficticios, con sus huellas y avisos comprobados; el [recuento sintético](https://github.com/erasmust/plataforma/issues/235#issuecomment-7896414414) está anotado en #235. Repetir después el cotejo privado de las 3.038 guías bajo D18. Mantener separadas las dudas de título de la URJC y las cuatro reservas de idioma de la UAM.
 
-**Milán (#353, #21).** El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
+**Milán (#353, #21).** Mantener en espera la reextracción y la publicación. Contrastar en la cola de revisión los títulos, los créditos y el temario tras la retirada de datos docentes con FU-09 1.2.2. El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.2` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
 - 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
 - 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-03, M5-05 y S-17. D43 a D45 delimitan los ensayos de propuesta, seguimiento y conservación por finalidad.
 - 25/12/2026 · I1-14 (#457). El servidor valida todos los planes antes de publicar una guía de origen que los requiere y limita la consulta a las ediciones acreditadas para cada versión.
 - 25/12/2026 · I1-09 (#19). FU-01 1.9.0 distingue el rótulo aislado «Código Ético» de los indicios de código de asignatura en secciones retiradas.
-- 25/12/2026 · D39–D42. Fernán concreta el guardado de ofertas y la comparación, la protección de los indicadores y la evaluación de dos destinos. El montaje de cobertura sigue en pausa.
