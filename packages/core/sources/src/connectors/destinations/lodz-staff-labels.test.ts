@@ -1,0 +1,1884 @@
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../../extraction/extractor.ts";
+import type { ExtractionOutput } from "../../extraction/types.ts";
+import { computeFingerprints } from "../../normalizer.ts";
+import {
+  AGH_CONNECTOR_ID,
+  AGH_NORMALIZER_VERSION,
+  aghConnector,
+  aghExtractionProfile,
+  LODZ_CONNECTOR_ID,
+  LODZ_NORMALIZER_VERSION,
+  lodzConnector,
+  lodzExtractionProfile,
+} from "./sylabus-pl.ts";
+
+const utf8 = (html: string) => new TextEncoder().encode(html);
+
+const lodzInput = (html: string) => ({
+  bytes: utf8(html),
+  contentType: "text/html; charset=utf-8",
+  url: "https://sylabus.p.lodz.pl/en/document/synthetic-guide.html",
+});
+
+function allSerializedSections(output: ExtractionOutput): string {
+  return output.document.sections
+    .map((section) =>
+      [
+        section.heading ?? "",
+        section.path.join(" > "),
+        section.text,
+        ...section.pairs.map((pair) => `${pair.label}: ${pair.value}`),
+      ].join("\n"),
+    )
+    .join("\n\n");
+}
+
+function allFragmentText(output: ExtractionOutput): string {
+  return output.fragments
+    .map((fragment) => `${fragment.locator.section ?? ""}\n${fragment.text}`)
+    .join("\n\n");
+}
+
+function assertStaffExcluded(
+  extraction: ExtractionOutput,
+  normalized: string | null,
+  markers: readonly string[],
+) {
+  expect(normalized).not.toBeNull();
+  const sectionsText = allSerializedSections(extraction);
+  const fragmentsText = allFragmentText(extraction);
+  const fullPayload = JSON.stringify(extraction);
+
+  for (const marker of markers) {
+    expect(sectionsText).not.toContain(marker);
+    expect(fragmentsText).not.toContain(marker);
+    expect(fullPayload).not.toContain(marker);
+    expect(normalized).not.toContain(marker);
+  }
+}
+
+describe("FU-10 · Lodz academic responsibility staff labels", () => {
+  it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
+    expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
+    expect(lodzExtractionProfile.version).toBe("1.3.0");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.0");
+    expect(lodzConnector.normalizer.version).toBe(
+      "lodz-sylabus-html-norm@1.3.0",
+    );
+
+    const sample = lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Distributed Storage</div>
+      <dl>
+        <dt>Course code</dt><dd>S02-CSC-1SO-00101-00</dd>
+        <dt>Total ECTS points</dt><dd>5</dd>
+        <dt>Period</dt><dd>Semester 4</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      <h2>Course contents</h2>
+      <p>Partitioning, replication protocols and failure detection.</p>
+    </main></body></html>`);
+
+    const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
+    expect(lodzExtraction.extractorVersion).toBe(
+      "rules@1.0.0+lodz-sylabus-html@1.3.0",
+    );
+
+    // FU-07 (AGH) must remain completely unchanged.
+    expect(aghExtractionProfile.profileId).toBe(AGH_CONNECTOR_ID);
+    expect(aghExtractionProfile.version).toBe("1.4.1");
+    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.0");
+    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.0");
+    expect(aghExtractionProfile.pii?.inlineLinePatterns).toBeUndefined();
+    expect(
+      aghExtractionProfile.pii?.htmlStructuredInlineFields,
+    ).toBeUndefined();
+    expect(lodzExtractionProfile.pii?.htmlStructuredInlineFields).toBe(true);
+
+    const aghGuide = {
+      bytes: utf8(`<html><body><main>
+        <div class="syllabus-name">Synthetic AGH Systems</div>
+        <dl>
+          <dt>Course code</dt><dd>ECSCS.Ii1.09001.26</dd>
+          <dt>Lecture languages</dt><dd>English</dd>
+          <dt>Course coordinator</dt><dd>SYNTHETIC-AGH-STAFF</dd>
+        </dl>
+        <table><tr>
+          <td><div class="row_header">Period</div><div>Semester 2</div></td>
+          <td><div class="row_header">Number of ECTS credits</div><div>5</div></td>
+        </tr></table>
+        <h2>Program content</h2>
+        <p>Memory models, scheduling and synchronization.</p>
+      </main></body></html>`),
+      contentType: "text/html; charset=utf-8",
+      url: "https://sylabusy.agh.edu.pl/en/document/synthetic.html",
+    };
+
+    const aghExtraction = await extractDocument(aghGuide, aghExtractionProfile);
+    expect(aghExtraction.extractorVersion).toBe(
+      "rules@1.0.0+agh-sylabus-html@1.4.1",
+    );
+    expect(aghExtraction.fields.contents).toContain(
+      "Memory models, scheduling and synchronization.",
+    );
+    expect(aghExtraction.fields.period).toBe("Semester 2");
+    expect(JSON.stringify(aghExtraction)).not.toContain("SYNTHETIC-AGH-STAFF");
+  });
+
+  it.each([
+    [
+      "heading section adjacent to Contents - detailed selection",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><th>no.</th><th>Contents - detailed selection</th><th>Outcomes</th></tr>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td><td>U1</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td><td>U2</td></tr>
+          </table>
+        </div>
+        <h3>Chair of the Programme Board</h3>
+        <p>${marker}</p>
+        <div class="table-responsive">
+          <span class="cc-table-header">Teaching methods and techniques, passing conditions</span>
+          <table><tr><td>Laboratory</td><td>Written project report.</td></tr></table>
+        </div>
+      `,
+      "sections" as const,
+    ],
+    [
+      "cc-table-header custom heading block",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Chair of the Programme Board</span>
+          <table><tr><td>${marker}</td></tr></table>
+        </div>
+      `,
+      "sections" as const,
+    ],
+    [
+      "definition list inside syllabus section",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <dl>
+          <div>
+            <dt>Chair of the Programme Board</dt>
+            <dd>${marker}</dd>
+          </div>
+        </dl>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "two-cell table row inside detailed contents table",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
+            <tr><td>Chair of the Programme Board</td><td>${marker}</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+          </table>
+        </div>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "summary row_header cell next to academic fields",
+      (marker: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board</div><div>${marker}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "multi-column table header with trailing colon",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <table>
+          <thead>
+            <tr><th>Topic</th><th>Chair of the Programme Board:</th><th>Hours</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Relational algebra and query plans.</td><td>${marker}</td><td>15</td></tr>
+            <tr><td>Transactions and MVCC isolation.</td><td>${marker}</td><td>15</td></tr>
+          </tbody>
+        </table>
+      `,
+      "tableColumns" as const,
+    ],
+    [
+      "inline colon paragraph between syllabus paragraphs",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board: ${marker}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "bare label followed by value block between syllabus paragraphs",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board</p>
+        <p>${marker}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "inline strong label and br value between syllabus paragraphs",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div><strong>Chair of the Programme Board</strong><br/>${marker}</div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "trailing signature block after Contents - detailed selection without a new heading",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><th>no.</th><th>Contents - detailed selection</th><th>Outcomes</th></tr>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td><td>U1</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td><td>U2</td></tr>
+          </table>
+        </div>
+        <div class="syllabus-signature">
+          <div>Chair of the Programme Board</div>
+          <div>${marker}</div>
+        </div>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "single-line space-separated spans without colon",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div><span>Chair of the Programme Board</span> <span>${marker}</span></div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+  ])(
+    "excludes Chair of the Programme Board in %s from sections, syllabus fragments and AR-13",
+    async (_caseName, renderBody, expectedCounter) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Learning outcomes</h2>
+          <p>Design third normal form relational schemas.</p>
+          ${renderBody(marker)}
+        </main></body></html>`);
+
+      const alpha = buildGuide("SYNTHETIC-BOARD-CHAIR-ALPHA");
+      const beta = buildGuide("SYNTHETIC-BOARD-CHAIR-BETA");
+
+      const extraction = await extractDocument(alpha, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(alpha);
+
+      assertStaffExcluded(extraction, normalized, [
+        "Chair of the Programme Board",
+        "SYNTHETIC-BOARD-CHAIR-ALPHA",
+      ]);
+
+      expect(extraction.pii.totalRemoved).toBeGreaterThan(0);
+      expect(extraction.pii.breakdown[expectedCounter]).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(extraction.fields.learningOutcomes).toContain(
+        "Design third normal form relational schemas.",
+      );
+
+      const contentFragments = extraction.fragments.filter(
+        (fragment) => fragment.field === "contents",
+      );
+      expect(contentFragments.length).toBeGreaterThan(0);
+      expect(
+        contentFragments.map((fragment) => fragment.text).join("\n"),
+      ).toContain("Relational algebra and query plans.");
+      expect(
+        contentFragments.map((fragment) => fragment.text).join("\n"),
+      ).toContain("Transactions and MVCC isolation.");
+
+      const firstFp = await computeFingerprints(
+        alpha,
+        lodzConnector.normalizer,
+      );
+      const secondFp = await computeFingerprints(
+        beta,
+        lodzConnector.normalizer,
+      );
+      expect(secondFp.fileSha256).not.toBe(firstFp.fileSha256);
+      expect(secondFp.normalizedTextSha256).toBe(firstFp.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    "Chair of the Programme Board",
+    "Chair of the Program Board",
+    "Chairman of the Programme Board",
+    "Chairperson of the Programme Board",
+    "Chairwoman of the Program Board",
+    "Chair of Programme Board",
+    "Chair of the Study Programme Board",
+    "Chair of the Programme Council",
+    "Head of the Programme Board",
+    "Programme Board Chair",
+    "Przewodniczący Rady Programowej",
+    "Przewodnicząca Rady Programowej",
+    "Przewodniczący Rady Kierunku",
+    "Przewodnicząca Rady Kierunku",
+    "Przewodniczący/a Rady Kierunku",
+    "Przewodniczący(a) Rady Programowej",
+    "Przewodniczący / Przewodnicząca Rady Kierunku",
+    "Przewodniczący Rady Programowej Kierunku",
+    "Przewodniczący Rady Programowej Kierunku studiów",
+    "Przewodniczący Rady Kierunku studiów",
+    "Przewodniczacy Rady Programowej",
+    "Chair of the Programme Board / Przewodniczący Rady Programowej",
+    "Chair of the Programme Board / Przewodniczący Rady Kierunku",
+    "Przewodniczący Rady Kierunku / Chair of the Programme Board",
+    "Przewodnicząca Rady Programowej / Chair of the Programme Board",
+    "Chair of the Programme Board (Przewodniczący Rady Programowej)",
+    "Przewodniczący Rady Kierunku (Chair of the Programme Board)",
+    "Chair of the Programme Board - Przewodniczący Rady Programowej",
+    "Chair of the Programme Board – Przewodniczący Rady Kierunku",
+    "Course coordinator / Koordynator przedmiotu",
+    "Person responsible for the course / Osoba odpowiedzialna za przedmiot",
+    "Academic teacher / Nauczyciel akademicki",
+    "Course instructor(s) / Prowadzący zajęcia",
+  ])(
+    "strips English, Polish and bilingual label variant %j across heading, table, dl and inline forms",
+    async (label) => {
+      const markerOne = "SYNTHETIC-MARKER-ONE";
+      const markerTwo = "SYNTHETIC-MARKER-TWO";
+      const markerThree = "SYNTHETIC-MARKER-THREE";
+      const markerFour = "SYNTHETIC-MARKER-FOUR";
+      const markerFive = "SYNTHETIC-MARKER-FIVE";
+
+      const buildVariant = (suffix: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Operating Systems</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>S02-CSC-1SO-00210-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+            <dt>${label}</dt><dd>${markerOne}-${suffix}<br/>prof. uczelni</dd>
+          </dl>
+          <table>
+            <tr><td>Period</td><td>Semester 2</td></tr>
+            <tr><td>Total ECTS points</td><td>5</td></tr>
+            <tr><td>${label}</td><td>${markerTwo}-${suffix}<br/>dr hab.</td></tr>
+          </table>
+          <h2>${label}</h2>
+          <p>${markerThree}-${suffix}</p>
+          <h2>Course contents</h2>
+          <p>Process scheduling and virtual memory paging.</p>
+          <p>${label}: ${markerFour}-${suffix}</p>
+          <p>${label}</p>
+          <p>${markerFive}-${suffix}</p>
+          <p>File systems, journaling and I/O schedulers.</p>
+          <h2>Learning outcomes</h2>
+          <p>Analyze concurrency hazards and deadlock prevention.</p>
+        </main></body></html>`);
+
+      const first = buildVariant("A");
+      const second = buildVariant("B");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        label,
+        markerOne,
+        markerTwo,
+        markerThree,
+        markerFour,
+        markerFive,
+        "prof. uczelni",
+        "dr hab.",
+      ]);
+
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields.code).toBe("S02-CSC-1SO-00210-00");
+      expect(extraction.fields.credits).toEqual({
+        value: "5",
+        system: "ECTS",
+        raw: "5",
+      });
+      expect(extraction.fields.period).toBe("Semester 2");
+      expect(extraction.fields.languages).toEqual(["English"]);
+      expect(extraction.fields.contents).toContain(
+        "Process scheduling and virtual memory paging.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "File systems, journaling and I/O schedulers.",
+      );
+      expect(extraction.fields.learningOutcomes).toContain(
+        "Analyze concurrency hazards and deadlock prevention.",
+      );
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    "Chair of the Programme Board / Course coordinator",
+    "Chair of the Programme Board (Course coordinator)",
+    "Chair of the Programme Board -",
+  ])(
+    "treats bare label %j as awaiting a next-line value without leaking it or dropping neighboring syllabus text",
+    async (label) => {
+      const buildGuide = (suffix: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Learning outcomes</h2>
+          <p>Design third normal form relational schemas.</p>
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          <p>${label}</p>
+          <p>SYNTHETIC-NEXT-LINE-P-${suffix}</p>
+          <p>Index structures and join algorithms.</p>
+          <div><strong>${label}</strong><br/>SYNTHETIC-NEXT-LINE-BR-${suffix}</div>
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("ALPHA");
+      const second = buildGuide("BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        label,
+        "SYNTHETIC-NEXT-LINE-P-ALPHA",
+        "SYNTHETIC-NEXT-LINE-BR-ALPHA",
+      ]);
+
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Index structures and join algorithms.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Index structures and join algorithms.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    [
+      "dash-separated inline value",
+      (marker: string) => `<p>Chair of the Programme Board - ${marker}</p>`,
+    ],
+    [
+      "slash-paired mixed roles with space-separated inline value",
+      (marker: string) =>
+        `<p>Chair of the Programme Board / Course coordinator ${marker}</p>`,
+    ],
+    [
+      "parenthesized mixed roles with space-separated inline value",
+      (marker: string) =>
+        `<p>Chair of the Programme Board (Course coordinator) ${marker}</p>`,
+    ],
+    [
+      "Polish Programme Board of the field of study with inline value",
+      (marker: string) =>
+        `<p>Przewodniczący Rady Programowej Kierunku studiów ${marker}</p>`,
+    ],
+  ])(
+    "strips %s on a single line while preserving the immediately following syllabus paragraph",
+    async (_caseName, renderLine) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          ${renderLine(marker)}
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("SYNTHETIC-INLINE-ALPHA");
+      const second = buildGuide("SYNTHETIC-INLINE-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, ["SYNTHETIC-INLINE-ALPHA"]);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Period");
+      expect(normalized).toContain("Semester 3");
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it("preserves representative Lodz syllabus content and lookalike academic phrases around staff fields", async () => {
+    const buildRepresentative = (chairMarker: string, pubMarker: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Computer Architecture and Boards</div>
+        <h2>Basic information</h2>
+        <dl>
+          <dt>Study programme</dt><dd>Computer Science</dd>
+          <dt>Organizational unit</dt><dd>Faculty of Electrical, Electronic, Computer and Control Engineering</dd>
+          <dt>Course code</dt><dd>S02-CSC-1SO-00088-00</dd>
+          <dt>Language of instruction</dt><dd>English</dd>
+          <dt>Course coordinator</dt><dd>SYNTHETIC-COORDINATOR</dd>
+          <dt>Chair of the Programme Board / Przewodniczący Rady Kierunku</dt><dd>${chairMarker}</dd>
+        </dl>
+        <table><tr>
+          <td><div class="row_header">Period</div><div>Semester 1</div></td>
+          <td><div class="row_header">Total ECTS points</div><div>6</div></td>
+        </tr></table>
+        <h2>Learning outcomes</h2>
+        <p>W1: Explain instruction pipelining and embedded board interfacing.</p>
+        <p>U1: Verify bus timing on synthetic evaluation boards.</p>
+        <h2>Complementary information</h2>
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><th>no.</th><th>Contents - detailed selection</th><th>Outcomes</th></tr>
+            <tr><td>1.</td><td>Program content overview and instruction set encoding.</td><td>W1</td></tr>
+            <tr><td>2.</td><td>Circuit board layout, memory hierarchy and cache coherence.</td><td>W1, U1</td></tr>
+            <tr><td>3.</td><td>The Chair of the Programme Board approves annual curriculum updates (governance case study).</td><td>U1</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Chair of the Programme Board</span>
+          <table>
+            <tr><td>${chairMarker}</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Teaching methods and techniques, passing conditions</span>
+          <table>
+            <tr><td>Laboratory</td><td>Continuous grading of lab tasks.</td></tr>
+          </table>
+        </div>
+        <h2>Research and publications</h2>
+        <ol><li>Synthetic hardware monograph by ${pubMarker}.</li></ol>
+      </main></body></html>`);
+
+    const first = buildRepresentative(
+      "SYNTHETIC-CHAIR-ONE",
+      "SYNTHETIC-PUB-ONE",
+    );
+    const second = buildRepresentative(
+      "SYNTHETIC-CHAIR-TWO",
+      "SYNTHETIC-PUB-TWO",
+    );
+
+    const extraction = await extractDocument(first, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(first);
+
+    assertStaffExcluded(extraction, normalized, [
+      "SYNTHETIC-COORDINATOR",
+      "SYNTHETIC-CHAIR-ONE",
+      "SYNTHETIC-PUB-ONE",
+    ]);
+    expect(
+      extraction.document.sections.some((section) =>
+        /chair of the programme board|przewodnicz/i.test(section.heading ?? ""),
+      ),
+    ).toBe(false);
+
+    // All representative academic metadata and neighboring syllabus topics survive intact.
+    expect(extraction.qualityReport.needsReview).toBe(false);
+    expect(extraction.fields).toMatchObject({
+      code: "S02-CSC-1SO-00088-00",
+      title: "Synthetic Computer Architecture and Boards",
+      credits: { value: "6", system: "ECTS", raw: "6" },
+      period: "Semester 1",
+      languages: ["English"],
+    });
+    expect(extraction.fields.learningOutcomes).toContain(
+      "Explain instruction pipelining and embedded board interfacing.",
+    );
+    expect(extraction.fields.learningOutcomes).toContain(
+      "Verify bus timing on synthetic evaluation boards.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Program content overview and instruction set encoding.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Circuit board layout, memory hierarchy and cache coherence.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "The Chair of the Programme Board approves annual curriculum updates (governance case study).",
+    );
+    expect(extraction.fields.contents).not.toContain(
+      "Continuous grading of lab tasks.",
+    );
+    expect(normalized).toContain("Study programme: Computer Science");
+    expect(normalized).toContain(
+      "Organizational unit: Faculty of Electrical, Electronic, Computer and Control Engineering",
+    );
+    expect(normalized).toContain("Continuous grading of lab tasks.");
+
+    expect(extraction.fragments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          field: "contents",
+          text: expect.stringContaining(
+            "Circuit board layout, memory hierarchy and cache coherence.",
+          ),
+          locator: expect.objectContaining({
+            section: "Contents - detailed selection",
+          }),
+        }),
+      ]),
+    );
+
+    const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+    const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+    expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+    expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+  });
+
+  it("removes private rows from vertical th/td tables without dropping column 0 academic labels", async () => {
+    const buildGuide = (chairValue: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Relational Databases</div>
+        <h2>Basic information</h2>
+        <dl>
+          <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+          <dt>Language of instruction</dt><dd>English</dd>
+        </dl>
+        <table>
+          <tr><th>Chair of the Programme Board</th><td>${chairValue}</td></tr>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      </main></body></html>`);
+
+    const singleFirst = buildGuide("MARKER-ONE-ALPHA");
+    const singleSecond = buildGuide("MARKER-ONE-BETA");
+    const multiLine = buildGuide("MARKER-ONE-ALPHA<br/>MARKER-TWO-ALPHA");
+    const emptyValue = buildGuide("");
+
+    for (const [sample, forbidden] of [
+      [singleFirst, ["Chair of the Programme Board", "MARKER-ONE-ALPHA"]],
+      [
+        multiLine,
+        [
+          "Chair of the Programme Board",
+          "MARKER-ONE-ALPHA",
+          "MARKER-TWO-ALPHA",
+        ],
+      ],
+      [emptyValue, ["Chair of the Programme Board"]],
+    ] as const) {
+      const extraction = await extractDocument(sample, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(sample);
+
+      assertStaffExcluded(extraction, normalized, forbidden);
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Period: Semester 3");
+      expect(normalized).toContain("Total ECTS points: 4");
+    }
+
+    const fp1 = await computeFingerprints(
+      singleFirst,
+      lodzConnector.normalizer,
+    );
+    const fp2 = await computeFingerprints(
+      singleSecond,
+      lodzConnector.normalizer,
+    );
+    const fpEmpty = await computeFingerprints(
+      emptyValue,
+      lodzConnector.normalizer,
+    );
+    expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+    expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    expect(fpEmpty.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+  });
+
+  it("preserves horizontal table column stripping without thead alongside vertical th/td tables", async () => {
+    const buildGuide = (marker: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Relational Databases</div>
+        <dl>
+          <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+          <dt>Language of instruction</dt><dd>English</dd>
+        </dl>
+        <table>
+          <tr><th>Chair of the Programme Board</th><td>${marker}-VERTICAL</td></tr>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+        <h2>Course contents</h2>
+        <table>
+          <tr><th>Topic</th><th>Chair of the Programme Board</th></tr>
+          <tr><td>Relational algebra and query plans.</td><td>${marker}-HORIZONTAL-1</td></tr>
+          <tr><td>Transactions and MVCC isolation.</td><td>${marker}-HORIZONTAL-2</td></tr>
+        </table>
+      </main></body></html>`);
+
+    const first = buildGuide("MARKER-ALPHA");
+    const second = buildGuide("MARKER-BETA");
+
+    const extraction = await extractDocument(first, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(first);
+
+    assertStaffExcluded(extraction, normalized, [
+      "Chair of the Programme Board",
+      "MARKER-ALPHA-VERTICAL",
+      "MARKER-ALPHA-HORIZONTAL-1",
+      "MARKER-ALPHA-HORIZONTAL-2",
+    ]);
+    expect(extraction.pii.breakdown.tableColumns).toBeGreaterThan(0);
+    expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+    expect(extraction.qualityReport.needsReview).toBe(false);
+    expect(extraction.fields).toMatchObject({
+      code: "W02-CSC-1SO-04032-00",
+      credits: { value: "4", system: "ECTS", raw: "4" },
+      period: "Semester 3",
+    });
+    expect(extraction.fields.contents).toContain(
+      "Relational algebra and query plans.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Transactions and MVCC isolation.",
+    );
+    expect(normalized).toContain("Relational algebra and query plans.");
+    expect(normalized).toContain("Transactions and MVCC isolation.");
+
+    const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+    const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+    expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+    expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+  });
+
+  it.each([
+    [
+      "adjacent paragraph value split by br",
+      (m1: string, m2: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board</p>
+        <p>${m1}<br/>${m2}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+    ],
+    [
+      "same div with strong label and br-split values",
+      (m1: string, m2: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div><strong>Chair of the Programme Board</strong><br/>${m1}<br/>${m2}</div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+    ],
+    [
+      "same paragraph with colon inline value split by br",
+      (m1: string, m2: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board: ${m1}<br/>${m2}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+    ],
+    [
+      "same paragraph with space-separated inline value split by br",
+      (m1: string, m2: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board ${m1}<br/>${m2}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+    ],
+    [
+      "row_header table cell with br-split values next to academic cell",
+      (m1: string, m2: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board</div><div>${m1}<br/>${m2}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+    ],
+  ])(
+    "removes all br-split values in %s across extraction and normalization while preserving neighbors",
+    async (_caseName, renderBody) => {
+      const buildGuide = (m1: string, m2: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          ${renderBody(m1, m2)}
+        </main></body></html>`);
+
+      const first = buildGuide("MARKER-ONE-ALPHA", "MARKER-TWO-ALPHA");
+      const second = buildGuide("MARKER-ONE-BETA", "MARKER-TWO-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        "Chair of the Programme Board",
+        "MARKER-ONE-ALPHA",
+        "MARKER-TWO-ALPHA",
+      ]);
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Period");
+      expect(normalized).toContain("Semester 3");
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    [
+      "empty sibling value paragraph",
+      `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board</p>
+        <p></p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      [],
+    ],
+    [
+      "empty br value in same div",
+      `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div><strong>Chair of the Programme Board</strong><br/></div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      [],
+    ],
+    [
+      "empty row_header value div next to Form of verification cell",
+      `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board</div><div></div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      ["Form of verification", "Exam"],
+    ],
+    [
+      "row_header without value div next to Form of verification cell",
+      `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      ["Form of verification", "Exam"],
+    ],
+    [
+      "empty signature wrapper div before syllabus paragraph",
+      `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div class="syllabus-signature">
+          <div>Chair of the Programme Board</div>
+          <div></div>
+        </div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      [],
+    ],
+    [
+      "single-child signature wrapper div before syllabus paragraph",
+      `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div class="syllabus-signature">
+          <div>Chair of the Programme Board</div>
+        </div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      [],
+    ],
+    [
+      "empty bare label before cc-table-header contents block",
+      `
+        <p>Chair of the Programme Board</p>
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+          </table>
+        </div>
+      `,
+      [],
+    ],
+  ])(
+    "preserves neighboring academic content when %s is empty",
+    async (_caseName, bodyHtml, extraPreserved) => {
+      const sample = lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Relational Databases</div>
+        <h2>Basic information</h2>
+        <dl>
+          <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+          <dt>Language of instruction</dt><dd>English</dd>
+        </dl>
+        <table><tr>
+          <td><div class="row_header">Period</div><div>Semester 3</div></td>
+          <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+        </tr></table>
+        ${bodyHtml}
+      </main></body></html>`);
+
+      const extraction = await extractDocument(sample, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(sample);
+
+      assertStaffExcluded(extraction, normalized, [
+        "Chair of the Programme Board",
+      ]);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Period");
+      expect(normalized).toContain("Semester 3");
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
+      for (const expectedText of extraPreserved) {
+        expect(normalized).toContain(expectedText);
+      }
+      if (extraPreserved.includes("Form of verification")) {
+        expect(
+          extraction.document.sections.flatMap((section) => section.pairs),
+        ).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              label: "Form of verification",
+              value: "Exam",
+            }),
+          ]),
+        );
+      }
+    },
+  );
+
+  it.each([
+    [
+      "Chair of the Programme Board before Period in 4-TD row",
+      (marker: string) => `
+        <table>
+          <tr><td>Chair of the Programme Board</td><td>${marker}</td><td>Period</td><td>Semester 3</td></tr>
+          <tr><td>Total ECTS points</td><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board"],
+      ["Period: Semester 3", "Total ECTS points: 4"],
+    ],
+    [
+      "Course coordinator before Period in 4-TD row",
+      (marker: string) => `
+        <table>
+          <tr><td>Course coordinator</td><td>${marker}</td><td>Period</td><td>Semester 3</td></tr>
+          <tr><td>Total ECTS points</td><td>4</td></tr>
+        </table>
+      `,
+      ["Course coordinator"],
+      ["Period: Semester 3", "Total ECTS points: 4"],
+    ],
+    [
+      "Chair of the Programme Board after Period in 4-TD row",
+      (marker: string) => `
+        <table>
+          <tr><td>Period</td><td>Semester 3</td><td>Chair of the Programme Board</td><td>${marker}</td></tr>
+          <tr><td>Total ECTS points</td><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board"],
+      ["Period: Semester 3", "Total ECTS points: 4"],
+    ],
+    [
+      "Chair of the Programme Board interleaved in 6-TD row",
+      (marker: string) => `
+        <table>
+          <tr><td>Period</td><td>Semester 3</td><td>Chair of the Programme Board</td><td>${marker}</td><td>Total ECTS points</td><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board"],
+      ["Period | Semester 3 | Total ECTS points | 4"],
+    ],
+    [
+      "interleaved TH/TD and TD/TD pairs in 4-cell row",
+      (marker: string) => `
+        <table>
+          <tr><th>Chair of the Programme Board</th><td>${marker}</td><td>Period</td><td>Semester 3</td></tr>
+          <tr><td>Total ECTS points</td><td>4</td><th>Course coordinator</th><td>${marker}-SECOND</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Course coordinator"],
+      ["Period: Semester 3", "Total ECTS points: 4"],
+    ],
+    [
+      "all-private 4-TD row alongside academic 4-TD row",
+      (marker: string) => `
+        <table>
+          <tr><td>Chair of the Programme Board</td><td>${marker}</td><td>Course coordinator</td><td>${marker}-SECOND</td></tr>
+          <tr><td>Period</td><td>Semester 3</td><td>Total ECTS points</td><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Course coordinator"],
+      ["Period | Semester 3 | Total ECTS points | 4"],
+    ],
+    [
+      "4-TD row with self-labeled row_header cells",
+      (marker: string) => `
+        <table>
+          <tr>
+            <td><div class="row_header">Chair of the Programme Board</div><div>${marker}</div></td>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+            <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+          </tr>
+        </table>
+      `,
+      ["Chair of the Programme Board"],
+      ["Period", "Semester 3", "Form of verification", "Exam"],
+    ],
+  ])(
+    "removes staff pairs in %s without exposing markers or losing adjacent fields",
+    async (_caseName, renderTable, forbiddenLabels, expectedNormalized) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          ${renderTable(marker)}
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("MARKER-4TD-ALPHA");
+      const second = buildGuide("MARKER-4TD-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        ...forbiddenLabels,
+        "MARKER-4TD-ALPHA",
+      ]);
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      for (const expectedText of expectedNormalized) {
+        expect(normalized).toContain(expectedText);
+      }
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it("handles empty staff values in 4-TD alternating rows and preserves horizontal 4-column tables", async () => {
+    const sample = lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Relational Databases</div>
+      <h2>Basic information</h2>
+      <dl>
+        <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      <table>
+        <tr><td>Chair of the Programme Board</td><td></td><td>Period</td><td>Semester 3</td></tr>
+        <tr><td>Total ECTS points</td><td>4</td><td>Course coordinator</td><td></td></tr>
+      </table>
+      <h2>Course contents</h2>
+      <table>
+        <thead>
+          <tr><th>Topic</th><th>Chair of the Programme Board</th><th>Scope</th><th>Hours</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Relational algebra and query plans.</td><td>MARKER-COL-ALPHA</td><td>Core</td><td>15</td></tr>
+          <tr><td>Transactions and MVCC isolation.</td><td>MARKER-COL-BETA</td><td>Core</td><td>15</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <tr><th>Role</th><th>Governance notes</th><th>Scope</th><th>Hours</th></tr>
+        <tr><td>Chair of the Programme Board</td><td>Curriculum quality review</td><td>Faculty</td><td>2</td></tr>
+      </table>
+    </main></body></html>`);
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+
+    assertStaffExcluded(extraction, normalized, [
+      "Chair of the Programme Board",
+      "Course coordinator",
+      "MARKER-COL-ALPHA",
+      "MARKER-COL-BETA",
+    ]);
+    expect(extraction.pii.breakdown.tableColumns).toBeGreaterThan(0);
+    expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+    expect(extraction.qualityReport.needsReview).toBe(false);
+    expect(extraction.fields).toMatchObject({
+      code: "W02-CSC-1SO-04032-00",
+      credits: { value: "4", system: "ECTS", raw: "4" },
+      period: "Semester 3",
+    });
+    expect(extraction.fields.contents).toContain(
+      "Relational algebra and query plans.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Transactions and MVCC isolation.",
+    );
+    expect(normalized).toContain("Period: Semester 3");
+    expect(normalized).toContain("Total ECTS points: 4");
+    expect(normalized).toContain("Curriculum quality review");
+  });
+
+  it.each([
+    [
+      "vertical th/td with bilingual br-separated label",
+      (marker: string) => `
+        <table>
+          <tr><th>Chair of the Programme Board<br/>Przewodniczący Rady Kierunku</th><td>${marker}</td></tr>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "vertical th/td with stacked role br-separated label",
+      (marker: string) => `
+        <table>
+          <tr><th>Course coordinator<br/>Lecturer</th><td>${marker}</td></tr>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+      `,
+      ["Course coordinator", "Lecturer"],
+    ],
+    [
+      "vertical th/td with slash before br",
+      (marker: string) => `
+        <table>
+          <tr><th>Chair of the Programme Board /<br/>Przewodniczący Rady Kierunku</th><td>${marker}</td></tr>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "vertical th/td with slash after br",
+      (marker: string) => `
+        <table>
+          <tr><th>Chair of the Programme Board<br/>/ Przewodniczący Rady Kierunku</th><td>${marker}</td></tr>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "4-TD alternating row with bilingual br-separated label",
+      (marker: string) => `
+        <table>
+          <tr><td>Chair of the Programme Board<br/>Przewodniczący Rady Kierunku</td><td>${marker}</td><td>Period</td><td>Semester 3</td></tr>
+          <tr><td>Total ECTS points</td><td>4</td></tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "vertical th/td row inside thead",
+      (marker: string) => `
+        <table>
+          <thead>
+            <tr><th>Chair of the Programme Board</th><td>${marker}</td></tr>
+          </thead>
+          <tbody>
+            <tr><th>Period</th><td>Semester 3</td></tr>
+            <tr><th>Total ECTS points</th><td>4</td></tr>
+          </tbody>
+        </table>
+      `,
+      ["Chair of the Programme Board"],
+    ],
+    [
+      "vertical 4-cell th/td row with br-split label inside thead",
+      (marker: string) => `
+        <table>
+          <thead>
+            <tr><th>Chair of the Programme Board<br/>Przewodniczący Rady Kierunku</th><td>${marker}</td><th>Period</th><td>Semester 3</td></tr>
+          </thead>
+          <tbody>
+            <tr><th>Total ECTS points</th><td>4</td></tr>
+          </tbody>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "row_header with slash before br",
+      (marker: string) => `
+        <table>
+          <tr>
+            <td><div class="row_header">Chair of the Programme Board /<br/>Przewodniczący Rady Kierunku</div><div>${marker}</div></td>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "row_header with slash after br",
+      (marker: string) => `
+        <table>
+          <tr>
+            <td><div class="row_header">Chair of the Programme Board<br/>/ Przewodniczący Rady Kierunku</div><div>${marker}</div></td>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr>
+        </table>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "paragraph bilingual label with slash before br",
+      (marker: string) => `
+        <table>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+        <p>Chair of the Programme Board /<br/>Przewodniczący Rady Kierunku</p>
+        <p>${marker}</p>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+    [
+      "paragraph bilingual label with slash after br",
+      (marker: string) => `
+        <table>
+          <tr><th>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+        <p>Chair of the Programme Board<br/>/ Przewodniczący Rady Kierunku</p>
+        <p>${marker}</p>
+      `,
+      ["Chair of the Programme Board", "Przewodniczący Rady Kierunku"],
+    ],
+  ])(
+    "excludes br-split labels in %s across extraction and AR-13 while preserving neighboring academic labels",
+    async (_caseName, renderBlock, forbiddenLabels) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          ${renderBlock(marker)}
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("MARKER-BR-ALPHA");
+      const second = buildGuide("MARKER-BR-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        ...forbiddenLabels,
+        "MARKER-BR-ALPHA",
+      ]);
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Period");
+      expect(normalized).toContain("Semester 3");
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it("handles br-split column headers, mixed academic br cells and empty bilingual br fields safely", async () => {
+    const buildGuide = (marker: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Relational Databases</div>
+        <h2>Basic information</h2>
+        <dl>
+          <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+          <dt>Language of instruction</dt><dd>English</dd>
+        </dl>
+        <table>
+          <tr><th>Chair of the Programme Board<br/>Period</th><td>Semester 3</td></tr>
+          <tr><th>Total ECTS points</th><td>4</td></tr>
+        </table>
+        <table>
+          <tr>
+            <td><div class="row_header">Chair of the Programme Board<br/>/ Przewodniczący Rady Kierunku</div><div></div></td>
+            <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+          </tr>
+        </table>
+        <h2>Course contents</h2>
+        <p>Chair of the Programme Board /<br/>Przewodniczący Rady Kierunku</p>
+        <p></p>
+        <table>
+          <thead>
+            <tr><th>Topic</th><th>Chair of the Programme Board<br/>Przewodniczący Rady Kierunku</th><th>Hours</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Relational algebra and query plans.</td><td>${marker}-1</td><td>15</td></tr>
+            <tr><td>Transactions and MVCC isolation.</td><td>${marker}-2</td><td>15</td></tr>
+          </tbody>
+        </table>
+      </main></body></html>`);
+
+    const first = buildGuide("MARKER-BR-COL-ALPHA");
+    const second = buildGuide("MARKER-BR-COL-BETA");
+
+    const extraction = await extractDocument(first, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(first);
+
+    assertStaffExcluded(extraction, normalized, [
+      "Chair of the Programme Board",
+      "Przewodniczący Rady Kierunku",
+      "MARKER-BR-COL-ALPHA-1",
+      "MARKER-BR-COL-ALPHA-2",
+    ]);
+    expect(extraction.pii.breakdown.tableColumns).toBeGreaterThan(0);
+    expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+    expect(extraction.qualityReport.needsReview).toBe(false);
+    expect(extraction.fields).toMatchObject({
+      code: "W02-CSC-1SO-04032-00",
+      credits: { value: "4", system: "ECTS", raw: "4" },
+      period: "Semester 3",
+      languages: ["English"],
+    });
+    expect(extraction.fields.contents).toContain(
+      "Relational algebra and query plans.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Transactions and MVCC isolation.",
+    );
+    expect(normalized).toContain("Period: Semester 3");
+    expect(normalized).toContain("Form of verification");
+    expect(normalized).toContain("Exam");
+
+    const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+    const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+    expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+    expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+  });
+
+  it.each([
+    [
+      "row_header with parenthesized Polish label after br",
+      (marker: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board<br/>(Przewodniczący Rady Kierunku)</div><div>${marker}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+      `,
+      ["Form of verification", "Exam"],
+    ],
+    [
+      "row_header with hyphen after br",
+      (marker: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board<br/>- Przewodniczący Rady Kierunku</div><div>${marker}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+      `,
+      ["Form of verification", "Exam"],
+    ],
+    [
+      "row_header with en-dash before br",
+      (marker: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board –<br/>Przewodniczący Rady Kierunku</div><div>${marker}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+      `,
+      ["Form of verification", "Exam"],
+    ],
+    [
+      "row_header with em-dash after br",
+      (marker: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board<br/>— Przewodniczący Rady Kierunku</div><div>${marker}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+      `,
+      ["Form of verification", "Exam"],
+    ],
+    [
+      "paragraph with parenthesized Polish label after br",
+      (marker: string) => `
+        <p>Chair of the Programme Board<br/>(Przewodniczący Rady Kierunku)</p>
+        <p>${marker}</p>
+      `,
+      [],
+    ],
+    [
+      "paragraph with en-dash after br",
+      (marker: string) => `
+        <p>Chair of the Programme Board<br/>– Przewodniczący Rady Kierunku</p>
+        <p>${marker}</p>
+      `,
+      [],
+    ],
+    [
+      "paragraph with slash before br and inline space-separated value",
+      (marker: string) => `
+        <p>Chair of the Programme Board /<br/>Przewodniczący Rady Kierunku ${marker}</p>
+      `,
+      [],
+    ],
+    [
+      "paragraph with parenthesized Polish label after br and inline value",
+      (marker: string) => `
+        <p>Chair of the Programme Board<br/>(Przewodniczący Rady Kierunku) ${marker}</p>
+      `,
+      [],
+    ],
+    [
+      "paragraph with hyphen before br and inline value",
+      (marker: string) => `
+        <p>Chair of the Programme Board -<br/>Przewodniczący Rady Kierunku ${marker}</p>
+      `,
+      [],
+    ],
+    [
+      "paragraph with en-dash after br and inline value",
+      (marker: string) => `
+        <p>Chair of the Programme Board<br/>– Przewodniczący Rady Kierunku ${marker}</p>
+      `,
+      [],
+    ],
+  ])(
+    "strips br-split bilingual separator variant %s without leaking marker or corrupting adjacent cells",
+    async (_caseName, renderBlock, extraPreserved) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          ${renderBlock(marker)}
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("MARKER-SEP-ALPHA");
+      const second = buildGuide("MARKER-SEP-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        "Chair of the Programme Board",
+        "Przewodniczący Rady Kierunku",
+        "MARKER-SEP-ALPHA",
+      ]);
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      for (const expectedText of extraPreserved) {
+        expect(normalized).toContain(expectedText);
+      }
+      if (extraPreserved.includes("Form of verification")) {
+        expect(
+          extraction.document.sections.flatMap((section) => section.pairs),
+        ).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              label: "Form of verification",
+              value: "Exam",
+            }),
+          ]),
+        );
+      }
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    [
+      "h2 heading with colon and br-split value followed by paragraph",
+      (m1: string, m2: string) => `
+        <h2>Chair of the Programme Board:<br/>${m1}</h2>
+        <p>${m2}</p>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "sections" as const,
+      [],
+    ],
+    [
+      "cc-table-header with colon and br-split value followed by table",
+      (m1: string, m2: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Chair of the Programme Board:<br/>${m1}</span>
+          <table><tr><td>${m2}</td></tr></table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Teaching methods and techniques, passing conditions</span>
+          <table><tr><td>Laboratory</td><td>Written project report.</td></tr></table>
+        </div>
+      `,
+      "sections" as const,
+      ["Written project report."],
+    ],
+    [
+      "definition list dt with colon and br-split value followed by dd",
+      (m1: string, m2: string) => `
+        <dl>
+          <dt>Chair of the Programme Board:<br/>${m1}</dt>
+          <dd>${m2}</dd>
+        </dl>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "vertical th with colon and br-split value followed by td",
+      (m1: string, m2: string) => `
+        <table>
+          <tr><th>Chair of the Programme Board:<br/>${m1}</th><td>${m2}</td></tr>
+          <tr><th>Form of verification</th><td>Exam</td></tr>
+        </table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+      ["Form of verification: Exam"],
+    ],
+  ])(
+    "removes multiline colon-labeled %s and its following value across extraction and AR-13",
+    async (_caseName, renderBody, expectedCounter, extraPreserved) => {
+      const buildGuide = (m1: string, m2: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          ${renderBody(m1, m2)}
+        </main></body></html>`);
+
+      const first = buildGuide("MARKER-1-ALPHA", "MARKER-2-ALPHA");
+      const second = buildGuide("MARKER-1-BETA", "MARKER-2-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        "Chair of the Programme Board",
+        "MARKER-1-ALPHA",
+        "MARKER-2-ALPHA",
+      ]);
+      expect(extraction.pii.breakdown[expectedCounter]).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      for (const expectedText of extraPreserved) {
+        expect(normalized).toContain(expectedText);
+      }
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it("preserves mixed academic colon-br cells and empty parenthesized/dash br fields", async () => {
+    const sample = lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Relational Databases</div>
+      <h2>Basic information</h2>
+      <dl>
+        <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      <table>
+        <tr><th>Chair of the Programme Board:<br/>Period</th><td>Semester 3</td></tr>
+        <tr><th>Total ECTS points</th><td>4</td></tr>
+      </table>
+      <table><tr>
+        <td><div class="row_header">Chair of the Programme Board<br/>(Przewodniczący Rady Kierunku)</div><div></div></td>
+        <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+      </tr></table>
+      <h2>Course contents</h2>
+      <p>Relational algebra and query plans.</p>
+      <p>Chair of the Programme Board<br/>(Przewodniczący Rady Kierunku)</p>
+      <p></p>
+      <p>Chair of the Programme Board -<br/>Przewodniczący Rady Kierunku</p>
+      <p></p>
+      <p>Transactions and MVCC isolation.</p>
+    </main></body></html>`);
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+
+    assertStaffExcluded(extraction, normalized, [
+      "Chair of the Programme Board",
+      "Przewodniczący Rady Kierunku",
+    ]);
+    expect(extraction.qualityReport.needsReview).toBe(false);
+    expect(extraction.fields).toMatchObject({
+      code: "W02-CSC-1SO-04032-00",
+      credits: { value: "4", system: "ECTS", raw: "4" },
+      period: "Semester 3",
+      languages: ["English"],
+    });
+    expect(extraction.fields.contents).toContain(
+      "Relational algebra and query plans.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Transactions and MVCC isolation.",
+    );
+    expect(normalized).toContain("Period: Semester 3");
+    expect(normalized).toContain("Form of verification");
+    expect(normalized).toContain("Exam");
+  });
+});

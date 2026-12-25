@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-export const TU_DRESDEN_NORMALIZER_VERSION = "tu-dresden-pdf-norm@1.2.1";
+export const TU_DRESDEN_NORMALIZER_VERSION = "tu-dresden-pdf-norm@1.2.2";
 
 const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
   /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b/i;
@@ -39,7 +39,7 @@ const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
  */
 export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   profileId: TU_DRESDEN_CONNECTOR_ID,
-  version: "1.2.1",
+  version: "1.2.2",
   format: "pdf",
   // A full stop alone could end an abbreviation. Require the semester
   // sentence and the isolated label tail, with no trailing continuation.
@@ -65,7 +65,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     /^Requirements for(?:\s*:?$|\s+(?=[A-Z]))/,
     /^usability\s+(?=The module\b)/,
     /^Conditions for\s+(?=The credit points\b)/,
-    /^Credits and grades(?:\s*:?$|\s*:\s*|\s+(?=\d))/,
+    /^Credits and grades(?:\s*:?$|\s*:\s*|\s+(?=[A-Z\d]))/,
     /^Frequency of the\s+(?=The module is offered\b)/,
     /^Duration of the\s+(?=The module\b)/,
     /^Qualification\s+objectives(?:\s*:?$|\s*:\s*|\s+)/i,
@@ -119,17 +119,24 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     ],
     credits: [
       {
-        labelPattern: /^Credit\s+points(?:\s+and\s+grades)?$/i,
+        labelPattern: /^Credit\s+points$/i,
+        creditEvidence: "unit_bound_or_bare_number",
+        defaultCreditSystem: "CP",
+      },
+      {
+        labelPattern: /^Credit\s+points\s+and\s+grades$/i,
+        creditEvidence: "unit_bound",
         defaultCreditSystem: "CP",
       },
       {
         sectionHeadingPattern:
           /^(?:Credits and grades|Credit\s+points(?:\s+and(?:\s+grades)?)?)\b/i,
-        valuePattern: /^[^\n]+/,
+        creditEvidence: "unit_bound",
         defaultCreditSystem: "CP",
       },
       {
         labelPattern: /^ECTS$/i,
+        creditEvidence: "unit_bound_or_bare_number",
         defaultCreditSystem: "ECTS",
       },
     ],
