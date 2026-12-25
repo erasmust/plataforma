@@ -2052,6 +2052,24 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       cleanHtml: `<p>1. Indexing and query optimization.</p>`,
       preserved: ["1. Indexing and query optimization."],
     },
+    {
+      name: "a numbered staff name after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Prof. MARKER Z.</p>`,
+      cleanHtml: "",
+      preserved: [],
+    },
+    {
+      name: "a numbered bare staff value after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. MARKER.</p>`,
+      cleanHtml: "",
+      preserved: [],
+    },
+    {
+      name: "a numbered topic after a staff value in the same table cell",
+      html: `<table><tr><td><div>Chair of the Programme Board</div><div>MARKER</div><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      cleanHtml: `<table><tr><td><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      preserved: ["1. Indexing and query optimization."],
+    },
   ])("handles $name in Course contents", async (testCase) => {
     const { html, cleanHtml, preserved } = testCase;
     const buildGuide = (body: string) =>

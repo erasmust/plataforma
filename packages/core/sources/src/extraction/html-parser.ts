@@ -506,7 +506,22 @@ function structuredFieldReader(
     contents?.some((rule) =>
       rule.sectionHeadingPattern?.test(normalizeLine(heading.text)),
     ) ?? false;
-  return { read, classify, isContentsHeading };
+
+  function isNumberedTopic(line: string, staff?: RegExp[]) {
+    // Numbered staff lists also end in periods. Require sentence case, a
+    // connective and several full words, with no initials or internal stops.
+    const prose =
+      /^\d+(?:\.\d+)*[.)] (\p{Lu}\p{Ll}{2,}(?: \p{Ll}{2,}){3,})[.!?]$/u.exec(
+        line,
+      )?.[1];
+    return (
+      !!prose &&
+      / (?:and|or|of|for|in|with|to|on) /u.test(prose) &&
+      !matchesAny(prose, staff) &&
+      !matchesAny(prose, inlineValues)
+    );
+  }
+  return { read, classify, isContentsHeading, isNumberedTopic };
 }
 
 // A numeric value may start a new academic field. Only a unique association
@@ -885,6 +900,17 @@ function canBeValueBlock(
   return !containsAnyNode(element, customHeadings);
 }
 
+// Keep the direct subblock boundary even when a cell is read as one field
+// to match wrapped labels. A BR or an inline wrapper never ends a value.
+function cellSubblock(block: HTMLElement, node?: Node) {
+  if (block.tagName !== "TD") return null;
+  let parent = node?.parentNode;
+  while (parent && parent !== block && parent.parentNode !== block) {
+    parent = parent.parentNode;
+  }
+  return parent?.tagName === "DIV" || parent?.tagName === "P" ? parent : null;
+}
+
 /** Opt-in structural inline redaction for `<br>`-split values and empty-field boundaries. */
 function stripStructuredPiiInlineText(
   root: HTMLElement,
@@ -925,6 +951,7 @@ function stripStructuredPiiInlineText(
     text: string;
     nodes: Node[];
     block: HTMLElement;
+    subblock: HTMLElement | null;
     afterBreak: boolean;
   }[] = [];
 
@@ -981,33 +1008,40 @@ function stripStructuredPiiInlineText(
       );
     };
     const lines = entries.map((entry) => entry.text);
-    // Require a separate numbered sentence in the contents section. A list
-    // of values or a numbered fragment alone may still be staff data.
-    const firstLine = lines[0];
-    if (
-      inContents &&
-      trailingBreak &&
-      pendingValueBlock?.tagName === "P" &&
-      pendingValueBlock === entries[0]?.block &&
-      lines.length === 1 &&
-      firstLine &&
-      /[.!?]$/u.test(firstLine)
-    ) {
-      const topic = firstLine.replace(/^\d+(?:\.\d+)*[.)]\s+(?=\p{L})/u, "");
-      if (topic !== firstLine) {
-        clearState();
-        // A numbered staff label still starts a private field.
-        lines[0] = topic;
-      }
-    }
+    let valueSubblock: HTMLElement | null = null;
     for (const { start, end, kind } of structuredFields.read(lines, patterns)) {
       const first = entries[start];
       if (!first) continue;
+      const separateParagraph =
+        trailingBreak &&
+        pendingValueBlock?.tagName === "P" &&
+        pendingValueBlock === first.block &&
+        lines.length === 1;
+      const afterValue =
+        valueSubblock &&
+        first.subblock &&
+        first.subblock !== valueSubblock &&
+        first.subblock !== entries[end]?.subblock;
+      if (
+        kind === "text" &&
+        inContents &&
+        (separateParagraph || afterValue) &&
+        structuredFields.isNumberedTopic(first.text, patterns)
+      ) {
+        // Release only this standalone topic. Ambiguous siblings still
+        // belong to the private field until an explicit academic label.
+        trailingBreak = false;
+        continue;
+      }
       const nodes =
         end === start + 1
           ? first.nodes
           : entries.slice(start, end).flatMap((entry) => entry.nodes);
       processLine(kind, nodes, first.block, hasMoreInBlock(end - 1));
+      valueSubblock =
+        kind === "staff" || (kind === "text" && privateBlock === first.block)
+          ? (entries[end - 1]?.subblock ?? null)
+          : null;
       trailingBreak =
         kind === "bareStaff" &&
         first.block.tagName === "P" &&
@@ -1057,8 +1091,9 @@ function stripStructuredPiiInlineText(
         if (buffered.length > 0 && buffered[0]?.block !== block) {
           flushBuffered();
         }
+        const subblock = cellSubblock(block, nodes[0]);
         for (const part of structuredLines(text)) {
-          buffered.push({ text: part, nodes, block, afterBreak });
+          buffered.push({ text: part, nodes, block, subblock, afterBreak });
         }
       },
     },
