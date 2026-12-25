@@ -1,9 +1,6 @@
 import { recordAuditEvent } from "@ea/audit";
-import { listEditionSnapshotsByIds } from "@ea/catalog";
 import { type DbTransaction, getDb } from "@ea/db";
 import { type Actor, authorize } from "@ea/identity";
-import { listInstitutionsByIds, listRulesByIds } from "@ea/institutions";
-import { listFragmentsByIds } from "@ea/sources";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
   canManageOwnEmptyProposals,
@@ -11,6 +8,10 @@ import {
   pgErrorCode,
   resourceFromProposalRow,
 } from "./proposal-auth.ts";
+import {
+  normalizeUuid,
+  resolveAndValidateProposalReferences,
+} from "./proposal-evidence.ts";
 import type { ProposalBlock } from "./proposal-types.ts";
 import { proposalDraft, studentContext } from "./schema.ts";
 import {
@@ -51,61 +52,13 @@ export async function verifyDraftReferences(
   destinationInstitutionId: string,
   blocks: readonly ProposalBlock[],
 ): Promise<boolean> {
-  if (originInstitutionId === destinationInstitutionId) return false;
-
-  const institutions = await listInstitutionsByIds(
-    [originInstitutionId, destinationInstitutionId],
+  const result = await resolveAndValidateProposalReferences(
     tx,
+    originInstitutionId,
+    destinationInstitutionId,
+    blocks,
   );
-  if (institutions.length !== 2) return false;
-
-  const originEditionIds = new Set<string>();
-  const destinationEditionIds = new Set<string>();
-  const ruleIds = new Set<string>();
-  const fragmentIds = new Set<string>();
-
-  for (const block of blocks) {
-    for (const item of block.originItems) {
-      if (item.editionId) originEditionIds.add(item.editionId);
-    }
-    for (const item of block.destinationItems) {
-      if (item.editionId) destinationEditionIds.add(item.editionId);
-    }
-    for (const ruleId of block.ruleIds) {
-      ruleIds.add(ruleId);
-    }
-    for (const citation of block.citations) {
-      if (citation.fragmentId) fragmentIds.add(citation.fragmentId);
-    }
-  }
-
-  const allEditionIds = [
-    ...new Set([...originEditionIds, ...destinationEditionIds]),
-  ];
-  if (allEditionIds.length > 0) {
-    const editions = await listEditionSnapshotsByIds(allEditionIds, tx);
-    const byId = new Map(editions.map((ed) => [ed.editionId, ed]));
-    for (const id of originEditionIds) {
-      const ed = byId.get(id);
-      if (!ed || ed.institutionId !== originInstitutionId) return false;
-    }
-    for (const id of destinationEditionIds) {
-      const ed = byId.get(id);
-      if (!ed || ed.institutionId !== destinationInstitutionId) return false;
-    }
-  }
-
-  if (ruleIds.size > 0) {
-    const rules = await listRulesByIds([...ruleIds], tx);
-    if (rules.length !== ruleIds.size) return false;
-  }
-
-  if (fragmentIds.size > 0) {
-    const fragments = await listFragmentsByIds([...fragmentIds], tx);
-    if (fragments.length !== fragmentIds.size) return false;
-  }
-
-  return true;
+  return result.ok;
 }
 
 /**
@@ -202,14 +155,15 @@ export async function getProposalDraft(
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
   }
-  if (!draftIdSchema.safeParse(draftId).success) {
+  const parsedDraftId = draftIdSchema.safeParse(draftId);
+  if (!parsedDraftId.success) {
     return { ok: false, error: "invalid" };
   }
 
   const [row] = await getDb()
     .select()
     .from(proposalDraft)
-    .where(eq(proposalDraft.id, draftId));
+    .where(eq(proposalDraft.id, parsedDraftId.data));
 
   if (row) {
     const decision = authorize(
@@ -244,10 +198,11 @@ export async function saveProposalDraft(
   }
 
   if (options.draftId !== undefined) {
-    if (!draftIdSchema.safeParse(options.draftId).success) {
+    const parsedDraftId = draftIdSchema.safeParse(options.draftId);
+    if (!parsedDraftId.success) {
       return { ok: false, error: "invalid" };
     }
-    const targetDraftId = options.draftId;
+    const targetDraftId = parsedDraftId.data;
 
     return getDb().transaction(async (tx) => {
       const [row] = await tx
@@ -276,7 +231,8 @@ export async function saveProposalDraft(
       }
       if (
         parsed.data.destinationInstitutionId !== undefined &&
-        parsed.data.destinationInstitutionId !== row.destinationInstitutionId
+        parsed.data.destinationInstitutionId !==
+          normalizeUuid(row.destinationInstitutionId)
       ) {
         return { ok: false, error: "invalid" };
       }
@@ -563,7 +519,8 @@ export async function deleteProposalDraft(
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
   }
-  if (!draftIdSchema.safeParse(draftId).success) {
+  const parsedDraftId = draftIdSchema.safeParse(draftId);
+  if (!parsedDraftId.success) {
     return { ok: false, error: "invalid" };
   }
 
@@ -571,7 +528,7 @@ export async function deleteProposalDraft(
     const [row] = await tx
       .select()
       .from(proposalDraft)
-      .where(eq(proposalDraft.id, draftId));
+      .where(eq(proposalDraft.id, parsedDraftId.data));
 
     if (row) {
       const decision = authorize(

@@ -25,6 +25,48 @@ function extract(pages: string[][]) {
 }
 describe("private FU-06 course boundaries", () => {
   it.each([
+    ["6", ",5", false],
+    ["6,", "5", true],
+    ["6", ".5 ECTS", true],
+    ["6", ",5 ECTS CREDITS", true],
+    ["6", ".5 ECTS.", false],
+    ["6.", "5", false],
+  ] as const)(
+    "flags a split credit value %s / %s (page break: %s)",
+    async (whole, fraction, pageBreak) => {
+      const start = [...first.slice(0, 3), `ECTS CREDIT VALUE: ${whole}`];
+      const end = [fraction, ...first.slice(4), ...second];
+      const result = await extract(
+        pageBreak ? [start, end] : [[...start, ...end]],
+      );
+      const cards = result.privateCourseCards;
+      expect(cards?.map((card) => card.code)).toEqual(["X-SYN-A", "X-SYN-B"]);
+      expect(cards?.[0]?.quality.needsReview).toBe(true);
+      expect(cards?.[0]?.quality.doubtfulFields).toContainEqual({
+        field: "credits",
+        reason: "unparseable_credits",
+      });
+      expect(cards?.[0]?.quotes.some((q) => q.field === "credits")).toBe(false);
+      expect(cards?.[1]?.quality.needsReview).toBe(false);
+      expect(result.fragments).toEqual([]);
+    },
+  );
+
+  it("keeps the original credit line and page for complete decimals", async () => {
+    const text = "ECTS CREDIT VALUE: 6,5";
+    const result = await extract([
+      [...first.slice(0, 3), text],
+      [...first.slice(4), ...second],
+    ]);
+    expect(result.privateCourseCards?.[0]?.quality.needsReview).toBe(false);
+    expect(result.privateCourseCards?.[0]?.quotes).toContainEqual({
+      field: "credits",
+      page: 1,
+      text,
+    });
+  });
+
+  it.each([
     [
       "repeated code",
       first,

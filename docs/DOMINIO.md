@@ -286,7 +286,7 @@ En las fichas HTML de AGH, un campo docente vacío puede preceder a `Period`. Se
   - Jönköping: tarjeta de responsable/examinador en `ju.se` (ninguno en `syllabus.ju.se`);
   - Bergen: `Course Coordinator` y `Contact information` por prudencia;
   - Pázmány ITK: metadato `Author`, páginas 11–12 y líneas `LECTURER`;
-  - AGH Kraków y Lodz: `Course coordinator` y `Lecturer` / `Course instructor(s)`;
+  - AGH Kraków y Lodz excluyen `Course coordinator` y `Lecturer` / `Course instructor(s)`. En Lodz también se excluye la presidencia del consejo del programa en inglés, en polaco y con rótulos bilingües.
   - TU Dresden: metadato `Author`, campo `Responsible lecturer` de cada ficha y columna `Responsible Lecturer` de las listas Erasmus;
   - Politecnico di Milano: `Lecturer(s)` en el manifesto y `Lecturers: Titolare (Co-titolari)` en `SchedaPublic.do`.
   Además, Pázmány trae créditos en rango (`1-4`) y descripciones `NA.` que deben pasar a «en revisión», Jönköping trae decimales (`7.5`, `2.5`, `1.5`, `3.5`) en sistema `hp` (`1 hp = 1 ECTS`), y Politecnico di Milano usa `CFU` (`5.0` / `5.00`, rotulados `CFU / ECTS`).
