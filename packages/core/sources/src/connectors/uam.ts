@@ -917,6 +917,16 @@ export function parseUamListingHtml(
     planCode?: string;
   } = {},
 ): { guides: UamDiscoveredGuide[]; droppedTeacherCells: number } {
+  // The plan inventory counts duplicate codes independently, even when both
+  // rows are identical. Keep its one representative per code.
+  const { guides, droppedTeacherCells } = readListing(htmlText, options);
+  return { guides, droppedTeacherCells };
+}
+
+function readListing(
+  htmlText: string,
+  options: { baseUrl?: string; academicYear?: string; planCode?: string },
+) {
   const baseUrl = trimTrailingSlash(options.baseUrl ?? UAM_DEFAULT_BASE_URL);
   const root = parse(htmlText, { comment: false });
 
@@ -980,8 +990,8 @@ export function parseUamListingHtml(
   const sharedFormFields = sharedHidden.fields;
   const sharedConflictingFields = sharedHidden.conflictingFields;
 
-  const guides: UamDiscoveredGuide[] = [];
-  const seenCodes = new Set<string>();
+  const byCode = new Map<string, UamDiscoveredGuide>();
+  let conflictingRows = false;
 
   for (const table of topLevelTables) {
     const rows = table
@@ -1075,7 +1085,7 @@ export function parseUamListingHtml(
       const code = identity.code;
 
       const title = cellTextFrom(cells, titleCol) || "";
-      if (!title || seenCodes.has(code)) continue;
+      if (!title) continue;
 
       // Pair an immediately following detail/child row (e.g. SIGMA's
       // `tablesorter-childRow`) only when it is not a header or another course
@@ -1152,8 +1162,6 @@ export function parseUamListingHtml(
       }
       if (dependsOnAmbiguousSharedField) continue;
 
-      seenCodes.add(code);
-
       const courseYear = cellTextFrom(cells, courseYearCol);
       const credits = cellTextFrom(cells, creditsCol);
       const period = cellTextFrom(cells, periodCol);
@@ -1175,7 +1183,23 @@ export function parseUamListingHtml(
 
       const formFields = sanitizeFormFields(mergedFields);
 
-      guides.push({
+      // The canonical URL includes all sanitized public form fields. Never
+      // compare raw HTML or discarded staff data to decide equivalence.
+      const guideUrl = buildUamGuideUrl({ baseUrl, formFields });
+      const previous = byCode.get(code);
+      if (previous) {
+        if (
+          previous.guideUrl !== guideUrl ||
+          previous.title !== title ||
+          previous.courseYear !== courseYear ||
+          previous.credits !== credits ||
+          previous.period !== period ||
+          previous.language !== language
+        )
+          conflictingRows = true;
+        continue;
+      }
+      byCode.set(code, {
         code,
         title,
         courseYear,
@@ -1183,12 +1207,12 @@ export function parseUamListingHtml(
         period,
         language,
         formFields,
-        guideUrl: buildUamGuideUrl({ baseUrl, formFields }),
+        guideUrl,
       });
     }
   }
 
-  return { guides, droppedTeacherCells };
+  return { guides: [...byCode.values()], droppedTeacherCells, conflictingRows };
 }
 
 /**
@@ -1234,11 +1258,21 @@ export async function discoverUamGuides(
     response.contentType,
     "iso-8859-1",
   );
-  const { guides, droppedTeacherCells } = parseUamListingHtml(html, {
+  const { guides, droppedTeacherCells, conflictingRows } = readListing(html, {
     baseUrl,
     academicYear: input.academicYear,
     planCode: input.planCode,
   });
+
+  if (conflictingRows) {
+    return {
+      outcome: "failed",
+      listingUrl,
+      guides: [],
+      droppedTeacherCells: 0,
+      errorCode: "conflicting_guide_rows",
+    };
+  }
 
   return {
     outcome: "ok",
