@@ -139,6 +139,9 @@ GRANT UPDATE (
 GRANT SELECT, INSERT, DELETE ON mobility.destination_interest TO ea_app;
 GRANT UPDATE (offer_id, priority, notes, updated_at) ON mobility.destination_interest TO ea_app;
 
+-- M7-07 (D39): an original selection may only be removed or read after creation.
+GRANT SELECT, INSERT, DELETE ON mobility.saved_offer TO ea_app;
+
 -- Mobility (I2-10): proposal drafts are privately editable and self-deletable
 -- with column-scoped UPDATE (ownership and institution keys stay immutable).
 -- Saved proposal versions and exports are strictly append-only (SELECT, INSERT);
