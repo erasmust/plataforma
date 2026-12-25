@@ -237,6 +237,90 @@ describe("saveInstitutionEntry", () => {
         validAcademicYear: "2026-27",
       },
     },
+    {
+      label: "BOM in validFrom with validAcademicYear",
+      fields: {
+        validityPrecision: "academicYear",
+        validFrom: "\uFEFF",
+        validAcademicYear: "2026-27",
+      },
+      expectedValidity: {
+        validFrom: "\uFEFF",
+        validAcademicYear: "2026-27",
+      },
+    },
+    {
+      label: "NBSP in validFrom with validAcademicYear",
+      fields: {
+        validityPrecision: "academicYear",
+        validFrom: "\u00A0",
+        validAcademicYear: "2026-27",
+      },
+      expectedValidity: {
+        validFrom: "\u00A0",
+        validAcademicYear: "2026-27",
+      },
+    },
+    {
+      label: "LS in validUntil with validAcademicYear",
+      fields: {
+        validityPrecision: "academicYear",
+        validUntil: "\u2028",
+        validAcademicYear: "2026-27",
+      },
+      expectedValidity: {
+        validUntil: "\u2028",
+        validAcademicYear: "2026-27",
+      },
+    },
+    {
+      label: "PS in validUntil with validAcademicYear",
+      fields: {
+        validityPrecision: "academicYear",
+        validUntil: "\u2029",
+        validAcademicYear: "2026-27",
+      },
+      expectedValidity: {
+        validUntil: "\u2029",
+        validAcademicYear: "2026-27",
+      },
+    },
+    {
+      label: "VT in validAcademicYear with validFrom",
+      fields: {
+        validityPrecision: "dates",
+        validFrom: "2026-09-01",
+        validAcademicYear: "\u000B",
+      },
+      expectedValidity: {
+        validFrom: "2026-09-01",
+        validAcademicYear: "\u000B",
+      },
+    },
+    {
+      label: "FF in validAcademicYear with validFrom",
+      fields: {
+        validityPrecision: "dates",
+        validFrom: "2026-09-01",
+        validAcademicYear: "\u000C",
+      },
+      expectedValidity: {
+        validFrom: "2026-09-01",
+        validAcademicYear: "\u000C",
+      },
+    },
+    {
+      label: "ideographic space in validFrom with validAcademicYear",
+      fields: {
+        validityPrecision: "academicYear",
+        validFrom: "\u3000",
+        validAcademicYear: "2026-27",
+      },
+      expectedValidity: {
+        validFrom: "\u3000",
+        validAcademicYear: "2026-27",
+      },
+    },
   ])(
     "does not silence manipulated mixed precision ($label) so server rejects it",
     async ({ fields, expectedValidity }) => {
@@ -375,12 +459,12 @@ describe("saveInstitutionEntry", () => {
     );
   });
 
-  it("omits all validity keys when none are provided on studyPlan", () => {
+  it("omits only ASCII-blank validity keys when none are provided on studyPlan", () => {
     const form = studyPlanForm({
       degreeId,
       code: "771",
       validFrom: "",
-      validUntil: "",
+      validUntil: "\t\r\n",
       validAcademicYear: "   ",
       sourceUrl,
       sourceQuote: yearQuote,
@@ -395,4 +479,42 @@ describe("saveInstitutionEntry", () => {
       },
     });
   });
+
+  it.each([
+    ["BOM", "\uFEFF"],
+    ["padded BOM", " \uFEFF "],
+    ["NBSP", "\u00A0"],
+    ["LS", "\u2028"],
+    ["PS", "\u2029"],
+    ["VT", "\u000B"],
+    ["FF", "\u000C"],
+    ["ideographic space", "\u3000"],
+  ] as const)(
+    "preserves %s in studyPlan validity fields without silent omission",
+    (_label, rawValue) => {
+      for (const field of [
+        "validFrom",
+        "validUntil",
+        "validAcademicYear",
+      ] as const) {
+        const form = studyPlanForm({
+          degreeId,
+          code: "771",
+          [field]: rawValue,
+          sourceUrl,
+          sourceQuote: yearQuote,
+        });
+        expect(buildEntryInput("studyPlan", form)).toEqual({
+          ok: true,
+          input: {
+            degreeId,
+            code: "771",
+            [field]: rawValue,
+            sourceUrl,
+            sourceQuote: yearQuote,
+          },
+        });
+      }
+    },
+  );
 });

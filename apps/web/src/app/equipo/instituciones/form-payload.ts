@@ -6,6 +6,7 @@ import {
 } from "./sections";
 
 const studyPlanValidityFieldSet = new Set<string>(studyPlanValidityFields);
+const asciiBlankPattern = /^[ \t\r\n]*$/;
 
 export type EntryPayloadResult =
   | { ok: true; input: Record<string, FormDataEntryValue | null> }
@@ -37,7 +38,7 @@ export function buildEntryInput(
 
     if (entry === null) continue;
     if (typeof entry !== "string") return { ok: false, error: "invalid" };
-    if (entry.trim() === "") continue;
+    if (asciiBlankPattern.test(entry)) continue;
 
     input[name as StudyPlanValidityField] = entry;
   }
