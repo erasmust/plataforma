@@ -48,7 +48,9 @@ const studentMembership: ActiveMembership = {
   revokedAt: null,
 };
 
-function student(userId = randomUUID()): Extract<Actor, { kind: "user" }> {
+function student(
+  userId: string = randomUUID(),
+): Extract<Actor, { kind: "user" }> {
   return {
     kind: "user",
     userId,
@@ -221,21 +223,16 @@ async function seedOffer() {
       teamActor,
     ),
   );
-  const agreementId = await savedId(
-    saveAgreement(
-      null,
-      {
-        programmeId,
-        originInstitutionId,
-        destinationInstitutionId,
-        destinationCentreId: centreId,
-        validFrom: "2026-09-01",
-        validUntil: "2027-08-31",
-        ...source,
-      },
-      teamActor,
-    ),
-  );
+  const agreement = {
+    programmeId,
+    originInstitutionId,
+    destinationInstitutionId,
+    destinationCentreId: centreId,
+    validFrom: "2026-09-01",
+    validUntil: "2027-08-31",
+    ...source,
+  };
+  const agreementId = await savedId(saveAgreement(null, agreement, teamActor));
   const input = { callId, agreementId, degreeId, places: 2, ...source };
   const offerId = await savedId(saveOffer(null, input, teamActor));
   const centre: OfferScope = {
@@ -254,21 +251,7 @@ async function seedOffer() {
     siteId: randomUUID(),
   };
   const secondPeriod: OfferScope = { ...campus, period: "S2" };
-  const claims: OfferScopeData["claims"] = [centre, campus, secondPeriod].map(
-    (scope) => {
-      const sourceQuote = `La oferta ficticia incluye ${scope.siteType === "centre" ? "el Centro" : "el Campus"} en ${scope.period}.`;
-      return {
-        scope,
-        evidence: {
-          public: true,
-          reviewed: true,
-          sourceUrl: source.sourceUrl,
-          sourceQuote,
-          excerpt: `Sedes de la convocatoria. ${sourceQuote}`,
-        },
-      };
-    },
-  );
+  const claims = [centre, campus, secondPeriod].map(scopeClaim);
   const service = createSavedOfferService(
     async (
       offers: readonly OfferDetail[],
@@ -277,7 +260,22 @@ async function seedOffer() {
       return claims.filter(({ scope }) => offerIds.has(scope.offerId));
     },
   );
-  return { service, centre, campus, secondPeriod, input, claims };
+  return { service, centre, campus, secondPeriod, input, agreement, claims };
+}
+
+function scopeClaim(scope: OfferScope) {
+  const site = scope.siteType === "centre" ? "el Centro" : "el Campus";
+  const sourceQuote = `La oferta ficticia incluye ${site} en ${scope.period}.`;
+  return {
+    scope,
+    evidence: {
+      public: true,
+      reviewed: true,
+      sourceUrl: source.sourceUrl,
+      sourceQuote,
+      excerpt: `Sedes de la convocatoria. ${sourceQuote}`,
+    },
+  };
 }
 
 type Service = ReturnType<typeof createSavedOfferService>;
@@ -295,6 +293,42 @@ async function saveSelection(
   if (!result.ok) throw new Error(result.error);
   expect(result.selection.original.revision).toMatch(/^[a-f0-9]{64}$/);
   return result.selection;
+}
+
+async function expectReview(
+  service: Service,
+  owner: Actor,
+  saved: Awaited<ReturnType<typeof saveSelection>>,
+  reason: typeof saved.reason,
+  asOf = now,
+) {
+  const selection = { ...saved, reason };
+  expect(await service.get(owner, saved.id, asOf)).toEqual({
+    ok: true,
+    selection,
+  });
+  expect(await service.list(owner, asOf)).toEqual({
+    ok: true,
+    selections: [selection],
+  });
+}
+
+async function trackDestination(owner: Actor, scope: OfferScope) {
+  expect(
+    await addDestinationInterest(
+      owner,
+      { destinationInstitutionId: scope.destinationInstitutionId },
+      now,
+    ),
+  ).toMatchObject({ ok: true });
+  const original = await listDestinationInterests(owner, {}, now);
+  expect(original).toMatchObject({
+    ok: true,
+    interests: [{ destinationInstitutionId: scope.destinationInstitutionId }],
+  });
+  return async () => {
+    expect(await listDestinationInterests(owner, {}, now)).toEqual(original);
+  };
 }
 
 afterAll(closeDb);
@@ -426,6 +460,8 @@ describe("saved offers in PostgreSQL (M7-07)", () => {
       const deleting = deleteAccount(headers);
       let saving: ReturnType<Service["save"]> | undefined;
       try {
+        if (!backend)
+          throw new Error("PostgreSQL did not return the blocker PID");
         await Promise.race([
           deleting.then(() => {
             throw new Error("account deletion bypassed the final purge");
@@ -664,6 +700,321 @@ describe("saved offers in PostgreSQL (M7-07)", () => {
     expect(await listDestinationInterests(owner, {}, now)).toEqual(
       destinations,
     );
+  });
+
+  it("reviews withdrawn, ambiguous and revised scope evidence without replacing the original", async () => {
+    const { service, centre, claims } = await seedOffer();
+    const owner = await persistedStudent();
+    await setContext(owner, centre);
+    const expectDestinationUnchanged = await trackDestination(owner, centre);
+    const saved = await saveSelection(service, owner, centre);
+    const claim = scopeClaim(centre);
+    const revisedQuote = "El Centro figura en la oferta ficticia para S1.";
+    const checks = [
+      [
+        [{ ...claim, evidence: { ...claim.evidence, reviewed: false } }],
+        "invalid_scope_evidence",
+      ],
+      [
+        [{ ...claim, evidence: { ...claim.evidence, public: false } }],
+        "invalid_scope_evidence",
+      ],
+      [
+        [{ ...claim, evidence: { ...claim.evidence, excerpt: revisedQuote } }],
+        "invalid_scope_evidence",
+      ],
+      [[claim, claim], "ambiguous_scope"],
+      [[], "missing_scope"],
+      [
+        [
+          {
+            ...claim,
+            evidence: {
+              ...claim.evidence,
+              sourceQuote: revisedQuote,
+              excerpt: revisedQuote,
+            },
+          },
+        ],
+        "changed",
+      ],
+      [[claim], null],
+    ] as const;
+    for (const [currentClaims, reason] of checks) {
+      // Keep the sibling claims available when the exact one is withdrawn.
+      claims.splice(0, 1, ...currentClaims);
+      await expectReview(service, owner, saved, reason);
+      await expectDestinationUnchanged();
+      claims.splice(0, currentClaims.length, claim);
+    }
+  });
+
+  it("distinguishes a future agreement, agreement expiry, application expiry and an invalid offer source", async () => {
+    const { service, centre, input, agreement } = await seedOffer();
+    const owner = await persistedStudent();
+    await setContext(owner, centre);
+    const expectDestinationUnchanged = await trackDestination(owner, centre);
+    const saved = await saveSelection(service, owner, centre);
+
+    await savedId(
+      saveAgreement(
+        input.agreementId,
+        { ...agreement, validFrom: "2026-10-02" },
+        teamActor,
+      ),
+    );
+    await expectReview(service, owner, saved, "not_yet_valid");
+    await expectDestinationUnchanged();
+
+    await savedId(
+      saveAgreement(
+        input.agreementId,
+        { ...agreement, validUntil: "2026-10-01" },
+        teamActor,
+      ),
+    );
+    await expectReview(
+      service,
+      owner,
+      saved,
+      "changed",
+      new Date("2026-10-01T21:59:59Z"),
+    );
+    await expectReview(
+      service,
+      owner,
+      saved,
+      "expired",
+      new Date("2026-10-01T22:00:00Z"),
+    );
+
+    await expectDestinationUnchanged();
+    await savedId(saveAgreement(input.agreementId, agreement, teamActor));
+    await expectReview(
+      service,
+      owner,
+      saved,
+      null,
+      new Date("2026-10-31T22:59:59Z"),
+    );
+    await expectReview(
+      service,
+      owner,
+      saved,
+      "expired",
+      new Date("2026-10-31T23:00:00Z"),
+    );
+
+    await expectDestinationUnchanged();
+    await savedId(
+      saveOffer(centre.offerId, { ...input, sourceQuote: "…" }, teamActor),
+    );
+    await expectReview(service, owner, saved, "invalid_offer_source");
+    await expectDestinationUnchanged();
+  });
+
+  it("denies privileges outside the active student membership", async () => {
+    const { service, centre } = await seedOffer();
+    const owner = await persistedStudent();
+    await setContext(owner, centre);
+    const saved = await saveSelection(service, owner, centre);
+    const denied = { ok: false, error: "forbidden" };
+    const team = { ...studentMembership, role: "team" } as const;
+    const coordinator: ActiveMembership = {
+      ...studentMembership,
+      scopeType: "institution",
+      scopeId: centre.originInstitutionId,
+      // @ts-expect-error Production memberships do not include the rehearsal coordinator role.
+      role: "coordinator",
+    };
+    const variants: readonly [string, ActiveMembership, boolean][] = [
+      ["team without MFA", team, false],
+      ["team with MFA", team, true],
+      ["coordinator", coordinator, true],
+      [
+        "expired student",
+        { ...studentMembership, validUntil: new Date("2026-09-30T00:00:00Z") },
+        false,
+      ],
+      [
+        "future student",
+        { ...studentMembership, validFrom: new Date("2026-10-02T00:00:00Z") },
+        false,
+      ],
+      [
+        "student at another institution",
+        {
+          ...studentMembership,
+          scopeType: "institution",
+          scopeId: centre.destinationInstitutionId,
+        },
+        false,
+      ],
+    ];
+    for (const [label, membership, mfaEnabled] of variants) {
+      const actor = { ...owner, memberships: [membership], mfaEnabled };
+      expect(await service.save(actor, centre, now), label).toEqual(denied);
+      expect(await service.list(actor, now), label).toEqual(denied);
+      expect(await service.get(actor, saved.id, now), label).toEqual(denied);
+      expect(await service.remove(actor, saved.id, now), label).toEqual(denied);
+    }
+
+    expect(await service.get(owner, "not-a-uuid", now)).toEqual(denied);
+    expect(await service.remove(owner, "not-a-uuid", now)).toEqual(denied);
+    await expectReview(service, owner, saved, null);
+  });
+
+  it("authorizes institution-scoped retrieval and removal by the original institution after a context change", async () => {
+    const { service, centre, campus } = await seedOffer();
+    const owner = await persistedStudent();
+    const scoped = (scopeId: string) => ({
+      ...owner,
+      memberships: [
+        { ...studentMembership, scopeType: "institution" as const, scopeId },
+      ],
+    });
+    const originalMember = scoped(centre.originInstitutionId);
+    const newMember = scoped(centre.destinationInstitutionId);
+    await setContext(owner, centre);
+    expect(await service.list(originalMember, now)).toEqual({
+      ok: true,
+      selections: [],
+    });
+    const expectDestinationUnchanged = await trackDestination(owner, centre);
+    const saved = await saveSelection(service, originalMember, centre);
+    await expectReview(service, originalMember, saved, null);
+
+    for (const institutionId of [
+      centre.originInstitutionId,
+      centre.destinationInstitutionId,
+    ]) {
+      const degreeId = await savedId(
+        saveEntry(
+          "degree",
+          null,
+          {
+            institutionId,
+            name: "Otro grado ficticio",
+            level: "Grado",
+            ...source,
+          },
+          teamActor,
+        ),
+      );
+      await setContext(owner, {
+        ...centre,
+        originInstitutionId: institutionId,
+        degreeId,
+      });
+      await expectReview(service, originalMember, saved, "context_changed");
+      await expectDestinationUnchanged();
+    }
+    const denied = { ok: false, error: "forbidden" };
+    expect(await service.save(originalMember, campus, now)).toEqual(denied);
+    expect(await service.get(newMember, saved.id, now)).toEqual(denied);
+    expect(await service.list(newMember, now)).toEqual(denied);
+    expect(await service.remove(newMember, saved.id, now)).toEqual(denied);
+
+    expect(await deleteStudentContext(owner, {}, now)).toMatchObject({
+      ok: true,
+      deleted: true,
+    });
+    await expectReview(service, originalMember, saved, "context_changed");
+    expect(await service.save(originalMember, campus, now)).toEqual(denied);
+    expect(await service.get(newMember, saved.id, now)).toEqual(denied);
+    expect(await service.list(newMember, now)).toEqual(denied);
+    expect(await service.remove(newMember, saved.id, now)).toEqual(denied);
+    await expectDestinationUnchanged();
+
+    expect(await service.remove(originalMember, saved.id, now)).toEqual({
+      ok: true,
+      id: saved.id,
+    });
+    expect(await service.list(originalMember, now)).toEqual(denied);
+    expect(await service.list(owner, now)).toEqual({
+      ok: true,
+      selections: [],
+    });
+    await expectDestinationUnchanged();
+  });
+
+  it("keeps sibling offers and their owners separate across removal and account deletion", async () => {
+    const { service, centre, secondPeriod, input, agreement, claims } =
+      await seedOffer();
+    const siblingAgreementId = await savedId(
+      saveAgreement(
+        null,
+        {
+          ...agreement,
+          destinationCentreId: null,
+        },
+        teamActor,
+      ),
+    );
+    const sibling = {
+      ...secondPeriod,
+      offerId: await savedId(
+        saveOffer(
+          null,
+          { ...input, agreementId: siblingAgreementId },
+          teamActor,
+        ),
+      ),
+    };
+    claims.push(scopeClaim(sibling));
+    const { owner, headers } = await signedInStudent();
+    const other = await persistedStudent();
+    await setContext(owner, centre);
+    await setContext(other, centre);
+    const ownerCentre = await saveSelection(service, owner, centre);
+    const otherCentre = await saveSelection(service, other, centre);
+    await setContext(owner, sibling);
+    await setContext(other, sibling);
+    const ownerCampus = await saveSelection(service, owner, sibling);
+    const otherCampus = await saveSelection(service, other, sibling);
+
+    const checkedCentre = { ...otherCentre, reason: "context_changed" };
+    expect(await service.get(owner, ownerCentre.id, now)).toEqual({
+      ok: true,
+      selection: { ...ownerCentre, reason: "context_changed" },
+    });
+    expect(await service.get(owner, ownerCampus.id, now)).toEqual({
+      ok: true,
+      selection: ownerCampus,
+    });
+    const otherList = {
+      ok: true,
+      selections: [checkedCentre, otherCampus].sort((a, b) =>
+        a.id.localeCompare(b.id),
+      ),
+    };
+    expect(await service.list(other, now)).toEqual(otherList);
+
+    expect(await service.remove(owner, otherCampus.id, now)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(await service.remove(owner, ownerCentre.id, now)).toEqual({
+      ok: true,
+      id: ownerCentre.id,
+    });
+    await expectReview(service, owner, ownerCampus, null);
+    expect(await service.list(other, now)).toEqual(otherList);
+    // Leave both sibling offers saved when the owner deletes the account.
+    await setContext(owner, centre);
+    await saveSelection(service, owner, centre);
+    const unregister = registerMobilityAccountDeletionCleanup();
+    try {
+      expect((await deleteAccount(headers)).success).toBe(true);
+      await expectNoSavedOffers(owner.userId);
+      expect(await service.list(other, now)).toEqual(otherList);
+      expect(await service.get(other, otherCampus.id, now)).toEqual({
+        ok: true,
+        selection: otherCampus,
+      });
+    } finally {
+      unregister();
+    }
   });
 
   it("isolates both owners and denies visitors and users without an active student role", async () => {
