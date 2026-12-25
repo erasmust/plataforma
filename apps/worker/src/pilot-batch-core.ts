@@ -25,9 +25,11 @@ import {
   type SourceKind,
   sourceExtractJob,
   sourceFetchJob,
+  toSigmaAcademicYear,
   URJC_CONNECTOR_ID,
 } from "@ea/sources";
 import { z } from "zod";
+import { parseAcademicYearArg } from "./commands/pilot-batch-args-common.ts";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const CAPTURE_FILE_KEY_PATTERN = /^captures\/[0-9a-f]{64}$/;
@@ -1360,6 +1362,25 @@ const manifestScope = z.object({
   sigmaAcademicYear: z.string().optional(),
 });
 const scopeKeys = manifestScope.keyof().options;
+function matchesManifestScope(
+  scope: Partial<z.infer<typeof manifestScope>>,
+  expected: z.infer<typeof manifestScope>,
+) {
+  return scopeKeys.every((key) => {
+    const value = scope[key];
+    if (value === undefined || value === expected[key]) return true;
+    if (key !== "academicYear" || !expected.sigmaAcademicYear) return false;
+    // Both CLI spellings refer to the same SIGMA year. Validate the range
+    // before comparing its start so an inconsistent end year cannot pass.
+    try {
+      const year = parseAcademicYearArg(value, { allowSingleYear: true });
+      return toSigmaAcademicYear(year) === expected.sigmaAcademicYear;
+    } catch {
+      return false;
+    }
+  });
+}
+
 const manifestSection = z.object({
   scope: manifestScope.partial().optional(),
   guides: z.array(manifestGuide).min(1),
@@ -1403,12 +1424,7 @@ export function readManifestReferences(
   const jobOwners = new Map<string, string>();
   for (const section of [manifest, manifest.enqueue, manifest.verification]) {
     const scope = section?.scope;
-    if (
-      scope &&
-      scopeKeys.some(
-        (key) => scope[key] !== undefined && scope[key] !== expected[key],
-      )
-    ) {
+    if (scope && !matchesManifestScope(scope, expected)) {
       failPilotBatch("Manifest does not match the requested scope");
     }
     if (!section?.guides) continue;

@@ -1136,6 +1136,8 @@ describe("URJC plan 2034 pilot batch automation and UAM+URJC coexistence (I1-09,
         expect(curr.atMs - prev.atMs).toBeGreaterThanOrEqual(10_000);
       }
 
+      if (!manifests.every((manifest) => "counts" in manifest))
+        throw new Error("Expected only guide verification reports");
       return manifests;
     };
 

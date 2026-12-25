@@ -156,7 +156,7 @@ const firstSourceId = "00000000-0000-4000-8000-000000000005";
 const secondSourceId = "00000000-0000-4000-8000-000000000006";
 const timestamp = new Date("2026-12-25T00:00:00.000Z");
 
-function offlineVerifyArgs(payload: unknown) {
+function offlineVerifyArgs(payload: unknown, year = scope.academicYear) {
   vi.stubEnv("DATABASE_URL", "postgresql://ea_app:fixture@localhost/fixture");
   vi.stubGlobal(
     "fetch",
@@ -186,7 +186,7 @@ function offlineVerifyArgs(payload: unknown) {
     "--institution-id",
     institutionId,
     "--academic-year",
-    scope.academicYear,
+    year,
     "--centre",
     scope.centreCode,
     "--plan",
@@ -354,7 +354,22 @@ it("prefers the recovery fetch job for the same guide despite a different row or
 });
 
 it.each([
+  ["2026", "2026-27"],
+  ["2026-27", "2026"],
+])("matches UAM year %s against %s", async (stored, requested) => {
+  const manifest = runManifest();
+  manifest.enqueue.scope.academicYear = stored;
+  const options = parseUamPilotBatchArgs(
+    offlineVerifyArgs(manifest, requested),
+  );
+  await expect(executeUamPilotBatch(options)).resolves.toMatchObject({
+    payload: { scope: { academicYear: requested } },
+  });
+});
+
+it.each([
   { planCode: "999" },
+  { academicYear: "2026-28" },
   { academicYear: "2025-26" },
   { centreCode: "998" },
   { sigmaAcademicYear: "2025" },

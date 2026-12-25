@@ -872,12 +872,15 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
           h.job.name === sourceExtractJob.name,
       );
       await drain(handlers);
-      return verifyConfiguredSourceTargets(synced, {
+      const manifests = await verifyConfiguredSourceTargets(synced, {
         now: deps.now,
         log: captureLog,
         allowLocalTest: true,
         uamBaseUrl: serverUrl,
       });
+      if (!manifests.every((manifest) => "counts" in manifest))
+        throw new Error("Expected only guide verification reports");
+      return manifests;
     };
 
     // Cycle 1: capped at 2 new fetches, 1 deferred.
