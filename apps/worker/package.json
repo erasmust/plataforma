@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "tsup": "^9.0.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "dependencies": {
     "@ea/ai-port": "workspace:*",

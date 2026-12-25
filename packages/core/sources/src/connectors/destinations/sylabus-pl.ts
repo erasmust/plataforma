@@ -69,8 +69,7 @@ const LODZ_PROGRAMME_BOARD_INLINE_VALUE = new RegExp(
 );
 
 export type SylabusPlConnectorId =
-  | typeof AGH_CONNECTOR_ID
-  | typeof LODZ_CONNECTOR_ID;
+  typeof AGH_CONNECTOR_ID | typeof LODZ_CONNECTOR_ID;
 
 export type SylabusPlProfileOptions = {
   profileId: SylabusPlConnectorId;

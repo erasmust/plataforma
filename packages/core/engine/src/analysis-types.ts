@@ -267,9 +267,7 @@ export type ComputedAnalysisOutcome = {
 };
 
 export type AnalysisAuthError =
-  | "unauthenticated"
-  | "forbidden"
-  | "mfa_required";
+  "unauthenticated" | "forbidden" | "mfa_required";
 
 export type RequestAnalysisInput = {
   destinationInstitutionId: string;

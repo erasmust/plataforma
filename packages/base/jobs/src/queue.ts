@@ -195,8 +195,7 @@ async function ensureQueue(
 }
 
 export type EnqueueResult =
-  | { enqueued: true; jobId: string }
-  | { enqueued: false; reason: "duplicate" };
+  { enqueued: true; jobId: string } | { enqueued: false; reason: "duplicate" };
 
 /**
  * Queues a job. The payload is validated by the job schema and must hold

@@ -200,8 +200,7 @@ export type ProposalEvidenceValidationInput = {
 };
 
 export type ProposalEvidenceValidationResult =
-  | { ok: true }
-  | { ok: false; error: "invalid" | "reference" };
+  { ok: true } | { ok: false; error: "invalid" | "reference" };
 
 /**
  * Pure validation of proposal block editions and catalog citations against
@@ -310,8 +309,7 @@ export type ResolvedProposalReferences = {
 };
 
 export type ResolveProposalReferencesResult =
-  | ResolvedProposalReferences
-  | { ok: false; error: "invalid" | "reference" };
+  ResolvedProposalReferences | { ok: false; error: "invalid" | "reference" };
 
 async function loadReferencedCatalogData(
   tx: DbTransaction,
