@@ -1,5 +1,5 @@
 import type { Actor } from "@ea/identity";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type Link, reviewSemester } from "./fixtures/arrival-return-links.ts";
 import { privateMobilityTasks } from "./fixtures/private-mobility-tasks.ts";
 
@@ -184,4 +184,100 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       pending: resumed.pending,
     });
   });
+
+  it.each([
+    ["restricted", { robots: false }, 0],
+    ["pending", { legalNoticeAllows: null }, 0],
+    ["reachable", { instructionsVerifiedAt: null }, 1],
+    ["reachable", { instructionsVerifiedAt: "2031-08-20" }, 1],
+  ] as const)(
+    "conserva el recordatorio sin recuperar una cita sin respaldo ante %s con %o",
+    (status, change, calls) => {
+      const { resume, update } = journey();
+      expect(
+        update(owner, "arrival", arrival, 0, {
+          kind: "schedule",
+          remindAt: followUp.getTime(),
+        }),
+      ).toBe("updated");
+      const south = { ...guide, campus: "south" };
+      const other = { ...guide, institution: "beta" };
+      const alternate = { ...guide, url: "https://alpha.invalid/other" };
+      const history = [
+        ...reviewSemester(guide, "2031-1", [guide], () => 200),
+        ...[south, other, back, alternate].flatMap((link) =>
+          reviewSemester(link, "2031-2", [link], () => 200),
+        ),
+      ];
+      const missing = resume(owner, "arrival", followUp, "2031-2", history);
+      expect(missing).toMatchObject({
+        evidence: null,
+        review: undefined,
+        reminderDue: true,
+      });
+
+      const simulate = vi.fn(() => 200 as const);
+      const current = { ...guide, ...change };
+      const reviewed = reviewSemester(guide, "2031-2", [current], simulate);
+      expect(
+        resume(owner, "arrival", followUp, "2031-2", [...history, ...reviewed]),
+      ).toMatchObject({
+        reminderDue: true,
+        evidence: null,
+        review: {
+          ...destination,
+          stage: "arrival",
+          semester: "2031-2",
+          url: guide.url,
+          status,
+          instructionsVerifiedAt: current.instructionsVerifiedAt,
+        },
+        pending: pending("registration"),
+      });
+      expect(simulate).toHaveBeenCalledTimes(calls);
+    },
+  );
+
+  it.each(["arrival", "return"] as const)(
+    "la revisión del equipo no da acceso ajeno ni prolonga la titularidad en %s",
+    (stage) => {
+      const { resume, update } = journey();
+      const link = sources[stage];
+      const reviews = reviewSemester(link, "2031-2", [link], () => 200);
+      const peer = { ...owner, userId: "peer-320" };
+      const team: Actor = {
+        ...owner,
+        userId: "reviewer-320",
+        memberships: owner.memberships.map((membership) => ({
+          ...membership,
+          role: "team",
+          scopeType: "global",
+          scopeId: null,
+        })),
+      };
+      expect(update(owner, stage, followUp, 0, complete)).toBe("updated");
+      const reopen = {
+        kind: "reopen",
+        remindAt: expires.getTime() + 1000,
+      } as const;
+      const before = new Date(expires.getTime() - 1);
+      for (const [actor, now] of [
+        [peer, before],
+        [team, before],
+        [owner, expires],
+      ] as const) {
+        expect(() => resume(actor, stage, now, "2031-2", reviews)).toThrow(
+          "forbidden",
+        );
+        expect(() => update(actor, stage, now, 1, reopen)).toThrow("forbidden");
+      }
+      expect(resume(owner, stage, before, "2031-2", reviews)).toMatchObject({
+        revision: 1,
+        completedAt: followUp.getTime(),
+        evidence: stage === "arrival" ? welcome : certificate,
+        review: { reviewer: "team", status: "reachable" },
+        pending: { confirmedByCentre: null, officialDeadline: null },
+      });
+    },
+  );
 });
