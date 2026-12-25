@@ -22,6 +22,20 @@ import {
 
 export type ProposalDraftRecord = typeof proposalDraft.$inferSelect;
 
+// The web layer supplies the engine reader. Mobility cannot import the engine,
+// which itself depends on mobility. Run it on the authorized, validated draft
+// in this transaction, never on a request's claimed identity or institution.
+export type ProposalAttribution = (
+  tx: DbTransaction,
+  actor: Actor,
+  scope: Pick<
+    ProposalDraftRecord,
+    "userId" | "originInstitutionId" | "destinationInstitutionId"
+  >,
+  blocks: readonly ProposalBlock[],
+  now: Date,
+) => Promise<ProposalBlock[]>;
+
 export type ProposalTarget = {
   ownerUserId?: string;
 };
@@ -190,7 +204,11 @@ export async function getProposalDraft(
 export async function saveProposalDraft(
   actor: Actor,
   input: unknown,
-  options: { draftId?: string; now?: Date } = {},
+  options: {
+    draftId?: string;
+    now?: Date;
+    attribute?: ProposalAttribution;
+  } = {},
 ): Promise<SaveProposalDraftResult> {
   const now = options.now ?? new Date();
   if (actor.kind !== "user") {
@@ -258,6 +276,9 @@ export async function saveProposalDraft(
         return { ok: false, error: "reference" };
       }
 
+      const blocks = options.attribute
+        ? await options.attribute(tx, actor, row, parsed.data.blocks, now)
+        : parsed.data.blocks;
       const [updated] = await tx
         .update(proposalDraft)
         .set({
@@ -265,7 +286,7 @@ export async function saveProposalDraft(
           period: parsed.data.period,
           title: parsed.data.title,
           revision: sql`${proposalDraft.revision} + 1`,
-          blocks: parsed.data.blocks,
+          blocks,
           doubts: parsed.data.doubts,
           updatedAt: now,
         })
@@ -360,6 +381,15 @@ export async function saveProposalDraft(
           return { ok: false, error: "reference" };
         }
 
+        const blocks = options.attribute
+          ? await options.attribute(
+              tx,
+              actor,
+              existing,
+              parsed.data.blocks,
+              now,
+            )
+          : parsed.data.blocks;
         const [updated] = await tx
           .update(proposalDraft)
           .set({
@@ -367,7 +397,7 @@ export async function saveProposalDraft(
             period: parsed.data.period,
             title: parsed.data.title,
             revision: sql`${proposalDraft.revision} + 1`,
-            blocks: parsed.data.blocks,
+            blocks,
             doubts: parsed.data.doubts,
             updatedAt: now,
           })
@@ -445,17 +475,23 @@ export async function saveProposalDraft(
         return { ok: false, error: "reference" };
       }
 
+      const scope = {
+        userId: actor.userId,
+        originInstitutionId: ctx.institutionId,
+        destinationInstitutionId: parsed.data.destinationInstitutionId,
+      };
+      const blocks = options.attribute
+        ? await options.attribute(tx, actor, scope, parsed.data.blocks, now)
+        : parsed.data.blocks;
       const [created] = await tx
         .insert(proposalDraft)
         .values({
-          userId: actor.userId,
-          originInstitutionId: ctx.institutionId,
-          destinationInstitutionId: parsed.data.destinationInstitutionId,
+          ...scope,
           academicYear: parsed.data.academicYear,
           period: parsed.data.period,
           title: parsed.data.title,
           revision: 1,
-          blocks: parsed.data.blocks,
+          blocks,
           doubts: parsed.data.doubts,
           createdAt: now,
           updatedAt: now,

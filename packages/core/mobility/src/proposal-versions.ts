@@ -8,6 +8,7 @@ import {
   pgErrorCode,
   resourceFromProposalRow,
 } from "./proposal-auth.ts";
+import type { ProposalAttribution } from "./proposal-drafts.ts";
 import {
   normalizeUuid,
   type ResolvedProposalReferences,
@@ -377,6 +378,7 @@ export async function saveProposalVersion(
   draftId: string,
   input: unknown,
   now: Date = new Date(),
+  attribute?: ProposalAttribution,
 ): Promise<SaveProposalVersionResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
@@ -482,7 +484,16 @@ export async function saveProposalVersion(
         return resolved;
       }
 
-      const snapshot = buildProposalSnapshot(draft, resolved, now);
+      // Old drafts can predate validation. Recheck new snapshots only, after
+      // both idempotency checks, without rewriting the draft or saved versions.
+      const blocks = attribute
+        ? await attribute(tx, actor, draft, draft.blocks, now)
+        : draft.blocks;
+      const snapshot = buildProposalSnapshot(
+        { ...draft, blocks },
+        resolved,
+        now,
+      );
 
       const [latestVersion] = await tx
         .select({
