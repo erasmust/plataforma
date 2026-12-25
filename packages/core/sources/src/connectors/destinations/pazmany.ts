@@ -8,7 +8,7 @@ import {
 } from "../../http-polite.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
-import { readPazmanyCards } from "./pazmany-cards.ts";
+import { pazmanyCreditRule, readPazmanyCards } from "./pazmany-cards.ts";
 
 export const PAZMANY_CONNECTOR_ID = "pazmany-itk-pdf" as const;
 /** FU-06: 1 request every 5 seconds with conditional `ETag`/`Last-Modified`. */
@@ -30,14 +30,13 @@ export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
  *   coordinator directory pages 11–12 (`piiPages`), discards any
  *   `COORDINATORS AND TUITION FEES` section regardless of page number, and
  *   strips `LECTURER` lines plus emails/phones.
- * - Credit ranges such as `1-4` or `1-4 CREDITS` fail exact credit parsing
- *   (`credit_range`) and placeholder descriptions (`NA.`) fail placeholder
- *   validation -> both automatically mark `needsReview = true` (`in_review`).
+ * - Requires explicit ECTS and agreement across credit declarations. Ranges,
+ *   compound values and placeholder descriptions (`NA.`) require review.
  * - Never assumes English instruction when no explicit language field exists.
  */
 export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
   profileId: PAZMANY_CONNECTOR_ID,
-  version: "1.2.2",
+  version: "1.2.3",
   format: "pdf",
   piiPages: [...PAZMANY_PII_DIRECTORY_PAGES],
   sectionHeadingPatterns: [
@@ -79,21 +78,7 @@ export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
           /^(?:SUBJECT\s+NAME|COURSE\s+TITLE|COURSE\s+NAME)\s+(.+)$/i,
       },
     ],
-    credits: [
-      {
-        labelPattern: /^ECTS\s+CREDIT\s+VALUE$/i,
-        defaultCreditSystem: "ECTS",
-      },
-      {
-        labelPattern: /^ECTS\s+CREDIT\s+VALUE\s+\S/i,
-        valuePattern: /^ECTS\s+CREDIT\s+VALUE\s+(.+)$/i,
-        defaultCreditSystem: "ECTS",
-      },
-      {
-        labelPattern: /^(?:ECTS\s+)?CREDITS?$/i,
-        defaultCreditSystem: "ECTS",
-      },
-    ],
+    credits: [pazmanyCreditRule],
     period: [
       { labelPattern: /^SEMESTER$/i },
       {

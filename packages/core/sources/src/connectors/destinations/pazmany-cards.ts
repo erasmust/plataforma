@@ -1,10 +1,25 @@
 import { parseExactCredits } from "../../extraction/credits.ts";
 import type {
   ExtractedFieldName,
+  FieldExtractionRule,
   PrivateCourseCard,
   QualityIssue,
   StructuredDocument,
 } from "../../extraction/types.ts";
+
+// Read the sanitized line, not the separately trimmed pair ("-3" becomes
+// "3" there). One rule compares colon and space declarations together.
+// Without explicit ECTS, retain the label so the exact check rejects the
+// entire declaration, even if a different row supplies a valid number.
+export const pazmanyCreditRule = {
+  labelPattern: /^(?:ECTS CREDIT VALUE|(?:ECTS )?CREDITS?)\b/i,
+  matchWholeLine: true,
+  valuePattern:
+    /^(?:(?:ECTS (?:CREDIT VALUE|CREDITS?)|CREDITS?(?=.*\bECTS\b))(?:\s*:\s*|\s+))?(.+)$/i,
+  exactCreditPattern:
+    /^\d+(?:[.,]\d+)?(?:\s+(?:ECTS(?:\s+CREDITS?)?|CREDITS?)\.?)?$/i,
+  defaultCreditSystem: "ECTS",
+} satisfies FieldExtractionRule;
 
 // Capture the original label/value on a physical line. An unlabelled title above
 // SEMESTER cannot be distinguished reliably from the preceding description.
@@ -12,7 +27,7 @@ const labels: [ExtractedFieldName, RegExp][] = [
   ["title", /^(?:SUBJECT NAME|COURSE TITLE|COURSE NAME|TITLE)\b/i],
   ["period", /^SEMESTER\b/i],
   ["code", /^(?:SUBJECT|COURSE) CODE\b/i],
-  ["credits", /^(?:ECTS CREDIT VALUE|(?:ECTS )?CREDITS?)\b/i],
+  ["credits", pazmanyCreditRule.labelPattern],
   ["languages", /^(?:LANGUAGE(?: OF INSTRUCTION)?|TEACHING LANGUAGE)\b/i],
   ["contents", /^COURSE DESCRIPTION\b/i],
   ["learningOutcomes", /^LEARNING OUTCOMES?\b/i],
