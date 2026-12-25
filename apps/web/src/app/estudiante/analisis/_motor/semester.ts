@@ -7,10 +7,14 @@ import {
   type BuildDisjointBlocksInput,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
+  classifyScreenedCourse,
+  evaluateLanguageCompatibility,
+  evaluatePeriodCompatibility,
   explainOriginsWithoutCandidate,
   llmAnalysisDoubtSchema,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
+  screeningQuerySchema,
   selectBaseLayerCandidates,
   selectOneCurrentEditionPerCourse,
 } from "@ea/engine";
@@ -54,6 +58,7 @@ type Combination = BuildDisjointBlocksResult & {
 
 export type SemesterRehearsal = {
   ambiguousRules: boolean;
+  invalidAsOf: boolean;
   placement: PlacementScope;
   initial: Combination | null;
   alternatives: Combination[];
@@ -191,7 +196,10 @@ export function prepareSemester(input: SemesterInput) {
   // Verdicts refer to a single record by ID, even across versions and drafts.
   const ambiguousRules =
     new Set(input.rules.map((r) => r.id)).size !== input.rules.length;
-  const history = ambiguousRules ? [] : input.rules;
+  const invalidAsOf = !screeningQuerySchema.shape.asOf.unwrap().safeParse(asOf)
+    .success;
+  const blocked = ambiguousRules || invalidAsOf;
+  const history = blocked ? [] : input.rules;
   const active = new Set(
     evaluateRules(history, { scope, asOf }).map((v) => v.ruleId),
   );
@@ -224,9 +232,32 @@ export function prepareSemester(input: SemesterInput) {
     return false;
   }
   const originEditions = scoped.originEditions.filter(admit);
-  const destinationEditions = ambiguousRules
+  // Screen each edition once. Unusable credits keep an edition out of
+  // the D30 scoring corpus, but do not invalidate a sourced exclusion.
+  const creditExclusions: BaseLayerExcludedCourse[] = [];
+  const destinationEditions = blocked
     ? []
-    : scoped.destinationEditions.filter(admit);
+    : scoped.destinationEditions.filter((edition) => {
+        if (admit(edition)) return true;
+        const period = evaluatePeriodCompatibility({
+          ...restrictions,
+          teachingPeriod: edition.periodNormalized,
+        });
+        const language = evaluateLanguageCompatibility({
+          ...restrictions,
+          teachingLanguages: edition.languages,
+          declaredLanguages: studentLanguages,
+        });
+        if (classifyScreenedCourse(period, language) === "excluida_por_norma") {
+          creditExclusions.push({
+            editionId: edition.editionId,
+            code: edition.code,
+            periodVerdicts: period.citations,
+            languageVerdicts: language.citations,
+          });
+        }
+        return false;
+      });
   const { topCandidates, allCandidates, excludedByRule } =
     selectBaseLayerCandidates({
       ...restrictions,
@@ -237,6 +268,7 @@ export function prepareSemester(input: SemesterInput) {
       originEditions,
       destinationEditions,
     });
+  excludedByRule.push(...creditExclusions);
   const originEditionsById = new Map(
     originEditions.map((e) => [e.editionId, e]),
   );
@@ -291,7 +323,7 @@ export function prepareSemester(input: SemesterInput) {
 
   // Use the original D30 scores even for substitutions. Try at most one
   // exclusion per assigned destination, never an exhaustive search.
-  const initial = assemble();
+  const initial = blocked ? null : assemble();
   const alternatives: Combination[] = [];
   if (initial) {
     const pairs = new Set(initial.blocks.map(pairKey));
@@ -303,6 +335,7 @@ export function prepareSemester(input: SemesterInput) {
   }
   const rehearsal: SemesterRehearsal = {
     ambiguousRules,
+    invalidAsOf,
     placement: { ...input.placement, period: input.mobilityPeriod },
     initial,
     alternatives,

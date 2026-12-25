@@ -54,6 +54,7 @@ function missingReason(
   editions: OfferCase["destinationEditions"],
 ) {
   const { rehearsal, groups, outside } = result;
+  if (rehearsal.invalidAsOf) return "invalid_as_of";
   // A verified judgment can fail a restriction or lack a comparable total.
   // Neither makes it a recommendation. Unjudged options remain in outside.
   if (groups.length || outside.some((option) => option.evaluation)) return null;
