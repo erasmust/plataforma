@@ -1719,9 +1719,13 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   const nextTopic = "Transactions and MVCC isolation.";
   const neighboringTopics = `${contentsHeading}<p>${firstTopic}</p><p>${nextTopic}</p>`;
 
-  const horizontalStaffTable = (withThead: boolean, m1: string, m2: string) => {
-    const header = `<tr><th>Topic</th><th>Chair of the Programme Board:<br/>${m1}</th></tr>`;
-    const row = `<tr><td>${firstTopic}</td><td>${m2}</td></tr>`;
+  const horizontalStaffTable = (
+    withThead: boolean,
+    staffHeader: string,
+    staffValue: string,
+  ) => {
+    const header = `<tr><th>Topic</th><th>${staffHeader}</th></tr>`;
+    const row = `<tr><td>${firstTopic}</td><td>${staffValue}</td></tr>`;
     return `
       ${contentsHeading}
       <table>${withThead ? `<thead>${header}</thead><tbody>${row}</tbody>` : header + row}</table>
@@ -1732,15 +1736,48 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   it.each([
     [
       "horizontal table with thead",
-      (m1: string, m2: string) => horizontalStaffTable(true, m1, m2),
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Chair of the Programme Board:<br/>${m1}`,
+          m2,
+        ),
       "tableColumns" as const,
       [],
     ],
     [
       "horizontal table without thead",
-      (m1: string, m2: string) => horizontalStaffTable(false, m1, m2),
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          false,
+          `Chair of the Programme Board:<br/>${m1}`,
+          m2,
+        ),
       "tableColumns" as const,
       [],
+    ],
+    [
+      "horizontal table with a staff header split across three lines",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Chair of<br>the Programme<br>Board: ${m1}`,
+          m2,
+        ),
+      undefined,
+      [],
+    ],
+    [
+      "horizontal table with Hours before an inline staff label in the same header",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Hours<br>Chair of the Programme Board: ${m1}`,
+          m2,
+        ),
+      undefined,
+      [],
+      ["Topic: Hours"],
     ],
     [
       "bare paragraph label with trailing br followed by a value paragraph",
@@ -1780,6 +1817,16 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         <p>${nextTopic}</p>
       `,
       "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with a staff label split across four lines",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of<br>the<br>Programme<br>Board: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      undefined,
       [],
     ],
     [
@@ -1840,7 +1887,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     ],
   ])(
     "removes staff label and values from %s across extraction and AR-13",
-    async (_caseName, renderBody, expectedCounter, extraPreserved) => {
+    async (_caseName, renderBody, expectedCounter, extraPreserved, extraContents = []) => {
       const buildGuide = (m1: string, m2: string) =>
         lodzInput(`<html><body><main>
           <div class="syllabus-name">Synthetic Relational Databases</div>
@@ -1863,13 +1910,17 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       const normalized = await lodzConnector.normalizer.normalize(first);
 
       assertStaffExcluded(extraction, normalized, [
-        "Chair of the",
-        "Programme Board",
+        "Chair",
+        "Programme",
+        "Board",
         "Przewodniczący Rady Kierunku",
         "MARKER-1-ALPHA",
         "MARKER-2-ALPHA",
       ]);
-      expect(extraction.pii.breakdown[expectedCounter]).toBeGreaterThan(0);
+      const { breakdown, totalRemoved } = extraction.pii;
+      expect(
+        expectedCounter ? breakdown[expectedCounter] : totalRemoved,
+      ).toBeGreaterThan(0);
       expect(extraction.qualityReport.needsReview).toBe(false);
       expect(extraction.fields).toMatchObject({
         code: "W02-CSC-1SO-04032-00",
@@ -1878,9 +1929,11 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         period: "Semester 3",
         languages: ["English"],
       });
-      for (const topic of [firstTopic, nextTopic]) {
-        expect(extraction.fields.contents).toContain(topic);
-        expect(normalized).toContain(topic);
+      const fragmentsText = allFragmentText(extraction);
+      for (const text of [firstTopic, nextTopic, ...extraContents]) {
+        expect(extraction.fields.contents).toContain(text);
+        expect(fragmentsText).toContain(text);
+        expect(normalized).toContain(text);
       }
       for (const expectedText of extraPreserved) {
         expect(normalized).toContain(expectedText);
@@ -1950,12 +2003,25 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       preserved: ["Form of verification: Exam"],
     },
     {
+      name: "a br-separated academic label and value after a staff paragraph",
+      html: `<p>Chair of the Programme Board<br></p><p>Form of verification<br>Exam</p>`,
+      preserved: ["Form of verification", "Exam"],
+    },
+    {
       name: "an academic value under a mixed staff and hours table header",
       html: `<table>
         <tr><th>Topic</th><th>Chair of the Programme Board:<br>Hours</th></tr>
         <tr><td>Indexes</td><td>15</td></tr>
       </table>`,
       preserved: ["Indexes: 15"],
+    },
+    {
+      name: "the Hours header and value after a staff label split by br",
+      html: `<table>
+        <tr><th>Topic</th><th>Chair of the<br>Programme Board:<br>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Topic: Hours", "Indexes: 15"],
     },
     {
       name: "a staff label split by two br elements between academic paragraphs",
