@@ -1684,6 +1684,15 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     ]);
   });
 
+  it("never promotes a merged staff cell to credits", () => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}<tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td><td colspan="3">2 CFU</td></tr></table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: null },
+    ]);
+  });
+
   it("does not recover a credit-like staff value when a trailing period is missing", () => {
     const parsed = parsePolimiManifestoHtml(
       `<table><tr><th>Code</th><th>Course Title</th><th>CFU</th><th>Lecturer(s)</th><th>Period</th></tr>
@@ -1950,6 +1959,11 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       name: "successive credentials in parentheses",
       staffMarkup: (mark: string) =>
         `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "professional qualification without a prior occurrence",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>Fictus (PhD)</p><p>Advanced ${mark === "STAFFMARK" ? "models" : "networks"} (PMP)</p><p>Algorithm analysis.</p>`,
     },
     {
       name: "repeated professional suffix on an apparent topic",

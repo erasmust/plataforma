@@ -404,7 +404,7 @@ function startsNameParagraph(node: HTMLElement, text: string, roles: RegExp[]) {
 // A final qualification may lack a comma or full stop. Recognize degrees
 // written in capitals before considering an acronym in the next paragraph.
 function endsWithQualification(line: string) {
-  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|[mb]\.?eng|[mb]\.?ed|ll\.?[mbd]|mba|md|mph|jd|dds|dmd|dvm|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
+  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|[mb]\.?eng|[mb]\.?ed|ll\.?[mbd]|mba|md|mph|jd|dds|dmd|dvm|p\.?m\.?p|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
     line.replace(/\)[.,;:]$/u, ")"),
   );
 }
