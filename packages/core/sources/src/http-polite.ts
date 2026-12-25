@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { MAX_FILE_BYTES } from "@ea/files";
-import { Agent, buildConnector, type Dispatcher } from "undici";
+import { Agent, buildConnector, Dispatcher1Wrapper } from "undici";
 import { DEFAULT_MIN_INTERVAL_MS, HostRateLimiter } from "./rate-limiter.ts";
 import {
   type CachedRobotsEntry,
@@ -77,11 +77,6 @@ export type ConnectorBuilder = (
   options?: buildConnector.BuildOptions,
 ) => buildConnector.connector;
 
-// @types/node v26 ships undici-types@8 while Node 24's runtime fetch uses undici@7.
-type RequestInitWithDispatcher = Omit<RequestInit, "dispatcher"> & {
-  dispatcher?: Dispatcher;
-};
-
 function validateConnectOptions(
   target: ValidatedFetchTarget,
   isIpLiteral: boolean,
@@ -133,6 +128,8 @@ export function createValidatedConnector(
   connectorBuilder: ConnectorBuilder = buildConnector,
 ): buildConnector.connector {
   const connectorOptions: buildConnector.BuildOptions = {
+    // Node 24 fetch uses the HTTP/1.1 dispatcher compatibility API.
+    allowH2: false,
     rejectUnauthorized: true,
     ...(target.addresses !== null
       ? { lookup: createPinnedLookup(target) }
@@ -160,6 +157,7 @@ export function createValidatedDispatcher(
   connectorBuilder: ConnectorBuilder = buildConnector,
 ): Agent {
   return new Agent({
+    allowH2: false,
     connections: 1,
     keepAliveTimeout: 10,
     keepAliveMaxTimeout: 10,
@@ -174,12 +172,13 @@ export async function fetchWithValidatedTarget(
 ): Promise<Response> {
   const dispatcher = createValidatedDispatcher(target);
   try {
-    const requestInit: RequestInitWithDispatcher = {
+    const requestInit = {
       ...init,
-      redirect: "manual",
-      dispatcher,
+      redirect: "manual" as const,
+      // Node 24 fetch uses v1 handlers. Adapt this request only, keeping the pinned connector.
+      dispatcher: new Dispatcher1Wrapper(dispatcher),
     };
-    return await fetchFn(target.url.href, requestInit as RequestInit);
+    return await fetchFn(target.url.href, requestInit);
   } finally {
     void dispatcher.close().catch(() => {});
   }
