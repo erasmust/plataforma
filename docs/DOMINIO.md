@@ -118,7 +118,7 @@ Los datos llevan su fuente y se consultaron el 29/11/2026, salvo donde se indica
 | AGH Kraków | [Plan Computer Science, ciclo 22 y facultad 63](https://sylabusy.agh.edu.pl/en/1/2/22/1/4/63/147), con guías HTML enlazadas por asignatura | `sylabusy.agh.edu.pl`: no tiene robots.txt (404) | La tabla presenta «ECTS credits» por semestre. La [ficha de Algorithms and Data Structures](https://sylabusy.agh.edu.pl/en/document/5e9407ca-0226-4981-90bc-694f8e19ee7d.html) indica «Lecture languages» → «Polish» y contiene «Course's learning outcomes» | Fichas detalladas. La disponibilidad para estudiantes de intercambio requiere confirmación |
 | Kaunas (KTU) | [Lista de asignaturas en inglés 2025-26](https://admissions.ktu.edu/wp-content/uploads/sites/299/2025/04/IF_25-26_Faculty_of_Informatics.pdf), con código y créditos; las fichas están en `uais.cr.ktu.lt` | `uais.cr.ktu.lt`: `User-agent: *` y `Disallow: /` | Las fichas no se pueden obtener automáticamente: **solo enlace** | Descartada para el piloto |
 
-Sin evaluar todavía: Salzburgo, Amberes, VIVES, Lieja, Helsinki, Lorraine, Cagliari, Fontys y Eindhoven. Ninguno de sus portales principales bloquea a los rastreadores, pero sus catálogos no se han revisado.
+Sin evaluar todavía: Salzburgo, VIVES, Lieja, Helsinki, Lorraine, Cagliari, Fontys y Eindhoven. En el primer inventario no se observaron bloqueos a los rastreadores en sus portales principales. Queda por revisar cada catálogo.
 
 **Destinos piloto elegidos para Ciencia e Ingeniería de Datos (Q-02, Juan y Fernán, 30/11/2026).** Cada uno tiene que pasar su evaluación de fuente, como en I1-04, antes de su conector (I1-11).
 
@@ -292,6 +292,22 @@ En las fichas HTML de AGH, un campo docente vacío puede preceder a `Period`. Se
   Además, Pázmány trae créditos en rango (`1-4`) y descripciones `NA.` que deben pasar a «en revisión», Jönköping trae decimales (`7.5`, `2.5`, `1.5`, `3.5`) en sistema `hp` (`1 hp = 1 ECTS`), y Politecnico di Milano usa `CFU` (`5.0` / `5.00`, rotulados `CFU / ECTS`).
 - **I1-11:** **ninguno de los ocho destinos piloto necesita navegador automatizado (ADR-015)**, y **ni Politecnico di Milano ni Lodz necesitan sustituto** (ambos tienen fichas públicas y estructuradas con resultados de aprendizaje). AGH Kraków y Lodz comparten exactamente el mismo sistema de sílabos (`/en/document/<uuid>.html`), por lo que pueden compartir conector. En Jönköping, el sitemap de `ju.se` evita el buscador dinámico y lleva al HTML limpio de `syllabus.ju.se`.
 - **Q-06:** añadir a la consulta legal previa al lanzamiento el bloqueo selectivo a `GPTBot` y `ClaudeBot` en `www.fit.vut.cz/robots.txt`, la cláusula sobre bases de datos del Impressum de TU Dresden, y la ausencia de mención a la minería de textos en el resto de destinos.
+
+#### Amberes y Sapienza · evaluación previa (#393, D41)
+
+El [contraste preliminar del 20/12](https://github.com/erasmust/plataforma/issues/250#issuecomment-7892536317) dejó dos candidatas. El 25/12 se cotejaron las titulaciones con sus páginas públicas. Antes de plantear un conector hay que volver a comprobar para cada dominio y ruta el acceso público, las condiciones de uso, `robots.txt` y la reserva de minería de textos y datos. Ninguna de las dos fuentes está activada.
+
+**Amberes · B ANTWERP01**
+
+- La [titulación de Informática](https://www.uantwerpen.be/en/study/programmes/all-programmes/computer-science/bachelor/) indica «Bachelor of Computer Science» y «Taught in Dutch». La [oferta de intercambio de Ciencias](https://www.uantwerpen.be/en/about-uantwerp/faculties/faculty-of-science/studying-and-education/incoming-exchange-student/study/) distingue «Bachelor courses (course codes starting with 1)» y exige «at least 120 ECTS or two full academic years» al llegar. Comprobar la asignatura, el idioma docente y los requisitos de intercambio por edición.
+- Las [condiciones de uso](https://www.uantwerpen.be/en/about-uantwerp/organisation/information-security-and-privacy/terms-of-use/) indican «distribution is permitted only after receiving the authorisation of the University of Antwerp». Pendientes Q-06 y el uso de la ruta no documentada de las fichas. El contraste previo propone al menos tres segundos entre consultas. Excluir docentes y contactos.
+
+**Sapienza · I ROMA01**
+
+- [Applied Computer Science and Artificial Intelligence](https://corsidilaurea.uniroma1.it/en/course/33502) figura con «Programme code 33502» y «Course type Bachelor». [Data Science](https://corsidilaurea.uniroma1.it/en/course/33519/home) indica «Programme code 33519» y «Course type Master's degree». Descartar 33519 como prueba de oferta de grado.
+- Cotejar el plan de 33502 con las [condiciones de intercambio de la facultad](https://i3s.web.uniroma1.it/en/node/9862), la disponibilidad, el semestre y el idioma de cada edición. El contraste previo registró `Crawl-delay: 10`. Comprobar su vigencia y el alcance del [aviso legal](https://www.uniroma1.it/it/pagina/note-legali) para el catálogo. Pendiente de Q-06. Limitar cualquier evaluación posterior al plan y al programa de la asignatura, sin docentes ni correos.
+
+En ambos destinos falta acreditar el vínculo de cada edición con la oferta, el grado de origen, la sede y el periodo. Sin guías vinculadas, el destino sigue visible y no se puede comprobar su compatibilidad. La aportación manual sigue limitada al ensayo ficticio de #420. No se contacta con terceros ni se automatiza la consulta.
 
 #### Ampliación de Ingeniería del Software (I1-18, D26)
 
