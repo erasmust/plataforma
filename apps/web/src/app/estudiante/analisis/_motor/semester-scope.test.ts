@@ -113,6 +113,26 @@ function makeLanguageRule(
 }
 
 describe("rehearseSemester scope isolation and evidence", () => {
+  it.each(["\u2800", "\ufff9", "ed-\u2800bad", "ed-\ufff9bad"])(
+    "keeps an invalid edition %j from consuming the only candidate slot",
+    (editionId) => {
+      const result = rehearseSemester(
+        makeInput({
+          topK: 1,
+          destinationEditions: [
+            makeEdition("a", { editionId }),
+            makeEdition("b"),
+          ],
+          links: [makeLink(editionId), makeLink("ed-b")],
+        }),
+      );
+      expect(result.unverifiedEditionIds).toEqual([editionId]);
+      expect(result.initial?.destinations.map((d) => d.editionId)).toEqual([
+        "ed-b",
+      ]);
+    },
+  );
+
   it.each<{
     name: string;
     destination?: Partial<AnalysisEditionInput>;

@@ -7,6 +7,8 @@ describe("M7-02 semester ranking", () => {
     { campusId: "north " },
     { campusId: "\u200b" },
     { campusId: "nor\u200bth" },
+    { campusId: "\u2800" },
+    { offerId: "\ufff9" },
     { offerId: "\u3164" },
     { offerId: " offer" },
   ])("rejects an invalid scope even with matching links %j", (change) => {

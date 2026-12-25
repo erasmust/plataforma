@@ -27,10 +27,12 @@ export function hasEvidenceText(value: string | null) {
 }
 
 export function isVisibleIdentifier(value: string) {
+  // Require a visible letter or number. A braille blank is a symbol, not
+  // whitespace, and format controls are not all default-ignorable.
   return (
-    !!value &&
+    hasEvidenceText(value) &&
     value === value.trim() &&
-    !/[\p{Default_Ignorable_Code_Point}\p{Cc}]/u.test(value)
+    !/[\p{Default_Ignorable_Code_Point}\p{C}\p{Zl}\p{Zp}\u2800]/u.test(value)
   );
 }
 
