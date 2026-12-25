@@ -1,8 +1,5 @@
 export type AiPiiViolationKind =
-  | "email"
-  | "phone"
-  | "national_id"
-  | "forbidden_field";
+  "email" | "phone" | "national_id" | "forbidden_field";
 
 export type AiPiiViolation = {
   kind: AiPiiViolationKind;

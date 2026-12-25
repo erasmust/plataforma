@@ -10,6 +10,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sentry/node-core": "10.78.0"
+    "@sentry/node-core": "10.78.2"
   }
 }

@@ -1,9 +1,7 @@
 import { type Actor, authorize, type UserResource } from "@ea/identity";
 
 export type ProposalAuthError =
-  | "unauthenticated"
-  | "forbidden"
-  | "mfa_required";
+  "unauthenticated" | "forbidden" | "mfa_required";
 
 export function resourceFromProposalRow(row: {
   userId: string;

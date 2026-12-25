@@ -68,8 +68,7 @@ export type {
 type Screen = "step" | "review" | "profile";
 
 type PendingChange =
-  | { kind: "university"; nextId: string }
-  | { kind: "degree"; nextId: string };
+  { kind: "university"; nextId: string } | { kind: "degree"; nextId: string };
 
 const SELECT_CLASS =
   "flex h-10 w-full rounded-md border border-input bg-surface px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";

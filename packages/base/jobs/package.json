@@ -11,10 +11,10 @@
     "migrate": "tsx --env-file-if-exists=../../../.env.admin src/cli.ts"
   },
   "dependencies": {
-    "pg-boss": "12.41.0",
+    "pg-boss": "12.43.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

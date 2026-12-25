@@ -116,49 +116,55 @@ afterEach(() => {
 });
 
 describe("validated-address fetch binding (S-20 #334)", () => {
-  it("uses the authorized address for real HTTP connections while preserving Host", async () => {
-    const seen: [string | undefined, string | undefined][] = [];
-    const server = createServer((request, response) => {
-      seen.push([request.headers.host, request.url]);
-      response.setHeader("Content-Type", "text/plain");
-      if (request.url === "/robots.txt")
-        response.end("User-agent: *\nAllow: /\n");
-      else if (request.url === "/start") {
-        response.writeHead(302, { location: "/final" });
-        response.end();
-      } else response.end("synthetic response");
-    });
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    try {
-      const address = server.address();
-      if (!address || typeof address === "string")
-        throw new Error("Missing test port");
-      const host = `pinned.invalid:${address.port}`;
-      const result = await politeHttpRequest({
-        url: `http://${host}/start`,
-        allowPrivateAddresses: true,
-        lookupAddresses: async () => ["127.0.0.1"],
-        ...createVirtualClock(),
+  it.each(["native", "delegating"] as const)(
+    "uses the authorized address for real HTTP connections while preserving Host (%s fetch)",
+    async (mode) => {
+      const seen: [string | undefined, string | undefined][] = [];
+      const server = createServer((request, response) => {
+        seen.push([request.headers.host, request.url]);
+        response.setHeader("Content-Type", "text/plain");
+        if (request.url === "/robots.txt")
+          response.end("User-agent: *\nAllow: /\n");
+        else if (request.url === "/start") {
+          response.writeHead(302, { location: "/final" });
+          response.end();
+        } else response.end("synthetic response");
       });
-      expect(result.outcome).toBe("ok");
-      expect(seen).toEqual([
-        [host, "/robots.txt"],
-        [host, "/start"],
-        [host, "/final"],
-      ]);
-      if (result.outcome === "ok") {
-        expect(new TextDecoder().decode(result.bytes)).toBe(
-          "synthetic response",
-        );
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      try {
+        const address = server.address();
+        if (!address || typeof address === "string")
+          throw new Error("Missing test port");
+        const host = `pinned.invalid:${address.port}`;
+        const result = await politeHttpRequest({
+          url: `http://${host}/start`,
+          ...(mode === "delegating"
+            ? { fetchFn: (input, init) => fetch(input, init) }
+            : {}),
+          allowPrivateAddresses: true,
+          lookupAddresses: async () => ["127.0.0.1"],
+          ...createVirtualClock(),
+        });
+        expect(result.outcome).toBe("ok");
+        expect(seen).toEqual([
+          [host, "/robots.txt"],
+          [host, "/start"],
+          [host, "/final"],
+        ]);
+        if (result.outcome === "ok") {
+          expect(new TextDecoder().decode(result.bytes)).toBe(
+            "synthetic response",
+          );
+        }
+      } finally {
+        const closed = once(server, "close");
+        server.close();
+        server.closeAllConnections();
+        await closed;
       }
-    } finally {
-      const closed = once(server, "close");
-      server.close();
-      server.closeAllConnections();
-      await closed;
-    }
-  });
+    },
+  );
 
   it("pins a fresh dispatcher on global fetch for robots, target and each redirect hop in politeHttpRequest", async () => {
     const clock = createVirtualClock();
@@ -714,6 +720,7 @@ describe("createValidatedConnector transport and TLS guards (S-20 #334)", () => 
     };
 
     const connector = createValidatedConnector(target, connectorBuilder);
+    expect(capturedBuildOpts?.allowH2).toBe(false);
     expect(
       capturedBuildOpts &&
         "rejectUnauthorized" in capturedBuildOpts &&
