@@ -339,6 +339,10 @@ describe("M7-02 relative constraints and credit conversions", () => {
     },
     { label: "U+200B quote", patch: { sourceQuote: "\u200B" } },
     { label: "U+3164 quote", patch: { sourceQuote: "\u3164" } },
+    {
+      label: "email quote",
+      patch: { sourceQuote: "Contact student@example.org." },
+    },
   ])("ignores a conversion with unusable evidence ($label)", ({ patch }) => {
     const tooLight = { ...edition(2), creditsValue: "1", creditsSystem: "CP" };
     const exact = { ...edition(3), creditsValue: "3", creditsSystem: "CP" };
