@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y resolver Q-06, permisos, retención, borrado y tratamiento seguro antes de activar la aportación de guías (#420). Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
+**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -137,6 +137,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-06 (#420). El ensayo de guías aísla los originales entre instancias, descarta el envío si se revoca al titular durante la preparación y comprueba la huella del texto del enlace ficticio.
 - 25/12/2026 · I1-09 (#19). El verificador de los pilotos contrasta el ámbito y las filas del manifiesto y omite estados de trabajos sin vínculo comprobado.
 - 25/12/2026 · M7-01 y M7-02 (#415, #416). El ensayo identifica carencias incluso en ofertas evaluadas, conserva exclusiones al fallar los créditos y evita clasificar sin fecha válida o romper empates por dudas idénticas repetidas.
 - 25/12/2026 · M7-05 (#419). El mapa ficticio comprueba la procedencia de los puntos y conserva las ambigüedades del lote al filtrar la lista.
@@ -146,4 +147,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
 - 25/12/2026 · I5-04 (#432). El titular puede confirmar y retirar la ficha exacta que previsualizó. La lectura se limita al responsable vigente en el ensayo ficticio.
 - 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo cuenta por separado universidades y ofertas con alguna evaluación acreditada. Agrupa puntos ficticios según el zoom y conserva la selección exacta aunque falte la ubicación.
-- 25/12/2026 · I5-03 (#433). Preguntas y respuestas de texto por tramo en pruebas aisladas. Los reintentos concurrentes conservan un único mensaje.
