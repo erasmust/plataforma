@@ -60,8 +60,13 @@ function pending(procedure: string) {
 
 type Reviews = ReturnType<typeof reviewSemester>;
 
-function journey() {
-  const tasks = privateMobilityTasks({ arrival: welcome, return: certificate });
+function journey(
+  { links, instructions } = {
+    links: sources,
+    instructions: { arrival: welcome, return: certificate },
+  },
+) {
+  const tasks = privateMobilityTasks(instructions);
 
   // La tarea conserva la cita original. Al retomar, solo se ofrece si sigue respaldada.
   function resume(
@@ -72,12 +77,14 @@ function journey() {
     reviews: Reviews,
   ) {
     const task = tasks.read(actor, stage, now);
+    const source = links[stage];
     const [candidate, ...others] = reviews.filter(
       (entry) =>
-        entry.institution === destination.institution &&
-        entry.campus === destination.campus &&
+        entry.institution === source.institution &&
+        entry.campus === source.campus &&
         entry.stage === stage &&
         entry.semester === semester &&
+        entry.url === source.url &&
         entry.url === task.evidence?.sourceUrl,
     );
     const conflictingReviews = others.some(
@@ -87,7 +94,7 @@ function journey() {
     const evidence =
       review?.status === "reachable" &&
       review.instructionsVerifiedAt !== null &&
-      review.instructionsVerifiedAt === sources[stage].instructionsVerifiedAt
+      review.instructionsVerifiedAt === source.instructionsVerifiedAt
         ? task.evidence
         : null;
     return { ...task, evidence, review, conflictingReviews };
@@ -293,6 +300,86 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       evidence: welcome,
       review: { status: "reachable", instructionsVerifiedAt: "2031-01-10" },
     });
+  });
+
+  it("separa la llegada, el regreso y las reaperturas de dos estancias del titular", () => {
+    const links = {
+      arrival: { ...guide, campus: "south" },
+      return: { ...back, campus: "south" },
+    };
+    const instructions = {
+      arrival: { ...welcome, quote: "Acogida del campus sur" },
+      return: {
+        ...certificate,
+        quote: "Consultas de regreso del campus sur",
+      },
+    };
+    const north = journey();
+    const south = journey({ links, instructions });
+    const shared = [guide, back, links.arrival, links.return];
+    const reviews = shared.flatMap((link) =>
+      reviewSemester(link, "2031-1", shared, () => 200),
+    );
+    expect(north.update(owner, "choice", choice, 0, complete)).toBe("updated");
+    expect(south.read(owner, "choice", choice).completedAt).toBeNull();
+    const stages = [
+      ["arrival", arrival, welcome, "registration"],
+      ["return", departure, certificate, "closure"],
+    ] as const;
+    for (const [stage, now, northEvidence, procedure] of stages) {
+      const due = new Date(now.getTime() + 1000);
+      const later = due.getTime() + 1000;
+      expect(north.update(owner, stage, now, 0, complete)).toBe("updated");
+      const initial = south.resume(owner, stage, now, "2031-1", reviews);
+      expect(initial).toMatchObject({
+        responsible: owner.userId,
+        revision: 0,
+        completedAt: null,
+        reminderDue: false,
+        evidence: instructions[stage],
+        review: { campus: "south" },
+        pending: pending(procedure),
+      });
+      expect(south.update(owner, stage, now, 0, complete)).toBe("updated");
+      expect(
+        north.update(owner, stage, now, 1, {
+          kind: "reopen",
+          remindAt: due.getTime(),
+        }),
+      ).toBe("updated");
+      expect(south.resume(owner, stage, now, "2031-1", reviews)).toEqual({
+        ...initial,
+        revision: 1,
+        completedAt: now.getTime(),
+      });
+      expect(
+        south.update(owner, stage, now, 1, {
+          kind: "reopen",
+          remindAt: later,
+        }),
+      ).toBe("updated");
+      expect(north.resume(owner, stage, due, "2031-1", reviews)).toMatchObject({
+        responsible: owner.userId,
+        revision: 2,
+        completedAt: null,
+        remindAt: due.getTime(),
+        reminderDue: true,
+        evidence: northEvidence,
+        review: { campus: "north" },
+        pending: pending(procedure),
+      });
+      expect(south.resume(owner, stage, due, "2031-1", reviews)).toEqual({
+        ...initial,
+        revision: 2,
+        remindAt: later,
+      });
+    }
+    expect(north.read(owner, "arrival", followUp).remindAt).toBe(
+      arrival.getTime() + 1000,
+    );
+    expect(south.read(owner, "arrival", followUp).remindAt).toBe(
+      arrival.getTime() + 2000,
+    );
   });
 
   it.each(["arrival", "return"] as const)(
