@@ -355,6 +355,31 @@ function joinNameLabelParagraphs(first: HTMLElement, patterns: RegExp[]) {
   }
 }
 
+function startsNameParagraph(text: string, roles: RegExp[]) {
+  for (const pattern of roles) {
+    const role = pattern.exec(text)?.[0];
+    if (!role) continue;
+    // An unmarked role can be the subject of a complete sentence. As for
+    // numbered topics, require a grammatical cue beyond lowercase words.
+    const rest = text.slice(role.length);
+    const prose =
+      /^\p{L}+$/u.test(role) &&
+      /^ \p{Ll}{2,}(?: \p{Ll}+)+ \p{Ll}{2,}[.!?]$/u.test(rest) &&
+      / (?:a|an|the|and|or|of|for|in|with|to|on) /u.test(rest);
+    if (!prose) return true;
+  }
+  return false;
+}
+
+// Only inside an explicit staff field. A title can be abbreviated on
+// its own or after a qualifier, before the next part of the name.
+function startsWithTitle(line: string) {
+  return (
+    /^(?:[\p{L}\p{M}’'-]+ )*[\p{L}\p{M}’'-]+\.(?=.)/u.test(line) ||
+    /^[\p{L}\p{M}’'-]+\.$/u.test(line)
+  );
+}
+
 // A name label can be a heading between two academic paragraphs. Remove the
 // field before reading heading ranges, including surnames wrapped in extra P's.
 function stripHtmlNames(
@@ -370,7 +395,7 @@ function stripHtmlNames(
     const text = read(label.text);
     if (
       !isInlinePiiLine(text, patterns) &&
-      !(label.tagName === "P" && matchesAny(text, roles))
+      !(roles && label.tagName === "P" && startsNameParagraph(text, roles))
     )
       continue;
     let node = label.nextElementSibling;
@@ -390,7 +415,7 @@ function stripHtmlNames(
       if (
         !awaitingValue &&
         !isWrappedNamePart(line) &&
-        !(roles && (!line || /^(?:dr|prof|dott|ing)\./iu.test(line)))
+        !(roles && (!line || startsWithTitle(line)))
       )
         break;
       if (!awaitingValue) ambiguous = true;

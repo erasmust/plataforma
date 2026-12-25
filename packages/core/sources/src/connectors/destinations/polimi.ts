@@ -73,7 +73,7 @@ function rowLabels(row: HTMLElement) {
     .map((node) => normalizePiiLabel(normalizeLine(node.text)).toLowerCase());
 }
 
-const TEACHING_ROLE = /lecturer|docent[ei]|titolare|co-titolari/i;
+const TEACHING_ROLE = /lecturer|docent[ei]|titolar[ei]/i;
 
 const POLIMI_LECTURER_SPLIT =
   "l\\s?e\\s?c\\s?t\\s?u\\s?r\\s?e\\s?r(?:\\s?\\(\\s?s\\s?\\)|\\s?s)?";
@@ -110,12 +110,19 @@ function hasCourseNumber(text: string) {
   return /\d{5}/.test(text.replace(/\s+/g, ""));
 }
 
+// Breaks and invisible formatting can split a role in either a header or
+// a value. Use the same comparison for both, without rewriting evidence.
+function compactContactText(text: string) {
+  return text
+    .normalize("NFKC")
+    .replace(/[\s\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu, "");
+}
+
 function isTeachingLabel(label: string) {
   // A role embedded in a numbered course value makes the row private,
   // but does not turn the other courses in a plan into a staff directory.
   return (
-    !COURSE_PREFIX.test(label) &&
-    TEACHING_ROLE.test(label.normalize("NFKC").replace(/\s+/g, ""))
+    !COURSE_PREFIX.test(label) && TEACHING_ROLE.test(compactContactText(label))
   );
 }
 
@@ -271,7 +278,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     },
     containsContact(text) {
       // A break can occur between words or inside a role or address.
-      const compact = text.normalize("NFKC").replace(/\s+/g, "");
+      const compact = compactContactText(text);
       if (
         TEACHING_ROLE.test(compact) ||
         /@|[([](?:at|arroba)[)\]]|RicercaPerDocentiPublic\.do/i.test(compact)
