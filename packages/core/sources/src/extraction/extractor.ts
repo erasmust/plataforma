@@ -1363,6 +1363,46 @@ export async function extractDocument(
   };
 }
 
+// Flat lines cannot distinguish a wrapped condition from a separate paragraph,
+// or a subheading from a peer. Project the same sanitized declarations used by
+// extraction, without DOM paths that shift when unrelated markup changes.
+export function withDeclarationEvidence(
+  text: string,
+  document: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+): string {
+  const parseLanguage = profile.collectLanguageEvidence;
+  if (!text || typeof parseLanguage !== "function") return text;
+  const evidence = [];
+  for (const field of ["languages", "period"] as const) {
+    const rules = profile.fields[field];
+    if (!rules || (field === "period" && !profile.periodEvidence)) continue;
+    const { citations, reasons, value } = resolveHtmlDeclarations(
+      document,
+      rules,
+      {
+        field,
+        parseLanguage: field === "languages" ? parseLanguage : undefined,
+        comparisonKey: profile.periodEvidence?.comparisonKey,
+        conditionalPattern:
+          field === "languages"
+            ? profile.conditionalLanguagePattern
+            : profile.periodEvidence?.conditionalPattern,
+        isPlaceholder: (literal) =>
+          isPlaceholder(literal, profile.placeholderPatterns),
+      },
+    );
+    if (citations.length || reasons.length)
+      evidence.push({
+        field,
+        value,
+        reasons,
+        citations: citations.map((c) => c.text),
+      });
+  }
+  return evidence.length ? `${text}\n${JSON.stringify(evidence)}` : text;
+}
+
 /**
  * Builds a `ContentNormalizer` (AR-13) backed by a connector's deterministic
  * parser and dynamic-noise filters (`excludeLinePatterns`), so per-download
@@ -1389,10 +1429,11 @@ export function createExtractionNormalizer(
         undefined,
         profile.pdfRunningTitle,
       );
-      return document.sections
+      const text = document.sections
         .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
         .filter((part) => part.length > 0)
         .join("\n\n");
+      return withDeclarationEvidence(text, document, profile);
     },
   };
 }
