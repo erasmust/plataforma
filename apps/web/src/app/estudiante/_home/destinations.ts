@@ -32,10 +32,7 @@ export type Sign = "negative" | "zero" | "positive";
 
 /** Segments of the stacked bar, always in this order (ficha, section 5.4). */
 export type SegmentKind =
-  | "recomendada"
-  | "condicional"
-  | "sin_evaluar"
-  | "sin_cubrir";
+  "recomendada" | "condicional" | "sin_evaluar" | "sin_cubrir";
 
 export type BalanceSegment = {
   kind: SegmentKind;

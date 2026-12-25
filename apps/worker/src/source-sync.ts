@@ -65,9 +65,7 @@ export type UrjcSourceSyncTarget = {
 };
 
 export type SourceSyncTarget =
-  | UamSourceSyncTarget
-  | UrjcSourceSyncTarget
-  | UamOfferSourceSyncTarget;
+  UamSourceSyncTarget | UrjcSourceSyncTarget | UamOfferSourceSyncTarget;
 
 const UAM_SYNC_ALLOWED_KEYS = new Set([
   "connector",
@@ -322,9 +320,7 @@ export type SyncedUrjcSourceTarget = {
 };
 
 export type SyncedSourceTarget =
-  | SyncedUamSourceTarget
-  | SyncedUrjcSourceTarget
-  | SyncedUamOfferSourceTarget;
+  SyncedUamSourceTarget | SyncedUrjcSourceTarget | SyncedUamOfferSourceTarget;
 
 export type VerifiedSourceTargetManifest =
   | BatchVerificationManifest

@@ -27,10 +27,7 @@ export type GuideCoverage = {
 };
 
 export type CompatibilityStatus =
-  | "compatible"
-  | "no_compatible"
-  | "desconocido"
-  | "no_se_puede_comprobar";
+  "compatible" | "no_compatible" | "desconocido" | "no_se_puede_comprobar";
 
 export type RuleCitation = {
   ruleId: string;
@@ -48,9 +45,7 @@ export type DimensionCompatibility = {
 };
 
 export type CourseScreeningStatus =
-  | "candidata"
-  | "no_confirmado"
-  | "excluida_por_norma";
+  "candidata" | "no_confirmado" | "excluida_por_norma";
 
 export type ScreenedCourse = {
   courseId: string;
@@ -176,10 +171,7 @@ export type ScreeningQueryOptions = {
 };
 
 export type ScreeningError =
-  | "unauthenticated"
-  | "forbidden"
-  | "mfa_required"
-  | "invalid";
+  "unauthenticated" | "forbidden" | "mfa_required" | "invalid";
 
 export type ScreenDestinationsResult =
   | { ok: true; screening: DestinationScreeningReport | null }

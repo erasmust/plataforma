@@ -12,7 +12,7 @@
 
 **Trabajo en paralelo.** Abrir [Trabajo diario](https://github.com/orgs/erasmust/projects/1/views/1) y consultar la vista de [Juan](https://github.com/orgs/erasmust/projects/1/views/2) o [Fernán](https://github.com/orgs/erasmust/projects/1/views/3). Revisar el siguiente paso, su condición y las [PR abiertas](https://github.com/erasmust/plataforma/pulls). El equipo tiene vistas separadas para [bloqueos](https://github.com/orgs/erasmust/projects/1/views/4), [decisiones](https://github.com/orgs/erasmust/projects/1/views/5) y [propuestas](https://github.com/orgs/erasmust/projects/1/views/6). Sin acceso al tablero privado, consultar la actividad de las [issues asignadas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me).
 
-**Seguridad de Next.js (16.5.3).** Integrar en `main` despliega en pruebas: comprobar allí que la web responde y que las rutas protegidas siguen denegando el acceso anónimo. El resto de actualizaciones de la [#401](https://github.com/erasmust/plataforma/pull/401) sigue pendiente. Comprobar la conexión validada con Node 24 al cambiar de versión de Undici.
+**Seguridad de Next.js (16.5.3).** Integrar en `main` despliega en pruebas: comprobar allí que la web responde y que las rutas protegidas siguen denegando el acceso anónimo. Mantener node-html-parser 9.0.10 hasta resolver los cuatro fallos de extracción de SIGMA y verificar el saneamiento. Comprobar la conexión validada con Node 24 al cambiar de versión de Undici.
 
 **Segunda opinión ([#299](https://github.com/erasmust/plataforma/issues/299)).** Usar [la herramienta local](../scripts/agy-cross-review/README.md) solo ante una duda concreta sobre una PR amarilla o roja del repositorio. Antes de compartir contexto, comprobar que es público. Si falta cuota, dejar la opinión pendiente.
 
@@ -133,7 +133,8 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 25/12/2026 · S-20 (#402). El cliente de fuentes usa Undici 8 con el adaptador de Node 24, la dirección validada por salto y HTTP/1.1 en TLS.
+- 25/12/2026 · S-12 y S-20 (#402). El cliente de fuentes usa Undici 8 con el adaptador de Node 24, la dirección validada por salto y HTTP/1.1 en TLS.
+- 25/12/2026 · S-12 (#406). Se actualizan 13 dependencias. Se mantiene la versión de node-html-parser por la pérdida de evidencia de SIGMA.
 - 25/12/2026 · M7-01 (#415). La ficha del Explorador distingue qué asignaturas cumplen cada norma y cuáles quedan excluidas o sin comprobar. Conserva el motivo y la cita disponibles. El recuento distingue análisis completos y parciales por universidad.
 - 25/12/2026 · I1-11 (#412). FU-10 excluye el campo de presidencia del consejo del programa en la extracción y la normalización de las fichas de Łódź.
 - 25/12/2026 · I1-11 (#409). FU-08 distingue la duración del examen de la cifra de créditos. Si las cifras son ambiguas, la ficha queda para revisión.
@@ -142,4 +143,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-11 (#413). Las fichas privadas de FU-06 pasan a revisión cuando el salto de línea deja una cifra de créditos ambigua. El extractor conserva los decimales íntegros.
 - 25/12/2026 · M7 (#408). Planificado el recorrido del estudiante con semestre recomendado, mapa para la primera versión pública y aportación opcional de guías sujeta a revisión.
 - 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.
-- 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.

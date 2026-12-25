@@ -17,17 +17,10 @@ type Executor = Db | DbTransaction;
 export type SourceKind = "html" | "pdf" | "index" | "sitemap";
 export type SourceStatus = "active" | "paused" | "blocked" | "retired";
 export type RobotsStatus =
-  | "allowed"
-  | "disallowed"
-  | "missing"
-  | "error"
-  | "unknown";
+  "allowed" | "disallowed" | "missing" | "error" | "unknown";
 export type TdmReservation = "none" | "reserved" | "unknown";
 export type CaptureStatus =
-  | "discovered"
-  | "downloaded"
-  | "unavailable"
-  | "reserved";
+  "discovered" | "downloaded" | "unavailable" | "reserved";
 export type CaptureReviewDecision = "in_review" | "published" | "rejected";
 export type FetchOutcome =
   | "downloaded"

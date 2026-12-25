@@ -21,9 +21,7 @@ export type DestinationConnectorId =
 export type OfferConnectorId = "uam-eps-offer-xlsx";
 
 export type ConnectorId =
-  | OriginConnectorId
-  | DestinationConnectorId
-  | OfferConnectorId;
+  OriginConnectorId | DestinationConnectorId | OfferConnectorId;
 
 export type ConnectorFetchOptions = Omit<
   FetchSourceInput,

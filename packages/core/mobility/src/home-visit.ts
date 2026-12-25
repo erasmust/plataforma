@@ -21,8 +21,7 @@ export const HOME_VISIT_GAP_MS = 30 * 60_000;
 export type HomeVisitError = "unauthenticated" | "forbidden" | "mfa_required";
 
 export type HomeVisitSinceResult =
-  | { ok: true; since: Date | null }
-  | { ok: false; error: HomeVisitError };
+  { ok: true; since: Date | null } | { ok: false; error: HomeVisitError };
 
 export type RecordHomeVisitResult =
   | { ok: true; lastSeenAt: Date; since: Date | null }

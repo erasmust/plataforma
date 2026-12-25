@@ -143,8 +143,7 @@ export function resultDetails(
 }
 
 export type NextStepLink =
-  | { kind: "internal"; href: string }
-  | { kind: "external"; href: string };
+  { kind: "internal"; href: string } | { kind: "external"; href: string };
 
 export type NextStepView = {
   rule: NextStep["rule"];

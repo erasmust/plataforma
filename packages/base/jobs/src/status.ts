@@ -4,21 +4,11 @@
  * "cancelled" exists in the queue but nothing in the platform cancels yet.
  */
 export type JobStatus =
-  | "queued"
-  | "running"
-  | "done"
-  | "retrying"
-  | "failed"
-  | "cancelled";
+  "queued" | "running" | "done" | "retrying" | "failed" | "cancelled";
 
 /** The states pg-boss stores in jobs.job.state. */
 export type QueueState =
-  | "created"
-  | "retry"
-  | "active"
-  | "completed"
-  | "cancelled"
-  | "failed";
+  "created" | "retry" | "active" | "completed" | "cancelled" | "failed";
 
 const STATUS_BY_STATE: Record<QueueState, JobStatus> = {
   created: "queued",
