@@ -1255,7 +1255,11 @@ function stripStructuredPiiInlineText(
       (awaitingParent !== null && block === awaitingParent);
     if (!inPrivateSpan) {
       if (inContents && block.tagName === "P" && !customHeadings?.has(block)) {
-        publicTopics.add(text.replace(NUMBERING, ""));
+        publicTopics.add(
+          structuredFields.protectStaffLists
+            ? text.replace(NUMBERING, "")
+            : text,
+        );
       }
       return;
     }
@@ -1289,7 +1293,16 @@ function stripStructuredPiiInlineText(
         }
       }
     } else {
-      redactNodes(nodes);
+      // Without list tracking, a later sibling could still be staff. Require
+      // an earlier public paragraph in this section and only a short index.
+      const topic =
+        !structuredFields.protectStaffLists &&
+        inContents &&
+        standaloneTopic &&
+        block.tagName === "P" &&
+        /^\d{1,2}[.)] (.+)$/u.exec(text)?.[1];
+      if (!topic || !/\p{L}\s+\p{L}/u.test(topic) || !publicTopics.has(topic))
+        redactNodes(nodes);
     }
     if (pendingValueBlock) {
       privateContainer = pendingValueBlock;

@@ -1731,6 +1731,37 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
 
 describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
   const first = course("012345 - FIRST");
+  it.each([
+    ["Analysis of synthetic models.", true],
+    ["Analysis of synthetic models and graphs.", false],
+    ["Algorithm analysis.", false],
+    ["Marker person of faculty and department.", false],
+  ] as const)(
+    "checks the entire numbered paragraph after a role: %s",
+    async (line, keep) => {
+      const numbered = `1. ${line}`;
+      const input = card(
+        first,
+        `${topics}<p>Analysis of synthetic models.</p><p>Intro.<br>Lecturer<br></p><p>${numbered}</p><p>Algorithm analysis.</p>${outcomes}`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      for (const text of [
+        result.document.sections.find((s) => s.heading === "Topics")?.text,
+        await polimiHtmlNormalizer.normalize(input),
+        projection?.text,
+      ]) {
+        expect(text).toContain("Algorithm analysis.");
+        expect(text).not.toContain("Lecturer");
+        expect(text?.includes(numbered)).toBe(keep);
+      }
+      expect(result.fields.contents).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
   const label = "Lecturer(s)";
   const paragraphSplits = Array.from(
     { length: label.length - 1 },
