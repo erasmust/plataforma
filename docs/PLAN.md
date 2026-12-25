@@ -401,7 +401,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 
 ### I2-08 · Contexto académico del estudiante
 - **Módulos:** `mobility`. **Crítico:** sí (datos personales).
-- **Qué:** el estudiante **selecciona** institución, titulación, plan (o cohorte), periodo, idiomas y las asignaturas de origen que quiere cursar fuera. No sube nada ni da su expediente. Acciones `student.context.manage`, que solo afectan a su propio contexto.
+- **Qué:** el estudiante **selecciona** institución, titulación, plan (o cohorte), periodo, idiomas y las asignaturas de origen que quiere cursar fuera. La selección se hace sin archivos ni expediente. La aportación opcional de guías se trata en M7-06. Acciones `student.context.manage`, que solo afectan a su propio contexto.
 - **Hecho cuando:** hay pruebas negativas (otro estudiante, el equipo sin consentimiento) y el estudiante puede borrar su contexto.
 
 ### I2-09 · Pantallas del análisis
@@ -593,6 +593,63 @@ En cada issue registrar el caso, el resultado observable, las dudas y el siguien
 | M5-07 | Evaluar riesgos del apoyo voluntario entre estudiantes (#326). | Ejemplos ficticios de exposición de identidad, moderación y retirada. Anotar medidas y dudas antes de plantear un servicio. Sin contactar a personas. |
 | M5-08 | Preparar con #62 los guiones para I2-12 (#36) e I3-06 (#42). | Definir con ejemplos ficticios qué observar en la propuesta y la elección de destino. El cierre exige las ventanas reales y las condiciones para trabajar con estudiantes. |
 
+### 7.5 M7 · Recorrido del estudiante (#408, D36)
+
+**Objetivo.** Desde el grado y las materias elegidas, comparar destinos, montar un semestre y entregar una propuesta justificada a coordinación. La universidad decide. Empezar por Ingeniería del Software de la URJC y Ciencia e Ingeniería de Datos de la UAM. Comprobar el recorrido completo con un grado y un destino con oferta, convenio y guías revisadas antes de atribuir cobertura real. Registrar por separado lo comprobado en cada piloto (#24 y #336).
+
+**Orden.** Trabajar en paralelo en la comparación, el semestre y la estructura de navegación. La propuesta se conecta al semestre. Priorizar tabla y fichas antes de conectar el mapa, obligatorio para la primera versión pública. Preparar la aportación opcional de guías en una segunda fase. Cada issue delimita qué puede empezar con datos ficticios. Mantener las condiciones de lanzamiento del apartado 9.
+
+**Interfaz.** Juan trabaja en la maqueta y Fernán coordina la implementación. Se pueden adaptar navegación, distribución e interacción con los valores centralizados de MA-03 hasta la entrega de MA-04. Aplazar precedentes, mensajes y estancia. Las decisiones sobre #60, #25 y #62 se tramitan aparte.
+
+#### M7-01 · Comparar ofertas y explicar la cobertura (#415, P0)
+
+Reutilizar el Explorador para tabla, ficha y comparación por oferta, campus y periodo. Mostrar las fuentes, qué falta y cuántos destinos se analizaron.
+
+- **Inicio.** Tras integrar el plan M7, usar datos ficticios. Para datos reales hacen falta ofertas y guías revisadas.
+- **Aceptación.** Probar dos ofertas de una universidad, un destino sin datos y otro descartado por norma. Mostrar «Sin analizar» con motivo cuando corresponda. Toda cifra debe tener evidencia. Contrastar #396 sin asumir su alcance completo.
+
+#### M7-02 · Generar el semestre recomendado y sus alternativas (#416, P0)
+
+Usar el motor vigente con las materias seleccionadas y destacar la mejor combinación entre las evaluadas. Explicar el criterio, los créditos por lado, las citas y las alternativas disponibles.
+
+- **Inicio.** Tras integrar el plan M7, comenzar con casos ficticios fuera de las reservas del motor. Sin proveedor de pago.
+- **Aceptación.** Probar empates, ausencia de combinaciones y cobertura parcial. Impedir doble cómputo y mezcla de campus o periodos. Mantener el criterio de ordenación vigente y documentar sus límites. Coordinar con #404, #410 y #29.
+
+#### M7-03 · Editar el semestre y preparar la propuesta (#417, P0)
+
+Llevar una combinación al borrador. Permitir cambiar materias, revisar dudas y guardar una nueva versión con PDF para coordinación.
+
+- **Inicio.** Integración tras M7-02 y validaciones de #411. Antes se pueden preparar casos ficticios.
+- **Aceptación.** Sustituir una materia y comprobar que totales y citas coinciden en pantalla y PDF. Conservar la versión previa. Probar acceso ajeno denegado y repetir el guardado. La universidad decide.
+
+#### M7-04 · Organizar la navegación del estudiante (#418, P1)
+
+Reunir Inicio, Destinos, Plan de estudios, Calendario y Fuentes sobre las rutas actuales. Mantener accesibles perfil, selección, análisis, propuestas y documentos.
+
+- **Inicio.** Tras integrar el plan M7, reservar navegación sin solapar las vistas de comparación. La estructura puede avanzar con la identidad vigente.
+- **Aceptación.** Completar el recorrido con teclado y en móvil, conservar enlaces y permisos, recuperar el foco y evitar opciones vacías. Usar los valores visuales vigentes centralizados y coordinar la maqueta con Juan.
+
+#### M7-05 · Explorar destinos en un mapa funcional (#419, P1)
+
+Preparar la relación entre oferta, ciudad, campus y coordenadas con procedencia. Agrupar puntos según zoom y sincronizar filtros, selección y fichas entre mapa y lista.
+
+- **Inicio.** Tras integrar el plan M7, empezar con datos ficticios. Datos reales sujetos a fuente y licencia aprobadas. Obligatorio para la primera versión pública.
+- **Aceptación.** Probar dos campus, puntos coincidentes, ubicación ausente, móvil, teclado y fallo del mapa. Mantener la lista operativa. Permitir zoom y desplazamiento, abrir la ficha del campus seleccionado y volver a la comparación conservando filtros. Exigir datos abiertos con atribución y mapa base sin coste por visita. Revisar la migración con D09.
+
+#### M7-06 · Aportar una guía mediante enlace oficial o PDF (#420, P2)
+
+Diseñar la aportación opcional cuando falte una guía. Priorizar enlace oficial y admitir PDF como alternativa. Identificar procedencia, versión y estado «Sin verificar».
+
+- **Inicio.** Tras integrar el plan M7, preparar el flujo ficticio. Activación condicionada a Q-06 para documentos de terceros, retención, permisos, tratamiento seguro y revisión independiente D09.
+- **Aceptación.** Ensayar con documentos ficticios la revisión, el rechazo, la retirada de datos personales, el borrado y el acceso denegado a terceros. Impedir uso académico y difusión antes de revisión. Excluir expedientes.
+
+#### M7-07 · Guardar destinos y recuperar una comparación (#421, P1)
+
+Guardar ofertas diferenciando campus y periodo. Recuperar la selección propia y detectar cambios de disponibilidad.
+
+- **Inicio.** Tras definir la identidad de oferta en M7-01. Revisar permisos y persistencia antes de integrar.
+- **Aceptación.** Probar guardado repetido, retirada, oferta caducada y acceso ajeno denegado. Volver a la ficha correcta sin mezclar campus.
+
 ## 8. Incrementos 4–8 (alcance; se detallan al cerrar el 3)
 
 **No se programa nada de estos incrementos antes de detallarlos aquí.**
@@ -614,14 +671,14 @@ En cada issue registrar el caso, el resultado observable, las dudas y el siguien
 | Q-03 | Proveedor de IA, embeddings y techo de gasto | I2-02b, I2-05 e I2-06b (`I2-02a` e `I2-06a` desbloqueados sin proveedor real, AR-15 y AR-16) | Decidir con números (I2-01, #25) | Fernán y Juan |
 | Q-04 | Herramienta de diseño | M1–M4 | **Decidida (MA-01):** Figma Education como espacio compartido de trabajo (con verificación SheerID y uso no comercial mientras seamos estudiantes) y `brand/` en Git como única fuente de verdad | Fernán y Juan, 01/12/2026 |
 | Q-05 | Nombre definitivo | S-13, dominio y correo propio | **Decidida:** Erasmust (MA-02) | Fernán y Juan |
-| Q-06 | Consulta legal sobre la ingesta y el nombre (D13, I-06) | Lanzamiento público | Nombre ratificado. La consulta sobre ingesta sigue pendiente antes de abrir a estudiantes fuera de las pruebas | Fernán y Juan |
+| Q-06 | Consulta legal sobre la ingesta, los documentos de terceros y el nombre (D13, I-06) | Lanzamiento público y activación de aportaciones reales en M7-06 | Nombre ratificado. La consulta sobre ingesta sigue pendiente antes de abrir a estudiantes fuera de las pruebas | Fernán y Juan |
 | Q-07 | Formato de exportación | I2-10 | **Decidida (D19):** PDF marcado «No oficial»; DOCX y XLSX solo si la coordinación lo pide | Fernán, 02/12/2026 |
 | Q-08 | Tercera persona | — | — | Equipo |
 | Q-09 | Plazos de retención de las guías originales | I1-16 | **Decidida:** 30 días tras publicar o rechazar, con un máximo de 90 desde la captura y una red de seguridad a los 120 (D18). Se revisa en la consulta legal (Q-06) | Fernán y Juan, 30/11/2026 |
 
 ## 10. Fuera de alcance (hasta que una decisión diga lo contrario)
 
-- Subir documentos del estudiante: expedientes, guías o PDF (D13).
+- Subir expedientes u otros documentos personales. La única aportación prevista es la guía docente bajo D13 y M7-06.
 - Extraer datos de zonas que exigen iniciar sesión, o saltarse protecciones o reservas.
 - Republicar guías completas.
 - Aprobar, convalidar, reconocer, adjudicar, matricular o firmar, ni mostrarlo como hecho salvo un hecho externo constatado.
