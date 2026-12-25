@@ -1,4 +1,4 @@
-import { type HTMLElement, parse } from "node-html-parser";
+import { HTMLElement, parse } from "node-html-parser";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -112,49 +112,34 @@ const POLIMI_STAFF_LABEL_PATTERNS: RegExp[] = [
   new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
 ];
 
-// Paragraphs are classified independently. Match only whole fragments of
-// the fixed role vocabulary. The suffix can own a separate value paragraph.
-// A complete role after a prefix may already have been removed by the HTML
-// name pass, so that prefix must not consume the next academic paragraph.
-function staffLabelParts() {
-  const prefixes = new Set<string>();
-  const labels = new Set<string>();
-  for (const role of [
-    "lecturer",
-    "lecturers",
-    "lecturer(s)",
-    "docente",
-    "docenti",
-    "titolare",
-    "titolari",
-    "co-titolare",
-    "co-titolari",
-    "cotitolare",
-    "cotitolari",
-    "titolare(co-titolari)",
-    "titolari(co-titolari)",
-  ]) {
-    for (let split = 1; split < role.length; split++) {
-      const prefix = role.slice(0, split);
-      const suffix = role.slice(split);
-      labels.add(suffix);
-      if (POLIMI_STAFF_LABEL_PATTERNS.some((pattern) => pattern.test(suffix)))
-        prefixes.add(prefix);
-      else labels.add(prefix);
+// The guarded selector runs before name removal, even on cards without rows.
+// Join only a complete role so the usual multi-value and continuity checks
+// see one label. A paragraph alone is never evidence for contents.
+function joinStaffLabels(first: HTMLElement) {
+  const previous: HTMLElement[] = [];
+  for (const node of first.parentNode?.childNodes ?? []) {
+    if (!(node instanceof HTMLElement) && !normalizeLine(node.text)) continue;
+    if (!(node instanceof HTMLElement) || node.tagName !== "P") {
+      previous.length = 0;
+      continue;
     }
+    let label = normalizeLine(node.text.split(/[:：]/, 1)[0] ?? "");
+    let start = previous.length;
+    // Same label bound as isInlinePiiLine. Never cross a value delimiter.
+    for (let i = start - 1; i >= 0 && label; i--) {
+      const part = normalizeLine(previous[i]?.text ?? "");
+      if (!part || part.length + label.length > 80) break;
+      label = part + label;
+      if (POLIMI_STAFF_LABEL_PATTERNS.some((role) => role.test(label)))
+        start = i;
+    }
+    for (const prefix of previous.splice(start).reverse()) {
+      node.prepend(...prefix.childNodes);
+    }
+    previous.push(node);
   }
-  const matcher = (parts: Set<string>) => {
-    const alternatives = [...parts]
-      .sort((a, b) => b.length - a.length)
-      .map((part) =>
-        [...part].map((c) => c.replace(/[()]/g, "\\$&")).join("\\s?"),
-      );
-    return new RegExp(`^(?:${alternatives.join("|")})$`, "i");
-  };
-  return { label: matcher(labels), prefix: matcher(prefixes) };
+  return false;
 }
-
-const staffParts = staffLabelParts();
 
 function hasCourseNumber(text: string) {
   return /\d{5}/.test(text.replace(/\s+/g, ""));
@@ -237,8 +222,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     sectionHeadingPatterns: [...POLIMI_STAFF_HEADING_PATTERNS],
     tableColumnPatterns: [...POLIMI_STAFF_COLUMN_PATTERNS],
     htmlNameLabels: [...POLIMI_STAFF_LABEL_PATTERNS],
-    inlineLabelPatterns: [...POLIMI_STAFF_LABEL_PATTERNS, staffParts.label],
-    inlineLinePatterns: [staffParts.prefix],
+    inlineLabelPatterns: [...POLIMI_STAFF_LABEL_PATTERNS],
     htmlStructuredInlineFields: true,
     personalUrlPatterns: [
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
@@ -297,6 +281,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     contents: [
       { sectionHeadingPattern: CONTENTS_HEADING },
       { labelPattern: CONTENTS_LABEL },
+      { selector: { css: "p:first-of-type", accepts: joinStaffLabels } },
     ],
   },
   criticalFields: ["code", "title", "credits", "contents"],
@@ -747,8 +732,16 @@ function resolveManifestoTitle(
   link: HTMLElement,
   linkCell: ManifestoCell,
   code: string,
+  requireLinkedTitle: boolean,
 ): string {
-  const linkTitle = cleanManifestoText(normalizeLine(link.text));
+  const linked = normalizeLine(link.text);
+  const linkTitle = cleanManifestoText(linked);
+  // Padding can conceal a shifted staff cell even at the expected width.
+  if (
+    requireLinkedTitle &&
+    (!/\p{L}/u.test(linkTitle) || linked !== normalizeLine(linkCell.node.text))
+  )
+    return "";
   if (linkTitle && linkTitle !== code && !/^\d{5,8}$/.test(linkTitle)) {
     return linkTitle;
   }
@@ -768,7 +761,6 @@ function resolveManifestoTitle(
       );
       if (!cols.some((c) => deepest.has(c))) continue;
       if (!cols.every((c) => header.titleCols.has(c))) return "";
-      // Padding can conceal a missing title even at the expected width.
       // An empty guide icon only identifies text in its own cell.
       if (header.teacherCols.size && cell !== linkCell) return "";
       const text = cleanManifestoText(normalizeLine(cell.node.text));
@@ -966,6 +958,7 @@ export function parsePolimiManifestoHtml(
         linkMatch.link,
         linkMatch.cell,
         code,
+        hasTeacherCols && placed.some(({ node }) => !normalizeLine(node.text)),
       );
 
       if (!code || !title) continue;
