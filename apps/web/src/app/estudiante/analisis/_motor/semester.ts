@@ -6,14 +6,11 @@ import {
   type BaseLayerExcludedCourse,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
-  compareExactCredits,
-  ExactCreditError,
   explainOriginsWithoutCandidate,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
   selectBaseLayerCandidates,
   selectOneCurrentEditionPerCourse,
-  sumEditionCredits,
 } from "@ea/engine";
 import {
   evidenceKey,
@@ -22,6 +19,7 @@ import {
   type PlacementScope,
   placementKey,
 } from "../../placement";
+import { sumSideCredits, usableCredits } from "./semester-load";
 
 type PlacementLink = PlacementEvidence & { editionId: string };
 
@@ -49,6 +47,7 @@ export type SemesterRehearsal = {
   initial: Combination | null;
   alternatives: Combination[];
   selectedCourseIds: string[];
+  selectedOrigins: AnalysisEditionInput[];
   missingOriginCourseIds: string[];
   creditIssues: { code: "unsupported_credit_precision"; editionId: string }[];
   unverifiedEditionIds: string[];
@@ -128,23 +127,6 @@ function scopeEditions(input: SemesterInput, selected: ReadonlySet<string>) {
   };
 }
 
-function usableCredits(edition: AnalysisEditionInput): boolean {
-  try {
-    return (
-      !!edition.creditsSystem.trim() &&
-      compareExactCredits(edition.creditsValue, "0") > 0
-    );
-  } catch (error) {
-    if (error instanceof ExactCreditError) return false;
-    throw error;
-  }
-}
-
-function credits(editions: AnalysisEditionInput[]): Credits {
-  const { total, system, mixedSystems } = sumEditionCredits(editions);
-  return mixedSystems || system === "unknown" ? null : { total, system };
-}
-
 function normalizedVectors(vectors: SemesterInput["vectorsByEditionId"]) {
   if (!vectors) return undefined;
   const result = new Map<string, readonly number[]>();
@@ -222,8 +204,8 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
       origins,
       destinations,
       links: destinations.flatMap((e) => links.get(e.editionId) ?? []),
-      originCredits: credits(origins),
-      destinationCredits: credits(destinations),
+      originCredits: sumSideCredits(origins),
+      destinationCredits: sumSideCredits(destinations),
       uncoveredCourseIds: selectedCourseIds.filter((id) => !covered.has(id)),
       exhaustion: explainOriginsWithoutCandidate({
         originEditions,
@@ -256,6 +238,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     initial,
     alternatives,
     selectedCourseIds,
+    selectedOrigins: originEditions,
     creditIssues,
     missingOriginCourseIds: selectedCourseIds.filter(
       (id) => !scoped.originEditions.some((e) => e.courseId === id),
