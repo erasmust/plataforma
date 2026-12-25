@@ -206,9 +206,9 @@ El puerto puede retirar un total final en ECTS de una frase temática de estruct
 
 *Coordinación y universidad llegan con la colaboración (incrementos 5–7). D37 adelanta únicamente las pruebas locales aisladas de I5-01 a I5-05. Las capacidades siguientes se limitan a identidades y datos ficticios.
 
-- Cada movilidad tiene titular y centro de origen propios. Un interés guardado no abre una movilidad. Reparto requiere habilitación del centro y segundo factor. Solo accede al código de caso, ámbito, responsable y vigencia.
+- Cada movilidad tiene titular y centro de origen propios. Un interés guardado no abre una movilidad. Quien reparte necesita habilitación del centro y segundo factor. Solo puede asignar casos vigentes a responsables habilitados en ese centro. Solo accede al código de caso, ámbito, responsable y vigencia.
 - La bandeja filtra por asignación vigente y segundo factor antes de contar o paginar. Solo el titular y su responsable de origen pueden conversar en el tramo vigente. Reasignar abre un tramo sin historial heredado. Ni reparto, ni administración, ni equipo acceden al contenido por su función.
-- Compartir exige una concesión a la persona asignada para una ficha de versión exacta. La previsualización y la lectura usan la misma selección. Las respuestas vinculadas heredan la restricción. Retirar oculta a coordinación toda esa rama y sus metadatos. La conversación general conserva su ámbito. Sin acceso al PDF, borrador ni revisión.
+- Compartir exige una concesión a la persona asignada para una ficha de versión exacta. La previsualización y la lectura usan la misma selección. Toda lectura de coordinación exige asignación, habilitación y segundo factor vigentes, también mediante enlace directo. Las respuestas vinculadas heredan la restricción. Retirar oculta a coordinación toda esa rama y sus metadatos. La conversación general conserva su ámbito. Sin acceso al PDF, borrador ni revisión.
 - Cada operación pasa por la autorización central con los datos del recurso y la vigencia actual. Una baja o retirada se comprueba también al confirmar el envío. El texto queda fuera de registros, auditoría y analítica.
 
 **Reglas:**
