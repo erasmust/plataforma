@@ -145,7 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 25/12/2026 · M5-05 (#320 a #322). El ensayo ficticio separa los recordatorios de dos estancias del mismo titular. Si las revisiones de un enlace discrepan, se conserva la tarea y se retira la cita al retomar el recorrido.
+- 25/12/2026 · M5-05 (#320 a #322). El ensayo ficticio separa los recordatorios de dos estancias del mismo titular. Al retomar una tarea se retira la cita si cambia su fecha o si discrepan las revisiones de la misma URL para la misma institución, campus, etapa y semestre.
 - 25/12/2026 · M7-07 (#421). El guardado interno valida el curso canónico antes de consultar evidencia y amplía las pruebas de ofertas hermanas, cambios de evidencia y permisos en PostgreSQL.
 - 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
