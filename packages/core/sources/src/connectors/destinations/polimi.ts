@@ -52,8 +52,18 @@ const POLIMI_FOOTER_DATE_LINE_PATTERNS: readonly RegExp[] = [
 const POLIMI_INLINE_FOOTER_DATE_PATTERN =
   /\b(?:data|date|print\s+date|printed\s+on|generated\s+on|aggiornato\s+al)\s*:\s*(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?/gi;
 
-const POLIMI_LANGUAGE_SENTENCE_PATTERN =
-  /^(?:\s*course\s+offered\s+in\s+([A-Za-z]+(?:\s*(?:\/|\band\b|,)\s*[A-Za-z]+)*)[.!?]?\s*$|[\s\S]*?\bcourse\s+offered\s+in\b[\s\S]*)$/i;
+const POLIMI_LANGUAGE_TOKEN =
+  "(?!\\b(?:[A-Za-z]+ly|if|on|upon|at|unless|except|depends?|depending|conditional|optional|provisional|only|not|or|subject|provided|needed|required|necessary|enough|request(?:ed)?|semester|term|spring|autumn|fall|winter|summer)\\b)[A-Za-z]+";
+
+const POLIMI_LANGUAGE_LIST = `${POLIMI_LANGUAGE_TOKEN}(?:\\s*(?:\\/|\\band\\b|,)\\s*${POLIMI_LANGUAGE_TOKEN})*`;
+
+const POLIMI_LANGUAGE_TRAILING_CAVEAT =
+  "(?:\\b(?:19|20)\\d{2}\\b|:|\\b(?:if|unless|except|depends?|depending|conditional(?:ly)?|optional(?:ly)?|provisional(?:ly)?|request(?:ed)?|demand|needed|required|necessary|enough|subject|provided|only|not|or|either|otherwise|alternatively|however|but|although|though|whereas|may|might|could|will|enrol(?:l(?:ed|ment)?)?|semester|term|spring|autumn|fall|winter|summer|offered\\s+in|taught\\s+in|delivered\\s+in|held\\s+in|given\\s+in|english|italian|french|german|spanish|polish|czech|hungarian|norwegian|swedish|portuguese|dutch|italiano|inglese)\\b)";
+
+const POLIMI_LANGUAGE_SENTENCE_PATTERN = new RegExp(
+  `^(?:\\s*course\\s+offered\\s+in\\s+(${POLIMI_LANGUAGE_LIST})(?!(?:[\\s\\S]*?${POLIMI_LANGUAGE_TRAILING_CAVEAT}))(?:\\s*\\([^()]*\\))?(?:[.!?](?:\\s+[\\s\\S]*)?|\\s*)$|[\\s\\S]*?\\bcourse\\s+offered\\s+in\\b[\\s\\S]*)$`,
+  "i",
+);
 
 const COURSE_LABEL = /^course$/i;
 const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;

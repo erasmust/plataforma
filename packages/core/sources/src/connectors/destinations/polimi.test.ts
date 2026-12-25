@@ -2551,6 +2551,36 @@ describe("FU-09 · conditional language statements in Information in English", (
       "Course offered in Italian. English on request.",
       "Course offered in Italian. English on request.",
     ],
+    [
+      "comma-separated conditional adverb",
+      "Course offered in English, conditionally.",
+      "Course offered in English, conditionally.",
+    ],
+    [
+      "comma-separated optional adverb",
+      "Course offered in English, optionally.",
+      "Course offered in English, optionally.",
+    ],
+    [
+      "comma-separated provisional adverb",
+      "Course offered in English, provisionally.",
+      "Course offered in English, provisionally.",
+    ],
+    [
+      "if required clause",
+      "Course offered in English if required.",
+      "Course offered in English if required.",
+    ],
+    [
+      "if necessary clause",
+      "Course offered in English, if necessary.",
+      "Course offered in English, if necessary.",
+    ],
+    [
+      "at request clause",
+      "Course offered in English at request.",
+      "Course offered in English at request.",
+    ],
   ])(
     "flags %s for review with the full literal citation instead of asserting a language",
     async (_, htmlBody, expectedCitation) => {
@@ -2592,6 +2622,16 @@ describe("FU-09 · conditional language statements in Information in English", (
       "Course offered in English and Italian.",
       ["English", "Italian"],
     ],
+    [
+      "innocuous follow-up sentence after unconditional language",
+      "Course offered in English. Materials are available online.",
+      ["English"],
+    ],
+    [
+      "innocuous parenthetical after unconditional language",
+      "Course offered in English (see syllabus).",
+      ["English"],
+    ],
   ])(
     "continues extracting %s without false review flags",
     async (_, htmlBody, expectedLanguages) => {
@@ -2605,13 +2645,46 @@ describe("FU-09 · conditional language statements in Information in English", (
     },
   );
 
-  it("flags conditional Information in English table rows without dropping the condition", async () => {
+  it.each([
+    "Course offered in English upon request.",
+    "Course offered in English, conditionally.",
+  ])(
+    "flags conditional Information in English table row %j without dropping the condition",
+    async (cellText) => {
+      const input = {
+        bytes: Buffer.from(`<!doctype html><html><body>
+          <table class="BoxInfoCard">
+            ${course("054443 - SYNTHETIC LANGUAGE ROW")}
+            ${row("Cfu", "5.00")}
+            ${row("Information in English to support internationalization", cellText)}
+          </table>
+          ${topics}${outcomes}
+        </body></html>`),
+        contentType: "text/html; charset=utf-8",
+        url: "https://fixture.invalid/",
+      };
+
+      const result = await extractDocument(input, polimiExtractionProfile);
+
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments.find((fragment) => fragment.field === "languages")
+          ?.text,
+      ).toBe(cellText);
+    },
+  );
+
+  it("extracts unconditional language from Information in English table row followed by innocuous prose", async () => {
     const input = {
       bytes: Buffer.from(`<!doctype html><html><body>
         <table class="BoxInfoCard">
-          ${course("054443 - SYNTHETIC LANGUAGE ROW")}
+          ${course("054443 - SYNTHETIC LANGUAGE ROW CLEAN")}
           ${row("Cfu", "5.00")}
-          ${row("Information in English to support internationalization", "Course offered in English upon request.")}
+          ${row("Information in English to support internationalization", "Course offered in English. Materials are available online.")}
         </table>
         ${topics}${outcomes}
       </body></html>`),
@@ -2621,13 +2694,41 @@ describe("FU-09 · conditional language statements in Information in English", (
 
     const result = await extractDocument(input, polimiExtractionProfile);
 
-    expect(result.fields.languages).toEqual([]);
-    expect(result.qualityReport.needsReview).toBe(true);
-    expect(result.qualityReport.reasons).toContain(
-      "doubtful:languages:conditional_language",
-    );
-    expect(
-      result.fragments.find((fragment) => fragment.field === "languages")?.text,
-    ).toBe("Course offered in English upon request.");
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.needsReview).toBe(false);
   });
+
+  it.each([
+    "English if required",
+    "English, if necessary",
+    "English at request",
+  ])(
+    "flags short conditional Teaching language row %j for review without asserting it",
+    async (rawLanguage) => {
+      const input = {
+        bytes: Buffer.from(`<!doctype html><html><body>
+          <table class="BoxInfoCard">
+            ${course("054443 - SYNTHETIC TEACHING LANG")}
+            ${row("Cfu", "5.00")}
+            ${row("Teaching language", rawLanguage)}
+          </table>
+          ${topics}${outcomes}
+        </body></html>`),
+        contentType: "text/html; charset=utf-8",
+        url: "https://fixture.invalid/",
+      };
+
+      const result = await extractDocument(input, polimiExtractionProfile);
+
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments.find((fragment) => fragment.field === "languages")
+          ?.text,
+      ).toBe(rawLanguage);
+    },
+  );
 });
