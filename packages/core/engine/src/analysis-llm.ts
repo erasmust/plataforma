@@ -2,7 +2,8 @@ import type { AiPort, PromptDocument } from "@ea/ai-port";
 import { evaluateRules, type RuleRecord } from "@ea/institutions";
 import type { MobilityPeriod } from "@ea/mobility";
 import {
-  buildPartialModeProposals,
+  allocatePartialMode,
+  buildOriginExhaustionDoubts,
   selectBaseLayerCandidates,
 } from "./analysis-base-layer.ts";
 import {
@@ -389,7 +390,7 @@ export async function computeDestinationAnalysis(
 
   if (!aiResult.ok) {
     // AI disabled, budget exceeded or provider failed -> deterministic partial mode (AR-12).
-    const partialProposals = buildPartialModeProposals(
+    const partialAllocation = allocatePartialMode(
       input.originEditions,
       base.topCandidates,
       {
@@ -398,8 +399,26 @@ export async function computeDestinationAnalysis(
         lexicalWeight: input.lexicalWeight,
       },
     );
+    // Each origin course left without a candidate gets its own doubt, besides
+    // the global partial-mode notice (I2-05, #29). No block is invented for it.
+    // When every course got a candidate there is nothing to explain, so the
+    // allocation is not replayed.
+    const exhaustionDoubts =
+      partialAllocation.originsWithoutCandidate.length > 0
+        ? buildOriginExhaustionDoubts({
+            originEditions: input.originEditions,
+            consideredCandidates: base.topCandidates,
+            eligibleCandidates: base.allCandidates,
+            excludedByRuleCount: base.excludedByRule.length,
+            options: {
+              vectorsByEditionId: input.vectorsByEditionId,
+              vectorWeight: input.vectorWeight,
+              lexicalWeight: input.lexicalWeight,
+            },
+          })
+        : [];
     const partialBuilt = buildDisjointAnalysisBlocks({
-      proposedBlocks: partialProposals,
+      proposedBlocks: partialAllocation.proposals,
       originEditionsById,
       destinationEditionsById,
       fragmentsById,
@@ -430,7 +449,12 @@ export async function computeDestinationAnalysis(
       promptVersion: null,
       ruleVerdicts: partialBuilt.analysisRuleVerdicts,
       blocks: partialBuilt.blocks,
-      doubts: [partialDoubt, ...extraDoubts, ...partialBuilt.analysisDoubts],
+      doubts: [
+        partialDoubt,
+        ...extraDoubts,
+        ...exhaustionDoubts,
+        ...partialBuilt.analysisDoubts,
+      ],
       discardedClaims: [],
       disclaimer: ANALYSIS_DISCLAIMER,
     };
