@@ -60,11 +60,15 @@ export function offerCoverage(
   const rules = selection.rules.map((rule) =>
     hasEvidenceText(rule.sourceQuote) ? rule : { ...rule, sourceQuote: "" },
   );
+  // Verdicts identify their source by rule ID. As in storage, there
+  // must be exactly one record per ID, including drafts and successors.
+  const ambiguousRules =
+    new Set(rules.map((rule) => rule.id)).size !== rules.length;
   const offered = new Set<string>();
   const analyzed = new Set<string>();
   const rejected: {
     index: number;
-    reason: "unverified_offer" | "ambiguous_offer";
+    reason: "unverified_offer" | "ambiguous_offer" | "ambiguous_rules";
   }[] = [];
   const rows: {
     index: number;
@@ -89,6 +93,10 @@ export function offerCoverage(
       !llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(offer.sourceUrl).success
     ) {
       rejected.push({ index, reason: "unverified_offer" });
+      continue;
+    }
+    if (ambiguousRules) {
+      rejected.push({ index, reason: "ambiguous_rules" });
       continue;
     }
     if (repeated.has(key)) {

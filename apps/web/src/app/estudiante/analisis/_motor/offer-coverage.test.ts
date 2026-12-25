@@ -179,25 +179,27 @@ describe("M7-01 coverage of supplied offers", () => {
       exclusions: [{ edition: 1, rules: [0] }],
     });
   });
-  it("does not exclude for an invisible rule or analyze on invisible links", () => {
-    const blank = "\u200b";
-    const rules = input.rules.map((r) =>
-      r.type === "language" ? { ...r, sourceQuote: blank } : r,
-    );
-    const destinationEditions = [{ ...edition(2), languages: ["de"] }];
-    const result = offerCoverage({ ...input, rules }, [
-      { ...first, destinationEditions },
-    ]);
-    expect(result.rows[0]?.exclusions).toEqual([]);
-    expect(result.rows[0]?.reason).not.toBe("all_excluded_by_rule");
-    for (const sourceQuote of [blank, "Contact test@example.invalid"]) {
-      const links = input.links.map((link) => ({ ...link, sourceQuote }));
-      const coverage = offerCoverage(input, [{ ...first, links }]);
-      expect(coverage.rows[0]?.reason).toBe("unverified_editions");
-      expect(coverage.placements.analyzed).toBe(0);
-      expect(JSON.stringify(coverage)).not.toContain("example.invalid");
-    }
-  });
+  it.each(["\u200b", "\u3164", "\u115F"])(
+    "does not exclude for an invisible rule or analyze on invisible links %j",
+    (blank) => {
+      const rules = input.rules.map((r) =>
+        r.type === "language" ? { ...r, sourceQuote: blank } : r,
+      );
+      const destinationEditions = [{ ...edition(2), languages: ["de"] }];
+      const result = offerCoverage({ ...input, rules }, [
+        { ...first, destinationEditions },
+      ]);
+      expect(result.rows[0]?.exclusions).toEqual([]);
+      expect(result.rows[0]?.reason).not.toBe("all_excluded_by_rule");
+      for (const sourceQuote of [blank, "Contact test@example.invalid"]) {
+        const links = input.links.map((link) => ({ ...link, sourceQuote }));
+        const coverage = offerCoverage(input, [{ ...first, links }]);
+        expect(coverage.rows[0]?.reason).toBe("unverified_editions");
+        expect(coverage.placements.analyzed).toBe(0);
+        expect(JSON.stringify(coverage)).not.toContain("example.invalid");
+      }
+    },
+  );
   it("returns only local references, never the URLs and contents of preliminary guides", () => {
     const destinationEditions = input.destinationEditions.map((e) => ({
       ...e,
@@ -206,5 +208,21 @@ describe("M7-01 coverage of supplied offers", () => {
     const result = offerCoverage(input, [{ ...first, destinationEditions }]);
     expect(result.rows).toHaveLength(1);
     expect(JSON.stringify(result)).not.toMatch(/example\.invalid|https|SQL/);
+  });
+
+  it("never attributes a verdict to a draft sharing the applied rule ID", () => {
+    const draft = {
+      ...common,
+      status: "draft" as const,
+      id: "language",
+      type: "language" as const,
+      params: { evidence: "declared_or_accredited", match: "any" } as const,
+      sourceQuote: "Another language rule.",
+    };
+    const result = offerCoverage({ ...input, rules: [...input.rules, draft] }, [
+      { ...first, destinationEditions: [{ ...edition(2), languages: ["de"] }] },
+    ]);
+    expect(result.rows).toEqual([]);
+    expect(result.rejected).toEqual([{ index: 0, reason: "ambiguous_rules" }]);
   });
 });
