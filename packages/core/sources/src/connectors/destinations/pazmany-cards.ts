@@ -64,13 +64,18 @@ type Line = ReturnType<typeof identify>;
 
 type OriginalLine = (page: number, text: string) => boolean;
 
-// Sanitization may remove a comma at either line edge. A bare numeric
+// Sanitization may strip a comma or slash at a line edge. A bare numeric
 // continuation is ambiguous too. Never assemble evidence from two lines.
-function hasSplitDecimal(value: string, next: Line | undefined): boolean {
+function hasCreditContinuation(value: string, next: Line | undefined): boolean {
+  if (
+    !next ||
+    (!pazmanyCreditRule.exactCreditPattern.test(value) &&
+      !/^\d+[.,]$/.test(value))
+  )
+    return false;
   return (
-    /^\d+[.,]?$/.test(value) &&
-    next !== undefined &&
-    /^(?:[.,]\s*)?\d+(?:\s*(?:ECTS(?:\s+credits?)?|credits?))?\.?$/i.test(
+    /^(?:[+&/−–—-]|(?:or|and|to)\b)\s*(?:$|[.,]?\d)/i.test(next.text) ||
+    /^(?:[.,]\s*)?\d+(?:[.,]\d+)?(?:\s*(?:ECTS(?:\s+credits?)?|credits?|CFU|CP|LP|hp|CATS))?\.?$/i.test(
       next.text,
     )
   );
@@ -111,7 +116,7 @@ function readCard(
         value = next.text;
       }
     }
-    if (field === "credits" && hasSplitDecimal(value, lines[index + 1])) {
+    if (field === "credits" && hasCreditContinuation(value, lines[index + 1])) {
       doubtfulFields.push({ field, reason: "unparseable_credits" });
       continue;
     }
@@ -139,9 +144,16 @@ function readCard(
       continue;
     }
     if (field === "credits") {
-      const parsed = parseExactCredits(value, "ECTS");
-      if (!parsed.ok) {
-        doubtfulFields.push({ field, reason: parsed.reason });
+      const raw = pazmanyCreditRule.valuePattern.exec(line.text)?.[1] ?? "";
+      const parsed = parseExactCredits(
+        raw,
+        pazmanyCreditRule.defaultCreditSystem,
+      );
+      if (!parsed.ok || !pazmanyCreditRule.exactCreditPattern.test(raw)) {
+        doubtfulFields.push({
+          field,
+          reason: parsed.ok ? "unparseable_credits" : parsed.reason,
+        });
         continue;
       }
     }

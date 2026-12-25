@@ -25,6 +25,76 @@ function extract(pages: string[][]) {
 }
 describe("private FU-06 course boundaries", () => {
   it.each([
+    ["ECTS CREDIT VALUE: 3 / 4", "unparseable_credits"],
+    ["ECTS CREDIT VALUE 5.0 + 3.0", "unparseable_credits"],
+    ["ECTS CREDITS: 3 ECTS or 4 ECTS", "unparseable_credits"],
+    ["ECTS CREDIT VALUE: 3 CFU", "unparseable_credits"],
+    ["CREDITS: 3", "unparseable_credits"],
+    ["ECTS CREDIT VALUE: -3", "non_positive_credits"],
+    ["ECTS CREDIT VALUE: 1-4 CREDITS", "credit_range"],
+  ])("keeps %s only as a literal private quote", async (line, reason) => {
+    const result = await extract([
+      first.slice(0, 3),
+      [line, ...first.slice(4), ...second],
+    ]);
+    const cards = result.privateCourseCards;
+    expect(cards?.[0]?.quality.needsReview).toBe(true);
+    expect(cards?.[0]?.quality.missingFields).toContain("credits");
+    expect(cards?.[0]?.quality.doubtfulFields).toContainEqual({
+      field: "credits",
+      reason,
+    });
+    expect(cards?.[0]?.quotes).toContainEqual({
+      field: "credits",
+      page: 2,
+      text: line,
+    });
+    expect(cards?.[1]?.quality.needsReview).toBe(false);
+    expect(result.qualityReport.privateCourseCatalogue).toBe(true);
+    expect(result.fields.credits).toBeNull();
+    expect(result.fragments).toEqual([]);
+  });
+
+  it.each(["+ 4 ECTS", "or 4", "/ 4.5 CREDITS", "/ 4 CFU"])(
+    "does not quote a credit prefix before %s on the next page",
+    async (continuation) => {
+      const result = await extract([
+        [...first.slice(0, 3), "ECTS CREDIT VALUE: 3.5 ECTS"],
+        [continuation, ...first.slice(4), ...second],
+      ]);
+      const cards = result.privateCourseCards;
+      expect(cards?.[0]?.quality.doubtfulFields).toContainEqual({
+        field: "credits",
+        reason: "unparseable_credits",
+      });
+      expect(cards?.[0]?.quotes.some((q) => q.field === "credits")).toBe(false);
+      expect(cards?.[1]?.quality.needsReview).toBe(false);
+    },
+  );
+
+  it("withholds a redacted credit line even when an intact sibling has the same value", async () => {
+    const result = await extract([
+      [
+        ...first.slice(0, 3),
+        "ECTS CREDIT VALUE: 3 ficticio@example.test",
+        ...first.slice(4),
+      ],
+      second,
+    ]);
+    const cards = result.privateCourseCards;
+    expect(JSON.stringify(result)).not.toContain("ficticio@example.test");
+    expect(cards?.[0]?.quality.missingFields).toContain("credits");
+    expect(cards?.[0]?.quality.needsReview).toBe(true);
+    expect(cards?.[0]?.quotes.some((q) => q.field === "credits")).toBe(false);
+    expect(cards?.[1]?.quality.needsReview).toBe(false);
+    expect(cards?.[1]?.quotes).toContainEqual({
+      field: "credits",
+      page: 2,
+      text: "ECTS CREDIT VALUE: 3",
+    });
+  });
+
+  it.each([
     ["6", ",5", false],
     ["6,", "5", true],
     ["6", ".5 ECTS", true],
