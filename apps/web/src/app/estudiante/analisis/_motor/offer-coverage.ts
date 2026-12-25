@@ -1,6 +1,7 @@
 import { type AnalysisFragmentInput, llmAnalysisDoubtSchema } from "@ea/engine";
 import {
   evidenceKey,
+  hasEvidenceText,
   type PlacementEvidence,
   placementKey,
 } from "../../placement";
@@ -16,12 +17,6 @@ export type OfferCase = Pick<SemesterInput, "destinationEditions" | "links"> & {
   fragments: readonly AnalysisFragmentInput[];
   assessments: readonly SemesterAssessment[];
 };
-
-// Keep literal evidence intact. This is a gate for synthetic inputs, not
-// a personal-data scrubber or permission to expose the source documents.
-function usableQuote(quote: string | null) {
-  return !!quote && /[\p{L}\p{N}]/u.test(quote) && !quote.includes("@");
-}
 
 function missingReason(
   result: ReturnType<typeof rankSemesters>,
@@ -63,7 +58,7 @@ export function offerCoverage(
 
   // Preserve the succession chain even for an unusable rule.
   const rules = selection.rules.map((rule) =>
-    usableQuote(rule.sourceQuote) ? rule : { ...rule, sourceQuote: "" },
+    hasEvidenceText(rule.sourceQuote) ? rule : { ...rule, sourceQuote: "" },
   );
   const offered = new Set<string>();
   const analyzed = new Set<string>();
@@ -83,7 +78,7 @@ export function offerCoverage(
     const key = evidenceKey(offer);
     if (
       !key ||
-      !usableQuote(offer.sourceQuote) ||
+      !hasEvidenceText(offer.sourceQuote) ||
       !["S1", "S2"].includes(offer.period) ||
       [
         offer.destinationInstitutionId,
@@ -118,7 +113,7 @@ export function offerCoverage(
         },
         mobilityPeriod: period,
         rules,
-        links: links.filter((link) => usableQuote(link.sourceQuote)),
+        links: links.filter((link) => hasEvidenceText(link.sourceQuote)),
         destinationEditions,
       },
       fragments,

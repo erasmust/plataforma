@@ -70,6 +70,7 @@ it.each([
   { attribution: "" },
   { attribution: "\u200b" },
   { sourceQuote: "\u200b\u2060" },
+  { sourceQuote: "\u3164" },
   { sourceQuote: "Contact test@example.invalid" },
   { x: Number.NaN },
   { y: Number.POSITIVE_INFINITY },

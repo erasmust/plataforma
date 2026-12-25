@@ -114,6 +114,7 @@ describe("M7-01 coverage of supplied offers", () => {
     { destinationInstitutionId: "away " },
     { sourceQuote: " " },
     { sourceQuote: "\u200b\u2060" },
+    { sourceQuote: "\u3164" },
     { sourceQuote: "Contact test@example.invalid" },
     { sourceUrl: "https://example.org/?email=test%40example.org" },
     { sourceUrl: "http://localhost/offer" },
