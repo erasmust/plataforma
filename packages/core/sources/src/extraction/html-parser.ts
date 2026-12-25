@@ -365,7 +365,9 @@ function startsNameParagraph(text: string, roles: RegExp[]) {
     const prose =
       /^\p{L}+$/u.test(role) &&
       /^ \p{Ll}{2,}(?: \p{Ll}+)+ \p{Ll}{2,}[.!?]$/u.test(rest) &&
-      / (?:a|an|the|and|or|of|for|in|with|to|on) /u.test(rest);
+      / (?:a|an|the|and|or|of|for|in|with|to|on|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple) /u.test(
+        rest,
+      );
     if (!prose) return true;
   }
   return false;
@@ -373,8 +375,9 @@ function startsNameParagraph(text: string, roles: RegExp[]) {
 
 // Only inside an explicit staff field. A title can be abbreviated on
 // its own or after a qualifier, before the next part of the name.
-function startsWithTitle(line: string) {
+function hasTitle(line: string) {
   return (
+    /[,;]\s*\p{L}+(?:\.\p{L}+)*\.$/u.test(line) ||
     /^(?:[\p{L}\p{M}’'-]+ )*[\p{L}\p{M}’'-]+\.(?=.)/u.test(line) ||
     /^[\p{L}\p{M}’'-]+\.$/u.test(line)
   );
@@ -415,7 +418,7 @@ function stripHtmlNames(
       if (
         !awaitingValue &&
         !isWrappedNamePart(line) &&
-        !(roles && (!line || startsWithTitle(line)))
+        !(roles && (!line || hasTitle(line)))
       )
         break;
       if (!awaitingValue) ambiguous = true;
