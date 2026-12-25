@@ -1,0 +1,5760 @@
+{
+  "id": "69c07968-79f2-4ad6-9df1-b7d7d37b166a",
+  "prevId": "7149736d-4843-4679-9b29-4de6260e2061",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "audit.event": {
+      "name": "event",
+      "schema": "audit",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "identity.account": {
+      "name": "account",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "account_user_id_idx": {
+          "name": "account_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "tableTo": "user",
+          "schemaTo": "identity",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "identity.membership": {
+      "name": "membership",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "membership_role",
+          "typeSchema": "identity",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_type": {
+          "name": "scope_type",
+          "type": "membership_scope_type",
+          "typeSchema": "identity",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "membership_user_id_idx": {
+          "name": "membership_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "membership_user_id_user_id_fk": {
+          "name": "membership_user_id_user_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "user",
+          "schemaTo": "identity",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "membership_granted_by_user_id_fk": {
+          "name": "membership_granted_by_user_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "user",
+          "schemaTo": "identity",
+          "columnsFrom": ["granted_by"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "membership_scope_id_iff_institution": {
+          "name": "membership_scope_id_iff_institution",
+          "value": "(\"identity\".\"membership\".\"scope_type\" = 'institution') = (\"identity\".\"membership\".\"scope_id\" IS NOT NULL)"
+        },
+        "membership_validity_window": {
+          "name": "membership_validity_window",
+          "value": "\"identity\".\"membership\".\"valid_until\" IS NULL OR \"identity\".\"membership\".\"valid_until\" > \"identity\".\"membership\".\"valid_from\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "identity.rate_limit": {
+      "name": "rate_limit",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_request": {
+          "name": "last_request",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rate_limit_key_unique": {
+          "name": "rate_limit_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "identity.session": {
+      "name": "session",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "session_user_id_idx": {
+          "name": "session_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "schemaTo": "identity",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "nullsNotDistinct": false,
+          "columns": ["token"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "identity.two_factor": {
+      "name": "two_factor",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "secret": {
+          "name": "secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "backup_codes": {
+          "name": "backup_codes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified": {
+          "name": "verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "failed_verification_count": {
+          "name": "failed_verification_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 0
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "two_factor_secret_idx": {
+          "name": "two_factor_secret_idx",
+          "columns": [
+            {
+              "expression": "secret",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "two_factor_user_id_idx": {
+          "name": "two_factor_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "two_factor_user_id_user_id_fk": {
+          "name": "two_factor_user_id_user_id_fk",
+          "tableFrom": "two_factor",
+          "tableTo": "user",
+          "schemaTo": "identity",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "identity.user": {
+      "name": "user",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "two_factor_enabled": {
+          "name": "two_factor_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "nullsNotDistinct": false,
+          "columns": ["email"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "identity.verification": {
+      "name": "verification",
+      "schema": "identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "verification_identifier_idx": {
+          "name": "verification_identifier_idx",
+          "columns": [
+            {
+              "expression": "identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "ai_port.ai_budget_reconciliation": {
+      "name": "ai_budget_reconciliation",
+      "schema": "ai_port",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "reservation_id": {
+          "name": "reservation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_micro_eur": {
+          "name": "cost_micro_eur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_budget_reconciliation_recorded_at_idx": {
+          "name": "ai_budget_reconciliation_recorded_at_idx",
+          "columns": [
+            {
+              "expression": "recorded_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_budget_reconciliation_reservation_id_ai_budget_reservation_id_fk": {
+          "name": "ai_budget_reconciliation_reservation_id_ai_budget_reservation_id_fk",
+          "tableFrom": "ai_budget_reconciliation",
+          "tableTo": "ai_budget_reservation",
+          "schemaTo": "ai_port",
+          "columnsFrom": ["reservation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ai_budget_reconciliation_reservation_unique": {
+          "name": "ai_budget_reconciliation_reservation_unique",
+          "nullsNotDistinct": false,
+          "columns": ["reservation_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ai_budget_reconciliation_status_valid": {
+          "name": "ai_budget_reconciliation_status_valid",
+          "value": "\"ai_port\".\"ai_budget_reconciliation\".\"status\" IN ('succeeded', 'failed')"
+        },
+        "ai_budget_reconciliation_input_tokens_non_negative": {
+          "name": "ai_budget_reconciliation_input_tokens_non_negative",
+          "value": "\"ai_port\".\"ai_budget_reconciliation\".\"input_tokens\" >= 0"
+        },
+        "ai_budget_reconciliation_output_tokens_non_negative": {
+          "name": "ai_budget_reconciliation_output_tokens_non_negative",
+          "value": "\"ai_port\".\"ai_budget_reconciliation\".\"output_tokens\" >= 0"
+        },
+        "ai_budget_reconciliation_cost_non_negative": {
+          "name": "ai_budget_reconciliation_cost_non_negative",
+          "value": "\"ai_port\".\"ai_budget_reconciliation\".\"cost_micro_eur\" >= 0"
+        },
+        "ai_budget_reconciliation_duration_ms_non_negative": {
+          "name": "ai_budget_reconciliation_duration_ms_non_negative",
+          "value": "\"ai_port\".\"ai_budget_reconciliation\".\"duration_ms\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ai_port.ai_budget_reservation": {
+      "name": "ai_budget_reservation",
+      "schema": "ai_port",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "month_utc": {
+          "name": "month_utc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_hash": {
+          "name": "input_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_micro_eur": {
+          "name": "reserved_micro_eur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_budget_reservation_month_utc_idx": {
+          "name": "ai_budget_reservation_month_utc_idx",
+          "columns": [
+            {
+              "expression": "month_utc",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_budget_reservation_created_at_idx": {
+          "name": "ai_budget_reservation_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_budget_reservation_month_utc_format": {
+          "name": "ai_budget_reservation_month_utc_format",
+          "value": "\"ai_port\".\"ai_budget_reservation\".\"month_utc\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        },
+        "ai_budget_reservation_operation_valid": {
+          "name": "ai_budget_reservation_operation_valid",
+          "value": "\"ai_port\".\"ai_budget_reservation\".\"operation\" IN ('structured_generation', 'embeddings')"
+        },
+        "ai_budget_reservation_provider_non_blank": {
+          "name": "ai_budget_reservation_provider_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_budget_reservation\".\"provider\") <> ''"
+        },
+        "ai_budget_reservation_model_non_blank": {
+          "name": "ai_budget_reservation_model_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_budget_reservation\".\"model\") <> ''"
+        },
+        "ai_budget_reservation_input_hash_format": {
+          "name": "ai_budget_reservation_input_hash_format",
+          "value": "\"ai_port\".\"ai_budget_reservation\".\"input_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "ai_budget_reservation_reserved_micro_eur_non_negative": {
+          "name": "ai_budget_reservation_reserved_micro_eur_non_negative",
+          "value": "\"ai_port\".\"ai_budget_reservation\".\"reserved_micro_eur\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ai_port.ai_budget_settlement": {
+      "name": "ai_budget_settlement",
+      "schema": "ai_port",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "reservation_id": {
+          "name": "reservation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_cost_micro_eur": {
+          "name": "settled_cost_micro_eur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_budget_settlement_reservation_id_ai_budget_reservation_id_fk": {
+          "name": "ai_budget_settlement_reservation_id_ai_budget_reservation_id_fk",
+          "tableFrom": "ai_budget_settlement",
+          "tableTo": "ai_budget_reservation",
+          "schemaTo": "ai_port",
+          "columnsFrom": ["reservation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ai_budget_settlement_run_id_ai_run_id_fk": {
+          "name": "ai_budget_settlement_run_id_ai_run_id_fk",
+          "tableFrom": "ai_budget_settlement",
+          "tableTo": "ai_run",
+          "schemaTo": "ai_port",
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ai_budget_settlement_reservation_unique": {
+          "name": "ai_budget_settlement_reservation_unique",
+          "nullsNotDistinct": false,
+          "columns": ["reservation_id"]
+        },
+        "ai_budget_settlement_run_unique": {
+          "name": "ai_budget_settlement_run_unique",
+          "nullsNotDistinct": false,
+          "columns": ["run_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ai_budget_settlement_cost_non_negative": {
+          "name": "ai_budget_settlement_cost_non_negative",
+          "value": "\"ai_port\".\"ai_budget_settlement\".\"settled_cost_micro_eur\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ai_port.ai_cache": {
+      "name": "ai_cache",
+      "schema": "ai_port",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "schema_version": {
+          "name": "schema_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_hash": {
+          "name": "input_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_json": {
+          "name": "response_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ai_cache_key_unique": {
+          "name": "ai_cache_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "operation",
+            "provider",
+            "model",
+            "schema_version",
+            "input_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ai_cache_operation_valid": {
+          "name": "ai_cache_operation_valid",
+          "value": "\"ai_port\".\"ai_cache\".\"operation\" IN ('structured_generation', 'embeddings')"
+        },
+        "ai_cache_provider_non_blank": {
+          "name": "ai_cache_provider_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_cache\".\"provider\") <> ''"
+        },
+        "ai_cache_model_non_blank": {
+          "name": "ai_cache_model_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_cache\".\"model\") <> ''"
+        },
+        "ai_cache_schema_version_non_blank": {
+          "name": "ai_cache_schema_version_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_cache\".\"schema_version\") <> ''"
+        },
+        "ai_cache_input_hash_format": {
+          "name": "ai_cache_input_hash_format",
+          "value": "\"ai_port\".\"ai_cache\".\"input_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ai_port.ai_run": {
+      "name": "ai_run",
+      "schema": "ai_port",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_hash": {
+          "name": "input_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cache_hit": {
+          "name": "cache_hit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_micro_eur": {
+          "name": "cost_micro_eur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_run_created_at_idx": {
+          "name": "ai_run_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_run_status_created_at_idx": {
+          "name": "ai_run_status_created_at_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_run_operation_model_idx": {
+          "name": "ai_run_operation_model_idx",
+          "columns": [
+            {
+              "expression": "operation",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "model",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_run_operation_valid": {
+          "name": "ai_run_operation_valid",
+          "value": "\"ai_port\".\"ai_run\".\"operation\" IN ('structured_generation', 'embeddings')"
+        },
+        "ai_run_provider_non_blank": {
+          "name": "ai_run_provider_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_run\".\"provider\") <> ''"
+        },
+        "ai_run_model_non_blank": {
+          "name": "ai_run_model_non_blank",
+          "value": "btrim(\"ai_port\".\"ai_run\".\"model\") <> ''"
+        },
+        "ai_run_input_hash_format": {
+          "name": "ai_run_input_hash_format",
+          "value": "\"ai_port\".\"ai_run\".\"input_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "ai_run_status_valid": {
+          "name": "ai_run_status_valid",
+          "value": "\"ai_port\".\"ai_run\".\"status\" IN ('succeeded', 'failed', 'disabled', 'budget_exceeded')"
+        },
+        "ai_run_input_tokens_non_negative": {
+          "name": "ai_run_input_tokens_non_negative",
+          "value": "\"ai_port\".\"ai_run\".\"input_tokens\" >= 0"
+        },
+        "ai_run_output_tokens_non_negative": {
+          "name": "ai_run_output_tokens_non_negative",
+          "value": "\"ai_port\".\"ai_run\".\"output_tokens\" >= 0"
+        },
+        "ai_run_cost_micro_eur_non_negative": {
+          "name": "ai_run_cost_micro_eur_non_negative",
+          "value": "\"ai_port\".\"ai_run\".\"cost_micro_eur\" >= 0"
+        },
+        "ai_run_duration_ms_non_negative": {
+          "name": "ai_run_duration_ms_non_negative",
+          "value": "\"ai_port\".\"ai_run\".\"duration_ms\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "sources.capture": {
+      "name": "capture",
+      "schema": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "capture_status",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "captured_at": {
+          "name": "captured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "http_status": {
+          "name": "http_status",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_sha256": {
+          "name": "file_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_size_bytes": {
+          "name": "file_size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_key": {
+          "name": "file_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "normalized_text_sha256": {
+          "name": "normalized_text_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "normalizer_version": {
+          "name": "normalizer_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_modified": {
+          "name": "last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "capture_file_key_idx": {
+          "name": "capture_file_key_idx",
+          "columns": [
+            {
+              "expression": "file_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "capture_source_captured_at_idx": {
+          "name": "capture_source_captured_at_idx",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "captured_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "capture_source_url_text_hash_idx": {
+          "name": "capture_source_url_text_hash_idx",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "normalized_text_sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "capture_source_id_source_id_fk": {
+          "name": "capture_source_id_source_id_fk",
+          "tableFrom": "capture",
+          "tableTo": "source",
+          "schemaTo": "sources",
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "capture_non_content_has_no_file": {
+          "name": "capture_non_content_has_no_file",
+          "value": "\"sources\".\"capture\".\"status\" = 'downloaded' OR (\"sources\".\"capture\".\"file_key\" IS NULL AND \"sources\".\"capture\".\"file_sha256\" IS NULL AND \"sources\".\"capture\".\"file_size_bytes\" IS NULL)"
+        },
+        "capture_file_key_space_prefix": {
+          "name": "capture_file_key_space_prefix",
+          "value": "\"sources\".\"capture\".\"file_key\" IS NULL OR \"sources\".\"capture\".\"file_key\" LIKE 'captures/%'"
+        },
+        "capture_file_size_non_negative": {
+          "name": "capture_file_size_non_negative",
+          "value": "\"sources\".\"capture\".\"file_size_bytes\" IS NULL OR \"sources\".\"capture\".\"file_size_bytes\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "sources.capture_purge": {
+      "name": "capture_purge",
+      "schema": "sources",
+      "columns": {
+        "capture_id": {
+          "name": "capture_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "purged_at": {
+          "name": "purged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "capture_purge_capture_id_capture_id_fk": {
+          "name": "capture_purge_capture_id_capture_id_fk",
+          "tableFrom": "capture_purge",
+          "tableTo": "capture",
+          "schemaTo": "sources",
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "sources.capture_review": {
+      "name": "capture_review",
+      "schema": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "capture_id": {
+          "name": "capture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision": {
+          "name": "decision",
+          "type": "capture_review_decision",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "capture_review_capture_decided_at_idx": {
+          "name": "capture_review_capture_decided_at_idx",
+          "columns": [
+            {
+              "expression": "capture_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "decided_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "capture_review_capture_id_capture_id_fk": {
+          "name": "capture_review_capture_id_capture_id_fk",
+          "tableFrom": "capture_review",
+          "tableTo": "capture",
+          "schemaTo": "sources",
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "sources.extraction": {
+      "name": "extraction",
+      "schema": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "capture_id": {
+          "name": "capture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extractor_version": {
+          "name": "extractor_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extracted_fields": {
+          "name": "extracted_fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quality_report": {
+          "name": "quality_report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pii_removed_count": {
+          "name": "pii_removed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pii_breakdown": {
+          "name": "pii_breakdown",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extracted_at": {
+          "name": "extracted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "extraction_capture_extracted_at_idx": {
+          "name": "extraction_capture_extracted_at_idx",
+          "columns": [
+            {
+              "expression": "capture_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "extracted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "extraction_capture_id_capture_id_fk": {
+          "name": "extraction_capture_id_capture_id_fk",
+          "tableFrom": "extraction",
+          "tableTo": "capture",
+          "schemaTo": "sources",
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "extraction_pii_removed_non_negative": {
+          "name": "extraction_pii_removed_non_negative",
+          "value": "\"sources\".\"extraction\".\"pii_removed_count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "sources.fetch_attempt": {
+      "name": "fetch_attempt",
+      "schema": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_url": {
+          "name": "target_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "fetch_outcome",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "http_status": {
+          "name": "http_status",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_number": {
+          "name": "attempt_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "capture_id": {
+          "name": "capture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempted_at": {
+          "name": "attempted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fetch_attempt_host_attempted_at_idx": {
+          "name": "fetch_attempt_host_attempted_at_idx",
+          "columns": [
+            {
+              "expression": "host",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attempted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "fetch_attempt_source_attempted_at_idx": {
+          "name": "fetch_attempt_source_attempted_at_idx",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attempted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fetch_attempt_source_id_source_id_fk": {
+          "name": "fetch_attempt_source_id_source_id_fk",
+          "tableFrom": "fetch_attempt",
+          "tableTo": "source",
+          "schemaTo": "sources",
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fetch_attempt_capture_id_capture_id_fk": {
+          "name": "fetch_attempt_capture_id_capture_id_fk",
+          "tableFrom": "fetch_attempt",
+          "tableTo": "capture",
+          "schemaTo": "sources",
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "fetch_attempt_number_positive": {
+          "name": "fetch_attempt_number_positive",
+          "value": "\"sources\".\"fetch_attempt\".\"attempt_number\" >= 1"
+        },
+        "fetch_attempt_duration_non_negative": {
+          "name": "fetch_attempt_duration_non_negative",
+          "value": "\"sources\".\"fetch_attempt\".\"duration_ms\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "sources.fragment": {
+      "name": "fragment",
+      "schema": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "extraction_id": {
+          "name": "extraction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capture_id": {
+          "name": "capture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order_index": {
+          "name": "order_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locator": {
+          "name": "locator",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fragment_extraction_order_idx": {
+          "name": "fragment_extraction_order_idx",
+          "columns": [
+            {
+              "expression": "extraction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "fragment_capture_idx": {
+          "name": "fragment_capture_idx",
+          "columns": [
+            {
+              "expression": "capture_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fragment_extraction_id_extraction_id_fk": {
+          "name": "fragment_extraction_id_extraction_id_fk",
+          "tableFrom": "fragment",
+          "tableTo": "extraction",
+          "schemaTo": "sources",
+          "columnsFrom": ["extraction_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fragment_capture_id_capture_id_fk": {
+          "name": "fragment_capture_id_capture_id_fk",
+          "tableFrom": "fragment",
+          "tableTo": "capture",
+          "schemaTo": "sources",
+          "columnsFrom": ["capture_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "fragment_order_index_non_negative": {
+          "name": "fragment_order_index_non_negative",
+          "value": "\"sources\".\"fragment\".\"order_index\" >= 0"
+        },
+        "fragment_text_non_empty": {
+          "name": "fragment_text_non_empty",
+          "value": "length(btrim(\"sources\".\"fragment\".\"text\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "sources.private_course_card": {
+      "name": "private_course_card",
+      "schema": "sources",
+      "columns": {
+        "extraction_id": {
+          "name": "extraction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quotes": {
+          "name": "quotes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quality": {
+          "name": "quality",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "private_course_card_extraction_id_extraction_id_fk": {
+          "name": "private_course_card_extraction_id_extraction_id_fk",
+          "tableFrom": "private_course_card",
+          "tableTo": "extraction",
+          "schemaTo": "sources",
+          "columnsFrom": ["extraction_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "private_course_card_extraction_id_code_pk": {
+          "name": "private_course_card_extraction_id_code_pk",
+          "columns": ["extraction_id", "code"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "sources.source": {
+      "name": "source",
+      "schema": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "source_kind",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector": {
+          "name": "connector",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "source_status",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "min_interval_seconds": {
+          "name": "min_interval_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "robots_status": {
+          "name": "robots_status",
+          "type": "robots_status",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unknown'"
+        },
+        "robots_checked_at": {
+          "name": "robots_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "robots_rules": {
+          "name": "robots_rules",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legal_notice_url": {
+          "name": "legal_notice_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legal_notice_summary": {
+          "name": "legal_notice_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tdm_reservation": {
+          "name": "tdm_reservation",
+          "type": "tdm_reservation",
+          "typeSchema": "sources",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unknown'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "source_institution_id_idx": {
+          "name": "source_institution_id_idx",
+          "columns": [
+            {
+              "expression": "institution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "source_url_unique": {
+          "name": "source_url_unique",
+          "nullsNotDistinct": false,
+          "columns": ["url"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_min_interval_positive": {
+          "name": "source_min_interval_positive",
+          "value": "\"sources\".\"source\".\"min_interval_seconds\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.agreement": {
+      "name": "agreement",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "programme_id": {
+          "name": "programme_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_centre_id": {
+          "name": "origin_centre_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination_institution_id": {
+          "name": "destination_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_centre_id": {
+          "name": "destination_centre_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isced_code": {
+          "name": "isced_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "agreement_programme_id_programme_id_fk": {
+          "name": "agreement_programme_id_programme_id_fk",
+          "tableFrom": "agreement",
+          "tableTo": "programme",
+          "schemaTo": "institutions",
+          "columnsFrom": ["programme_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "agreement_origin_institution_id_institution_id_fk": {
+          "name": "agreement_origin_institution_id_institution_id_fk",
+          "tableFrom": "agreement",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["origin_institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "agreement_destination_institution_id_institution_id_fk": {
+          "name": "agreement_destination_institution_id_institution_id_fk",
+          "tableFrom": "agreement",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["destination_institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "agreement_origin_institution_id_origin_centre_id_centre_institution_id_id_fk": {
+          "name": "agreement_origin_institution_id_origin_centre_id_centre_institution_id_id_fk",
+          "tableFrom": "agreement",
+          "tableTo": "centre",
+          "schemaTo": "institutions",
+          "columnsFrom": ["origin_institution_id", "origin_centre_id"],
+          "columnsTo": ["institution_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "agreement_destination_institution_id_destination_centre_id_centre_institution_id_id_fk": {
+          "name": "agreement_destination_institution_id_destination_centre_id_centre_institution_id_id_fk",
+          "tableFrom": "agreement",
+          "tableTo": "centre",
+          "schemaTo": "institutions",
+          "columnsFrom": [
+            "destination_institution_id",
+            "destination_centre_id"
+          ],
+          "columnsTo": ["institution_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "agreement_origin_institution_id_programme_id_id_unique": {
+          "name": "agreement_origin_institution_id_programme_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["origin_institution_id", "programme_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"agreement\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"agreement\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "validity_order": {
+          "name": "validity_order",
+          "value": "\"institutions\".\"agreement\".\"valid_until\" >= \"institutions\".\"agreement\".\"valid_from\""
+        },
+        "agreement_distinct_institutions": {
+          "name": "agreement_distinct_institutions",
+          "value": "\"institutions\".\"agreement\".\"origin_institution_id\" <> \"institutions\".\"agreement\".\"destination_institution_id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.call": {
+      "name": "call",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "programme_id": {
+          "name": "programme_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application_opens_at": {
+          "name": "application_opens_at",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "application_closes_at": {
+          "name": "application_closes_at",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deadlines": {
+          "name": "deadlines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "call_programme_id_programme_id_fk": {
+          "name": "call_programme_id_programme_id_fk",
+          "tableFrom": "call",
+          "tableTo": "programme",
+          "schemaTo": "institutions",
+          "columnsFrom": ["programme_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "call_institution_id_institution_id_fk": {
+          "name": "call_institution_id_institution_id_fk",
+          "tableFrom": "call",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "call_programme_id_institution_id_academic_year_unique": {
+          "name": "call_programme_id_institution_id_academic_year_unique",
+          "nullsNotDistinct": false,
+          "columns": ["programme_id", "institution_id", "academic_year"]
+        },
+        "call_institution_id_programme_id_id_unique": {
+          "name": "call_institution_id_programme_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "programme_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"call\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"call\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "academic_year_format": {
+          "name": "academic_year_format",
+          "value": "CASE\n    WHEN \"institutions\".\"call\".\"academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n    THEN (left(\"institutions\".\"call\".\"academic_year\", 4)::integer + 1) % 100 = right(\"institutions\".\"call\".\"academic_year\", 2)::integer\n    ELSE false END"
+        },
+        "call_title_non_empty": {
+          "name": "call_title_non_empty",
+          "value": "btrim(\"institutions\".\"call\".\"title\") <> ''"
+        },
+        "call_application_window_order": {
+          "name": "call_application_window_order",
+          "value": "\"institutions\".\"call\".\"application_opens_at\" IS NULL\n        OR \"institutions\".\"call\".\"application_closes_at\" IS NULL\n        OR \"institutions\".\"call\".\"application_closes_at\" >= \"institutions\".\"call\".\"application_opens_at\""
+        },
+        "call_deadlines_array": {
+          "name": "call_deadlines_array",
+          "value": "jsonb_typeof(\"institutions\".\"call\".\"deadlines\") = 'array'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.centre": {
+      "name": "centre",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "centre_institution_id_institution_id_fk": {
+          "name": "centre_institution_id_institution_id_fk",
+          "tableFrom": "centre",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "centre_institution_id_id_unique": {
+          "name": "centre_institution_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "id"]
+        },
+        "centre_institution_id_name_unique": {
+          "name": "centre_institution_id_name_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "name"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"centre\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"centre\".\"source_quote\" ~ '[^[:space:]]'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.degree": {
+      "name": "degree",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "centre_id": {
+          "name": "centre_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "degree_institution_id_institution_id_fk": {
+          "name": "degree_institution_id_institution_id_fk",
+          "tableFrom": "degree",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "degree_institution_id_centre_id_centre_institution_id_id_fk": {
+          "name": "degree_institution_id_centre_id_centre_institution_id_id_fk",
+          "tableFrom": "degree",
+          "tableTo": "centre",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id", "centre_id"],
+          "columnsTo": ["institution_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "degree_institution_id_id_unique": {
+          "name": "degree_institution_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "id"]
+        },
+        "degree_institution_id_id_centre_id_unique": {
+          "name": "degree_institution_id_id_centre_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "id", "centre_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"degree\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"degree\".\"source_quote\" ~ '[^[:space:]]'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.institution": {
+      "name": "institution",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "erasmus_code": {
+          "name": "erasmus_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "institution_code_unique": {
+          "name": "institution_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["code"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"institution\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"institution\".\"source_quote\" ~ '[^[:space:]]'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.offer": {
+      "name": "offer",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "programme_id": {
+          "name": "programme_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "call_id": {
+          "name": "call_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agreement_id": {
+          "name": "agreement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "degree_id": {
+          "name": "degree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "places": {
+          "name": "places",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "months": {
+          "name": "months",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "languages": {
+          "name": "languages",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "language_requirement": {
+          "name": "language_requirement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "offer_call_degree_idx": {
+          "name": "offer_call_degree_idx",
+          "columns": [
+            {
+              "expression": "call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "degree_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "offer_agreement_idx": {
+          "name": "offer_agreement_idx",
+          "columns": [
+            {
+              "expression": "agreement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "offer_origin_institution_id_programme_id_call_id_call_institution_id_programme_id_id_fk": {
+          "name": "offer_origin_institution_id_programme_id_call_id_call_institution_id_programme_id_id_fk",
+          "tableFrom": "offer",
+          "tableTo": "call",
+          "schemaTo": "institutions",
+          "columnsFrom": ["origin_institution_id", "programme_id", "call_id"],
+          "columnsTo": ["institution_id", "programme_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "offer_origin_institution_id_programme_id_agreement_id_agreement_origin_institution_id_programme_id_id_fk": {
+          "name": "offer_origin_institution_id_programme_id_agreement_id_agreement_origin_institution_id_programme_id_id_fk",
+          "tableFrom": "offer",
+          "tableTo": "agreement",
+          "schemaTo": "institutions",
+          "columnsFrom": [
+            "origin_institution_id",
+            "programme_id",
+            "agreement_id"
+          ],
+          "columnsTo": ["origin_institution_id", "programme_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "offer_origin_institution_id_degree_id_degree_institution_id_id_fk": {
+          "name": "offer_origin_institution_id_degree_id_degree_institution_id_id_fk",
+          "tableFrom": "offer",
+          "tableTo": "degree",
+          "schemaTo": "institutions",
+          "columnsFrom": ["origin_institution_id", "degree_id"],
+          "columnsTo": ["institution_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"offer\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"offer\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "offer_places_positive": {
+          "name": "offer_places_positive",
+          "value": "\"institutions\".\"offer\".\"places\" > 0"
+        },
+        "offer_months_positive": {
+          "name": "offer_months_positive",
+          "value": "\"institutions\".\"offer\".\"months\" IS NULL OR \"institutions\".\"offer\".\"months\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.plan_cohort": {
+      "name": "plan_cohort",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "degree_id": {
+          "name": "degree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "study_plan_id": {
+          "name": "study_plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "plan_cohort_degree_id_study_plan_id_study_plan_degree_id_id_fk": {
+          "name": "plan_cohort_degree_id_study_plan_id_study_plan_degree_id_id_fk",
+          "tableFrom": "plan_cohort",
+          "tableTo": "study_plan",
+          "schemaTo": "institutions",
+          "columnsFrom": ["degree_id", "study_plan_id"],
+          "columnsTo": ["degree_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_cohort_degree_id_academic_year_unique": {
+          "name": "plan_cohort_degree_id_academic_year_unique",
+          "nullsNotDistinct": false,
+          "columns": ["degree_id", "academic_year"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"plan_cohort\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"plan_cohort\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "academic_year_format": {
+          "name": "academic_year_format",
+          "value": "CASE\n    WHEN \"institutions\".\"plan_cohort\".\"academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n    THEN (left(\"institutions\".\"plan_cohort\".\"academic_year\", 4)::integer + 1) % 100 = right(\"institutions\".\"plan_cohort\".\"academic_year\", 2)::integer\n    ELSE false END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.programme": {
+      "name": "programme",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "programme_code_unique": {
+          "name": "programme_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["code"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"programme\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"programme\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "programme_code_non_empty": {
+          "name": "programme_code_non_empty",
+          "value": "btrim(\"institutions\".\"programme\".\"code\") <> ''"
+        },
+        "programme_name_non_empty": {
+          "name": "programme_name_non_empty",
+          "value": "btrim(\"institutions\".\"programme\".\"name\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.rule": {
+      "name": "rule",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "centre_id": {
+          "name": "centre_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "degree_id": {
+          "name": "degree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "study_plan_id": {
+          "name": "study_plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "previous_id": {
+          "name": "previous_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "params": {
+          "name": "params",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rule_institution_id_institution_id_fk": {
+          "name": "rule_institution_id_institution_id_fk",
+          "tableFrom": "rule",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "rule_previous_id_rule_id_fk": {
+          "name": "rule_previous_id_rule_id_fk",
+          "tableFrom": "rule",
+          "tableTo": "rule",
+          "schemaTo": "institutions",
+          "columnsFrom": ["previous_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "rule_institution_id_centre_id_centre_institution_id_id_fk": {
+          "name": "rule_institution_id_centre_id_centre_institution_id_id_fk",
+          "tableFrom": "rule",
+          "tableTo": "centre",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id", "centre_id"],
+          "columnsTo": ["institution_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "rule_institution_id_degree_id_degree_institution_id_id_fk": {
+          "name": "rule_institution_id_degree_id_degree_institution_id_id_fk",
+          "tableFrom": "rule",
+          "tableTo": "degree",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id", "degree_id"],
+          "columnsTo": ["institution_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "rule_institution_id_degree_id_centre_id_degree_institution_id_id_centre_id_fk": {
+          "name": "rule_institution_id_degree_id_centre_id_degree_institution_id_id_centre_id_fk",
+          "tableFrom": "rule",
+          "tableTo": "degree",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id", "degree_id", "centre_id"],
+          "columnsTo": ["institution_id", "id", "centre_id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "rule_degree_id_study_plan_id_study_plan_degree_id_id_fk": {
+          "name": "rule_degree_id_study_plan_id_study_plan_degree_id_id_fk",
+          "tableFrom": "rule",
+          "tableTo": "study_plan",
+          "schemaTo": "institutions",
+          "columnsFrom": ["degree_id", "study_plan_id"],
+          "columnsTo": ["degree_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rule_previous_id_unique": {
+          "name": "rule_previous_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["previous_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"rule\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"rule\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "validity_order": {
+          "name": "validity_order",
+          "value": "\"institutions\".\"rule\".\"valid_until\" >= \"institutions\".\"rule\".\"valid_from\""
+        },
+        "rule_source_url": {
+          "name": "rule_source_url",
+          "value": "\"institutions\".\"rule\".\"source_url\" ~ '^[Hh][Tt][Tt][Pp][Ss]?://(([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?|((0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}(0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5]))(:([0-9]{1,4}|[0-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?([/?#][^\\s\\\\]*)?$'\n        AND char_length(\"institutions\".\"rule\".\"source_url\") <= 2048"
+        },
+        "rule_source_quote": {
+          "name": "rule_source_quote",
+          "value": "\"institutions\".\"rule\".\"source_quote\" ~ '[^[:space:]   -   　﻿]'\n        AND char_length(\"institutions\".\"rule\".\"source_quote\") <= 4000"
+        },
+        "rule_plan_requires_degree": {
+          "name": "rule_plan_requires_degree",
+          "value": "\"institutions\".\"rule\".\"study_plan_id\" IS NULL OR \"institutions\".\"rule\".\"degree_id\" IS NOT NULL"
+        },
+        "rule_status": {
+          "name": "rule_status",
+          "value": "\"institutions\".\"rule\".\"status\" IN ('draft', 'published')"
+        },
+        "rule_type": {
+          "name": "rule_type",
+          "value": "\"institutions\".\"rule\".\"type\" IN ('block_credits', 'minimum_load', 'period', 'language', 'course_category')"
+        },
+        "rule_params_object": {
+          "name": "rule_params_object",
+          "value": "jsonb_typeof(\"institutions\".\"rule\".\"params\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.study_plan": {
+      "name": "study_plan",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_academic_year": {
+          "name": "valid_academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "degree_id": {
+          "name": "degree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_id": {
+          "name": "previous_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "study_plan_degree_id_degree_id_fk": {
+          "name": "study_plan_degree_id_degree_id_fk",
+          "tableFrom": "study_plan",
+          "tableTo": "degree",
+          "schemaTo": "institutions",
+          "columnsFrom": ["degree_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "study_plan_degree_id_previous_id_study_plan_degree_id_id_fk": {
+          "name": "study_plan_degree_id_previous_id_study_plan_degree_id_id_fk",
+          "tableFrom": "study_plan",
+          "tableTo": "study_plan",
+          "schemaTo": "institutions",
+          "columnsFrom": ["degree_id", "previous_id"],
+          "columnsTo": ["degree_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "study_plan_previous_id_unique": {
+          "name": "study_plan_previous_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["previous_id"]
+        },
+        "study_plan_degree_id_id_unique": {
+          "name": "study_plan_degree_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["degree_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"study_plan\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"study_plan\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "validity_order": {
+          "name": "validity_order",
+          "value": "\"institutions\".\"study_plan\".\"valid_until\" >= \"institutions\".\"study_plan\".\"valid_from\""
+        },
+        "study_plan_validity_precision": {
+          "name": "study_plan_validity_precision",
+          "value": "(\n        \"institutions\".\"study_plan\".\"valid_from\" IS NOT NULL\n        AND \"institutions\".\"study_plan\".\"valid_academic_year\" IS NULL\n        AND (\"institutions\".\"study_plan\".\"valid_until\" IS NULL OR \"institutions\".\"study_plan\".\"valid_until\" >= \"institutions\".\"study_plan\".\"valid_from\")\n      ) OR (\n        \"institutions\".\"study_plan\".\"valid_from\" IS NULL\n        AND \"institutions\".\"study_plan\".\"valid_until\" IS NULL\n        AND \"institutions\".\"study_plan\".\"valid_academic_year\" IS NOT NULL\n        AND CASE\n          WHEN \"institutions\".\"study_plan\".\"valid_academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n          THEN (left(\"institutions\".\"study_plan\".\"valid_academic_year\", 4)::integer + 1) % 100 = right(\"institutions\".\"study_plan\".\"valid_academic_year\", 2)::integer\n          ELSE false\n        END\n      )"
+        },
+        "study_plan_code_visible": {
+          "name": "study_plan_code_visible",
+          "value": "\"institutions\".\"study_plan\".\"code\" ~ '[^[:space:]\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF]'\n        AND \"institutions\".\"study_plan\".\"code\" !~ '[\\u0001-\\u001F\\u007F-\\u009F\\u00A0\\u00AD\\u034F\\u061C\\u115F\\u1160\\u1680\\u17B4\\u17B5\\u180E\\u2000-\\u200F\\u2028-\\u202F\\u205F-\\u206F\\u2800\\u3000\\u3164\\uFEFF\\uFFA0]'\n        AND char_length(\"institutions\".\"study_plan\".\"code\") <= 80"
+        },
+        "study_plan_source_url": {
+          "name": "study_plan_source_url",
+          "value": "\"institutions\".\"study_plan\".\"source_url\" ~ '^[Hh][Tt][Tt][Pp][Ss]?://(([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?|((0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}(0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5]))(:([0-9]{1,4}|[0-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?([/?#][^\\s\\\\]*)?$'\n        AND \"institutions\".\"study_plan\".\"source_url\" !~ '[\\u0001-\\u001F\\u007F-\\u009F\\u00A0\\u00AD\\u034F\\u061C\\u115F\\u1160\\u1680\\u17B4\\u17B5\\u180E\\u2000-\\u200F\\u2028-\\u202F\\u205F-\\u206F\\u2800\\u3000\\u3164\\uFEFF\\uFFA0]'\n        AND char_length(\"institutions\".\"study_plan\".\"source_url\") <= 2048"
+        },
+        "study_plan_source_quote": {
+          "name": "study_plan_source_quote",
+          "value": "\"institutions\".\"study_plan\".\"source_quote\" ~ '[^[:space:]\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF]'\n        AND \"institutions\".\"study_plan\".\"source_quote\" !~ '[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0]'\n        AND char_length(\"institutions\".\"study_plan\".\"source_quote\") <= 4000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "institutions.vocabulary_term": {
+      "name": "vocabulary_term",
+      "schema": "institutions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_quote": {
+          "name": "source_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "vocabulary_term_institution_id_institution_id_fk": {
+          "name": "vocabulary_term_institution_id_institution_id_fk",
+          "tableFrom": "vocabulary_term",
+          "tableTo": "institution",
+          "schemaTo": "institutions",
+          "columnsFrom": ["institution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vocabulary_term_institution_id_key_scope_valid_from_unique": {
+          "name": "vocabulary_term_institution_id_key_scope_valid_from_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "key", "scope", "valid_from"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "source_required": {
+          "name": "source_required",
+          "value": "\"institutions\".\"vocabulary_term\".\"source_url\" ~* '^https?://[^[:space:]]+$'\n      AND \"institutions\".\"vocabulary_term\".\"source_quote\" ~ '[^[:space:]]'"
+        },
+        "validity_order": {
+          "name": "validity_order",
+          "value": "\"institutions\".\"vocabulary_term\".\"valid_until\" >= \"institutions\".\"vocabulary_term\".\"valid_from\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "catalog.course": {
+      "name": "course",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "course_institution_id_code_unique": {
+          "name": "course_institution_id_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["institution_id", "code"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "catalog.course_edition": {
+      "name": "course_edition",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits_value": {
+          "name": "credits_value",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits_system": {
+          "name": "credits_system",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_raw": {
+          "name": "period_raw",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_normalized": {
+          "name": "period_normalized",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "languages": {
+          "name": "languages",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contents": {
+          "name": "contents",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "learning_outcomes": {
+          "name": "learning_outcomes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_id": {
+          "name": "extraction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_fragment_refs": {
+          "name": "field_fragment_refs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "supersedes_edition_id": {
+          "name": "supersedes_edition_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "course_edition_published_root": {
+          "name": "course_edition_published_root",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "academic_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"catalog\".\"course_edition\".\"status\" = 'published' AND \"catalog\".\"course_edition\".\"supersedes_edition_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_edition_course_id_course_id_fk": {
+          "name": "course_edition_course_id_course_id_fk",
+          "tableFrom": "course_edition",
+          "tableTo": "course",
+          "schemaTo": "catalog",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "course_edition_predecessor_fk": {
+          "name": "course_edition_predecessor_fk",
+          "tableFrom": "course_edition",
+          "tableTo": "course_edition",
+          "schemaTo": "catalog",
+          "columnsFrom": [
+            "course_id",
+            "academic_year",
+            "supersedes_edition_id"
+          ],
+          "columnsTo": ["course_id", "academic_year", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "course_edition_supersedes_edition_id_unique": {
+          "name": "course_edition_supersedes_edition_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["supersedes_edition_id"]
+        },
+        "course_edition_lineage_key": {
+          "name": "course_edition_lineage_key",
+          "nullsNotDistinct": false,
+          "columns": ["course_id", "academic_year", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "course_edition_academic_year": {
+          "name": "course_edition_academic_year",
+          "value": "CASE\n        WHEN \"catalog\".\"course_edition\".\"academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n        THEN (left(\"catalog\".\"course_edition\".\"academic_year\", 4)::integer + 1) % 100 = right(\"catalog\".\"course_edition\".\"academic_year\", 2)::integer\n        ELSE false END"
+        },
+        "course_edition_credits_positive": {
+          "name": "course_edition_credits_positive",
+          "value": "\"catalog\".\"course_edition\".\"credits_value\" > 0 AND \"catalog\".\"course_edition\".\"credits_value\" < 'Infinity'::numeric"
+        },
+        "course_edition_period": {
+          "name": "course_edition_period",
+          "value": "\"catalog\".\"course_edition\".\"period_normalized\" IN ('S1', 'S2', 'anual', 'desconocido')"
+        },
+        "course_edition_refs_object": {
+          "name": "course_edition_refs_object",
+          "value": "jsonb_typeof(\"catalog\".\"course_edition\".\"field_fragment_refs\") = 'object'"
+        },
+        "course_edition_publication": {
+          "name": "course_edition_publication",
+          "value": "(\"catalog\".\"course_edition\".\"status\" = 'draft' AND \"catalog\".\"course_edition\".\"published_at\" IS NULL\n          AND \"catalog\".\"course_edition\".\"published_by\" IS NULL AND \"catalog\".\"course_edition\".\"supersedes_edition_id\" IS NULL)\n        OR (\"catalog\".\"course_edition\".\"status\" = 'published' AND \"catalog\".\"course_edition\".\"published_at\" IS NOT NULL AND \"catalog\".\"course_edition\".\"published_by\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "catalog.course_edition_embedding": {
+      "name": "course_edition_embedding",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_edition_id": {
+          "name": "course_edition_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dimensions": {
+          "name": "dimensions",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "double precision[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "course_edition_embedding_model_idx": {
+          "name": "course_edition_embedding_model_idx",
+          "columns": [
+            {
+              "expression": "model_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_edition_embedding_course_edition_id_course_edition_id_fk": {
+          "name": "course_edition_embedding_course_edition_id_course_edition_id_fk",
+          "tableFrom": "course_edition_embedding",
+          "tableTo": "course_edition",
+          "schemaTo": "catalog",
+          "columnsFrom": ["course_edition_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "course_edition_embedding_edition_model_unique": {
+          "name": "course_edition_embedding_edition_model_unique",
+          "nullsNotDistinct": false,
+          "columns": ["course_edition_id", "model_version"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "course_edition_embedding_model_non_blank": {
+          "name": "course_edition_embedding_model_non_blank",
+          "value": "btrim(\"catalog\".\"course_edition_embedding\".\"model_version\") <> ''"
+        },
+        "course_edition_embedding_hash_format": {
+          "name": "course_edition_embedding_hash_format",
+          "value": "\"catalog\".\"course_edition_embedding\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "course_edition_embedding_dimensions_positive": {
+          "name": "course_edition_embedding_dimensions_positive",
+          "value": "\"catalog\".\"course_edition_embedding\".\"dimensions\" > 0"
+        },
+        "course_edition_embedding_length_matches": {
+          "name": "course_edition_embedding_length_matches",
+          "value": "array_length(\"catalog\".\"course_edition_embedding\".\"embedding\", 1) = \"catalog\".\"course_edition_embedding\".\"dimensions\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "catalog.plan_course": {
+      "name": "plan_course",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "study_plan_id": {
+          "name": "study_plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year_of_study": {
+          "name": "year_of_study",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "character": {
+          "name": "character",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credits_value": {
+          "name": "credits_value",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credits_system": {
+          "name": "credits_system",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "plan_course_course_idx": {
+          "name": "plan_course_course_idx",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "plan_course_course_id_course_id_fk": {
+          "name": "plan_course_course_id_course_id_fk",
+          "tableFrom": "plan_course",
+          "tableTo": "course",
+          "schemaTo": "catalog",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_course_study_plan_id_course_id_unique": {
+          "name": "plan_course_study_plan_id_course_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["study_plan_id", "course_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "plan_course_year_positive": {
+          "name": "plan_course_year_positive",
+          "value": "\"catalog\".\"plan_course\".\"year_of_study\" > 0"
+        },
+        "plan_course_credits": {
+          "name": "plan_course_credits",
+          "value": "(\"catalog\".\"plan_course\".\"credits_value\" IS NULL AND \"catalog\".\"plan_course\".\"credits_system\" IS NULL)\n        OR (\"catalog\".\"plan_course\".\"credits_value\" IS NOT NULL AND \"catalog\".\"plan_course\".\"credits_system\" IS NOT NULL\n          AND \"catalog\".\"plan_course\".\"credits_value\" > 0 AND \"catalog\".\"plan_course\".\"credits_value\" < 'Infinity'::numeric)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "catalog.plan_course_edition": {
+      "name": "plan_course_edition",
+      "schema": "catalog",
+      "columns": {
+        "study_plan_id": {
+          "name": "study_plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extraction_id": {
+          "name": "extraction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "plan_course_edition_edition_idx": {
+          "name": "plan_course_edition_edition_idx",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "plan_course_edition_membership_fk": {
+          "name": "plan_course_edition_membership_fk",
+          "tableFrom": "plan_course_edition",
+          "tableTo": "plan_course",
+          "schemaTo": "catalog",
+          "columnsFrom": ["study_plan_id", "course_id"],
+          "columnsTo": ["study_plan_id", "course_id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "plan_course_edition_edition_fk": {
+          "name": "plan_course_edition_edition_fk",
+          "tableFrom": "plan_course_edition",
+          "tableTo": "course_edition",
+          "schemaTo": "catalog",
+          "columnsFrom": ["course_id", "academic_year", "edition_id"],
+          "columnsTo": ["course_id", "academic_year", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "plan_course_edition_study_plan_id_edition_id_pk": {
+          "name": "plan_course_edition_study_plan_id_edition_id_pk",
+          "columns": ["study_plan_id", "edition_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "mobility.destination_interest": {
+      "name": "destination_interest",
+      "schema": "mobility",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_institution_id": {
+          "name": "destination_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_id": {
+          "name": "offer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priority": {
+          "name": "priority",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "destination_interest_user_idx": {
+          "name": "destination_interest_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "destination_interest_origin_institution_idx": {
+          "name": "destination_interest_origin_institution_idx",
+          "columns": [
+            {
+              "expression": "origin_institution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "destination_interest_user_destination_unique": {
+          "name": "destination_interest_user_destination_unique",
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "destination_institution_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "destination_interest_distinct_institutions": {
+          "name": "destination_interest_distinct_institutions",
+          "value": "\"mobility\".\"destination_interest\".\"origin_institution_id\" <> \"mobility\".\"destination_interest\".\"destination_institution_id\""
+        },
+        "destination_interest_priority_positive": {
+          "name": "destination_interest_priority_positive",
+          "value": "\"mobility\".\"destination_interest\".\"priority\" IS NULL OR \"mobility\".\"destination_interest\".\"priority\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "mobility.home_visit": {
+      "name": "home_visit",
+      "schema": "mobility",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "since_at": {
+          "name": "since_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "home_visit_since_before_last_seen": {
+          "name": "home_visit_since_before_last_seen",
+          "value": "\"mobility\".\"home_visit\".\"since_at\" IS NULL OR \"mobility\".\"home_visit\".\"since_at\" <= \"mobility\".\"home_visit\".\"last_seen_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "mobility.proposal_draft": {
+      "name": "proposal_draft",
+      "schema": "mobility",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_institution_id": {
+          "name": "destination_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "blocks": {
+          "name": "blocks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "doubts": {
+          "name": "doubts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "proposal_draft_user_idx": {
+          "name": "proposal_draft_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "proposal_draft_origin_institution_idx": {
+          "name": "proposal_draft_origin_institution_idx",
+          "columns": [
+            {
+              "expression": "origin_institution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "proposal_draft_user_destination_unique": {
+          "name": "proposal_draft_user_destination_unique",
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "destination_institution_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "proposal_draft_distinct_institutions": {
+          "name": "proposal_draft_distinct_institutions",
+          "value": "\"mobility\".\"proposal_draft\".\"origin_institution_id\" <> \"mobility\".\"proposal_draft\".\"destination_institution_id\""
+        },
+        "proposal_draft_period": {
+          "name": "proposal_draft_period",
+          "value": "\"mobility\".\"proposal_draft\".\"period\" IN ('S1', 'S2', 'anual', 'desconocido')"
+        },
+        "proposal_draft_academic_year": {
+          "name": "proposal_draft_academic_year",
+          "value": "\"mobility\".\"proposal_draft\".\"academic_year\" IS NULL OR (\n        CASE\n          WHEN \"mobility\".\"proposal_draft\".\"academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n          THEN (left(\"mobility\".\"proposal_draft\".\"academic_year\", 4)::integer + 1) % 100 = right(\"mobility\".\"proposal_draft\".\"academic_year\", 2)::integer\n          ELSE false\n        END\n      )"
+        },
+        "proposal_draft_title_nonempty": {
+          "name": "proposal_draft_title_nonempty",
+          "value": "\"mobility\".\"proposal_draft\".\"title\" ~ '[^[:space:]]' AND char_length(\"mobility\".\"proposal_draft\".\"title\") <= 200"
+        },
+        "proposal_draft_revision_positive": {
+          "name": "proposal_draft_revision_positive",
+          "value": "\"mobility\".\"proposal_draft\".\"revision\" >= 1"
+        },
+        "proposal_draft_blocks_array": {
+          "name": "proposal_draft_blocks_array",
+          "value": "jsonb_typeof(\"mobility\".\"proposal_draft\".\"blocks\") = 'array'"
+        },
+        "proposal_draft_doubts_array": {
+          "name": "proposal_draft_doubts_array",
+          "value": "jsonb_typeof(\"mobility\".\"proposal_draft\".\"doubts\") = 'array'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "mobility.proposal_export": {
+      "name": "proposal_export",
+      "schema": "mobility",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pdf'"
+        },
+        "file_key": {
+          "name": "file_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "proposal_export_user_idx": {
+          "name": "proposal_export_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "proposal_export_version_id_proposal_version_id_fk": {
+          "name": "proposal_export_version_id_proposal_version_id_fk",
+          "tableFrom": "proposal_export",
+          "tableTo": "proposal_version",
+          "schemaTo": "mobility",
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "proposal_export_version_format_unique": {
+          "name": "proposal_export_version_format_unique",
+          "nullsNotDistinct": false,
+          "columns": ["version_id", "format"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "proposal_export_format": {
+          "name": "proposal_export_format",
+          "value": "\"mobility\".\"proposal_export\".\"format\" = 'pdf'"
+        },
+        "proposal_export_file_key": {
+          "name": "proposal_export_file_key",
+          "value": "\"mobility\".\"proposal_export\".\"file_key\" ~ '^exports/[0-9a-f]{64}$'"
+        },
+        "proposal_export_size_positive": {
+          "name": "proposal_export_size_positive",
+          "value": "\"mobility\".\"proposal_export\".\"size_bytes\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "mobility.proposal_version": {
+      "name": "proposal_version",
+      "schema": "mobility",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "draft_id": {
+          "name": "draft_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_institution_id": {
+          "name": "destination_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_number": {
+          "name": "version_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "proposal_version_user_idx": {
+          "name": "proposal_version_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "proposal_version_user_destination_idx": {
+          "name": "proposal_version_user_destination_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_institution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "proposal_version_user_idempotency_unique": {
+          "name": "proposal_version_user_idempotency_unique",
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "idempotency_key"]
+        },
+        "proposal_version_user_destination_number_unique": {
+          "name": "proposal_version_user_destination_number_unique",
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "destination_institution_id", "version_number"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "proposal_version_distinct_institutions": {
+          "name": "proposal_version_distinct_institutions",
+          "value": "\"mobility\".\"proposal_version\".\"origin_institution_id\" <> \"mobility\".\"proposal_version\".\"destination_institution_id\""
+        },
+        "proposal_version_number_positive": {
+          "name": "proposal_version_number_positive",
+          "value": "\"mobility\".\"proposal_version\".\"version_number\" >= 1"
+        },
+        "proposal_version_idempotency_nonempty": {
+          "name": "proposal_version_idempotency_nonempty",
+          "value": "\"mobility\".\"proposal_version\".\"idempotency_key\" ~ '[^[:space:]]' AND char_length(\"mobility\".\"proposal_version\".\"idempotency_key\") <= 200"
+        },
+        "proposal_version_snapshot_object": {
+          "name": "proposal_version_snapshot_object",
+          "value": "jsonb_typeof(\"mobility\".\"proposal_version\".\"snapshot\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "mobility.saved_offer": {
+      "name": "saved_offer",
+      "schema": "mobility",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_id": {
+          "name": "offer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_institution_id": {
+          "name": "destination_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site_type": {
+          "name": "site_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "degree_id": {
+          "name": "degree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "saved_offer_owner_scope_unique": {
+          "name": "saved_offer_owner_scope_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "offer_id",
+            "destination_institution_id",
+            "site_type",
+            "site_id",
+            "origin_institution_id",
+            "degree_id",
+            "academic_year",
+            "period"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "saved_offer_distinct_institutions": {
+          "name": "saved_offer_distinct_institutions",
+          "value": "\"mobility\".\"saved_offer\".\"origin_institution_id\" <> \"mobility\".\"saved_offer\".\"destination_institution_id\""
+        },
+        "saved_offer_site": {
+          "name": "saved_offer_site",
+          "value": "\"mobility\".\"saved_offer\".\"site_type\" IN ('campus','centre')"
+        },
+        "saved_offer_period": {
+          "name": "saved_offer_period",
+          "value": "\"mobility\".\"saved_offer\".\"period\" IN ('S1','S2')"
+        },
+        "saved_offer_revision": {
+          "name": "saved_offer_revision",
+          "value": "\"mobility\".\"saved_offer\".\"revision\" ~ '^[0-9a-f]{64}$'"
+        },
+        "saved_offer_year": {
+          "name": "saved_offer_year",
+          "value": "CASE WHEN \"mobility\".\"saved_offer\".\"academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n      THEN (left(\"mobility\".\"saved_offer\".\"academic_year\",4)::integer + 1) % 100 = right(\"mobility\".\"saved_offer\".\"academic_year\",2)::integer\n      ELSE false END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "mobility.student_context": {
+      "name": "student_context",
+      "schema": "mobility",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "institution_id": {
+          "name": "institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "degree_id": {
+          "name": "degree_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "study_plan_id": {
+          "name": "study_plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "plan_cohort_id": {
+          "name": "plan_cohort_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "academic_year": {
+          "name": "academic_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "languages": {
+          "name": "languages",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "origin_course_ids": {
+          "name": "origin_course_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "student_context_institution_idx": {
+          "name": "student_context_institution_idx",
+          "columns": [
+            {
+              "expression": "institution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "student_context_user_id_unique": {
+          "name": "student_context_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["user_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "student_context_period": {
+          "name": "student_context_period",
+          "value": "\"mobility\".\"student_context\".\"period\" IN ('S1', 'S2', 'anual', 'desconocido')"
+        },
+        "student_context_academic_year": {
+          "name": "student_context_academic_year",
+          "value": "\"mobility\".\"student_context\".\"academic_year\" IS NULL OR (\n        CASE\n          WHEN \"mobility\".\"student_context\".\"academic_year\" ~ '^[1-9][0-9]{3}-[0-9]{2}$'\n          THEN (left(\"mobility\".\"student_context\".\"academic_year\", 4)::integer + 1) % 100 = right(\"mobility\".\"student_context\".\"academic_year\", 2)::integer\n          ELSE false\n        END\n      )"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "memory.analysis_dependency": {
+      "name": "analysis_dependency",
+      "schema": "memory",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "analysis_memory_id": {
+          "name": "analysis_memory_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dependency_kind": {
+          "name": "dependency_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dependency_id": {
+          "name": "dependency_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analysis_dependency_lookup_idx": {
+          "name": "analysis_dependency_lookup_idx",
+          "columns": [
+            {
+              "expression": "dependency_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dependency_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "analysis_dependency_analysis_memory_id_analysis_memory_id_fk": {
+          "name": "analysis_dependency_analysis_memory_id_analysis_memory_id_fk",
+          "tableFrom": "analysis_dependency",
+          "tableTo": "analysis_memory",
+          "schemaTo": "memory",
+          "columnsFrom": ["analysis_memory_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analysis_dependency_unique": {
+          "name": "analysis_dependency_unique",
+          "nullsNotDistinct": false,
+          "columns": ["analysis_memory_id", "dependency_kind", "dependency_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "analysis_dependency_kind": {
+          "name": "analysis_dependency_kind",
+          "value": "\"memory\".\"analysis_dependency\".\"dependency_kind\" IN ('course_edition', 'rule')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "memory.analysis_memory": {
+      "name": "analysis_memory",
+      "schema": "memory",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "analysis_id": {
+          "name": "analysis_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_fingerprint": {
+          "name": "input_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_partial": {
+          "name": "is_partial",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "similarity_model_version": {
+          "name": "similarity_model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "llm_model_version": {
+          "name": "llm_model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_status": {
+          "name": "review_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'current'"
+        },
+        "needs_review_reason": {
+          "name": "needs_review_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "marked_for_review_at": {
+          "name": "marked_for_review_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analysis_memory_lookup_idx": {
+          "name": "analysis_memory_lookup_idx",
+          "columns": [
+            {
+              "expression": "input_fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "review_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "is_partial",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "analysis_memory_review_status_idx": {
+          "name": "analysis_memory_review_status_idx",
+          "columns": [
+            {
+              "expression": "review_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analysis_memory_analysis_id_unique": {
+          "name": "analysis_memory_analysis_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["analysis_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "analysis_memory_fingerprint_format": {
+          "name": "analysis_memory_fingerprint_format",
+          "value": "\"memory\".\"analysis_memory\".\"input_fingerprint\" ~ '^[0-9a-f]{64}$'"
+        },
+        "analysis_memory_similarity_version_non_blank": {
+          "name": "analysis_memory_similarity_version_non_blank",
+          "value": "btrim(\"memory\".\"analysis_memory\".\"similarity_model_version\") <> ''"
+        },
+        "analysis_memory_partial_coherence": {
+          "name": "analysis_memory_partial_coherence",
+          "value": "(\"memory\".\"analysis_memory\".\"is_partial\" = false\n        AND \"memory\".\"analysis_memory\".\"llm_model_version\" IS NOT NULL\n        AND btrim(\"memory\".\"analysis_memory\".\"llm_model_version\") <> ''\n        AND (\"memory\".\"analysis_memory\".\"prompt_version\" IS NULL OR btrim(\"memory\".\"analysis_memory\".\"prompt_version\") <> ''))\n      OR (\"memory\".\"analysis_memory\".\"is_partial\" = true\n        AND \"memory\".\"analysis_memory\".\"llm_model_version\" IS NULL\n        AND \"memory\".\"analysis_memory\".\"prompt_version\" IS NULL)"
+        },
+        "analysis_memory_review_status": {
+          "name": "analysis_memory_review_status",
+          "value": "\"memory\".\"analysis_memory\".\"review_status\" IN ('current', 'needs_review')"
+        },
+        "analysis_memory_review_metadata_coherence": {
+          "name": "analysis_memory_review_metadata_coherence",
+          "value": "(\"memory\".\"analysis_memory\".\"review_status\" = 'current'\n        AND \"memory\".\"analysis_memory\".\"needs_review_reason\" IS NULL\n        AND \"memory\".\"analysis_memory\".\"marked_for_review_at\" IS NULL)\n      OR (\"memory\".\"analysis_memory\".\"review_status\" = 'needs_review'\n        AND \"memory\".\"analysis_memory\".\"needs_review_reason\" IS NOT NULL\n        AND btrim(\"memory\".\"analysis_memory\".\"needs_review_reason\") <> ''\n        AND \"memory\".\"analysis_memory\".\"marked_for_review_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "memory.invalidation_event": {
+      "name": "invalidation_event",
+      "schema": "memory",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "analysis_memory_id": {
+          "name": "analysis_memory_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trigger_kind": {
+          "name": "trigger_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_version_id": {
+          "name": "previous_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "new_version_id": {
+          "name": "new_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "invalidation_event_memory_idx": {
+          "name": "invalidation_event_memory_idx",
+          "columns": [
+            {
+              "expression": "analysis_memory_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invalidation_event_analysis_memory_id_analysis_memory_id_fk": {
+          "name": "invalidation_event_analysis_memory_id_analysis_memory_id_fk",
+          "tableFrom": "invalidation_event",
+          "tableTo": "analysis_memory",
+          "schemaTo": "memory",
+          "columnsFrom": ["analysis_memory_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invalidation_event_idempotency_unique": {
+          "name": "invalidation_event_idempotency_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "analysis_memory_id",
+            "trigger_kind",
+            "previous_version_id",
+            "new_version_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "invalidation_event_trigger_kind": {
+          "name": "invalidation_event_trigger_kind",
+          "value": "\"memory\".\"invalidation_event\".\"trigger_kind\" IN ('course_edition_superseded', 'rule_version_published')"
+        },
+        "invalidation_event_distinct_versions": {
+          "name": "invalidation_event_distinct_versions",
+          "value": "\"memory\".\"invalidation_event\".\"previous_version_id\" <> \"memory\".\"invalidation_event\".\"new_version_id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "engine.analysis": {
+      "name": "analysis",
+      "schema": "engine",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_institution_id": {
+          "name": "origin_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_institution_id": {
+          "name": "destination_institution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "context_id": {
+          "name": "context_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_fingerprint": {
+          "name": "input_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "is_partial": {
+          "name": "is_partial",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "similarity_model_version": {
+          "name": "similarity_model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "llm_model_version": {
+          "name": "llm_model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rule_verdicts": {
+          "name": "rule_verdicts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "disclaimer": {
+          "name": "disclaimer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "analysis_user_created_idx": {
+          "name": "analysis_user_created_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "analysis_fingerprint_idx": {
+          "name": "analysis_fingerprint_idx",
+          "columns": [
+            {
+              "expression": "input_fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "is_partial",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "analysis_context_dest_idx": {
+          "name": "analysis_context_dest_idx",
+          "columns": [
+            {
+              "expression": "context_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_institution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "analysis_distinct_institutions": {
+          "name": "analysis_distinct_institutions",
+          "value": "\"engine\".\"analysis\".\"origin_institution_id\" <> \"engine\".\"analysis\".\"destination_institution_id\""
+        },
+        "analysis_fingerprint_format": {
+          "name": "analysis_fingerprint_format",
+          "value": "\"engine\".\"analysis\".\"input_fingerprint\" ~ '^[0-9a-f]{64}$'"
+        },
+        "analysis_status_valid": {
+          "name": "analysis_status_valid",
+          "value": "\"engine\".\"analysis\".\"status\" IN ('queued', 'running', 'completed', 'failed', 'needs_review')"
+        },
+        "analysis_similarity_version_non_blank": {
+          "name": "analysis_similarity_version_non_blank",
+          "value": "btrim(\"engine\".\"analysis\".\"similarity_model_version\") <> ''"
+        },
+        "analysis_partial_coherence": {
+          "name": "analysis_partial_coherence",
+          "value": "(\"engine\".\"analysis\".\"is_partial\" = true\n        AND \"engine\".\"analysis\".\"llm_model_version\" IS NULL\n        AND \"engine\".\"analysis\".\"prompt_version\" IS NULL)\n      OR (\"engine\".\"analysis\".\"is_partial\" = false\n        AND (\"engine\".\"analysis\".\"status\" <> 'completed'\n          OR (\"engine\".\"analysis\".\"llm_model_version\" IS NOT NULL\n            AND btrim(\"engine\".\"analysis\".\"llm_model_version\") <> ''))\n        AND (\"engine\".\"analysis\".\"prompt_version\" IS NULL OR btrim(\"engine\".\"analysis\".\"prompt_version\") <> ''))"
+        },
+        "analysis_completed_at_coherence": {
+          "name": "analysis_completed_at_coherence",
+          "value": "(\"engine\".\"analysis\".\"status\" IN ('queued', 'running') AND \"engine\".\"analysis\".\"completed_at\" IS NULL)\n      OR (\"engine\".\"analysis\".\"status\" = 'completed' AND \"engine\".\"analysis\".\"completed_at\" IS NOT NULL)\n      OR \"engine\".\"analysis\".\"status\" IN ('failed', 'needs_review')"
+        },
+        "analysis_disclaimer_non_blank": {
+          "name": "analysis_disclaimer_non_blank",
+          "value": "btrim(\"engine\".\"analysis\".\"disclaimer\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "engine.analysis_block": {
+      "name": "analysis_block",
+      "schema": "engine",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "analysis_id": {
+          "name": "analysis_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_index": {
+          "name": "block_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_course_edition_ids": {
+          "name": "origin_course_edition_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_course_edition_ids": {
+          "name": "destination_course_edition_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_credits_total": {
+          "name": "origin_credits_total",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_credits_total": {
+          "name": "destination_credits_total",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits_system": {
+          "name": "credits_system",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_verdicts": {
+          "name": "rule_verdicts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {
+        "analysis_block_analysis_idx": {
+          "name": "analysis_block_analysis_idx",
+          "columns": [
+            {
+              "expression": "analysis_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "block_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "analysis_block_analysis_id_analysis_id_fk": {
+          "name": "analysis_block_analysis_id_analysis_id_fk",
+          "tableFrom": "analysis_block",
+          "tableTo": "analysis",
+          "schemaTo": "engine",
+          "columnsFrom": ["analysis_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analysis_block_order_unique": {
+          "name": "analysis_block_order_unique",
+          "nullsNotDistinct": false,
+          "columns": ["analysis_id", "block_index"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "analysis_block_index_non_negative": {
+          "name": "analysis_block_index_non_negative",
+          "value": "\"engine\".\"analysis_block\".\"block_index\" >= 0"
+        },
+        "analysis_block_origin_non_empty": {
+          "name": "analysis_block_origin_non_empty",
+          "value": "cardinality(\"engine\".\"analysis_block\".\"origin_course_edition_ids\") >= 1"
+        },
+        "analysis_block_destination_non_empty": {
+          "name": "analysis_block_destination_non_empty",
+          "value": "cardinality(\"engine\".\"analysis_block\".\"destination_course_edition_ids\") >= 1"
+        },
+        "analysis_block_status_valid": {
+          "name": "analysis_block_status_valid",
+          "value": "\"engine\".\"analysis_block\".\"status\" IN ('recomendada', 'condicional', 'sin_evaluar')"
+        },
+        "analysis_block_origin_credits_format": {
+          "name": "analysis_block_origin_credits_format",
+          "value": "\"engine\".\"analysis_block\".\"origin_credits_total\" ~ '^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,18})?$'\n        AND \"engine\".\"analysis_block\".\"origin_credits_total\" !~ '^0(?:\\.0+)?$'"
+        },
+        "analysis_block_destination_credits_format": {
+          "name": "analysis_block_destination_credits_format",
+          "value": "\"engine\".\"analysis_block\".\"destination_credits_total\" ~ '^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,18})?$'\n        AND \"engine\".\"analysis_block\".\"destination_credits_total\" !~ '^0(?:\\.0+)?$'"
+        },
+        "analysis_block_credits_system_non_blank": {
+          "name": "analysis_block_credits_system_non_blank",
+          "value": "btrim(\"engine\".\"analysis_block\".\"credits_system\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "engine.analysis_claim": {
+      "name": "analysis_claim",
+      "schema": "engine",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "block_id": {
+          "name": "block_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fragment_id": {
+          "name": "fragment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quoted_text": {
+          "name": "quoted_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rationale": {
+          "name": "rationale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "analysis_claim_block_idx": {
+          "name": "analysis_claim_block_idx",
+          "columns": [
+            {
+              "expression": "block_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "analysis_claim_block_id_analysis_block_id_fk": {
+          "name": "analysis_claim_block_id_analysis_block_id_fk",
+          "tableFrom": "analysis_claim",
+          "tableTo": "analysis_block",
+          "schemaTo": "engine",
+          "columnsFrom": ["block_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "analysis_claim_quoted_text_non_blank": {
+          "name": "analysis_claim_quoted_text_non_blank",
+          "value": "btrim(\"engine\".\"analysis_claim\".\"quoted_text\") <> ''"
+        },
+        "analysis_claim_rationale_non_blank": {
+          "name": "analysis_claim_rationale_non_blank",
+          "value": "btrim(\"engine\".\"analysis_claim\".\"rationale\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "engine.analysis_doubt": {
+      "name": "analysis_doubt",
+      "schema": "engine",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "analysis_id": {
+          "name": "analysis_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_id": {
+          "name": "block_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "analysis_doubt_analysis_idx": {
+          "name": "analysis_doubt_analysis_idx",
+          "columns": [
+            {
+              "expression": "analysis_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "analysis_doubt_block_idx": {
+          "name": "analysis_doubt_block_idx",
+          "columns": [
+            {
+              "expression": "block_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "analysis_doubt_analysis_id_analysis_id_fk": {
+          "name": "analysis_doubt_analysis_id_analysis_id_fk",
+          "tableFrom": "analysis_doubt",
+          "tableTo": "analysis",
+          "schemaTo": "engine",
+          "columnsFrom": ["analysis_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "analysis_doubt_block_id_analysis_block_id_fk": {
+          "name": "analysis_doubt_block_id_analysis_block_id_fk",
+          "tableFrom": "analysis_doubt",
+          "tableTo": "analysis_block",
+          "schemaTo": "engine",
+          "columnsFrom": ["block_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "analysis_doubt_code_non_blank": {
+          "name": "analysis_doubt_code_non_blank",
+          "value": "btrim(\"engine\".\"analysis_doubt\".\"code\") <> ''"
+        },
+        "analysis_doubt_message_non_blank": {
+          "name": "analysis_doubt_message_non_blank",
+          "value": "btrim(\"engine\".\"analysis_doubt\".\"message\") <> ''"
+        },
+        "analysis_doubt_source_url_http": {
+          "name": "analysis_doubt_source_url_http",
+          "value": "\"engine\".\"analysis_doubt\".\"source_url\" IS NULL OR \"engine\".\"analysis_doubt\".\"source_url\" ~ '^https?://'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "identity.membership_role": {
+      "name": "membership_role",
+      "schema": "identity",
+      "values": ["student", "team"]
+    },
+    "identity.membership_scope_type": {
+      "name": "membership_scope_type",
+      "schema": "identity",
+      "values": ["global", "institution"]
+    },
+    "sources.capture_review_decision": {
+      "name": "capture_review_decision",
+      "schema": "sources",
+      "values": ["in_review", "published", "rejected"]
+    },
+    "sources.capture_status": {
+      "name": "capture_status",
+      "schema": "sources",
+      "values": ["discovered", "downloaded", "unavailable", "reserved"]
+    },
+    "sources.fetch_outcome": {
+      "name": "fetch_outcome",
+      "schema": "sources",
+      "values": [
+        "downloaded",
+        "not_modified",
+        "unchanged",
+        "reserved",
+        "robots_disallowed",
+        "unavailable",
+        "retryable_error",
+        "failed"
+      ]
+    },
+    "sources.robots_status": {
+      "name": "robots_status",
+      "schema": "sources",
+      "values": ["allowed", "disallowed", "missing", "error", "unknown"]
+    },
+    "sources.source_kind": {
+      "name": "source_kind",
+      "schema": "sources",
+      "values": ["html", "pdf", "index", "sitemap"]
+    },
+    "sources.source_status": {
+      "name": "source_status",
+      "schema": "sources",
+      "values": ["active", "paused", "blocked", "retired"]
+    },
+    "sources.tdm_reservation": {
+      "name": "tdm_reservation",
+      "schema": "sources",
+      "values": ["none", "reserved", "unknown"]
+    }
+  },
+  "schemas": {
+    "audit": "audit",
+    "identity": "identity",
+    "ai_port": "ai_port",
+    "sources": "sources",
+    "institutions": "institutions",
+    "catalog": "catalog",
+    "mobility": "mobility",
+    "memory": "memory",
+    "engine": "engine"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

@@ -3,6 +3,7 @@ export const moduleInfo = { name: "identity", layer: "base" } as const;
 
 export {
   type AccountDeletionCleanup,
+  lockAccountForWrite,
   registerAccountDeletionCleanup,
   runAccountDeletionCleanups,
 } from "./account-deletion.ts";

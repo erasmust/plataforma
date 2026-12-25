@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
 import { createEmailSender } from "@ea/notifications";
@@ -13,7 +14,10 @@ import { deleteSessionCookie } from "better-auth/cookies";
 import { twoFactor } from "better-auth/plugins";
 import { and, eq, relations } from "drizzle-orm";
 import { drizzle, type NodePgClient } from "drizzle-orm/node-postgres";
-import { runAccountDeletionCleanups } from "./account-deletion.ts";
+import {
+  finalizeAccountDeletion,
+  runAccountDeletionCleanups,
+} from "./account-deletion.ts";
 import { readIdentityEnv } from "./env.ts";
 import { ensureInitialStudentMembership } from "./memberships.ts";
 import { deletePendingVerificationsForUser } from "./retention.ts";
@@ -722,14 +726,35 @@ function createAuth() {
       schema: authTables,
     });
   const baseDatabase = makeDatabase(authDb);
+  // Better Auth's internal deleteUser calls transaction on the original
+  // adapter. Scope the real transaction to this call, including session and
+  // credential deletion, without changing unrelated authentication flows.
+  const deletingAccount = new AsyncLocalStorage<string>();
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
     return {
       ...protectAuthStorage(adapter),
-      transaction: (operation) =>
-        authStorage(() =>
+      transaction: (operation) => {
+        const userId = deletingAccount.getStore();
+        if (userId !== undefined) {
+          return authTransaction(async (tx) => {
+            const [account] = await tx
+              .select({ id: schema.user.id })
+              .from(schema.user)
+              .where(eq(schema.user.id, userId))
+              .for("update");
+            if (!account) throw authenticationStorageFailure();
+            const result = await operation(
+              protectAuthStorage(makeDatabase(tx)(options)),
+            );
+            await finalizeAccountDeletion(userId, tx);
+            return result;
+          });
+        }
+        return authStorage(() =>
           adapter.transaction((tx) => operation(protectAuthStorage(tx))),
-        ),
+        );
+      },
     };
   };
 
@@ -843,6 +868,18 @@ function createAuth() {
             code: "PASSWORD_REQUIRED",
             message: "Password is required to delete account",
           });
+        }
+        if (
+          ctx.path === "/delete-user" ||
+          ctx.path === "/delete-user/callback"
+        ) {
+          const internal = ctx.context.internalAdapter;
+          const internalAdapter = {
+            ...internal,
+            deleteUser: (userId: string) =>
+              deletingAccount.run(userId, () => internal.deleteUser(userId)),
+          };
+          return { context: { context: { internalAdapter } } };
         }
         const adapter = ctx.context.adapter;
         if (

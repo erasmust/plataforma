@@ -2,6 +2,7 @@ import type { RuleRecord } from "@ea/institutions";
 import { describe, expect, it } from "vitest";
 import {
   aggregateDimensionCompatibility,
+  aggregateScreeningCompatibility,
   evaluateLanguageCompatibility,
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
@@ -333,5 +334,35 @@ describe("aggregateDimensionCompatibility", () => {
     expect(allIncompatible.citations).toEqual([
       { ...citation, verdict: "no_cumple" },
     ]);
+  });
+
+  it("preserves conflicting outcomes, reasons and sources regardless of course order", () => {
+    const missing = {
+      ...citation,
+      verdict: "no_se_puede_comprobar" as const,
+      reason: "missing_data",
+    };
+    const undefinedPeriod = { ...missing, reason: "period_not_defined" };
+    const otherSource = { ...missing, sourceQuote: "Otra cita." };
+    const excluded = {
+      ...citation,
+      ruleId: "r-2",
+      verdict: "no_cumple" as const,
+    };
+    const items = [
+      { status: "no_compatible" as const, citations: [excluded] },
+      { status: "desconocido" as const, citations: [missing, otherSource] },
+      {
+        status: "no_se_puede_comprobar" as const,
+        citations: [undefinedPeriod],
+      },
+      { status: "compatible" as const, citations: [citation, { ...citation }] },
+    ];
+    const result = aggregateScreeningCompatibility(items);
+    expect(result).toEqual({
+      status: "compatible",
+      citations: [citation, missing, otherSource, undefinedPeriod, excluded],
+    });
+    expect(aggregateScreeningCompatibility(items.reverse())).toEqual(result);
   });
 });

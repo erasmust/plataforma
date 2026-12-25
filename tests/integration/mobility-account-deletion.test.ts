@@ -60,6 +60,21 @@ async function seedMobility(userId: string) {
   const destA = randomUUID();
   const destB = randomUUID();
   await sql().query(
+    `INSERT INTO mobility.saved_offer
+       (user_id, offer_id, origin_institution_id, degree_id, destination_institution_id,
+        site_type, site_id, academic_year, period, revision)
+     VALUES ($1, $2, $3, $4, $5, 'centre', $6, '2026-27', 'S1', $7)`,
+    [
+      userId,
+      randomUUID(),
+      origin,
+      randomUUID(),
+      destA,
+      randomUUID(),
+      "a".repeat(64),
+    ],
+  );
+  await sql().query(
     `INSERT INTO mobility.student_context (user_id, institution_id, degree_id, period)
      VALUES ($1, $2, $3, 'S1')`,
     [userId, origin, randomUUID()],
@@ -108,6 +123,7 @@ async function countRows(table: string, userId: string): Promise<number> {
 }
 
 const MUTABLE_TABLES = [
+  "mobility.saved_offer",
   "mobility.student_context",
   "mobility.destination_interest",
   "mobility.proposal_draft",
@@ -128,6 +144,13 @@ describe("account deletion removes mutable mobility data (S-07, S-17)", () => {
     await seedMobility(target.userId);
     await seedMobility(control.userId);
     const targetHeaders = await signInHeaders(target.email);
+    const saved = (userId: string) =>
+      sql().query("SELECT * FROM mobility.saved_offer WHERE user_id = $1", [
+        userId,
+      ]);
+    expect((await saved(target.userId)).rows).toHaveLength(1);
+    const controlOffers = (await saved(control.userId)).rows;
+    expect(controlOffers).toHaveLength(1);
 
     expect(await countRows("mobility.student_context", target.userId)).toBe(1);
     expect(
@@ -145,6 +168,7 @@ describe("account deletion removes mutable mobility data (S-07, S-17)", () => {
       expect(await countRows(table, target.userId), table).toBe(0);
     }
     // Other accounts keep every row.
+    expect((await saved(control.userId)).rows).toStrictEqual(controlOffers);
     expect(await countRows("mobility.student_context", control.userId)).toBe(1);
     expect(
       await countRows("mobility.destination_interest", control.userId),
@@ -247,12 +271,14 @@ describe("purgeMutableStudentDataForUser (S-17)", () => {
     expect(await purgeMutableStudentDataForUser(student.userId)).toEqual({
       studentContexts: 1,
       destinationInterests: 2,
+      savedOffers: 1,
       proposalDrafts: 1,
       homeVisits: 1,
     });
     expect(await purgeMutableStudentDataForUser(student.userId)).toEqual({
       studentContexts: 0,
       destinationInterests: 0,
+      savedOffers: 0,
       proposalDrafts: 0,
       homeVisits: 0,
     });
@@ -261,6 +287,7 @@ describe("purgeMutableStudentDataForUser (S-17)", () => {
     ).toEqual({
       studentContexts: 0,
       destinationInterests: 0,
+      savedOffers: 0,
       proposalDrafts: 0,
       homeVisits: 0,
     });
