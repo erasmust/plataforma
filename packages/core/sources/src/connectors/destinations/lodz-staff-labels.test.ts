@@ -61,10 +61,10 @@ function assertStaffExcluded(
 describe("FU-10 · Lodz academic responsibility staff labels", () => {
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.1");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.1");
+    expect(lodzExtractionProfile.version).toBe("1.3.2");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.2");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.1",
+      "lodz-sylabus-html-norm@1.3.2",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -81,7 +81,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.1",
+      "rules@1.0.0+lodz-sylabus-html@1.3.2",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -1996,7 +1996,13 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     expect(normalized).toContain("Exam");
   });
 
-  it.each([
+  it.each<{
+    name: string;
+    html: string;
+    cleanHtml?: string;
+    preserved: readonly string[];
+    forbidden?: readonly string[];
+  }>([
     {
       name: "an academic paragraph after a staff label with a trailing br",
       html: `<p>Chair of the Programme Board<br></p><p>Form of verification: Exam</p>`,
@@ -2070,8 +2076,38 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       cleanHtml: `<table><tr><td><div>1. Indexing and query optimization.</div></td></tr></table>`,
       preserved: ["1. Indexing and query optimization."],
     },
+    {
+      name: "a comma-separated compound staff label with a colon value",
+      html: `<p>Course coordinator, Lecturer: MARKER-COMMA</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Course coordinator", "Lecturer", "MARKER-COMMA"],
+    },
+    {
+      name: "a semicolon-separated compound staff label with a colon value",
+      html: `<p>Chair of the Programme Board; Course coordinator: MARKER-SEMICOLON</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of the Programme Board",
+        "Course coordinator",
+        "MARKER-SEMICOLON",
+      ],
+    },
+    {
+      name: "a numbered lowercase person and affiliation after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Marker person of faculty and department.</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of",
+        "Marker",
+        "person of faculty and department",
+        "1. Marker person of faculty and department.",
+      ],
+    },
   ])("handles $name in Course contents", async (testCase) => {
-    const { html, cleanHtml, preserved } = testCase;
+    const { html, cleanHtml, preserved, forbidden } = testCase;
     const buildGuide = (body: string) =>
       lodzInput(`<html><body><main>
       <div class="syllabus-name">Synthetic Relational Databases</div>
@@ -2090,18 +2126,32 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     const sample = buildGuide(html);
     const extraction = await extractDocument(sample, lodzExtractionProfile);
     const normalized = await lodzConnector.normalizer.normalize(sample);
+    const sectionsText = allSerializedSections(extraction);
+    const fieldsText = JSON.stringify(extraction.fields);
+    const fragmentsText = allFragmentText(extraction);
     const contentFragments = extraction.fragments
       .filter((fragment) => fragment.field === "contents")
       .map((fragment) => fragment.text)
       .join("\n");
 
+    expect.soft(extraction.qualityReport.needsReview).toBe(false);
+    expect.soft(extraction.fields).toMatchObject({
+      code: "W02-CSC-1SO-04032-00",
+      title: "Synthetic Relational Databases",
+      credits: { value: "4", system: "ECTS", raw: "4" },
+      period: "Semester 3",
+      languages: ["English"],
+    });
     for (const text of [firstTopic, ...preserved, nextTopic]) {
       expect.soft(extraction.fields.contents).toContain(text);
       expect.soft(contentFragments).toContain(text);
       expect.soft(normalized).toContain(text);
     }
     const extractedPayload = JSON.stringify(extraction);
-    for (const staffText of ["MARKER", "Chair of"]) {
+    for (const staffText of forbidden ?? ["MARKER", "Chair of"]) {
+      expect.soft(sectionsText).not.toContain(staffText);
+      expect.soft(fieldsText).not.toContain(staffText);
+      expect.soft(fragmentsText).not.toContain(staffText);
       expect.soft(extractedPayload).not.toContain(staffText);
       expect.soft(normalized).not.toContain(staffText);
     }
