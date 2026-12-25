@@ -1523,6 +1523,27 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     },
   );
 
+  it("omits a guide whose title cell only has a link icon and ambiguous staff text", () => {
+    const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
+    const ambiguous = fourCells(
+      "012345",
+      `${link("012345", '<img src="guide.png" alt="">')}STAFFMARK`,
+      "5.00",
+      "",
+    );
+    const intact = fourCells(
+      controlGuide.code,
+      link(controlGuide.code, controlGuide.title),
+      controlGuide.credits,
+      "",
+    );
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${header}${ambiguous}${intact}</table>`,
+    );
+    expect.soft(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    expect(parsed.guides).toMatchObject([controlGuide]);
+  });
+
   it("retains credits in both rows covered by a lecturer rowspan", () => {
     const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
     const parsed = parsePolimiManifestoHtml(
@@ -1670,4 +1691,70 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       expect(projection?.text).toContain("Cfu: 5.00");
     },
   );
+
+  it.each(paragraphSplits.map(([name], index) => [name, index + 1] as const))(
+    "removes both values and keeps AR-13 stable for %s",
+    async (_, position) => {
+      const makeInput = (secondValue: string) =>
+        card(
+          first,
+          `${topics}<p>${label.slice(0, position)}</p><p>${label.slice(position)}</p><p>UNO</p><p>${secondValue}</p>${outcomes}`,
+        );
+      const fingerprints = [];
+      for (const secondValue of ["STAFFMARK", "OTHERMARK"]) {
+        const input = makeInput(secondValue);
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const normalized = await polimiHtmlNormalizer.normalize(input);
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        fingerprints.push(fingerprint);
+
+        const forbidden = /\b(?:UNO|STAFFMARK|OTHERMARK)\b/;
+        expect
+          .soft(JSON.stringify(result.document.sections))
+          .not.toMatch(forbidden);
+        expect.soft(JSON.stringify(result.fields)).not.toMatch(forbidden);
+        expect.soft(JSON.stringify(result.fragments)).not.toMatch(forbidden);
+        expect.soft(normalized).toContain("Synthetic models.");
+        expect.soft(normalized).not.toMatch(forbidden);
+        expect.soft(projection?.text).not.toMatch(forbidden);
+        expect.soft(projection?.partial).toBe(true);
+        expect
+          .soft(fingerprint.normalizerVersion)
+          .toBe(`${polimiHtmlNormalizer.version}+partial`);
+      }
+
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+      expect(fingerprints[0]?.normalizedTextSha256).toBe(
+        fingerprints[1]?.normalizedTextSha256,
+      );
+    },
+  );
+
+  it("preserves the topic next to a paragraph containing only L", async () => {
+    const input = card(
+      first,
+      `<h2>Topics</h2><p>L</p><p>Graph theory</p>${outcomes}`,
+    );
+    const result = await extractDocument(input, {
+      ...polimiExtractionProfile,
+      includeSectionFragments: true,
+    });
+
+    const topicsText = result.document.sections.find(
+      (section) => section.heading === "Topics",
+    )?.text;
+    expect.soft(topicsText).toContain("Graph theory");
+    expect
+      .soft(await polimiHtmlNormalizer.normalize(input))
+      .toContain("Graph theory");
+    expect(result.fields.contents).toContain("Graph theory");
+  });
 });
