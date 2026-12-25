@@ -18,6 +18,16 @@ type InboxQuery = {
   limit?: number;
 };
 
+type AccessAction =
+  | "rehearsal.read"
+  | "rehearsal.inbox"
+  | "rehearsal.history"
+  | "rehearsal.send"
+  | "rehearsal.card.preview"
+  | "rehearsal.card.grant"
+  | "rehearsal.card.withdraw"
+  | "rehearsal.card.read";
+
 type Segment = NonNullable<CaseResource["assignment"]> & { revision: number };
 type Allocation = {
   coordinatorId: string;
@@ -169,12 +179,7 @@ export class Assignments {
       : undefined;
   }
 
-  #read(
-    id: string,
-    code: string,
-    at: number,
-    action: "rehearsal.read" | "rehearsal.inbox",
-  ) {
+  #read(id: string, code: string, at: number, action: AccessAction) {
     const actor = this.#actor(id);
     const row = this.#cases.get(code);
     if (!row || !actor) return;
@@ -198,8 +203,12 @@ export class Assignments {
     return structuredClone({ actor, mobility: row.mobility, assignment, at });
   }
 
-  protected access(id: string, code: string) {
-    return this.#read(id, code, this.#clock(), "rehearsal.read");
+  protected access(
+    id: string,
+    code: string,
+    action: AccessAction = "rehearsal.read",
+  ) {
+    return this.#read(id, code, this.#clock(), action);
   }
 
   #summary(id: string, code: string, at: number) {

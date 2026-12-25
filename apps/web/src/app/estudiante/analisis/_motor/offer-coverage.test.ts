@@ -1,0 +1,228 @@
+import { describe, expect, it } from "vitest";
+import { type OfferCase, offerCoverage } from "./offer-coverage";
+import { common, edition, input, simulate } from "./semester-fixtures";
+
+const first: OfferCase = {
+  offer: {
+    ...input.placement,
+    period: "S1",
+    sourceUrl: "https://example.org/offer",
+    sourceQuote: "SQL at North in S1.",
+  },
+  links: input.links,
+  destinationEditions: input.destinationEditions,
+  ...simulate(),
+};
+
+describe("M7-01 coverage of supplied offers", () => {
+  it("counts universities separately and preserves sources for offers without a judgment", () => {
+    const second = {
+      ...first,
+      offer: {
+        ...first.offer,
+        offerId: "other",
+        campusId: "south",
+        sourceQuote: "Other offer, South.",
+      },
+    };
+    const missing = {
+      ...first,
+      offer: {
+        ...first.offer,
+        destinationInstitutionId: "empty",
+        sourceQuote: "Empty, North.",
+      },
+      destinationEditions: [],
+      links: [],
+    };
+    const excluded = {
+      ...first,
+      offer: {
+        ...first.offer,
+        destinationInstitutionId: "third",
+        sourceQuote: "Third, North.",
+      },
+      destinationEditions: [
+        { ...edition(2), institutionId: "third", languages: ["de"] },
+      ],
+      links: input.links.map((link) => ({
+        ...link,
+        destinationInstitutionId: "third",
+      })),
+    };
+    const result = offerCoverage(input, [first, second, missing, excluded]);
+    expect(result.placements).toEqual({ offered: 4, analyzed: 1 });
+    expect(result.universities).toEqual({ offered: 3, analyzed: 1 });
+    expect(result.rows.map((row) => row.reason)).toEqual([
+      null,
+      "unverified_editions",
+      "no_editions",
+      "all_excluded_by_rule",
+    ]);
+    expect(result.rows[0]?.assessed).toEqual([0, 1]);
+    expect(
+      first.assessments[result.rows[0]?.assessed[0] ?? -1]?.blocks[0]
+        ?.claims?.[0]?.quotedText,
+    ).toBe("SQL joins");
+    expect(result.rows[2]?.index).toBe(2);
+    expect(result.rows[3]?.exclusions).toEqual([{ edition: 0, rules: [0] }]);
+    expect(
+      input.rules[result.rows[3]?.exclusions[0]?.rules[0] ?? -1]?.sourceQuote,
+    ).toBe("Teaching language must be declared.");
+  });
+
+  it.each([
+    { offerId: "other" },
+    { campusId: "other" },
+    { period: "S2" as const },
+    { academicYear: "2027-28" },
+    { destinationInstitutionId: "other" },
+  ])("does not transfer judgments across %j", (change) => {
+    const other = {
+      ...first,
+      offer: { ...first.offer, ...change },
+      links: first.links.map((link) => ({ ...link, ...change })),
+    };
+    const result = offerCoverage(input, [first, other]);
+    expect(result.placements).toEqual({ offered: 2, analyzed: 1 });
+    expect(result.rows[1]?.reason).not.toBeNull();
+    expect(result.rows[1]?.assessed).toEqual([]);
+  });
+
+  it("does not discard an entire offer for one excluded and one unverified edition", () => {
+    const result = offerCoverage(input, [
+      {
+        ...first,
+        destinationEditions: [{ ...edition(2), languages: ["de"] }, edition(4)],
+      },
+    ]);
+    expect(result.rows[0]?.reason).toBe("unverified_editions");
+    expect(result.rows[0]?.exclusions).toHaveLength(1);
+  });
+
+  it("rejects repeated scopes without picking the most favorable result", () => {
+    const result = offerCoverage(input, [first, { ...first, assessments: [] }]);
+    expect(result.rejected).toEqual(
+      [0, 1].map((index) => ({ index, reason: "ambiguous_offer" })),
+    );
+    expect(result.placements).toEqual({ offered: 0, analyzed: 0 });
+    expect(result.universities).toEqual({ offered: 0, analyzed: 0 });
+  });
+
+  it.each([
+    { campusId: " " },
+    { destinationInstitutionId: "away " },
+    { sourceQuote: " " },
+    { sourceQuote: "\u200b\u2060" },
+    { sourceQuote: "\u3164" },
+    { sourceQuote: "Contact test@example.invalid" },
+    { sourceUrl: "https://example.org/?email=test%40example.org" },
+    { sourceUrl: "http://localhost/offer" },
+  ])("excludes unsupported scopes from both counts and output %j", (change) => {
+    const result = offerCoverage(input, [
+      { ...first, offer: { ...first.offer, ...change } },
+    ]);
+    expect(result.rows).toEqual([]);
+    expect(result.universities.offered).toBe(0);
+    expect(result.rejected).toEqual([{ index: 0, reason: "unverified_offer" }]);
+  });
+
+  it("counts a sourced assessment even if a rule prevents ranking it", () => {
+    const restricted = {
+      ...input,
+      rules: [
+        ...input.rules,
+        {
+          ...common,
+          id: "minimum-load",
+          type: "minimum_load" as const,
+          params: { mode: "credits" as const, system: "ECTS", minimum: "12" },
+          sourceQuote: "Minimum semester load is 12 ECTS.",
+        },
+      ],
+    };
+    const result = offerCoverage(restricted, [
+      { ...first, ...simulate(restricted) },
+    ]);
+    expect(result.placements.analyzed).toBe(1);
+    expect(result.rows[0]?.assessed).toEqual([0, 1]);
+    expect(result.rows[0]?.outside).toEqual(["restriction", "restriction"]);
+  });
+  it("keeps an unjudged alternative separate from the assessed one", () => {
+    const result = offerCoverage(input, [
+      { ...first, assessments: first.assessments.slice(0, 1) },
+    ]);
+    expect(result.placements.analyzed).toBe(1);
+    expect(result.rows[0]?.outside).toMatchObject(["sin_evaluar"]);
+  });
+  it("never counts candidates, duplicate judgments or missing citations as analysis", () => {
+    for (const change of [
+      { assessments: [] },
+      { assessments: [...first.assessments, ...first.assessments] },
+      { fragments: [] },
+    ]) {
+      const result = offerCoverage(input, [{ ...first, ...change }]);
+      expect(result.placements.analyzed).toBe(0);
+      expect(result.rows[0]?.reason).toBe("no_verified_assessment");
+    }
+  });
+
+  it("uses only the current edition when all eligible courses were excluded", () => {
+    const destinationEditions = [edition(2), edition(3)].map((e) => ({
+      ...e,
+      courseId: "same",
+      languages: ["de"],
+    }));
+    const result = offerCoverage(input, [{ ...first, destinationEditions }]);
+    expect(result.rows[0]).toMatchObject({
+      reason: "all_excluded_by_rule",
+      exclusions: [{ edition: 1, rules: [0] }],
+    });
+  });
+  it.each(["\u200b", "\u3164", "\u115F"])(
+    "does not exclude for an invisible rule or analyze on invisible links %j",
+    (blank) => {
+      const rules = input.rules.map((r) =>
+        r.type === "language" ? { ...r, sourceQuote: blank } : r,
+      );
+      const destinationEditions = [{ ...edition(2), languages: ["de"] }];
+      const result = offerCoverage({ ...input, rules }, [
+        { ...first, destinationEditions },
+      ]);
+      expect(result.rows[0]?.exclusions).toEqual([]);
+      expect(result.rows[0]?.reason).not.toBe("all_excluded_by_rule");
+      for (const sourceQuote of [blank, "Contact test@example.invalid"]) {
+        const links = input.links.map((link) => ({ ...link, sourceQuote }));
+        const coverage = offerCoverage(input, [{ ...first, links }]);
+        expect(coverage.rows[0]?.reason).toBe("unverified_editions");
+        expect(coverage.placements.analyzed).toBe(0);
+        expect(JSON.stringify(coverage)).not.toContain("example.invalid");
+      }
+    },
+  );
+  it("returns only local references, never the URLs and contents of preliminary guides", () => {
+    const destinationEditions = input.destinationEditions.map((e) => ({
+      ...e,
+      sourceUrl: "https://example.org/?email=test%40example.invalid",
+    }));
+    const result = offerCoverage(input, [{ ...first, destinationEditions }]);
+    expect(result.rows).toHaveLength(1);
+    expect(JSON.stringify(result)).not.toMatch(/example\.invalid|https|SQL/);
+  });
+
+  it("never attributes a verdict to a draft sharing the applied rule ID", () => {
+    const draft = {
+      ...common,
+      status: "draft" as const,
+      id: "language",
+      type: "language" as const,
+      params: { evidence: "declared_or_accredited", match: "any" } as const,
+      sourceQuote: "Another language rule.",
+    };
+    const result = offerCoverage({ ...input, rules: [...input.rules, draft] }, [
+      { ...first, destinationEditions: [{ ...edition(2), languages: ["de"] }] },
+    ]);
+    expect(result.rows).toEqual([]);
+    expect(result.rejected).toEqual([{ index: 0, reason: "ambiguous_rules" }]);
+  });
+});

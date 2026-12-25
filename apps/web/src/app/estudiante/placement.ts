@@ -14,6 +14,18 @@ export type PlacementEvidence = PlacementScope & {
   sourceUrl: string;
 };
 
+// Check the synthetic source without altering its literal text. This does
+// not replace editorial review or personal-data removal for real sources.
+export function hasEvidenceText(value: string | null) {
+  return (
+    !!value &&
+    !value.includes("@") &&
+    /[\p{L}\p{N}]/u.test(
+      value.replace(/\p{Default_Ignorable_Code_Point}/gu, ""),
+    )
+  );
+}
+
 export function placementKey(scope: PlacementScope) {
   const { offerId, campusId, destinationInstitutionId, academicYear, period } =
     scope;

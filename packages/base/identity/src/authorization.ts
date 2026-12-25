@@ -66,6 +66,12 @@ export type ResourceFor = {
   "rehearsal.assign": CaseResource;
   "rehearsal.receive": CaseResource;
   "rehearsal.inbox": CaseResource;
+  "rehearsal.card.preview": CaseResource;
+  "rehearsal.card.grant": CaseResource;
+  "rehearsal.card.withdraw": CaseResource;
+  "rehearsal.card.read": CaseResource;
+  "rehearsal.history": CaseResource;
+  "rehearsal.send": CaseResource;
   "rehearsal.read": CaseResource;
   "catalog.public.read": GlobalResource;
   "student.area.enter": GlobalResource;
@@ -90,6 +96,12 @@ const EXPECTED_KIND: { [A in Action]: ResourceFor[A]["kind"] } = {
   "rehearsal.assign": "rehearsalCase",
   "rehearsal.receive": "rehearsalCase",
   "rehearsal.inbox": "rehearsalCase",
+  "rehearsal.card.preview": "rehearsalCase",
+  "rehearsal.card.grant": "rehearsalCase",
+  "rehearsal.card.withdraw": "rehearsalCase",
+  "rehearsal.card.read": "rehearsalCase",
+  "rehearsal.history": "rehearsalCase",
+  "rehearsal.send": "rehearsalCase",
   "rehearsal.read": "rehearsalCase",
   "catalog.public.read": "global",
   "student.area.enter": "global",
