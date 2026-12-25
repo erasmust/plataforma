@@ -13,6 +13,7 @@ import {
 } from "../../repository.ts";
 import { RobotsCache } from "../../robots.ts";
 import {
+  parsePolimiManifestoHtml,
   polimiConnector,
   polimiExtractionProfile,
   polimiHtmlNormalizer,
@@ -1423,9 +1424,9 @@ describe("FU-09 · course title evidence", () => {
     expect(
       result.fragments.find((f) => f.field === "title")?.locator.startOffset,
     ).toBe(result.document.sections[0]?.text.lastIndexOf("SYNTHETIC MODELS"));
-    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.1");
+    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.2");
     expect(result.extractorVersion).toBe(
-      "rules@1.0.0+polimi-scheda-html@1.2.1",
+      "rules@1.0.0+polimi-scheda-html@1.2.2",
     );
   });
 
@@ -1444,4 +1445,137 @@ describe("FU-09 · course title evidence", () => {
       ].join("\n"),
     );
   });
+});
+
+describe("FU-09 · manifesto header colspan and td header redaction", () => {
+  const link = (code: string) =>
+    `<a href="/manifesti/manifesti/controller/ManifestoPublic.do?EVN_DETTAGLIO_RIGA_MANIFESTO=evento&amp;codDescr=${code}"></a>`;
+  const body =
+    fourCells(
+      "012345",
+      `${link("012345")}SYNTHETIC SYSTEMS`,
+      "5.0",
+      "STAFFMARK ONE",
+    ) + fourCells("045678", link("045678"), "6.0", "STAFFMARK TWO");
+  const spanned = (tag: "th" | "td") =>
+    `<tr><${tag} colspan="2">Course info</${tag}><${tag}>CFU</${tag}><${tag}>Lecturer(s)</${tag}></tr>`;
+
+  it.each([
+    ["th header with colspan=2", spanned("th")],
+    ["td header with colspan=2", spanned("td")],
+    [
+      "td header without colspan",
+      fourCells("Code", "Course Title", "CFU", "Lecturer(s)"),
+    ],
+  ] as const)(
+    "drops Lecturer(s) under a %s without promoting staff to title or losing credits",
+    (_, header) => {
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${header}${body}</table>`,
+      );
+      expect(parsed.guides).toEqual([
+        {
+          code: "012345",
+          title: "SYNTHETIC SYSTEMS",
+          credits: "5.0",
+          period: null,
+          guideUrl:
+            "https://onlineservices.polimi.it/manifesti/manifesti/controller/ManifestoPublic.do?EVN_DETTAGLIO_RIGA_MANIFESTO=evento&codDescr=012345",
+        },
+      ]);
+      expect(parsed.droppedTeacherCells).toBe(2);
+      expect(parsed.skippedBlockedLinks).toBe(0);
+      expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    },
+  );
+});
+
+describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
+  const first = course("012345 - FIRST");
+
+  it.each([
+    [
+      "br-split Lecturer(s) paragraph",
+      "<p>Lectu<br>rer(s): MARCADOR</p><p>Algorithm analysis.</p>",
+      /MARCADOR|STAFFMARK|Lectu|rer\(s\)/i,
+      ["Synthetic models.", "Algorithm analysis."],
+    ],
+    [
+      "multi-paragraph Lecturer(s) values",
+      "<p>Lecturer(s)</p><p>UNO</p><p>DOS</p>",
+      /\b(?:UNO|DOS)\b|STAFFMARK|Lecturer\(s\)/i,
+      ["Synthetic models."],
+    ],
+  ] as const)(
+    "removes %s in Topics from sections, fields, fragments and AR-13 while preserving unambiguous academic data",
+    async (_, injected, forbidden, retainedTopics) => {
+      const input = card(first + staff, `${topics}${injected}${outcomes}`);
+      const result = await extractDocument(input, {
+        ...polimiExtractionProfile,
+        includeSectionFragments: true,
+      });
+      const normalized = await polimiHtmlNormalizer.normalize(input);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      const sectionsText = result.document.sections
+        .map((s) =>
+          [
+            s.heading ?? "",
+            s.path.join(" > "),
+            s.text,
+            ...s.pairs.map((p) => `${p.label}: ${p.value}`),
+          ].join("\n"),
+        )
+        .join("\n\n");
+
+      expect(normalized).not.toBeNull();
+      expect(projection?.text).toBeTypeOf("string");
+      for (const surface of [
+        sectionsText,
+        JSON.stringify(result.fields),
+        JSON.stringify(result.fragments),
+        normalized,
+        projection?.text,
+      ]) {
+        expect(surface).not.toMatch(forbidden);
+      }
+
+      expect(result.fields).toMatchObject({
+        code: "012345",
+        title: "FIRST",
+        credits: { value: "5.00", system: "CFU" },
+        languages: ["English"],
+        contents: null,
+        learningOutcomes: "Build a model.",
+      });
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:contents:unlocatable_evidence",
+      );
+      expect(
+        result.fragments.some(
+          (f) => f.field === "contents" || f.locator.section === "Topics",
+        ),
+      ).toBe(false);
+      expect(
+        result.fragments.find((f) => f.field === "learningOutcomes")?.text,
+      ).toBe("Build a model.");
+      expect(
+        result.document.sections.find(
+          (s) => s.heading === "Expected learning outcomes",
+        )?.text,
+      ).toBe("Build a model.");
+      expect(projection?.partial).toBe(true);
+
+      const topicsText = result.document.sections.find(
+        (s) => s.heading === "Topics",
+      )?.text;
+      for (const expected of retainedTopics) {
+        expect(topicsText).toContain(expected);
+        expect(projection?.text).toContain(expected);
+      }
+      expect(projection?.text).toContain("Build a model.");
+      expect(projection?.text).toContain("Cfu: 5.00");
+    },
+  );
 });
