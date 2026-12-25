@@ -1,19 +1,25 @@
-import { resolveValueIndicatorsOptions } from "./value-indicators-options.ts";
 import {
+  resolveValueIndicatorsOptions,
+  valueIndicatorsAcademicYearSchema,
+} from "./value-indicators-options.ts";
+import {
+  computeMedian,
   roundTwoDecimals,
   summarizeDraftToFirstVersionHours,
   summarizeVersionsPerProposal,
 } from "./value-indicators-stats.ts";
-import type {
-  ReturnedWithChangesIndicator,
-  ValueIndicatorContextRow,
-  ValueIndicatorDoubtState,
-  ValueIndicatorDraftRow,
-  ValueIndicatorsAggregationInput,
-  ValueIndicatorsGroup,
-  ValueIndicatorsReport,
-  ValueIndicatorsReportOptions,
-  ValueIndicatorVersionRow,
+import {
+  MIN_VALUE_INDICATORS_CONTRIBUTORS,
+  MIN_VALUE_INDICATORS_GROUP_SIZE,
+  type ReturnedWithChangesIndicator,
+  type ValueIndicatorContextRow,
+  type ValueIndicatorDoubtState,
+  type ValueIndicatorDraftRow,
+  type ValueIndicatorsAggregationInput,
+  type ValueIndicatorsGroup,
+  type ValueIndicatorsReport,
+  type ValueIndicatorsReportOptions,
+  type ValueIndicatorVersionRow,
 } from "./value-indicators-types.ts";
 
 const MS_PER_HOUR = 3_600_000;
@@ -28,6 +34,11 @@ type GroupAccumulator = {
   degreeId: string;
   academicYear: string | null;
   studentIds: Set<string>;
+  durationStudents: Set<string>;
+  firstOpenStudents: Set<string>;
+  finalOpenStudents: Set<string>;
+  anyOpenStudents: Set<string>;
+  closingStudents: Set<string>;
   proposalCount: number;
   draftToFirstVersionHours: number[];
   omittedWithoutDraftCount: number;
@@ -59,59 +70,59 @@ function collectOpenDoubtIds(
   return openIds;
 }
 
-function resolveMatchingDraft(
-  firstVersion: ValueIndicatorVersionRow,
-  proposalKey: string,
-  draftById: ReadonlyMap<string, ValueIndicatorDraftRow>,
-  draftByProposalKey: ReadonlyMap<string, ValueIndicatorDraftRow>,
-): ValueIndicatorDraftRow | null {
-  if (firstVersion.draftId !== null) {
-    const byId = draftById.get(firstVersion.draftId);
-    if (
-      byId &&
-      byId.userId === firstVersion.userId &&
-      byId.destinationInstitutionId === firstVersion.destinationInstitutionId
-    ) {
-      return byId;
-    }
-    return null;
-  }
-  return draftByProposalKey.get(proposalKey) ?? null;
+// Keep each year's history independent even for the same destination.
+// A later snapshot in a suppressed year cannot move earlier contributions.
+function proposalScope(row: ValueIndicatorDraftRow | ValueIndicatorVersionRow) {
+  return JSON.stringify([
+    row.userId,
+    row.originInstitutionId,
+    row.destinationInstitutionId,
+    row.academicYear,
+  ]);
 }
 
-/**
- * Pure, deterministic aggregator for university value indicators (I2-13, D17).
- *
- * Computes metrics exclusively from `student_context`, `proposal_draft` and
- * `proposal_version` projections, suppresses every `(institutionId, degreeId,
- * academicYear)` group below `minGroupSize` (hard floor `>= 5` distinct
- * students), and guarantees no person identifier, email, draft/version id,
- * destination id, title, note or doubt text appears in the output.
- */
-export function aggregateValueIndicators(
-  input: ValueIndicatorsAggregationInput,
-  options: ValueIndicatorsReportOptions = {},
-): ValueIndicatorsReport {
-  const resolved = resolveValueIndicatorsOptions(options);
+function resolveMatchingDraft(
+  firstVersion: ValueIndicatorVersionRow,
+  draftById: ReadonlyMap<string, ValueIndicatorDraftRow>,
+  firstByDraft: ReadonlyMap<string, ValueIndicatorVersionRow>,
+): ValueIndicatorDraftRow | null {
+  // The draft's year can change. Its creation time only belongs to the
+  // earliest snapshot referencing that same draft, never to a later year.
+  const { draftId } = firstVersion;
+  if (!draftId || firstByDraft.get(draftId) !== firstVersion) return null;
+  const draft = draftById.get(draftId);
+  return draft &&
+    draft.userId === firstVersion.userId &&
+    draft.originInstitutionId === firstVersion.originInstitutionId &&
+    draft.destinationInstitutionId === firstVersion.destinationInstitutionId
+    ? draft
+    : null;
+}
 
+/** Internal D17 calculations. Only the D40 projection is exported from @ea/mobility. */
+export function* calculateIndicatorGroups(
+  input: ValueIndicatorsAggregationInput,
+  academicYearFilter: string | null,
+) {
   const contextByUser = new Map<string, ValueIndicatorContextRow>();
   for (const context of input.contexts) {
     contextByUser.set(context.userId, context);
   }
 
   const draftById = new Map<string, ValueIndicatorDraftRow>();
-  const draftByProposalKey = new Map<string, ValueIndicatorDraftRow>();
+  const firstByDraft = new Map<string, ValueIndicatorVersionRow>();
   for (const draft of input.drafts) {
     draftById.set(draft.id, draft);
-    draftByProposalKey.set(
-      `${draft.userId}\0${draft.destinationInstitutionId}`,
-      draft,
-    );
   }
 
   const versionsByProposal = new Map<string, ValueIndicatorVersionRow[]>();
   for (const version of input.versions) {
-    const key = `${version.userId}\0${version.destinationInstitutionId}`;
+    if (version.draftId) {
+      const prior = firstByDraft.get(version.draftId);
+      if (!prior || version.versionNumber < prior.versionNumber)
+        firstByDraft.set(version.draftId, version);
+    }
+    const key = proposalScope(version);
     const existing = versionsByProposal.get(key);
     if (existing) {
       existing.push(version);
@@ -121,9 +132,8 @@ export function aggregateValueIndicators(
   }
 
   const groupsByKey = new Map<string, GroupAccumulator>();
-  let omittedWithoutContextProposalsCount = 0;
 
-  for (const [proposalKey, proposalVersions] of versionsByProposal) {
+  for (const proposalVersions of versionsByProposal.values()) {
     const sortedVersions = [...proposalVersions].sort(
       (a, b) =>
         a.versionNumber - b.versionNumber ||
@@ -138,27 +148,22 @@ export function aggregateValueIndicators(
       !context ||
       context.institutionId !== firstVersion.originInstitutionId
     ) {
-      omittedWithoutContextProposalsCount += 1;
       continue;
     }
 
     const matchingDraft = resolveMatchingDraft(
       firstVersion,
-      proposalKey,
       draftById,
-      draftByProposalKey,
+      firstByDraft,
     );
 
-    const academicYear =
-      finalVersion.academicYear ??
-      firstVersion.academicYear ??
-      matchingDraft?.academicYear ??
-      context.academicYear ??
-      null;
+    const academicYear = firstVersion.academicYear;
 
     if (
-      resolved.academicYear !== null &&
-      academicYear !== resolved.academicYear
+      (academicYearFilter !== null && academicYear !== academicYearFilter) ||
+      !academicYear ||
+      valueIndicatorsAcademicYearSchema.safeParse(academicYear).data !==
+        academicYear
     ) {
       continue;
     }
@@ -171,6 +176,11 @@ export function aggregateValueIndicators(
         degreeId: context.degreeId,
         academicYear,
         studentIds: new Set<string>(),
+        durationStudents: new Set<string>(),
+        firstOpenStudents: new Set<string>(),
+        finalOpenStudents: new Set<string>(),
+        anyOpenStudents: new Set<string>(),
+        closingStudents: new Set<string>(),
         proposalCount: 0,
         draftToFirstVersionHours: [],
         omittedWithoutDraftCount: 0,
@@ -197,6 +207,7 @@ export function aggregateValueIndicators(
         (firstVersion.createdAt.getTime() - matchingDraft.createdAt.getTime()) /
         MS_PER_HOUR;
       acc.draftToFirstVersionHours.push(elapsedHours);
+      acc.durationStudents.add(firstVersion.userId);
     } else {
       acc.omittedWithoutDraftCount += 1;
     }
@@ -207,10 +218,13 @@ export function aggregateValueIndicators(
     acc.openDoubtsFirstVersionTotal += firstOpenIds.size;
     acc.openDoubtsFinalVersionTotal += finalOpenIds.size;
 
+    // A student with no open doubts cannot shield another student's contribution.
+    if (firstOpenIds.size > 0) acc.firstOpenStudents.add(firstVersion.userId);
+    if (finalOpenIds.size > 0) acc.finalOpenStudents.add(firstVersion.userId);
     for (const version of sortedVersions) {
-      acc.openDoubtsAllVersionsTotal += collectOpenDoubtIds(
-        version.doubts,
-      ).size;
+      const openCount = collectOpenDoubtIds(version.doubts).size;
+      acc.openDoubtsAllVersionsTotal += openCount;
+      if (openCount > 0) acc.anyOpenStudents.add(firstVersion.userId);
     }
 
     let closedCount = 0;
@@ -220,18 +234,11 @@ export function aggregateValueIndicators(
       }
     }
     acc.doubtsClosedBeforeFinalTotal += closedCount;
+    if (closedCount > 0) acc.closingStudents.add(firstVersion.userId);
   }
 
-  const publishedGroups: ValueIndicatorsGroup[] = [];
-  let suppressedGroupsCount = 0;
-  let suppressedProposalsCount = 0;
-
   for (const acc of groupsByKey.values()) {
-    if (acc.studentIds.size < resolved.minGroupSize) {
-      suppressedGroupsCount += 1;
-      suppressedProposalsCount += acc.proposalCount;
-      continue;
-    }
+    if (acc.studentIds.size < MIN_VALUE_INDICATORS_GROUP_SIZE) continue;
 
     const closureRate =
       acc.openDoubtsFirstVersionTotal > 0
@@ -240,7 +247,18 @@ export function aggregateValueIndicators(
           )
         : null;
 
-    publishedGroups.push({
+    yield {
+      // D17 rounds for its internal summary. D40 must classify raw values.
+      medianHours: acc.draftToFirstVersionHours.length
+        ? computeMedian(acc.draftToFirstVersionHours.toSorted((a, b) => a - b))
+        : null,
+      contributors: {
+        duration: acc.durationStudents.size,
+        firstOpen: acc.firstOpenStudents.size,
+        finalOpen: acc.finalOpenStudents.size,
+        anyOpen: acc.anyOpenStudents.size,
+        closed: acc.closingStudents.size,
+      },
       institutionId: acc.institutionId,
       degreeId: acc.degreeId,
       academicYear: acc.academicYear,
@@ -273,6 +291,83 @@ export function aggregateValueIndicators(
         total: acc.doubtsClosedBeforeFinalTotal,
         closureRate,
       },
+    };
+  }
+}
+
+function countBand(value: number) {
+  if (value < 3) return "<3";
+  if (value < 6) return "3-<6";
+  return "6+";
+}
+
+/**
+ * D40, internal use only. Filtering selects whole groups, never a new denominator.
+ * Bands limit differencing but threshold crossings remain observable on live data.
+ */
+export function aggregateValueIndicators(
+  input: ValueIndicatorsAggregationInput,
+  options: ValueIndicatorsReportOptions = {},
+): ValueIndicatorsReport {
+  const resolved = resolveValueIndicatorsOptions(options);
+  const publishedGroups: ValueIndicatorsGroup[] = [];
+  const minimum = MIN_VALUE_INDICATORS_CONTRIBUTORS;
+  for (const group of calculateIndicatorGroups(input, resolved.academicYear)) {
+    const { contributors, studentCount } = group;
+    const hours = group.medianHours;
+    const rate =
+      group.openDoubtsFirstVersion.total > 0
+        ? group.doubtsClosedBeforeFinal.total /
+          group.openDoubtsFirstVersion.total
+        : null;
+    publishedGroups.push({
+      institutionId: group.institutionId,
+      degreeId: group.degreeId,
+      academicYear: group.academicYear,
+      studentCountBand: studentCount < minimum ? "5-9" : "10+",
+      draftToFirstVersionHours:
+        contributors.duration >= minimum && hours !== null
+          ? {
+              medianHoursBand:
+                hours < 24 ? "<24" : hours < 168 ? "24-<168" : "168+",
+            }
+          : null,
+      versionsPerProposal:
+        studentCount >= minimum
+          ? { medianBand: countBand(group.versionsPerProposal.median) }
+          : null,
+      openDoubtsFirstVersion:
+        contributors.firstOpen >= minimum
+          ? {
+              meanPerProposalBand: countBand(
+                group.openDoubtsFirstVersion.total / group.proposalCount,
+              ),
+            }
+          : null,
+      openDoubtsFinalVersion:
+        contributors.finalOpen >= minimum
+          ? {
+              meanPerProposalBand: countBand(
+                group.openDoubtsFinalVersion.total / group.proposalCount,
+              ),
+            }
+          : null,
+      openDoubtsAcrossAllVersions:
+        contributors.anyOpen >= minimum
+          ? {
+              meanPerVersionBand: countBand(
+                group.openDoubtsAcrossAllVersions.total /
+                  group.versionsPerProposal.totalVersions,
+              ),
+            }
+          : null,
+      doubtsClosedBeforeFinal:
+        contributors.closed >= minimum && rate !== null
+          ? {
+              closureRateBand:
+                rate < 0.5 ? "<50%" : rate < 0.8 ? "50-<80%" : "80%+",
+            }
+          : null,
       returnedWithChanges: { ...UNAVAILABLE_RETURNED_WITH_CHANGES },
     });
   }
@@ -285,14 +380,11 @@ export function aggregateValueIndicators(
   );
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAt: resolved.generatedAt.toISOString(),
     academicYearFilter: resolved.academicYear,
     minGroupSize: resolved.minGroupSize,
     publishedGroupsCount: publishedGroups.length,
-    suppressedGroupsCount,
-    suppressedProposalsCount,
-    omittedWithoutContextProposalsCount,
     groups: publishedGroups,
   };
 }

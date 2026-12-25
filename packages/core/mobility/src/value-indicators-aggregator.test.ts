@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { aggregateValueIndicators } from "./value-indicators-aggregator.ts";
+import {
+  aggregateValueIndicators,
+  calculateIndicatorGroups,
+} from "./value-indicators-aggregator.ts";
 import {
   computeMean,
   computeMedian,
@@ -168,17 +171,20 @@ describe("aggregateValueIndicators", () => {
       { generatedAt: FIXED_NOW },
     );
 
-    expect(report.schemaVersion).toBe(1);
-    expect(report.generatedAt).toBe(FIXED_NOW.toISOString());
-    expect(report.academicYearFilter).toBeNull();
-    expect(report.minGroupSize).toBe(5);
-    expect(report.publishedGroupsCount).toBe(1);
-    expect(report.suppressedGroupsCount).toBe(0);
-    expect(report.suppressedProposalsCount).toBe(0);
-    expect(report.omittedWithoutContextProposalsCount).toBe(0);
-    expect(report.groups).toHaveLength(1);
+    expect(report).toStrictEqual({
+      schemaVersion: 2,
+      generatedAt: FIXED_NOW.toISOString(),
+      academicYearFilter: null,
+      minGroupSize: 5,
+      publishedGroupsCount: 1,
+      groups: [expect.objectContaining({ studentCountBand: "5-9" })],
+    });
 
-    const group = report.groups[0];
+    // D17 retains exact calculations internally even when D40 hides every metric.
+    const [group] = calculateIndicatorGroups(
+      { contexts, drafts, versions },
+      null,
+    );
     expect(group).toBeDefined();
     if (!group) return;
 
@@ -230,7 +236,7 @@ describe("aggregateValueIndicators", () => {
       closureRate: 0.67,
     });
 
-    expect(group.returnedWithChanges).toEqual({
+    expect(report.groups[0]?.returnedWithChanges).toEqual({
       status: "unavailable_until_external_fact_or_i5",
       count: null,
     });
@@ -279,14 +285,20 @@ describe("aggregateValueIndicators", () => {
     );
 
     expect(report.groups).toHaveLength(1);
-    expect(report.groups[0]?.draftToFirstVersionHours).toEqual({
+    expect(report.groups[0]?.draftToFirstVersionHours).toBeNull();
+    expect(report.groups[0]?.doubtsClosedBeforeFinal).toBeNull();
+    const [group] = calculateIndicatorGroups(
+      { contexts, drafts, versions },
+      null,
+    );
+    expect(group?.draftToFirstVersionHours).toEqual({
       sampleCount: 0,
       omittedWithoutDraftCount: 5,
       medianHours: null,
       p90Hours: null,
       meanHours: null,
     });
-    expect(report.groups[0]?.doubtsClosedBeforeFinal).toEqual({
+    expect(group?.doubtsClosedBeforeFinal).toEqual({
       total: 0,
       closureRate: null,
     });
@@ -351,7 +363,20 @@ describe("aggregateValueIndicators", () => {
     );
 
     expect(filtered.academicYearFilter).toBe("2026-27");
-    expect(filtered.omittedWithoutContextProposalsCount).toBe(1);
+    const withoutOrphan = { contexts, drafts, versions: versions.slice(0, -1) };
+    expect(filtered).toStrictEqual(
+      aggregateValueIndicators(withoutOrphan, {
+        academicYear: "2026-27",
+        generatedAt: FIXED_NOW,
+      }),
+    );
+    const all = aggregateValueIndicators(
+      { contexts, drafts, versions },
+      { generatedAt: FIXED_NOW },
+    );
+    expect(filtered.groups).toStrictEqual(
+      all.groups.filter((group) => group.academicYear === "2026-27"),
+    );
     expect(
       filtered.groups.map((g) => [g.institutionId, g.degreeId, g.academicYear]),
     ).toEqual([

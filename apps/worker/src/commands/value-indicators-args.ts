@@ -29,9 +29,7 @@ export function parseValueIndicatorsArgs(
   let minGroupSize: number | null = null;
   if (values["min-group-size"] !== undefined) {
     if (!/^[0-9]{1,5}$/.test(values["min-group-size"])) {
-      throw new InvalidValueIndicatorsOptionsError(
-        "minGroupSize must be an integer >= 5",
-      );
+      throw new InvalidValueIndicatorsOptionsError("minGroupSize must be 5");
     }
     minGroupSize = Number.parseInt(values["min-group-size"], 10);
   }
