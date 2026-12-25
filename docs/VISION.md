@@ -27,7 +27,7 @@ Para preparar un acuerdo, el estudiante necesita reunir la oferta de plazas, los
 
 La propuesta parte de la titulación, el plan y el periodo de movilidad de cada estudiante.
 
-1. **Explorar** los destinos ofertados y su viabilidad académica antes de solicitar plaza. La plataforma obtiene las guías y el estudiante selecciona las asignaturas sin subir documentos (D13).
+1. **Explorar** los destinos ofertados y su viabilidad académica antes de solicitar plaza. La plataforma obtiene las guías. El estudiante selecciona las asignaturas y podrá aportar una guía ausente mediante enlace oficial o PDF para revisión (D13).
 2. **Comparar con recomendaciones fundamentadas.** Examinar combinaciones de asignaturas, también de varias a varias, con sus evidencias y dudas a la vista. La función prevista de la IA es analizar, ordenar y recomendar, sujeta a evaluación (D05, I2-11).
 3. **Preparar una propuesta de trabajo** con fuentes, fecha y dudas. El PDF lleva la marca «NO OFICIAL» (D19). *Queremos comprobar qué se puede reutilizar en el canal que indique la universidad y qué habría que volver a introducir* (H-05).
 4. **Recordar.** Cada análisis guarda su fuente, su versión y su fecha. Lo aprendido se reutiliza y se revisa cuando cambia una guía o una regla (D04).
