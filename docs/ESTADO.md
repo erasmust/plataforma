@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Contrastar las tareas privadas y la revisión semestral de enlaces con los recorridos de llegada y regreso (#320 a #322). Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Tras el ensayo de dos estancias en memoria (#320 a #322), comprobar si al retomar una incidencia o el regreso se distingue la tarea personal de lo que debe confirmar el centro. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M5-05 (#320 a #322). El ensayo ficticio separa los recordatorios de dos estancias del mismo titular. Si las revisiones de un enlace discrepan, se conserva la tarea y se retira la cita al retomar el recorrido.
 - 25/12/2026 · M7-07 (#421). El guardado interno valida el curso canónico antes de consultar evidencia y amplía las pruebas de ofertas hermanas, cambios de evidencia y permisos en PostgreSQL.
 - 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
 - 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
-- 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
