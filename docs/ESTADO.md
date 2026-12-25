@@ -30,7 +30,7 @@
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
-**Cobertura de destinos (D29 y D31).** El adaptador de carpeta de I1-19 (#336) se ha probado con documentos ficticios. Fernán coordina la recepción privada. Confirmar responsable, permisos de solo lectura y ambos documentos antes de conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo.
+**Cobertura de destinos (D29 y D31).** El adaptador de I1-19 (#336) se ha probado con documentos ficticios. Comprobar que los dos documentos contienen códigos y citas legibles. Fernán coordina la recepción privada. Confirmar responsable, permisos de solo lectura y ambos documentos antes de conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo.
 
 **Identidad visual ([#60](https://github.com/erasmust/plataforma/issues/60)).** La nueva identidad está acordada. Fernán prepara la portada y las pantallas. Contrastar la entrega con el inventario de #61 y retomar entonces Intro en el Explorador y el foco en el editor (#63). Verificar el icono en pequeño y su contraste en oscuro cuando llegue la nueva entrega. Sigue vigente MA-03. #148 y #177 esperan su entrega. S-24 (#288) aplica Erasmust al correo y a las altas nuevas del segundo factor. Los PDF conservan el productor de la versión guardada. Mantener el acceso de las cuentas anteriores al comprobar la nueva identidad.
 
@@ -136,6 +136,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 25/12/2026 · M7-05 (#419). El mapa ficticio comprueba la procedencia de los puntos y conserva las ambigüedades del lote al filtrar la lista.
+- 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Se comprueba el código por línea y se distinguen los desacuerdos con el catálogo de los fallos de consulta.
 - 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.
 - 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
 - 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
@@ -144,4 +145,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I5-03 (#433). Preguntas y respuestas de texto por tramo en pruebas aisladas. Los reintentos concurrentes conservan un único mensaje.
 - 25/12/2026 · I5-02 (#434). Bandeja de coordinación en pruebas con filtro de permisos antes del recuento y la paginación.
 - 25/12/2026 · I5-01 (#436). Reparto en memoria por centro y vigencia, con revocación del tramo anterior y comprobación del segundo factor. Solo en pruebas ficticias.
-- 25/12/2026 · M7-02 (#416). Se comparan semestres ficticios con restricciones y citas verificadas, se conservan los empates y se separan las alternativas sin evaluar.
