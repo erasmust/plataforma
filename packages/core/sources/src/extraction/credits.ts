@@ -74,8 +74,10 @@ const UNIT_BOUND_CREDIT_PATTERN = new RegExp(
   "g",
 );
 
+// Reuse the leading connector grammar for any amount after a unit.
+// Punctuation may end a bare amount only if it is not a decimal separator.
 const TRAILING_COMPOUND_PATTERN = new RegExp(
-  String.raw`^(?:${CREDIT_CONNECTOR}${CREDIT_NUM}(?=[ \t]*(?:[.,;)\]]|$|\n))|[${CREDIT_OPERATORS}]${CREDIT_NUM}(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b)?)`,
+  String.raw`^${CREDIT_CONNECTOR}${CREDIT_NUM}(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b|${BREAK_WS}${CROSS_LINE_CREDIT_UNIT}\b|(?=[ \t]*(?:[.,](?!\d)|[;)\]]|$|\n)))`,
   "i",
 );
 
@@ -150,7 +152,9 @@ function inspectTrailingCreditAmbiguity(
   if (trailingCompound) {
     return {
       extension: trailingCompound[0],
-      reason: classifyCompoundCredit(trailingCompound[0]),
+      reason: /\b(?:or|oder)\b/i.test(trailingCompound[0])
+        ? "conflicting_values"
+        : classifyCompoundCredit(trailingCompound[0]),
     };
   }
   const trailingUnit = TRAILING_SECOND_UNIT_PATTERN.exec(rest);
@@ -190,7 +194,6 @@ export function findUnitBoundCreditMatches(
     let text = match[0];
     const startOffset = match.index;
     let endOffset = startOffset + text.length;
-    const isSameLine = match[1] !== undefined;
     const leadingNum = match[1] ?? match[3] ?? "";
     const compoundSuffix = match[2] ?? match[4];
 
@@ -198,13 +201,11 @@ export function findUnitBoundCreditMatches(
     if (compoundSuffix) {
       parsed = { ok: false, reason: classifyCompoundCredit(compoundSuffix) };
     } else {
-      const trailing = isSameLine
-        ? inspectTrailingCreditAmbiguity(
-            text,
-            rawInput.slice(endOffset),
-            defaultSystem,
-          )
-        : null;
+      const trailing = inspectTrailingCreditAmbiguity(
+        text,
+        rawInput.slice(endOffset),
+        defaultSystem,
+      );
       if (trailing) {
         text += trailing.extension;
         endOffset += trailing.extension.length;

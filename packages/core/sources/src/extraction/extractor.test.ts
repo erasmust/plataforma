@@ -187,17 +187,35 @@ describe("parseExactCredits (I1-06)", () => {
   it.each(["+", "~", "∼", "…", "−", "–", "-", "/", "&", "±"])(
     "never reports the first amount of a compound credit expression separated by %s",
     (operator) => {
-      for (const expression of [
-        `3 CP${operator}6 CP`,
-        `3 CP ${operator} 6.`,
-        `3${operator}6 CP`,
-      ]) {
-        const matches = findUnitBoundCreditMatches(expression);
-        expect(matches, expression).toHaveLength(1);
-        expect(matches[0]?.parsed.ok, expression).toBe(false);
+      for (const left of ["3 CP", "3\nCP"]) {
+        for (const before of ["", " ", "\n"]) {
+          // A split unit must end its own line.
+          if (left.includes("\n") && before !== "\n") continue;
+          for (const after of ["", " ", "\n"]) {
+            for (const right of ["6 CP", "6 ECTS", "6.5 CP", "6,5\nCP", "6."]) {
+              const expression = `${left}${before}${operator}${after}${right}`;
+              const matches = findUnitBoundCreditMatches(expression);
+              expect(matches, expression).toHaveLength(1);
+              expect(matches[0]?.parsed.ok, expression).toBe(false);
+              if (right !== "6.") expect(matches[0]?.text).toBe(expression);
+            }
+          }
+        }
       }
+      expect(findUnitBoundCreditMatches(`3${operator}6 CP`)[0]?.parsed.ok).toBe(
+        false,
+      );
     },
   );
+
+  it("keeps a decimal workload outside the credit expression", () => {
+    for (const text of ["6 CP and 1.5 hours.", "6 CP – 1,5 hours."]) {
+      expect(findUnitBoundCreditMatches(text)[0]?.parsed).toEqual({
+        ok: true,
+        credits: { value: "6", system: "CP", raw: "6 CP" },
+      });
+    }
+  });
 
   it.each(["≥", "≤", "≈", ">", "<", "±"])(
     "does not interpret %s as an exact amount",
