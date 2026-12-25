@@ -293,9 +293,11 @@ function stripPiiDlChildren(
     }
     if (tag === "DD") {
       if (privateTerm) {
-        if (!item.nextElementSibling)
-          structuredFields?.endStaffGroup(container);
         if (normalizeLine(item.text)) dropped++;
+        if (structuredFields?.protectStaffLists) {
+          structuredFields.recordStaffEnd(item, item, true);
+          return true;
+        }
         return false;
       }
       return true;
@@ -512,12 +514,25 @@ function structuredFieldReader(
       rule.sectionHeadingPattern?.test(normalizeLine(heading.text)),
     ) ?? false;
 
-  // The key/value pass removes rows and definitions before inline text is
-  // visited. Keep the end of the field with the surviving container.
-  const staffEnds = new WeakSet<HTMLElement>();
+  // Keep the exact position of a removed field until the inline pass. A
+  // container can have empty rows or a separate academic field after it.
+  const staffEnds = new Map<
+    HTMLElement,
+    { pending: boolean; remove: boolean; resumesTopics: boolean }
+  >();
   return {
-    endStaffGroup(container: HTMLElement) {
-      if (protectStaffLists) staffEnds.add(container);
+    recordStaffEnd(node: HTMLElement, value: HTMLElement, remove: boolean) {
+      const text = normalizeLine(value.text);
+      staffEnds.set(node, {
+        pending: LIST_INDEX.test(text),
+        remove,
+        resumesTopics:
+          remove &&
+          node.tagName === "TR" &&
+          !/^\(?\d/u.test(text) &&
+          betweenNumberedRows(node),
+      });
+      if (remove) node.childNodes = [];
     },
     staffEnds,
     read,
@@ -701,13 +716,14 @@ function stripPiiLabeledGroups(
         dropped++;
       }
     }
-    if (privateCells.length === cells.length) {
-      if (!row.nextElementSibling)
-        structuredFields.endStaffGroup(row.parentNode);
-      row.remove();
-    } else {
-      for (const cell of privateCells) cell.remove();
+    const entireRow = privateCells.length === cells.length;
+    const last = privateCells.at(-1);
+    if (structuredFields.protectStaffLists && last && last === cells.at(-1)) {
+      structuredFields.recordStaffEnd(row, last, entireRow);
+      if (entireRow) continue;
     }
+    if (entireRow) row.remove();
+    else for (const cell of privateCells) cell.remove();
   }
   return dropped;
 }
@@ -919,6 +935,23 @@ function cellSubblock(block: HTMLElement, node?: Node) {
   return parent?.tagName === "DIV" || parent?.tagName === "P" ? parent : null;
 }
 
+const LIST_INDEX = /^(?:\(?\d+(?:\.\d+)*[.)]?|[.)])$/u;
+
+// An isolated staff row can interrupt a contents table whose first column
+// already numbers the topics. Require the same layout on both sides.
+function betweenNumberedRows(row: HTMLElement): boolean {
+  function index(sibling: HTMLElement | null) {
+    if (sibling?.tagName !== "TR") return null;
+    const cells = rowCells(sibling);
+    if (cells.length !== 2 || !cells.every((cell) => cell.tagName === "TD"))
+      return null;
+    const n = /^(\d{1,2})\.$/u.exec(normalizeLine(cells[0]?.text ?? ""));
+    return n && normalizeLine(cells[1]?.text ?? "") ? Number(n[1]) : null;
+  }
+  const before = index(row.previousElementSibling);
+  return before !== null && index(row.nextElementSibling) === before + 1;
+}
+
 /** Opt-in structural inline redaction for `<br>`-split values and empty-field boundaries. */
 function stripStructuredPiiInlineText(
   root: HTMLElement,
@@ -936,7 +969,7 @@ function stripStructuredPiiInlineText(
   let inContents = false;
   const publicTopics = new Set<string>();
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
-  const numbering = /^\d+(?:\.\d+)*[.)]\s*/u;
+  const numbering = /^\(?\d+(?:\.\d+)*[.)]\s*/u;
   let trailingBreak = false;
   let afterStaffEntry = false;
   let awaitingListValue = false;
@@ -1002,7 +1035,7 @@ function stripStructuredPiiInlineText(
       // A list may start on the label line or outside its layout wrapper.
       afterStaffEntry = structuredFields.protectStaffLists;
       awaitingListValue =
-        afterStaffEntry && /(?:^|[:：\s])\d+[.)]?$/u.test(text);
+        afterStaffEntry && /(?:^|[:：\s–—-])\(?\d+[.)]?$/u.test(text);
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
@@ -1028,7 +1061,7 @@ function stripStructuredPiiInlineText(
     if (listEntry) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
-      awaitingListValue = /^(?:\d+(?:\.\d+)*[.)]?|[.)])$/u.test(text);
+      awaitingListValue = LIST_INDEX.test(text);
       // Only a short list index may be new. The complete phrase must
       // appear outside the private span in this contents section.
       const topic = /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1];
@@ -1143,7 +1176,11 @@ function stripStructuredPiiInlineText(
       },
       leaveBlock: (element) => {
         flushBuffered();
-        if (structuredFields.staffEnds.has(element)) afterStaffEntry = true;
+        const end = structuredFields.staffEnds.get(element);
+        if (end) {
+          afterStaffEntry = !(inContents && end.resumesTopics);
+          awaitingListValue = end.pending;
+        }
         if (privateBlock === element) privateBlock = null;
         if (privateContainer === element) privateContainer = null;
         if (pendingValueBlock === element) pendingValueBlock = null;
@@ -1179,6 +1216,9 @@ function stripStructuredPiiInlineText(
   );
   flushBuffered();
   finishSection();
+  for (const [node, end] of structuredFields.staffEnds) {
+    if (end.remove) node.remove();
+  }
   // removeChild filters all siblings. Filter once even for long lists of values.
   for (const parent of parents) {
     parent.childNodes = parent.childNodes.filter(
