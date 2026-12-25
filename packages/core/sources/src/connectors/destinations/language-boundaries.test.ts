@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../../extraction/extractor.ts";
+import { computeFingerprints } from "../../normalizer.ts";
+import { brnoFitConnector, lodzConnector, polimiConnector } from "./index.ts";
+
+const row = (label: string, value: string) =>
+  `<tr><th>${label}</th><td>${value}</td></tr>`;
+const english = row("Teaching language", "English");
+const heading = "<h2>Language of instruction</h2>";
+const card = (milan: boolean, rows: string, extra = "") => {
+  const identity = milan
+    ? row("Course", "012345 - Synthetic proof course") + row("Cfu", "5.00")
+    : row("Course code", "SYN-ABC") + row("ECTS credits", "5");
+  const table = `<table class="BoxInfoCard"><tbody>${identity}${rows}</tbody></table>`;
+  const content = milan
+    ? `${table}<h2>Topics</h2><p>Graph invariants.</p><h2>Learning outcomes</h2><p>Explain a graph invariant.</p>${extra}`
+    : `<h1>Synthetic proof course</h1><h2>Basic information</h2>${table}${extra}<h2>Course contents</h2><p>Graph invariants and synthetic examples.</p>`;
+  return {
+    bytes: Buffer.from(
+      `<!doctype html><html><body><main>${content}</main></body></html>`,
+    ),
+    contentType: "text/html; charset=utf-8",
+    url: "https://fixture.invalid/",
+  };
+};
+
+function evidence(result: Awaited<ReturnType<typeof extractDocument>>) {
+  return result.fragments
+    .filter((f) => f.field === "languages")
+    .map(({ text, locator }) => {
+      expect(locator.selector).toBeTruthy();
+      expect(
+        result.document.sections.some((section) => {
+          const source =
+            locator.section === null &&
+            section.selector === locator.selector &&
+            section.heading === text
+              ? section.heading
+              : section.heading === locator.section
+                ? section.text
+                : null;
+          return source?.slice(locator.startOffset, locator.endOffset) === text;
+        }),
+      ).toBe(true);
+      return text;
+    });
+}
+
+describe.each([
+  [brnoFitConnector, "Czech"],
+  [polimiConnector, "Italian"],
+  [lodzConnector, "Polish"],
+] as const)("%s language boundaries", (connector, other) => {
+  const { extractionProfile, normalizer } = connector;
+  const input = (rows: string, extra: string) =>
+    card(connector === polimiConnector, rows, extra);
+  const probe = async (rows: string, extra: string) => {
+    const source = input(rows, extra);
+    const result = await extractDocument(source, extractionProfile);
+    const fingerprint = await computeFingerprints(source, normalizer);
+    expect(fingerprint.normalizerVersion).toBe(normalizer.version);
+    return {
+      result,
+      hash: fingerprint.normalizedTextSha256,
+      citations: evidence(result),
+    };
+  };
+
+  it.each(["Note: on request", "if approved", "only upon request"])(
+    "distinguishes a wrapped %s from an independent paragraph in AR-13",
+    async (note) => {
+      const wrapped = await probe(
+        "",
+        `<p>Teaching language: English<br>${note}</p>`,
+      );
+      const separate = await probe(
+        "",
+        `<div><p>Teaching language: English</p><p>${note}</p></div>`,
+      );
+      expect(wrapped.result.fields.languages).toEqual([]);
+      expect(wrapped.result.qualityReport.needsReview).toBe(true);
+      expect(wrapped.citations).toEqual([`English\n${note}`]);
+      expect(separate.result.fields.languages).toEqual(["English"]);
+      expect(separate.result.qualityReport.needsReview).toBe(false);
+      expect(separate.citations).toEqual(["English"]);
+      expect(wrapped.hash).not.toBe(separate.hash);
+      const styled = await probe(
+        "",
+        `<p>Teaching language: <b>English</b><br>${note}</p>`,
+      );
+      expect(styled.hash).toBe(wrapped.hash);
+    },
+  );
+
+  it.each([
+    ["<p>English</p>", "On request", "Classes require prior approval."],
+    ["", "Only on request", other],
+    ["<p>English</p>", "Details", "Only if approved."],
+  ])(
+    "retains the child heading %s %s and its scope",
+    async (initial, title, body) => {
+      const prefix = heading + initial;
+      const suffix = `<p>${body}</p>`;
+      const nested = await probe(
+        english,
+        `${prefix}<h3>${title}</h3>${suffix}`,
+      );
+      const peer = await probe(english, `${prefix}<h2>${title}</h2>${suffix}`);
+      expect(nested.result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(nested.result.fields.languages).toEqual([]);
+      expect(nested.result.qualityReport.needsReview).toBe(true);
+      const direct = initial ? ["English", "English"] : ["English"];
+      expect(nested.citations.sort()).toEqual([...direct, title, body].sort());
+      expect(peer.citations).toEqual(direct);
+      expect(peer.result.fields.languages).toEqual(["English"]);
+      expect(peer.result.qualityReport.needsReview).toBe(false);
+      expect(nested.hash).not.toBe(peer.hash);
+    },
+  );
+
+  it("keeps a deep reservation even with an empty body and ends at the next peer", async () => {
+    const { result, citations } = await probe(
+      english,
+      heading +
+        "<h3>Details</h3><h4>On request</h4><h2>Other</h2><p>Separate note.</p>",
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(citations.sort()).toEqual(["Details", "English", "On request"]);
+  });
+});
+
+describe("FU-09 withdrawn language rows", () => {
+  const { extractionProfile, normalizer } = polimiConnector;
+  it.each(["same", "separate", "alternating"])(
+    "marks a loss in a %s table without fingerprinting the withdrawn value",
+    async (kind) => {
+      const input = (value: string) => {
+        const second =
+          kind === "alternating"
+            ? `<tr><td>Period</td><td>Autumn</td><td>Teaching language</td><td>${value}</td></tr>`
+            : row("Language of instruction", value);
+        return kind === "separate"
+          ? card(true, english, `<table>${second}</table>`)
+          : card(true, english + second);
+      };
+      const intact = await extractDocument(
+        input("Italian only on request"),
+        extractionProfile,
+      );
+      expect(intact.fields.languages).toEqual([]);
+      expect(evidence(intact)).toEqual(["English", "Italian only on request"]);
+      const control = await computeFingerprints(
+        card(true, english),
+        normalizer,
+      );
+      expect(control.normalizerVersion).toBe(normalizer.version);
+      for (const value of [
+        "Italian only on request: staff@example.invalid",
+        "WITHHELD: another@example.invalid",
+      ]) {
+        const source = input(value);
+        const result = await extractDocument(source, extractionProfile);
+        const projection = await normalizer.normalize(source);
+        const fp = await computeFingerprints(source, normalizer);
+        expect(JSON.stringify([result, projection])).not.toMatch(
+          /Italian|WITHHELD|example\.invalid/,
+        );
+        expect(evidence(result)).toEqual(["English"]);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:languages:unlocatable_evidence",
+        );
+        expect(fp.normalizedTextSha256).toBe(control.normalizedTextSha256);
+        expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+  it("does not mistake an unrelated contact for a language declaration", async () => {
+    const source = card(
+      true,
+      english + row("Contact", "staff@example.invalid"),
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(
+      (await computeFingerprints(source, normalizer)).normalizerVersion,
+    ).toBe(normalizer.version);
+  });
+});
