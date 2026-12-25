@@ -89,5 +89,10 @@ export function registerMobilityAccountDeletionCleanup(): () => void {
     async (userId) => {
       await purgeMutableStudentDataForUser(userId);
     },
+    async (userId, tx) => {
+      // A context can be recreated between the first purge and account removal.
+      // The account row now excludes further saves, including in-flight actors.
+      await tx.delete(savedOffer).where(eq(savedOffer.userId, userId));
+    },
   );
 }

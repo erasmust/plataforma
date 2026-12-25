@@ -1,6 +1,6 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { listOffers, type OfferDetail } from "@ea/institutions";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -114,6 +114,7 @@ export function createSavedOfferService(readClaims: ReadClaims) {
   async function save(actor: Actor, input: unknown, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
     return getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId))) return denied;
       const context = await currentContext(tx, actor.userId);
       if (!context || !allowed(actor, actor.userId, context.institutionId, now))
         return denied;
