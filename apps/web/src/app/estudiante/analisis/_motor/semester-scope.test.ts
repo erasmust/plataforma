@@ -113,7 +113,15 @@ function makeLanguageRule(
 }
 
 describe("rehearseSemester scope isolation and evidence", () => {
-  it.each(["\u2800", "\ufff9", "ed-\u2800bad", "ed-\ufff9bad"])(
+  it.each([
+    "\u2800",
+    "\ufff9",
+    "ed-\u2800bad",
+    "ed-\ufff9bad",
+    "ed-a\ufeff",
+    "\ufeffed-a",
+    "ed-a\n",
+  ])(
     "keeps an invalid edition %j from consuming the only candidate slot",
     (editionId) => {
       const result = rehearseSemester(
@@ -139,6 +147,14 @@ describe("rehearseSemester scope isolation and evidence", () => {
     link?: Partial<Link> | null;
   }>([
     { name: "missing offer link", link: null },
+    {
+      name: "hidden suffix on link only",
+      link: { editionId: "ed-d-bad\ufeff" },
+    },
+    {
+      name: "hidden prefix on course",
+      destination: { courseId: "\ufeffcourse-d-bad" },
+    },
     { name: "invisible course", destination: { courseId: "\u3164" } },
     { name: "invisible edition", destination: { editionId: "\u200b" } },
     {

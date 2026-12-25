@@ -28,7 +28,7 @@ function missingReason(
   if (groups.length || outside.some((option) => option.evaluation)) return null;
   if (!editions.length) return "no_editions";
   // One current edition per course survives the semester selection.
-  const courses = new Set(editions.map((e) => e.courseId.trim().toLowerCase()));
+  const courses = new Set(editions.map((e) => e.courseId.toLowerCase()));
   if (
     !rehearsal.unverifiedEditionIds.length &&
     rehearsal.excludedByRule.length === courses.size
@@ -135,7 +135,7 @@ export function offerCoverage(
       const verdicts = [...course.periodVerdicts, ...course.languageVerdicts];
       return {
         edition: destinationEditions.findIndex(
-          (e) => e.editionId.trim().toLowerCase() === course.editionId,
+          (e) => e.editionId.toLowerCase() === course.editionId,
         ),
         rules: rules.flatMap((rule, i) =>
           verdicts.some(

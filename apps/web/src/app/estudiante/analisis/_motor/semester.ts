@@ -68,7 +68,9 @@ export type SemesterRehearsal = {
   disclaimer: string;
 };
 
-const identity = (value: string) => value.trim().toLowerCase();
+// Keep padding and control characters visible to the eligibility check.
+// Trimming here could turn a malformed identifier into a valid binding.
+const identity = (value: string) => value.toLowerCase();
 
 // Use the engine's URL privacy check, including encoded parameters, as well
 // as the public-host check. Reject whitespace before the schema trims it.
