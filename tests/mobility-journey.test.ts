@@ -52,6 +52,7 @@ const certificate = {
   officialDeadline: null,
   quote: "Consultas sobre el certificado final",
 };
+const guidance = { arrival: welcome, return: certificate };
 const complete = { kind: "complete" } as const;
 
 function pending(procedure: string) {
@@ -63,9 +64,11 @@ type Reviews = ReturnType<typeof reviewSemester>;
 function journey(
   { links, instructions } = {
     links: sources,
-    instructions: { arrival: welcome, return: certificate },
+    instructions: guidance,
   },
 ) {
+  // La fecha y el ámbito se fijan al copiar la cita, antes de revisar la disponibilidad.
+  const boundLinks = structuredClone(links);
   const tasks = privateMobilityTasks(instructions);
 
   // La tarea conserva la cita original. Al retomar, solo se ofrece si sigue respaldada.
@@ -77,12 +80,13 @@ function journey(
     reviews: Reviews,
   ) {
     const task = tasks.read(actor, stage, now);
-    const source = links[stage];
+    const source = boundLinks[stage];
     const [candidate, ...others] = reviews.filter(
       (entry) =>
         entry.institution === source.institution &&
         entry.campus === source.campus &&
         entry.stage === stage &&
+        entry.stage === source.stage &&
         entry.semester === semester &&
         entry.url === source.url &&
         entry.url === task.evidence?.sourceUrl,
@@ -196,6 +200,140 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       pending: resumed.pending,
     });
   });
+
+  it.each([
+    ["arrival", arrival, welcome, "registration"],
+    ["return", departure, certificate, "closure"],
+  ] as const)(
+    "al reabrir %s mantiene la cita ligada a su fecha y ámbito originales",
+    (stage, now, evidence, procedure) => {
+      const links = structuredClone(sources);
+      const link = links[stage];
+      const { resume, update, read } = journey({
+        links,
+        instructions: guidance,
+      });
+      const first = reviewSemester(link, "2031-1", [link], () => 200);
+      const originalDate = sources[stage].instructionsVerifiedAt;
+      expect(update(owner, stage, now, 0, complete)).toBe("updated");
+      expect(resume(owner, stage, now, "2031-1", first)).toMatchObject({
+        completedAt: now.getTime(),
+        evidence,
+        review: { instructionsVerifiedAt: originalDate },
+      });
+      const remindAt = followUp.getTime() + 1;
+      expect(
+        update(owner, stage, followUp, 1, { kind: "reopen", remindAt }),
+      ).toBe("updated");
+      const later = new Date(remindAt);
+      const reopened = read(owner, stage, later);
+      expect(reopened).toMatchObject({
+        completedAt: null,
+        reminderDue: true,
+        revision: 2,
+        pending: pending(procedure),
+        evidence,
+      });
+
+      link.instructionsVerifiedAt = "2031-08-17";
+      const scope = { ...destination, stage };
+      const changed = reviewSemester(scope, "2031-2", [link], () => 200);
+      expect(changed).toMatchObject([
+        { status: "reachable", instructionsVerifiedAt: "2031-08-17" },
+      ]);
+      const history = [...first, ...changed];
+      const original = structuredClone(history);
+      for (const reviews of [history, history.toReversed()]) {
+        expect(resume(owner, stage, later, "2031-2", reviews)).toEqual({
+          ...reopened,
+          evidence: null,
+          review: changed[0],
+          conflictingReviews: false,
+        });
+        expect(resume(owner, stage, later, "2031-1", reviews)).toMatchObject({
+          evidence,
+          review: { instructionsVerifiedAt: originalDate },
+        });
+      }
+      expect(history).toEqual(original);
+      expect(read(owner, stage, later)).toEqual(reopened);
+    },
+  );
+
+  it.each([
+    { institution: "beta" },
+    { campus: "south" },
+    { stage: "arrival" },
+    { url: "https://alpha.invalid/other" },
+  ] as const)(
+    "no traslada la cita al cambiar la configuración de regreso en %o",
+    (change) => {
+      const links = structuredClone(sources);
+      const instructions = structuredClone(guidance);
+      const { resume } = journey({ links, instructions });
+      Object.assign(links.return, change);
+      instructions.return.quote = "Otro texto ficticio";
+      instructions.return.sourceUrl = links.return.url;
+      const link = links.return;
+      const other = reviewSemester(link, "2031-2", [link], () => 200);
+      expect(other).toHaveLength(1);
+      const exact = reviewSemester(back, "2031-2", [back], () => 200);
+      expect(resume(owner, "return", followUp, "2031-2", other)).toMatchObject({
+        evidence: null,
+        review: undefined,
+        conflictingReviews: false,
+      });
+      for (const history of [
+        [...other, ...exact],
+        [...exact, ...other],
+      ]) {
+        expect(
+          resume(owner, "return", followUp, "2031-2", history),
+        ).toMatchObject({
+          evidence: certificate,
+          review: {
+            ...destination,
+            stage: "return",
+            instructionsVerifiedAt: "2031-01-12",
+          },
+          conflictingReviews: false,
+        });
+      }
+    },
+  );
+
+  it("una revisión posterior no acredita una cita que se vinculó sin fecha", () => {
+    const links = structuredClone(sources);
+    links.arrival.instructionsVerifiedAt = null;
+    const { resume } = journey({ links, instructions: guidance });
+    links.arrival = { ...guide };
+    const reviews = reviewSemester(guide, "2031-1", [guide], () => 200);
+    expect(resume(owner, "arrival", arrival, "2031-1", reviews)).toMatchObject({
+      evidence: null,
+      review: { status: "reachable", instructionsVerifiedAt: "2031-01-10" },
+    });
+  });
+
+  it.each([
+    { stage: "arrival" },
+    { url: "https://alpha.invalid/other" },
+  ] as const)(
+    "rechaza una referencia inicial ajena al regreso en %o",
+    (change) => {
+      const link = { ...back, ...change };
+      const { resume } = journey({
+        links: { ...sources, return: link },
+        instructions: guidance,
+      });
+      const reviews = reviewSemester(back, "2031-1", [back, link], () => 200);
+      expect(
+        resume(owner, "return", departure, "2031-1", reviews),
+      ).toMatchObject({
+        evidence: null,
+        review: undefined,
+      });
+    },
+  );
 
   it.each([
     ["restricted", { robots: false }, 0],
