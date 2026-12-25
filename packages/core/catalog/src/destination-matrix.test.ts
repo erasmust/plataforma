@@ -561,7 +561,14 @@ describe("buildDestinationMatrix", () => {
     },
   );
 
-  it.each([`${code}A`, `OLD-${code}`])(
+  it.each([
+    `${code}A`,
+    `OLD-${code}`,
+    `${code}\u200bA`,
+    `OLD\u2800${code}`,
+    `${code}𐐀`,
+    `𐐀${code}`,
+  ])(
     "does not extract an isolated code from the identifier %s",
     (codeInQuote) => {
       const sourceQuote = `La oferta ficticia incluye ${codeInQuote}.`;
@@ -699,6 +706,86 @@ describe("parseDestinationCoverageInput", () => {
       sourceQuote: link.sourceQuote,
     },
   };
+
+  it.each(["\u200b", "\u3164", "\u2800", "\ufff9", " \ufeff… "])(
+    "requires legible evidence at each source independently (%#)",
+    (sourceQuote) => {
+      const badInventory = { ...inventory, sourceQuote };
+      const applicability = { ...guide.applicability, sourceQuote };
+      for (const patch of [
+        { inventory: badInventory },
+        { guides: [{ ...guide, applicability }] },
+      ]) {
+        expect(() =>
+          parseDestinationCoverageInput(
+            { version: 1, scopes: [{ ...scope, ...patch }] },
+            registry,
+            asOf,
+          ),
+        ).toThrow(invalid);
+      }
+      for (const patch of [
+        { pilots: [{ ...pilot, sourceQuote }] },
+        { reviewedLinks: [{ ...link, sourceQuote }] },
+      ]) {
+        expect(() =>
+          parseDestinationCoverageInput(
+            inventories,
+            { ...registry, ...patch },
+            asOf,
+          ),
+        ).toThrow(invalid);
+      }
+    },
+  );
+
+  it.each([
+    "\u200b",
+    "\u3164",
+    "\u2800",
+    "\ufff9",
+    `${code}\ufeff`,
+    `AB\u200b12`,
+  ])(
+    "rejects invisible characters in codes on either side of the match (%#)",
+    (badCode) => {
+      const guides = [{ ...guide, code: badCode }];
+      const reviewedLinks = [{ ...link, code: badCode }];
+      expect(() =>
+        parseDestinationCoverageInput(
+          { version: 1, scopes: [{ ...scope, guides }] },
+          registry,
+          asOf,
+        ),
+      ).toThrow(invalid);
+      expect(() =>
+        parseDestinationCoverageInput(
+          inventories,
+          { ...registry, reviewedLinks },
+          asOf,
+        ),
+      ).toThrow(invalid);
+    },
+  );
+
+  it("preserves literal evidence and trims ordinary inventory padding", () => {
+    const sourceQuote = "  Łódź • 課程 １\n";
+    const guides = [{ ...guide, code: ` ${code} ` }];
+    const result = parseDestinationCoverageInput(
+      {
+        version: 1,
+        scopes: [
+          { ...scope, guides, inventory: { ...inventory, sourceQuote } },
+        ],
+      },
+      registry,
+      asOf,
+    );
+    expect(result.scopes[0]).toMatchObject({
+      guides: [{ code }],
+      inventory: { sourceQuote },
+    });
+  });
 
   it("uses only the independent register to corroborate a reviewed link", () => {
     const input = parseDestinationCoverageInput(inventories, registry, asOf);

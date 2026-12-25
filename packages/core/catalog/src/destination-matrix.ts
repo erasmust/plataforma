@@ -11,9 +11,20 @@ import { academicYear, id, nonBlank, period } from "./validation.ts";
 
 // PostgreSQL returns UUIDs in lowercase. Compare identities in that same form.
 const coverageId = id.toLowerCase();
+// Keep literal evidence intact, including non-Latin text. Some Unicode
+// fillers count as letters even though they have no visible content.
+const visibleText = nonBlank.refine((value) =>
+  /[\p{L}\p{N}]/u.test(value.replace(/\p{Default_Ignorable_Code_Point}/gu, "")),
+);
+// Check the original text before trimming inventory padding. In particular,
+// trim() alone would silently turn a code with a BOM into a different key.
+const courseCode = visibleText.refine(
+  (value) =>
+    !/[\p{Default_Ignorable_Code_Point}\p{C}\p{Zl}\p{Zp}\u2800]/u.test(value),
+);
 const citation = z.strictObject({
   sourceUrl: z.url(),
-  sourceQuote: nonBlank,
+  sourceQuote: visibleText,
 });
 
 // A separate allowlist is curated on the server. An unconfigured reader
@@ -33,7 +44,7 @@ const reviewedLink = citation.extend({
   offerId: coverageId,
   academicYear,
   period,
-  code: nonBlank.refine((code) => code === code.trim()),
+  code: courseCode.refine((code) => code === code.trim()),
 });
 
 const maxGuides = 5000;
@@ -85,7 +96,7 @@ const scopeSchema = z.strictObject({
   guides: z
     .array(
       z.strictObject({
-        code: nonBlank.trim(),
+        code: courseCode.trim(),
         url: z.url().nullable(),
         // Explicit editorial assessment, never inferred from an offer's existence.
         applicability: citation.extend({ applies: z.boolean() }).optional(),
@@ -302,14 +313,20 @@ function changes({ current, previous }: Publication) {
 
 // A prefix of a different course code cannot substantiate the assessment.
 function namesCourse(quote: string, code: string) {
-  const token = /[\p{L}\p{M}\p{N}_-]/u;
+  const token =
+    /[\p{L}\p{M}\p{N}\p{Default_Ignorable_Code_Point}\p{Cf}\u2800_-]/u;
   let from = 0;
   while (from < quote.length) {
     const index = quote.indexOf(code, from);
     if (index < 0) return false;
+    // Test whole neighbouring code points, even across surrogate pairs.
+    const before = Array.from(quote.slice(Math.max(0, index - 2), index)).at(
+      -1,
+    );
+    const after = quote.codePointAt(index + code.length);
     if (
-      !token.test(quote[index - 1] ?? "") &&
-      !token.test(quote[index + code.length] ?? "")
+      !token.test(before ?? "") &&
+      (after === undefined || !token.test(String.fromCodePoint(after)))
     )
       return true;
     from = index + 1;
