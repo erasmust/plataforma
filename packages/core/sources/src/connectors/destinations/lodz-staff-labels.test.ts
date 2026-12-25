@@ -1999,6 +1999,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   it("keeps the teaching section under a hyphenated academic heading", async () => {
     const sample = lodzInput(`<html><body><main>
       <h2>Lecturer-MARKER</h2><p>STAFFMARK</p>
+      <h2>Academic teacher-MARKER</h2><p>STAFFMARK</p>
       <h2>Academic teacher-led discussions</h2><p>Graph traversal workshop.</p>
       ${contentsHeading}<p>${firstTopic}</p>
     </main></body></html>`);
@@ -2199,6 +2200,27 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       cleanHtml: "",
       preserved: [],
       forbidden: ["Chair of", "1. Indexing and query optimization."],
+    },
+    {
+      name: "a staff value separated by a hyphen without spaces",
+      html: "<p>Lecturer-MARKER Z.</p>",
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Lecturer", "MARKER", "Z."],
+    },
+    {
+      name: "a numbered list after a wrapped role",
+      html: `<div><p>Lecturer<br></p></div><p>1. MARKER A.</p><p>2. MARKER B.</p>`,
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a numbered list beginning on the staff label line",
+      html: `<p>Lecturer: 1. MARKER A.</p><p>2. MARKER B.</p>`,
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
     },
     {
       name: "a repeated numbered affiliation wrapped in a different container",
