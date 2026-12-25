@@ -2440,6 +2440,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "group discussions",
       "small group tutorials",
       "discussions on graphs",
+      "discussions on operating systems",
       "collaborative problem solving in small groups",
       "hands-on exploration of graph algorithms.",
       "case studies on graph traversal",
@@ -2460,6 +2461,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "-led marker person of faculty and department",
       "-led discussions by marker person",
       "-led discussions on graphs with marker person",
+      "-led discussions on operating systems with marker person",
       "-led case studies on graph traversal by marker person",
     ].map((suffix) => ({
       name: `a personal value after a hyphen: ${suffix}`,

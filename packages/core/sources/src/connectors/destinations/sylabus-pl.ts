@@ -49,7 +49,7 @@ const LODZ_METHOD_MODIFIERS =
 const LODZ_ACTIVITY =
   "(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?|debates?|labs?|projects?|(?:case )?stud(?:y|ies)|work|problem[ -]solving|exploration|learning|demonstrations?|simulations?|presentations?)";
 const LODZ_SUBJECT =
-  "(?:graphs?|networks?|databases?|algorithms?|(?:graph|network|database|data|system) (?:theory|traversal|algorithms?|structures?|analysis|design|models?|security))";
+  "(?:graphs?|networks?|databases?|algorithms?|(?:operating|distributed|embedded|information) systems?|(?:graph|network|database|data|system) (?:theory|traversal|algorithms?|structures?|analysis|design|models?|security))";
 const LODZ_METHOD_COMPLEMENT = `(?:in (?:small )?groups|(?:on|of|about) ${LODZ_SUBJECT})`;
 const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?$(?!\n[:：])`;
 const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
