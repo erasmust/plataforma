@@ -134,6 +134,20 @@ describe.each([
 
 describe("FU-09 withdrawn language rows", () => {
   const { extractionProfile, normalizer } = polimiConnector;
+  it("keeps dynamic print dates out of both the text and the declaration evidence", async () => {
+    const dated = (day: string) =>
+      card(
+        true,
+        english,
+        `<h2>Information in English to support internationalization</h2>
+        <p>Course offered in English. Print date: ${day}/12/2026</p>`,
+      );
+    const first = await computeFingerprints(dated("01"), normalizer);
+    const second = await computeFingerprints(dated("02"), normalizer);
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+    expect(await normalizer.normalize(dated("01"))).not.toContain("01/12/2026");
+  });
   it.each([
     heading,
     '<table><tr><td class="TitleInfoCard">Information in English to support internationalization</td></tr></table>',

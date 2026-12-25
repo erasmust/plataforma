@@ -379,6 +379,18 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
   },
 };
 
+function normalizePolimiText(text: string) {
+  return text
+    .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
+    .split("\n")
+    .map((line) => normalizeLine(line))
+    .filter(
+      (line) =>
+        line && !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) => re.test(line)),
+    )
+    .join("\n");
+}
+
 // AR-13 must compare the same evidence as extraction without fingerprinting
 // redacted text. A doubtful match needs review even when the visible text ties.
 function normalizePolimi({ bytes, contentType }: NormalizeInput) {
@@ -394,17 +406,11 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
       parsed.document,
       polimiExtractionProfile.pii,
     );
-    const text = document.sections
-      .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text))
-      .join("\n")
-      .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
-      .split("\n")
-      .map((line) => normalizeLine(line))
-      .filter(
-        (line) =>
-          line && !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) => re.test(line)),
-      )
-      .join("\n");
+    const text = normalizePolimiText(
+      document.sections
+        .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text))
+        .join("\n"),
+    );
     const coverage = parsed.checkCourseSections?.(document);
     // Even an empty language projection must not fall back to the file hash.
     return text || coverage?.fields.has("languages")
@@ -413,6 +419,7 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
             text,
             document,
             polimiExtractionProfile,
+            normalizePolimiText,
           ),
           partial: Boolean(
             coverage?.partial || parsed.checkCourseRows?.(document),

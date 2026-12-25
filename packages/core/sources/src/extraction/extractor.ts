@@ -1370,6 +1370,7 @@ export function withDeclarationEvidence(
   text: string,
   document: StructuredDocument,
   profile: ConnectorExtractionProfile,
+  normalizeLiteral: (literal: string) => string = (literal) => literal,
 ): string {
   const parseLanguage = profile.collectLanguageEvidence;
   if (!text || typeof parseLanguage !== "function") return text;
@@ -1397,7 +1398,7 @@ export function withDeclarationEvidence(
         field,
         value,
         reasons,
-        citations: citations.map((c) => c.text),
+        citations: citations.map((c) => normalizeLiteral(c.text)),
       });
   }
   return evidence.length ? `${text}\n${JSON.stringify(evidence)}` : text;
