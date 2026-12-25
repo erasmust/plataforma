@@ -2,6 +2,7 @@ import { listReviewCoverage } from "@ea/catalog";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
+import { formatCompactPlanValidity } from "../plan-validity";
 
 const metrics = [
   "expected",
@@ -113,7 +114,11 @@ export default async function CoveragePage() {
               names.get(item.institutionId) ?? common("unknownInstitution"),
             degree: item.degreeName,
             code: item.code,
-            date: item.validFrom,
+            validity: formatCompactPlanValidity(item, {
+              academicYear: (academicYear) =>
+                t("planValidityAcademicYear", { academicYear }),
+              unknown: common("unknown"),
+            }),
           }),
         }))}
       />

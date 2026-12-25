@@ -14,6 +14,7 @@ import { publicSourceLink } from "../source-link";
 import { isCaptureId } from "./capture-id";
 import { CourseCards } from "./course-cards";
 import { ReviewExtraction } from "./extraction";
+import { selectReviewPlans } from "./plan-options";
 import { PublishReviewForm, ReviewNoteForm } from "./review-forms";
 
 const path = "/equipo/revision";
@@ -36,53 +37,7 @@ async function listPlansForReview(institutionId: string) {
     listEntries("degree"),
     listEntries("studyPlan"),
   ]);
-  const centreNames = new Map(
-    centres
-      .filter((centre) => centre.institutionId === institutionId)
-      .map(({ id, name }) => [id, name]),
-  );
-  const degreeById = new Map(
-    degrees
-      .filter((degree) => degree.institutionId === institutionId)
-      .map((degree) => [degree.id, degree]),
-  );
-
-  return plans
-    .flatMap(
-      ({
-        id,
-        degreeId,
-        code,
-        validFrom,
-        validUntil,
-        sourceUrl,
-        sourceQuote,
-      }) => {
-        const degree = degreeId ? degreeById.get(degreeId) : undefined;
-        if (!degree?.name || !code || !validFrom) return [];
-        return [
-          {
-            id,
-            code,
-            degreeName: degree.name,
-            centreName: centreNames.get(degree.centreId ?? "") ?? null,
-            validFrom,
-            validUntil: validUntil ?? null,
-            sourceUrl: publicSourceLink(sourceUrl ?? null),
-            sourceQuote: sourceQuote ?? null,
-          },
-        ];
-      },
-    )
-    .sort(
-      (a, b) =>
-        a.degreeName.localeCompare(b.degreeName, "es") ||
-        a.code.localeCompare(b.code, "es") ||
-        a.validFrom.localeCompare(b.validFrom) ||
-        (a.centreName ?? "").localeCompare(b.centreName ?? "", "es") ||
-        (a.validUntil ?? "").localeCompare(b.validUntil ?? "") ||
-        a.id.localeCompare(b.id),
-    );
+  return selectReviewPlans({ institutionId, centres, degrees, plans });
 }
 
 async function SelectedCapture({

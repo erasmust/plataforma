@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { publishReview, saveReviewNote } from "./actions";
+import { formatReviewPlanChoices, type ReviewPlanOption } from "./plan-choices";
 
 const controlClass =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring";
@@ -84,16 +85,7 @@ export function PublishReviewForm({
 }: {
   captureId: string;
   extractionId: string;
-  plans: {
-    id: string;
-    code: string;
-    degreeName: string;
-    centreName: string | null;
-    validFrom: string;
-    validUntil: string | null;
-    sourceUrl: string | null;
-    sourceQuote: string | null;
-  }[];
+  plans: ReviewPlanOption[];
 }) {
   const t = useTranslations("ReviewQueue");
   const errors = useTranslations("ReviewErrors");
@@ -101,19 +93,15 @@ export function PublishReviewForm({
     publishReview.bind(null, captureId, extractionId),
     null,
   );
-  const labelCounts = new Map<string, number>();
-  const planOptions = plans.map((plan) => {
-    const { code, degreeName, centreName, validFrom, validUntil } = plan;
-    const label = t("planOption", {
-      code,
-      degree: degreeName,
-      centre: centreName ?? t("planCentreUnknown"),
-      validity: validUntil
-        ? t("planValidityRange", { from: validFrom, until: validUntil })
-        : t("planValidityFrom", { from: validFrom }),
-    });
-    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-    return { ...plan, label };
+  const planOptions = formatReviewPlanChoices(plans, {
+    planOption: (values) => t("planOption", values),
+    planCentreUnknown: t("planCentreUnknown"),
+    planValidityFrom: (from) => t("planValidityFrom", { from }),
+    planValidityRange: (from, until) => t("planValidityRange", { from, until }),
+    planValidityAcademicYear: (academicYear) =>
+      t("planValidityAcademicYear", { academicYear }),
+    planValidityUnknown: t("planValidityUnknown"),
+    planOptionWithId: (label, id) => t("planOptionWithId", { label, id }),
   });
   return (
     <form
@@ -172,39 +160,39 @@ export function PublishReviewForm({
           </p>
           {plans.length > 0 && (
             <ul className="divide-y text-sm">
-              {planOptions.map(({ id, label, sourceUrl, sourceQuote }) => {
-                const labelId = `review-plan-label-${id}`;
-                const evidenceId = `review-plan-evidence-${id}`;
-                return (
-                  <li key={id} className="space-y-1 py-2">
-                    <label className="flex items-start gap-2">
-                      <input type="checkbox" name="studyPlanId" value={id} />
-                      <span id={labelId} className="min-w-0 break-words">
-                        {(labelCounts.get(label) ?? 0) > 1
-                          ? t("planOptionWithId", { label, id })
-                          : label}
-                      </span>
-                    </label>
-                    {sourceUrl && (
-                      <a
-                        id={evidenceId}
-                        href={sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-labelledby={`${evidenceId} ${labelId}`}
-                        className="underline"
-                      >
-                        {t("planEvidence")}
-                      </a>
-                    )}
-                    {sourceQuote && (
-                      <p className="break-words text-muted-foreground">
-                        <q>{sourceQuote}</q>
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
+              {planOptions.map(
+                ({ id, displayLabel, sourceUrl, sourceQuote }) => {
+                  const labelId = `review-plan-label-${id}`;
+                  const evidenceId = `review-plan-evidence-${id}`;
+                  return (
+                    <li key={id} className="space-y-1 py-2">
+                      <label className="flex items-start gap-2">
+                        <input type="checkbox" name="studyPlanId" value={id} />
+                        <span id={labelId} className="min-w-0 break-words">
+                          {displayLabel}
+                        </span>
+                      </label>
+                      {sourceUrl && (
+                        <a
+                          id={evidenceId}
+                          href={sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-labelledby={`${evidenceId} ${labelId}`}
+                          className="underline"
+                        >
+                          {t("planEvidence")}
+                        </a>
+                      )}
+                      {sourceQuote && (
+                        <p className="break-words text-muted-foreground">
+                          <q>{sourceQuote}</q>
+                        </p>
+                      )}
+                    </li>
+                  );
+                },
+              )}
             </ul>
           )}
         </fieldset>
