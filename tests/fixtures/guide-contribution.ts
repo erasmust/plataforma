@@ -53,7 +53,9 @@ export function makeTranscriptPdf(heading = "EXPEDIENTE ACADEMICO FICTICIO") {
 }
 
 const officialPage = new TextEncoder().encode(
-  `<h1>GUIA DOCENTE FICTICIA</h1><p>Codigo: FIC-420</p><h2>CONTENIDOS</h2><p>${firstTopic}</p>`,
+  `<h1>GUIA DOCENTE FICTICIA</h1><p>Codigo: FIC-420</p>
+   <p>Docente: ${personalMarkers.teacher}</p><p>${personalMarkers.email}</p>
+   <h2>CONTENIDOS</h2><p>${firstTopic}</p>`,
 );
 const profile = {
   profileId: "guide-contribution-fixture",
@@ -159,14 +161,28 @@ async function prepareSubmission(input: Submission) {
     { bytes, contentType },
     { ...profile, format },
   );
-  const cleanText = clean.document.pages.map((page) => page.text).join("\n");
+  const cleanText =
+    format === "html"
+      ? clean.document.sections
+          .map(({ heading, text }) =>
+            [heading, text].filter(Boolean).join("\n"),
+          )
+          .filter(Boolean)
+          .join("\n\n")
+      : clean.document.pages.map((page) => page.text).join("\n");
   const fingerprints = await computeFingerprints(
     {
       bytes,
       contentType,
       url: provenance.kind === "official-link" ? provenance.url : "",
     },
-    { version: "guide-contribution-fixture@1", normalize: () => cleanText },
+    {
+      version:
+        format === "html"
+          ? "guide-contribution-fixture-html@2"
+          : "guide-contribution-fixture@1",
+      normalize: () => cleanText,
+    },
   );
   return { provenance, bytes, clean, fingerprints };
 }

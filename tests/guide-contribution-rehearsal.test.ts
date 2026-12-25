@@ -57,6 +57,35 @@ it("prefers the fictional official link and keeps a PDF alternative with indepen
   expect(originals.get(uploaded)).toEqual(pdf);
 });
 
+it("fingerprints the cleaned HTML projection in document order", async () => {
+  const { rehearsal } = setup();
+  const version = await rehearsal.submit(actors.owner, {
+    documentKind: "guide",
+    link: officialUrl,
+  });
+  const cleanText =
+    "GUIA DOCENTE FICTICIA\nCodigo: FIC-420\n\nCONTENIDOS\nConstruir modelos con datos ficticios.";
+  expect(
+    rehearsal.read(actors.owner, version, "private").fingerprints,
+  ).toMatchObject({
+    normalizedTextSha256: sha256Hex(cleanText),
+    normalizerVersion: "guide-contribution-fixture-html@2",
+  });
+  const evidence = rehearsal.reviewEvidence(actors.reviewer, version);
+  expect(evidence).toMatchObject({
+    document: {
+      sections: [
+        { heading: "GUIA DOCENTE FICTICIA", text: "Codigo: FIC-420" },
+        { heading: "CONTENIDOS", text: firstTopic },
+      ],
+    },
+    pii: { breakdown: { inlineZones: 1, emails: 1 } },
+  });
+  for (const marker of Object.values(personalMarkers)) {
+    expect(JSON.stringify(evidence)).not.toContain(marker);
+  }
+});
+
 it("retains each PDF version and fingerprints its cleaned projection separately from the original", async () => {
   const { rehearsal, originals } = setup();
   const firstPdf = makeGuidePdf();
@@ -71,12 +100,16 @@ it("retains each PDF version and fingerprints its cleaned projection separately 
   });
   const clean = rehearsal.reviewEvidence(actors.reviewer, first);
   const cleanText = clean.document.pages.map((page) => page.text).join("\n");
+  expect(cleanText).toBe(
+    "GUIA DOCENTE FICTICIA\nCodigo: FIC-420\nContacto\nCONTENIDOS\nConstruir modelos con datos ficticios.",
+  );
   expect(rehearsal.read(actors.owner, first, "private")).toMatchObject({
     version: first,
     provenance: { kind: "pdf", fixtureId: "guide-420-original" },
     fingerprints: {
       fileSha256: sha256Hex(firstPdf),
       normalizedTextSha256: sha256Hex(cleanText),
+      normalizerVersion: "guide-contribution-fixture@1",
     },
   });
   expect(sha256Hex(firstPdf)).not.toBe(sha256Hex(cleanText));
