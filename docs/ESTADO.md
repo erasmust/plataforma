@@ -135,7 +135,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Una parte de otro código no acredita una asignatura.
+- 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Se comprueba el código por línea y se distinguen los desacuerdos con el catálogo de los fallos de consulta.
 - 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.
 - 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
 - 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
