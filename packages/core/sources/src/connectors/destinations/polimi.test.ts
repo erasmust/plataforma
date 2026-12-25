@@ -1762,6 +1762,91 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     },
   );
 
+  it.each([
+    ["two paragraphs", "<p>1. Fictus Uno.</p><p>2. Fictus Alter.</p>"],
+    [
+      "three compact entries",
+      "<p>1.Fictus Uno.</p><p>2.Fictus Alter.</p><p>3.Fictus Tertius.</p>",
+    ],
+    [
+      "divs and wrappers",
+      "<div>1. Fictus Uno.</div><div><p>2. Fictus Alter.</p></div><div>3. Fictus Tertius.</div>",
+    ],
+    [
+      "a private wrapper with a trailing value",
+      "<div><p>1. Fictus Uno.</p><p>2. Fictus Alter.</p><p>Fictus Tertius.</p></div>",
+    ],
+    [
+      "a corroborated first entry",
+      "<p>1. Synthetic models.</p><p>2. Fictus Alter.</p>",
+      "1. Synthetic models.",
+    ],
+    [
+      "a corroborated middle entry",
+      "<p>1. Fictus Uno.</p><p>2. Synthetic models.</p><p>3. Fictus Alter.</p>",
+      "2. Synthetic models.",
+    ],
+    [
+      "a standalone role",
+      "<p>1. Fictus Uno.</p><p>2. Fictus Alter.</p>",
+      "",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "matches outside the section or after the list",
+      "<p>1. Fictus Alter.</p><p>2. Graph theory.</p><p>3. Algorithm analysis.</p>",
+    ],
+  ] as const)(
+    "keeps numbered staff private across %s",
+    async (_, entries, retained, role = "<p>Intro.<br>Lecturer<br></p>") => {
+      const hashes = [];
+      for (const name of ["Alter", "Novus"]) {
+        const input = card(
+          first,
+          `<h2>Other</h2><p>Graph theory.</p>${topics}${role}${entries.replace("Alter", name)}<p>Algorithm analysis.</p><p>1. Graph theory.</p>${outcomes}`,
+        );
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        hashes.push(fingerprint.normalizedTextSha256);
+        for (const text of [
+          result.document.sections.find((s) => s.heading === "Topics")?.text,
+          await polimiHtmlNormalizer.normalize(input),
+          projection?.text,
+        ]) {
+          expect
+            .soft(text)
+            .not.toMatch(/Lecturer|Fictus|Uno|Alter|Novus|Tertius/);
+          expect
+            .soft(text)
+            .not.toMatch(/2\. Graph theory|3\. Algorithm analysis/);
+          expect.soft(text).toContain("Synthetic models.");
+          if (retained) expect.soft(text).toContain(retained);
+          expect.soft(text).toContain("Algorithm analysis.");
+          expect.soft(text).toContain("1. Graph theory.");
+        }
+        expect(result.fields.contents).toBeNull();
+        expect(result.fragments.some((f) => f.field === "contents")).toBe(
+          false,
+        );
+        expect(result.fields.learningOutcomes).toBe("Build a model.");
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(projection?.partial).toBe(true);
+        expect(fingerprint.normalizerVersion).toBe(
+          `${polimiHtmlNormalizer.version}+partial`,
+        );
+      }
+      expect(hashes[0]).toBe(hashes[1]);
+    },
+  );
+
   const label = "Lecturer(s)";
   const paragraphSplits = Array.from(
     { length: label.length - 1 },

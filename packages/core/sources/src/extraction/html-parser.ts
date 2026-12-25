@@ -447,6 +447,7 @@ function stripHtmlNames(
   root: HTMLElement,
   patterns?: RegExp[],
   roles?: RegExp[],
+  structuredFields?: StructuredFields,
 ) {
   let dropped = 0;
   let ambiguous = false;
@@ -502,7 +503,11 @@ function stripHtmlNames(
         break;
       if (!awaitingValue) ambiguous = true;
       const next = node.nextElementSibling;
-      node.remove();
+      // FU-09 can remove the first numbered value before the inline walk.
+      // Leave its empty boundary so later entries still belong to the list.
+      if (roles && structuredFields && NUMBERING.test(line))
+        structuredFields.recordStaffEnd(node, node, true);
+      else node.remove();
       node = next;
       if (line) {
         awaitingValue = false;
@@ -1133,6 +1138,12 @@ const INDEX_CONTINUATION = new RegExp(`^\\.\\s*${INDEX_DIGITS}[.)]?$`, "u");
 const ROLE_INDEX = new RegExp(`(?:^|[:：,;/\\s–—-])${INDEX_DIGITS}[.)]?$`, "u");
 const NUMBERING = new RegExp(`^${INDEX_DIGITS}(?:[.)]\\s*|\\s+)`, "u");
 
+function numberedParagraph(block: HTMLElement, text: string) {
+  return (
+    (block.tagName === "P" || block.tagName === "DIV") && NUMBERING.test(text)
+  );
+}
+
 // Index and text may occupy separate cells. Both have to pass the same
 // independent check. Adjacent row numbers alone cannot establish a topic.
 function numberedCellTopic(block: HTMLElement) {
@@ -1263,7 +1274,8 @@ function stripStructuredPiiInlineText(
       }
       return;
     }
-    afterStaffEntry = structuredFields.protectStaffLists;
+    afterStaffEntry =
+      structuredFields.protectStaffLists || numberedParagraph(block, text);
     if (listEntry) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
@@ -1293,8 +1305,8 @@ function stripStructuredPiiInlineText(
         }
       }
     } else {
-      // Without list tracking, a later sibling could still be staff. Require
-      // an earlier public paragraph in this section and only a short index.
+      // FU-09 checks each entry against earlier public paragraphs only.
+      // A corroborated entry cannot end the list or corroborate its siblings.
       const topic =
         !structuredFields.protectStaffLists &&
         inContents &&
@@ -1338,7 +1350,13 @@ function stripStructuredPiiInlineText(
           NUMBERING.test(first.text) ||
           LIST_INDEX.test(first.text) ||
           pendingIndex !== null);
-      const continuation = afterStaffEntry && listEntry;
+      const continuation =
+        afterStaffEntry &&
+        (structuredFields.protectStaffLists
+          ? listEntry
+          : !privateContainer &&
+            !pendingValueBlock &&
+            numberedParagraph(first.block, first.text));
       afterStaffEntry = false;
       if (continuation) pendingValueBlock = first.block;
       const separateParagraph =
@@ -2402,6 +2420,7 @@ export function parseHtmlDocument(
     scopedRoot,
     profile.pii?.htmlNameLabels,
     nameRoles,
+    structuredInlineFields,
   );
   droppedPiiSectionsCount += stripPiiHeadings(
     scopedRoot,
