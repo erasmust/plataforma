@@ -311,18 +311,21 @@ function changes({ current, previous }: Publication) {
   return fields;
 }
 
-// Only clear word boundaries substantiate a code. Punctuation inside an
-// identifier (e.g. COURSE-01.2) is not a sentence ending.
+// Punctuation inside an identifier (COURSE-01.2) is not a sentence ending.
+// A numeric component separated by spaces can also belong to a longer code,
+// even if the private inventory has not yet listed that code.
 function namesCourse(quote: string, code: string) {
   let from = 0;
   while (from < quote.length) {
     const index = quote.indexOf(code, from);
     if (index < 0) return false;
-    const before = quote.slice(Math.max(0, index - 2), index);
+    const before = quote.slice(0, index);
     const after = quote.slice(index + code.length);
     if (
       /(?:^|\p{White_Space})[\p{Ps}\p{Pi}"']?$/u.test(before) &&
-      /^[\p{Pe}\p{Pf}"']?[.,;:!?]?(?:\p{White_Space}|$)/u.test(after)
+      /^[\p{Pe}\p{Pf}"']?[.,;:!?…。！？]?(?:\p{White_Space}|$)/u.test(after) &&
+      !/\p{N}\p{Zs}+$/u.test(before) &&
+      !/^\p{Zs}+\p{N}/u.test(after)
     )
       return true;
     from = index + 1;
