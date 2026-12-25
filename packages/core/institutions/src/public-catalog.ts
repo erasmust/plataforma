@@ -7,6 +7,16 @@ import { entryId } from "./validation.ts";
 const institutionFields = { id: institution.id, name: institution.name };
 const degreeFields = { id: degree.id, name: degree.name };
 
+export type StudyPlanLabelRecord = {
+  id: string;
+  code: string;
+  validFrom: string | null;
+  validUntil: string | null;
+  validAcademicYear: string | null;
+  degreeName: string;
+  institutionId: string;
+};
+
 /** Includes every version since plan-course membership is version-specific. */
 export function listStudyPlanLabels(
   institutionId?: string,
@@ -17,13 +27,21 @@ export function listStudyPlanLabels(
       id: studyPlan.id,
       code: studyPlan.code,
       validFrom: studyPlan.validFrom,
+      validUntil: studyPlan.validUntil,
+      validAcademicYear: studyPlan.validAcademicYear,
       degreeName: degree.name,
       institutionId: degree.institutionId,
     })
     .from(studyPlan)
     .innerJoin(degree, eq(studyPlan.degreeId, degree.id))
     .where(institutionId ? eq(degree.institutionId, institutionId) : undefined)
-    .orderBy(asc(degree.name), asc(studyPlan.code), asc(studyPlan.validFrom));
+    .orderBy(
+      asc(degree.name),
+      asc(studyPlan.code),
+      asc(studyPlan.validFrom),
+      asc(studyPlan.validAcademicYear),
+      asc(studyPlan.id),
+    );
 }
 
 export async function listPublicInstitutions() {

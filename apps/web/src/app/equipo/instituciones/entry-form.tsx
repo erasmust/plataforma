@@ -3,13 +3,17 @@
 import type { EntryKind, EntryRecord } from "@ea/institutions";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { Fragment, useActionState, useState } from "react";
 import { FormErrorSummary } from "../../../components/form-error";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import {
+  initialStudyPlanValidityMode,
+  type StudyPlanValidityMode,
+} from "../plan-validity";
 import { saveInstitutionEntry } from "./actions";
-import { type EntryOptions, formFields, sectionPath } from "./sections";
+import { type EntryOptions, sectionPath, visibleFormFields } from "./sections";
 
 const controlClass =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring";
@@ -29,10 +33,28 @@ export function EntryForm({
   const [values, setValues] = useState<Record<string, string | null>>(
     record ?? {},
   );
+  const [validityMode, setValidityMode] = useState<StudyPlanValidityMode>(() =>
+    initialStudyPlanValidityMode(
+      record
+        ? {
+            validFrom: record.validFrom,
+            validUntil: record.validUntil,
+            validAcademicYear: record.validAcademicYear,
+          }
+        : undefined,
+    ),
+  );
   const [result, action, pending] = useActionState(
     saveInstitutionEntry.bind(null, kind, record?.id ?? null),
     null,
   );
+  const renderedFields = visibleFormFields(kind, validityMode);
+  const quoteHelpKey =
+    kind === "studyPlan"
+      ? validityMode === "academicYear"
+        ? "planAcademicYearQuoteHelp"
+        : "planDatesQuoteHelp"
+      : "quoteHelp";
 
   function setValue(name: string, value: string) {
     setValues((current) => ({
@@ -53,11 +75,18 @@ export function EntryForm({
       <FormErrorSummary
         id="institution-form-error"
         errors={
-          result && !result.ok ? { summary: errorMessage(result.error) } : null
+          result && !result.ok
+            ? {
+                summary:
+                  kind === "studyPlan" && result.error === "invalid"
+                    ? errorMessage("studyPlanInvalid")
+                    : errorMessage(result.error),
+              }
+            : null
         }
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        {formFields(kind).map(({ name, type, optional, relation, fixed }) => {
+        {renderedFields.map(({ name, type, optional, relation, fixed }) => {
           const value = values[name] ?? "";
           const id = `entry-${name}`;
           const choices = relation
@@ -70,69 +99,143 @@ export function EntryForm({
               })
             : [];
           const disabled = fixed && Boolean(record);
+          const showPrecisionSelector =
+            kind === "studyPlan" &&
+            (name === "validFrom" || name === "validAcademicYear");
+          const isPlanAcademicYear =
+            kind === "studyPlan" && name === "validAcademicYear";
+          const isPlanSourceUrl = kind === "studyPlan" && name === "sourceUrl";
           return (
-            <div
-              key={name}
-              className={
-                type === "quote" ? "space-y-2 sm:col-span-2" : "space-y-2"
-              }
-            >
-              <Label htmlFor={id}>{fieldLabel(name)}</Label>
-              {relation ? (
-                <>
-                  {disabled && (
-                    <input type="hidden" name={name} value={value} />
-                  )}
-                  <select
+            <Fragment key={name}>
+              {showPrecisionSelector && (
+                <fieldset
+                  className="space-y-2 rounded-md border border-input p-3 sm:col-span-2"
+                  aria-describedby="plan-validity-precision-help"
+                >
+                  <legend className="px-1 text-sm font-medium">
+                    {t("validityPrecision")}
+                  </legend>
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="validityPrecision"
+                        value="dates"
+                        checked={validityMode === "dates"}
+                        onChange={() => setValidityMode("dates")}
+                      />
+                      <span>{t("validityPrecisionDates")}</span>
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="validityPrecision"
+                        value="academicYear"
+                        checked={validityMode === "academicYear"}
+                        onChange={() => setValidityMode("academicYear")}
+                      />
+                      <span>{t("validityPrecisionAcademicYear")}</span>
+                    </label>
+                  </div>
+                  <p
+                    id="plan-validity-precision-help"
+                    className="text-sm text-muted-foreground"
+                  >
+                    {t("validityPrecisionHelp")}
+                  </p>
+                </fieldset>
+              )}
+              <div
+                className={
+                  type === "quote" ? "space-y-2 sm:col-span-2" : "space-y-2"
+                }
+              >
+                <Label htmlFor={id}>{fieldLabel(name)}</Label>
+                {relation ? (
+                  <>
+                    {disabled && (
+                      <input type="hidden" name={name} value={value} />
+                    )}
+                    <select
+                      id={id}
+                      name={disabled ? undefined : name}
+                      value={value}
+                      disabled={disabled}
+                      required={!optional}
+                      onChange={(event) => setValue(name, event.target.value)}
+                      className={controlClass}
+                    >
+                      <option value="">
+                        {t(optional ? "noSelection" : "choose")}
+                      </option>
+                      {choices.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : type === "quote" ? (
+                  <textarea
                     id={id}
-                    name={disabled ? undefined : name}
+                    name={name}
                     value={value}
-                    disabled={disabled}
-                    required={!optional}
+                    required
+                    rows={3}
+                    maxLength={4000}
+                    aria-describedby="quote-help"
                     onChange={(event) => setValue(name, event.target.value)}
                     className={controlClass}
+                  />
+                ) : (
+                  <Input
+                    id={id}
+                    name={name}
+                    type={type ?? "text"}
+                    value={value}
+                    required={!optional}
+                    pattern={
+                      isPlanAcademicYear ? "[1-9][0-9]{3}-[0-9]{2}" : undefined
+                    }
+                    maxLength={isPlanAcademicYear ? 7 : undefined}
+                    aria-describedby={
+                      isPlanAcademicYear
+                        ? "plan-academic-year-help"
+                        : isPlanSourceUrl
+                          ? "plan-source-url-help"
+                          : undefined
+                    }
+                    onChange={(event) => setValue(name, event.target.value)}
+                  />
+                )}
+                {type === "quote" && (
+                  <p id="quote-help" className="text-sm text-muted-foreground">
+                    {t(quoteHelpKey)}
+                  </p>
+                )}
+                {isPlanAcademicYear && (
+                  <p
+                    id="plan-academic-year-help"
+                    className="text-sm text-muted-foreground"
                   >
-                    <option value="">
-                      {t(optional ? "noSelection" : "choose")}
-                    </option>
-                    {choices.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              ) : type === "quote" ? (
-                <textarea
-                  id={id}
-                  name={name}
-                  value={value}
-                  required
-                  rows={3}
-                  maxLength={4000}
-                  aria-describedby="quote-help"
-                  onChange={(event) => setValue(name, event.target.value)}
-                  className={controlClass}
-                />
-              ) : (
-                <Input
-                  id={id}
-                  name={name}
-                  type={type ?? "text"}
-                  value={value}
-                  required={!optional}
-                  onChange={(event) => setValue(name, event.target.value)}
-                />
-              )}
-              {type === "quote" && (
-                <p id="quote-help" className="text-sm text-muted-foreground">
-                  {t("quoteHelp")}
-                </p>
-              )}
-              {name === "academicYear" && (
-                <p className="text-sm text-muted-foreground">{t("yearHelp")}</p>
-              )}
-            </div>
+                    {t("planAcademicYearHelp")}
+                  </p>
+                )}
+                {isPlanSourceUrl && (
+                  <p
+                    id="plan-source-url-help"
+                    className="text-sm text-muted-foreground"
+                  >
+                    {t("planSourceUrlHelp")}
+                  </p>
+                )}
+                {name === "academicYear" && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("yearHelp")}
+                  </p>
+                )}
+              </div>
+            </Fragment>
           );
         })}
       </div>

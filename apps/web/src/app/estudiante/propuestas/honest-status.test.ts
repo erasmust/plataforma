@@ -1,79 +1,287 @@
-import { describe, expect, it } from "vitest";
-import {
-  analysisIdsOf,
-  honestStatus,
-  withHonestStatuses,
-} from "./honest-status";
+import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import { expect, it } from "vitest";
+import { attributedBlocks, studentDraftInput } from "./honest-status";
 
-const analyses = new Map([
-  [
-    "a1",
+it("discards client verdicts without repairing malformed items", () => {
+  const blocks = [
+    { id: "one" },
+    { id: "two", status: null },
+    { id: "three", status: "unknown" },
+    { id: "four", status: "recomendada" },
+  ];
+  expect(
+    studentDraftInput({ title: "T", blocks: [...blocks, null, "invalid"] }),
+  ).toEqual({
+    title: "T",
+    blocks: [
+      ...blocks.map(({ id }) => ({ id, status: "sin_evaluar" })),
+      null,
+      "invalid",
+    ],
+  });
+  expect(studentDraftInput(null)).toBeNull();
+  expect(studentDraftInput({ blocks: 3 })).toEqual({ blocks: 3 });
+});
+
+type Analysis = NonNullable<
+  ReturnType<Parameters<typeof attributedBlocks>[1]["get"]>
+>;
+
+const uuid = (suffix: string) =>
+  `abcdef00-0000-4000-8000-${suffix.padStart(12, "0")}`;
+
+const scope = {
+  userId: "student-a",
+  originInstitutionId: uuid("01"),
+  destinationInstitutionId: uuid("02"),
+};
+
+function item(suffix: string): ProposalBlockItem {
+  return {
+    editionId: uuid(`e${suffix}`),
+    courseId: uuid(`c${suffix}`),
+    code: `MAT-${suffix}`,
+    title: `Asignatura ficticia ${suffix}`,
+    creditsValue: "6",
+    creditsSystem: "ECTS",
+    period: "S1",
+    academicYear: "2026/2027",
+    sourceUrl: "https://guides.example.test/mat",
+    sourceDate: "2026-09-01",
+    extractionId: uuid(`f${suffix}`),
+  };
+}
+
+const block: ProposalBlock = {
+  id: uuid("10"),
+  status: "recomendada",
+  originItems: [item("11"), item("12")],
+  destinationItems: [item("13"), item("14"), item("15")],
+  analysisId: uuid("20"),
+  ruleIds: [uuid("30")],
+  citations: [
     {
-      id: "a1",
-      isPartial: false,
-      blocks: [
-        { id: "b-rec", status: "recomendada" as const },
-        { id: "b-cond", status: "condicional" as const },
+      fragmentId: uuid("31"),
+      quote: "Se estudian métodos numéricos.",
+      sourceUrl: "https://guides.example.test/mat",
+      capturedAt: "2026-09-01",
+      locator: null,
+      textFingerprint: null,
+    },
+  ],
+  notes: "Consultar el horario.",
+};
+
+const source: Analysis["blocks"][number] = {
+  id: block.id,
+  status: "condicional",
+  originCourseEditionIds: [uuid("e11"), uuid("e12")],
+  destinationCourseEditionIds: [uuid("e13"), uuid("e14"), uuid("e15")],
+};
+
+const analysis: Analysis = {
+  ...scope,
+  id: uuid("20"),
+  status: "completed",
+  isPartial: false,
+  blocks: [
+    {
+      id: uuid("99"),
+      status: "recomendada",
+      originCourseEditionIds: [uuid("e17")],
+      destinationCourseEditionIds: [uuid("e18")],
+    },
+    source,
+  ],
+};
+
+function attribute(
+  candidate: ProposalBlock = block,
+  record: Analysis = analysis,
+): ProposalBlock[] {
+  return attributedBlocks([candidate], new Map([[analysis.id, record]]), scope);
+}
+
+function manual(candidate: ProposalBlock): ProposalBlock {
+  return { ...candidate, analysisId: null, status: "sin_evaluar" };
+}
+
+it.each(["recomendada", "condicional", "sin_evaluar"] as const)(
+  "rewrites the draft with the engine status %s",
+  (status) => {
+    const candidate = {
+      ...block,
+      status: status === "recomendada" ? "condicional" : "recomendada",
+    } satisfies ProposalBlock;
+    expect(
+      attribute(candidate, { ...analysis, blocks: [{ ...source, status }] }),
+    ).toEqual([{ ...candidate, status }]);
+  },
+);
+
+it("matches the two edition sets independently of order and UUID case", () => {
+  const candidate = {
+    ...block,
+    id: block.id.toUpperCase(),
+    analysisId: analysis.id.toUpperCase(),
+    originItems: [
+      { ...item("12"), editionId: uuid("e12").toUpperCase() },
+      item("11"),
+    ],
+    destinationItems: [item("15"), item("13"), item("14")],
+  };
+  expect(attribute(candidate)).toEqual([
+    { ...candidate, status: "condicional" },
+  ]);
+});
+
+it.each([
+  [
+    "an origin edition substitution",
+    { originItems: [{ ...item("11"), editionId: uuid("e16") }, item("12")] },
+  ],
+  [
+    "a destination edition substitution",
+    {
+      destinationItems: [
+        item("13"),
+        item("14"),
+        { ...item("15"), editionId: uuid("e16") },
       ],
     },
   ],
   [
-    "a-partial",
+    "an item moved between sides",
     {
-      id: "a-partial",
-      isPartial: true,
-      blocks: [{ id: "b-p", status: "recomendada" as const }],
+      originItems: [item("13"), item("12")],
+      destinationItems: [item("11"), item("14"), item("15")],
     },
   ],
-]);
-
-describe("honest block statuses (M6-11, decision 4)", () => {
-  it("keeps the engine's status of the same block", () => {
-    expect(honestStatus({ id: "b-rec", analysisId: "a1" }, analyses)).toBe(
-      "recomendada",
-    );
-    expect(honestStatus({ id: "b-cond", analysisId: "a1" }, analyses)).toBe(
-      "condicional",
-    );
-  });
-
-  it("never lets a block be more than the engine said", () => {
-    // By hand, unknown analysis, unknown block or AI off: not evaluated.
-    expect(honestStatus({ id: "x", analysisId: null }, analyses)).toBe(
-      "sin_evaluar",
-    );
-    expect(honestStatus({ id: "b-rec", analysisId: "gone" }, analyses)).toBe(
-      "sin_evaluar",
-    );
-    expect(honestStatus({ id: "other", analysisId: "a1" }, analyses)).toBe(
-      "sin_evaluar",
-    );
-    expect(honestStatus({ id: "b-p", analysisId: "a-partial" }, analyses)).toBe(
-      "sin_evaluar",
-    );
-  });
-
-  it("rewrites the statuses a request asks for", () => {
-    const body = {
-      title: "T",
-      blocks: [
-        { id: "b-cond", analysisId: "a1", status: "recomendada" },
-        { id: "manual", analysisId: null, status: "recomendada" },
-        "not a block",
+  ["a missing edition", { originItems: [item("11")] }],
+  [
+    "an extra edition",
+    { destinationItems: [...block.destinationItems, item("16")] },
+  ],
+  [
+    "a manual item",
+    { originItems: [item("11"), { ...item("12"), editionId: null }] },
+  ],
+  [
+    "a repeated origin edition",
+    {
+      originItems: [
+        item("11"),
+        { ...item("11"), editionId: uuid("e11").toUpperCase() },
       ],
-    };
-    expect(withHonestStatuses(body, analyses)).toEqual({
-      title: "T",
+    },
+  ],
+  [
+    "a repeated destination edition",
+    { destinationItems: [item("13"), item("14"), item("14")] },
+  ],
+  ["an unknown analysis", { analysisId: uuid("98") }],
+  ["an unknown block", { id: uuid("97") }],
+  ["a manual block", { analysisId: null }],
+] satisfies [string, Partial<ProposalBlock>][])(
+  "removes attribution for %s",
+  (_, changes) => {
+    const candidate = { ...block, ...changes };
+    expect(attribute(candidate)).toEqual([manual(candidate)]);
+  },
+);
+
+it.each([
+  ["a different owner", { userId: "Student-a" }],
+  ["a different origin", { originInstitutionId: uuid("03") }],
+  ["a different destination", { destinationInstitutionId: uuid("03") }],
+  [
+    "swapped institutions",
+    {
+      originInstitutionId: scope.destinationInstitutionId,
+      destinationInstitutionId: scope.originInstitutionId,
+    },
+  ],
+  ["an analysis whose id differs from the lookup key", { id: uuid("21") }],
+  [
+    "an ambiguous block id",
+    {
       blocks: [
-        { id: "b-cond", analysisId: "a1", status: "condicional" },
-        { id: "manual", analysisId: null, status: "sin_evaluar" },
-        "not a block",
+        source,
+        { ...source, id: source.id.toUpperCase(), status: "recomendada" },
       ],
-    });
-    expect(analysisIdsOf(body)).toEqual(["a1"]);
-    // Bodies without blocks pass through for the validation to answer.
-    expect(withHonestStatuses(null, analyses)).toBeNull();
-    expect(withHonestStatuses({ blocks: 3 }, analyses)).toEqual({ blocks: 3 });
-    expect(analysisIdsOf({ blocks: "x" })).toEqual([]);
-  });
+    },
+  ],
+] satisfies [string, Partial<Analysis>][])(
+  "removes attribution for %s",
+  (_, changes) => {
+    expect(attribute(block, { ...analysis, ...changes })).toEqual([
+      manual(block),
+    ]);
+  },
+);
+
+it("rejects identical repeated editions even when both sides of the comparison repeat them", () => {
+  const candidate = { ...block, originItems: [item("11"), item("11")] };
+  const record = {
+    ...analysis,
+    blocks: [
+      {
+        ...source,
+        originCourseEditionIds: [uuid("e11"), uuid("e11").toUpperCase()],
+      },
+    ],
+  };
+  expect(attribute(candidate, record)).toEqual([manual(candidate)]);
+});
+
+it.each(["queued", "running", "failed", "needs_review"] as const)(
+  "removes attribution from a %s analysis",
+  (status) => {
+    expect(attribute(block, { ...analysis, status })).toEqual([manual(block)]);
+  },
+);
+
+it("keeps a valid partial link and removes a partial link with different editions", () => {
+  const partial = { ...analysis, isPartial: true };
+  const candidate = { ...block, originItems: [item("11"), item("16")] };
+  expect(attribute(block, partial)).toEqual([
+    { ...block, status: "sin_evaluar" },
+  ]);
+  expect(attribute(candidate, partial)).toEqual([manual(candidate)]);
+});
+
+it("removes a cross-reference between two analyses of the same editions", () => {
+  const otherSource = { ...source, id: uuid("22") };
+  const otherAnalysis = {
+    ...analysis,
+    id: uuid("21"),
+    blocks: [otherSource],
+  };
+  const candidate = { ...block, analysisId: otherAnalysis.id };
+  const analyses = new Map([
+    [analysis.id, analysis],
+    [otherAnalysis.id, otherAnalysis],
+  ]);
+  expect(attributedBlocks([candidate], analyses, scope)).toEqual([
+    manual(candidate),
+  ]);
+});
+
+it("preserves block order and contents without mutating draft blocks or analysis", () => {
+  const candidate = structuredClone(block);
+  const record = structuredClone(analysis);
+  const handAdded = { ...candidate, id: "manual-1", analysisId: null };
+  const blocks = [handAdded, candidate];
+  const original = structuredClone(blocks);
+  const result = attributedBlocks(
+    blocks,
+    new Map([[record.id, record]]),
+    scope,
+  );
+  expect(result).toEqual([
+    manual(handAdded),
+    { ...block, status: "condicional" },
+  ]);
+  expect(blocks).toEqual(original);
+  expect(record).toEqual(analysis);
 });

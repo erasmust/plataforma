@@ -13,8 +13,7 @@ import {
 } from "./fixtures/guide-contribution.ts";
 
 function setup(availability: GuideAvailability = "missing") {
-  const originals = new Map<number, Uint8Array>();
-  return { rehearsal: createRehearsal(originals, availability), originals };
+  return createRehearsal(availability);
 }
 
 it("prefers the fictional official link and keeps a PDF alternative with independent provenance and versions", async () => {
@@ -58,6 +57,35 @@ it("prefers the fictional official link and keeps a PDF alternative with indepen
   expect(originals.get(uploaded)).toEqual(pdf);
 });
 
+it("fingerprints the cleaned HTML projection in document order", async () => {
+  const { rehearsal } = setup();
+  const version = await rehearsal.submit(actors.owner, {
+    documentKind: "guide",
+    link: officialUrl,
+  });
+  const cleanText =
+    "GUIA DOCENTE FICTICIA\nCodigo: FIC-420\n\nCONTENIDOS\nConstruir modelos con datos ficticios.";
+  expect(
+    rehearsal.read(actors.owner, version, "private").fingerprints,
+  ).toMatchObject({
+    normalizedTextSha256: sha256Hex(cleanText),
+    normalizerVersion: "guide-contribution-fixture-html@2",
+  });
+  const evidence = rehearsal.reviewEvidence(actors.reviewer, version);
+  expect(evidence).toMatchObject({
+    document: {
+      sections: [
+        { heading: "GUIA DOCENTE FICTICIA", text: "Codigo: FIC-420" },
+        { heading: "CONTENIDOS", text: firstTopic },
+      ],
+    },
+    pii: { breakdown: { inlineZones: 1, emails: 1 } },
+  });
+  for (const marker of Object.values(personalMarkers)) {
+    expect(JSON.stringify(evidence)).not.toContain(marker);
+  }
+});
+
 it("retains each PDF version and fingerprints its cleaned projection separately from the original", async () => {
   const { rehearsal, originals } = setup();
   const firstPdf = makeGuidePdf();
@@ -72,12 +100,16 @@ it("retains each PDF version and fingerprints its cleaned projection separately 
   });
   const clean = rehearsal.reviewEvidence(actors.reviewer, first);
   const cleanText = clean.document.pages.map((page) => page.text).join("\n");
+  expect(cleanText).toBe(
+    "GUIA DOCENTE FICTICIA\nCodigo: FIC-420\nContacto\nCONTENIDOS\nConstruir modelos con datos ficticios.",
+  );
   expect(rehearsal.read(actors.owner, first, "private")).toMatchObject({
     version: first,
     provenance: { kind: "pdf", fixtureId: "guide-420-original" },
     fingerprints: {
       fileSha256: sha256Hex(firstPdf),
       normalizedTextSha256: sha256Hex(cleanText),
+      normalizerVersion: "guide-contribution-fixture@1",
     },
   });
   expect(sha256Hex(firstPdf)).not.toBe(sha256Hex(cleanText));
@@ -91,6 +123,37 @@ it("retains each PDF version and fingerprints its cleaned projection separately 
   expect(originals.get(second)).toEqual(secondPdf);
 });
 
+it("keeps version 1 and its original local to each rehearsal, including on removal", async () => {
+  const first = setup();
+  const second = setup();
+  const firstPdf = makeGuidePdf();
+  const secondPdf = makeGuidePdf(secondTopic);
+  for (const [scenario, pdf] of [
+    [first, firstPdf],
+    [second, secondPdf],
+  ] as const) {
+    await expect(
+      scenario.rehearsal.submit(actors.owner, { documentKind: "guide", pdf }),
+    ).resolves.toBe(1);
+  }
+
+  const firstEntry = first.rehearsal.read(actors.owner, 1, "private");
+  const secondEntry = second.rehearsal.read(actors.owner, 1, "private");
+  expect(firstEntry.fingerprints.fileSha256).toBe(sha256Hex(firstPdf));
+  expect(secondEntry.fingerprints.fileSha256).toBe(sha256Hex(secondPdf));
+  expect(first.originals.get(1)).toEqual(firstPdf);
+  expect(second.originals.get(1)).toEqual(secondPdf);
+
+  for (const exists of [true, false]) {
+    expect(first.rehearsal.remove(actors.owner, 1)).toBe(exists);
+    expectNoRetention(first);
+    expect(second.originals.get(1)).toEqual(secondPdf);
+    expect(second.rehearsal.read(actors.owner, 1, "private")).toEqual(
+      secondEntry,
+    );
+  }
+});
+
 function expectNoRetention({ rehearsal, originals }: ReturnType<typeof setup>) {
   expect(originals.size).toBe(0);
   expect(() => rehearsal.read(actors.owner, 1, "private")).toThrow("forbidden");
@@ -98,6 +161,34 @@ function expectNoRetention({ rehearsal, originals }: ReturnType<typeof setup>) {
     "forbidden",
   );
 }
+
+it.each([
+  ["official link", { link: officialUrl }],
+  ["PDF", { pdf: makeGuidePdf() }],
+] as const)(
+  "rejects submission via %s if the owner's authorization is revoked during preparation",
+  async (_, candidate) => {
+    const scenario = setup();
+    const actor = structuredClone(actors.owner);
+    const input = { documentKind: "guide", ...candidate } as const;
+    const pending = scenario.rehearsal.submit(actor, input);
+    expectNoRetention(scenario);
+    // submit has reached the preparation await and has yet to confirm.
+    actor.memberships = structuredClone(actors.revokedOwner.memberships);
+    await expect(pending).rejects.toThrow("forbidden");
+    expectNoRetention(scenario);
+
+    await expect(scenario.rehearsal.submit(actors.owner, input)).resolves.toBe(
+      1,
+    );
+    expect(scenario.rehearsal.read(actors.owner, 1, "private")).toMatchObject({
+      status: "Sin verificar",
+    });
+    expect(scenario.originals.get(1)).toEqual(
+      "pdf" in candidate ? candidate.pdf : undefined,
+    );
+  },
+);
 
 it.each(["available", "unknown"] as const)(
   "rejects a link and an allowed PDF when catalog availability is %s",

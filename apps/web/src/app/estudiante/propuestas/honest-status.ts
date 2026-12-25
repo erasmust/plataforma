@@ -1,77 +1,103 @@
-import type { AnalysisBlockStatus } from "@ea/engine";
+import type { AnalysisDetailRecord } from "@ea/engine";
+import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 
-/**
- * Honest statuses of the blocks of a draft (M6-11, decision 4 of the ficha).
- * A student does not choose a block's status:
- *
- * - a block from the engine keeps the status of its block in that analysis
- *   (draft blocks reuse the analysis block id), «sin_evaluar» when the
- *   analysis ran without AI;
- * - a block added by hand, or whose analysis block cannot be found, is
- *   «sin_evaluar».
- *
- * Applied by the draft API before saving, so a request can never mark a
- * block «recomendada» that the engine did not recommend.
- */
-
-type Analysis = {
-  id: string;
-  isPartial: boolean;
-  blocks: readonly { id: string; status: AnalysisBlockStatus }[];
+type Analysis = Pick<
+  AnalysisDetailRecord,
+  | "id"
+  | "userId"
+  | "originInstitutionId"
+  | "destinationInstitutionId"
+  | "status"
+  | "isPartial"
+> & {
+  blocks: readonly Pick<
+    AnalysisDetailRecord["blocks"][number],
+    "id" | "status" | "originCourseEditionIds" | "destinationCourseEditionIds"
+  >[];
 };
 
-export function honestStatus(
-  block: { id: string; analysisId: string | null },
-  analyses: ReadonlyMap<string, Analysis>,
-): AnalysisBlockStatus {
-  if (!block.analysisId) return "sin_evaluar";
-  const analysis = analyses.get(block.analysisId);
-  const source = analysis?.blocks.find((b) => b.id === block.id);
-  if (!analysis || !source || analysis.isPartial) return "sin_evaluar";
-  return source.status;
-}
-
-/** Analysis ids the blocks of a request body point to (shape not trusted). */
-export function analysisIdsOf(body: unknown): string[] {
-  const blocks = (body as { blocks?: unknown })?.blocks;
-  if (!Array.isArray(blocks)) return [];
-  return [
-    ...new Set(
-      blocks
-        .map((b) => (b as { analysisId?: unknown })?.analysisId)
-        .filter((id): id is string => typeof id === "string" && id !== ""),
-    ),
-  ];
-}
-
-/**
- * The request body with each block's status replaced by its honest one.
- * Anything that is not a well-formed block is left as it is for the draft
- * validation to reject.
- */
-export function withHonestStatuses(
-  body: unknown,
-  analyses: ReadonlyMap<string, Analysis>,
-): unknown {
-  if (!body || typeof body !== "object") return body;
-  const blocks = (body as { blocks?: unknown }).blocks;
-  if (!Array.isArray(blocks)) return body;
+// The HTTP API has never required clients to supply a valid verdict. Ignore
+// that field before schema validation. Only the server can upgrade the status.
+export function studentDraftInput(body: unknown): unknown {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("blocks" in body) ||
+    !Array.isArray(body.blocks)
+  )
+    return body;
   return {
     ...body,
-    blocks: blocks.map((b) => {
-      if (!b || typeof b !== "object") return b;
-      const { id, analysisId } = b as { id?: unknown; analysisId?: unknown };
-      if (typeof id !== "string") return b;
-      return {
-        ...b,
-        status: honestStatus(
-          {
-            id,
-            analysisId: typeof analysisId === "string" ? analysisId : null,
-          },
-          analyses,
-        ),
-      };
-    }),
+    blocks: body.blocks.map((block: unknown) =>
+      block && typeof block === "object" && !Array.isArray(block)
+        ? { ...block, status: "sin_evaluar" }
+        : block,
+    ),
   };
+}
+
+function normalizeUuid(id: string): string {
+  return id.trim().toLowerCase();
+}
+
+function matchesEditions(
+  items: readonly ProposalBlockItem[],
+  editionIds: readonly string[],
+): boolean {
+  const remainingIds = new Set(editionIds.map(normalizeUuid));
+  return (
+    items.length === editionIds.length &&
+    remainingIds.size === editionIds.length &&
+    items.every(
+      ({ editionId }) =>
+        editionId !== null && remainingIds.delete(normalizeUuid(editionId)),
+    )
+  );
+}
+
+/** Rewrites draft statuses using completed analyses indexed by canonical UUID. */
+export function attributedBlocks(
+  blocks: readonly ProposalBlock[],
+  analyses: ReadonlyMap<string, Analysis>,
+  scope: {
+    userId: string;
+    originInstitutionId: string;
+    destinationInstitutionId: string;
+  },
+): ProposalBlock[] {
+  return blocks.map((block) => {
+    const analysisId = block.analysisId && normalizeUuid(block.analysisId);
+    const analysis = analysisId ? analyses.get(analysisId) : undefined;
+    if (
+      analysis &&
+      normalizeUuid(analysis.id) === analysisId &&
+      analysis.status === "completed" &&
+      analysis.userId === scope.userId &&
+      normalizeUuid(analysis.originInstitutionId) ===
+        normalizeUuid(scope.originInstitutionId) &&
+      normalizeUuid(analysis.destinationInstitutionId) ===
+        normalizeUuid(scope.destinationInstitutionId)
+    ) {
+      const blockId = normalizeUuid(block.id);
+      const [source, ...duplicates] = analysis.blocks.filter(
+        ({ id }) => normalizeUuid(id) === blockId,
+      );
+      if (
+        source &&
+        duplicates.length === 0 &&
+        matchesEditions(block.originItems, source.originCourseEditionIds) &&
+        matchesEditions(
+          block.destinationItems,
+          source.destinationCourseEditionIds,
+        )
+      ) {
+        return {
+          ...block,
+          status: analysis.isPartial ? "sin_evaluar" : source.status,
+        };
+      }
+    }
+
+    return { ...block, status: "sin_evaluar", analysisId: null };
+  });
 }

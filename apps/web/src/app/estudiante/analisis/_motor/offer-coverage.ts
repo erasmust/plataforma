@@ -5,7 +5,7 @@ import {
   type PlacementEvidence,
   placementKey,
 } from "../../placement";
-import type { SemesterInput } from "./semester";
+import type { SemesterInput, SemesterRehearsal } from "./semester";
 import { rankSemesters, type SemesterAssessment } from "./semester-ranking";
 
 type Selection = Omit<
@@ -18,11 +18,52 @@ export type OfferCase = Pick<SemesterInput, "destinationEditions" | "links"> & {
   assessments: readonly SemesterAssessment[];
 };
 
+function coverageGaps(
+  selection: Selection,
+  destinations: OfferCase["destinationEditions"],
+  rehearsal: SemesterRehearsal,
+) {
+  const missing = new Set(rehearsal.missingOriginCourseIds);
+  const unverified = new Set(rehearsal.unverifiedEditionIds);
+  // Only editions unique across both sides reach the credit check.
+  const unsupported = new Set(
+    rehearsal.creditIssues.map((issue) => issue.editionId),
+  );
+  const unverifiedSources = new Set(rehearsal.unverifiedCreditSourceEditionIds);
+  // Match semester identity without trimming. Keep every original position,
+  // including duplicates collapsed into one unverified ID by the rehearsal.
+  function positions(
+    editions: OfferCase["destinationEditions"],
+    ids: Set<string>,
+  ) {
+    return editions.flatMap(({ editionId }, i) =>
+      ids.has(editionId.toLowerCase()) ? [i] : [],
+    );
+  }
+  return {
+    unverifiedDestinationEditions: positions(destinations, unverified),
+    missingOriginSelections: selection.selectedOriginCourseIds.flatMap(
+      (id, i) => (missing.has(id.toLowerCase()) ? [i] : []),
+    ),
+    unsupportedOriginCredits: positions(selection.originEditions, unsupported),
+    unsupportedDestinationCredits: positions(destinations, unsupported),
+    unverifiedOriginCreditSources: positions(
+      selection.originEditions,
+      unverifiedSources,
+    ),
+    unverifiedDestinationCreditSources: positions(
+      destinations,
+      unverifiedSources,
+    ),
+  };
+}
+
 function missingReason(
   result: ReturnType<typeof rankSemesters>,
   editions: OfferCase["destinationEditions"],
 ) {
   const { rehearsal, groups, outside } = result;
+  if (rehearsal.invalidAsOf) return "invalid_as_of";
   // A verified judgment can fail a restriction or lack a comparable total.
   // Neither makes it a recommendation. Unjudged options remain in outside.
   if (groups.length || outside.some((option) => option.evaluation)) return null;
@@ -75,6 +116,7 @@ export function offerCoverage(
     assessed: number[];
     outside: ReturnType<typeof rankSemesters>["outside"][number]["reason"][];
     exclusions: { edition: number; rules: number[] }[];
+    gaps: ReturnType<typeof coverageGaps>;
     reason: ReturnType<typeof missingReason>;
   }[] = [];
   for (const [index, item] of cases.entries()) {
@@ -131,12 +173,14 @@ export function offerCoverage(
         .filter((entry) => entry.evaluation)
         .map((entry) => entry.key),
     ]);
-    const exclusions = result.rehearsal.excludedByRule.map((course) => {
+    const exclusions = result.rehearsal.excludedByRule.flatMap((course) => {
+      const edition = destinationEditions.findIndex(
+        (e) => e.editionId.toLowerCase() === course.editionId,
+      );
+      if (edition < 0) return [];
       const verdicts = [...course.periodVerdicts, ...course.languageVerdicts];
       return {
-        edition: destinationEditions.findIndex(
-          (e) => e.editionId.toLowerCase() === course.editionId,
-        ),
+        edition,
         rules: rules.flatMap((rule, i) =>
           verdicts.some(
             (v) => v.verdict === "no_cumple" && v.ruleId === rule.id,
@@ -153,6 +197,7 @@ export function offerCoverage(
       ),
       outside: result.outside.map((option) => option.reason),
       exclusions,
+      gaps: coverageGaps(selection, destinationEditions, result.rehearsal),
       reason,
     });
   }

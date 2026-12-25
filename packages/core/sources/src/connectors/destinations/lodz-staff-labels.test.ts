@@ -59,12 +59,26 @@ function assertStaffExcluded(
 }
 
 describe("FU-10 · Lodz academic responsibility staff labels", () => {
+  it("keeps an empty ambiguous projection partial and independent of withheld names", async () => {
+    const capture = (name: string) =>
+      computeFingerprints(
+        lodzInput(
+          `<html><body><main><p>Lecturer: 1. STAFF</p><p>2. ${name}</p></main></body></html>`,
+        ),
+        lodzConnector.normalizer,
+      );
+    const first = await capture("MARKER");
+    const second = await capture("ANOTHER");
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizerVersion).toBe(`${LODZ_NORMALIZER_VERSION}+partial`);
+    expect(second.normalizedTextSha256).toBe(first.normalizedTextSha256);
+  });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.0");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.0");
+    expect(lodzExtractionProfile.version).toBe("1.3.2");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.2");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.0",
+      "lodz-sylabus-html-norm@1.3.2",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -81,7 +95,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.0",
+      "rules@1.0.0+lodz-sylabus-html@1.3.2",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -94,6 +108,8 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       aghExtractionProfile.pii?.htmlStructuredInlineFields,
     ).toBeUndefined();
     expect(lodzExtractionProfile.pii?.htmlStructuredInlineFields).toBe(true);
+    expect(aghExtractionProfile.pii?.htmlStaffLists).toBeUndefined();
+    expect(lodzExtractionProfile.pii?.htmlStaffLists).toBe(true);
 
     const aghGuide = {
       bytes: utf8(`<html><body><main>
@@ -183,6 +199,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       (marker: string) => `
         <div class="table-responsive">
           <span class="cc-table-header">Contents - detailed selection</span>
+          <p>Transactions and MVCC isolation.</p>
           <table>
             <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
             <tr><td>Chair of the Programme Board</td><td>${marker}</td></tr>
@@ -1714,15 +1731,127 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     },
   );
 
+  const contentsHeading = "<h2>Course contents</h2>";
+  const firstTopic = "Relational algebra and query plans.";
+  const nextTopic = "Transactions and MVCC isolation.";
+  const neighboringTopics = `${contentsHeading}<p>${firstTopic}</p><p>${nextTopic}</p>`;
+
+  const horizontalStaffTable = (
+    withThead: boolean,
+    staffHeader: string,
+    staffValue: string,
+  ) => {
+    const header = `<tr><th>Topic</th><th>${staffHeader}</th></tr>`;
+    const row = `<tr><td>${firstTopic}</td><td>${staffValue}</td></tr>`;
+    return `
+      ${contentsHeading}
+      <table>${withThead ? `<thead>${header}</thead><tbody>${row}</tbody>` : header + row}</table>
+      <p>${nextTopic}</p>
+    `;
+  };
+
   it.each([
+    [
+      "horizontal table with thead",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Chair of the Programme Board:<br/>${m1}`,
+          m2,
+        ),
+      "tableColumns" as const,
+      [],
+    ],
+    [
+      "horizontal table without thead",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          false,
+          `Chair of the Programme Board:<br/>${m1}`,
+          m2,
+        ),
+      "tableColumns" as const,
+      [],
+    ],
+    [
+      "horizontal table with a staff header split across three lines",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Chair of<br>the Programme<br>Board: ${m1}`,
+          m2,
+        ),
+      undefined,
+      [],
+    ],
+    [
+      "horizontal table with Hours before an inline staff label in the same header",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Hours<br>Chair of the Programme Board: ${m1}`,
+          m2,
+        ),
+      undefined,
+      [],
+      ["Topic: Hours"],
+    ],
+    [
+      "bare paragraph label with trailing br followed by a value paragraph",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the Programme Board<br/></p><p>${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with colon after br",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the Programme Board<br/>: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with closing parenthesis after br",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the Programme Board (Przewodniczący Rady Kierunku<br/>) ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with programme board label split by br",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the<br/>Programme Board: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with a staff label split across four lines",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of<br>the<br>Programme<br>Board: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      undefined,
+      [],
+    ],
     [
       "h2 heading with colon and br-split value followed by paragraph",
       (m1: string, m2: string) => `
         <h2>Chair of the Programme Board:<br/>${m1}</h2>
         <p>${m2}</p>
-        <h2>Course contents</h2>
-        <p>Relational algebra and query plans.</p>
-        <p>Transactions and MVCC isolation.</p>
+        ${neighboringTopics}
       `,
       "sections" as const,
       [],
@@ -1733,8 +1862,8 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         <div class="table-responsive">
           <span class="cc-table-header">Contents - detailed selection</span>
           <table>
-            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
-            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+            <tr><td>1.</td><td>${firstTopic}</td></tr>
+            <tr><td>2.</td><td>${nextTopic}</td></tr>
           </table>
         </div>
         <div class="table-responsive">
@@ -1756,9 +1885,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
           <dt>Chair of the Programme Board:<br/>${m1}</dt>
           <dd>${m2}</dd>
         </dl>
-        <h2>Course contents</h2>
-        <p>Relational algebra and query plans.</p>
-        <p>Transactions and MVCC isolation.</p>
+        ${neighboringTopics}
       `,
       "inlineZones" as const,
       [],
@@ -1770,16 +1897,14 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
           <tr><th>Chair of the Programme Board:<br/>${m1}</th><td>${m2}</td></tr>
           <tr><th>Form of verification</th><td>Exam</td></tr>
         </table>
-        <h2>Course contents</h2>
-        <p>Relational algebra and query plans.</p>
-        <p>Transactions and MVCC isolation.</p>
+        ${neighboringTopics}
       `,
       "inlineZones" as const,
       ["Form of verification: Exam"],
     ],
   ])(
-    "removes multiline colon-labeled %s and its following value across extraction and AR-13",
-    async (_caseName, renderBody, expectedCounter, extraPreserved) => {
+    "removes staff label and values from %s across extraction and AR-13",
+    async (_caseName, renderBody, expectedCounter, extraPreserved, extraContents = []) => {
       const buildGuide = (m1: string, m2: string) =>
         lodzInput(`<html><body><main>
           <div class="syllabus-name">Synthetic Relational Databases</div>
@@ -1802,11 +1927,17 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       const normalized = await lodzConnector.normalizer.normalize(first);
 
       assertStaffExcluded(extraction, normalized, [
-        "Chair of the Programme Board",
+        "Chair",
+        "Programme",
+        "Board",
+        "Przewodniczący Rady Kierunku",
         "MARKER-1-ALPHA",
         "MARKER-2-ALPHA",
       ]);
-      expect(extraction.pii.breakdown[expectedCounter]).toBeGreaterThan(0);
+      const { breakdown, totalRemoved } = extraction.pii;
+      expect(
+        expectedCounter ? breakdown[expectedCounter] : totalRemoved,
+      ).toBeGreaterThan(0);
       expect(extraction.qualityReport.needsReview).toBe(false);
       expect(extraction.fields).toMatchObject({
         code: "W02-CSC-1SO-04032-00",
@@ -1815,12 +1946,12 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         period: "Semester 3",
         languages: ["English"],
       });
-      expect(extraction.fields.contents).toContain(
-        "Relational algebra and query plans.",
-      );
-      expect(extraction.fields.contents).toContain(
-        "Transactions and MVCC isolation.",
-      );
+      const fragmentsText = allFragmentText(extraction);
+      for (const text of [firstTopic, nextTopic, ...extraContents]) {
+        expect(extraction.fields.contents).toContain(text);
+        expect(fragmentsText).toContain(text);
+        expect(normalized).toContain(text);
+      }
       for (const expectedText of extraPreserved) {
         expect(normalized).toContain(expectedText);
       }
@@ -1880,5 +2011,641 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     expect(normalized).toContain("Period: Semester 3");
     expect(normalized).toContain("Form of verification");
     expect(normalized).toContain("Exam");
+  });
+
+  it.each([
+    "Academic teacher-led discussions",
+    "Lecturer-led discussions on graphs",
+    "Lecturer-led Discussions on Graph Theory",
+    "Course instructor-led Workshops on Data Structures",
+    "Lecturer-led interactive small group exercises",
+    "Lecturer-led problem-based learning",
+    "Lecturer-led Group Discussions",
+    "Lecturer-led collaborative problem solving in small groups",
+  ])("keeps the teaching section under %s", async (heading) => {
+    const sample = lodzInput(`<html><body><main>
+      <h2>Lecturer-MARKER</h2><p>STAFFMARK</p>
+      <h2>Academic teacher-MARKER</h2><p>STAFFMARK</p>
+      <h2>${heading}</h2><p>Graph traversal workshop.</p>
+      ${contentsHeading}<p>${firstTopic}</p>
+    </main></body></html>`);
+    const result = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    assertStaffExcluded(result, normalized, ["STAFFMARK", "MARKER"]);
+    expect(allSerializedSections(result)).toContain(heading);
+    expect(normalized).toContain(heading);
+    expect(allSerializedSections(result)).toContain(
+      "Graph traversal workshop.",
+    );
+    expect(normalized).toContain("Graph traversal workshop.");
+  });
+
+  it.each([
+    "Lecturer-led discussions on graphs with marker person",
+    "Academic teacher-led discussions on graphs by marker person",
+    "Course coordinator-led seminars on graph theory for marker person",
+    "Lecturer-led discussions on graphs<br>with marker person",
+    "Lecturer-led discussions on graphs: marker person",
+    "Lecturer-led Discussions on Graph Theory With Marker Person",
+    "Lecturer-led discussions on marker person",
+    "Lecturer-led discussions on graphs marker person",
+    "Teaching staff-led marker person workshops",
+    "Lecturer-led marker affiliation",
+    "Lecturer-led collaborative problem solving in small groups under marker person",
+  ])("excludes the entire ambiguous section under %s", async (heading) => {
+    const guide = (section: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Relational Databases</div>
+        <dl>
+          <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+          <dt>Total ECTS points</dt><dd>4</dd>
+        </dl>
+        ${section}
+        ${neighboringTopics}
+      </main></body></html>`);
+    const section = (value: string) => `<h2>${heading}</h2><p>${value}</p>`;
+    const sample = guide(section("STAFFMARK"));
+    const result = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    assertStaffExcluded(result, normalized, [
+      "marker",
+      "Marker",
+      "STAFFMARK",
+      "-led",
+    ]);
+    for (const topic of [firstTopic, nextTopic]) {
+      expect(result.fields.contents).toContain(topic);
+      expect(normalized).toContain(topic);
+    }
+    const actual = await computeFingerprints(sample, lodzConnector.normalizer);
+    for (const other of [section("REPLACEMENT"), ""]) {
+      const compared = await computeFingerprints(
+        guide(other),
+        lodzConnector.normalizer,
+      );
+      expect(actual.fileSha256).not.toBe(compared.fileSha256);
+      expect(actual.normalizedTextSha256).toBe(compared.normalizedTextSha256);
+    }
+  });
+
+  const splitIndices = [
+    "2<br>. 1",
+    "2</p><p>.1",
+    "2<br>. 1.",
+    "2</p><p>. 1<br>. 3",
+    "2.<br>1</p><p>.<br>3.",
+    "(2<br>. 1)",
+    "(</p><p>2<br>.1<br>)",
+  ];
+  it.each(
+    splitIndices.flatMap((index) =>
+      ["Course contents", "Teaching methods"].map((heading) => ({
+        index,
+        heading,
+      })),
+    ),
+  )(
+    "protects the value of split index $index in $heading",
+    async ({ index, heading }) => {
+      const guide = (value: string) =>
+        lodzInput(`<html><body><main>
+      ${neighboringTopics}
+      <h2>${heading}</h2>
+      <p>Lecturer: 1. STAFFMARK</p><p>${index}</p><p>${value}</p>
+      <p>Graph traversal workshop.</p>
+    </main></body></html>`);
+      const fingerprints = [];
+      for (const marker of ["MARKER", "REPLACEMENT"]) {
+        const sample = guide(marker);
+        const result = await extractDocument(sample, lodzExtractionProfile);
+        const normalized = await lodzConnector.normalizer.normalize(sample);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+        expect(allSerializedSections(result)).toContain(
+          "Graph traversal workshop.",
+        );
+        expect(normalized).toContain("Graph traversal workshop.");
+        assertStaffExcluded(result, normalized, [
+          "Lecturer",
+          "STAFFMARK",
+          marker,
+        ]);
+        fingerprints.push(
+          await computeFingerprints(sample, lodzConnector.normalizer),
+        );
+      }
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+      expect(fingerprints[0]?.normalizedTextSha256).toBe(
+        fingerprints[1]?.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each<{
+    name: string;
+    html: string;
+    cleanHtml?: string;
+    publicTopic?: string;
+    beforeContents?: string;
+    requiresReview?: true;
+    preserved: readonly string[];
+    forbidden?: readonly string[];
+  }>([
+    {
+      name: "an academic paragraph after a staff label with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>Form of verification: Exam</p>`,
+      preserved: ["Form of verification: Exam"],
+    },
+    {
+      name: "a br-separated academic label and value after a staff paragraph",
+      html: `<p>Chair of the Programme Board<br></p><p>Form of verification<br>Exam</p>`,
+      preserved: ["Form of verification", "Exam"],
+    },
+    {
+      name: "an academic value under a mixed staff and hours table header",
+      html: `<table>
+        <tr><th>Topic</th><th>Chair of the Programme Board:<br>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Indexes: 15"],
+    },
+    {
+      name: "the Hours header and value after a staff label split by br",
+      html: `<table>
+        <tr><th>Topic</th><th>Chair of the<br>Programme Board:<br>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Topic: Hours", "Indexes: 15"],
+    },
+    {
+      name: "a staff label split by two br elements between academic paragraphs",
+      html: `<p>Chair of<br>the Programme<br>Board: MARKER</p>`,
+      preserved: [],
+    },
+    {
+      name: "the Hours header with a staff label split across divs",
+      html: `<table>
+        <tr><th>Topic</th><th>Hours<div>Chair of the</div><div>Programme Board: MARKER</div></th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      cleanHtml: `<table>
+        <tr><th>Topic</th><th>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Topic: Hours", "Indexes: 15"],
+    },
+    {
+      name: "course assessment after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>Course assessment: Exam</p>`,
+      cleanHtml: `<p>Course assessment: Exam</p>`,
+      preserved: ["Course assessment: Exam"],
+    },
+    {
+      name: "a corroborated numbered topic after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      cleanHtml: `<p>1. Indexing and query optimization.</p>`,
+      publicTopic: "Indexing and query optimization.",
+      preserved: ["1. Indexing and query optimization."],
+    },
+    {
+      name: "a numbered topic corroborated by the next public paragraph",
+      html: `<p>Chair of the Programme Board<br></p><p>1. ${nextTopic}</p>`,
+      cleanHtml: `<p>1. ${nextTopic}</p>`,
+      preserved: [`1. ${nextTopic}`],
+    },
+    {
+      name: "an uncorroborated numbered line after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "Indexing and query optimization."],
+    },
+    {
+      name: "a numbered staff name after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Prof. MARKER Z.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "Prof.", "MARKER", "Z."],
+    },
+    {
+      name: "a numbered bare staff value after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. MARKER.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+    },
+    {
+      name: "a corroborated numbered topic after a staff value in the same table cell",
+      html: `<table><tr><td><div>Chair of the Programme Board</div><div>MARKER</div><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      cleanHtml: `<table><tr><td><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      publicTopic: "Indexing and query optimization.",
+      preserved: ["1. Indexing and query optimization."],
+    },
+    {
+      name: "an uncorroborated numbered line after a staff value in the same table cell",
+      html: `<table><tr><td><div>Chair of the Programme Board</div><div>MARKER</div><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "MARKER", "Indexing and query optimization."],
+    },
+    {
+      name: "a comma-separated compound staff label with a colon value",
+      html: `<p>Course coordinator, Lecturer: MARKER-COMMA</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Course coordinator", "Lecturer", "MARKER-COMMA"],
+    },
+    {
+      name: "a semicolon-separated compound staff label with a colon value",
+      html: `<p>Chair of the Programme Board; Course coordinator: MARKER-SEMICOLON</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of the Programme Board",
+        "Course coordinator",
+        "MARKER-SEMICOLON",
+      ],
+    },
+    {
+      name: "a numbered lowercase person and affiliation after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Marker person of faculty and department.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of",
+        "Marker",
+        "person of faculty and department",
+        "1. Marker person of faculty and department.",
+      ],
+    },
+    {
+      name: "a numbered lowercase affiliation sharing a topic term after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Marker unit of algebra and logic.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of",
+        "Marker",
+        "unit of algebra and logic",
+        "1. Marker unit of algebra and logic.",
+      ],
+    },
+    {
+      name: "a numbered -ing affiliation with of sharing a topic term after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Markering of relational engineering.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of",
+        "Markering",
+        "of relational engineering",
+        "1. Markering of relational engineering.",
+      ],
+    },
+    {
+      name: "a numbered line matching only part of a public topic",
+      publicTopic: "Advanced Indexing and query optimization.",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "1. Indexing and query optimization."],
+    },
+    {
+      name: "a numbered line repeated in another section only",
+      beforeContents: `<h2>Teaching methods</h2><p>Indexing and query optimization.</p>`,
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "1. Indexing and query optimization."],
+    },
+    {
+      name: "a staff value separated by a hyphen without spaces",
+      html: "<p>Lecturer-MARKER Z.</p>",
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Lecturer", "MARKER", "Z."],
+    },
+    {
+      name: "a numbered list after a wrapped role",
+      html: `<div><p>Lecturer<br></p></div><p>1. MARKER A.</p><p>2. MARKER B.</p>`,
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a numbered list after a separate staff value",
+      html: "<p>Lecturer</p><p>MARKER A.</p><p>2. MARKER B.</p>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    ...[
+      "<p>Lecturer: 1.</p><p>MARKER</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>2<br>. MARKER B.</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>2<br>.<br>MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
+      "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd></dl><p>2. MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1.</td></tr></table><p>MARKER</p>",
+      "<dl><dt>Lecturer</dt><dd>1.</dd></dl><p>MARKER</p>",
+      "<p>Lecturer-1.</p><p>MARKER</p>",
+      ...[",<br>1.", ";<br>1.", "/<br>1.", ": 1.1.", ": 1 .", ": (1 . 2)"].map(
+        (index) => `<p>Lecturer${index}</p><p>MARKER</p>`,
+      ),
+      ...[",", ";", "/"].map(
+        (delimiter) => `<p>Lecturer${delimiter}1.</p><p>MARKER</p>`,
+      ),
+      "<p>Lecturer: 1. MARKER A.</p><p>(2) MARKER B.</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>2 MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr></tr></table><p>2. MARKER B.</p>",
+      "<table><tr><th>Hours</th><td>30</td><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td><th>Hours</th><td>30</td></tr></table><p>2. MARKER B.</p>",
+      "<dl><div><dt>Lecturer</dt><dd>1. MARKER A.</dd></div></dl><p>2. MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr><td>2. MARKER B.</td></tr></table>",
+    ].flatMap((body) =>
+      [false, true].map((teaching) => ({
+        name: `a staff continuation in ${teaching ? "methods" : "contents"} after ${body}`,
+        beforeContents: teaching ? `<h2>Teaching methods</h2>${body}` : "",
+        html: teaching ? "" : body,
+        cleanHtml: teaching
+          ? undefined
+          : body.includes("<th>Hours")
+            ? "<table><tr><th>Hours</th><td>30</td></tr></table>"
+            : "",
+        requiresReview: true as const,
+        preserved: [],
+      })),
+    ),
+    ...["2.", "2 .", "(2)", "2.1."].flatMap((index) =>
+      [false, true].map((corroborated) => ({
+        name: `a numbered row ${index} after a staff field, corroborated: ${corroborated}`,
+        html: `<table><tr><td>1.</td><td>Graph theory</td></tr><tr><td>Lecturer</td><td>MARKER A.</td></tr><tr><td>${index}</td><td>Distributed transaction processing.</td></tr></table>`,
+        publicTopic: corroborated
+          ? "Distributed transaction processing."
+          : undefined,
+        requiresReview: corroborated ? undefined : (true as const),
+        preserved: ["Graph theory"],
+        forbidden: corroborated
+          ? ["MARKER"]
+          : ["MARKER", "Distributed transaction processing."],
+      })),
+    ),
+    {
+      name: "a public numbered topic after an independent academic field",
+      html: "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd><dt>Hours</dt><dd>30</dd></dl><p>2. Graph theory</p>",
+      cleanHtml: "<dl><dt>Hours</dt><dd>30</dd></dl><p>2. Graph theory</p>",
+      preserved: ["Graph theory"],
+    },
+    {
+      name: "unspaced numbering after a staff value",
+      html: "<p>Lecturer: 1. MARKER A.</p><p>2.MARKER B.</p>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a staff list index separated by a line break",
+      html: "<p>Lecturer: 1. MARKER A.</p><p>2.<br>MARKER B.</p>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "an ordered staff list outside a wrapper",
+      html: "<div><p>Lecturer<br></p></div><ol><li>MARKER A.</li><li><p>MARKER B.</p></li></ol>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a numbered list in a separate teaching section",
+      beforeContents:
+        "<h2>Teaching methods</h2><p>Lecturer: 1. MARKER A.</p><p>2. MARKER B.</p>",
+      html: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a numbered list beginning on the staff label line",
+      html: `<p>Lecturer: 1. MARKER A.</p><p>2. MARKER B.</p>`,
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a repeated numbered affiliation wrapped in a different container",
+      html: `<p>Lecturer<br></p><p>1. Marker unit of algebra and logic.</p>
+        <div><p>2. Marker unit of algebra and logic.</p></div>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Lecturer", "Marker", "unit of algebra and logic"],
+    },
+    ...[
+      "discussions",
+      "group discussions",
+      "small group tutorials",
+      "discussions on graphs",
+      "discussions on operating systems",
+      "collaborative problem solving in small groups",
+      "hands-on exploration of graph algorithms.",
+      "case studies on graph traversal",
+      "small group work on graphs",
+    ].map((method) => ({
+      name: `a hyphenated teaching method in an academic paragraph: ${method}`,
+      html: `<p>Lecturer-led ${method}</p>`,
+      preserved: [`Lecturer-led ${method}`],
+    })),
+    {
+      name: "method followed by an independent topic after a break",
+      html: "<p>Lecturer-led discussions on operating systems<br>Distributed systems.</p>",
+      preserved: [
+        "Lecturer-led discussions on operating systems",
+        "Distributed systems.",
+      ],
+    },
+    {
+      name: "method with a staff attribution in the next paragraph",
+      html: "<p>Lecturer-led discussions on operating systems</p><p>with MARKER</p>",
+      cleanHtml: "<p>Lecturer-led discussions on operating systems</p>",
+      preserved: ["Lecturer-led discussions on operating systems"],
+      forbidden: ["MARKER"],
+    },
+    {
+      name: "a detached staff connector before its value",
+      html: "<p>Lecturer-led discussions on operating systems</p><p>with</p><p>MARKER</p>",
+      cleanHtml: "<p>Lecturer-led discussions on operating systems</p>",
+      preserved: ["Lecturer-led discussions on operating systems"],
+      forbidden: ["MARKER"],
+    },
+    {
+      name: "a sentence describing the work of students after a method",
+      html: "<p>Lecturer-led discussions on operating systems</p><p>With graph algorithms, students model networks.</p>",
+      preserved: [
+        "Lecturer-led discussions on operating systems",
+        "With graph algorithms, students model networks.",
+      ],
+    },
+    {
+      name: "method followed by an independent academic field after a break",
+      html: "<p>Lecturer-led discussions on operating systems<br>Hours: 30</p>",
+      preserved: ["Lecturer-led discussions on operating systems", "Hours: 30"],
+    },
+    ...[
+      "-led MARKER",
+      "-led discussions: MARKER",
+      "-led discussions with Prof. MARKER",
+      " - led MARKER",
+      "-led-MARKER",
+      "-led discussions MARKER",
+      "-led marker person",
+      "-led marker person of faculty and department",
+      "-led discussions by marker person",
+      "-led discussions on graphs with marker person",
+      "-led discussions on operating systems with marker person",
+      "-led discussions on operating systems<br>with MARKER",
+      "-led discussions on graphs<br>MARKER",
+      "-led group work<br>with MARKER",
+      "-led case studies on graph traversal by marker person",
+    ].map((suffix) => ({
+      name: `a personal value after a hyphen: ${suffix}`,
+      html: `<p>Lecturer${suffix}</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Lecturer", "MARKER", "marker person"],
+    })),
+    ...splitIndices.map((index) => ({
+      name: `a corroborated topic after a split index ${index}`,
+      html: `<p>Lecturer: MARKER</p><p>${index}</p><p>Graph theory and logic.</p>`,
+      cleanHtml: `<p>${index}</p><p>Graph theory and logic.</p>`,
+      publicTopic: "Graph theory and logic.",
+      preserved: ["Graph theory and logic."],
+    })),
+    ...["2<br>. 1<br>", "2</p><p>. 1 ", "(2<br>.1) "].map((index) => ({
+      name: `an independently corroborated topic sharing an index line ${index}`,
+      html: `<p>Lecturer: MARKER</p><p>${index}Graph theory and logic.</p>`,
+      cleanHtml: `<p>${index}Graph theory and logic.</p>`,
+      publicTopic: "Graph theory and logic.",
+      preserved: ["Graph theory and logic."],
+    })),
+    ...["2 . 1", "2 . 1.", "2", "(2 . 1)"].map((index) => ({
+      name: `a corroborated topic with index ${index}`,
+      html: `<p>Lecturer: MARKER</p><p>${index} Graph theory and logic.</p>`,
+      cleanHtml: `<p>${index} Graph theory and logic.</p>`,
+      publicTopic: "Graph theory and logic.",
+      preserved: [`${index} Graph theory and logic.`],
+    })),
+    {
+      name: "a numbered affiliation repeated only in personal text",
+      html: `<p>Lecturer<br></p><p>Markering of relational engineering.</p>
+        <p>Chair of the Programme Board<br></p><p>1. Markering of relational engineering.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Lecturer",
+        "Chair of",
+        "Markering",
+        "of relational engineering",
+      ],
+    },
+  ])("handles $name in Course contents", async (testCase) => {
+    const { html, cleanHtml, preserved, forbidden } = testCase;
+    const buildGuide = (body: string) =>
+      lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Relational Databases</div>
+      <dl>
+        <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+        <dt>Total ECTS points</dt><dd>4</dd>
+        <dt>Period</dt><dd>Semester 3</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      ${testCase.beforeContents ?? ""}
+      ${contentsHeading}
+      <p>${firstTopic}</p>
+      ${testCase.publicTopic ? `<p>${testCase.publicTopic}</p>` : ""}
+      ${body}
+      <p>${nextTopic}</p>
+    </main></body></html>`);
+
+    const sample = buildGuide(html);
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    const sectionsText = allSerializedSections(extraction);
+    const fieldsText = JSON.stringify(extraction.fields);
+    const fragmentsText = allFragmentText(extraction);
+    const contentFragments = extraction.fragments
+      .filter((fragment) => fragment.field === "contents")
+      .map((fragment) => fragment.text)
+      .join("\n");
+
+    expect
+      .soft(extraction.qualityReport.needsReview)
+      .toBe(testCase.requiresReview ?? false);
+    if (testCase.requiresReview) {
+      const capture = await computeFingerprints(
+        sample,
+        lodzConnector.normalizer,
+      );
+      expect
+        .soft(capture.normalizerVersion)
+        .toBe(`${LODZ_NORMALIZER_VERSION}+partial`);
+      expect
+        .soft(extraction.qualityReport.reasons)
+        .toContain("ambiguous_name_boundary");
+    }
+    expect.soft(extraction.fields).toMatchObject({
+      code: "W02-CSC-1SO-04032-00",
+      title: "Synthetic Relational Databases",
+      credits: { value: "4", system: "ECTS", raw: "4" },
+      period: "Semester 3",
+      languages: ["English"],
+    });
+    const publicTopics = testCase.publicTopic ? [testCase.publicTopic] : [];
+    if (testCase.publicTopic && !testCase.requiresReview) {
+      expect(
+        (await computeFingerprints(sample, lodzConnector.normalizer))
+          .normalizerVersion,
+      ).toBe(LODZ_NORMALIZER_VERSION);
+      expect(contentFragments.split(testCase.publicTopic)).toHaveLength(3);
+      expect(
+        extraction.fields.contents?.split(testCase.publicTopic),
+      ).toHaveLength(3);
+      expect(normalized?.split(testCase.publicTopic)).toHaveLength(3);
+    }
+    for (const text of [firstTopic, ...publicTopics, ...preserved, nextTopic]) {
+      expect.soft(extraction.fields.contents).toContain(text);
+      expect.soft(contentFragments).toContain(text);
+      expect.soft(normalized).toContain(text);
+    }
+    const extractedPayload = JSON.stringify(extraction);
+    for (const staffText of forbidden ?? ["MARKER", "Chair of"]) {
+      expect.soft(sectionsText).not.toContain(staffText);
+      expect.soft(fieldsText).not.toContain(staffText);
+      expect.soft(fragmentsText).not.toContain(staffText);
+      expect.soft(extractedPayload).not.toContain(staffText);
+      expect.soft(normalized).not.toContain(staffText);
+    }
+    if (cleanHtml !== undefined) {
+      const actual = await computeFingerprints(
+        sample,
+        lodzConnector.normalizer,
+      );
+      const clean = await computeFingerprints(
+        buildGuide(cleanHtml),
+        lodzConnector.normalizer,
+      );
+      expect.soft(actual.fileSha256).not.toBe(clean.fileSha256);
+      expect.soft(actual.normalizedTextSha256).toBe(clean.normalizedTextSha256);
+    }
   });
 });

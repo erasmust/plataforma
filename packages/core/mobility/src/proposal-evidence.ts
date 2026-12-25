@@ -308,6 +308,38 @@ export type ResolvedProposalReferences = {
   fragmentById: Map<string, FragmentSnapshotRecord>;
 };
 
+export function catalogBlockItems(
+  block: ProposalBlock,
+  resolved: ResolvedProposalReferences,
+  target: "draft" | "version",
+) {
+  const enrichItem = (item: ProposalBlockItem): ProposalBlockItem => {
+    if (!item.editionId) return { ...item };
+    const ed = resolved.editionById.get(normalizeUuid(item.editionId));
+    if (!ed) return { ...item };
+    return {
+      editionId: ed.editionId,
+      courseId: ed.courseId,
+      code: ed.code,
+      title: ed.title,
+      creditsValue: ed.creditsValue,
+      creditsSystem: ed.creditsSystem,
+      period: ed.periodNormalized,
+      academicYear: ed.academicYear,
+      sourceUrl: ed.sourceUrl ?? (target === "version" ? item.sourceUrl : null),
+      sourceDate:
+        ed.capturedAt?.toISOString() ??
+        (target === "version" ? item.sourceDate : null),
+      extractionId: ed.extractionId,
+    };
+  };
+
+  return {
+    originItems: block.originItems.map(enrichItem),
+    destinationItems: block.destinationItems.map(enrichItem),
+  };
+}
+
 export type ResolveProposalReferencesResult =
   ResolvedProposalReferences | { ok: false; error: "invalid" | "reference" };
 

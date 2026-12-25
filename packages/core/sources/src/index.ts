@@ -350,6 +350,12 @@ export {
   listGuideEditionEvidence,
 } from "./guide-coverage.ts";
 export {
+  allowsUnlinkedEdition,
+  type OriginGuideVerifiableFacts,
+  readOriginGuideVerifiableFacts,
+  requiresOriginPlan,
+} from "./guide-provenance.ts";
+export {
   sourceExtractJob,
   sourceFetchJob,
   sourcePurgeOriginalsJob,

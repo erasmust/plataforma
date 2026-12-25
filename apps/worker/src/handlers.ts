@@ -45,7 +45,7 @@ export type WorkerHandlerOptions = {
   sourceExtract?: ExtractCaptureWithConnectorOptions;
   /** Keep captures from a scoped drain and their extractions in the same lane. */
   sourceExtractPriority?: number;
-  /** Optional observer invoked with the PII-free aggregated report (I2-13). */
+  /** Internal observer for synthetic checks. Never log or export live group data (D40). */
   onValueIndicatorsReport?: (report: ValueIndicatorsReport) => void;
   /** Optional overrides for deterministic destination analysis tests (I2-06a). */
   engineAnalysis?: RunAnalysisOptions;
@@ -201,44 +201,7 @@ export function createHandlers(
       log("info", "mobility.value_indicators_report done", {
         jobId: context.jobId,
         attempt: context.attempt,
-        academicYearFilter: report.academicYearFilter,
-        minGroupSize: report.minGroupSize,
-        publishedGroupsCount: report.publishedGroupsCount,
-        suppressedGroupsCount: report.suppressedGroupsCount,
-        suppressedProposalsCount: report.suppressedProposalsCount,
-        omittedWithoutContextProposalsCount:
-          report.omittedWithoutContextProposalsCount,
       });
-      for (const group of report.groups) {
-        log("info", "mobility.value_indicators_report group", {
-          jobId: context.jobId,
-          institutionId: group.institutionId,
-          degreeId: group.degreeId,
-          academicYear: group.academicYear,
-          studentCount: group.studentCount,
-          proposalCount: group.proposalCount,
-          draftToFirstVersionSampleCount:
-            group.draftToFirstVersionHours.sampleCount,
-          draftToFirstVersionOmittedCount:
-            group.draftToFirstVersionHours.omittedWithoutDraftCount,
-          draftToFirstVersionMedianHours:
-            group.draftToFirstVersionHours.medianHours,
-          draftToFirstVersionP90Hours: group.draftToFirstVersionHours.p90Hours,
-          draftToFirstVersionMeanHours:
-            group.draftToFirstVersionHours.meanHours,
-          versionsMean: group.versionsPerProposal.mean,
-          versionsMedian: group.versionsPerProposal.median,
-          versionsMax: group.versionsPerProposal.max,
-          openDoubtsFirstVersionTotal: group.openDoubtsFirstVersion.total,
-          openDoubtsFinalVersionTotal: group.openDoubtsFinalVersion.total,
-          openDoubtsAllVersionsTotal: group.openDoubtsAcrossAllVersions.total,
-          doubtsClosedBeforeFinalTotal: group.doubtsClosedBeforeFinal.total,
-          doubtsClosedBeforeFinalRate:
-            group.doubtsClosedBeforeFinal.closureRate,
-          returnedWithChangesStatus: group.returnedWithChanges.status,
-          returnedWithChangesCount: group.returnedWithChanges.count,
-        });
-      }
     }),
     // Idempotent destination analysis execution with literal citation verification,
     // memory reuse and partial-mode degradation when AI is off (I2-06a).
