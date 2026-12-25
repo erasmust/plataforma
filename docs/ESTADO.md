@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Propuesta y seguimiento (D43 a D45).** Las simulaciones de dudas y comparación de versiones están cubiertas (#460 y #461). Para aplicarlas a la propuesta y al PDF, #417 espera a #416 y a las validaciones de #411. Preparar con datos ficticios las tareas privadas (#462) y la revisión de enlaces (#463). El ensayo de caducidad por finalidad (#464) no modifica los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Contrastar las tareas privadas y la revisión semestral de enlaces con los recorridos de llegada y regreso (#320 a #322). Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M5-05 (#462 y #463). Se ensayan tareas privadas por etapa y resultados de revisión de enlaces sin consultar servicios. Una acción del titular no confirma un trámite ni renueva la verificación de una fuente.
 - 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
 - 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I2-13 (#397). El informe omite grupos pequeños, separa los cursos de las versiones y usa intervalos sin recuentos de propuestas ocultas. El comando y el trabajo solo registran la ejecución.
 - 25/12/2026 · M7-03, M5-05 y S-17. D43 a D45 delimitan los ensayos de propuesta, seguimiento y conservación por finalidad.
 - 25/12/2026 · I1-14 (#457). El servidor valida todos los planes antes de publicar una guía de origen que los requiere y limita la consulta a las ediciones acreditadas para cada versión.
-- 25/12/2026 · I1-09 (#19). FU-01 1.9.0 distingue el rótulo aislado «Código Ético» de los indicios de código de asignatura en secciones retiradas.
