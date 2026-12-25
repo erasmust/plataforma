@@ -812,6 +812,7 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
       ),
     );
 
+    const lateSummary = join(tempDir, "batch-edge.md");
     const verified = await executeUamPilotBatch(
       parseUamPilotBatchArgs([
         "verify",
@@ -819,6 +820,8 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
         uamInstitutionId,
         "--manifest",
         manifestFile,
+        "--summary-markdown",
+        lateSummary,
         "--offline",
         "--allow-local-test",
         "--uam-base-url",
@@ -849,8 +852,9 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
     expect(stale?.batchStatus).toBe("extraction_invalid");
     expect(stale?.blockingReasons).toContain("review_before_extraction");
     expect(report.counts.reviewed).toBe(1);
-    expect(verified.summaryMarkdown).toContain("review_before_extraction");
-    expect(verified.summaryMarkdown).toContain("**1** revisadas");
+    const markdown = await readFile(lateSummary, "utf8");
+    expect(markdown).toContain("review_before_extraction");
+    expect(markdown).toContain("**1** revisadas");
   });
 
   it("reconciles configured SOURCE_SYNC_TARGETS across runs respecting maxNewFetchesPerRun and emitting PII-free verification logs", async () => {
