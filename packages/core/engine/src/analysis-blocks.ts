@@ -130,25 +130,40 @@ export type ProposalRuleEvaluationResult = {
   plannedCreditsSystem: string | null;
 };
 
+function collectUniqueDestinationEditions(
+  blocks: readonly AnalysisBlockDraft[],
+  destinationEditionsById: ReadonlyMap<string, AnalysisEditionInput>,
+): AnalysisEditionInput[] {
+  const uniqueDestinationCourses = new Set<string>();
+  const destinationEditions: AnalysisEditionInput[] = [];
+  for (const block of blocks) {
+    for (const rawEditionId of block.destinationCourseEditionIds) {
+      const editionId = normalizeIdentity(rawEditionId);
+      if (!editionId) continue;
+      const edition =
+        destinationEditionsById.get(editionId) ??
+        destinationEditionsById.get(rawEditionId);
+      if (!edition) continue;
+      const courseKey = editionCourseKey(edition, editionId);
+      if (uniqueDestinationCourses.has(courseKey)) continue;
+      uniqueDestinationCourses.add(courseKey);
+      destinationEditions.push(edition);
+    }
+  }
+  return destinationEditions;
+}
+
 /**
  * Evaluates proposal-level credit load rules (`minimum_load`, I2-04) across
- * disjoint blocks without double-counting any destination course edition.
+ * disjoint blocks without double-counting any destination catalog course.
  */
 export function evaluateProposalMinimumLoad(
   input: EvaluateProposalMinimumLoadInput,
 ): ProposalRuleEvaluationResult {
-  const uniqueDestinationIds = new Set<string>();
-  const destinationEditions: AnalysisEditionInput[] = [];
-  for (const block of input.blocks) {
-    for (const editionId of block.destinationCourseEditionIds) {
-      if (uniqueDestinationIds.has(editionId)) continue;
-      uniqueDestinationIds.add(editionId);
-      const edition = input.destinationEditionsById.get(editionId);
-      if (edition) {
-        destinationEditions.push(edition);
-      }
-    }
-  }
+  const destinationEditions = collectUniqueDestinationEditions(
+    input.blocks,
+    input.destinationEditionsById,
+  );
 
   let planned: AnalysisCreditAmount | null = null;
   const doubts: AnalysisDoubtDraft[] = [];
@@ -238,11 +253,23 @@ export type BuildDisjointBlocksResult = {
   discardedClaims: DiscardedClaim[];
 };
 
+function normalizeIdentity(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+function editionCourseKey(
+  edition: AnalysisEditionInput,
+  normalizedEditionId: string,
+): string {
+  const courseId = normalizeIdentity(edition.courseId);
+  return courseId ? `course:${courseId}` : `edition:${normalizedEditionId}`;
+}
+
 function dedupeNormalizedIds(ids: readonly string[]): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const raw of ids) {
-    const id = raw.trim().toLowerCase();
+    const id = normalizeIdentity(raw);
     if (!id || seen.has(id)) continue;
     seen.add(id);
     result.push(id);
@@ -250,43 +277,60 @@ function dedupeNormalizedIds(ids: readonly string[]): string[] {
   return result;
 }
 
+function selectSideEditionIds(
+  rawIds: readonly string[],
+  editionsById: ReadonlyMap<string, AnalysisEditionInput>,
+  usedCourses: ReadonlySet<string>,
+): {
+  editionIds: string[];
+  courseKeys: Set<string>;
+  droppedDuplicate: boolean;
+} {
+  const editionIds: string[] = [];
+  const courseKeys = new Set<string>();
+  let droppedDuplicate = false;
+
+  for (const id of dedupeNormalizedIds(rawIds)) {
+    const edition = editionsById.get(id);
+    if (!edition) continue;
+    const courseKey = editionCourseKey(edition, id);
+    if (usedCourses.has(courseKey) || courseKeys.has(courseKey)) {
+      droppedDuplicate = true;
+      continue;
+    }
+    courseKeys.add(courseKey);
+    editionIds.push(id);
+  }
+
+  return { editionIds, courseKeys, droppedDuplicate };
+}
+
 // Use the very same surviving editions before caching and when persisting a
-// block. Invalid pairs cannot consume editions from a later valid proposal.
+// block. Invalid pairs cannot consume courses from a later valid proposal.
 export function* resolveBlockMemberships(
   input: Pick<
     BuildDisjointBlocksInput,
     "originEditionsById" | "destinationEditionsById" | "proposedBlocks"
   >,
 ) {
-  const usedOriginIds = new Set<string>();
-  const usedDestinationIds = new Set<string>();
+  const usedOriginCourses = new Set<string>();
+  const usedDestinationCourses = new Set<string>();
 
   for (const proposed of input.proposedBlocks) {
-    const rawOriginIds = dedupeNormalizedIds(proposed.originCourseEditionIds);
-    const rawDestIds = dedupeNormalizedIds(
-      proposed.destinationCourseEditionIds,
+    const origin = selectSideEditionIds(
+      proposed.originCourseEditionIds,
+      input.originEditionsById,
+      usedOriginCourses,
     );
-
-    const originIds: string[] = [];
-    let droppedDuplicate = false;
-    for (const id of rawOriginIds) {
-      if (!input.originEditionsById.has(id)) continue;
-      if (usedOriginIds.has(id)) {
-        droppedDuplicate = true;
-        continue;
-      }
-      originIds.push(id);
-    }
-
-    const destIds: string[] = [];
-    for (const id of rawDestIds) {
-      if (!input.destinationEditionsById.has(id)) continue;
-      if (usedDestinationIds.has(id)) {
-        droppedDuplicate = true;
-        continue;
-      }
-      destIds.push(id);
-    }
+    const destination = selectSideEditionIds(
+      proposed.destinationCourseEditionIds,
+      input.destinationEditionsById,
+      usedDestinationCourses,
+    );
+    const originIds = origin.editionIds;
+    const destIds = destination.editionIds;
+    const droppedDuplicate =
+      origin.droppedDuplicate || destination.droppedDuplicate;
 
     const formsBlock = originIds.length > 0 && destIds.length > 0;
     const invalidCredits =
@@ -299,8 +343,12 @@ export function* resolveBlockMemberships(
             !hasRepresentableCredits(input.destinationEditionsById.get(id)),
         ));
     if (formsBlock && !invalidCredits) {
-      for (const id of originIds) usedOriginIds.add(id);
-      for (const id of destIds) usedDestinationIds.add(id);
+      for (const courseKey of origin.courseKeys) {
+        usedOriginCourses.add(courseKey);
+      }
+      for (const courseKey of destination.courseKeys) {
+        usedDestinationCourses.add(courseKey);
+      }
     }
     yield { proposed, originIds, destIds, droppedDuplicate, invalidCredits };
   }
@@ -308,8 +356,8 @@ export function* resolveBlockMemberships(
 
 /**
  * Builds disjoint N:M analysis blocks guaranteeing:
- * 1. Zero double-counting: no origin or destination course edition appears in
- *    more than one block.
+ * 1. Zero double-counting: no origin or destination catalog course appears
+ *    twice on the same side of a block or in more than one block.
  * 2. Exact decimal credit sums (BigInt) without implicit unit conversion.
  * 3. Literal citation verification scoped strictly to the fragments belonging
  *    to the block's editions.
@@ -353,7 +401,7 @@ export function buildDisjointAnalysisBlocks(
         blockIndex: null,
         code: "duplicate_edition_prevented",
         message:
-          "Se descartó una asignatura repetida en más de un bloque para evitar el doble conteo de créditos.",
+          "Se descartó una asignatura repetida para evitar el doble conteo de créditos.",
         sourceUrl: null,
       });
     }
