@@ -19,7 +19,14 @@ type InboxQuery = {
 };
 
 type AccessAction =
-  "rehearsal.read" | "rehearsal.inbox" | "rehearsal.history" | "rehearsal.send";
+  | "rehearsal.read"
+  | "rehearsal.inbox"
+  | "rehearsal.history"
+  | "rehearsal.send"
+  | "rehearsal.card.preview"
+  | "rehearsal.card.grant"
+  | "rehearsal.card.withdraw"
+  | "rehearsal.card.read";
 
 type Segment = NonNullable<CaseResource["assignment"]> & { revision: number };
 type Allocation = {

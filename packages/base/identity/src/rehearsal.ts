@@ -57,15 +57,18 @@ export function permitsCase(
   if (action === "rehearsal.assign") {
     return actor.role === "dispatcher" && actor.secondFactorVerified === true;
   }
-  if (action === "rehearsal.read" && actor.role === "student") {
-    return actor.userId === resource.ownerId;
-  }
   const segment = resource.assignment;
   const conversation =
     action === "rehearsal.history" || action === "rehearsal.send";
-  if (conversation && actor.role === "student") {
+  if (actor.role === "student") {
+    if (actor.userId !== resource.ownerId) return false;
+    // The owner can still revoke consent after an assignment ends.
+    if (action === "rehearsal.read" || action === "rehearsal.card.withdraw")
+      return true;
     return (
-      actor.userId === resource.ownerId &&
+      (conversation ||
+        action === "rehearsal.card.preview" ||
+        action === "rehearsal.card.grant") &&
       !!segment &&
       segment.coordinatorId !== actor.userId &&
       active(segment, at)
@@ -92,6 +95,7 @@ export function permitsCase(
   return (
     (action === "rehearsal.read" ||
       action === "rehearsal.inbox" ||
+      action === "rehearsal.card.read" ||
       conversation) &&
     actor.secondFactorVerified === true &&
     active(segment, at)
