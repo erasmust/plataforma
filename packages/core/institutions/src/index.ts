@@ -28,14 +28,25 @@ export {
   saveProgramme,
 } from "./offers.ts";
 export {
+  hasInvisibleTextCharacters,
+  type InvisibleCharacterOptions,
+  isCanonicalAcademicYear,
+  matchStudyPlanAcademicYearQuote,
+  normalizeAcademicYearMention,
+  type StudyPlanAcademicYearQuoteMatchInput,
+  type StudyPlanAcademicYearQuoteMatchResult,
+} from "./plan-validity-evidence.ts";
+export {
   getPublicDegree,
   getPublicInstitution,
   listCurrentStudyPlanIdsForDegree,
   listPublicInstitutions,
   listStudyPlanLabels,
+  type StudyPlanLabelRecord,
 } from "./public-catalog.ts";
 export {
   type AcademicSelectionInput,
+  type CurrentStudyPlanRecord,
   type EntryKind,
   type EntryRecord,
   getDegreeCentreId,
@@ -45,6 +56,8 @@ export {
   listCentresByIds,
   listEntries,
   listInstitutionsByIds,
+  lockCurrentStudyPlan,
+  lockCurrentStudyPlans,
   type ResolvedAcademicSelection,
   resolveAcademicSelection,
   type SaveResult,

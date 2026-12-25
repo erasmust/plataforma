@@ -511,7 +511,7 @@ Es el modelo previsto. Cada incremento lo crea con su migración. Los nombres de
 - `institution`: código interno, nombre, país, web y código Erasmus si existe.
 - `centre`: nombre del centro y su institución.
 - `degree`: titulación, con nivel, institución y centro opcional de esa misma institución.
-- `study_plan`: versión inmutable de un plan de la titulación, con código, vigencia y referencia a la versión que sustituye cuando se edita.
+- `study_plan` conserva la versión inmutable del plan, la titulación, el código, la fuente y el enlace a la versión que sustituye. D38 permite indicar la vigencia con días inclusivos (`valid_from` y fin opcional `valid_until`) o con un único curso acreditado (`valid_academic_year` en formato `AAAA-AA`, ambas fechas nulas). El curso no determina el inicio histórico, la continuidad ni la cohorte.
 - `plan_cohort`: versión del plan asignada a un conjunto de estudiantes por titulación y curso de ingreso (`AAAA-AA`).
 - `vocabulary_term`: término propio de una institución, con su clave, etiqueta, ámbito, vigencia y fuente.
 - `rule` (I2-04). La institución es obligatoria. Centro, titulación y plan refinan el ámbito, con referencias compuestas y borrado restringido. Seleccionar un plan incorpora su titulación. Las fechas de vigencia son inclusivas. Tanto el borrador como la publicación requieren una URL HTTP(S) con dominio DNS o IPv4 y una cita literal. Los parámetros JSON se validan con Zod según el tipo.
@@ -608,6 +608,16 @@ La huella `inputFingerprint` de `engine.analysis` identifica la solicitud origin
 **`jobs` (hecho):** `installJobsSchema()` instala y actualiza las tablas de pg-boss con la cuenta de migración, dentro de `pnpm db:migrate`. La aplicación registra una cola por trabajo mediante DML, con la política `exclusive`, y guarda los trabajos en la partición común. El rol de aplicación gestiona la ejecución, expiración y retención de trabajos, con la reindexación automática y la persistencia de estadísticas particionadas desactivadas. El supervisor puede bloquear filas y purgar el registro de instancias. La política RLS impide cambiar los valores de sus filas. Los errores de pg-boss registran el tipo y el código SQLSTATE cuando está disponible.
 
 ## 14. Recetas: cómo añadir piezas sin inventar
+
+**Registrar una versión de plan (I1-14)**
+
+El equipo coteja la URL y la cita literal con el documento oficial. Para un curso, el registro exige menciones separadas del código de versión y del curso. Admite en la cita guion o barra y el segundo año con dos o cuatro cifras. La normalización sirve para comparar y se conserva la cita original.
+
+Al crear una versión sucesora, el registro toma un bloqueo transaccional exclusivo sobre la identidad de la anterior. Para comprobar varias versiones, `lockCurrentStudyPlans` adquiere bloqueos compartidos en orden de identificador y consulta las versiones sin sucesor en otra sentencia de la misma transacción con aislamiento `READ COMMITTED`. El llamador debe cotejar el conjunto completo de identificadores y la vigencia para el uso solicitado.
+
+La migración `0020` conserva las fechas, identificadores y relaciones anteriores. PostgreSQL verifica la precisión temporal de todas las filas. Los nuevos controles de código, URL y cita se aplican con `NOT VALID` para exigirlos en las altas sin invalidar registros históricos. Este detalle está en el SQL de la migración.
+
+Para revertir, detener las escrituras y mantener el esquema y un lector compatible si hay versiones por curso. Solo si todas las filas conservan día de inicio, fechas ordenadas y curso nulo puede retirarse la columna. Comprobar esas condiciones bajo bloqueo `ACCESS EXCLUSIVE` de `institutions.study_plan` en una nueva migración transaccional. Abortar ante cualquier incumplimiento. Restaurar primero `valid_from NOT NULL`, retirar las cuatro restricciones añadidas en `0020` y por último `valid_academic_year`. Para reactivar la precisión por curso hace falta otra migración numerada. Drizzle omite las ya registradas en su diario.
 
 **Revisar una guía compartida (I1-17)**
 
