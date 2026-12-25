@@ -311,22 +311,18 @@ function changes({ current, previous }: Publication) {
   return fields;
 }
 
-// A prefix of a different course code cannot substantiate the assessment.
+// Only clear word boundaries substantiate a code. Punctuation inside an
+// identifier (e.g. COURSE-01.2) is not a sentence ending.
 function namesCourse(quote: string, code: string) {
-  const token =
-    /[\p{L}\p{M}\p{N}\p{Default_Ignorable_Code_Point}\p{Cf}\u2800_-]/u;
   let from = 0;
   while (from < quote.length) {
     const index = quote.indexOf(code, from);
     if (index < 0) return false;
-    // Test whole neighbouring code points, even across surrogate pairs.
-    const before = Array.from(quote.slice(Math.max(0, index - 2), index)).at(
-      -1,
-    );
-    const after = quote.codePointAt(index + code.length);
+    const before = quote.slice(Math.max(0, index - 2), index);
+    const after = quote.slice(index + code.length);
     if (
-      !token.test(before ?? "") &&
-      (after === undefined || !token.test(String.fromCodePoint(after)))
+      /(?:^|\p{White_Space})[\p{Ps}\p{Pi}"']?$/u.test(before) &&
+      /^[\p{Pe}\p{Pf}"']?[.,;:!?]?(?:\p{White_Space}|$)/u.test(after)
     )
       return true;
     from = index + 1;

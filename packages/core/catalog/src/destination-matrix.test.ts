@@ -562,16 +562,25 @@ describe("buildDestinationMatrix", () => {
   );
 
   it.each([
-    `${code}A`,
-    `OLD-${code}`,
-    `${code}\u200bA`,
-    `OLD\u2800${code}`,
-    `${code}𐐀`,
-    `𐐀${code}`,
+    [`${code}A`, "unverified"],
+    [`OLD-${code}`, "unverified"],
+    [`${code}\u200bA`, "unverified"],
+    [`OLD\u2800${code}`, "unverified"],
+    [`${code}𐐀`, "unverified"],
+    [`𐐀${code}`, "unverified"],
+    [`${code}.2`, "unverified"],
+    [`${code}/2`, "unverified"],
+    [`${code}‑2`, "unverified"],
+    [`${code}\u00002`, "unverified"],
+    [`MAIN/${code}`, "unverified"],
+    [`A.${code}`, "unverified"],
+    [code, "confirmed"],
+    [`Curso «${code}».`, "confirmed"],
+    [`(${code}), otra materia`, "confirmed"],
+    [`${code}.2\n${code}.`, "confirmed"],
   ])(
-    "does not extract an isolated code from the identifier %s",
-    (codeInQuote) => {
-      const sourceQuote = `La oferta ficticia incluye ${codeInQuote}.`;
+    "requires a whole course identifier in a reviewed quote (%#)",
+    (sourceQuote, expected) => {
       const [cell] = matrix(
         [
           {
@@ -594,7 +603,7 @@ describe("buildDestinationMatrix", () => {
       );
       expect(cell?.rows[0]).toMatchObject({
         published: true,
-        applicability: "unverified",
+        applicability: expected,
       });
     },
   );
