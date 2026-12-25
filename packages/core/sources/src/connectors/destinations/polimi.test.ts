@@ -1777,6 +1777,89 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
   );
 
   it.each([
+    ...["Lecturer(s)", "Lectu&shy;rer(s)"].map((label) => ({
+      name: `teaching table with ${label}`,
+      staffMarkup: (mark: string) =>
+        `<table><tr><th>${label}</th><th>Activity</th></tr>${row(mark, "Lab")}</table><p>Algorithm analysis.</p>`,
+    })),
+    {
+      name: "split label followed by two values including an architect",
+      staffMarkup: (mark: string) =>
+        `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>Arch. ${mark}</p><p>Algorithm analysis.</p>`,
+    },
+  ])(
+    "redacts $name in Topics without fingerprinting staff",
+    async ({ staffMarkup }) => {
+      const neighbor = "Algorithm analysis.";
+      const makeInput = (markup: string) =>
+        card(first, `${topics}${markup}${outcomes}`);
+      const controlInput = makeInput(`<p>${neighbor}</p>`);
+      const control = await polimiHtmlNormalizer.normalize(controlInput);
+      expect(control).toBeTypeOf("string");
+      expect(control).toContain(neighbor);
+      const controlFingerprint = await computeFingerprints(
+        controlInput,
+        polimiHtmlNormalizer,
+      );
+      expect(controlFingerprint.normalizerVersion).toBe(
+        polimiHtmlNormalizer.version,
+      );
+
+      const fingerprints = [];
+      for (const mark of ["STAFFMARK", "OTHERMARK"]) {
+        const input = makeInput(staffMarkup(mark));
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const normalized = await polimiHtmlNormalizer.normalize(input);
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        fingerprints.push(fingerprint);
+
+        for (const [name, surface] of Object.entries({
+          sections: JSON.stringify(result.document.sections),
+          fields: JSON.stringify(result.fields),
+          fragments: JSON.stringify(result.fragments),
+          normalized,
+          projection: projection?.text,
+        })) {
+          expect
+            .soft(surface, `${mark} in ${name}`)
+            .not.toMatch(
+              /STAFFMARK|OTHERMARK|\bUNO\b|\bArch\.|Lectu|rer\(s\)|\bLab\b|Activity/i,
+            );
+        }
+
+        const topicsText = result.document.sections.find(
+          (section) => section.heading === "Topics",
+        )?.text;
+        expect.soft(topicsText).toContain("Synthetic models.");
+        expect.soft(topicsText).toContain(neighbor);
+        expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
+        const contents = result.fragments.find((f) => f.field === "contents");
+        expect.soft(result.fields.contents).toBeNull();
+        expect.soft(contents).toBeUndefined();
+        expect.soft(result.qualityReport.needsReview).toBe(true);
+        expect.soft(normalized).toBe(control);
+        expect.soft(projection).toEqual({ text: control, partial: true });
+        expect
+          .soft(fingerprint.normalizedTextSha256)
+          .toBe(controlFingerprint.normalizedTextSha256);
+        expect
+          .soft(fingerprint.normalizerVersion)
+          .toBe(`${polimiHtmlNormalizer.version}+partial`);
+      }
+
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+    },
+  );
+
+  it.each([
     ["single-letter prefix", "L", "", "Graph theory"],
     ["near match", "Lec", "", "ture notes on graph theory"],
     [
@@ -1784,6 +1867,12 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       "Lec",
       "<p></p>",
       "ture notes on graph theory",
+    ],
+    [
+      "academic sentence with lecturer",
+      "Synthetic models.",
+      "",
+      "Lecturer presents a proof.",
     ],
   ])(
     "preserves legitimate Topics text with a %s",
@@ -1801,12 +1890,17 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
         (section) => section.heading === "Topics",
       )?.text;
       expect.soft(topicsText).toContain(topic);
-      expect.soft(await polimiHtmlNormalizer.normalize(input)).toContain(topic);
+      const normalized = await polimiHtmlNormalizer.normalize(input);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect.soft(normalized).toContain(topic);
+      expect.soft(projection?.text).toContain(topic);
       expect.soft(result.fields.contents).toContain(topic);
+      expect
+        .soft(result.fragments.find((f) => f.field === "contents")?.text)
+        .toContain(topic);
       expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
-      expect(
-        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
-      ).toBe(false);
+      expect(projection?.partial).toBe(false);
     },
   );
 });
