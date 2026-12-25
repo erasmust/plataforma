@@ -1171,10 +1171,14 @@ function stripStructuredPiiInlineText(
           ? first.nodes
           : entries.slice(start, end).flatMap((entry) => entry.nodes);
       const teaching = structuredFields.teaching;
-      const attributed = afterMethod && teaching?.attribution.test(first.text);
+      const attribution = afterMethod && teaching?.attribution.exec(first.text);
       afterMethod = kind === "text" && !!teaching?.method.test(first.text);
       processLine(
-        attributed ? "staff" : kind,
+        attribution
+          ? attribution[0] === first.text
+            ? "bareStaff"
+            : "staff"
+          : kind,
         end === start + 1 ? first.text : lines.slice(start, end).join(" "),
         nodes,
         first.block,

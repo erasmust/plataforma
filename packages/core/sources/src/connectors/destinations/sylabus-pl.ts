@@ -1,12 +1,16 @@
 import { parse } from "node-html-parser";
-import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
-import { scrubPiiText } from "../../extraction/pii.ts";
+import {
+  decodeHtmlBytes,
+  parseHtmlDocument,
+} from "../../extraction/html-parser.ts";
+import { sanitizeDocumentPii, scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../../extraction/types.ts";
 import {
   type PoliteHttpOptions,
   politeHttpRequest,
 } from "../../http-polite.ts";
+import type { ContentNormalizer, NormalizeInput } from "../../normalizer.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
 
@@ -162,7 +166,10 @@ export function createSylabusPlExtractionProfile(
                 "iu",
               ),
               topic: new RegExp(`^${LODZ_SUBJECT}\\.?$`, "iu"),
-              attribution: /^(?:with|by|led by|taught by|conducted by)\b/iu,
+              attribution: new RegExp(
+                `^(?:with|by|led by|taught by|conducted by)\\b(?! ${LODZ_SUBJECT}, students? (?:model|study|explore|analyse|analyze|compare|design) ${LODZ_SUBJECT}\\.?$)`,
+                "iu",
+              ),
             },
           }
         : {}),
@@ -215,6 +222,39 @@ export function createSylabusPlExtractionProfile(
   };
 }
 
+// AR-13 compares the same sanitized projection for extraction and capture.
+// A withheld boundary must prevent an unchanged result on a visible-text tie.
+function staffListNormalizer(
+  profile: ConnectorExtractionProfile,
+  version: string,
+): ContentNormalizer {
+  function project({ bytes, contentType }: NormalizeInput) {
+    try {
+      const { document: parsed } = parseHtmlDocument(
+        bytes,
+        profile,
+        contentType,
+        false,
+        "normalize",
+      );
+      const { document } = sanitizeDocumentPii(parsed, profile.pii);
+      const text = document.sections
+        .flatMap(({ heading, text }) => [heading ?? "", ...text.split("\n")])
+        .map((line) => normalizeLine(line))
+        .filter(Boolean)
+        .join("\n");
+      return text ? { text, partial: !!parsed.ambiguousNameBoundary } : null;
+    } catch {
+      return null;
+    }
+  }
+  return {
+    version,
+    normalize: (input) => project(input)?.text ?? null,
+    normalizeForCapture: async (input) => project(input),
+  };
+}
+
 /**
  * Shared configurable connector factory for Polish `/en/document/<uuid>.html`
  * syllabus portals (AGH Kraków `FU-07` and Lodz `FU-10`).
@@ -236,6 +276,14 @@ export function createSylabusPlConnector<
     defaultBaseUrl: config.defaultBaseUrl,
     legalNoticeUrl: config.legalNoticeUrl,
     normalizerVersion: config.normalizerVersion,
+    ...(config.extractionProfile.pii?.htmlStaffLists
+      ? {
+          normalizer: staffListNormalizer(
+            config.extractionProfile,
+            config.normalizerVersion,
+          ),
+        }
+      : {}),
     extractionProfile: config.extractionProfile,
   });
 }

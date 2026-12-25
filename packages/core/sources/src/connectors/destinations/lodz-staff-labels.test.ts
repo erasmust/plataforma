@@ -2466,6 +2466,21 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       forbidden: ["MARKER"],
     },
     {
+      name: "a detached staff connector before its value",
+      html: "<p>Lecturer-led discussions on operating systems</p><p>with</p><p>MARKER</p>",
+      cleanHtml: "<p>Lecturer-led discussions on operating systems</p>",
+      preserved: ["Lecturer-led discussions on operating systems"],
+      forbidden: ["MARKER"],
+    },
+    {
+      name: "a sentence describing the work of students after a method",
+      html: "<p>Lecturer-led discussions on operating systems</p><p>With graph algorithms, students model networks.</p>",
+      preserved: [
+        "Lecturer-led discussions on operating systems",
+        "With graph algorithms, students model networks.",
+      ],
+    },
+    {
       name: "method followed by an independent academic field after a break",
       html: "<p>Lecturer-led discussions on operating systems<br>Hours: 30</p>",
       preserved: ["Lecturer-led discussions on operating systems", "Hours: 30"],
@@ -2562,6 +2577,13 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       .soft(extraction.qualityReport.needsReview)
       .toBe(testCase.requiresReview ?? false);
     if (testCase.requiresReview) {
+      const capture = await computeFingerprints(
+        sample,
+        lodzConnector.normalizer,
+      );
+      expect
+        .soft(capture.normalizerVersion)
+        .toBe(`${LODZ_NORMALIZER_VERSION}+partial`);
       expect
         .soft(extraction.qualityReport.reasons)
         .toContain("ambiguous_name_boundary");
@@ -2575,6 +2597,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     });
     const publicTopics = testCase.publicTopic ? [testCase.publicTopic] : [];
     if (testCase.publicTopic && !testCase.requiresReview) {
+      expect(
+        (await computeFingerprints(sample, lodzConnector.normalizer))
+          .normalizerVersion,
+      ).toBe(LODZ_NORMALIZER_VERSION);
       expect(contentFragments.split(testCase.publicTopic)).toHaveLength(3);
       expect(
         extraction.fields.contents?.split(testCase.publicTopic),
