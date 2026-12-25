@@ -7,7 +7,10 @@ import {
   type Publication,
   validateScopes,
 } from "./destination-matrix.ts";
-import { parseDestinationCoverageInput } from "./index.ts";
+import {
+  DestinationCoverageMismatch,
+  parseDestinationCoverageInput,
+} from "./index.ts";
 
 type MatrixData = Parameters<typeof buildDestinationMatrix>[1];
 type GuideEvidence =
@@ -398,9 +401,10 @@ describe("buildDestinationMatrix", () => {
   ] satisfies Partial<OfferEvidence>[])(
     "rejects an offer outside the matrix scope (%#)",
     (patch) => {
-      expect(() =>
-        matrix([scope], evidence(undefined, undefined, { ...offer, ...patch })),
-      ).toThrow("destination_scope_mismatch");
+      const build = () =>
+        matrix([scope], evidence(undefined, undefined, { ...offer, ...patch }));
+      expect(build).toThrow("destination_scope_mismatch");
+      expect(build).toThrow(DestinationCoverageMismatch);
     },
   );
 
@@ -427,12 +431,13 @@ describe("buildDestinationMatrix", () => {
   ] satisfies Partial<OfferEvidence>[])(
     "requires the offer's origin and degree to match the pilot (%#)",
     (origin) => {
-      expect(() =>
+      const build = () =>
         matrix(
           [scope],
           evidence(undefined, undefined, { ...offer, ...origin }),
-        ),
-      ).toThrow("destination_pilot_mismatch");
+        );
+      expect(build).toThrow("destination_pilot_mismatch");
+      expect(build).toThrow(DestinationCoverageMismatch);
     },
   );
 
@@ -593,6 +598,10 @@ describe("buildDestinationMatrix", () => {
     [`Curso «${code}».`, "confirmed"],
     [`(${code}), otra materia`, "confirmed"],
     [`${code}.2\n${code}.`, "confirmed"],
+    [`${code}. 2\n${code}.`, "confirmed"],
+    [`${code}\t2\n${code}.`, "confirmed"],
+    [`${code}. 2\r\n${code}.`, "confirmed"],
+    [`${code}. 2\u2028${code}.`, "confirmed"],
   ])(
     "requires a whole course identifier in a reviewed quote (%#)",
     (sourceQuote, expected) => {

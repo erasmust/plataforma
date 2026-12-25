@@ -9,6 +9,14 @@ import { z } from "zod";
 import type { EditionRecord } from "./queries.ts";
 import { academicYear, id, nonBlank, period } from "./validation.ts";
 
+export class DestinationCoverageMismatch extends Error {
+  constructor(
+    reason: "destination_scope_mismatch" | "destination_pilot_mismatch",
+  ) {
+    super(reason);
+  }
+}
+
 // PostgreSQL returns UUIDs in lowercase. Compare identities in that same form.
 const coverageId = id.toLowerCase();
 // Keep literal evidence intact, including non-Latin text. Some Unicode
@@ -324,6 +332,15 @@ const numericPrefix =
   /(?<=(?:^|\p{White_Space})\p{N}+[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+)$/u;
 
 function namesCourse(quote: string, code: string) {
+  // A line break cannot occur in a code. Do not join numeric components
+  // across lines or discard an independent citation on a later line.
+  for (const [line] of quote.matchAll(/[^\r\n\u0085\u2028\u2029]+/gu)) {
+    if (line && namesCourseOnLine(line, code)) return true;
+  }
+  return false;
+}
+
+function namesCourseOnLine(quote: string, code: string) {
   let from = 0;
   while (from < quote.length) {
     const index = quote.indexOf(code, from);
@@ -383,7 +400,7 @@ export function buildDestinationMatrix(
           offer.destinationCentreId !== destinationCentreId ||
           offer.academicYear !== academicYear))
     )
-      throw new Error("destination_scope_mismatch");
+      throw new DestinationCoverageMismatch("destination_scope_mismatch");
 
     if (
       !pilots.some(
@@ -394,7 +411,7 @@ export function buildDestinationMatrix(
               pilot.degreeId === offer.degreeId)),
       )
     )
-      throw new Error("destination_pilot_mismatch");
+      throw new DestinationCoverageMismatch("destination_pilot_mismatch");
 
     const kind = connectorId
       ? requireSourceConnector(connectorId).format
