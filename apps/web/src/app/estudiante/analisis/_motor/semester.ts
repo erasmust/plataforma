@@ -4,17 +4,18 @@ import {
   allocatePartialMode,
   type BaseLayerCandidate,
   type BaseLayerExcludedCourse,
+  type BuildDisjointBlocksInput,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
-  compareExactCredits,
-  ExactCreditError,
   explainOriginsWithoutCandidate,
+  llmAnalysisDoubtSchema,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
   selectBaseLayerCandidates,
   selectOneCurrentEditionPerCourse,
-  sumEditionCredits,
 } from "@ea/engine";
+import { evaluateRules } from "@ea/institutions";
+import { publicSourceLink } from "../../../equipo/source-link";
 import {
   evidenceKey,
   type Placement,
@@ -22,15 +23,20 @@ import {
   type PlacementScope,
   placementKey,
 } from "../../placement";
+import { sumSideCredits, usableCredits } from "./semester-load";
 
 type PlacementLink = PlacementEvidence & { editionId: string };
 
-export type SemesterInput = SelectBaseLayerCandidatesInput & {
-  selectedOriginCourseIds: readonly string[];
-  placement: Placement;
-  mobilityPeriod: PlacementScope["period"];
-  links: readonly PlacementLink[];
-};
+export type SemesterInput = SelectBaseLayerCandidatesInput &
+  Pick<
+    BuildDisjointBlocksInput,
+    "referenceLoad" | "conditions" | "creditConversions"
+  > & {
+    selectedOriginCourseIds: readonly string[];
+    placement: Placement;
+    mobilityPeriod: PlacementScope["period"];
+    links: readonly PlacementLink[];
+  };
 
 type Credits = { total: string; system: string } | null;
 
@@ -49,6 +55,7 @@ export type SemesterRehearsal = {
   initial: Combination | null;
   alternatives: Combination[];
   selectedCourseIds: string[];
+  selectedOrigins: AnalysisEditionInput[];
   missingOriginCourseIds: string[];
   creditIssues: { code: "unsupported_credit_precision"; editionId: string }[];
   unverifiedEditionIds: string[];
@@ -59,6 +66,16 @@ export type SemesterRehearsal = {
 };
 
 const identity = (value: string) => value.trim().toLowerCase();
+
+// Use the engine's URL privacy check, including encoded parameters, as well
+// as the public-host check. Reject whitespace before the schema trims it.
+function safeSource(url: string) {
+  return (
+    !/\s/.test(url) &&
+    llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(url).success &&
+    publicSourceLink(url) !== null
+  );
+}
 
 function normalizeEdition(edition: AnalysisEditionInput) {
   return {
@@ -73,7 +90,7 @@ function placementLinks({ placement, mobilityPeriod, links }: SemesterInput) {
   const key = placementKey({ ...placement, period: mobilityPeriod });
   if (!key) return verified;
   for (const link of links) {
-    if (evidenceKey(link) !== key) continue;
+    if (evidenceKey(link) !== key || !safeSource(link.sourceUrl)) continue;
     const editionId = identity(link.editionId);
     const sources = verified.get(editionId) ?? [];
     sources.push({ ...link, editionId });
@@ -128,23 +145,6 @@ function scopeEditions(input: SemesterInput, selected: ReadonlySet<string>) {
   };
 }
 
-function usableCredits(edition: AnalysisEditionInput): boolean {
-  try {
-    return (
-      !!edition.creditsSystem.trim() &&
-      compareExactCredits(edition.creditsValue, "0") > 0
-    );
-  } catch (error) {
-    if (error instanceof ExactCreditError) return false;
-    throw error;
-  }
-}
-
-function credits(editions: AnalysisEditionInput[]): Credits {
-  const { total, system, mixedSystems } = sumEditionCredits(editions);
-  return mixedSystems || system === "unknown" ? null : { total, system };
-}
-
 function normalizedVectors(vectors: SemesterInput["vectorsByEditionId"]) {
   if (!vectors) return undefined;
   const result = new Map<string, readonly number[]>();
@@ -161,6 +161,39 @@ function normalizedVectors(vectors: SemesterInput["vectorsByEditionId"]) {
 /** Synthetic placements only. The persisted analysis identifies a university,
  * not the offer and campus of each edition. Never infer those links here. */
 export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
+  return prepareSemester(input).rehearsal;
+}
+
+// Use the same rule history and evidence for the initial allocation and
+// every evaluation. A successor with no usable source still supersedes.
+export function prepareSemester(input: SemesterInput) {
+  const {
+    scope,
+    asOf,
+    mobilityPeriod,
+    studentLanguages,
+    accreditedLanguages,
+    referenceLoad,
+    conditions,
+  } = input;
+  const active = new Set(
+    evaluateRules(input.rules, { scope, asOf }).map((v) => v.ruleId),
+  );
+  const restrictions = {
+    scope,
+    asOf,
+    mobilityPeriod,
+    studentLanguages,
+    accreditedLanguages,
+    referenceLoad,
+    conditions,
+    rules: input.rules.filter(
+      (r) => active.has(r.id) && safeSource(r.sourceUrl),
+    ),
+    creditConversions: input.creditConversions?.filter((c) =>
+      safeSource(c.sourceUrl),
+    ),
+  };
   const selected = new Set(
     input.selectedOriginCourseIds.map(identity).filter(Boolean),
   );
@@ -182,7 +215,10 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
   const destinationEditions = scoped.destinationEditions.filter(admit);
   const { topCandidates, allCandidates, excludedByRule } =
     selectBaseLayerCandidates({
-      ...input,
+      ...restrictions,
+      topK: input.topK,
+      vectorWeight: input.vectorWeight,
+      lexicalWeight: input.lexicalWeight,
       vectorsByEditionId: normalizedVectors(input.vectorsByEditionId),
       originEditions,
       destinationEditions,
@@ -200,7 +236,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     const candidates = topCandidates.filter(retained);
     const { proposals } = allocatePartialMode(originEditions, candidates);
     const result = buildDisjointAnalysisBlocks({
-      ...input,
+      ...restrictions,
       originEditionsById,
       destinationEditionsById,
       proposedBlocks: proposals,
@@ -222,8 +258,8 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
       origins,
       destinations,
       links: destinations.flatMap((e) => links.get(e.editionId) ?? []),
-      originCredits: credits(origins),
-      destinationCredits: credits(destinations),
+      originCredits: sumSideCredits(origins),
+      destinationCredits: sumSideCredits(destinations),
       uncoveredCourseIds: selectedCourseIds.filter((id) => !covered.has(id)),
       exhaustion: explainOriginsWithoutCandidate({
         originEditions,
@@ -251,11 +287,12 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
         alternatives.push(alternative);
     }
   }
-  return {
+  const rehearsal: SemesterRehearsal = {
     placement: { ...input.placement, period: input.mobilityPeriod },
     initial,
     alternatives,
     selectedCourseIds,
+    selectedOrigins: originEditions,
     creditIssues,
     missingOriginCourseIds: selectedCourseIds.filter(
       (id) => !scoped.originEditions.some((e) => e.courseId === id),
@@ -269,6 +306,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     candidates: topCandidates,
     disclaimer: ANALYSIS_DISCLAIMER,
   };
+  return { rehearsal, restrictions };
 }
 
 function pairKey(block: Combination["blocks"][number]) {

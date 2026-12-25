@@ -149,6 +149,12 @@ describe("rehearseSemester scope isolation and evidence", () => {
     { name: "empty sourceQuote", link: { sourceQuote: "" } },
     { name: "whitespace-only sourceQuote", link: { sourceQuote: "  \t\n " } },
     { name: "empty sourceUrl", link: { sourceUrl: "" } },
+    {
+      name: "personal query in offer URL",
+      link: {
+        sourceUrl: "https://example.org/offers?email=student%40example.org",
+      },
+    },
     { name: "whitespace-only sourceUrl", link: { sourceUrl: "   " } },
     {
       name: "non-HTTP(S) ftp sourceUrl",
