@@ -147,6 +147,9 @@ describe("rehearseSemester scope isolation and evidence", () => {
       destination: { academicYear: OTHER_ACADEMIC_YEAR },
     },
     { name: "empty sourceQuote", link: { sourceQuote: "" } },
+    { name: "invisible quote", link: { sourceQuote: "\u200b" } },
+    { name: "filler letters", link: { sourceQuote: "\u3164\u115f" } },
+    { name: "email in quote", link: { sourceQuote: "student@example.org" } },
     { name: "whitespace-only sourceQuote", link: { sourceQuote: "  \t\n " } },
     { name: "empty sourceUrl", link: { sourceUrl: "" } },
     {

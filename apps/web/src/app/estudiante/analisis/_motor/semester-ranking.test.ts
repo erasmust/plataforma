@@ -3,6 +3,44 @@ import { edition, input, simulate } from "./semester-fixtures";
 import { rankSemesters } from "./semester-ranking";
 
 describe("M7-02 semester ranking", () => {
+  it.each(["draft", "published"] as const)(
+    "rejects ambiguous rule IDs before ranking or excluding courses (%s)",
+    (status) => {
+      const { fragments, assessments } = simulate();
+      const language = input.rules.find((rule) => rule.type === "language");
+      if (!language) throw new Error("Missing language rule");
+      const duplicate = { ...language, status };
+      for (const rules of [
+        [...input.rules, duplicate],
+        [duplicate, ...input.rules],
+      ]) {
+        const result = rankSemesters(
+          {
+            ...input,
+            rules,
+            destinationEditions: [
+              edition(2),
+              { ...edition(3), languages: ["fr"] },
+            ],
+          },
+          fragments,
+          assessments,
+        );
+        expect(result).toMatchObject({
+          groups: [],
+          outside: [],
+          rehearsal: {
+            ambiguousRules: true,
+            excludedByRule: [],
+            candidates: [],
+            initial: null,
+            alternatives: [],
+          },
+        });
+      }
+    },
+  );
+
   it("counts a semester-wide question once and checks its source against that option", () => {
     const { fragments, assessments } = simulate();
     const [first, second] = assessments;
