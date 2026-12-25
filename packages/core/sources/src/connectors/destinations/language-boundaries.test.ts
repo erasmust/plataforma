@@ -132,7 +132,29 @@ describe.each([
   });
 });
 
-describe("FU-09 withdrawn language rows", () => {
+it("keeps conflicting labelled periods distinct from the same words in a heading in FU-10", async () => {
+  const { extractionProfile, normalizer } = lodzConnector;
+  const rows = english + row("Period", "Semester 3");
+  const second = "Semester: Semester 4";
+  const labelled = card(false, rows, `<p>${second}</p>`);
+  const title = card(false, rows, `<h2>${second}</h2>`);
+  const conflict = await extractDocument(labelled, extractionProfile);
+  expect(conflict.fields.languages).toEqual(["English"]);
+  expect(conflict.fields.period).toBeNull();
+  expect(conflict.qualityReport.reasons).toContain(
+    "doubtful:period:conflicting_values",
+  );
+  expect(
+    conflict.fragments.filter((f) => f.field === "period").map((f) => f.text),
+  ).toEqual(["Semester 3", "Semester 4"]);
+  const original = await computeFingerprints(title, normalizer);
+  const changed = await computeFingerprints(labelled, normalizer);
+  expect(original.normalizerVersion).toBe(normalizer.version);
+  expect(changed.normalizerVersion).toBe(normalizer.version);
+  expect(changed.normalizedTextSha256).not.toBe(original.normalizedTextSha256);
+});
+
+describe("FU-09 language evidence", () => {
   const { extractionProfile, normalizer } = polimiConnector;
   it("keeps dynamic print dates out of both the text and the declaration evidence", async () => {
     const dated = (day: string) =>
