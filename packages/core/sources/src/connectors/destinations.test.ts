@@ -18,6 +18,7 @@ import {
   aghExtractionProfile,
   BERGEN_MIN_INTERVAL_SECONDS,
   bergenExtractionProfile,
+  brnoFitConnector,
   brnoFitExtractionProfile,
   buildBergenCourseUrl,
   buildBrnoFitListingUrl,
@@ -429,6 +430,9 @@ describe("FU-03 · Brno FIT connector (brno-fit-html)", () => {
     "English if requested",
     "English on request",
     "English upon request",
+    "English if required",
+    "English, if necessary",
+    "English at request",
   ])(
     "flags conditional language declaration %j for review without asserting it",
     async (rawLanguage) => {
@@ -449,6 +453,12 @@ describe("FU-03 · Brno FIT connector (brno-fit-html)", () => {
         brnoFitExtractionProfile,
       );
 
+      expect(extracted.extractorVersion).toBe(
+        "rules@1.0.0+brno-fit-html@1.1.1",
+      );
+      expect(brnoFitConnector.normalizer.version).toBe(
+        "brno-fit-html-norm@1.1.0",
+      );
       expect(extracted.fields.languages).toEqual([]);
       expect(extracted.qualityReport.needsReview).toBe(true);
       expect(extracted.qualityReport.doubtfulFields).toContainEqual({

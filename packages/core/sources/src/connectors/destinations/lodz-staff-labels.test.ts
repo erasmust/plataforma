@@ -2675,6 +2675,10 @@ describe("FU-10 · conditional languages and conflicting period evidence", () =>
     "English if requested",
     "English on request",
     "English upon request",
+    "English if required",
+    "English, if necessary",
+    "English at request",
+    "English, conditionally",
   ])(
     "flags conditional language declaration %j for review without asserting it",
     async (rawLanguage) => {

@@ -29,7 +29,7 @@ export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.0";
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.0",
+  version: "1.1.1",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer", ".breadcrumb", ".breadcrumbs"],
