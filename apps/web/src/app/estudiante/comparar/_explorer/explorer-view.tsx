@@ -4,7 +4,12 @@ import { publicSourceLink } from "../../../equipo/source-link";
 import { formatCredits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
 import { EvidenceRegion } from "../../_home/matrix-keyboard";
-import { STATUS_TEXT, StatusIcon } from "../../_home/status-icon";
+import {
+  STATUS_TEXT,
+  StatusIcon,
+  VERDICT_TEXT,
+  VerdictIcon,
+} from "../../_home/status-icon";
 import {
   BlockList,
   DETAIL_HEADING_ID,
@@ -17,9 +22,12 @@ import {
   EXPLORER_SORTS,
   type ExplorerContextSummary,
   type ExplorerRow,
+  type ExplorerRule,
   type ExplorerStatus,
   type ExplorerView,
   explorerHref,
+  formatRuleCourse,
+  ruleCourseKey,
 } from "./explorer";
 import { ExplorerSearchForm } from "./explorer-search";
 
@@ -172,6 +180,135 @@ const day = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : fullDate.format(d);
 };
 
+const KNOWN_RULE_REASONS = new Set([
+  "no_applicable_sourced_rule",
+  "condition_unknown",
+  "missing_data",
+  "exception_met",
+  "period_not_defined",
+  "missing_conversion",
+  "credits_system_mismatch",
+]);
+
+const INLINE_RULE_COURSES = 3;
+
+async function RuleCourses({ courses }: { courses: ExplorerRule["courses"] }) {
+  const t = await getTranslations("StudentExplorer");
+  const unnamed = t("ruleCourseUnnamed");
+
+  if (courses.length === 0) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {t("ruleScopeDestination")}
+      </span>
+    );
+  }
+  if (courses.length <= INLINE_RULE_COURSES) {
+    return (
+      <p className="text-xs text-pretty text-ink-2">
+        {t("ruleCoursesInline", {
+          count: courses.length,
+          courses: courses
+            .map((course) => formatRuleCourse(course, unnamed))
+            .join(", "),
+        })}
+      </p>
+    );
+  }
+  return (
+    <details className="group text-xs text-ink-2">
+      <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          aria-hidden="true"
+          className="shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        >
+          <path
+            d="M3.5 2l3 3-3 3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {t("ruleCoursesToggle", { count: courses.length })}
+      </summary>
+      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-ink-2">
+        {courses.map((course) => (
+          <li key={ruleCourseKey(course)}>
+            {formatRuleCourse(course, unnamed)}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
+  const t = await getTranslations("StudentExplorer");
+  const te = await getTranslations("StudentHomeEvidence");
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+        {t("rulesTitle")}
+      </h3>
+      <ul className="flex flex-col gap-2.5 text-[13px]">
+        {rules.map((r) => {
+          const href = publicSourceLink(r.sourceUrl);
+          return (
+            <li key={r.key} className="flex flex-col gap-0.5">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-medium text-foreground">
+                  {t("ruleDimension", { dimension: r.dimension })}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-[5px] font-medium ${VERDICT_TEXT[r.verdict]}`}
+                >
+                  <VerdictIcon verdict={r.verdict} />
+                  {t("ruleVerdict", { verdict: r.verdict })}
+                </span>
+              </span>
+              <RuleCourses courses={r.courses} />
+              {r.reason && KNOWN_RULE_REASONS.has(r.reason) ? (
+                <span className="text-xs text-pretty text-ink-2">
+                  {t("ruleReason", { value: r.reason })}
+                </span>
+              ) : null}
+              {r.sourceQuote ? (
+                <q className="text-pretty text-ink-2 [quotes:'«'_'»']">
+                  {r.sourceQuote}
+                </q>
+              ) : null}
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${linkClass} self-start text-xs`}
+                >
+                  {t("ruleLink")}
+                  <span className="sr-only">
+                    {" "}
+                    {t("ruleFor", {
+                      dimension: r.dimension,
+                      verdict: r.verdict,
+                    })}{" "}
+                    {te("externalHint")}
+                  </span>
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 async function Detail({ row }: { row: ExplorerRow }) {
   const t = await getTranslations("StudentExplorer");
   const tc = await getTranslations("StudentComparison");
@@ -289,45 +426,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
         ) : null}
       </dl>
 
-      {row.rules.length ? (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
-            {t("rulesTitle")}
-          </h3>
-          <ul className="flex flex-col gap-2.5 text-[13px]">
-            {row.rules.map((r) => {
-              const href = publicSourceLink(r.sourceUrl);
-              return (
-                <li key={r.key} className="flex flex-col gap-0.5">
-                  <span className="font-medium text-foreground">
-                    {t("rule", { dimension: r.dimension, verdict: r.verdict })}
-                  </span>
-                  {r.sourceQuote ? (
-                    <q className="text-pretty text-ink-2 [quotes:'«'_'»']">
-                      {r.sourceQuote}
-                    </q>
-                  ) : null}
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${linkClass} self-start text-xs`}
-                    >
-                      {t("ruleLink")}
-                      <span className="sr-only">
-                        {" "}
-                        {t("ruleFor", { dimension: r.dimension })}{" "}
-                        {te("externalHint")}
-                      </span>
-                    </a>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
+      {row.rules.length ? <RulesSection rules={row.rules} /> : null}
 
       {row.offers.length ? (
         <div className="flex flex-col gap-1.5">
