@@ -587,7 +587,7 @@ test.describe("student origin course selector (M6-13, #221)", () => {
         ACTOR_TEAM,
       );
 
-      // Unpublished legacy course belonging to the same institution (simulating a previously chosen guide that is no longer available).
+      // The retained course initially belongs to the institution but not to this plan.
       const unavailableCourse = await resolveCourse(
         {
           institutionId: uniId,
@@ -620,6 +620,22 @@ test.describe("student origin course selector (M6-13, #221)", () => {
       );
 
       await page.goto(COURSES_PATH);
+      const outsidePlan = page.getByRole("heading", {
+        name: "Revisa las asignaturas de tu plan anterior",
+      });
+      await expect(outsidePlan).toBeVisible();
+      await expect(
+        page.getByText("Selección anterior con guía no disponible"),
+      ).toHaveCount(0);
+      await checkAxe(page);
+
+      // Membership alone changes the classification, without supplying a guide.
+      await associatePlanCourse(
+        { studyPlanId: planId, courseId: unavailableCourse.id, yearOfStudy: 1 },
+        ACTOR_TEAM,
+      );
+      await page.reload();
+      await expect(outsidePlan).toHaveCount(0);
       await expect(
         page.getByText("Selección anterior con guía no disponible"),
       ).toBeVisible();
