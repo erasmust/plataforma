@@ -102,6 +102,7 @@ export type CurrentStudyPlanRecord = {
   institutionCode: string;
   institutionName: string;
   degreeName: string;
+  centreId: string | null;
   centreName: string | null;
   degreeId: string;
   code: string;
@@ -153,6 +154,7 @@ export async function lockCurrentStudyPlans(
       institutionCode: institution.code,
       institutionName: institution.name,
       degreeName: degree.name,
+      centreId: degree.centreId,
       centreName: centre.name,
       degreeId: studyPlan.degreeId,
       code: studyPlan.code,

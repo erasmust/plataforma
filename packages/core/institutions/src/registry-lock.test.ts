@@ -102,6 +102,7 @@ describe("study plan transactional advisory lock serialization (#456/#457)", () 
       institutionCode: "TEST",
       institutionName: "Universidad de Ejemplo",
       degreeName: "Grado Ejemplo",
+      centreId: null,
       centreName: null,
       degreeId,
       code: "841",

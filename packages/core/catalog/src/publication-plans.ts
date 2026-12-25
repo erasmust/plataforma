@@ -110,7 +110,12 @@ function confirmedField(
         ? label
         : null;
     case "tipo de enseñanza":
-      return /^[\p{L}\p{M}]+$/u.test(value) ? label : null;
+      // Free prose here can negate the next field, e.g. "Sin asignatura".
+      return /^(?:presencial|semipresencial|virtual|online|a distancia)$/iu.test(
+        value,
+      )
+        ? label
+        : null;
     default:
       return null;
   }
@@ -214,6 +219,22 @@ async function selectedPlans(
   return plans;
 }
 
+function validatePortalCentre(
+  plans: readonly CurrentStudyPlanRecord[],
+  guide: OriginGuideVerifiableFacts,
+) {
+  if (guide.portalCentreCode === null) return;
+  const first = plans[0];
+  if (
+    !first?.centreId ||
+    !first.centreName ||
+    plans.some(
+      (p) => p.centreId !== first.centreId || p.centreName !== first.centreName,
+    )
+  )
+    throw new CatalogError("plan_course_conflict");
+}
+
 /** Called only after authorization. Keep the shared version locks until the
  * source decision, effective edition, links and audit have all committed. */
 export async function validatePublicationPlans(
@@ -243,6 +264,7 @@ export async function validatePublicationPlans(
   if (!guide || guide.academicYear !== academicYear)
     throw new CatalogError("extraction_invalid");
 
+  validatePortalCentre(plans, guide);
   const codes = new Set<string>();
   for (const plan of plans) {
     checkPlanSource(plan, guide, guideUrl, origin.connector);

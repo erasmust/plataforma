@@ -44,6 +44,7 @@ const primary: CurrentStudyPlanRecord = {
   institutionWebsite: website,
   institutionCode: "EJE",
   institutionName: "Universidad de Ejemplo",
+  centreId: null,
   centreName: null,
   degreeId: "degree",
   degreeName: "Grado Ejemplo",
@@ -82,6 +83,7 @@ const centrePlan = {
     "https://www." +
     new URL(centreGuide.sourceUrl).hostname.split(".").slice(1).join("."),
   centreName: "Escuela de Ejemplo",
+  centreId: "centre-a",
   sourceUrl: centreGuide.sourceUrl,
   sourceQuote:
     "Titulación: 861 - Grado Ejemplo Centro: 840 - Escuela de Ejemplo Tipo de enseñanza: Presencial Curso Académico: 2026/27",
@@ -163,6 +165,9 @@ describe("reviewed plans for one edition", () => {
     "Plan P-B. Asignatura MAT-01.Curso 2026/27.",
     "Plan P-B. Curso 2026/27. Asignatura MAT-01—2.",
     "Plan P-B. Curso 2026/27. No incluye asignatura MAT-01.",
+    "Plan P-B. Curso 2026/27. Tipo de enseñanza: Sin asignatura MAT-01.",
+    "Plan P-B. Curso 2026/27. Tipo de enseñanza: Excepto asignatura MAT-01.",
+    "Plan P-B. Curso 2026/27. Tipo de enseñanza: Excluye materia: MAT-01.",
     "Plan P-B. Curso 2026/27. Plan P-C. Asignatura MAT-01.",
     "Plan P-B. Curso 2025/26. Asignatura MAT-01. Curso 2026/27.",
     "Plan P-B. Curso 2026/27. Asignatura MAT-01. Materia MAT-02.",
@@ -189,6 +194,44 @@ describe("reviewed plans for one edition", () => {
       verify([centrePlan, other], centreGuide),
     ).resolves.toBeUndefined();
   });
+
+  it.each([
+    ["centre-b", "Escuela Ajena"],
+    ["centre-b", "Escuela de Ejemplo"],
+    ["centre-a", "Escuela Ajena"],
+  ])(
+    "rejects a conflicting portal centre in either order (%s, %s)",
+    async (centreId, centreName) => {
+      const other = {
+        ...centrePlan,
+        id: additional.id,
+        code: "862",
+        degreeId: "degree-b",
+        centreId,
+        centreName,
+        sourceUrl: new URL("/planes/b", centreGuide.sourceUrl).href,
+        sourceQuote: `Titulación: 862 - Grado Ejemplo Centro: 840 - ${centreName} Curso Académico: 2026/27. Asignatura MAT-01.`,
+      };
+      for (const plans of [
+        [other, centrePlan],
+        [centrePlan, other],
+      ]) {
+        await expect(verify(plans, centreGuide)).rejects.toMatchObject({
+          reason: "plan_course_conflict",
+        });
+      }
+    },
+  );
+
+  it.each(["Sin", "Excepto", "Excluye"])(
+    "rejects a negated academic year after the modality %s",
+    async (word) => {
+      const sourceQuote = centrePlan.sourceQuote.replace("Presencial", word);
+      await expect(
+        verify([{ ...centrePlan, sourceQuote }], centreGuide),
+      ).rejects.toMatchObject({ reason: "plan_course_conflict" });
+    },
+  );
 
   it("recognizes the formal graduate title only on the exact guide with unchanged discipline", async () => {
     const degreeName = "Grado en Estudios de Ejemplo";
