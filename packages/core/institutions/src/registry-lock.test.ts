@@ -49,11 +49,15 @@ function createMockTransaction(options: {
     select: () => ({
       from: () => ({
         innerJoin: () => ({
-          where: () => ({
-            orderBy: async () => {
-              operations.push({ kind: "select" });
-              return options.currentRows ?? [];
-            },
+          innerJoin: () => ({
+            leftJoin: () => ({
+              where: () => ({
+                orderBy: async () => {
+                  operations.push({ kind: "select" });
+                  return options.currentRows ?? [];
+                },
+              }),
+            }),
           }),
         }),
         where: () => {
@@ -94,6 +98,12 @@ describe("study plan transactional advisory lock serialization (#456/#457)", () 
     const record: CurrentStudyPlanRecord = {
       id: idLow,
       institutionId: "22222222-2222-4222-8222-222222222222",
+      institutionWebsite: "https://example.test",
+      institutionCode: "TEST",
+      institutionName: "Universidad de Ejemplo",
+      degreeName: "Grado Ejemplo",
+      centreId: null,
+      centreName: null,
       degreeId,
       code: "841",
       previousId: null,

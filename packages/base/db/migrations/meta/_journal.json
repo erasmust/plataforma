@@ -148,6 +148,13 @@
       "when": 1798218252142,
       "tag": "0020_study_plan_validity_precision",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798220265918,
+      "tag": "0021_plan_course_edition",
+      "breakpoints": true
     }
   ]
 }

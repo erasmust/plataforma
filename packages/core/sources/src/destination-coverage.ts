@@ -1,30 +1,10 @@
 import { getDb } from "@ea/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  AGH_CONNECTOR_ID,
-  BERGEN_CONNECTOR_ID,
-  BRNO_FIT_CONNECTOR_ID,
-  JONKOPING_CONNECTOR_ID,
-  LODZ_CONNECTOR_ID,
-  PAZMANY_CONNECTOR_ID,
-  POLIMI_CONNECTOR_ID,
-  TU_DRESDEN_CONNECTOR_ID,
-} from "./connectors/destinations/index.ts";
 import { requireSourceConnector } from "./connectors/registry.ts";
+import { destinationConnectorId } from "./guide-provenance.ts";
 import { latestCaptureReviewQuery } from "./repository.ts";
 import { capture, extraction, source } from "./schema.ts";
-
-const destinationConnectorId = z.enum([
-  AGH_CONNECTOR_ID,
-  BERGEN_CONNECTOR_ID,
-  BRNO_FIT_CONNECTOR_ID,
-  JONKOPING_CONNECTOR_ID,
-  LODZ_CONNECTOR_ID,
-  PAZMANY_CONNECTOR_ID,
-  POLIMI_CONNECTOR_ID,
-  TU_DRESDEN_CONNECTOR_ID,
-]);
 
 const manifest = z.object({
   version: z.literal(1),

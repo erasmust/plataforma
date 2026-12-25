@@ -635,6 +635,83 @@ describe("FU-01 · procedencia de los campos", () => {
     expect(r.fields.title).toBe(title);
     expect(r.qualityReport.needsReview).toBe(false);
   });
+  describe("Código Ético en el directorio retirado", () => {
+    function readStaffDirectory(...lines: string[]) {
+      return read(
+        [first, second, last, ["IX.-Profesorado", ...lines]],
+        undefined,
+        true,
+      );
+    }
+
+    it("conserva los campos y las citas del control «Normas de conducta»", async () => {
+      const control = await readStaffDirectory("Normas de conducta");
+      const result = await readStaffDirectory("Código Ético");
+
+      expect(control.fields).toMatchObject({
+        title,
+        code: "SYN-303",
+        credits: { value: "6" },
+        contents: "Objetos.",
+      });
+      expect(control.fragments).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: "title", text: title }),
+          expect.objectContaining({ field: "code", text: "SYN-303" }),
+          expect.objectContaining({ field: "credits", text: "6" }),
+          expect.objectContaining({ field: "contents", text: "Objetos." }),
+        ]),
+      );
+      expect(control.qualityReport.needsReview).toBe(false);
+      expect(control.projection?.partial).toBe(false);
+      expect(control.pii.breakdown.sections).toBe(1);
+      expect(control.projection?.text).not.toMatch(
+        /Profesorado|Normas de conducta/,
+      );
+      expect(result.pii.breakdown.sections).toBe(1);
+      expect(result.projection?.text).toBe(control.projection?.text);
+      expect.soft(result.fields).toEqual(control.fields);
+      expect.soft(result.fragments).toEqual(control.fragments);
+      expect.soft(result.qualityReport).toEqual(control.qualityReport);
+      expect.soft(result.projection?.partial).toBe(false);
+    });
+
+    it.each([
+      { position: "en el sufijo", lines: ["Código Ético: SYN-404"] },
+      { position: "sin separador", lines: ["Código Ético SYN-404"] },
+      {
+        position: "en un rótulo distinto",
+        lines: ["Código de la asignatura Ético"],
+      },
+      { position: "antes", lines: ["Código: SYN-404 · Código Ético"] },
+      { position: "después", lines: ["Código Ético · Código: SYN-404"] },
+      {
+        position: "en otra fila",
+        lines: ["Código Ético", "Código:", "SYN-404"],
+      },
+      {
+        position: "en una variante de declaración",
+        lines: ["Código Ético · Código de la asignatura: SYN-404"],
+      },
+    ])(
+      "conserva el bloqueo con un indicio de código $position",
+      async ({ lines }) => {
+        const result = await readStaffDirectory(...lines);
+
+        expect(result.pii.breakdown.sections).toBe(1);
+        expect(result.fields).toEqual(emptyFields);
+        expect(result.fragments).toEqual([]);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:code:multiple_course_codes",
+        );
+        expect(result.projection?.partial).toBe(true);
+        expect(result.projection?.text).not.toMatch(
+          /Profesorado|Código Ético|SYN-404/,
+        );
+      },
+    );
+  });
   it("una identificación retirada impide atribuir el contenido incluso sin un segundo código legible", async () => {
     const r = await read([
       first,
