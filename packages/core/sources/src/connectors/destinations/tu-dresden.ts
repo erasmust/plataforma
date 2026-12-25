@@ -68,11 +68,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   profileId: TU_DRESDEN_CONNECTOR_ID,
   version: TU_DRESDEN_PROFILE_VERSION,
   format: "pdf",
-  // A full stop alone could end an abbreviation. Require the semester
+  // A full stop alone could end an abbreviation. Require the frequency
   // sentence and the isolated label tail, with no trailing continuation.
   pdfPeriodEvidence: {
     heading: /^Frequency of the$/,
-    valuePattern: /^(The module is offered [^.\n]+ semesters?\.)\nmodule$/,
+    valuePattern:
+      /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,
     supplementaryStart: ({ text, headingOnPage }) => {
       if (!headingOnPage) return 0;
       // The value may wrap beside the second half of the label. Start

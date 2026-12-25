@@ -1284,3 +1284,15 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 });
+
+it("quotes the winter term sentence without the isolated frequency label tail", async () => {
+  const winterTerm = "The module is offered every winter term.";
+  const bytes = buildSyntheticPdf({
+    pages: [[`${heading} ${winterTerm}`, "module"]],
+  });
+  const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+  expect(result.fields.period).toBe(winterTerm);
+  expect(result.fragments.find((f) => f.field === "period")?.text).toBe(
+    winterTerm,
+  );
+});
