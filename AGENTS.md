@@ -57,7 +57,7 @@ Si no tienes acceso al proyecto, consulta [mis issues abiertas](https://github.c
 - **Nada de una institución fijo en el código.** Créditos, plazos, periodos, vocabulario y normas son datos con ámbito, vigencia y fuente. Sin una norma con fuente, la respuesta es «no se puede comprobar». Lo desconocido no es incompatible.
 - **Toda afirmación lleva cita literal de su fuente.** Si no hay cita, no se afirma.
 - **Lo versionado no se modifica:** se crea una versión nueva.
-- **El estudiante no sube nada.** La plataforma obtiene los datos y él solo selecciona.
+- **Guías (D13).** La plataforma las obtiene. M7-06 prevé aportación opcional por enlace oficial o PDF si falta una guía. Hasta cumplir sus condiciones, solo ensayos ficticios. Excluir expedientes y exigir revisión antes del uso académico o de compartir datos.
 - **Fuentes:** solo de acceso público lícito, respetando sus reservas (robots.txt, avisos legales). No se republican guías completas y los datos personales se eliminan al extraer (ARQUITECTURA, apartado 10).
 - **Datos personales:** los mínimos. Nunca datos reales de estudiantes en pruebas, demos, registros ni en el repositorio.
 - **Permisos:** una única decisión de autorización central. Poder leer algo no da permiso para revisarlo.
