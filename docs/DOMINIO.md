@@ -297,7 +297,7 @@ En las fichas HTML de AGH, un campo docente vacío puede preceder a `Period`. Se
 
 El [contraste preliminar del 20/12](https://github.com/erasmust/plataforma/issues/250#issuecomment-7892536317) dejó dos candidatas. El 25/12 se cotejaron las titulaciones con sus páginas públicas. Antes de plantear un conector hay que volver a comprobar para cada dominio y ruta el acceso público, las condiciones de uso, `robots.txt` y la reserva de minería de textos y datos. Ninguna de las dos fuentes está activada.
 
-**Amberes · B ANTWERP01**
+**Amberes · B ANTWERP01 · solo grado**
 
 - La [titulación de Informática](https://www.uantwerpen.be/en/study/programmes/all-programmes/computer-science/bachelor/) indica «Bachelor of Computer Science» y «Taught in Dutch». La [oferta de intercambio de Ciencias](https://www.uantwerpen.be/en/about-uantwerp/faculties/faculty-of-science/studying-and-education/incoming-exchange-student/study/) distingue «Bachelor courses (course codes starting with 1)» y exige «at least 120 ECTS or two full academic years» al llegar. Comprobar la asignatura, el idioma docente y los requisitos de intercambio por edición.
 - Las [condiciones de uso](https://www.uantwerpen.be/en/about-uantwerp/organisation/information-security-and-privacy/terms-of-use/) indican «distribution is permitted only after receiving the authorisation of the University of Antwerp». Pendientes Q-06 y el uso de la ruta no documentada de las fichas. El contraste previo propone al menos tres segundos entre consultas. Excluir docentes y contactos.
@@ -307,7 +307,7 @@ El [contraste preliminar del 20/12](https://github.com/erasmust/plataforma/issue
 - [Applied Computer Science and Artificial Intelligence](https://corsidilaurea.uniroma1.it/en/course/33502) figura con «Programme code 33502» y «Course type Bachelor». [Data Science](https://corsidilaurea.uniroma1.it/en/course/33519/home) indica «Programme code 33519» y «Course type Master's degree». Descartar 33519 como prueba de oferta de grado.
 - Cotejar el plan de 33502 con las [condiciones de intercambio de la facultad](https://i3s.web.uniroma1.it/en/node/9862), la disponibilidad, el semestre y el idioma de cada edición. El contraste previo registró `Crawl-delay: 10`. Comprobar su vigencia y el alcance del [aviso legal](https://www.uniroma1.it/it/pagina/note-legali) para el catálogo. Pendiente de Q-06. Limitar cualquier evaluación posterior al plan y al programa de la asignatura, sin docentes ni correos.
 
-En ambos destinos falta acreditar el vínculo de cada edición con la oferta, el grado de origen, la sede y el periodo. Sin guías vinculadas, el destino sigue visible y no se puede comprobar su compatibilidad. La aportación manual sigue limitada al ensayo ficticio de #420. No se contacta con terceros ni se automatiza la consulta.
+En ambos destinos falta acreditar el vínculo de cada edición con la oferta, el grado de origen, la sede y el periodo. Sin guías vinculadas, el destino sigue visible y no se puede comprobar su compatibilidad. La aportación manual sigue limitada al ensayo ficticio de #420. No se contacta con terceros ni se automatiza la consulta. Cualquier conector requiere evaluación previa por fuente y autorización expresa.
 
 #### Ampliación de Ingeniería del Software (I1-18, D26)
 
