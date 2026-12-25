@@ -657,7 +657,12 @@ export async function executeUrjcPilotBatch(
     const fromFile = options.manifestPath
       ? readManifestReferences(
           options.manifestPath,
-          buildUrjcListingUrl(scope.baseUrl),
+          {
+            ...scope,
+            listingUrl: buildUrjcListingUrl(scope.baseUrl),
+            policyId: "FU-01",
+            connector: URJC_CONNECTOR_ID,
+          },
           (rows) => {
             for (const row of rows) validateUrjcGuideUrl(row, scope);
           },

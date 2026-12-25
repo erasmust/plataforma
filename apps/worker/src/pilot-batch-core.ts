@@ -19,8 +19,6 @@ import {
   listFragmentsForExtraction,
   listReviewQueue,
   listSourceSummaries,
-  parseUamGuideUrl,
-  parseUrjcGuideUrl,
   RAW_BYTES_NORMALIZER_VERSION,
   type RobotsCache,
   registerSource,
@@ -1352,13 +1350,18 @@ const manifestGuide = z
     }),
   );
 
+const manifestScope = z.object({
+  policyId: z.string(),
+  connector: z.string(),
+  listingUrl: z.string(),
+  academicYear: z.string(),
+  planCode: z.string(),
+  centreCode: z.string().optional(),
+  sigmaAcademicYear: z.string().optional(),
+});
+const scopeKeys = manifestScope.keyof().options;
 const manifestSection = z.object({
-  scope: z
-    .object({
-      listingUrl: z.string().optional(),
-      planCode: z.string().optional(),
-    })
-    .optional(),
+  scope: manifestScope.partial().optional(),
   guides: z.array(manifestGuide).min(1),
 });
 const pilotManifest = manifestSection.partial().extend({
@@ -1368,7 +1371,7 @@ const pilotManifest = manifestSection.partial().extend({
 
 export function readManifestReferences(
   manifestPath: string,
-  listingUrl: string,
+  expected: z.infer<typeof manifestScope>,
   validateGuides: (guides: readonly ManifestGuideRef[]) => void,
 ): { guides: ManifestGuideRef[]; listingUrl: string } {
   const contents = readFileSync(manifestPath, "utf8");
@@ -1386,8 +1389,7 @@ export function readManifestReferences(
     manifest.guides ??
     manifest.enqueue?.guides ??
     manifest.verification?.guides;
-  const first = guides?.[0];
-  if (!guides || !first) {
+  if (!guides?.length) {
     failPilotBatch("Manifest file contains no guide entries");
   }
   // Discovery diagnostics can contain untrusted values. Never forward them
@@ -1399,14 +1401,13 @@ export function readManifestReferences(
   }
   const urls = new Map(guides.map((guide) => [guide.code, guide.guideUrl]));
   const jobOwners = new Map<string, string>();
-  const planCode =
-    parseUrjcGuideUrl(first.guideUrl)?.planCode ??
-    parseUamGuideUrl(first.guideUrl)?.formFields._codigoPlan;
   for (const section of [manifest, manifest.enqueue, manifest.verification]) {
     const scope = section?.scope;
     if (
-      (scope?.listingUrl !== undefined && scope.listingUrl !== listingUrl) ||
-      (scope?.planCode !== undefined && scope.planCode !== planCode)
+      scope &&
+      scopeKeys.some(
+        (key) => scope[key] !== undefined && scope[key] !== expected[key],
+      )
     ) {
       failPilotBatch("Manifest does not match the requested scope");
     }
@@ -1443,7 +1444,7 @@ export function readManifestReferences(
         (row) => row.fetchJobId || row.extractJobId,
       ),
     ),
-    listingUrl,
+    listingUrl: expected.listingUrl,
   };
 }
 

@@ -533,7 +533,13 @@ export async function executeUamPilotBatch(
     const fromFile = options.manifestPath
       ? readManifestReferences(
           options.manifestPath,
-          buildUamListingUrl(scope),
+          {
+            ...scope,
+            listingUrl: buildUamListingUrl(scope),
+            policyId: "FU-02",
+            connector: UAM_CONNECTOR_ID,
+            sigmaAcademicYear: toSigmaAcademicYear(scope.academicYear),
+          },
           (rows) => validateDiscoveredUamGuides(rows, scope),
         )
       : undefined;

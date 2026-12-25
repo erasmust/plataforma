@@ -11,6 +11,7 @@ import {
   listFetchAttemptsForSource,
   listReviewQueue,
   listSourceSummaries,
+  UAM_CONNECTOR_ID,
   UAM_LEGAL_NOTICE_URL,
 } from "@ea/sources";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
@@ -90,8 +91,16 @@ function writeManifest(payload: unknown) {
 }
 
 function read(payload: unknown) {
-  return readManifestReferences(writeManifest(payload), listingUrl, (guides) =>
-    validateDiscoveredUamGuides(guides, scope),
+  return readManifestReferences(
+    writeManifest(payload),
+    {
+      ...scope,
+      listingUrl,
+      policyId: "FU-02",
+      connector: UAM_CONNECTOR_ID,
+      sigmaAcademicYear: fields._anoAcademico,
+    },
+    (guides) => validateDiscoveredUamGuides(guides, scope),
   );
 }
 
@@ -344,12 +353,24 @@ it("prefers the recovery fetch job for the same guide despite a different row or
   );
 });
 
-it("rejects an enqueue plan code that disagrees with the verified scope", async () => {
-  const manifest = runManifest();
-  manifest.enqueue.scope.planCode = "999";
-  const options = parseUamPilotBatchArgs(offlineVerifyArgs(manifest));
-  await expect(executeUamPilotBatch(options)).rejects.toThrow(PilotBatchError);
-});
+it.each([
+  { planCode: "999" },
+  { academicYear: "2025-26" },
+  { centreCode: "998" },
+  { sigmaAcademicYear: "2025" },
+  { connector: "other" },
+  { policyId: "other" },
+])(
+  "rejects an enqueue scope that contradicts the request (%#)",
+  async (change) => {
+    const manifest = runManifest();
+    Object.assign(manifest.enqueue.scope, change);
+    const options = parseUamPilotBatchArgs(offlineVerifyArgs(manifest));
+    await expect(executeUamPilotBatch(options)).rejects.toThrow(
+      PilotBatchError,
+    );
+  },
+);
 
 it.each(["without a link", "linked to another guide"])(
   "does not attribute a fetch job %s during offline verification",
