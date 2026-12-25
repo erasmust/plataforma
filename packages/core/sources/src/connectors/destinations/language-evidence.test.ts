@@ -7,11 +7,14 @@ import { urjcExtractionProfile } from "../urjc.ts";
 import {
   aghExtractionProfile,
   bergenExtractionProfile,
+  brnoFitConnector,
   brnoFitExtractionProfile,
   jonkopingExtractionProfile,
+  lodzConnector,
   lodzExtractionProfile,
   pazmanyExtractionProfile,
   polimiExtractionProfile,
+  polimiHtmlNormalizer,
 } from "./index.ts";
 
 const html = (body: string) => ({
@@ -21,10 +24,10 @@ const html = (body: string) => ({
 });
 const row = (label: string, value: string) =>
   `<tr><th>${label}</th><td>${value}</td></tr>`;
-const guide = (rows: string, sections = "", heading = "Course contents") =>
+const guide = (rows: string, sections = "") =>
   html(`<main><h1>Synthetic proof course</h1><h2>Basic information</h2>
     <table>${row("Course code", "SYN-ABC")}${row("ECTS credits", "5")}${rows}</table>
-    ${sections}<h2>${heading}</h2><p>Graph invariants and synthetic examples.</p></main>`);
+    ${sections}<h2>Course contents</h2><p>Graph invariants and synthetic examples.</p></main>`);
 const pdf = (...lines: string[]) => ({
   bytes: buildSyntheticPdf({ pages: [lines] }),
   contentType: "application/pdf",
@@ -103,15 +106,12 @@ describe("language extraction outside FU-03, FU-09 and FU-10", () => {
 });
 
 const info = "Information in English to support internationalization";
-const milan = (rows: string, section = "") =>
+const milan = (rows: string, sections = "") =>
   html(`<table class="BoxInfoCard">${row("Course", "012345 - Synthetic proof course")}${row("Cfu", "5.00")}${rows}</table>
-    <h2>Topics</h2><p>Graph invariants.</p><h2>Learning outcomes</h2><p>Explain a graph invariant.</p>
-    ${
-      section
-        ? `<table class="BodyInfoCard"><tr><td class="TitleInfoCard">${info}</td></tr></table>
-      <table class="BoxInfoCard"><tr><td>${section}</td></tr></table>`
-        : ""
-    }`);
+    <h2>Topics</h2><p>Graph invariants.</p><h2>Learning outcomes</h2><p>Explain a graph invariant.</p>${sections}`);
+const informationSection = (literal: string) =>
+  `<table class="BodyInfoCard"><tr><td class="TitleInfoCard">${info}</td></tr></table>
+  <table class="BoxInfoCard"><tr><td>${literal}</td></tr></table>`;
 
 function checkEvidence(
   result: Awaited<ReturnType<typeof extractDocument>>,
@@ -132,12 +132,27 @@ function checkEvidence(
 }
 
 describe.each([
-  { profile: brnoFitExtractionProfile, other: "Czech", card: guide },
-  { profile: lodzExtractionProfile, other: "Polish", card: guide },
-  { profile: polimiExtractionProfile, other: "Italian", card: milan },
+  {
+    profile: brnoFitExtractionProfile,
+    other: "Czech",
+    card: guide,
+    normalizer: brnoFitConnector.normalizer,
+  },
+  {
+    profile: lodzExtractionProfile,
+    other: "Polish",
+    card: guide,
+    normalizer: lodzConnector.normalizer,
+  },
+  {
+    profile: polimiExtractionProfile,
+    other: "Italian",
+    card: milan,
+    normalizer: polimiHtmlNormalizer,
+  },
 ])(
   "$profile.profileId teaching language evidence",
-  ({ profile, other, card }) => {
+  ({ profile, other, card, normalizer }) => {
     const direct = (value: string) => row("Teaching language", value);
     it.each([
       "English if approved",
@@ -162,6 +177,54 @@ describe.each([
       expect(result.qualityReport.needsReview).toBe(true);
       checkEvidence(result, [text]);
     });
+    it("keeps a dangling separator distinct in AR-13", async () => {
+      const complete = await computeFingerprints(
+        card(direct("English")),
+        normalizer,
+      );
+      const truncated = await computeFingerprints(
+        card(direct("English,")),
+        normalizer,
+      );
+      expect(truncated.normalizerVersion).toBe(normalizer.version);
+      expect(truncated.normalizedTextSha256).not.toBe(
+        complete.normalizedTextSha256,
+      );
+    });
+    it("compares a row with an independent language section", async () => {
+      const result = await extractDocument(
+        card(
+          direct("English"),
+          `<h2>Language of instruction</h2><p>${other}</p>`,
+        ),
+        profile,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conflicting_values",
+      );
+      checkEvidence(result, ["English", other]);
+    });
+    it.each(["row", "heading"])(
+      "keeps a reservation in the %s label",
+      async (kind) => {
+        const label = "Language of instruction (on request)";
+        const input =
+          kind === "row"
+            ? card(direct("English") + row(label, other))
+            : card(direct("English"), `<h2>${label}</h2><p>${other}</p>`);
+        const result = await extractDocument(input, profile);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:languages:conditional_language",
+        );
+        expect(
+          result.fragments
+            .filter((f) => f.field === "languages")
+            .map((f) => f.text),
+        ).toEqual(["English", other, label]);
+      },
+    );
     it("compares separate rows instead of merging them into a bilingual list", async () => {
       const result = await extractDocument(
         card(direct("English") + row("Language of instruction", other)),
@@ -191,7 +254,9 @@ describe.each([
 describe.each(["row", "section"])("PoliMi information %s", (kind) => {
   const extract = (literal: string) =>
     extractDocument(
-      kind === "row" ? milan(row(info, literal)) : milan("", literal),
+      kind === "row"
+        ? milan(row(info, literal))
+        : milan("", informationSection(literal)),
       polimiExtractionProfile,
     );
   it.each([
@@ -233,7 +298,7 @@ it.each([
   "Course offered in Italian.",
 ])("compares a PoliMi row with %j", async (text) => {
   const result = await extractDocument(
-    milan(row("Teaching language", "English"), text),
+    milan(row("Teaching language", "English"), informationSection(text)),
     polimiExtractionProfile,
   );
   expect(result.fields.languages).toEqual([]);
@@ -244,7 +309,7 @@ it.each([
 it("accepts matching PoliMi row and statement with separate literal evidence", async () => {
   const text = "Course offered in English.";
   const result = await extractDocument(
-    milan(row("Teaching language", "English"), text),
+    milan(row("Teaching language", "English"), informationSection(text)),
     polimiExtractionProfile,
   );
   expect(result.fields.languages).toEqual(["English"]);

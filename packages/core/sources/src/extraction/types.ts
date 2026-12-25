@@ -137,6 +137,12 @@ export type RawHtmlSectionAnchors = {
   withinSection?: boolean;
 };
 
+/** Return a complete list, null for doubtful evidence, or undefined for unrelated text. */
+export type HtmlLanguageParser = (
+  text: string,
+  label: string,
+) => string | null | undefined;
+
 export type HtmlLanguageDeclaration = {
   text: string;
   locator: FragmentLocator | null;
@@ -435,7 +441,7 @@ export type ConnectorExtractionProfile = {
     comparisonKey?: (text: string) => string;
   };
   /** Read and compare all HTML language declarations with original structural anchors. */
-  collectLanguageEvidence?: boolean;
+  collectLanguageEvidence?: boolean | HtmlLanguageParser;
   /** Select language declarations and qualifiers from sanitized HTML evidence. */
   selectHtmlLanguageDeclarations?: (
     document: StructuredDocument,

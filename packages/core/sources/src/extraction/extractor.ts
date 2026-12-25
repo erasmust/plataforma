@@ -992,6 +992,10 @@ export async function extractDocument(
         : resolveHtmlDeclarations(cleanDoc, rules, {
             field,
             comparisonKey: periodEvidence?.comparisonKey,
+            parseLanguage:
+              typeof languageEvidence === "function"
+                ? languageEvidence
+                : undefined,
             conditionalPattern: languageEvidence
               ? profile.conditionalLanguagePattern
               : periodEvidence?.conditionalPattern,

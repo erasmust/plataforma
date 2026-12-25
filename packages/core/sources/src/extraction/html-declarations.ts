@@ -3,6 +3,7 @@ import type {
   FieldExtractionRule,
   FragmentLocator,
   HtmlLanguageDeclaration,
+  HtmlLanguageParser,
   KeyValuePair,
   StructuredDocument,
   StructuredSection,
@@ -10,7 +11,7 @@ import type {
 
 type Declaration = {
   text: string;
-  qualifiers: string[];
+  qualifiers: [string, ...string[]];
   locator: FragmentLocator | null;
 };
 
@@ -26,7 +27,7 @@ function matches(value: string, pattern: RegExp): boolean {
 }
 
 const CONDITIONAL_LANGUAGE_PATTERN =
-  /(?:\b(?:19|20)\d{2}\b|:|\b(?:except|unless|depends?|depending|conditional(?:ly)?|optional(?:ly)?|provisional(?:ly)?|(?:if|on|upon|at)\s+request(?:ed)?|if\s+(?:needed|required|necessary|enough)|semester|spring|autumn|fall|winter|summer|only\s+in|will\s+be)\b)/i;
+  /(?:\b(?:19|20)\d{2}\b|:|\b(?:except|unless|depends|upon\s+request|if\s+needed|semester|spring|autumn|fall|winter|summer|only\s+in|will\s+be)\b)/i;
 
 export function isConditionalOrUnstructuredLanguage(
   raw: string,
@@ -51,6 +52,38 @@ export function parseLanguagesList(raw: string): string[] {
     }
   }
   return unique;
+}
+
+let languageNames: Set<string> | undefined;
+
+// Recognize whole names locally. Never infer a course language from its source,
+// translate it, or use the locale code itself as a fallback.
+function buildLanguageNames(): Set<string> {
+  const names = new Set<string>();
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  for (const locale of ["en", "cs", "it", "pl"]) {
+    const display = new Intl.DisplayNames(locale, {
+      type: "language",
+      fallback: "none",
+    });
+    for (const first of letters) {
+      for (const second of letters) {
+        const name = display.of(first + second);
+        if (name) names.add(declarationTextKey(name));
+      }
+    }
+  }
+  return names;
+}
+
+/** Validate every item before the ordinary list parser can discard empty items. */
+export function explicitLanguageList(text: string): string | null {
+  languageNames ??= buildLanguageNames();
+  const names = languageNames;
+  const items = text.split(/[,;/|]|\band\b/i);
+  return items.every((item) => names.has(declarationTextKey(item)))
+    ? text
+    : null;
 }
 
 function languageListKey(text: string): string {
@@ -178,6 +211,7 @@ export function resolveHtmlDeclarations(
     field: "period" | "languages";
     comparisonKey?: (text: string) => string;
     conditionalPattern?: RegExp;
+    parseLanguage?: HtmlLanguageParser;
     isPlaceholder: (text: string) => boolean;
   },
 ) {
@@ -188,8 +222,17 @@ export function resolveHtmlDeclarations(
   const citedAncestors = new Map<string, Citation>();
   let ancestors: { section: StructuredSection; heading: string }[] = [];
   const { field, conditionalPattern } = options;
-  const isCondition = (text: string) =>
-    !!conditionalPattern && matches(text, conditionalPattern);
+  const isCondition = (text: string) => {
+    if (conditionalPattern && matches(text, conditionalPattern)) return true;
+    if (!options.parseLanguage) return false;
+    // A qualified label cannot vouch for a bare value beneath it.
+    return rules.some(({ labelPattern, sectionHeadingPattern }) => {
+      const prefix = labelPattern ?? sectionHeadingPattern;
+      if (!prefix) return false;
+      const match = prefix.exec(text);
+      return !!match && !/^\s*[:：]?\s*$/.test(text.slice(match[0].length));
+    });
+  };
   for (const section of document.sections) {
     const { heading, text } = section;
     ancestors = ancestors.filter(
@@ -241,11 +284,41 @@ export function resolveHtmlDeclarations(
       }
     }
     if (detailHeading && isCondition(detailHeading)) {
+      if (options.parseLanguage)
+        citedAncestors.set(section.id, headingCitation(section, detailHeading));
       ancestors.push({ section, heading: detailHeading });
     }
   }
 
   const declarations = [...labeled, ...details];
+  if (options.parseLanguage) {
+    const citations: HtmlLanguageDeclaration[] = [];
+    for (const { text, qualifiers, locator } of declarations) {
+      const value = options.parseLanguage(text, qualifiers[0]);
+      if (value === undefined) continue;
+      citations.push(
+        value === null || qualifiers.some(isCondition)
+          ? { text, locator, value, reason: "conditional_language" }
+          : { text, locator, value },
+      );
+    }
+    for (const citation of [...conditionalLabels, ...citedAncestors.values()]) {
+      citations.push({
+        ...citation,
+        value: null,
+        reason: "conditional_language",
+      });
+    }
+    const result = resolveSelectedHtmlLanguages(
+      citations,
+      options.isPlaceholder,
+    );
+    if (missingQualifier && !result.reasons.includes("unlocatable_evidence")) {
+      result.reasons.push("unlocatable_evidence");
+      result.value = null;
+    }
+    return result;
+  }
   const present = declarations.filter(
     ({ text }) => !options.isPlaceholder(text),
   );

@@ -454,10 +454,10 @@ describe("FU-03 · Brno FIT connector (brno-fit-html)", () => {
       );
 
       expect(extracted.extractorVersion).toBe(
-        "rules@1.0.0+brno-fit-html@1.1.1",
+        "rules@1.0.0+brno-fit-html@1.1.2",
       );
       expect(brnoFitConnector.normalizer.version).toBe(
-        "brno-fit-html-norm@1.1.0",
+        "brno-fit-html-norm@1.1.2",
       );
       expect(extracted.fields.languages).toEqual([]);
       expect(extracted.qualityReport.needsReview).toBe(true);

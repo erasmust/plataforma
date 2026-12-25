@@ -2621,8 +2621,18 @@ function readHtmlSections(
     observePair?: ObservePair;
   },
 ) {
-  const collectDeclarations =
-    profile.periodEvidence || profile.collectLanguageEvidence;
+  // Course identity and credit guards compare original row selectors. Opting
+  // into language parsing must only switch the relevant pairs to cell anchors.
+  const declarationLabels =
+    typeof profile.collectLanguageEvidence === "function"
+      ? profile.fields.languages?.flatMap(({ labelPattern }) =>
+          labelPattern ? [labelPattern] : [],
+        )
+      : undefined;
+  const collectDeclarations = (label: string) =>
+    profile.periodEvidence ||
+    profile.collectLanguageEvidence === true ||
+    matchesAny(label, declarationLabels);
   const languageRules = textAnchors ? (profile.fields.languages ?? []) : [];
   const languageLabels = languageRules.flatMap(({ labelPattern }) =>
     labelPattern ? [labelPattern] : [],
@@ -2809,7 +2819,7 @@ function readHtmlSections(
           ? selectorFor(valueNode)
           : selector;
     const anchorPair =
-      collectDeclarations ||
+      collectDeclarations(label) ||
       isLanguage ||
       matchesAny(label, profile.htmlCourseRows?.labels);
     const preservePairLine = matchesAny(
@@ -3078,8 +3088,6 @@ function readHtmlSections(
               : text.length + 3;
           return offset;
         });
-        const valueSelector = (node: HTMLElement) =>
-          collectDeclarations ? selectorFor(node) : sel;
         if (cells.length === 2 || alternatingPairs) {
           for (let i = 0; i < cells.length; i += 2) {
             const label = cells[i];
@@ -3091,13 +3099,14 @@ function readHtmlSections(
               cells.length === 2 ||
               (label.text.length <= 60 && !label.text.includes("\n"))
             ) {
+              const anchorCells = collectDeclarations(key);
               addPair(
                 sec,
                 key,
                 value.text,
-                valueSelector(value.node),
+                anchorCells ? selectorFor(value.node) : sel,
                 column,
-                valueSelector(label.node),
+                anchorCells ? selectorFor(label.node) : sel,
                 value.node,
               );
             }

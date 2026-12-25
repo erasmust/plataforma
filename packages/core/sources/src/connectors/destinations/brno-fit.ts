@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { explicitLanguageList } from "../../extraction/html-declarations.ts";
 import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
 import { scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
@@ -15,7 +16,9 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.0";
+export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.2";
+const LANGUAGE_LABEL =
+  /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
 
 /**
  * Deterministic extraction and PII removal profile for Brno University of
@@ -29,12 +32,17 @@ export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.0";
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.1",
+  version: "1.1.2",
+  collectLanguageEvidence: explicitLanguageList,
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer", ".breadcrumb", ".breadcrumbs"],
   headingSelectors: [".b-detail__subtitle"],
   pii: {
+    preserveCleanHtmlPunctuation: {
+      labelPatterns: [LANGUAGE_LABEL],
+      sectionHeadingPatterns: [LANGUAGE_LABEL],
+    },
     sectionSelectors: [
       "#schedule",
       ".schedule",
@@ -116,13 +124,7 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       { selector: "[data-field='semester']" },
     ],
     languages: [
-      {
-        labelPattern: /^(?:language\s+of\s+instruction|teaching\s+language)$/i,
-      },
-      {
-        sectionHeadingPattern:
-          /^(?:language\s+of\s+instruction|teaching\s+language)\b/i,
-      },
+      { labelPattern: LANGUAGE_LABEL, sectionHeadingPattern: LANGUAGE_LABEL },
     ],
     learningOutcomes: [
       {
