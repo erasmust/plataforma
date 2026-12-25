@@ -59,6 +59,20 @@ function assertStaffExcluded(
 }
 
 describe("FU-10 · Lodz academic responsibility staff labels", () => {
+  it("keeps an empty ambiguous projection partial and independent of withheld names", async () => {
+    const capture = (name: string) =>
+      computeFingerprints(
+        lodzInput(
+          `<html><body><main><p>Lecturer: 1. STAFF</p><p>2. ${name}</p></main></body></html>`,
+        ),
+        lodzConnector.normalizer,
+      );
+    const first = await capture("MARKER");
+    const second = await capture("ANOTHER");
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizerVersion).toBe(`${LODZ_NORMALIZER_VERSION}+partial`);
+    expect(second.normalizedTextSha256).toBe(first.normalizedTextSha256);
+  });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
     expect(lodzExtractionProfile.version).toBe("1.3.2");
@@ -2354,6 +2368,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "<p>Lecturer: 1. MARKER A.</p><p>2 MARKER B.</p>",
       "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr></tr></table><p>2. MARKER B.</p>",
       "<table><tr><th>Hours</th><td>30</td><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td><th>Hours</th><td>30</td></tr></table><p>2. MARKER B.</p>",
       "<dl><div><dt>Lecturer</dt><dd>1. MARKER A.</dd></div></dl><p>2. MARKER B.</p>",
       "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr><td>2. MARKER B.</td></tr></table>",
     ].flatMap((body) =>

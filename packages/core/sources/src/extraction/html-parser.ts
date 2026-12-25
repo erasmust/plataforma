@@ -736,7 +736,8 @@ function stripPiiLabeledGroups(
     }
     const entireRow = privateCells.length === cells.length;
     const last = privateCells.at(-1);
-    if (structuredFields.protectStaffLists && last && last === cells.at(-1)) {
+    // Academic pairs in the same row do not end a numbered staff list.
+    if (structuredFields.protectStaffLists && last) {
       structuredFields.recordStaffEnd(row, last, entireRow);
       if (entireRow) continue;
     }

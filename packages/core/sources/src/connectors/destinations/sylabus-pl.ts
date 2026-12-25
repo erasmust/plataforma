@@ -243,7 +243,8 @@ function staffListNormalizer(
         .map((line) => normalizeLine(line))
         .filter(Boolean)
         .join("\n");
-      return text ? { text, partial: !!parsed.ambiguousNameBoundary } : null;
+      const partial = !!parsed.ambiguousNameBoundary;
+      return text || partial ? { text, partial } : null;
     } catch {
       return null;
     }
