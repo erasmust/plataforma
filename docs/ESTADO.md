@@ -137,7 +137,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. Una sustitución pierde la referencia y el estado del análisis anterior.
+- 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
 - 25/12/2026 · I1-11 (#21). FU-10 1.3.1 retira los rótulos de responsabilidad partidos por saltos de línea y sus valores en las pruebas de Łódź, conservando los campos académicos vecinos.
 - 25/12/2026 · M7-06 (#420). El ensayo de guías aísla los originales entre instancias, descarta el envío si se revoca al titular durante la preparación y comprueba la huella del texto del enlace ficticio.
 - 25/12/2026 · I1-09 (#19). El verificador de los pilotos contrasta el ámbito y las filas del manifiesto y omite estados de trabajos sin vínculo comprobado.
