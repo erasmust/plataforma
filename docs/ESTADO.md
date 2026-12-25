@@ -46,6 +46,8 @@ La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades)
 
 **Protección y calidad.** Contrastar con el asesor el uso de guías y el borrado de cuenta (#56 y #129) antes de resolver Q-06. En #55, comparar los dos entornos para 100 y 1.000 estudiantes al mes antes de decidir el gasto de #45. Al modificar un flujo, revisar los permisos y ejecutar `pnpm test tests/workflows.test.ts` (#296). En #334 ya se han comprobado las cabeceras, las descargas a direcciones validadas y la revocación de sesiones al activar el segundo factor. Los perfiles ajenos e inexistentes reciben la misma denegación. El alta propia sigue disponible sin identificador. Usar `pnpm lint:complexity` para orientar las siguientes revisiones. En #335 se separó la lectura de la respuesta al guardar el perfil. El formulario todavía supera los umbrales de longitud y complejidad. El mapa de #297 enlaza las pantallas con sus pruebas. Revisar las capturas locales de registro, Inicio y propuesta al cambiar los recorridos. Antes de cambiar de modelo o de instrucciones, repetir los [cinco ejercicios con datos ficticios](../evals/README.md) y comparar los resultados por caso (#298). Quedan por medir los tokens por ejercicio y contrastar otro modelo.
 
+**Presupuesto de tiempo de la CI (S-26, [#398](https://github.com/erasmust/plataforma/issues/398), PR-23).** Plan previo incorporado con la aprobación de Fernán. Queda pendiente la PR de aplicación para pasar `timeout-minutes` del trabajo `ci` en `.github/workflows/ci.yml` de 10 a 20 minutos, sin otros ajustes ni omitir pruebas, con auditoría D09, verificación independiente del diff exacto, CI en verde y verificación tras integrar en `main`.
+
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
 
 | Paquete | Qué | Quién | Estado |
@@ -137,6 +139,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · S-26 (#398, PR-23). Plan previo incorporado para ampliar de 10 a 20 minutos exclusivamente `timeout-minutes` del trabajo `ci` en `.github/workflows/ci.yml`, con aprobación de Fernán y control D09, sin cambios todavía en la CI.
 - 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
 - 25/12/2026 · I1-11 (#21). FU-10 1.3.1 retira los rótulos de responsabilidad partidos por saltos de línea y sus valores en las pruebas de Łódź, conservando los campos académicos vecinos.
 - 25/12/2026 · M7-06 (#420). El ensayo de guías aísla los originales entre instancias, descarta el envío si se revoca al titular durante la preparación y comprueba la huella del texto del enlace ficticio.
@@ -146,4 +149,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Se comprueba el código por línea y se distinguen los desacuerdos con el catálogo de los fallos de consulta.
 - 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.
 - 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
-- 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
