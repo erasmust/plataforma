@@ -27,8 +27,8 @@ export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 export const LODZ_MIN_INTERVAL_SECONDS = 5;
 export const LODZ_DEFAULT_BASE_URL = "https://sylabus.p.lodz.pl";
 export const LODZ_LEGAL_NOTICE_URL = "https://p.lodz.pl/en/node/595";
-const LODZ_PROFILE_VERSION = "1.3.2";
-export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
+const LODZ_PROFILE_VERSION = "1.3.3";
+export const LODZ_NORMALIZER_VERSION = "lodz-sylabus-html-norm@1.3.2";
 
 const LODZ_PROGRAMME_BOARD_EN =
   "(?:(?:chair(?:s|m[ae]n|wom[ae]n|persons?)?|head(?:s)?)\\s+of\\s+(?:the\\s+)?(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)|(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)\\s+chair(?:s|m[ae]n|wom[ae]n|persons?)?)";
@@ -301,8 +301,8 @@ export const aghExtractionProfile: ConnectorExtractionProfile = {
   periodEvidence: {},
 };
 
-export const lodzExtractionProfile: ConnectorExtractionProfile =
-  createSylabusPlExtractionProfile({
+export const lodzExtractionProfile: ConnectorExtractionProfile = {
+  ...createSylabusPlExtractionProfile({
     profileId: LODZ_CONNECTOR_ID,
     version: LODZ_PROFILE_VERSION,
     headingSelectors: [".table-responsive > span.cc-table-header"],
@@ -320,7 +320,9 @@ export const lodzExtractionProfile: ConnectorExtractionProfile =
       LODZ_STAFF_ROLE_HEADING,
     ],
     htmlStructuredInlineFields: true,
-  });
+  }),
+  periodEvidence: {},
+};
 
 export const aghConnector: SourceConnector<typeof AGH_CONNECTOR_ID> =
   createSylabusPlConnector({
