@@ -46,6 +46,20 @@ const onlyDest = (over: Over): NullCase => ({
 });
 
 describe("semesterLoad", () => {
+  it.each(["\u200b", "EC\u200bTS", "\u3164"])(
+    "rejects a matching but malformed unit %j",
+    (creditsSystem) => {
+      const origin = orig("a", { creditsSystem });
+      expect(
+        semesterLoad(
+          [origin],
+          [dest("a", { creditsSystem })],
+          new Set([origin.editionId]),
+        ),
+      ).toBeNull();
+    },
+  );
+
   it.each<[string, string[], string[], number[], SemesterLoad]>([
     [
       "recommended credits and extra against all assigned origins",
@@ -133,6 +147,8 @@ describe("semesterLoad", () => {
     { creditsValue: "1.0000000000000000001" },
     { creditsSystem: "" },
     { creditsSystem: "   " },
+    { sourceUrl: "https://example.org/guide?email=student%40example.org" },
+    { sourceUrl: "http://127.0.0.1/guide" },
   ])("rejects invalid credits %j on destination and origin", (invalid) => {
     expect(semesterLoad([o1], [d1, dest("bad", invalid)], rec1)).toMatchObject(
       extraNull,

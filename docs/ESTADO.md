@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar la interacción del mapa con la lista, el teclado y el móvil (#419) y resolver Q-06, permisos, retención, borrado y tratamiento seguro antes de activar la aportación de guías (#420). Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. El recuento por campus y periodo solo se ha probado con datos ficticios.
+**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y resolver Q-06, permisos, retención, borrado y tratamiento seguro antes de activar la aportación de guías (#420). Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -20,6 +20,8 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
 
+**Pilotos de origen (#19).** Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
+
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. FU-01 `1.8.0` (#305) excluye el título de portada acreditado repetido en el margen superior de contenidos y resultados sobre PDF ficticios, con sus huellas y avisos comprobados; el [recuento sintético](https://github.com/erasmust/plataforma/issues/235#issuecomment-7896414414) está anotado en #235. Repetir después el cotejo privado de las 3.038 guías bajo D18. Mantener separadas las dudas de título de la URJC y las cuatro reservas de idioma de la UAM.
 
 **Milán (#353, #21).** El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
@@ -30,7 +32,7 @@
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
-**Cobertura de destinos (D29 y D31).** El adaptador de carpeta de I1-19 (#336) se ha probado con documentos ficticios. Fernán coordina la recepción privada. Confirmar responsable, permisos de solo lectura y ambos documentos antes de conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo.
+**Cobertura de destinos (D29 y D31).** El adaptador de I1-19 (#336) se ha probado con documentos ficticios. Comprobar que los dos documentos contienen códigos y citas legibles. Fernán coordina la recepción privada. Confirmar responsable, permisos de solo lectura y ambos documentos antes de conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo.
 
 **Identidad visual ([#60](https://github.com/erasmust/plataforma/issues/60)).** La nueva identidad está acordada. Fernán prepara la portada y las pantallas. Contrastar la entrega con el inventario de #61 y retomar entonces Intro en el Explorador y el foco en el editor (#63). Verificar el icono en pequeño y su contraste en oscuro cuando llegue la nueva entrega. Sigue vigente MA-03. #148 y #177 esperan su entrega. S-24 (#288) aplica Erasmust al correo y a las altas nuevas del segundo factor. Los PDF conservan el productor de la versión guardada. Mantener el acceso de las cuentas anteriores al comprobar la nueva identidad.
 
@@ -135,13 +137,13 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-09 (#19). El verificador de los pilotos contrasta el ámbito y las filas del manifiesto y omite estados de trabajos sin vínculo comprobado.
+- 25/12/2026 · M7-01 y M7-02 (#415, #416). El ensayo identifica carencias incluso en ofertas evaluadas, conserva exclusiones al fallar los créditos y evita clasificar sin fecha válida o romper empates por dudas idénticas repetidas.
+- 25/12/2026 · M7-05 (#419). El mapa ficticio comprueba la procedencia de los puntos y conserva las ambigüedades del lote al filtrar la lista.
+- 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Se comprueba el código por línea y se distinguen los desacuerdos con el catálogo de los fallos de consulta.
 - 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.
 - 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
 - 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
 - 25/12/2026 · I5-04 (#432). El titular puede confirmar y retirar la ficha exacta que previsualizó. La lectura se limita al responsable vigente en el ensayo ficticio.
 - 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo cuenta por separado universidades y ofertas con alguna evaluación acreditada. Agrupa puntos ficticios según el zoom y conserva la selección exacta aunque falte la ubicación.
 - 25/12/2026 · I5-03 (#433). Preguntas y respuestas de texto por tramo en pruebas aisladas. Los reintentos concurrentes conservan un único mensaje.
-- 25/12/2026 · I5-02 (#434). Bandeja de coordinación en pruebas con filtro de permisos antes del recuento y la paginación.
-- 25/12/2026 · I5-01 (#436). Reparto en memoria por centro y vigencia, con revocación del tramo anterior y comprobación del segundo factor. Solo en pruebas ficticias.
-- 25/12/2026 · M7-02 (#416). Se comparan semestres ficticios con restricciones y citas verificadas, se conservan los empates y se separan las alternativas sin evaluar.
-- 25/12/2026 · I5 (#431). Fernán adelanta cinco paquetes internos de conversación de origen en paralelo a M7, solo con identidades y datos ficticios.

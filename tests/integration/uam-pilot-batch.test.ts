@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -29,6 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseUamPilotBatchArgs } from "../../apps/worker/src/commands/uam-pilot-batch-args.ts";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
 import type { LogFields } from "../../apps/worker/src/log.ts";
+import { PilotBatchError } from "../../apps/worker/src/pilot-batch-core.ts";
 import {
   parseSourceSyncTargets,
   syncConfiguredSourceTargets,
@@ -450,33 +451,75 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
 
     // 3. Offline verification using manifest makes 0 HTTP requests.
     const totalReqBeforeOffline = requestLog.length;
-    const offlineVerify = await executeUamPilotBatch(
-      parseUamPilotBatchArgs([
-        "verify",
-        "--academic-year",
-        "2026-27",
-        "--centre",
-        "350",
-        "--plan",
-        "771",
-        "--institution-id",
-        uamInstitutionId,
-        "--expected-count",
-        "3",
-        "--manifest",
-        manifestFile,
-        "--offline",
-        "--allow-local-test",
-        "--uam-base-url",
-        serverUrl,
-      ]),
-      createVirtualDeps(),
-    );
+    const verifyWithManifest = (path: string) =>
+      executeUamPilotBatch(
+        parseUamPilotBatchArgs([
+          "verify",
+          "--academic-year",
+          "2026-27",
+          "--centre",
+          "350",
+          "--plan",
+          "771",
+          "--institution-id",
+          uamInstitutionId,
+          "--expected-count",
+          "3",
+          "--manifest",
+          path,
+          "--offline",
+          "--allow-local-test",
+          "--uam-base-url",
+          serverUrl,
+        ]),
+        createVirtualDeps(),
+      );
+    const offlineVerify = await verifyWithManifest(manifestFile);
     expect(offlineVerify.exitCode).toBe(0);
     expect(requestLog.length).toBe(totalReqBeforeOffline);
     expect(
       (offlineVerify.payload as BatchVerificationManifest).allCleanReady,
     ).toBe(true);
+
+    const [guide, ...otherGuides] = runPayload.enqueue.guides;
+    if (!guide) throw new Error("expected first guide in the pilot fixture");
+    const withGuideUrlParam = (key: string, value: string) => {
+      const url = new URL(guide.guideUrl);
+      url.searchParams.set(key, value);
+      return { ...guide, guideUrl: url.href };
+    };
+    const manifestCases = [
+      {
+        name: "wrong-academic-year",
+        guides: [withGuideUrlParam("_anoAcademico", "2025"), ...otherGuides],
+      },
+      {
+        name: "wrong-plan",
+        guides: [withGuideUrlParam("_codigoPlan", "772"), ...otherGuides],
+      },
+      {
+        name: "mismatched-code",
+        guides: [{ ...guide, code: "9999999" }, ...otherGuides],
+      },
+      {
+        name: "duplicate-row",
+        guides: [guide, guide, ...otherGuides.slice(1)],
+      },
+    ];
+    for (const { name, guides } of manifestCases) {
+      const path = join(tempDir, `batch-${name}.json`);
+      await writeFile(
+        path,
+        JSON.stringify({
+          ...runPayload,
+          enqueue: { ...runPayload.enqueue, guides },
+        }),
+      );
+      await expect(verifyWithManifest(path), name).rejects.toThrow(
+        PilotBatchError,
+      );
+      expect(requestLog.length, name).toBe(totalReqBeforeOffline);
+    }
 
     // 4. Explicit refresh: unchanged guides create 0 duplicate captures; changed
     //    Spanish tab creates exactly 1 new capture version.
@@ -829,12 +872,15 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
           h.job.name === sourceExtractJob.name,
       );
       await drain(handlers);
-      return verifyConfiguredSourceTargets(synced, {
+      const manifests = await verifyConfiguredSourceTargets(synced, {
         now: deps.now,
         log: captureLog,
         allowLocalTest: true,
         uamBaseUrl: serverUrl,
       });
+      if (!manifests.every((manifest) => "counts" in manifest))
+        throw new Error("Expected only guide verification reports");
+      return manifests;
     };
 
     // Cycle 1: capped at 2 new fetches, 1 deferred.
