@@ -1,0 +1,586 @@
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../../extraction/extractor.ts";
+import type { ExtractionOutput } from "../../extraction/types.ts";
+import { computeFingerprints } from "../../normalizer.ts";
+import {
+  AGH_CONNECTOR_ID,
+  AGH_NORMALIZER_VERSION,
+  aghConnector,
+  aghExtractionProfile,
+  LODZ_CONNECTOR_ID,
+  LODZ_NORMALIZER_VERSION,
+  lodzConnector,
+  lodzExtractionProfile,
+} from "./sylabus-pl.ts";
+
+const utf8 = (html: string) => new TextEncoder().encode(html);
+
+const lodzInput = (html: string) => ({
+  bytes: utf8(html),
+  contentType: "text/html; charset=utf-8",
+  url: "https://sylabus.p.lodz.pl/en/document/synthetic-guide.html",
+});
+
+function allSerializedSections(output: ExtractionOutput): string {
+  return output.document.sections
+    .map((section) =>
+      [
+        section.heading ?? "",
+        section.path.join(" > "),
+        section.text,
+        ...section.pairs.map((pair) => `${pair.label}: ${pair.value}`),
+      ].join("\n"),
+    )
+    .join("\n\n");
+}
+
+function allFragmentText(output: ExtractionOutput): string {
+  return output.fragments
+    .map((fragment) => `${fragment.locator.section ?? ""}\n${fragment.text}`)
+    .join("\n\n");
+}
+
+function assertStaffExcluded(
+  extraction: ExtractionOutput,
+  normalized: string | null,
+  markers: readonly string[],
+) {
+  expect(normalized).not.toBeNull();
+  const sectionsText = allSerializedSections(extraction);
+  const fragmentsText = allFragmentText(extraction);
+  const fullPayload = JSON.stringify(extraction);
+
+  for (const marker of markers) {
+    expect(sectionsText).not.toContain(marker);
+    expect(fragmentsText).not.toContain(marker);
+    expect(fullPayload).not.toContain(marker);
+    expect(normalized).not.toContain(marker);
+  }
+}
+
+describe("FU-10 · Lodz academic responsibility staff labels", () => {
+  it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
+    expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
+    expect(lodzExtractionProfile.version).toBe("1.3.0");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.0");
+    expect(lodzConnector.normalizer.version).toBe(
+      "lodz-sylabus-html-norm@1.3.0",
+    );
+
+    const sample = lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Distributed Storage</div>
+      <dl>
+        <dt>Course code</dt><dd>S02-CSC-1SO-00101-00</dd>
+        <dt>Total ECTS points</dt><dd>5</dd>
+        <dt>Period</dt><dd>Semester 4</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      <h2>Course contents</h2>
+      <p>Partitioning, replication protocols and failure detection.</p>
+    </main></body></html>`);
+
+    const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
+    expect(lodzExtraction.extractorVersion).toBe(
+      "rules@1.0.0+lodz-sylabus-html@1.3.0",
+    );
+
+    // FU-07 (AGH) must remain completely unchanged.
+    expect(aghExtractionProfile.profileId).toBe(AGH_CONNECTOR_ID);
+    expect(aghExtractionProfile.version).toBe("1.4.1");
+    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.0");
+    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.0");
+    expect(aghExtractionProfile.pii?.inlineLinePatterns).toBeUndefined();
+
+    const aghGuide = {
+      bytes: utf8(`<html><body><main>
+        <div class="syllabus-name">Synthetic AGH Systems</div>
+        <dl>
+          <dt>Course code</dt><dd>ECSCS.Ii1.09001.26</dd>
+          <dt>Lecture languages</dt><dd>English</dd>
+          <dt>Course coordinator</dt><dd>SYNTHETIC-AGH-STAFF</dd>
+        </dl>
+        <table><tr>
+          <td><div class="row_header">Period</div><div>Semester 2</div></td>
+          <td><div class="row_header">Number of ECTS credits</div><div>5</div></td>
+        </tr></table>
+        <h2>Program content</h2>
+        <p>Memory models, scheduling and synchronization.</p>
+      </main></body></html>`),
+      contentType: "text/html; charset=utf-8",
+      url: "https://sylabusy.agh.edu.pl/en/document/synthetic.html",
+    };
+
+    const aghExtraction = await extractDocument(aghGuide, aghExtractionProfile);
+    expect(aghExtraction.extractorVersion).toBe(
+      "rules@1.0.0+agh-sylabus-html@1.4.1",
+    );
+    expect(aghExtraction.fields.contents).toContain(
+      "Memory models, scheduling and synchronization.",
+    );
+    expect(aghExtraction.fields.period).toBe("Semester 2");
+    expect(JSON.stringify(aghExtraction)).not.toContain("SYNTHETIC-AGH-STAFF");
+  });
+
+  it.each([
+    [
+      "heading section adjacent to Contents - detailed selection",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><th>no.</th><th>Contents - detailed selection</th><th>Outcomes</th></tr>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td><td>U1</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td><td>U2</td></tr>
+          </table>
+        </div>
+        <h3>Chair of the Programme Board</h3>
+        <p>${marker}</p>
+        <div class="table-responsive">
+          <span class="cc-table-header">Teaching methods and techniques, passing conditions</span>
+          <table><tr><td>Laboratory</td><td>Written project report.</td></tr></table>
+        </div>
+      `,
+      "sections" as const,
+    ],
+    [
+      "cc-table-header custom heading block",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Chair of the Programme Board</span>
+          <table><tr><td>${marker}</td></tr></table>
+        </div>
+      `,
+      "sections" as const,
+    ],
+    [
+      "definition list inside syllabus section",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <dl>
+          <div>
+            <dt>Chair of the Programme Board</dt>
+            <dd>${marker}</dd>
+          </div>
+        </dl>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "two-cell table row inside detailed contents table",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
+            <tr><td>Chair of the Programme Board</td><td>${marker}</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+          </table>
+        </div>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "summary row_header cell next to academic fields",
+      (marker: string) => `
+        <table><tr>
+          <td><div class="row_header">Chair of the Programme Board</div><div>${marker}</div></td>
+          <td><div class="row_header">Form of verification</div><div>Exam</div></td>
+        </tr></table>
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "multi-column table header with trailing colon",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <table>
+          <thead>
+            <tr><th>Topic</th><th>Chair of the Programme Board:</th><th>Hours</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Relational algebra and query plans.</td><td>${marker}</td><td>15</td></tr>
+            <tr><td>Transactions and MVCC isolation.</td><td>${marker}</td><td>15</td></tr>
+          </tbody>
+        </table>
+      `,
+      "tableColumns" as const,
+    ],
+    [
+      "inline colon paragraph between syllabus paragraphs",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board: ${marker}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "bare label followed by value block between syllabus paragraphs",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <p>Chair of the Programme Board</p>
+        <p>${marker}</p>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "inline strong label and br value between syllabus paragraphs",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div><strong>Chair of the Programme Board</strong><br/>${marker}</div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "trailing signature block after Contents - detailed selection without a new heading",
+      (marker: string) => `
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><th>no.</th><th>Contents - detailed selection</th><th>Outcomes</th></tr>
+            <tr><td>1.</td><td>Relational algebra and query plans.</td><td>U1</td></tr>
+            <tr><td>2.</td><td>Transactions and MVCC isolation.</td><td>U2</td></tr>
+          </table>
+        </div>
+        <div class="syllabus-signature">
+          <div>Chair of the Programme Board</div>
+          <div>${marker}</div>
+        </div>
+      `,
+      "inlineZones" as const,
+    ],
+    [
+      "single-line space-separated spans without colon",
+      (marker: string) => `
+        <h2>Course contents</h2>
+        <p>Relational algebra and query plans.</p>
+        <div><span>Chair of the Programme Board</span> <span>${marker}</span></div>
+        <p>Transactions and MVCC isolation.</p>
+      `,
+      "inlineZones" as const,
+    ],
+  ])(
+    "excludes Chair of the Programme Board in %s from sections, syllabus fragments and AR-13",
+    async (_caseName, renderBody, expectedCounter) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Learning outcomes</h2>
+          <p>Design third normal form relational schemas.</p>
+          ${renderBody(marker)}
+        </main></body></html>`);
+
+      const alpha = buildGuide("SYNTHETIC-BOARD-CHAIR-ALPHA");
+      const beta = buildGuide("SYNTHETIC-BOARD-CHAIR-BETA");
+
+      const extraction = await extractDocument(alpha, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(alpha);
+
+      assertStaffExcluded(extraction, normalized, [
+        "Chair of the Programme Board",
+        "SYNTHETIC-BOARD-CHAIR-ALPHA",
+      ]);
+
+      expect(extraction.pii.totalRemoved).toBeGreaterThan(0);
+      expect(extraction.pii.breakdown[expectedCounter]).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(extraction.fields.learningOutcomes).toContain(
+        "Design third normal form relational schemas.",
+      );
+
+      const contentFragments = extraction.fragments.filter(
+        (fragment) => fragment.field === "contents",
+      );
+      expect(contentFragments.length).toBeGreaterThan(0);
+      expect(
+        contentFragments.map((fragment) => fragment.text).join("\n"),
+      ).toContain("Relational algebra and query plans.");
+      expect(
+        contentFragments.map((fragment) => fragment.text).join("\n"),
+      ).toContain("Transactions and MVCC isolation.");
+
+      const firstFp = await computeFingerprints(
+        alpha,
+        lodzConnector.normalizer,
+      );
+      const secondFp = await computeFingerprints(
+        beta,
+        lodzConnector.normalizer,
+      );
+      expect(secondFp.fileSha256).not.toBe(firstFp.fileSha256);
+      expect(secondFp.normalizedTextSha256).toBe(firstFp.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    "Chair of the Programme Board",
+    "Chair of the Program Board",
+    "Chairman of the Programme Board",
+    "Chairperson of the Programme Board",
+    "Chairwoman of the Program Board",
+    "Chair of Programme Board",
+    "Chair of the Study Programme Board",
+    "Chair of the Programme Council",
+    "Head of the Programme Board",
+    "Programme Board Chair",
+    "Przewodniczący Rady Programowej",
+    "Przewodnicząca Rady Programowej",
+    "Przewodniczący Rady Kierunku",
+    "Przewodnicząca Rady Kierunku",
+    "Przewodniczący/a Rady Kierunku",
+    "Przewodniczący(a) Rady Programowej",
+    "Przewodniczący / Przewodnicząca Rady Kierunku",
+    "Przewodniczący Rady Programowej Kierunku",
+    "Przewodniczący Rady Kierunku studiów",
+    "Przewodniczacy Rady Programowej",
+    "Chair of the Programme Board / Przewodniczący Rady Programowej",
+    "Chair of the Programme Board / Przewodniczący Rady Kierunku",
+    "Przewodniczący Rady Kierunku / Chair of the Programme Board",
+    "Przewodnicząca Rady Programowej / Chair of the Programme Board",
+    "Chair of the Programme Board (Przewodniczący Rady Programowej)",
+    "Przewodniczący Rady Kierunku (Chair of the Programme Board)",
+    "Chair of the Programme Board - Przewodniczący Rady Programowej",
+    "Chair of the Programme Board – Przewodniczący Rady Kierunku",
+    "Course coordinator / Koordynator przedmiotu",
+    "Person responsible for the course / Osoba odpowiedzialna za przedmiot",
+    "Academic teacher / Nauczyciel akademicki",
+    "Course instructor(s) / Prowadzący zajęcia",
+  ])(
+    "strips English, Polish and bilingual label variant %j across heading, table, dl and inline forms",
+    async (label) => {
+      const markerOne = "SYNTHETIC-MARKER-ONE";
+      const markerTwo = "SYNTHETIC-MARKER-TWO";
+      const markerThree = "SYNTHETIC-MARKER-THREE";
+      const markerFour = "SYNTHETIC-MARKER-FOUR";
+      const markerFive = "SYNTHETIC-MARKER-FIVE";
+
+      const buildVariant = (suffix: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Operating Systems</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>S02-CSC-1SO-00210-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+            <dt>${label}</dt><dd>${markerOne}-${suffix}<br/>prof. uczelni</dd>
+          </dl>
+          <table>
+            <tr><td>Period</td><td>Semester 2</td></tr>
+            <tr><td>Total ECTS points</td><td>5</td></tr>
+            <tr><td>${label}</td><td>${markerTwo}-${suffix}<br/>dr hab.</td></tr>
+          </table>
+          <h2>${label}</h2>
+          <p>${markerThree}-${suffix}</p>
+          <h2>Course contents</h2>
+          <p>Process scheduling and virtual memory paging.</p>
+          <p>${label}: ${markerFour}-${suffix}</p>
+          <p>${label}</p>
+          <p>${markerFive}-${suffix}</p>
+          <p>File systems, journaling and I/O schedulers.</p>
+          <h2>Learning outcomes</h2>
+          <p>Analyze concurrency hazards and deadlock prevention.</p>
+        </main></body></html>`);
+
+      const first = buildVariant("A");
+      const second = buildVariant("B");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        label,
+        markerOne,
+        markerTwo,
+        markerThree,
+        markerFour,
+        markerFive,
+        "prof. uczelni",
+        "dr hab.",
+      ]);
+
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields.code).toBe("S02-CSC-1SO-00210-00");
+      expect(extraction.fields.credits).toEqual({
+        value: "5",
+        system: "ECTS",
+        raw: "5",
+      });
+      expect(extraction.fields.period).toBe("Semester 2");
+      expect(extraction.fields.languages).toEqual(["English"]);
+      expect(extraction.fields.contents).toContain(
+        "Process scheduling and virtual memory paging.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "File systems, journaling and I/O schedulers.",
+      );
+      expect(extraction.fields.learningOutcomes).toContain(
+        "Analyze concurrency hazards and deadlock prevention.",
+      );
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it("preserves representative Lodz syllabus content and lookalike academic phrases around staff fields", async () => {
+    const buildRepresentative = (chairMarker: string, pubMarker: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Computer Architecture and Boards</div>
+        <h2>Basic information</h2>
+        <dl>
+          <dt>Study programme</dt><dd>Computer Science</dd>
+          <dt>Organizational unit</dt><dd>Faculty of Electrical, Electronic, Computer and Control Engineering</dd>
+          <dt>Course code</dt><dd>S02-CSC-1SO-00088-00</dd>
+          <dt>Language of instruction</dt><dd>English</dd>
+          <dt>Course coordinator</dt><dd>SYNTHETIC-COORDINATOR</dd>
+          <dt>Chair of the Programme Board / Przewodniczący Rady Kierunku</dt><dd>${chairMarker}</dd>
+        </dl>
+        <table><tr>
+          <td><div class="row_header">Period</div><div>Semester 1</div></td>
+          <td><div class="row_header">Total ECTS points</div><div>6</div></td>
+        </tr></table>
+        <h2>Learning outcomes</h2>
+        <p>W1: Explain instruction pipelining and embedded board interfacing.</p>
+        <p>U1: Verify bus timing on synthetic evaluation boards.</p>
+        <h2>Complementary information</h2>
+        <div class="table-responsive">
+          <span class="cc-table-header">Contents - detailed selection</span>
+          <table>
+            <tr><th>no.</th><th>Contents - detailed selection</th><th>Outcomes</th></tr>
+            <tr><td>1.</td><td>Program content overview and instruction set encoding.</td><td>W1</td></tr>
+            <tr><td>2.</td><td>Circuit board layout, memory hierarchy and cache coherence.</td><td>W1, U1</td></tr>
+            <tr><td>3.</td><td>The Chair of the Programme Board approves annual curriculum updates (governance case study).</td><td>U1</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Chair of the Programme Board</span>
+          <table>
+            <tr><td>${chairMarker}</td></tr>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <span class="cc-table-header">Teaching methods and techniques, passing conditions</span>
+          <table>
+            <tr><td>Laboratory</td><td>Continuous grading of lab tasks.</td></tr>
+          </table>
+        </div>
+        <h2>Research and publications</h2>
+        <ol><li>Synthetic hardware monograph by ${pubMarker}.</li></ol>
+      </main></body></html>`);
+
+    const first = buildRepresentative(
+      "SYNTHETIC-CHAIR-ONE",
+      "SYNTHETIC-PUB-ONE",
+    );
+    const second = buildRepresentative(
+      "SYNTHETIC-CHAIR-TWO",
+      "SYNTHETIC-PUB-TWO",
+    );
+
+    const extraction = await extractDocument(first, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(first);
+
+    assertStaffExcluded(extraction, normalized, [
+      "SYNTHETIC-COORDINATOR",
+      "SYNTHETIC-CHAIR-ONE",
+      "SYNTHETIC-PUB-ONE",
+    ]);
+    expect(
+      extraction.document.sections.some((section) =>
+        /chair of the programme board|przewodnicz/i.test(section.heading ?? ""),
+      ),
+    ).toBe(false);
+
+    // All representative academic metadata and neighboring syllabus topics survive intact.
+    expect(extraction.qualityReport.needsReview).toBe(false);
+    expect(extraction.fields).toMatchObject({
+      code: "S02-CSC-1SO-00088-00",
+      title: "Synthetic Computer Architecture and Boards",
+      credits: { value: "6", system: "ECTS", raw: "6" },
+      period: "Semester 1",
+      languages: ["English"],
+    });
+    expect(extraction.fields.learningOutcomes).toContain(
+      "Explain instruction pipelining and embedded board interfacing.",
+    );
+    expect(extraction.fields.learningOutcomes).toContain(
+      "Verify bus timing on synthetic evaluation boards.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Program content overview and instruction set encoding.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "Circuit board layout, memory hierarchy and cache coherence.",
+    );
+    expect(extraction.fields.contents).toContain(
+      "The Chair of the Programme Board approves annual curriculum updates (governance case study).",
+    );
+    expect(extraction.fields.contents).not.toContain(
+      "Continuous grading of lab tasks.",
+    );
+    expect(normalized).toContain("Study programme: Computer Science");
+    expect(normalized).toContain(
+      "Organizational unit: Faculty of Electrical, Electronic, Computer and Control Engineering",
+    );
+    expect(normalized).toContain("Continuous grading of lab tasks.");
+
+    expect(extraction.fragments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          field: "contents",
+          text: expect.stringContaining(
+            "Circuit board layout, memory hierarchy and cache coherence.",
+          ),
+          locator: expect.objectContaining({
+            section: "Contents - detailed selection",
+          }),
+        }),
+      ]),
+    );
+
+    const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+    const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+    expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+    expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+  });
+});
