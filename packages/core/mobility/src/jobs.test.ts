@@ -18,21 +18,24 @@ describe("mobilityValueIndicatorsReportJob", () => {
 
     const filtered = buildValueIndicatorsJobPayload({
       academicYear: "2026-27",
-      minGroupSize: 8,
+      minGroupSize: 5,
     });
-    expect(filtered).toEqual({ academicYear: "2026-27", minGroupSize: 8 });
+    expect(filtered).toEqual({ academicYear: "2026-27", minGroupSize: 5 });
     expect(() => assertIdOnlyPayload(filtered)).not.toThrow();
     expect(
       idempotencyKeyFor(mobilityValueIndicatorsReportJob.name, filtered),
     ).toBe(
       idempotencyKeyFor(mobilityValueIndicatorsReportJob.name, {
-        minGroupSize: 8,
+        minGroupSize: 5,
         academicYear: "2026-27",
       }),
     );
   });
 
-  it("rejects minGroupSize below 5, invalid academic years, emails and unknown fields", () => {
+  it("rejects thresholds other than 5, invalid academic years, emails and unknown fields", () => {
+    expect(
+      valueIndicatorsJobPayloadSchema.safeParse({ minGroupSize: 8 }).success,
+    ).toBe(false);
     expect(
       valueIndicatorsJobPayloadSchema.safeParse({ minGroupSize: 4 }).success,
     ).toBe(false);

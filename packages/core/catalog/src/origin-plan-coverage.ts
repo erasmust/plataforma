@@ -91,6 +91,8 @@ export function reportOriginPlanCoverage(input: OriginPlanCoverageInput) {
         },
         db,
       );
+      // Diagnose the institutional publication even when this plan cannot
+      // select it. Only the plan-scoped selector can credit it to the plan.
       const editions = await listCurrentAnalysisEditions(
         {
           institutionId: input.institutionId,
@@ -177,6 +179,12 @@ export function reportOriginPlanCoverage(input: OriginPlanCoverageInput) {
           issues.push("published_edition_origin_mismatch");
         if (input.studyPlanId && !associated)
           issues.push("plan_course_missing");
+        if (
+          associated &&
+          publicationMatchesGuide &&
+          selection?.editionId !== edition?.editionId
+        )
+          issues.push("plan_course_edition_missing");
         if (selection && selection.academicYear !== input.academicYear)
           issues.push("selector_year_fallback");
         if (publicationMatchesGuide && !hasCitableAcademicContent)

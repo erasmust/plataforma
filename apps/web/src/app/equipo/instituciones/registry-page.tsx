@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
+import { formatCompactPlanValidity } from "../plan-validity";
 import { EntryForm } from "./entry-form";
 import { type EntryOptions, entryKinds, fields, sectionPath } from "./sections";
 
@@ -51,16 +52,25 @@ async function loadOptions(kind: EntryKind): Promise<EntryOptions> {
     );
     const plans = await listEntries("studyPlan");
     const previousIds = new Set(plans.map(({ previousId }) => previousId));
-    options.studyPlan = plans.map(({ id, code, degreeId, validFrom }) => ({
-      id,
-      degreeId,
-      label: t("planOption", {
-        code: code ?? id,
-        degree: degreeNames.get(degreeId ?? "") ?? "",
-        date: validFrom ?? "",
-        status: t(previousIds.has(id) ? "previousVersion" : "latestVersion"),
+    options.studyPlan = plans.map(
+      ({ id, code, degreeId, validFrom, validUntil, validAcademicYear }) => ({
+        id,
+        degreeId,
+        label: t("planOption", {
+          code: code ?? id,
+          degree: degreeNames.get(degreeId ?? "") ?? "",
+          validity: formatCompactPlanValidity(
+            { validFrom, validUntil, validAcademicYear },
+            {
+              academicYear: (academicYear) =>
+                t("planValidityAcademicYear", { academicYear }),
+              unknown: t("planValidityUnknown"),
+            },
+          ),
+          status: t(previousIds.has(id) ? "previousVersion" : "latestVersion"),
+        }),
       }),
-    }));
+    );
   }
 
   for (const choices of Object.values(options)) {

@@ -114,11 +114,20 @@ export const degree = institutions.table(
   ],
 );
 
+const studyPlanStrictInvisiblePattern =
+  "[\\u0001-\\u001F\\u007F-\\u009F\\u00A0\\u00AD\\u034F\\u061C\\u115F\\u1160\\u1680\\u17B4\\u17B5\\u180E\\u2000-\\u200F\\u2028-\\u202F\\u205F-\\u206F\\u2800\\u3000\\u3164\\uFEFF\\uFFA0]";
+const studyPlanQuoteInvisiblePattern =
+  "[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0]";
+const studyPlanVisibleCharPattern =
+  "[^[:space:]\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF]";
+
 export const studyPlan = institutions.table(
   "study_plan",
   {
     ...sourcedRecord(),
-    ...validity(),
+    validFrom: date("valid_from"),
+    validUntil: date("valid_until"),
+    validAcademicYear: text("valid_academic_year"),
     degreeId: uuid("degree_id")
       .notNull()
       .references(() => degree.id, { onDelete: "restrict" }),
@@ -128,6 +137,41 @@ export const studyPlan = institutions.table(
   (table) => [
     requiredSource(table),
     orderedDates(table),
+    check(
+      "study_plan_validity_precision",
+      sql`(
+        ${table.validFrom} IS NOT NULL
+        AND ${table.validAcademicYear} IS NULL
+        AND (${table.validUntil} IS NULL OR ${table.validUntil} >= ${table.validFrom})
+      ) OR (
+        ${table.validFrom} IS NULL
+        AND ${table.validUntil} IS NULL
+        AND ${table.validAcademicYear} IS NOT NULL
+        AND CASE
+          WHEN ${table.validAcademicYear} ~ '^[1-9][0-9]{3}-[0-9]{2}$'
+          THEN (left(${table.validAcademicYear}, 4)::integer + 1) % 100 = right(${table.validAcademicYear}, 2)::integer
+          ELSE false
+        END
+      )`,
+    ),
+    check(
+      "study_plan_code_visible",
+      sql`${table.code} ~ ${sql.raw(`'${studyPlanVisibleCharPattern}'`)}
+        AND ${table.code} !~ ${sql.raw(`'${studyPlanStrictInvisiblePattern}'`)}
+        AND char_length(${table.code}) <= 80`,
+    ),
+    check(
+      "study_plan_source_url",
+      sql`${table.sourceUrl} ~ ${sql.raw(`'${ruleSourceUrlPattern}'`)}
+        AND ${table.sourceUrl} !~ ${sql.raw(`'${studyPlanStrictInvisiblePattern}'`)}
+        AND char_length(${table.sourceUrl}) <= 2048`,
+    ),
+    check(
+      "study_plan_source_quote",
+      sql`${table.sourceQuote} ~ ${sql.raw(`'${studyPlanVisibleCharPattern}'`)}
+        AND ${table.sourceQuote} !~ ${sql.raw(`'${studyPlanQuoteInvisiblePattern}'`)}
+        AND char_length(${table.sourceQuote}) <= 4000`,
+    ),
     unique().on(table.degreeId, table.id),
     foreignKey({
       columns: [table.degreeId, table.previousId],

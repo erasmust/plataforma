@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
 import { Label } from "../../../components/ui/label";
 import { requireAccess } from "../../../lib/access";
+import { formatCompactPlanValidity } from "../plan-validity";
 import { RuleForm, type ScopeChoices } from "./rule-form";
 
 const path = "/equipo/normas";
@@ -47,20 +48,29 @@ async function scopeChoices(): Promise<ScopeChoices> {
       institutionId: institutionId ?? null,
       centreId: centreId ?? null,
     })),
-    studyPlanId: plans.map(({ id, code, degreeId, validFrom }) => {
-      const degree = degreeById.get(degreeId ?? "");
-      return {
-        id,
-        degreeId: degreeId ?? null,
-        institutionId: degree?.institutionId ?? null,
-        centreId: degree?.centreId ?? null,
-        label: t("planLabel", {
-          code: code ?? id,
-          degree: degree?.name ?? "",
-          date: validFrom ?? "",
-        }),
-      };
-    }),
+    studyPlanId: plans.map(
+      ({ id, code, degreeId, validFrom, validUntil, validAcademicYear }) => {
+        const degree = degreeById.get(degreeId ?? "");
+        return {
+          id,
+          degreeId: degreeId ?? null,
+          institutionId: degree?.institutionId ?? null,
+          centreId: degree?.centreId ?? null,
+          label: t("planLabel", {
+            code: code ?? id,
+            degree: degree?.name ?? "",
+            validity: formatCompactPlanValidity(
+              { validFrom, validUntil, validAcademicYear },
+              {
+                academicYear: (academicYear) =>
+                  t("planValidityAcademicYear", { academicYear }),
+                unknown: t("planValidityUnknown"),
+              },
+            ),
+          }),
+        };
+      },
+    ),
   };
 }
 

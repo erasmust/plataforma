@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   InvalidValueIndicatorsOptionsError,
-  MAX_VALUE_INDICATORS_GROUP_SIZE,
   MIN_VALUE_INDICATORS_GROUP_SIZE,
   type ResolvedValueIndicatorsOptions,
   type ValueIndicatorsReportOptions,
@@ -17,9 +16,7 @@ export const valueIndicatorsAcademicYearSchema = z
   );
 
 /**
- * Validates and resolves report options while enforcing the hard k-anonymity
- * floor (`minGroupSize >= 5`). Error messages are static and never echo raw
- * input values.
+ * A fixed threshold prevents probing cohort sizes. Errors never echo input.
  */
 export function resolveValueIndicatorsOptions(
   options: ValueIndicatorsReportOptions = {},
@@ -37,19 +34,12 @@ export function resolveValueIndicatorsOptions(
     academicYear = parsedYear.data;
   }
 
-  let minGroupSize: number = MIN_VALUE_INDICATORS_GROUP_SIZE;
-  if (options.minGroupSize !== undefined && options.minGroupSize !== null) {
-    if (
-      typeof options.minGroupSize !== "number" ||
-      !Number.isInteger(options.minGroupSize) ||
-      options.minGroupSize < MIN_VALUE_INDICATORS_GROUP_SIZE ||
-      options.minGroupSize > MAX_VALUE_INDICATORS_GROUP_SIZE
-    ) {
-      throw new InvalidValueIndicatorsOptionsError(
-        `minGroupSize must be an integer between ${MIN_VALUE_INDICATORS_GROUP_SIZE} and ${MAX_VALUE_INDICATORS_GROUP_SIZE}`,
-      );
-    }
-    minGroupSize = options.minGroupSize;
+  if (
+    options.minGroupSize !== undefined &&
+    options.minGroupSize !== null &&
+    options.minGroupSize !== MIN_VALUE_INDICATORS_GROUP_SIZE
+  ) {
+    throw new InvalidValueIndicatorsOptionsError("minGroupSize must be 5");
   }
 
   const generatedAt = options.generatedAt ?? new Date();
@@ -59,5 +49,9 @@ export function resolveValueIndicatorsOptions(
     );
   }
 
-  return { academicYear, minGroupSize, generatedAt };
+  return {
+    academicYear,
+    minGroupSize: MIN_VALUE_INDICATORS_GROUP_SIZE,
+    generatedAt,
+  };
 }

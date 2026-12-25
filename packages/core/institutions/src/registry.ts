@@ -1,11 +1,21 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { and, asc, eq, getTableName, inArray } from "drizzle-orm";
-import type {
-  AnyPgColumn,
-  PgInsertValue,
-  PgTable,
-  PgUpdateSetSource,
+import {
+  and,
+  asc,
+  eq,
+  getTableName,
+  inArray,
+  notExists,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  alias,
+  type PgInsertValue,
+  type PgTable,
+  type PgUpdateSetSource,
 } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import {
@@ -81,6 +91,110 @@ function registry<T extends TableWithId, V>(
   };
 }
 
+function studyPlanVersionLock(id: string | SQLWrapper) {
+  return sql`hashtextextended('institutions.study_plan:' || ${id}::uuid::text, 0)`;
+}
+
+export type CurrentStudyPlanRecord = {
+  id: string;
+  institutionId: string;
+  institutionWebsite: string;
+  institutionCode: string;
+  institutionName: string;
+  degreeName: string;
+  centreId: string | null;
+  centreName: string | null;
+  degreeId: string;
+  code: string;
+  previousId: string | null;
+  validFrom: string | null;
+  validUntil: string | null;
+  validAcademicYear: string | null;
+  sourceUrl: string;
+  sourceQuote: string;
+};
+
+/**
+ * Acquires shared transactional advisory locks in canonical UUID order for
+ * `planIds` and then, in a subsequent query so READ COMMITTED observes any
+ * successor committed while waiting, returns the plans that remain current
+ * (no successor), including their institution, validity precision, and
+ * literal source evidence. Compatible with `ea_app` (no UPDATE privilege on
+ * `institutions.study_plan` required). Callers must run inside a READ
+ * COMMITTED transaction and keep the transaction open until publication
+ * commits.
+ */
+export async function lockCurrentStudyPlans(
+  planIds: readonly string[],
+  tx: DbTransaction,
+): Promise<CurrentStudyPlanRecord[]> {
+  const canonicalIds = [
+    ...new Set(
+      planIds
+        .filter((id) => entryId.safeParse(id).success)
+        .map((id) => id.toLowerCase()),
+    ),
+  ].sort();
+  if (canonicalIds.length === 0) return [];
+
+  for (const canonicalId of canonicalIds) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock_shared(${studyPlanVersionLock(canonicalId)})`,
+    );
+  }
+
+  // Separate statement after acquiring all shared locks so READ COMMITTED
+  // takes a fresh snapshot after any concurrent successor commit.
+  const successor = alias(studyPlan, "successor");
+  return tx
+    .select({
+      id: studyPlan.id,
+      institutionId: degree.institutionId,
+      institutionWebsite: institution.website,
+      institutionCode: institution.code,
+      institutionName: institution.name,
+      degreeName: degree.name,
+      centreId: degree.centreId,
+      centreName: centre.name,
+      degreeId: studyPlan.degreeId,
+      code: studyPlan.code,
+      previousId: studyPlan.previousId,
+      validFrom: studyPlan.validFrom,
+      validUntil: studyPlan.validUntil,
+      validAcademicYear: studyPlan.validAcademicYear,
+      sourceUrl: studyPlan.sourceUrl,
+      sourceQuote: studyPlan.sourceQuote,
+    })
+    .from(studyPlan)
+    .innerJoin(degree, eq(studyPlan.degreeId, degree.id))
+    .innerJoin(institution, eq(degree.institutionId, institution.id))
+    .leftJoin(centre, eq(degree.centreId, centre.id))
+    .where(
+      and(
+        inArray(studyPlan.id, canonicalIds),
+        notExists(
+          tx
+            .select({ id: successor.id })
+            .from(successor)
+            .where(eq(successor.previousId, studyPlan.id)),
+        ),
+      ),
+    )
+    .orderBy(asc(studyPlan.id));
+}
+
+/**
+ * Single-plan variant of `lockCurrentStudyPlans` for #457 publication checks.
+ * Returns `null` when `planId` is invalid, missing, or already superseded.
+ */
+export async function lockCurrentStudyPlan(
+  planId: string,
+  tx: DbTransaction,
+): Promise<CurrentStudyPlanRecord | null> {
+  const [plan] = await lockCurrentStudyPlans([planId], tx);
+  return plan ?? null;
+}
+
 const entries = {
   institution: mutable(institution, entryInput.institution, (values) => values),
   centre: mutable(
@@ -104,6 +218,9 @@ const entries = {
     entryInput.studyPlan,
     async (tx, id, values) => {
       if (id === null) return insert(tx, studyPlan, values);
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(${studyPlanVersionLock(id)})`,
+      );
       const [existing] = await tx
         .select({ degreeId: studyPlan.degreeId })
         .from(studyPlan)

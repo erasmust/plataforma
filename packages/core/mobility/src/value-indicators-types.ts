@@ -1,19 +1,8 @@
-/**
- * Minimum number of distinct students required before a
- * `(institutionId, degreeId, academicYear)` group can be published in the
- * university value indicators report (I2-13, D17).
- *
- * This is a hard privacy floor: callers can raise the threshold, never lower it
- * below 5.
- */
+/** Fixed D40 thresholds. A caller-selected threshold would reveal group sizes. */
 export const MIN_VALUE_INDICATORS_GROUP_SIZE = 5 as const;
+export const MAX_VALUE_INDICATORS_GROUP_SIZE = MIN_VALUE_INDICATORS_GROUP_SIZE;
+export const MIN_VALUE_INDICATORS_CONTRIBUTORS = 10 as const;
 
-export const MAX_VALUE_INDICATORS_GROUP_SIZE = 10_000 as const;
-
-/**
- * Thrown when report options violate validation rules or attempt to lower
- * `minGroupSize` below `MIN_VALUE_INDICATORS_GROUP_SIZE`.
- */
 export class InvalidValueIndicatorsOptionsError extends Error {
   override name = "InvalidValueIndicatorsOptionsError";
 }
@@ -21,10 +10,7 @@ export class InvalidValueIndicatorsOptionsError extends Error {
 export type ValueIndicatorsReportOptions = {
   /** Optional filter for one academic year (`AAAA-AA` with consecutive years). */
   academicYear?: string | null;
-  /**
-   * Minimum distinct students required to publish a group.
-   * Defaults to `MIN_VALUE_INDICATORS_GROUP_SIZE` (5); values below 5 are rejected.
-   */
+  /** Only the fixed threshold (5) or the default is accepted. */
   minGroupSize?: number | null;
   /** Optional fixed timestamp for deterministic tests. */
   generatedAt?: Date;
@@ -32,7 +18,7 @@ export type ValueIndicatorsReportOptions = {
 
 export type ResolvedValueIndicatorsOptions = {
   academicYear: string | null;
-  minGroupSize: number;
+  minGroupSize: typeof MIN_VALUE_INDICATORS_GROUP_SIZE;
   generatedAt: Date;
 };
 
@@ -102,22 +88,7 @@ export type VersionsPerProposalStats = {
   max: number;
 };
 
-export type DoubtsCountStats = {
-  total: number;
-  meanPerProposal: number;
-};
-
-export type DoubtsAllVersionsStats = {
-  total: number;
-  meanPerVersion: number;
-};
-
-export type DoubtsClosureStats = {
-  /** Number of open doubts in each proposal's first version that are no longer open in its final version. */
-  total: number;
-  /** Fraction `total / openDoubtsFirstVersion.total` rounded to 2 decimals, or `null` when first versions had 0 open doubts. */
-  closureRate: number | null;
-};
+type CountBand = "<3" | "3-<6" | "6+";
 
 /**
  * Per PLAN.md (I2-13), returned proposals with changes are only measured once
@@ -132,27 +103,25 @@ export type ValueIndicatorsGroup = {
   institutionId: string;
   degreeId: string;
   academicYear: string | null;
-  /** Distinct students with at least one saved proposal version in this group (`>= minGroupSize`). */
-  studentCount: number;
-  proposalCount: number;
-  draftToFirstVersionHours: DraftToFirstVersionHoursStats;
-  versionsPerProposal: VersionsPerProposalStats;
-  openDoubtsFirstVersion: DoubtsCountStats;
-  openDoubtsFinalVersion: DoubtsCountStats;
-  openDoubtsAcrossAllVersions: DoubtsAllVersionsStats;
-  doubtsClosedBeforeFinal: DoubtsClosureStats;
+  studentCountBand: "5-9" | "10+";
+  draftToFirstVersionHours: {
+    medianHoursBand: "<24" | "24-<168" | "168+";
+  } | null;
+  versionsPerProposal: { medianBand: CountBand } | null;
+  openDoubtsFirstVersion: { meanPerProposalBand: CountBand } | null;
+  openDoubtsFinalVersion: { meanPerProposalBand: CountBand } | null;
+  openDoubtsAcrossAllVersions: { meanPerVersionBand: CountBand } | null;
+  doubtsClosedBeforeFinal: {
+    closureRateBand: "<50%" | "50-<80%" | "80%+";
+  } | null;
   returnedWithChanges: ReturnedWithChangesIndicator;
 };
 
 export type ValueIndicatorsReport = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   generatedAt: string;
   academicYearFilter: string | null;
-  minGroupSize: number;
+  minGroupSize: typeof MIN_VALUE_INDICATORS_GROUP_SIZE;
   publishedGroupsCount: number;
-  suppressedGroupsCount: number;
-  suppressedProposalsCount: number;
-  /** Proposals without an active `student_context` matching their origin institution, omitted from degree grouping. */
-  omittedWithoutContextProposalsCount: number;
   groups: ValueIndicatorsGroup[];
 };

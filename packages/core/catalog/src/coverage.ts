@@ -20,7 +20,7 @@ import {
   validateContext,
   validateScopes,
 } from "./destination-matrix.ts";
-import { isCurrentEdition } from "./queries.ts";
+import { isCurrentEdition, planEditionJoin } from "./queries.ts";
 import { course, courseEdition, planCourse } from "./schema.ts";
 
 function zeroTotals() {
@@ -53,22 +53,23 @@ export async function listReviewCoverage() {
       db
         .select({
           studyPlanId: planCourse.studyPlanId,
-          courseId: course.id,
           institutionId: course.institutionId,
           code: course.code,
+          published: count(courseEdition.id),
         })
         .from(planCourse)
-        .innerJoin(course, eq(planCourse.courseId, course.id)),
+        .innerJoin(course, eq(planCourse.courseId, course.id))
+        .leftJoin(courseEdition, and(planEditionJoin(db), isCurrentEdition(db)))
+        .groupBy(planCourse.studyPlanId, course.id),
       db
         .select({
-          courseId: course.id,
           institutionId: course.institutionId,
           total: count(),
         })
         .from(courseEdition)
         .innerJoin(course, eq(courseEdition.courseId, course.id))
         .where(isCurrentEdition(db))
-        .groupBy(course.id, course.institutionId),
+        .groupBy(course.institutionId),
     ]);
   const institutionTotals = new Map(
     institutions.map((item) => [item.id, { ...item, ...zeroTotals() }]),
@@ -77,7 +78,6 @@ export async function listReviewCoverage() {
     plans.map((item) => [item.id, { ...item, ...zeroTotals() }]),
   );
   const byCode = new Map<string, (typeof captures)[number]>();
-  const byCourse = new Map<string, number>();
   for (const { institutionId, total } of activeSources) {
     const row = institutionTotals.get(institutionId);
     if (row) row.expected = total;
@@ -87,8 +87,7 @@ export async function listReviewCoverage() {
     if (row) addCaptures(row, item);
     if (item.code) byCode.set(issuerCode(item.institutionId, item.code), item);
   }
-  for (const { courseId, institutionId, total } of editions) {
-    byCourse.set(courseId, total);
+  for (const { institutionId, total } of editions) {
     const row = institutionTotals.get(institutionId);
     if (row) row.published += total;
   }
@@ -96,7 +95,7 @@ export async function listReviewCoverage() {
     const row = planTotals.get(member.studyPlanId);
     if (!row) continue;
     row.expected += 1;
-    row.published += byCourse.get(member.courseId) ?? 0;
+    row.published += member.published;
     const matched = byCode.get(issuerCode(member.institutionId, member.code));
     if (matched) addCaptures(row, matched);
   }

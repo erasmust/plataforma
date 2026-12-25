@@ -615,12 +615,22 @@
     "noSelection": "Sin selección",
     "quoteHelp": "Copia solo el fragmento público que acredita los datos. Omite los datos personales.",
     "yearHelp": "Formato AAAA-AA, como 2026-27.",
+    "validityPrecision": "Precisión de vigencia acreditada",
+    "validityPrecisionHelp": "Usa fechas exactas cuando la fuente indique el inicio oficial, o un único curso académico si solo acredita ese curso sin fecha exacta.",
+    "validityPrecisionDates": "Fechas exactas",
+    "validityPrecisionAcademicYear": "Curso académico único",
+    "planAcademicYearHelp": "Formato AAAA-AA de dos años consecutivos, como 2026-27. Acredita solo ese curso, sin atribuir día exacto, continuidad ni cohorte.",
+    "planSourceUrlHelp": "URL oficial pública (http:// o https://) que acredita el código de versión y la vigencia.",
+    "planDatesQuoteHelp": "Copia solo el fragmento público que acredita el código de versión y las fechas exactas. Omite los datos personales.",
+    "planAcademicYearQuoteHelp": "Copia solo el fragmento público que acredita el código de versión aislado y ese curso (con guion o barra y final de dos o cuatro cifras, como 2026-27, 2026/27 o 2026/2027). Omite los datos personales.",
+    "planValidityAcademicYear": "Curso {academicYear}",
+    "planValidityUnknown": "Vigencia sin acreditar",
     "planEditHelp": "Guardar crea una nueva versión. Cada cohorte conserva el plan que tenía asignado.",
     "previousVersion": "Versión anterior",
     "latestVersion": "Última versión",
     "openSource": "Consultar la fuente",
     "relatedLabel": "{name} · {parent}",
-    "planOption": "{code} · {degree} · {date} · {status}"
+    "planOption": "{code} · {degree} · {validity} · {status}"
   },
   "InstitutionSections": {
     "institution": "Instituciones",
@@ -642,6 +652,7 @@
     "degreeId": "Titulación",
     "validFrom": "Vigente desde",
     "validUntil": "Vigente hasta (opcional)",
+    "validAcademicYear": "Curso académico acreditado",
     "studyPlanId": "Plan de estudio",
     "academicYear": "Curso de ingreso",
     "key": "Clave",
@@ -669,7 +680,9 @@
     "allInstitutions": "Todas las instituciones",
     "allScopes": "Todos los ámbitos",
     "filter": "Filtrar",
-    "planLabel": "{code} · {degree} · {date}",
+    "planLabel": "{code} · {degree} · {validity}",
+    "planValidityAcademicYear": "Curso {academicYear}",
+    "planValidityUnknown": "Vigencia sin acreditar",
     "parameters": "Parámetros (JSON)",
     "invalid": "Revisa la fuente, las fechas y los parámetros del tipo seleccionado."
   },
@@ -695,6 +708,7 @@
   },
   "InstitutionErrors": {
     "invalid": "Revisa los campos obligatorios, la URL de la fuente y el formato de las fechas.",
+    "studyPlanInvalid": "Revisa los campos obligatorios, la URL oficial de la fuente y la vigencia elegida: indica fechas exactas en orden o un único curso AAAA-AA consecutivo, sin mezclar ambos. En la vigencia por curso, la cita literal debe incluir el código de versión aislado y ese curso.",
     "reference": "Comprueba que los registros seleccionados siguen disponibles y pertenecen a la institución o titulación correspondiente.",
     "conflict": "Ya existe un registro con esos datos o alguien guardó una versión más reciente. Vuelve al listado y comprueba los cambios.",
     "missing": "El registro ya no está disponible."
@@ -775,6 +789,8 @@
     "planCentreUnknown": "Centro sin registrar",
     "planValidityFrom": "Vigencia desde el {from}",
     "planValidityRange": "Vigencia del {from} al {until}",
+    "planValidityAcademicYear": "Vigencia en el curso {academicYear}",
+    "planValidityUnknown": "Vigencia sin acreditar",
     "planOptionWithId": "{label} · ID {id}",
     "planEvidence": "Ficha oficial del plan (nueva pestaña)",
     "publish": "Publicar",
@@ -815,7 +831,8 @@
     "published": "Ediciones vigentes",
     "institutionMethod": "Las esperadas cuentan las fuentes activas de cada institución. Las descargadas incluyen todas las capturas con bytes registrados, aunque ya se hayan purgado.",
     "planMethod": "Las esperadas cuentan las asignaturas del plan. Las capturas se asignan por institución y código extraído. Las ediciones vigentes se cuentan por asignatura y curso académico.",
-    "planRow": "{institution} · {degree} · {code} · {date}",
+    "planRow": "{institution} · {degree} · {code} · {validity}",
+    "planValidityAcademicYear": "Curso {academicYear}",
     "empty": "Todavía no hay registros de cobertura."
   },
   "AiCost": {
