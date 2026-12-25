@@ -2234,6 +2234,9 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "<table><tr><th>Lecturer</th><td>1.</td></tr></table><p>MARKER</p>",
       "<dl><dt>Lecturer</dt><dd>1.</dd></dl><p>MARKER</p>",
       "<p>Lecturer-1.</p><p>MARKER</p>",
+      ...[",<br>1.", ";<br>1.", "/<br>1.", ": 1.1.", ": 1 .", ": (1 . 2)"].map(
+        (index) => `<p>Lecturer${index}</p><p>MARKER</p>`,
+      ),
       ...[",", ";", "/"].map(
         (delimiter) => `<p>Lecturer${delimiter}1.</p><p>MARKER</p>`,
       ),
@@ -2256,18 +2259,20 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         preserved: [],
       })),
     ),
-    ...[false, true].map((corroborated) => ({
-      name: `a numbered row after a staff field, corroborated: ${corroborated}`,
-      html: "<table><tr><td>1.</td><td>Graph theory</td></tr><tr><td>Lecturer</td><td>MARKER A.</td></tr><tr><td>2.</td><td>Distributed transaction processing.</td></tr></table>",
-      publicTopic: corroborated
-        ? "Distributed transaction processing."
-        : undefined,
-      requiresReview: corroborated ? undefined : (true as const),
-      preserved: ["Graph theory"],
-      forbidden: corroborated
-        ? ["MARKER"]
-        : ["MARKER", "Distributed transaction processing."],
-    })),
+    ...["2.", "2 .", "(2)", "2.1."].flatMap((index) =>
+      [false, true].map((corroborated) => ({
+        name: `a numbered row ${index} after a staff field, corroborated: ${corroborated}`,
+        html: `<table><tr><td>1.</td><td>Graph theory</td></tr><tr><td>Lecturer</td><td>MARKER A.</td></tr><tr><td>${index}</td><td>Distributed transaction processing.</td></tr></table>`,
+        publicTopic: corroborated
+          ? "Distributed transaction processing."
+          : undefined,
+        requiresReview: corroborated ? undefined : (true as const),
+        preserved: ["Graph theory"],
+        forbidden: corroborated
+          ? ["MARKER"]
+          : ["MARKER", "Distributed transaction processing."],
+      })),
+    ),
     {
       name: "a public numbered topic after an independent academic field",
       html: "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd><dt>Hours</dt><dd>30</dd></dl><p>2. Graph theory</p>",

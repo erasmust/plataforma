@@ -930,19 +930,19 @@ function cellSubblock(block: HTMLElement, node?: Node) {
   return parent?.tagName === "DIV" || parent?.tagName === "P" ? parent : null;
 }
 
-const LIST_INDEX = /^(?:\(?\d+(?:\.\d+)*[.)]?|[.)])$/u;
+// Parse the same index in a cell, after a staff role and before a value.
+// Normalized whitespace can also represent a layout break around a dot.
+const INDEX_DIGITS = String.raw`(?:\(\s*)?\d+(?:\s*\.\s*\d+)*\s*`;
+const LIST_INDEX = new RegExp(`^(?:${INDEX_DIGITS}[.)]?|[.)])$`, "u");
+const ROLE_INDEX = new RegExp(`(?:^|[:：,;/\\s–—-])${INDEX_DIGITS}[.)]?$`, "u");
+const NUMBERING = new RegExp(`^${INDEX_DIGITS}[.)]\\s*`, "u");
 
 // Index and text may occupy separate cells. Both have to pass the same
 // independent check. Adjacent row numbers alone cannot establish a topic.
 function numberedCellTopic(block: HTMLElement) {
   if (block.tagName !== "TD" || block.parentNode?.tagName !== "TR") return;
   const [index, value, extra] = rowCells(block.parentNode);
-  if (
-    !index ||
-    !value ||
-    extra ||
-    !/^\d{1,2}[.)]$/u.test(normalizeLine(index.text))
-  )
+  if (!index || !value || extra || !LIST_INDEX.test(normalizeLine(index.text)))
     return;
   return normalizeLine(value.text);
 }
@@ -964,7 +964,6 @@ function stripStructuredPiiInlineText(
   let inContents = false;
   const publicTopics = new Set<string>();
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
-  const numbering = /^\(?\d+(?:\.\d+)*[.)]\s*/u;
   let trailingBreak = false;
   let afterStaffEntry = false;
   let awaitingListValue = false;
@@ -1029,8 +1028,7 @@ function stripStructuredPiiInlineText(
       dropped++;
       // A list may start on the label line or outside its layout wrapper.
       afterStaffEntry = structuredFields.protectStaffLists;
-      awaitingListValue =
-        afterStaffEntry && /(?:^|[:：,;/\s–—-])\(?\d+[.)]?$/u.test(text);
+      awaitingListValue = afterStaffEntry && ROLE_INDEX.test(text);
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
@@ -1048,7 +1046,7 @@ function stripStructuredPiiInlineText(
       (awaitingParent !== null && block === awaitingParent);
     if (!inPrivateSpan) {
       if (inContents && block.tagName === "P" && !customHeadings?.has(block)) {
-        publicTopics.add(text.replace(numbering, ""));
+        publicTopics.add(text.replace(NUMBERING, ""));
       }
       return;
     }
@@ -1057,10 +1055,12 @@ function stripStructuredPiiInlineText(
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
       awaitingListValue = LIST_INDEX.test(text);
-      // Only a short list index may be new. The complete phrase must
+      // Only the list index may be new. The complete phrase must
       // appear outside the private span in this contents section.
       const topic = standaloneTopic
-        ? /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1]
+        ? NUMBERING.test(text)
+          ? text.replace(NUMBERING, "")
+          : undefined
         : numberedCellTopic(block);
       if (inContents && topic && /\p{L}\s+\p{L}/u.test(topic)) {
         pendingTopics.push({ topic, nodes });
@@ -1102,8 +1102,8 @@ function stripStructuredPiiInlineText(
       const listEntry =
         structuredFields.protectStaffLists &&
         (first.inList ||
-          numbering.test(first.text) ||
-          /^\d+$/u.test(first.text) ||
+          NUMBERING.test(first.text) ||
+          LIST_INDEX.test(first.text) ||
           awaitingListValue);
       const continuation = afterStaffEntry && listEntry;
       afterStaffEntry = false;
@@ -1125,7 +1125,7 @@ function stripStructuredPiiInlineText(
           : entries.slice(start, end).flatMap((entry) => entry.nodes);
       processLine(
         kind,
-        first.text,
+        end === start + 1 ? first.text : lines.slice(start, end).join(" "),
         nodes,
         first.block,
         hasMoreInBlock(end - 1),
