@@ -1663,6 +1663,227 @@ describe("explorerView (M6-10)", () => {
       );
     });
   });
+
+  describe("offer centre and distinct sources (M7-01, #415)", () => {
+    const sourcedOffer = (
+      tag: string,
+      over: Partial<DestinationScreeningItem["offers"][number]> = {},
+    ) =>
+      offer({
+        offerId: `offer-internal-${tag}`,
+        callId: `call-internal-${tag}`,
+        agreementId: `agr-internal-${tag}`,
+        programmeId: `prog-internal-${tag}`,
+        destinationCentreId: `centre-internal-${tag}`,
+        callTitle: `Convocatoria ${tag} 2026/27`,
+        sourceUrl: `https://origen.example.test/ofertas/${tag}`,
+        sourceQuote: `Oferta ${tag}: plazas publicadas.`,
+        agreementSourceUrl: `https://origen.example.test/convenios/${tag}`,
+        agreementSourceQuote: `Convenio ${tag} vigente.`,
+        callSourceUrl: `https://origen.example.test/convocatorias/${tag}`,
+        callSourceQuote: `Convocatoria ${tag} publicada para 2026/27.`,
+        ...over,
+      });
+
+    const offerAlpha = sourcedOffer("alfa", {
+      places: 2,
+      months: "5",
+      languages: ["Inglés"],
+      languageRequirement: "B2",
+      destinationCentreName: "  Facultad de Informática  ",
+      agreementSourceQuote:
+        "Convenio alfa suscrito con la Facultad de Informática.",
+    });
+    const offerBeta = sourcedOffer("beta", {
+      places: 3,
+      months: "10",
+      languages: ["Francés"],
+      languageRequirement: "B1",
+      destinationCentreName: "Escuela de Ingeniería",
+      agreementSourceQuote:
+        "Convenio beta suscrito con la Escuela de Ingeniería.",
+    });
+
+    const viewFor = (
+      offers: DestinationScreeningItem["offers"],
+      savedOfferId?: string,
+    ) =>
+      explorerView(
+        input({
+          screening: [
+            item("uni-multi", "Universidad Ficticia Doble", "DE", {
+              offers,
+              totalPlaces: offers.reduce((acc, o) => acc + o.places, 0),
+            }),
+          ],
+          interests: savedOfferId
+            ? [
+                {
+                  id: "int-1",
+                  destinationInstitutionId: "uni-multi",
+                  offerId: savedOfferId,
+                  priority: 1,
+                  notes: null,
+                },
+              ]
+            : [],
+          extraInstitutions: [],
+          analyses: [],
+          totals: new Map(),
+          query: parseExplorerQuery({ destino: "uni-multi" }),
+        }),
+      );
+
+    it("keeps destination centre and offer/agreement/call sources strictly scoped to each offer in either order", () => {
+      for (const offers of [
+        [offerAlpha, offerBeta],
+        [offerBeta, offerAlpha],
+      ]) {
+        const view = viewFor(offers);
+        expect(view.analysisCoverage).toEqual({
+          offered: 1,
+          completed: 0,
+          partial: 0,
+          hasMultipleOffers: true,
+        });
+        expect(view.detail?.offerCount).toBe(2);
+        expect(view.detail?.offers).toEqual(
+          offers.map((o) => ({
+            offerId: o.offerId,
+            programme: o.programmeName,
+            call: o.callTitle,
+            academicYear: o.academicYear,
+            places: o.places,
+            destinationCentreName: o.destinationCentreName?.trim() || null,
+            sourceUrl: o.sourceUrl,
+            sourceQuote: o.sourceQuote,
+            agreementSourceUrl: o.agreementSourceUrl,
+            agreementSourceQuote: o.agreementSourceQuote,
+            callSourceUrl: o.callSourceUrl,
+            callSourceQuote: o.callSourceQuote,
+            months: o.months,
+            languages: o.languages,
+            languageRequirement: o.languageRequirement,
+          })),
+        );
+        // Internal identifiers other than offerId (React key) are not exposed on ExplorerOffer.
+        for (const mapped of view.detail?.offers ?? []) {
+          expect(mapped).not.toHaveProperty("destinationCentreId");
+          expect(mapped).not.toHaveProperty("agreementId");
+          expect(mapped).not.toHaveProperty("callId");
+          expect(mapped).not.toHaveProperty("programmeId");
+        }
+      }
+    });
+
+    it("keeps only the saved offer's centre and sources when bookmarked, and falls back to all isolated offers if stale", () => {
+      for (const offers of [
+        [offerAlpha, offerBeta],
+        [offerBeta, offerAlpha],
+      ]) {
+        const savedView = viewFor(offers, "offer-internal-beta");
+        expect(savedView.detail).toMatchObject({
+          offerId: "offer-internal-beta",
+          offerCount: 2,
+          missingOffer: false,
+        });
+        expect(savedView.detail?.offers).toHaveLength(1);
+        expect(savedView.detail?.offers[0]).toMatchObject({
+          offerId: "offer-internal-beta",
+          destinationCentreName: "Escuela de Ingeniería",
+          sourceQuote: offerBeta.sourceQuote,
+          agreementSourceQuote: offerBeta.agreementSourceQuote,
+          callSourceQuote: offerBeta.callSourceQuote,
+        });
+      }
+
+      const staleView = viewFor([offerAlpha, offerBeta], "offer-expired");
+      expect(staleView.detail?.missingOffer).toBe(true);
+      expect(staleView.detail?.offerId).toBeNull();
+      expect(
+        staleView.detail?.offers.map((o) => o.destinationCentreName),
+      ).toEqual(["Facultad de Informática", "Escuela de Ingeniería"]);
+    });
+
+    it("omits destinationCentreName when agreement quote is empty or blank and never borrows missing data from sibling offers", () => {
+      const centreWithoutQuote = sourcedOffer("sin-cita", {
+        destinationCentreName: "Facultad Sin Cita",
+        agreementSourceQuote: "",
+      });
+      const centreBlankQuote = sourcedOffer("cita-blanca", {
+        destinationCentreName: "Escuela Cita Blanca",
+        agreementSourceQuote: "   ",
+      });
+      const noCentreWithAgreement = sourcedOffer("marco", {
+        destinationCentreId: null,
+        destinationCentreName: null,
+        sourceUrl: "  ",
+        sourceQuote: "  ",
+        agreementSourceQuote:
+          "Convenio marco institucional sin centro asignado.",
+        callSourceUrl: "  ",
+        callSourceQuote: "  ",
+      });
+      const blankAll = sourcedOffer("vacia", {
+        destinationCentreId: null,
+        destinationCentreName: "   ",
+        sourceUrl: "",
+        sourceQuote: "",
+        agreementSourceUrl: "   ",
+        agreementSourceQuote: "   ",
+        callSourceUrl: "",
+        callSourceQuote: "",
+      });
+
+      const view = viewFor([
+        offerAlpha,
+        centreWithoutQuote,
+        centreBlankQuote,
+        noCentreWithAgreement,
+        blankAll,
+      ]);
+
+      expect(view.detail?.offers).toMatchObject([
+        {
+          offerId: offerAlpha.offerId,
+          destinationCentreName: "Facultad de Informática",
+        },
+        {
+          offerId: centreWithoutQuote.offerId,
+          destinationCentreName: null,
+          agreementSourceUrl: centreWithoutQuote.agreementSourceUrl,
+          agreementSourceQuote: "",
+        },
+        {
+          offerId: centreBlankQuote.offerId,
+          destinationCentreName: null,
+          agreementSourceUrl: centreBlankQuote.agreementSourceUrl,
+          agreementSourceQuote: "",
+        },
+        {
+          offerId: noCentreWithAgreement.offerId,
+          destinationCentreName: null,
+          sourceUrl: "",
+          sourceQuote: "",
+          agreementSourceUrl: noCentreWithAgreement.agreementSourceUrl,
+          agreementSourceQuote:
+            "Convenio marco institucional sin centro asignado.",
+          callSourceUrl: "",
+          callSourceQuote: "",
+        },
+        {
+          offerId: blankAll.offerId,
+          destinationCentreName: null,
+          sourceUrl: "",
+          sourceQuote: "",
+          agreementSourceUrl: "",
+          agreementSourceQuote: "",
+          callSourceUrl: "",
+          callSourceQuote: "",
+        },
+      ]);
+    });
+  });
 });
 
 describe("explorerContextSummary (#223, D20)", () => {

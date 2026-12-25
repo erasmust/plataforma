@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415 queda separar la comparación por oferta, campus y periodo.
+**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes del centro de cada oferta antes de atribuir guías o análisis a un campus o periodo.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -133,6 +133,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-01 (#415). La ficha distingue el centro de destino y las fuentes de oferta, convenio y convocatoria. Los análisis siguen referidos a la universidad.
 - 25/12/2026 · S-12 y S-20 (#402). El cliente de fuentes usa Undici 8 con el adaptador de Node 24, la dirección validada por salto y HTTP/1.1 en TLS.
 - 25/12/2026 · S-12 (#406). Se actualizan 13 dependencias. Se mantiene la versión de node-html-parser por la pérdida de evidencia de SIGMA.
 - 25/12/2026 · M7-01 (#415). La ficha del Explorador distingue qué asignaturas cumplen cada norma y cuáles quedan excluidas o sin comprobar. Conserva el motivo y la cita disponibles. El recuento distingue análisis completos y parciales por universidad.
@@ -142,4 +143,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I2-06a (#410). El motor cuenta cada asignatura de catálogo una sola vez por lado, aunque lleguen varias ediciones en uno o varios bloques.
 - 25/12/2026 · I1-11 (#413). Las fichas privadas de FU-06 pasan a revisión cuando el salto de línea deja una cifra de créditos ambigua. El extractor conserva los decimales íntegros.
 - 25/12/2026 · M7 (#408). Planificado el recorrido del estudiante con semestre recomendado, mapa para la primera versión pública y aportación opcional de guías sujeta a revisión.
-- 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.

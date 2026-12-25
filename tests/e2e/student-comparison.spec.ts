@@ -290,6 +290,10 @@ async function seedComparisonScenario(withAlternative = false) {
     ),
   );
 
+  const destinationCentreId = await save("centre", {
+    institutionId: destReadyId,
+    name: "Escuela de Artes Ficticia",
+  });
   const agrA = await requireSavedId(
     saveAgreement(
       null,
@@ -297,11 +301,12 @@ async function seedComparisonScenario(withAlternative = false) {
         programmeId,
         originInstitutionId,
         destinationInstitutionId: destReadyId,
+        destinationCentreId,
         code: `AGR-A-${tag}`,
         validFrom: "2026-01-01",
         validUntil: "2028-12-31",
-        sourceUrl: REGISTRY_URL,
-        sourceQuote: "Convenio ficticio A.",
+        sourceUrl: `${REGISTRY_URL}/convenio-a`,
+        sourceQuote: "El convenio A cubre la Escuela de Artes Ficticia.",
       },
       ACTOR_TEAM,
     ),
@@ -602,6 +607,18 @@ test("student compares studied destinations with viability, unknown metadata kep
   await expect(
     detail.getByRole("link", { name: /^Ver fuente de la oferta/ }).first(),
   ).toBeVisible();
+  await expect(
+    detail.getByText(/Centro de destino.*Escuela de Artes Ficticia/),
+  ).toBeVisible();
+  await expect(
+    detail.getByText("El convenio A cubre la Escuela de Artes Ficticia."),
+  ).toBeVisible();
+  await expect(
+    detail.getByText("Convocatoria ficticia 2026-27."),
+  ).toBeVisible();
+  await expect(
+    detail.locator(`a[href="${REGISTRY_URL}/convenio-a"]`),
+  ).toHaveAttribute("rel", "noopener noreferrer");
 
   // Unknown metadata stays eligible as «No confirmado», never discarded, and
   // the student's own note is there.
@@ -610,6 +627,8 @@ test("student compares studied destinations with viability, unknown metadata kep
     .click();
   const unknown = page.getByRole("region", { name: scenario.destUnknownName });
   await expect(unknown.getByText("Con datos por confirmar")).toBeVisible();
+  await expect(unknown.getByText("Convenio ficticio B.")).toBeVisible();
+  await expect(unknown.getByText(/Escuela de Artes Ficticia/)).toHaveCount(0);
   await expect(
     unknown.getByText(/ningún análisis registrado para este destino/),
   ).toBeVisible();

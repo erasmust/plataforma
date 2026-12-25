@@ -23,6 +23,7 @@ import {
   type ExplorerAnalysis,
   type ExplorerAnalysisCoverage,
   type ExplorerContextSummary,
+  type ExplorerOffer,
   type ExplorerRow,
   type ExplorerRule,
   type ExplorerStatus,
@@ -353,7 +354,9 @@ export async function DetailScopeNotes({
   row: Pick<ExplorerRow, "missingOffer" | "offers" | "offerCount">;
 }) {
   const showOfferNote = row.missingOffer || row.offers.length > 1;
-  const showInstitutionalScope = row.offerCount > 1;
+  const showInstitutionalScope =
+    row.offerCount > 1 ||
+    row.offers.some((offer) => offer.destinationCentreName);
   if (!showOfferNote && !showInstitutionalScope) return null;
   const t = await getTranslations("StudentExplorer");
   return (
@@ -362,6 +365,200 @@ export async function DetailScopeNotes({
         <p>{row.missingOffer ? t("missingOffer") : t("separateOffers")}</p>
       ) : null}
       {showInstitutionalScope ? <p>{t("institutionalScope")}</p> : null}
+    </div>
+  );
+}
+
+type OfferSourceEntry = {
+  kind: "offer" | "agreement" | "call";
+  label: string;
+  quote: string;
+  href: string | null;
+  linkLabel: string;
+};
+
+function OfferSourceList({
+  sources,
+  sourceContext,
+  externalHint,
+  quoteMissing,
+  sourceMissing,
+}: {
+  sources: OfferSourceEntry[];
+  sourceContext: string;
+  externalHint: string;
+  quoteMissing: string;
+  sourceMissing: string;
+}) {
+  return (
+    <dl className="mt-1 flex flex-col gap-2 border-t pt-2 text-xs">
+      {sources.map((source) => (
+        <div key={source.kind} className="flex flex-col gap-0.5">
+          <dt className="font-medium text-foreground">{source.label}</dt>
+          <dd className="flex flex-col gap-0.5">
+            {source.quote ? (
+              <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
+                {source.quote}
+              </q>
+            ) : (
+              <span className="text-muted-foreground">
+                {source.href ? quoteMissing : sourceMissing}
+              </span>
+            )}
+            {source.href ? (
+              <a
+                href={source.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${linkClass} self-start text-xs`}
+              >
+                {source.linkLabel}
+                <span className="sr-only">
+                  {" "}
+                  {sourceContext} {externalHint}
+                </span>
+              </a>
+            ) : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type ExplorerTranslator = Awaited<
+  ReturnType<typeof getTranslations<"StudentExplorer">>
+>;
+
+function offerSourceEntries(
+  o: ExplorerOffer,
+  t: ExplorerTranslator,
+): OfferSourceEntry[] {
+  return [
+    {
+      kind: "offer",
+      label: t("offerSourceLabel"),
+      quote: o.sourceQuote.trim(),
+      href: publicSourceLink(o.sourceUrl.trim()),
+      linkLabel: t("offerLink"),
+    },
+    {
+      kind: "agreement",
+      label: t("agreementSourceLabel"),
+      quote: o.agreementSourceQuote.trim(),
+      href: publicSourceLink(o.agreementSourceUrl.trim()),
+      linkLabel: t("agreementLink"),
+    },
+    {
+      kind: "call",
+      label: t("callSourceLabel"),
+      quote: o.callSourceQuote.trim(),
+      href: publicSourceLink(o.callSourceUrl.trim()),
+      linkLabel: t("callLink"),
+    },
+  ];
+}
+
+function OfferCard({
+  offer: o,
+  position,
+  showOfferConditions,
+  t,
+  externalHint,
+  quoteMissing,
+  sourceMissing,
+}: {
+  offer: ExplorerOffer;
+  position: number | null;
+  showOfferConditions: boolean;
+  t: ExplorerTranslator;
+  externalHint: string;
+  quoteMissing: string;
+  sourceMissing: string;
+}) {
+  const offerLabel = t("offer", {
+    programme: o.programme,
+    call: o.call,
+    // «2026-27» → « (2026/27)», unless the call already says it.
+    year: o.call.includes(o.academicYear.replace("-", "/"))
+      ? ""
+      : ` (${o.academicYear.replace("-", "/")})`,
+    places: o.places,
+  });
+  const conditions = showOfferConditions
+    ? [
+        o.months ? t("months", { months: o.months }) : null,
+        o.languages.join(" / "),
+        o.languageRequirement,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const agreementQuote = o.agreementSourceQuote.trim();
+  const centreName = agreementQuote
+    ? o.destinationCentreName?.trim() || null
+    : null;
+  const sourceLabel = centreName
+    ? t("offerSourceForCentre", { offer: offerLabel, centre: centreName })
+    : t("offerSourceFor", { offer: offerLabel });
+  const sourceContext =
+    position === null
+      ? sourceLabel
+      : t("offerSourcePosition", { position, label: sourceLabel });
+
+  return (
+    <li className="flex flex-col gap-1 rounded-[10px] border bg-background px-3.5 py-3">
+      <p className="font-medium text-foreground">{offerLabel}</p>
+      {conditions ? <p className="text-ink-2">{conditions}</p> : null}
+      <p className="text-ink-2">
+        {centreName
+          ? t("offerCentre", { centre: centreName })
+          : t("offerCentreMissing")}
+      </p>
+      <OfferSourceList
+        sources={offerSourceEntries(o, t)}
+        sourceContext={sourceContext}
+        externalHint={externalHint}
+        quoteMissing={quoteMissing}
+        sourceMissing={sourceMissing}
+      />
+    </li>
+  );
+}
+
+export async function OffersSection({
+  offers,
+  showOfferConditions,
+}: {
+  offers: ExplorerOffer[];
+  showOfferConditions: boolean;
+}) {
+  if (offers.length === 0) return null;
+  const t = await getTranslations("StudentExplorer");
+  const te = await getTranslations("StudentHomeEvidence");
+  const externalHint = te("externalHint");
+  const quoteMissing = t("offerSourceQuoteMissing");
+  const sourceMissing = t("offerSourceMissing");
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+        {t("offersTitle")}
+      </h3>
+      <ul className="flex flex-col gap-2.5 text-[13px]">
+        {offers.map((offer, index) => (
+          <OfferCard
+            key={offer.offerId}
+            offer={offer}
+            position={offers.length > 1 ? index + 1 : null}
+            showOfferConditions={showOfferConditions}
+            t={t}
+            externalHint={externalHint}
+            quoteMissing={quoteMissing}
+            sourceMissing={sourceMissing}
+          />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -500,56 +697,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
       {row.rules.length ? <RulesSection rules={row.rules} /> : null}
 
       {row.offers.length ? (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
-            {t("offersTitle")}
-          </h3>
-          <ul className="flex flex-col gap-2 text-[13px]">
-            {row.offers.map((o) => {
-              const href = publicSourceLink(o.sourceUrl);
-              return (
-                <li key={o.offerId} className="flex flex-col gap-0.5">
-                  <span className="text-foreground">
-                    {t("offer", {
-                      programme: o.programme,
-                      call: o.call,
-                      // «2026-27» → « (2026/27)», unless the call already says it.
-                      year: o.call.includes(o.academicYear.replace("-", "/"))
-                        ? ""
-                        : ` (${o.academicYear.replace("-", "/")})`,
-                      places: o.places,
-                    })}
-                  </span>
-                  {!row.offerId ? (
-                    <span className="text-ink-2">
-                      {[
-                        o.months ? t("months", { months: o.months }) : null,
-                        o.languages.join(" / "),
-                        o.languageRequirement,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  ) : null}
-                  <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
-                    {o.sourceQuote}
-                  </q>
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${linkClass} self-start text-xs`}
-                    >
-                      {t("offerLink")}
-                      <span className="sr-only"> {te("externalHint")}</span>
-                    </a>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <OffersSection offers={row.offers} showOfferConditions={!row.offerId} />
       ) : null}
 
       {row.deadlines.length ? (
