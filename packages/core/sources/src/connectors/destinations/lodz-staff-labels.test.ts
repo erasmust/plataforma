@@ -2230,12 +2230,24 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "<p>Lecturer: 1. MARKER A.</p><p>2<br>.<br>MARKER B.</p>",
       "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
       "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd></dl><p>2. MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1.</td></tr></table><p>MARKER</p>",
+      "<dl><dt>Lecturer</dt><dd>1.</dd></dl><p>MARKER</p>",
+      "<p>Lecturer-1.</p><p>MARKER</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>(2) MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr></tr></table><p>2. MARKER B.</p>",
+      "<table><tr><th>Hours</th><td>30</td><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
+      "<dl><div><dt>Lecturer</dt><dd>1. MARKER A.</dd></div></dl><p>2. MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr><td>2. MARKER B.</td></tr></table>",
     ].flatMap((body) =>
       [false, true].map((teaching) => ({
         name: `a staff continuation in ${teaching ? "methods" : "contents"} after ${body}`,
         beforeContents: teaching ? `<h2>Teaching methods</h2>${body}` : "",
         html: teaching ? "" : body,
-        cleanHtml: teaching ? undefined : "",
+        cleanHtml: teaching
+          ? undefined
+          : body.includes("<th>Hours")
+            ? "<table><tr><th>Hours</th><td>30</td></tr></table>"
+            : "",
         requiresReview: true as const,
         preserved: [],
       })),
