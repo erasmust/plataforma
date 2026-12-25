@@ -1,4 +1,4 @@
-import { HTMLElement, parse } from "node-html-parser";
+import { type HTMLElement, parse } from "node-html-parser";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -112,35 +112,6 @@ const POLIMI_STAFF_LABEL_PATTERNS: RegExp[] = [
   new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
 ];
 
-// The guarded selector runs before name removal, even on cards without rows.
-// Join only a complete role so the usual multi-value and continuity checks
-// see one label. A paragraph alone is never evidence for contents.
-function joinStaffLabels(first: HTMLElement) {
-  const previous: HTMLElement[] = [];
-  for (const node of first.parentNode?.childNodes ?? []) {
-    if (!(node instanceof HTMLElement) && !normalizeLine(node.text)) continue;
-    if (!(node instanceof HTMLElement) || node.tagName !== "P") {
-      previous.length = 0;
-      continue;
-    }
-    let label = normalizeLine(node.text.split(/[:：]/, 1)[0] ?? "");
-    let start = previous.length;
-    // Same label bound as isInlinePiiLine. Never cross a value delimiter.
-    for (let i = start - 1; i >= 0 && label; i--) {
-      const part = normalizeLine(previous[i]?.text ?? "");
-      if (!part || part.length + label.length > 80) break;
-      label = part + label;
-      if (POLIMI_STAFF_LABEL_PATTERNS.some((role) => role.test(label)))
-        start = i;
-    }
-    for (const prefix of previous.splice(start).reverse()) {
-      node.prepend(...prefix.childNodes);
-    }
-    previous.push(node);
-  }
-  return false;
-}
-
 function hasCourseNumber(text: string) {
   return /\d{5}/.test(text.replace(/\s+/g, ""));
 }
@@ -222,6 +193,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     sectionHeadingPatterns: [...POLIMI_STAFF_HEADING_PATTERNS],
     tableColumnPatterns: [...POLIMI_STAFF_COLUMN_PATTERNS],
     htmlNameLabels: [...POLIMI_STAFF_LABEL_PATTERNS],
+    joinSplitNameLabels: true,
     inlineLabelPatterns: [...POLIMI_STAFF_LABEL_PATTERNS],
     htmlStructuredInlineFields: true,
     personalUrlPatterns: [
@@ -281,7 +253,6 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     contents: [
       { sectionHeadingPattern: CONTENTS_HEADING },
       { labelPattern: CONTENTS_LABEL },
-      { selector: { css: "p:first-of-type", accepts: joinStaffLabels } },
     ],
   },
   criticalFields: ["code", "title", "credits", "contents"],

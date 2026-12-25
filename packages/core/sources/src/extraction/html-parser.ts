@@ -1,4 +1,4 @@
-import { type HTMLElement, type Node, NodeType, parse } from "node-html-parser";
+import { HTMLElement, type Node, NodeType, parse } from "node-html-parser";
 import { originalHtmlSelectors } from "./html-anchors.ts";
 import {
   isBarePiiLabel,
@@ -306,6 +306,32 @@ function stripPiiDlChildren(
   });
 
   return dropped;
+}
+
+// Only a complete label can start a private field. An isolated prefix may
+// belong to a course topic and must not consume the next paragraph.
+function joinNameLabelParagraphs(first: HTMLElement, patterns: RegExp[]) {
+  const previous: HTMLElement[] = [];
+  for (const node of first.parentNode?.childNodes ?? []) {
+    if (!(node instanceof HTMLElement) && !normalizeLine(node.text)) continue;
+    if (!(node instanceof HTMLElement) || node.tagName !== "P") {
+      previous.length = 0;
+      continue;
+    }
+    let label = normalizeLine(node.text.split(/[:：]/, 1)[0] ?? "");
+    let start = previous.length;
+    // Same label bound as isInlinePiiLine. Never cross a value delimiter.
+    for (let i = start - 1; i >= 0 && label; i--) {
+      const part = normalizeLine(previous[i]?.text ?? "");
+      if (!part || part.length + label.length > 80) break;
+      label = part + label;
+      if (patterns.some((role) => role.test(label))) start = i;
+    }
+    for (const prefix of previous.splice(start).reverse()) {
+      node.prepend(...prefix.childNodes);
+    }
+    previous.push(node);
+  }
 }
 
 // A name label can be a heading between two academic paragraphs. Remove the
@@ -1939,6 +1965,12 @@ export function parseHtmlDocument(
       },
       querySelectorAll: () => [],
     };
+  }
+
+  if (profile.pii?.joinSplitNameLabels && profile.pii.htmlNameLabels?.length) {
+    for (const first of scopedRoot.querySelectorAll("p:first-of-type")) {
+      joinNameLabelParagraphs(first, profile.pii.htmlNameLabels);
+    }
   }
 
   // Redacting a heading can make unrelated blocks appear adjacent. Preserve

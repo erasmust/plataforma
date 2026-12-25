@@ -255,6 +255,8 @@ export type PiiProfileRules = {
   tableColumnPatterns?: RegExp[];
   /** Explicit name fields in HTML, including wrapped values and TD headers. */
   htmlNameLabels?: RegExp[];
+  /** Join complete name labels split across contiguous HTML paragraphs. */
+  joinSplitNameLabels?: boolean;
   /** Evidence required to preserve a pair in a possible contact column. */
   htmlTeachingRows?: {
     labels: RegExp[];
