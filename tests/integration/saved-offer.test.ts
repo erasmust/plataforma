@@ -301,6 +301,40 @@ afterAll(closeDb);
 afterAll(closeSql);
 
 describe("saved offers in PostgreSQL (M7-07)", () => {
+  it("rejects malformed selectors before consulting scope evidence", async () => {
+    const { centre } = await seedOffer();
+    const owner = await persistedStudent();
+    await setContext(owner, centre);
+    const service = createSavedOfferService(async () => {
+      throw new Error("malformed selector reached the evidence reader");
+    });
+
+    for (const fields of [
+      { academicYear: "2026-28" },
+      { academicYear: "2026-27\n" },
+      { offerId: "not-an-id" },
+      { destinationInstitutionId: null },
+      { originInstitutionId: "" },
+      { degreeId: undefined },
+      { siteType: "institution" },
+      { period: "annual" },
+    ]) {
+      expect(await service.save(owner, { ...centre, ...fields }, now)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+
+    expect(
+      await service.save(
+        owner,
+        { ...centre, destinationInstitutionId: centre.originInstitutionId },
+        now,
+      ),
+    ).toEqual({ ok: false, error: "unavailable" });
+    await expectNoSavedOffers(owner.userId);
+  });
+
   it("rolls back identity and the final purge together if a finalizer fails", async () => {
     const { owner, headers } = await signedInStudent();
     const { centre, service } = await seedOffer();
