@@ -113,12 +113,54 @@ function makeLanguageRule(
 }
 
 describe("rehearseSemester scope isolation and evidence", () => {
+  it.each([
+    "\u2800",
+    "\ufff9",
+    "ed-\u2800bad",
+    "ed-\ufff9bad",
+    "ed-a\ufeff",
+    "\ufeffed-a",
+    "ed-a\n",
+  ])(
+    "keeps an invalid edition %j from consuming the only candidate slot",
+    (editionId) => {
+      const result = rehearseSemester(
+        makeInput({
+          topK: 1,
+          destinationEditions: [
+            makeEdition("a", { editionId }),
+            makeEdition("b"),
+          ],
+          links: [makeLink(editionId), makeLink("ed-b")],
+        }),
+      );
+      expect(result.unverifiedEditionIds).toEqual([editionId]);
+      expect(result.initial?.destinations.map((d) => d.editionId)).toEqual([
+        "ed-b",
+      ]);
+    },
+  );
+
   it.each<{
     name: string;
     destination?: Partial<AnalysisEditionInput>;
     link?: Partial<Link> | null;
   }>([
     { name: "missing offer link", link: null },
+    {
+      name: "hidden suffix on link only",
+      link: { editionId: "ed-d-bad\ufeff" },
+    },
+    {
+      name: "hidden prefix on course",
+      destination: { courseId: "\ufeffcourse-d-bad" },
+    },
+    { name: "invisible course", destination: { courseId: "\u3164" } },
+    { name: "invisible edition", destination: { editionId: "\u200b" } },
+    {
+      name: "hidden character in edition",
+      destination: { editionId: "ed-\u200bd-bad" },
+    },
     { name: "different campus on link", link: { campusId: "campus-b" } },
     { name: "different offer on link", link: { offerId: "offer-b" } },
     { name: "different period on link", link: { period: "S2" } },
@@ -147,6 +189,9 @@ describe("rehearseSemester scope isolation and evidence", () => {
       destination: { academicYear: OTHER_ACADEMIC_YEAR },
     },
     { name: "empty sourceQuote", link: { sourceQuote: "" } },
+    { name: "invisible quote", link: { sourceQuote: "\u200b" } },
+    { name: "filler letters", link: { sourceQuote: "\u3164\u115f" } },
+    { name: "email in quote", link: { sourceQuote: "student@example.org" } },
     { name: "whitespace-only sourceQuote", link: { sourceQuote: "  \t\n " } },
     { name: "empty sourceUrl", link: { sourceUrl: "" } },
     {
@@ -195,7 +240,7 @@ describe("rehearseSemester scope isolation and evidence", () => {
 
       expect(result.initial).toBeNull();
       expect(result.alternatives).toEqual([]);
-      expect(result.unverifiedEditionIds).toEqual(["ed-d-bad"]);
+      expect(result.unverifiedEditionIds).toEqual([candidate.editionId]);
       expect(result.excludedByRuleIds).toEqual([]);
       expect(result.disclaimer).toBe(ANALYSIS_DISCLAIMER);
       expect(containsForbiddenAcademicTerm(result.disclaimer)).toBe(false);

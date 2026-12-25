@@ -3,6 +3,67 @@ import { edition, input, simulate } from "./semester-fixtures";
 import { rankSemesters } from "./semester-ranking";
 
 describe("M7-02 semester ranking", () => {
+  it.each([
+    { campusId: "north " },
+    { campusId: "\u200b" },
+    { campusId: "nor\u200bth" },
+    { campusId: "\u2800" },
+    { offerId: "\ufff9" },
+    { offerId: "\u3164" },
+    { offerId: " offer" },
+  ])("rejects an invalid scope even with matching links %j", (change) => {
+    const selection = {
+      ...input,
+      placement: { ...input.placement, ...change },
+      links: input.links.map((link) => ({ ...link, ...change })),
+    };
+    const { fragments, assessments } = simulate(selection);
+    const result = rankSemesters(selection, fragments, assessments);
+    expect(result.groups).toEqual([]);
+    expect(result.rehearsal.candidates).toEqual([]);
+    expect(result.rehearsal.unverifiedEditionIds).toEqual(
+      input.destinationEditions.map((e) => e.editionId),
+    );
+  });
+
+  it.each(["draft", "published"] as const)(
+    "rejects ambiguous rule IDs before ranking or excluding courses (%s)",
+    (status) => {
+      const { fragments, assessments } = simulate();
+      const language = input.rules.find((rule) => rule.type === "language");
+      if (!language) throw new Error("Missing language rule");
+      const duplicate = { ...language, status };
+      for (const rules of [
+        [...input.rules, duplicate],
+        [duplicate, ...input.rules],
+      ]) {
+        const result = rankSemesters(
+          {
+            ...input,
+            rules,
+            destinationEditions: [
+              edition(2),
+              { ...edition(3), languages: ["fr"] },
+            ],
+          },
+          fragments,
+          assessments,
+        );
+        expect(result).toMatchObject({
+          groups: [],
+          outside: [],
+          rehearsal: {
+            ambiguousRules: true,
+            excludedByRule: [],
+            candidates: [],
+            initial: null,
+            alternatives: [],
+          },
+        });
+      }
+    },
+  );
+
   it("counts a semester-wide question once and checks its source against that option", () => {
     const { fragments, assessments } = simulate();
     const [first, second] = assessments;

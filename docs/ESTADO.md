@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar la interacción del mapa con la lista, el teclado y el móvil (#419) y resolver Q-06, permisos, retención, borrado y tratamiento seguro antes de activar la aportación de guías (#420). Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. El recuento por campus y periodo solo se ha probado con datos ficticios.
+**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar la interacción del mapa con la lista, el teclado y el móvil (#419) y resolver Q-06, permisos, retención, borrado y tratamiento seguro antes de activar la aportación de guías (#420). Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. El recuento por campus y periodo solo se ha probado con datos ficticios.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -135,6 +135,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
 - 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
 - 25/12/2026 · I5-04 (#432). El titular puede confirmar y retirar la ficha exacta que previsualizó. La lectura se limita al responsable vigente en el ensayo ficticio.
 - 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo cuenta por separado universidades y ofertas con alguna evaluación acreditada. Agrupa puntos ficticios según el zoom y conserva la selección exacta aunque falte la ubicación.
@@ -144,4 +145,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-02 (#416). Se comparan semestres ficticios con restricciones y citas verificadas, se conservan los empates y se separan las alternativas sin evaluar.
 - 25/12/2026 · I5 (#431). Fernán adelanta cinco paquetes internos de conversación de origen en paralelo a M7, solo con identidades y datos ficticios.
 - 25/12/2026 · M7-06 (#420). Ensayo en memoria con enlace y PDF ficticios, revisión de extractos limpios, rechazo y borrado por versión. Las aportaciones reales siguen desactivadas.
-- 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo conserva la oferta y el campus aunque falte la combinación. Se comprueba la localización ficticia por curso y semestre con citas y sin perder las ofertas sin punto.
