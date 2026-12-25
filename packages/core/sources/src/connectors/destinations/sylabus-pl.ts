@@ -41,8 +41,11 @@ const LODZ_STAFF_ROLE_LABEL = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_NEXT_ROLE})*(?:\\s*[–—-])?(?:\\s*[:：])?$`,
   "iu",
 );
+// A hyphen inside an academic compound is not a field delimiter. Keep
+// unspaced hyphens between two complete staff roles.
+const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?=\\s|${LODZ_STAFF_ROLE_ATOM}))`;
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
-  `^${LODZ_STAFF_ROLE_ATOM}(?:\\s*[:：,;/(–—-]|$)`,
+  `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_ROLE_DELIMITER}|$)`,
   "iu",
 );
 const LODZ_PROGRAMME_BOARD_HEADING = new RegExp(
@@ -50,7 +53,7 @@ const LODZ_PROGRAMME_BOARD_HEADING = new RegExp(
   "iu",
 );
 const LODZ_STAFF_ROLE_INLINE = new RegExp(
-  `^${LODZ_STAFF_ROLE_ATOM}\\s*[:：,;/(–—-]\\s*\\S`,
+  `^${LODZ_STAFF_ROLE_ATOM}${LODZ_ROLE_DELIMITER}\\s*\\S`,
   "iu",
 );
 const LODZ_PROGRAMME_BOARD_INLINE_VALUE = new RegExp(

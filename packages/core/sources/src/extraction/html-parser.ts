@@ -918,7 +918,7 @@ function stripStructuredPiiInlineText(
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
   const numbering = /^\d+(?:\.\d+)*[.)]\s+/u;
   let trailingBreak = false;
-  let numberedListParent: HTMLElement | null = null;
+  let inNumberedStaffList = false;
   const privateNodes = new Set<Node>();
   const parents = new Set<HTMLElement>();
 
@@ -929,7 +929,7 @@ function stripStructuredPiiInlineText(
     bareLabelBlock = null;
     awaitingParent = null;
     trailingBreak = false;
-    numberedListParent = null;
+    inNumberedStaffList = false;
   };
 
   const redactNodes = (nodes: Node[]) => {
@@ -999,7 +999,7 @@ function stripStructuredPiiInlineText(
     if (inContents && numbering.test(text)) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
-      if (block.tagName === "P") numberedListParent = block.parentNode;
+      inNumberedStaffList = true;
       // Only a short list index may be new. The complete phrase must
       // appear outside the private span in this contents section.
       const topic = /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1];
@@ -1039,12 +1039,9 @@ function stripStructuredPiiInlineText(
     for (const { start, end, kind } of structuredFields.read(lines, patterns)) {
       const first = entries[start];
       if (!first) continue;
-      const continuation =
-        numberedListParent !== null &&
-        first.block.parentNode === numberedListParent &&
-        first.block.tagName === "P" &&
-        numbering.test(first.text);
-      numberedListParent = null;
+      // Wrapping a list entry in a different container does not end the list.
+      const continuation = inNumberedStaffList && numbering.test(first.text);
+      inNumberedStaffList = false;
       if (continuation) pendingValueBlock = first.block;
       const separateParagraph =
         (trailingBreak || continuation) &&
