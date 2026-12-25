@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5.
+**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415 queda separar la comparación por oferta, campus y periodo con un recuento de los destinos analizados.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -129,6 +129,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-01 (#415). La ficha del Explorador distingue qué asignaturas cumplen cada norma y cuáles quedan excluidas o sin comprobar. Conserva el motivo y la cita disponibles.
 - 25/12/2026 · M7 (#408). Planificado el recorrido del estudiante con semestre recomendado, mapa para la primera versión pública y aportación opcional de guías sujeta a revisión.
 - 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.
 - 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.
@@ -138,4 +139,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · I1-17 (#347, paso 1). El manifiesto de origen conserva el método de cruce de cada plan URJC. El informe interno separa los vínculos del itinerario oficial, las hipótesis del selector y los indeterminados. Los manifiestos y recibos antiguos no se modifican y quedan indeterminados salvo que el checkpoint muestre la misma evidencia. Sin migraciones ni permisos nuevos. La revisión del equipo (paso 2, alternativa A o B) espera la decisión de Fernán y Juan.
 - 20/12/2026 · I2-11 (D35, #35). ARQUITECTURA (apartado 14) define cómo comparar el análisis con y sin modelo sobre las mismas candidatas, y la hoja de resultados por materia: candidatas, acierto, errores críticos, citas, duda, tiempo y coste. La pertinencia de las citas requiere revisión humana a ciegas. Los umbrales para elegir proveedor siguen por acordar con Q-03.
 - 20/12/2026 · I1-17 (#305). FU-01 `1.8.0` excluye el título de portada acreditado cuando se repite aislado en el margen superior de contenidos y resultados, conservando el cuerpo, las posiciones de cita y las huellas AR-13. Comprobado en 26 casos sintéticos con `urjc-guias-pdf-norm@1.8.0` y reprocesamiento compatible con originales retenidos (`1.1.0`–`1.7.0`, D18).
-- 20/12/2026 · I2-05a (#338). Al recortar a K candidatas dentro del mismo catálogo, la capa base conserva las puntuaciones iniciales por par calculadas sobre el catálogo elegible completo para evitar inversiones en el modo parcial (D30). Se mantienen intactos el reparto por código, el desempate y la abstención (`sin_evaluar`), con pruebas sintéticas y control de I2-11 a 0 errores críticos.
