@@ -177,6 +177,39 @@ describe.each([
       expect(result.qualityReport.needsReview).toBe(true);
       checkEvidence(result, [text]);
     });
+    it("keeps conditions across inline breaks in the same paragraph", async () => {
+      const result = await extractDocument(
+        card("", "<p>Teaching language: English<br>if approved</p>"),
+        profile,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      checkEvidence(result, ["English\nif approved"]);
+    });
+    it("stops at the next labeled field and preserves a sentence-final period in the citation", async () => {
+      const result = await extractDocument(
+        card("", "<p>Teaching language: English.<br>Period: Winter</p>"),
+        profile,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.fields.period).toBe("Winter");
+      expect(result.qualityReport.needsReview).toBe(false);
+      checkEvidence(result, ["English."]);
+    });
+    it("excludes adjacent staff lines from the citation and projection", async () => {
+      const input = card(
+        "",
+        "<p>Teaching language: English<br>if approved<br>Lecturer<br>SYNTHETICSTAFF</p>",
+      );
+      const result = await extractDocument(input, profile);
+      expect(JSON.stringify(result)).not.toContain("SYNTHETICSTAFF");
+      expect(await normalizer.normalize(input)).not.toContain("SYNTHETICSTAFF");
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      checkEvidence(result, ["English\nif approved"]);
+    });
     it("keeps a dangling separator distinct in AR-13", async () => {
       const complete = await computeFingerprints(
         card(direct("English")),
@@ -269,6 +302,7 @@ describe.each(["row", "section"])("PoliMi information %s", (kind) => {
     "Course offered in English or Italian.",
     "Course offered in English and.",
     "Course offered in English?",
+    "Course offered in English...",
   ])("keeps all of %j for review", async (text) => {
     const result = await extract(text);
     expect(result.fields.languages).toEqual([]);
@@ -282,6 +316,7 @@ describe.each(["row", "section"])("PoliMi information %s", (kind) => {
     "Course offered in English. Materials are available in English.",
     "Course offered in English (see the English syllabus).",
     "Course offered in English. Students may consult the syllabus.",
+    "Students may consult the syllabus. Course offered in English.",
     "Course offered in English. Materials are available online.",
     "Course offered in English (see syllabus).",
   ])("keeps the teaching language in %j", async (text) => {

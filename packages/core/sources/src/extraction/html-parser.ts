@@ -3194,6 +3194,7 @@ function readHtmlSections(
     if (!hasStructuredDescendants && BLOCK_TAGS.has(tag)) {
       const sel = selectorFor(el);
       const anchors: HtmlTextAnchor[] = [];
+      const blocks: HTMLElement[] = [];
       const lines = extractInlineLinesFromElement(
         el,
         profile.excludeLinePatterns,
@@ -3201,12 +3202,30 @@ function readHtmlSections(
         undefined,
         languageContainer && insideLanguageContainer(el)
           ? (block, list) => anchors.push(nodeAnchor(block, list))
-          : undefined,
+          : declarationLabels
+            ? (block) => blocks.push(block)
+            : undefined,
       );
       if (lines.length > 0) {
         const sec = getOrCreateDefaultSection(sel);
+        let languagePair: KeyValuePair | undefined;
         for (const [index, line] of lines.entries()) {
+          const before = sec.pairs.length;
           addLine(sec, line, sel, el, anchors[index]);
+          if (!declarationLabels) continue;
+          // A line break can split a condition from a labeled value. Keep
+          // source lines intact for redaction and stop at a new field or block.
+          if (sec.pairs.length > before) {
+            const pair = sec.pairs.at(-1);
+            languagePair =
+              pair && matchesAny(pair.label, declarationLabels)
+                ? pair
+                : undefined;
+          } else if (languagePair && blocks[index] === blocks[index - 1]) {
+            languagePair.value += `\n${line}`;
+          } else {
+            languagePair = undefined;
+          }
         }
       }
       return;

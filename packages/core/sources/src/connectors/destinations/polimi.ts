@@ -79,15 +79,17 @@ function isMaterialNote(text: string): boolean {
 
 function parsePolimiLanguages(text: string, label: string) {
   if (!INTERNATIONALIZATION.test(label)) return explicitLanguageList(text);
-  const sentences = text
+  const offers = text
     .trim()
     .replace(/\s+/g, " ")
     .replace(/\.$/, "")
-    .split(/\. +/);
-  const offer = sentences.shift() ?? "";
-  if (!sentences.every(isMaterialNote)) return null;
-  if (isMaterialNote(offer)) return undefined;
-  const match = /^course offered in ([^()]+?)(?: *\(([^()]+)\))?$/i.exec(offer);
+    .split(/\. +/)
+    .filter((sentence) => !isMaterialNote(sentence));
+  if (!offers.length) return undefined;
+  if (offers.length !== 1) return null;
+  const match = /^course offered in ([^.()]+?)(?: *\(([^()]+)\))?$/i.exec(
+    offers[0] ?? "",
+  );
   if (!match?.[1] || (match[2] && !isMaterialNote(match[2]))) return null;
   return explicitLanguageList(match[1]);
 }

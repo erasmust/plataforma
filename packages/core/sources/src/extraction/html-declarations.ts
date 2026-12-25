@@ -80,9 +80,10 @@ function buildLanguageNames(): Set<string> {
 export function explicitLanguageList(text: string): string | null {
   languageNames ??= buildLanguageNames();
   const names = languageNames;
-  const items = text.split(/[,;/|]|\band\b/i);
+  const value = text.trim().replace(/\.$/, "");
+  const items = value.split(/[,;/|]|\band\b/i);
   return items.every((item) => names.has(declarationTextKey(item)))
-    ? text
+    ? value
     : null;
 }
 
