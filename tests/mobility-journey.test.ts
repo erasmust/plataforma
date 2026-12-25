@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Actor } from "@ea/identity";
 import { describe, expect, it, vi } from "vitest";
 import { type Link, reviewSemester } from "./fixtures/arrival-return-links.ts";
@@ -71,7 +72,7 @@ function journey() {
     reviews: Reviews,
   ) {
     const task = tasks.read(actor, stage, now);
-    const review = reviews.find(
+    const [candidate, ...others] = reviews.filter(
       (entry) =>
         entry.institution === destination.institution &&
         entry.campus === destination.campus &&
@@ -79,13 +80,17 @@ function journey() {
         entry.semester === semester &&
         entry.url === task.evidence?.sourceUrl,
     );
+    const conflictingReviews = others.some(
+      (entry) => !isDeepStrictEqual(entry, candidate),
+    );
+    const review = conflictingReviews ? undefined : candidate;
     const evidence =
       review?.status === "reachable" &&
       review.instructionsVerifiedAt !== null &&
       review.instructionsVerifiedAt === sources[stage].instructionsVerifiedAt
         ? task.evidence
         : null;
-    return { ...task, evidence, review };
+    return { ...task, evidence, review, conflictingReviews };
   }
   return { ...tasks, resume };
 }
@@ -213,6 +218,7 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       expect(missing).toMatchObject({
         evidence: null,
         review: undefined,
+        conflictingReviews: false,
         reminderDue: true,
       });
 
@@ -237,6 +243,57 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       expect(simulate).toHaveBeenCalledTimes(calls);
     },
   );
+
+  it.each([
+    ["enlace roto", {}, 404],
+    ["acceso restringido", { robots: false }, 200],
+    [
+      "otra fecha de verificación",
+      { instructionsVerifiedAt: "2031-01-20" },
+      200,
+    ],
+  ] as const)(
+    "retira la cita en ambos órdenes si las revisiones discrepan por %s",
+    (_, change, response) => {
+      const { resume } = journey();
+      const simulate = vi
+        .fn<() => 200 | 404>()
+        .mockReturnValueOnce(200)
+        .mockReturnValue(response);
+      const reviews = reviewSemester(
+        guide,
+        "2031-1",
+        [guide, { ...guide, ...change }],
+        simulate,
+      );
+      expect(reviews).toHaveLength(2);
+      const histories = [reviews, reviews.toReversed()];
+      const original = structuredClone(histories);
+      const results = histories.map((history) =>
+        resume(owner, "arrival", arrival, "2031-1", history),
+      );
+      expect(histories).toEqual(original);
+      for (const result of results) {
+        expect(result).toMatchObject({
+          conflictingReviews: true,
+          evidence: null,
+          review: undefined,
+          pending: pending("registration"),
+        });
+      }
+    },
+  );
+
+  it("conserva la cita si las dos revisiones coinciden", () => {
+    const reviews = reviewSemester(guide, "2031-1", [guide, guide], () => 200);
+    expect(
+      journey().resume(owner, "arrival", arrival, "2031-1", reviews),
+    ).toMatchObject({
+      conflictingReviews: false,
+      evidence: welcome,
+      review: { status: "reachable", instructionsVerifiedAt: "2031-01-10" },
+    });
+  });
 
   it.each(["arrival", "return"] as const)(
     "la revisión del equipo no da acceso ajeno ni prolonga la titularidad en %s",
