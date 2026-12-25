@@ -1112,8 +1112,12 @@ describe("FU-08 · binding German module descriptions", () => {
     "Verantwortlicher Dozent",
     "Verantwortliche Dozentin",
     "Verantwortliche(r) Dozent(in)",
+    "Verantwortliche/r Dozent/in",
     "Modulverantwortliche(r)",
+    "Modulverantwortliche/r",
     "Ansprechpartner",
+    "Ansprechpartner(in)",
+    "Ansprechpartner/in",
   ])(
     "removes the entire %s block and quotes all seven fields",
     async (staffLabel) => {
@@ -1156,6 +1160,9 @@ describe("FU-08 · binding German module descriptions", () => {
       expect(JSON.stringify([result, normalizedText])).not.toMatch(
         /Ficticio|example[.]test/i,
       );
+      expect(JSON.stringify([result, normalizedText])).not.toContain(
+        staffLabel,
+      );
       expect(result.fields).toEqual({
         code: "INF-25-Ba-SYN-DE",
         title,
@@ -1175,6 +1182,34 @@ describe("FU-08 · binding German module descriptions", () => {
         );
         expect(body?.text.slice(startOffset, endOffset)).toBe(fragment.text);
       }
+    },
+  );
+
+  it.each([
+    ["Dozent: Ficticio Muster"],
+    ["Dozentin Ficticio Muster"],
+    ["Dozent/in", "Ficticio Muster"],
+    ["Dozent(in):", "Ficticio Muster"],
+  ])(
+    "removes the inline staff field %s from the syllabus",
+    async (...staff) => {
+      const before = "Studierende entwerfen Datenmodelle.";
+      const after = "Studierende testen die Modelle.";
+      const input = {
+        ...source,
+        bytes: buildSyntheticPdf({
+          pages: [["Inhalte", before, ...staff, after]],
+        }),
+      };
+
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const normalizedText = await normalizer.normalize(input);
+      expect(JSON.stringify([result, normalizedText])).not.toMatch(
+        /Dozent|Ficticio Muster/i,
+      );
+      expect(normalizedText).toContain(`${before}\n${after}`);
+      expect(result.fields.contents).toContain(before);
+      expect(result.fields.contents).toContain(after);
     },
   );
 

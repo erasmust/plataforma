@@ -21,8 +21,15 @@ export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
 const TU_DRESDEN_PROFILE_VERSION = "1.2.3";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
-const GERMAN_STAFF_HEADING =
-  /^(?:Verantwortlich(?:er|e(?:\(r\))?)(?:\s+Dozent(?:in|\(in\))?)?|Modulverantwortlich(?:er|e(?:\(r\))?)|Ansprechpartner(?:in)?)(?=$|[\s:])\s*:?\s*/i;
+const GERMAN_LECTURER_LABEL = /Dozent(?:in|\(in\)|\/in)?/;
+const GERMAN_STAFF_LABEL = new RegExp(
+  String.raw`(?:Verantwortlich(?:er|e(?:\(r\)|/r)?)(?:\s+${GERMAN_LECTURER_LABEL.source})?|Modulverantwortlich(?:er|e(?:\(r\)|/r)?)|Ansprechpartner(?:in|\(in\)|/in)?)`,
+);
+const GERMAN_STAFF_HEADING = new RegExp(
+  String.raw`^${GERMAN_STAFF_LABEL.source}(?=$|[\s:])\s*:?\s*`,
+  "i",
+);
+const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL.source})`;
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_LANGUAGE_DECLARATION =
@@ -135,10 +142,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       /^Responsible(?:\s+lecturer)?$/i,
       /^Lecturer(?:s)?$/i,
       /^Module\s+responsible$/i,
+      new RegExp(`^${GERMAN_INLINE_STAFF_LABEL}$`, "i"),
     ],
     inlineLinePatterns: [
       /^Responsible(?:\s+lecturer)?\s+\S/i,
       /^lecturer(?:\s+\S*@|\s*$)/,
+      new RegExp(String.raw`^${GERMAN_INLINE_STAFF_LABEL}\s+[^\s:：]`, "i"),
     ],
     personalUrlPatterns: [
       /https?:\/\/tu-dresden\.de\/[^\s"'<>)]*(?:mitarbeiter|staff|professur\/[^\s"'<>)]*\/team)[^\s"'<>)]*/i,
