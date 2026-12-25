@@ -98,8 +98,13 @@ export type ExplorerOffer = {
   call: string;
   academicYear: string;
   places: number;
+  destinationCentreName: string | null;
   sourceUrl: string;
   sourceQuote: string;
+  agreementSourceUrl: string;
+  agreementSourceQuote: string;
+  callSourceUrl: string;
+  callSourceQuote: string;
   months: string | null;
   languages: string[];
   languageRequirement: string | null;
@@ -622,6 +627,31 @@ function rulesOf(item: DestinationScreeningItem): ExplorerRule[] {
     .sort(compareRules);
 }
 
+function toExplorerOffer(
+  o: DestinationScreeningItem["offers"][number],
+): ExplorerOffer {
+  const agreementSourceQuote = cleanText(o.agreementSourceQuote);
+  return {
+    offerId: o.offerId,
+    programme: o.programmeName,
+    call: o.callTitle,
+    academicYear: o.academicYear,
+    places: o.places,
+    destinationCentreName: agreementSourceQuote
+      ? cleanText(o.destinationCentreName) || null
+      : null,
+    sourceUrl: cleanText(o.sourceUrl),
+    sourceQuote: cleanText(o.sourceQuote),
+    agreementSourceUrl: cleanText(o.agreementSourceUrl),
+    agreementSourceQuote,
+    callSourceUrl: cleanText(o.callSourceUrl),
+    callSourceQuote: cleanText(o.callSourceQuote),
+    months: formatMonths(o.months),
+    languages: o.languages,
+    languageRequirement: o.languageRequirement,
+  };
+}
+
 function unanalyzedReasonOf(status: ExplorerStatus): ExplorerUnanalyzedReason {
   if (
     status === "sin_guias" ||
@@ -762,18 +792,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
         unconfirmed: item.unconfirmedCount,
         excluded: item.excludedByRuleCount,
       },
-      offers: (missingOffer ? item.offers : scoped).map((o) => ({
-        offerId: o.offerId,
-        programme: o.programmeName,
-        call: o.callTitle,
-        academicYear: o.academicYear,
-        places: o.places,
-        sourceUrl: o.sourceUrl,
-        sourceQuote: o.sourceQuote,
-        months: formatMonths(o.months),
-        languages: o.languages,
-        languageRequirement: o.languageRequirement,
-      })),
+      offers: (missingOffer ? item.offers : scoped).map(toExplorerOffer),
       offerCount: item.offers.length,
       deadlines: offerDeadlines(scoped),
       selected: false,
