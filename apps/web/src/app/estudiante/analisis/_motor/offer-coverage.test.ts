@@ -15,6 +15,98 @@ const first: OfferCase = {
 };
 
 describe("M7-01 coverage of supplied offers", () => {
+  it("keeps all gaps alongside a verified assessment and a rule exclusion", () => {
+    const origin = {
+      ...edition(5),
+      institutionId: "home",
+      editionId: "ORIGIN",
+      creditsValue: "0",
+    };
+    const destination = {
+      ...edition(6),
+      editionId: "AWAY",
+      creditsSystem: " ",
+    };
+    const mixed = {
+      ...input,
+      selectedOriginCourseIds: ["COURSE-5", "course-1", "Missing", "missing"],
+      originEditions: [edition(1), origin],
+      destinationEditions: [
+        { ...destination, editionId: "away " },
+        edition(2),
+        destination,
+        { ...edition(3), languages: ["de"] },
+      ],
+      links: [...input.links, { ...first.offer, editionId: "away" }],
+    };
+    const result = offerCoverage(mixed, [
+      { ...first, ...mixed, ...simulate(mixed) },
+    ]);
+    expect(result.placements).toEqual({ offered: 1, analyzed: 1 });
+    expect(result.universities).toEqual({ offered: 1, analyzed: 1 });
+    expect(result.rows[0]).toEqual({
+      index: 0,
+      reason: null,
+      assessed: [0],
+      outside: ["unverified_total"],
+      exclusions: [{ edition: 3, rules: [0] }],
+      gaps: {
+        unverifiedDestinationEditions: [0],
+        missingOriginSelections: [2, 3],
+        unsupportedOriginCredits: [1],
+        unsupportedDestinationCredits: [2],
+      },
+    });
+  });
+
+  it("retains every ambiguous position without assigning credit issues across sides", () => {
+    const duplicate = { ...edition(2), editionId: "Alias", creditsValue: "0" };
+    const selection = {
+      ...input,
+      selectedOriginCourseIds: ["", "COURSE-1", "course-1 "],
+      originEditions: [{ ...edition(1), editionId: "ALIAS" }],
+    };
+    const result = offerCoverage(selection, [
+      {
+        ...first,
+        destinationEditions: [
+          duplicate,
+          { ...duplicate, editionId: "alias" },
+          edition(3),
+        ],
+        links: input.links.map((link) =>
+          link.editionId === edition(2).editionId
+            ? { ...link, editionId: "alias" }
+            : link,
+        ),
+      },
+    ]);
+    expect(result.rows[0]?.reason).toBe("no_usable_origin");
+    expect(result.rows[0]?.gaps).toEqual({
+      unverifiedDestinationEditions: [0, 1],
+      missingOriginSelections: [1, 2],
+      unsupportedOriginCredits: [],
+      unsupportedDestinationCredits: [],
+    });
+  });
+
+  it("reports unusable credits even when no destination edition was supplied", () => {
+    const selection = {
+      ...input,
+      originEditions: [{ ...edition(1), creditsValue: "invalid" }],
+    };
+    const result = offerCoverage(selection, [
+      { ...first, destinationEditions: [] },
+    ]);
+    expect(result.rows[0]?.reason).toBe("no_editions");
+    expect(result.rows[0]?.gaps).toEqual({
+      unverifiedDestinationEditions: [],
+      missingOriginSelections: [],
+      unsupportedOriginCredits: [0],
+      unsupportedDestinationCredits: [],
+    });
+  });
+
   it("attributes an exclusion to the exact edition, ignoring a padded alias", () => {
     const valid = { ...edition(2), languages: ["de"] };
     const invalid = { ...valid, editionId: `${valid.editionId}\ufeff` };
@@ -22,6 +114,7 @@ describe("M7-01 coverage of supplied offers", () => {
       { ...first, destinationEditions: [invalid, valid] },
     ]);
     expect(result.rows[0]?.exclusions).toEqual([{ edition: 1, rules: [0] }]);
+    expect(result.rows[0]?.gaps.unverifiedDestinationEditions).toEqual([0]);
   });
 
   it("counts universities separately and preserves sources for offers without a judgment", () => {
