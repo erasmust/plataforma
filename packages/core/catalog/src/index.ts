@@ -3,6 +3,7 @@ export const moduleInfo = { name: "catalog", layer: "core" } as const;
 export { listDestinationCoverage, listReviewCoverage } from "./coverage.ts";
 export {
   type DestinationCoverageContext,
+  DestinationCoverageMismatch,
   type DestinationCoverageScope,
   parseDestinationCoverageInput,
 } from "./destination-matrix.ts";

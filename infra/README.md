@@ -197,6 +197,7 @@ az containerapp job start \
    ```bash
    pnpm sources:uam-batch verify --academic-year 2026-27 --centre 350 --plan 771 --expected-count 40 --manifest "$MANIFEST" --offline --format markdown
    ```
+   - **Manifiestos de ambos pilotos.** Usar los mismos parámetros de curso, centro cuando corresponda y plan con los que se obtuvo el lote. Si se rechaza el archivo, comprobar que el listado y los pares de código y URL coincidan entre encolado y verificación. Un identificador por sí solo no acredita el trabajo de una guía. Si falta esa prueba se omite su estado, aunque la guía se pueda consultar por su URL.
    - El manifiesto diferencia por código individual cinco estados: `ready_for_review` (lista), `in_review` (en revisión por calidad o nota), `reviewed` (publicada o rechazada), `extraction_invalid` (extracción faltante, desactualizada, código mezclado o fuga PII) y `absent` (no registrada, pendiente, fallida, 404 o bloqueada por política).
    - Código de salida `0`: todas las guías esperadas están en `/equipo/revision` sin duplicados ni fugas PII y sin decisión humana previa. Código `2`: quedan códigos pendientes, ausentes o inválidos (detallados en `blockingReasons`).
 5. **Revisión humana:** con cuenta de equipo y 2FA, abrir `/equipo/revision` (o cada enlace `/equipo/revision?captura=<captureId>#selected-capture` del manifiesto), contrastar campos, citas y ausencia de PII frente al original y decidir publicación o rechazo cuando proceda.

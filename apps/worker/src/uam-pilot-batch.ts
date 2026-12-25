@@ -20,6 +20,7 @@ import {
   UAM_BATCH_SPEC,
 } from "./origin-guide-specs.ts";
 import {
+  attachManifestJobs,
   type BatchDrainPass,
   type BatchDuplicatesAudit,
   type BatchEnqueueCounts,
@@ -385,7 +386,7 @@ export async function buildUamVerificationManifest(input: {
   discoverySource: "live" | "manifest";
   droppedTeacherCells: number | null;
   guides: ManifestGuideRef[];
-  includeJobInfo: boolean;
+  includeJobInfo: boolean | "manifest";
   now: () => number;
 }): Promise<BatchVerificationManifest> {
   const result = await inspectBatchGuides({
@@ -523,17 +524,29 @@ export async function executeUamPilotBatch(
     let discoverySource: "live" | "manifest";
     let droppedTeacherCells: number | null = null;
 
-    if (options.offline && options.manifestPath) {
-      const fromFile = readManifestReferences(options.manifestPath);
+    const scope = {
+      baseUrl: options.uamBaseUrl,
+      academicYear: options.academicYear,
+      centreCode: options.centreCode,
+      planCode: options.planCode,
+    };
+    const fromFile = options.manifestPath
+      ? readManifestReferences(
+          options.manifestPath,
+          {
+            ...scope,
+            listingUrl: buildUamListingUrl(scope),
+            policyId: "FU-02",
+            connector: UAM_CONNECTOR_ID,
+            sigmaAcademicYear: toSigmaAcademicYear(scope.academicYear),
+          },
+          (rows) => validateDiscoveredUamGuides(rows, scope),
+        )
+      : undefined;
+
+    if (options.offline && fromFile) {
       guides = fromFile.guides;
-      listingUrl =
-        fromFile.listingUrl ??
-        buildUamListingUrl({
-          baseUrl: options.uamBaseUrl ?? UAM_DEFAULT_BASE_URL,
-          academicYear: options.academicYear,
-          centreCode: options.centreCode,
-          planCode: options.planCode,
-        });
+      listingUrl = fromFile.listingUrl;
       discoverySource = "manifest";
     } else {
       const discovered = await discoverValidatedUamGuides(options, {
@@ -544,23 +557,7 @@ export async function executeUamPilotBatch(
         robotsCache,
         allowPrivateAddresses,
       });
-      const manifestJobByCode = new Map<
-        string,
-        { fetchJobId: string | null; extractJobId: string | null }
-      >();
-      if (options.manifestPath) {
-        const fromFile = readManifestReferences(options.manifestPath);
-        for (const item of fromFile.guides) {
-          manifestJobByCode.set(item.code, {
-            fetchJobId: item.fetchJobId ?? null,
-            extractJobId: item.extractJobId ?? null,
-          });
-        }
-      }
-      guides = discovered.guides.map((g) => ({
-        ...g,
-        ...(manifestJobByCode.get(g.code) ?? {}),
-      }));
+      guides = attachManifestJobs(discovered.guides, fromFile?.guides);
       listingUrl = discovered.listingUrl;
       discoverySource = "live";
       droppedTeacherCells = discovered.droppedTeacherCells;
@@ -575,7 +572,7 @@ export async function executeUamPilotBatch(
       discoverySource,
       droppedTeacherCells,
       guides,
-      includeJobInfo: Boolean(options.manifestPath),
+      includeJobInfo: options.manifestPath ? "manifest" : false,
       now,
     });
     writeOptionalBatchOutputs({

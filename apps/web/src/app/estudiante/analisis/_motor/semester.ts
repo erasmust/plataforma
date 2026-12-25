@@ -7,15 +7,17 @@ import {
   type BuildDisjointBlocksInput,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
+  classifyScreenedCourse,
+  evaluateLanguageCompatibility,
+  evaluatePeriodCompatibility,
   explainOriginsWithoutCandidate,
-  llmAnalysisDoubtSchema,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
+  screeningQuerySchema,
   selectBaseLayerCandidates,
   selectOneCurrentEditionPerCourse,
 } from "@ea/engine";
 import { evaluateRules } from "@ea/institutions";
-import { publicSourceLink } from "../../../equipo/source-link";
 import {
   evidenceKey,
   hasEvidenceText,
@@ -25,7 +27,11 @@ import {
   type PlacementScope,
   placementKey,
 } from "../../placement";
-import { sumSideCredits, usableCredits } from "./semester-load";
+import {
+  sumSideCredits,
+  usableCredits,
+  usableSourceUrl,
+} from "./semester-load";
 
 type PlacementLink = PlacementEvidence & { editionId: string };
 
@@ -54,6 +60,7 @@ type Combination = BuildDisjointBlocksResult & {
 
 export type SemesterRehearsal = {
   ambiguousRules: boolean;
+  invalidAsOf: boolean;
   placement: PlacementScope;
   initial: Combination | null;
   alternatives: Combination[];
@@ -61,6 +68,7 @@ export type SemesterRehearsal = {
   selectedOrigins: AnalysisEditionInput[];
   missingOriginCourseIds: string[];
   creditIssues: { code: "unsupported_credit_precision"; editionId: string }[];
+  unverifiedCreditSourceEditionIds: string[];
   unverifiedEditionIds: string[];
   excludedByRuleIds: string[];
   excludedByRule: (BaseLayerExcludedCourse & { links: PlacementLink[] })[];
@@ -72,8 +80,6 @@ export type SemesterRehearsal = {
 // Trimming here could turn a malformed identifier into a valid binding.
 const identity = (value: string) => value.toLowerCase();
 
-// Use the engine's URL privacy check, including encoded parameters, as well
-// as the public-host check. Reject whitespace before the schema trims it.
 function safeSource({
   sourceQuote,
   sourceUrl: url,
@@ -81,12 +87,7 @@ function safeSource({
   sourceQuote: string | null;
   sourceUrl: string;
 }) {
-  return (
-    hasEvidenceText(sourceQuote) &&
-    !/\s/.test(url) &&
-    llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(url).success &&
-    publicSourceLink(url) !== null
-  );
+  return hasEvidenceText(sourceQuote) && usableSourceUrl(url);
 }
 
 function normalizeEdition(edition: AnalysisEditionInput) {
@@ -191,7 +192,10 @@ export function prepareSemester(input: SemesterInput) {
   // Verdicts refer to a single record by ID, even across versions and drafts.
   const ambiguousRules =
     new Set(input.rules.map((r) => r.id)).size !== input.rules.length;
-  const history = ambiguousRules ? [] : input.rules;
+  const invalidAsOf = !screeningQuerySchema.shape.asOf.unwrap().safeParse(asOf)
+    .success;
+  const blocked = ambiguousRules || invalidAsOf;
+  const history = blocked ? [] : input.rules;
   const active = new Set(
     evaluateRules(history, { scope, asOf }).map((v) => v.ruleId),
   );
@@ -215,8 +219,14 @@ export function prepareSemester(input: SemesterInput) {
   // The allocator consumes a place before the engine validates the block.
   // Keep the rejection visible even when there are no surviving blocks.
   const creditIssues: SemesterRehearsal["creditIssues"] = [];
+  const unverifiedCreditSourceEditionIds: string[] = [];
   function admit(edition: AnalysisEditionInput) {
-    if (usableCredits(edition)) return true;
+    if (usableCredits(edition)) {
+      if (!usableSourceUrl(edition.sourceUrl)) {
+        unverifiedCreditSourceEditionIds.push(edition.editionId);
+      }
+      return true;
+    }
     creditIssues.push({
       code: "unsupported_credit_precision",
       editionId: edition.editionId,
@@ -224,9 +234,32 @@ export function prepareSemester(input: SemesterInput) {
     return false;
   }
   const originEditions = scoped.originEditions.filter(admit);
-  const destinationEditions = ambiguousRules
+  // Screen each edition once. Unusable credits keep an edition out of
+  // the D30 scoring corpus, but do not invalidate a sourced exclusion.
+  const creditExclusions: BaseLayerExcludedCourse[] = [];
+  const destinationEditions = blocked
     ? []
-    : scoped.destinationEditions.filter(admit);
+    : scoped.destinationEditions.filter((edition) => {
+        if (admit(edition)) return true;
+        const period = evaluatePeriodCompatibility({
+          ...restrictions,
+          teachingPeriod: edition.periodNormalized,
+        });
+        const language = evaluateLanguageCompatibility({
+          ...restrictions,
+          teachingLanguages: edition.languages,
+          declaredLanguages: studentLanguages,
+        });
+        if (classifyScreenedCourse(period, language) === "excluida_por_norma") {
+          creditExclusions.push({
+            editionId: edition.editionId,
+            code: edition.code,
+            periodVerdicts: period.citations,
+            languageVerdicts: language.citations,
+          });
+        }
+        return false;
+      });
   const { topCandidates, allCandidates, excludedByRule } =
     selectBaseLayerCandidates({
       ...restrictions,
@@ -237,6 +270,7 @@ export function prepareSemester(input: SemesterInput) {
       originEditions,
       destinationEditions,
     });
+  excludedByRule.push(...creditExclusions);
   const originEditionsById = new Map(
     originEditions.map((e) => [e.editionId, e]),
   );
@@ -291,7 +325,7 @@ export function prepareSemester(input: SemesterInput) {
 
   // Use the original D30 scores even for substitutions. Try at most one
   // exclusion per assigned destination, never an exhaustive search.
-  const initial = assemble();
+  const initial = blocked ? null : assemble();
   const alternatives: Combination[] = [];
   if (initial) {
     const pairs = new Set(initial.blocks.map(pairKey));
@@ -303,12 +337,14 @@ export function prepareSemester(input: SemesterInput) {
   }
   const rehearsal: SemesterRehearsal = {
     ambiguousRules,
+    invalidAsOf,
     placement: { ...input.placement, period: input.mobilityPeriod },
     initial,
     alternatives,
     selectedCourseIds,
     selectedOrigins: originEditions,
     creditIssues,
+    unverifiedCreditSourceEditionIds,
     missingOriginCourseIds: selectedCourseIds.filter(
       (id) => !scoped.originEditions.some((e) => e.courseId === id),
     ),
