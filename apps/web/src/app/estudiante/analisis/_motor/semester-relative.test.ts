@@ -323,16 +323,29 @@ describe("M7-02 relative constraints and credit conversions", () => {
   });
 
   it.each([
-    "http://127.0.0.1/conversion",
-    "https://example.org/conversion?email=student%40example.org",
-    " https://example.org/conversion ",
-  ])("ignores a conversion without a safe public URL (%s)", (sourceUrl) => {
+    {
+      label: "private URL",
+      patch: { sourceUrl: "http://127.0.0.1/conversion" },
+    },
+    {
+      label: "email query URL",
+      patch: {
+        sourceUrl: "https://example.org/conversion?email=student%40example.org",
+      },
+    },
+    {
+      label: "URL with surrounding spaces",
+      patch: { sourceUrl: " https://example.org/conversion " },
+    },
+    { label: "U+200B quote", patch: { sourceQuote: "\u200B" } },
+    { label: "U+3164 quote", patch: { sourceQuote: "\u3164" } },
+  ])("ignores a conversion with unusable evidence ($label)", ({ patch }) => {
     const tooLight = { ...edition(2), creditsValue: "1", creditsSystem: "CP" };
     const exact = { ...edition(3), creditsValue: "3", creditsSystem: "CP" };
     const res = evaluate({
       destinationEditions: [tooLight, exact],
       rules: conversionRules,
-      creditConversions: [{ ...publicConversion, sourceUrl }],
+      creditConversions: [{ ...publicConversion, ...patch }],
     });
 
     expect(res.outside).toEqual([]);

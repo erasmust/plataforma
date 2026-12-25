@@ -22,6 +22,9 @@ const defects = [
   ["leading space URL", { sourceUrl: " https://example.org/rules" }],
   ["trailing space URL", { sourceUrl: "https://example.org/rules " }],
   ["blank quote", { sourceQuote: "   " }],
+  ["U+200B quote", { sourceQuote: "\u200B" }],
+  ["U+3164 quote", { sourceQuote: "\u3164" }],
+  ["email quote", { sourceQuote: "Contact student@example.org." }],
 ] as const;
 const cases = targets.flatMap(([type, bad]) =>
   defects.map(([label, patch]) => ({ type, bad, label, patch })),
