@@ -17,7 +17,105 @@ function extract(...declarations: string[]) {
   return extractDocument({ bytes }, pazmanyExtractionProfile);
 }
 
+function normalize(pages: string[][]) {
+  return pazmanyConnector.normalizer.normalize({
+    bytes: buildSyntheticPdf({ pages }),
+    contentType: "application/pdf",
+    url: "https://example.test/guide.pdf",
+  });
+}
+
 describe("FU-06 · single-course PDF credits", () => {
+  const credit = "ECTS CREDIT VALUE: 3";
+  it.each([
+    ["/ 4", false],
+    ["+ 4", false],
+    [",5", false],
+    [".5 ECTS", true],
+    ["- 4", true],
+    ["– 4", false],
+    ["or 4", true],
+    ["4 CREDITS", true],
+    ["/", true],
+    ["-", false],
+  ] as const)(
+    "withholds a prefix followed by %s (page break: %s)",
+    async (next, pageBreak) => {
+      const start = [...course, credit];
+      const end = [next, description];
+      const pages = pageBreak ? [start, end] : [[...start, ...end]];
+      const result = await extractDocument(
+        { bytes: buildSyntheticPdf({ pages }) },
+        pazmanyExtractionProfile,
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.doubtfulFields).toContainEqual({
+        field: "credits",
+        reason: "unparseable_credits",
+      });
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+      expect(result.fields.contents).toBe("Evidencia.");
+    },
+  );
+
+  it.each([
+    [credit + " ficticio@example.test"],
+    [credit + " /"],
+    [credit + "-"],
+  ])("does not accredit %s", async (line) => {
+    const result = await extract(line);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("ficticio@example.test");
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+  });
+
+  it.each([true, false])(
+    "only locates the intact duplicate (first: %s)",
+    async (intactFirst) => {
+      const redacted = credit + " ficticio@example.test";
+      const result = await extract(
+        ...(intactFirst ? [credit, redacted] : [redacted, credit]),
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      const fragments = result.fragments.filter((f) => f.field === "credits");
+      expect(fragments).toHaveLength(1);
+      const text = [...course, credit, credit].join("\n");
+      expect(fragments[0]?.locator.startOffset).toBe(
+        intactFirst ? text.indexOf("3") : text.lastIndexOf("3"),
+      );
+    },
+  );
+
+  it("does not let a complete duplicate vouch for a split one", async () => {
+    const result = await extract(credit, "/ 4", credit);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    const fragments = result.fragments.filter((f) => f.field === "credits");
+    expect(fragments).toHaveLength(1);
+    expect(fragments[0]?.locator.startOffset).toBe(
+      result.document.sections[0]?.text.lastIndexOf("3"),
+    );
+  });
+
+  it("distinguishes AR-13 evidence without fingerprinting the removed contact", async () => {
+    const page = (suffix: string) => [
+      [...course, credit + suffix, description],
+    ];
+    const clean = await normalize(page(""));
+    const redacted = await normalize(page(" ficticio@example.test"));
+    expect(clean).toBeTruthy();
+    expect(redacted).toBeTruthy();
+    expect(redacted).not.toContain("ficticio@example.test");
+    expect(redacted).not.toBe(clean);
+    expect(await normalize(page(" otro@example.test"))).toBe(redacted);
+    expect(await normalize([[...course, credit, "/", description]])).not.toBe(
+      clean,
+    );
+  });
+
   it.each([
     ["ECTS CREDIT VALUE: 3 / 4", "unparseable_credits"],
     ["ECTS CREDIT VALUE 5.0 + 3.0", "unparseable_credits"],
@@ -29,6 +127,8 @@ describe("FU-06 · single-course PDF credits", () => {
     ["ECTS CREDIT VALUE: 0.00", "non_positive_credits"],
     ["ECTS CREDIT VALUE: -3", "non_positive_credits"],
     ["ECTS CREDIT VALUE -3", "non_positive_credits"],
+    ["ECTS CREDIT VALUE: +3", "unparseable_credits"],
+    ["ECTS CREDIT VALUE: - 3", "unparseable_credits"],
   ])("withholds %s for review", async (line, reason) => {
     const result = await extract(line);
     expect(result.fields.credits).toBeNull();

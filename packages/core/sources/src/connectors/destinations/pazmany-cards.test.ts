@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
 import { buildSyntheticPdf } from "../../extraction/test-pdf.ts";
-import { pazmanyExtractionProfile } from "./pazmany.ts";
+import { pazmanyConnector, pazmanyExtractionProfile } from "./pazmany.ts";
 
 const first = [
   "SUBJECT NAME: Taller I",
@@ -24,6 +24,48 @@ function extract(pages: string[][]) {
   );
 }
 describe("private FU-06 course boundaries", () => {
+  it.each([true, false])(
+    "keeps identical credit rows separate on one page (redacted first: %s)",
+    async (redactFirst) => {
+      const page = (redact: boolean) =>
+        [...first, ...second].map((line, index) =>
+          line === "ECTS CREDIT VALUE: 3" && index < first.length === redact
+            ? line + " ficticio@example.test"
+            : line,
+        );
+      const pages = [["LECTURER:"], ["DOCENTE FICTICIO", ...page(redactFirst)]];
+      const result = await extract(pages);
+      const cards = result.privateCourseCards;
+      expect(cards?.map((card) => card.code)).toEqual(["X-SYN-A", "X-SYN-B"]);
+      const damaged = cards?.[redactFirst ? 0 : 1];
+      const intact = cards?.[redactFirst ? 1 : 0];
+      expect(damaged?.quality.needsReview).toBe(true);
+      expect(damaged?.quality.missingFields).toContain("credits");
+      expect(damaged?.quotes.some((q) => q.field === "credits")).toBe(false);
+      expect(intact?.quality.needsReview).toBe(false);
+      expect(intact?.quotes).toContainEqual({
+        field: "credits",
+        page: 2,
+        text: "ECTS CREDIT VALUE: 3",
+      });
+      expect(result.fragments).toEqual([]);
+      expect(JSON.stringify(result)).not.toMatch(
+        /DOCENTE FICTICIO|ficticio@example/,
+      );
+
+      const normalize = (rows: string[]) =>
+        pazmanyConnector.normalizer.normalize({
+          bytes: buildSyntheticPdf({ pages: [rows] }),
+          contentType: "application/pdf",
+          url: "https://example.test/catalogue.pdf",
+        });
+      const text = await normalize(page(redactFirst));
+      expect(text).toBeTruthy();
+      expect(text).not.toContain("ficticio@example");
+      expect(text).not.toBe(await normalize(page(!redactFirst)));
+    },
+  );
+
   it.each([
     ["ECTS CREDIT VALUE: 3 / 4", "unparseable_credits"],
     ["ECTS CREDIT VALUE 5.0 + 3.0", "unparseable_credits"],
