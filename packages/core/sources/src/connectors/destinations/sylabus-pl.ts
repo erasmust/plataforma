@@ -41,9 +41,20 @@ const LODZ_STAFF_ROLE_LABEL = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_NEXT_ROLE})*(?:\\s*[–—-])?(?:\\s*[:：])?$`,
   "iu",
 );
-// A hyphen can introduce a name even without spaces. Only exempt complete
-// teaching-method phrases, never a prefix followed by an arbitrary value.
-const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!led (?:[a-z]+[ -]){0,3}(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?)\\.?$))`;
+// In a compound adjective the hyphen joins the role directly to "led".
+// Match the complete activity phrase, including modifiers and a topic.
+// Neither a personal suffix nor the reader's synthetic break before a colon
+// can terminate a method. Keep the case check local to words in the phrase.
+const LODZ_METHOD_WORD = String.raw`(?-i:\p{Lu}?\p{Ll}+(?:-\p{Ll}+)*)`;
+const LODZ_TOPIC_LINK = "(?:on|of|in|about|for|using|through)";
+const LODZ_MODIFIER = `(?!(?:by|with|${LODZ_TOPIC_LINK}) )${LODZ_METHOD_WORD} `;
+const LODZ_ACTIVITY = `(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?|debates?|labs?|projects?|stud(?:y|ies)|work|${LODZ_METHOD_WORD}(?:ing|tion|sion)s?)`;
+const LODZ_LED_METHOD = String.raw`led (?:${LODZ_MODIFIER})*${LODZ_ACTIVITY}(?: ${LODZ_TOPIC_LINK} (?-i:\p{Ll}+(?:[ -]\p{Ll}+)*))?\.?$(?!\n[:：])`;
+const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
+const LODZ_GENERIC_STAFF_HEADING = new RegExp(
+  `^(?:course\\s+coordinators?|lecturers?|course\\s+instructor(?:\\(s\\)|s)?|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,
+  "iu",
+);
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_ROLE_DELIMITER}|$)`,
   "iu",
@@ -122,10 +133,14 @@ export function createSylabusPlExtractionProfile(
         ...(options.extraPiiSectionSelectors ?? []),
       ],
       sectionHeadingPatterns: [
-        /^course\s+coordinator(?:s)?\b/i,
-        /^lecturer(?:s)?\b/i,
-        /^course\s+instructor(?:\(s\)|s)?\b/i,
-        /^teaching\s+staff\b/i,
+        ...(options.profileId === LODZ_CONNECTOR_ID
+          ? [LODZ_GENERIC_STAFF_HEADING]
+          : [
+              /^course\s+coordinator(?:s)?\b/i,
+              /^lecturer(?:s)?\b/i,
+              /^course\s+instructor(?:\(s\)|s)?\b/i,
+              /^teaching\s+staff\b/i,
+            ]),
         ...(options.extraPiiSectionHeadingPatterns ?? []),
       ],
       tableColumnPatterns: staffLabels,

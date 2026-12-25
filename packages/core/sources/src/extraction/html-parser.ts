@@ -933,7 +933,8 @@ function cellSubblock(block: HTMLElement, node?: Node) {
 // Parse the same index in a cell, after a staff role and before a value.
 // Normalized whitespace can also represent a layout break around a dot.
 const INDEX_DIGITS = String.raw`(?:\(\s*)?\d+(?:\s*\.\s*\d+)*\s*`;
-const LIST_INDEX = new RegExp(`^(?:${INDEX_DIGITS}[.)]?|[.)])$`, "u");
+const LIST_INDEX = new RegExp(`^(?:${INDEX_DIGITS}[.)]?|[.()])$`, "u");
+const INDEX_CONTINUATION = new RegExp(`^\\.\\s*${INDEX_DIGITS}[.)]?$`, "u");
 const ROLE_INDEX = new RegExp(`(?:^|[:：,;/\\s–—-])${INDEX_DIGITS}[.)]?$`, "u");
 const NUMBERING = new RegExp(`^${INDEX_DIGITS}(?:[.)]\\s*|\\s+)`, "u");
 
@@ -966,7 +967,9 @@ function stripStructuredPiiInlineText(
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
   let trailingBreak = false;
   let afterStaffEntry = false;
-  let awaitingListValue = false;
+  // An index can span any number of lines, cells or sibling blocks. Defer
+  // those nodes together with the value, never as independent topics.
+  let pendingIndex: Node[] | null = null;
   const privateNodes = new Set<Node>();
   const parents = new Set<HTMLElement>();
 
@@ -978,15 +981,23 @@ function stripStructuredPiiInlineText(
     awaitingParent = null;
     trailingBreak = false;
     afterStaffEntry = false;
-    awaitingListValue = false;
+    discardIndex();
   };
 
   const redactNodes = (nodes: Node[]) => {
-    if (nodes[0] && privateNodes.has(nodes[0])) return;
     for (const node of nodes) {
+      if (privateNodes.has(node)) continue;
       privateNodes.add(node);
       if (node.parentNode) parents.add(node.parentNode);
     }
+  };
+
+  const discardIndex = () => {
+    if (pendingIndex?.length) {
+      redactNodes(pendingIndex);
+      structuredFields.ambiguousNameBoundary = true;
+    }
+    pendingIndex = null;
   };
 
   // Resolve only the deferred lines. They stay private during the walk, so
@@ -1028,7 +1039,8 @@ function stripStructuredPiiInlineText(
       dropped++;
       // A list may start on the label line or outside its layout wrapper.
       afterStaffEntry = structuredFields.protectStaffLists;
-      awaitingListValue = afterStaffEntry && ROLE_INDEX.test(text);
+      discardIndex();
+      if (afterStaffEntry && ROLE_INDEX.test(text)) pendingIndex = [];
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
@@ -1054,19 +1066,30 @@ function stripStructuredPiiInlineText(
     if (listEntry) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
-      awaitingListValue = LIST_INDEX.test(text);
-      // Only the list index may be new. The complete phrase must
-      // appear outside the private span in this contents section.
-      const topic = standaloneTopic
-        ? NUMBERING.test(text)
-          ? text.replace(NUMBERING, "")
-          : undefined
-        : numberedCellTopic(block);
-      if (inContents && topic && /\p{L}\s+\p{L}/u.test(topic)) {
-        pendingTopics.push({ topic, nodes });
+      if (
+        LIST_INDEX.test(text) ||
+        (pendingIndex && INDEX_CONTINUATION.test(text))
+      ) {
+        pendingIndex ??= [];
+        for (const node of nodes) pendingIndex.push(node);
       } else {
-        structuredFields.ambiguousNameBoundary = true;
-        redactNodes(nodes);
+        // Only the index may be new. Corroborate the entire value against
+        // an independent paragraph of this contents section.
+        const endsIndexParagraph =
+          pendingIndex && block.tagName === "P" && !hasMoreInBlock;
+        const topic = endsIndexParagraph
+          ? text.replace(/^\.\s*/u, "").replace(NUMBERING, "")
+          : standaloneTopic && NUMBERING.test(text)
+            ? text.replace(NUMBERING, "")
+            : numberedCellTopic(block);
+        const entryNodes = pendingIndex ? pendingIndex.concat(nodes) : nodes;
+        pendingIndex = null;
+        if (inContents && topic && /\p{L}\s+\p{L}/u.test(topic)) {
+          pendingTopics.push({ topic, nodes: entryNodes });
+        } else {
+          structuredFields.ambiguousNameBoundary = true;
+          redactNodes(entryNodes);
+        }
       }
     } else {
       redactNodes(nodes);
@@ -1104,10 +1127,9 @@ function stripStructuredPiiInlineText(
         (first.inList ||
           NUMBERING.test(first.text) ||
           LIST_INDEX.test(first.text) ||
-          awaitingListValue);
+          pendingIndex !== null);
       const continuation = afterStaffEntry && listEntry;
       afterStaffEntry = false;
-      awaitingListValue = false;
       if (continuation) pendingValueBlock = first.block;
       const separateParagraph =
         (trailingBreak || continuation) &&
@@ -1171,7 +1193,8 @@ function stripStructuredPiiInlineText(
         const end = structuredFields.staffEnds.get(element);
         if (end) {
           afterStaffEntry = true;
-          awaitingListValue = end.pending;
+          discardIndex();
+          if (end.pending) pendingIndex = [];
         }
         if (privateBlock === element) privateBlock = null;
         if (privateContainer === element) privateContainer = null;
@@ -1207,6 +1230,7 @@ function stripStructuredPiiInlineText(
     customHeadings,
   );
   flushBuffered();
+  discardIndex();
   finishSection();
   for (const [node, end] of structuredFields.staffEnds) {
     if (end.remove) node.remove();

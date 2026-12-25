@@ -1999,25 +1999,83 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     expect(normalized).toContain("Exam");
   });
 
-  it("keeps the teaching section under a hyphenated academic heading", async () => {
+  it.each([
+    "Academic teacher-led discussions",
+    "Lecturer-led discussions on graphs",
+    "Lecturer-led Group Discussions",
+    "Lecturer-led collaborative problem solving in small groups",
+  ])("keeps the teaching section under %s", async (heading) => {
     const sample = lodzInput(`<html><body><main>
       <h2>Lecturer-MARKER</h2><p>STAFFMARK</p>
       <h2>Academic teacher-MARKER</h2><p>STAFFMARK</p>
-      <h2>Academic teacher-led discussions</h2><p>Graph traversal workshop.</p>
+      <h2>${heading}</h2><p>Graph traversal workshop.</p>
       ${contentsHeading}<p>${firstTopic}</p>
     </main></body></html>`);
     const result = await extractDocument(sample, lodzExtractionProfile);
-    expect(allSerializedSections(result)).not.toContain("STAFFMARK");
-    expect(await lodzConnector.normalizer.normalize(sample)).not.toContain(
-      "STAFFMARK",
-    );
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    assertStaffExcluded(result, normalized, ["STAFFMARK", "MARKER"]);
+    expect(allSerializedSections(result)).toContain(heading);
+    expect(normalized).toContain(heading);
     expect(allSerializedSections(result)).toContain(
       "Graph traversal workshop.",
     );
-    expect(await lodzConnector.normalizer.normalize(sample)).toContain(
-      "Graph traversal workshop.",
-    );
+    expect(normalized).toContain("Graph traversal workshop.");
   });
+
+  const splitIndices = [
+    "2<br>. 1",
+    "2</p><p>.1",
+    "2<br>. 1.",
+    "2</p><p>. 1<br>. 3",
+    "2.<br>1</p><p>.<br>3.",
+    "(2<br>. 1)",
+    "(</p><p>2<br>.1<br>)",
+  ];
+  it.each(
+    splitIndices.flatMap((index) =>
+      ["Course contents", "Teaching methods"].map((heading) => ({
+        index,
+        heading,
+      })),
+    ),
+  )(
+    "protects the value of split index $index in $heading",
+    async ({ index, heading }) => {
+      const guide = (value: string) =>
+        lodzInput(`<html><body><main>
+      ${neighboringTopics}
+      <h2>${heading}</h2>
+      <p>Lecturer: 1. STAFFMARK</p><p>${index}</p><p>${value}</p>
+      <p>Graph traversal workshop.</p>
+    </main></body></html>`);
+      const fingerprints = [];
+      for (const marker of ["MARKER", "REPLACEMENT"]) {
+        const sample = guide(marker);
+        const result = await extractDocument(sample, lodzExtractionProfile);
+        const normalized = await lodzConnector.normalizer.normalize(sample);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+        expect(allSerializedSections(result)).toContain(
+          "Graph traversal workshop.",
+        );
+        expect(normalized).toContain("Graph traversal workshop.");
+        assertStaffExcluded(result, normalized, [
+          "Lecturer",
+          "STAFFMARK",
+          marker,
+        ]);
+        fingerprints.push(
+          await computeFingerprints(sample, lodzConnector.normalizer),
+        );
+      }
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+      expect(fingerprints[0]?.normalizedTextSha256).toBe(
+        fingerprints[1]?.normalizedTextSha256,
+      );
+    },
+  );
 
   it.each<{
     name: string;
@@ -2325,13 +2383,51 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       preserved: [],
       forbidden: ["Lecturer", "Marker", "unit of algebra and logic"],
     },
-    ...["discussions", "group discussions", "small group tutorials"].map(
-      (method) => ({
-        name: `a hyphenated teaching method in an academic paragraph: ${method}`,
-        html: `<p>Lecturer-led ${method}</p>`,
-        preserved: [`Lecturer-led ${method}`],
-      }),
-    ),
+    ...[
+      "discussions",
+      "group discussions",
+      "small group tutorials",
+      "discussions on graphs",
+      "collaborative problem solving in small groups",
+      "hands-on exploration of graph algorithms.",
+      "case studies on graph traversal",
+      "small group work on graphs",
+    ].map((method) => ({
+      name: `a hyphenated teaching method in an academic paragraph: ${method}`,
+      html: `<p>Lecturer-led ${method}</p>`,
+      preserved: [`Lecturer-led ${method}`],
+    })),
+    ...[
+      "-led MARKER",
+      "-led discussions: MARKER",
+      "-led discussions with Prof. MARKER",
+      " - led MARKER",
+      "-led-MARKER",
+      "-led discussions MARKER",
+      "-led marker person",
+      "-led marker person of faculty and department",
+      "-led discussions by marker person",
+    ].map((suffix) => ({
+      name: `a personal value after a hyphen: ${suffix}`,
+      html: `<p>Lecturer${suffix}</p>`,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Lecturer", "MARKER", "marker person"],
+    })),
+    ...splitIndices.map((index) => ({
+      name: `a corroborated topic after a split index ${index}`,
+      html: `<p>Lecturer: MARKER</p><p>${index}</p><p>Graph theory and logic.</p>`,
+      cleanHtml: `<p>${index}</p><p>Graph theory and logic.</p>`,
+      publicTopic: "Graph theory and logic.",
+      preserved: ["Graph theory and logic."],
+    })),
+    ...["2<br>. 1<br>", "2</p><p>. 1 ", "(2<br>.1) "].map((index) => ({
+      name: `an independently corroborated topic sharing an index line ${index}`,
+      html: `<p>Lecturer: MARKER</p><p>${index}Graph theory and logic.</p>`,
+      cleanHtml: `<p>${index}Graph theory and logic.</p>`,
+      publicTopic: "Graph theory and logic.",
+      preserved: ["Graph theory and logic."],
+    })),
     ...["2 . 1", "2 . 1.", "2", "(2 . 1)"].map((index) => ({
       name: `a corroborated topic with index ${index}`,
       html: `<p>Lecturer: MARKER</p><p>${index} Graph theory and logic.</p>`,
@@ -2399,7 +2495,11 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       languages: ["English"],
     });
     const publicTopics = testCase.publicTopic ? [testCase.publicTopic] : [];
-    if (testCase.publicTopic === "Distributed transaction processing.") {
+    if (testCase.publicTopic && !testCase.requiresReview) {
+      expect(contentFragments.split(testCase.publicTopic)).toHaveLength(3);
+      expect(
+        extraction.fields.contents?.split(testCase.publicTopic),
+      ).toHaveLength(3);
       expect(normalized?.split(testCase.publicTopic)).toHaveLength(3);
     }
     for (const text of [firstTopic, ...publicTopics, ...preserved, nextTopic]) {
