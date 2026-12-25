@@ -756,13 +756,18 @@ function creditAfterSpacer(
     !header.teacherCols.has(spacer.start - 1) ||
     !header.creditCols.has(spacer.start) ||
     header.creditCols.size !== 1 ||
-    spacer.node.children.length ||
-    normalizeLine(spacer.node.text) ||
     last.node.children.length
   )
     return null;
   const text = normalizeLine(last.node.text);
-  return /^\d{1,2}(?:[.,]\d+)?$/.test(text) ? text : null;
+  const staff = cells.at(-3);
+  const empty = (cell: ManifestoCell) =>
+    !cell.node.children.length && !normalizeLine(cell.node.text);
+  if (empty(spacer) && /^\d{1,2}(?:[.,]\d+)?$/.test(text)) return text;
+  return (empty(spacer) || (staff && empty(staff))) &&
+    /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text)
+    ? text
+    : null;
 }
 
 function cleanManifestoText(raw: string): string {
@@ -923,7 +928,6 @@ export function parsePolimiManifestoHtml(
         hasTeacherCols && header !== null && layout.width !== header.width;
 
       const surviving: ManifestoCell[] = [];
-      const explicitCredits: string[] = [];
       const spacerCredit =
         header && shifted ? creditAfterSpacer(placed, header) : null;
       for (const cell of placed) {
@@ -937,17 +941,7 @@ export function parsePolimiManifestoHtml(
         if (overlapsTeacher) {
           for (const nested of cell.node.querySelectorAll("table"))
             privateTables.add(nested);
-          const text = normalizeLine(cell.node.text);
-          if (
-            shifted &&
-            header?.creditCols.size === 1 &&
-            header.creditCols.has(header.width - 1) &&
-            cell.end === cell.start + 1 &&
-            cell.end === layout.width &&
-            /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text)
-          )
-            explicitCredits.push(text);
-          else if (text) droppedTeacherCells++;
+          if (normalizeLine(cell.node.text)) droppedTeacherCells++;
           cell.node.remove();
           continue;
         }
@@ -982,7 +976,7 @@ export function parsePolimiManifestoHtml(
 
       // A short or long row can put staff under the title header. Only
       // retain the intact code/title prefix when the guide link confirms
-      // the entire title. Beyond it, trust only an explicit credit unit.
+      // the entire title. A unit alone cannot disambiguate a staff cell.
       if (shifted) {
         const [codeCell, titleCell] = surviving;
         if (
@@ -1001,10 +995,7 @@ export function parsePolimiManifestoHtml(
           linked !== normalizeLine(titleCell.node.text)
         )
           continue;
-        const credits =
-          explicitCredits.length === 1
-            ? (explicitCredits[0] ?? null)
-            : spacerCredit;
+        const credits = spacerCredit;
         seenUrls.add(resolved);
         guides.push({ code, title, credits, period: null, guideUrl: resolved });
         continue;

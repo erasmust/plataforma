@@ -1684,13 +1684,19 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     ]);
   });
 
-  it("never promotes a merged staff cell to credits", () => {
+  it.each([
+    '<td colspan="3">2 CFU</td>',
+    "<td>2 CFU</td>",
+    "<td>5.00 CFU</td>",
+  ])("never promotes the staff cell %s to credits", (staffCell) => {
     const parsed = parsePolimiManifestoHtml(
-      `<table>${teacherBeforeCredits}<tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td><td colspan="3">2 CFU</td></tr></table>`,
+      `<table>${teacherBeforeCredits}<tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td>${staffCell}</tr>${control}</table>`,
     );
     expect(parsed.guides).toMatchObject([
       { code: "012345", title: "SYNTHETIC SYSTEMS", credits: null },
+      controlGuide,
     ]);
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
   });
 
   it("does not recover a credit-like staff value when a trailing period is missing", () => {
@@ -1704,7 +1710,7 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
   });
 
   it.each([
-    ["omitted staff cell", "<td>5.00 CFU</td>"],
+    ["empty staff cell", "<td></td><td>5.00 CFU</td>"],
     [
       "extra empty cell before staff",
       "<td></td><td>STAFFMARK</td><td>5.00 CFU</td>",
@@ -1959,6 +1965,12 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       name: "successive credentials in parentheses",
       staffMarkup: (mark: string) =>
         `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "explicit topic following a professional qualification",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>${mark} (PhD)</p><p>Topic: Advanced models (PMP)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Topic: Advanced models (PMP)</p>",
     },
     {
       name: "professional qualification without a prior occurrence",

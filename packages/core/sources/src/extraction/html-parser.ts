@@ -475,6 +475,12 @@ function stripHtmlNames(
     while (node?.tagName === "P" || node?.tagName === "DIV") {
       if (node.querySelector("h1,h2,h3,h4,h5,h6,table")) break;
       const line = read(node.text);
+      if (
+        roles &&
+        !awaitingValue &&
+        /^(?:Topic|Argomento)\s*:\s*\S/iu.test(line)
+      )
+        break;
       // Repeated qualifications in the same list remain private even if
       // a name happens to match a subject. Never learn across fields.
       const suffix = roles
