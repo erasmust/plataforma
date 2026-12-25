@@ -153,7 +153,18 @@ export function createSylabusPlExtractionProfile(
         ? { inlineLinePatterns: options.extraPiiInlineLinePatterns }
         : {}),
       ...(options.htmlStructuredInlineFields
-        ? { htmlStructuredInlineFields: true, htmlStaffLists: true }
+        ? {
+            htmlStructuredInlineFields: true,
+            htmlStaffLists: true,
+            htmlTeachingMethod: {
+              method: new RegExp(
+                `^${LODZ_STAFF_ROLE_ATOM}-${LODZ_LED_METHOD}`,
+                "iu",
+              ),
+              topic: new RegExp(`^${LODZ_SUBJECT}\\.?$`, "iu"),
+              attribution: /^(?:with|by|led by|taught by|conducted by)\b/iu,
+            },
+          }
         : {}),
     },
     fields: {

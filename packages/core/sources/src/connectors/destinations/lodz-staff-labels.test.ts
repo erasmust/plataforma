@@ -2451,6 +2451,21 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       preserved: [`Lecturer-led ${method}`],
     })),
     {
+      name: "method followed by an independent topic after a break",
+      html: "<p>Lecturer-led discussions on operating systems<br>Distributed systems.</p>",
+      preserved: [
+        "Lecturer-led discussions on operating systems",
+        "Distributed systems.",
+      ],
+    },
+    {
+      name: "method with a staff attribution in the next paragraph",
+      html: "<p>Lecturer-led discussions on operating systems</p><p>with MARKER</p>",
+      cleanHtml: "<p>Lecturer-led discussions on operating systems</p>",
+      preserved: ["Lecturer-led discussions on operating systems"],
+      forbidden: ["MARKER"],
+    },
+    {
       name: "method followed by an independent academic field after a break",
       html: "<p>Lecturer-led discussions on operating systems<br>Hours: 30</p>",
       preserved: ["Lecturer-led discussions on operating systems", "Hours: 30"],

@@ -406,6 +406,9 @@ function structuredFieldReader(
   contents: ConnectorExtractionProfile["fields"]["contents"],
   protectStaffLists: boolean,
   inlineValues?: RegExp[],
+  teaching?: NonNullable<
+    ConnectorExtractionProfile["pii"]
+  >["htmlTeachingMethod"],
 ) {
   const hours = /^hours$/i;
   const academic = [
@@ -468,7 +471,10 @@ function structuredFieldReader(
         const line = parts[start] ?? "";
         const next = offset + line.length + 1;
         if (
-          matchEnd(academic, text, next) > next &&
+          (matchEnd(academic, text, next) > next ||
+            (teaching?.method.test(line) &&
+              teaching.topic.test(parts[start + 1] ?? "") &&
+              start + 2 === parts.length)) &&
           matchEnd(inlineValues, line, 0) === 0
         )
           limit = offset;
@@ -549,6 +555,7 @@ function structuredFieldReader(
     read,
     classify,
     isContentsHeading,
+    teaching,
     protectStaffLists,
     ambiguousNameBoundary: false,
   };
@@ -983,6 +990,7 @@ function stripStructuredPiiInlineText(
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
   let trailingBreak = false;
   let afterStaffEntry = false;
+  let afterMethod = false;
   // An index can span any number of lines, cells or sibling blocks. Defer
   // those nodes together with the value, never as independent topics.
   let pendingIndex: Node[] | null = null;
@@ -996,6 +1004,7 @@ function stripStructuredPiiInlineText(
     bareLabelBlock = null;
     awaitingParent = null;
     trailingBreak = false;
+    afterMethod = false;
     afterStaffEntry = false;
     discardIndex();
   };
@@ -1161,8 +1170,11 @@ function stripStructuredPiiInlineText(
         end === start + 1
           ? first.nodes
           : entries.slice(start, end).flatMap((entry) => entry.nodes);
+      const teaching = structuredFields.teaching;
+      const attributed = afterMethod && teaching?.attribution.test(first.text);
+      afterMethod = kind === "text" && !!teaching?.method.test(first.text);
       processLine(
-        kind,
+        attributed ? "staff" : kind,
         end === start + 1 ? first.text : lines.slice(start, end).join(" "),
         nodes,
         first.block,
@@ -2174,6 +2186,7 @@ export function parseHtmlDocument(
         profile.fields.contents,
         profile.pii.htmlStaffLists === true,
         profile.pii.inlineLinePatterns,
+        profile.pii.htmlTeachingMethod,
       )
     : undefined;
   const droppedPiiTableColumnsCount = stripPiiTableColumns(
