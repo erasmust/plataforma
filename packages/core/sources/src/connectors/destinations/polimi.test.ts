@@ -1448,8 +1448,8 @@ describe("FU-09 · course title evidence", () => {
 });
 
 describe("FU-09 · manifesto header colspan and td header redaction", () => {
-  const link = (code: string) =>
-    `<a href="/manifesti/manifesti/controller/ManifestoPublic.do?EVN_DETTAGLIO_RIGA_MANIFESTO=evento&amp;codDescr=${code}"></a>`;
+  const link = (code: string, content = "") =>
+    `<a href="/manifesti/manifesti/controller/ManifestoPublic.do?EVN_DETTAGLIO_RIGA_MANIFESTO=evento&amp;codDescr=${code}">${content}</a>`;
   const body =
     fourCells(
       "012345",
@@ -1459,6 +1459,23 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     ) + fourCells("045678", link("045678"), "6.0", "STAFFMARK TWO");
   const spanned = (tag: "th" | "td") =>
     `<tr><${tag} colspan="2">Course info</${tag}><${tag}>CFU</${tag}><${tag}>Lecturer(s)</${tag}></tr>`;
+  const teacherBeforeCredits = fourCells(
+    "Code",
+    "Course Title",
+    "Lecturer(s)",
+    "CFU",
+  );
+  const control = fourCells(
+    "067890",
+    link("067890", "CONTROL MODULE"),
+    "STAFFMARK CONTROL",
+    "6.00 CFU",
+  );
+  const controlGuide = {
+    code: "067890",
+    title: "CONTROL MODULE",
+    credits: "6.00 CFU",
+  };
 
   it.each([
     ["th header with colspan=2", spanned("th")],
@@ -1488,6 +1505,36 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
       expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
     },
   );
+
+  it("does not promote staff to title when an image link is beside the code", () => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}<tr>
+        <td>012345${link("012345", '<img src="guide.png" alt="">')}</td>
+        <td>STAFFMARK</td><td>5.00</td>
+      </tr>${control}</table>`,
+    );
+    expect(parsed.guides).toMatchObject([controlGuide]);
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+  });
+
+  it.each([
+    ["omitted staff cell", "<td>5.00 CFU</td>"],
+    [
+      "extra empty cell before staff",
+      "<td></td><td>STAFFMARK</td><td>5.00 CFU</td>",
+    ],
+  ])("retains a linked title and explicit credits with an %s", (_, cells) => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}<tr>
+        <td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td>${cells}
+      </tr>${control}</table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: "5.00 CFU" },
+      controlGuide,
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+  });
 });
 
 describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
@@ -1505,6 +1552,12 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       "<p>Lecturer(s)</p><p>UNO</p><p>DOS</p>",
       /\b(?:UNO|DOS)\b|STAFFMARK|Lecturer\(s\)/i,
       ["Synthetic models."],
+    ],
+    [
+      "Lecturer(s) label split across paragraphs",
+      "<p>Lectu</p><p>rer(s): STAFFMARK</p><p>Algorithm analysis.</p>",
+      /STAFFMARK|Lectu|rer\(s\)/i,
+      ["Synthetic models.", "Algorithm analysis."],
     ],
   ] as const)(
     "removes %s in Topics from sections, fields, fragments and AR-13 while preserving unambiguous academic data",
