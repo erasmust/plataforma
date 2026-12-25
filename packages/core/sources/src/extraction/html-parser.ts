@@ -471,15 +471,33 @@ function stripHtmlNames(
     );
     if (awaitingValue && node?.tagName !== "P" && node?.tagName !== "DIV")
       continue;
-    label.remove();
+    // Keep the position, never the text, until the structural walk. Even a
+    // filled role can start a list outside this paragraph or its wrapper.
+    const staffParagraph =
+      roles && label.tagName === "P" && structuredFields?.protectStaffLists;
+    if (!staffParagraph) label.remove();
     dropped++;
     // A filled heading ends at the heading boundary. Paragraphs can wrap.
     if (!awaitingValue && label.tagName !== "P") continue;
+    const endsInIndex = staffParagraph && ROLE_INDEX.test(text);
+    if (endsInIndex) node = null;
     let afterQualification = false;
     const privateSuffixes = new Set<string>();
     while (node?.tagName === "P" || node?.tagName === "DIV") {
       if (node.querySelector("h1,h2,h3,h4,h5,h6,table")) break;
       const line = read(node.text);
+      // Leave the entire first entry (including a split index) for the
+      // same corroboration check as all subsequent entries.
+      if (staffParagraph) {
+        const lines = extractInlineLinesFromElement(node);
+        const first = lines[0] ?? "";
+        if (
+          LIST_INDEX.test(first) ||
+          NUMBERING.test(first) ||
+          structuredFields.read(lines).next().value?.kind === "academic"
+        )
+          break;
+      }
       if (
         roles &&
         !awaitingValue &&
@@ -503,11 +521,7 @@ function stripHtmlNames(
         break;
       if (!awaitingValue) ambiguous = true;
       const next = node.nextElementSibling;
-      // FU-09 can remove the first numbered value before the inline walk.
-      // Leave its empty boundary so later entries still belong to the list.
-      if (roles && structuredFields && NUMBERING.test(line))
-        structuredFields.recordStaffEnd(node, node, true);
-      else node.remove();
+      node.remove();
       node = next;
       if (line) {
         awaitingValue = false;
@@ -515,6 +529,13 @@ function stripHtmlNames(
         afterQualification = qualified || !!suffix;
       }
     }
+    if (staffParagraph)
+      structuredFields.recordStaffEnd(
+        label,
+        label,
+        true,
+        endsInIndex ? "index" : awaitingValue ? "bare" : "entry",
+      );
   }
   return { dropped, ambiguous };
 }
@@ -580,12 +601,13 @@ function structuredLines(text: string): string[] {
 function structuredFieldReader(
   academicLabels: RegExp[],
   contents: ConnectorExtractionProfile["fields"]["contents"],
-  protectStaffLists: boolean,
+  staffListEvidence: "previous" | "section" | undefined,
   inlineValues?: RegExp[],
   teaching?: NonNullable<
     ConnectorExtractionProfile["pii"]
   >["htmlTeachingMethod"],
 ) {
+  const protectStaffLists = staffListEvidence !== undefined;
   const hours = /^hours$/i;
   const academic = [
     ...academicLabels,
@@ -716,15 +738,20 @@ function structuredFieldReader(
   // container can have empty rows or a separate academic field after it.
   const staffEnds = new Map<
     HTMLElement,
-    { pending: boolean; remove: boolean }
+    { state: "bare" | "index" | "entry"; remove: boolean }
   >();
   return {
-    recordStaffEnd(node: HTMLElement, value: HTMLElement, remove: boolean) {
-      const text = normalizeLine(value.text);
-      staffEnds.set(node, {
-        pending: LIST_INDEX.test(text),
-        remove,
-      });
+    recordStaffEnd(
+      node: HTMLElement,
+      value: HTMLElement,
+      remove: boolean,
+      state: "bare" | "index" | "entry" = LIST_INDEX.test(
+        normalizeLine(value.text),
+      )
+        ? "index"
+        : "entry",
+    ) {
+      staffEnds.set(node, { state, remove });
       if (remove) node.childNodes = [];
     },
     staffEnds,
@@ -733,6 +760,7 @@ function structuredFieldReader(
     isContentsHeading,
     teaching,
     protectStaffLists,
+    staffListEvidence,
     ambiguousNameBoundary: false,
   };
 }
@@ -1138,12 +1166,6 @@ const INDEX_CONTINUATION = new RegExp(`^\\.\\s*${INDEX_DIGITS}[.)]?$`, "u");
 const ROLE_INDEX = new RegExp(`(?:^|[:：,;/\\s–—-])${INDEX_DIGITS}[.)]?$`, "u");
 const NUMBERING = new RegExp(`^${INDEX_DIGITS}(?:[.)]\\s*|\\s+)`, "u");
 
-function numberedParagraph(block: HTMLElement, text: string) {
-  return (
-    (block.tagName === "P" || block.tagName === "DIV") && NUMBERING.test(text)
-  );
-}
-
 // Index and text may occupy separate cells. Both have to pass the same
 // independent check. Adjacent row numbers alone cannot establish a topic.
 function numberedCellTopic(block: HTMLElement) {
@@ -1171,7 +1193,6 @@ function stripStructuredPiiInlineText(
   let inContents = false;
   const publicTopics = new Set<string>();
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
-  let trailingBreak = false;
   let afterStaffEntry = false;
   let afterMethod = false;
   // An index can span any number of lines, cells or sibling blocks. Defer
@@ -1186,7 +1207,6 @@ function stripStructuredPiiInlineText(
     pendingValueBlock = null;
     bareLabelBlock = null;
     awaitingParent = null;
-    trailingBreak = false;
     afterMethod = false;
     afterStaffEntry = false;
     discardIndex();
@@ -1274,8 +1294,7 @@ function stripStructuredPiiInlineText(
       }
       return;
     }
-    afterStaffEntry =
-      structuredFields.protectStaffLists || numberedParagraph(block, text);
+    afterStaffEntry = structuredFields.protectStaffLists;
     if (listEntry) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
@@ -1297,24 +1316,23 @@ function stripStructuredPiiInlineText(
             : numberedCellTopic(block);
         const entryNodes = pendingIndex ? pendingIndex.concat(nodes) : nodes;
         pendingIndex = null;
-        if (inContents && topic && /\p{L}\s+\p{L}/u.test(topic)) {
-          pendingTopics.push({ topic, nodes: entryNodes });
-        } else {
+        // FU-09 requires a prior public paragraph. Never let a private
+        // sibling, a later paragraph or another section validate this entry.
+        if (
+          !inContents ||
+          !topic ||
+          !/\p{L}\s+\p{L}/u.test(topic) ||
+          (structuredFields.staffListEvidence === "previous" &&
+            !publicTopics.has(topic))
+        ) {
           structuredFields.ambiguousNameBoundary = true;
           redactNodes(entryNodes);
+        } else if (structuredFields.staffListEvidence === "section") {
+          pendingTopics.push({ topic, nodes: entryNodes });
         }
       }
     } else {
-      // FU-09 checks each entry against earlier public paragraphs only.
-      // A corroborated entry cannot end the list or corroborate its siblings.
-      const topic =
-        !structuredFields.protectStaffLists &&
-        inContents &&
-        standaloneTopic &&
-        block.tagName === "P" &&
-        /^\d{1,2}[.)] (.+)$/u.exec(text)?.[1];
-      if (!topic || !/\p{L}\s+\p{L}/u.test(topic) || !publicTopics.has(topic))
-        redactNodes(nodes);
+      redactNodes(nodes);
     }
     if (pendingValueBlock) {
       privateContainer = pendingValueBlock;
@@ -1350,20 +1368,25 @@ function stripStructuredPiiInlineText(
           NUMBERING.test(first.text) ||
           LIST_INDEX.test(first.text) ||
           pendingIndex !== null);
+      // FU-09 also wraps surnames in their own paragraphs. Keep the same
+      // boundary as stripHtmlNames when the first value has an index.
       const continuation =
         afterStaffEntry &&
-        (structuredFields.protectStaffLists
-          ? listEntry
-          : !privateContainer &&
-            !pendingValueBlock &&
-            numberedParagraph(first.block, first.text));
+        (listEntry ||
+          (structuredFields.staffListEvidence === "previous" &&
+            inContents &&
+            first.block.tagName === "P" &&
+            isWrappedNamePart(first.text)));
       afterStaffEntry = false;
-      if (continuation) pendingValueBlock = first.block;
+      // A numbered child cannot narrow a private wrapper to just that child.
+      if (
+        continuation &&
+        (structuredFields.staffListEvidence === "section" ||
+          (!privateContainer && !pendingValueBlock))
+      )
+        pendingValueBlock = first.block;
       const separateParagraph =
-        (trailingBreak || continuation) &&
-        pendingValueBlock?.tagName === "P" &&
-        pendingValueBlock === first.block &&
-        lines.length === 1;
+        continuation && first.block.tagName === "P" && lines.length === 1;
       const afterValue =
         valueSubblock !== null &&
         first.subblock !== null &&
@@ -1393,10 +1416,6 @@ function stripStructuredPiiInlineText(
         kind === "staff" || (kind === "text" && privateBlock === first.block)
           ? (entries[end - 1]?.subblock ?? null)
           : null;
-      trailingBreak =
-        kind === "bareStaff" &&
-        first.block.tagName === "P" &&
-        entries[end - 1]?.afterBreak === true;
     }
   };
 
@@ -1429,7 +1448,8 @@ function stripStructuredPiiInlineText(
         if (end) {
           afterStaffEntry = true;
           discardIndex();
-          if (end.pending) pendingIndex = [];
+          if (end.state === "index") pendingIndex = [];
+          if (end.state === "bare") bareLabelBlock = element;
         }
         if (privateBlock === element) privateBlock = null;
         if (privateContainer === element) privateContainer = null;
@@ -2400,7 +2420,11 @@ export function parseHtmlDocument(
     ? structuredFieldReader(
         academicLabels,
         profile.fields.contents,
-        profile.pii.htmlStaffLists === true,
+        profile.pii.htmlStaffLists
+          ? "section"
+          : nameRoles
+            ? "previous"
+            : undefined,
         profile.pii.inlineLinePatterns,
         profile.pii.htmlTeachingMethod,
       )

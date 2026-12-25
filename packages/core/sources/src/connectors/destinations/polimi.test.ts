@@ -1793,6 +1793,70 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       "<p>Lecturer</p>",
     ],
     [
+      "a role with an inline value",
+      "<p>1. Fictus Secundus</p><p>2. Fictus Tertius</p>",
+      "",
+      "<p>Lecturer: Fictus Primus</p>",
+    ],
+    [
+      "a separate index after a line break",
+      "<p>1.</p><p>Fictus Primus</p><p>2. Fictus Tertius</p>",
+    ],
+    [
+      "a corroborated first entry after a standalone role",
+      "<p>1. Synthetic models.</p><p>2. Fictus Alter.</p>",
+      "1. Synthetic models.",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "a corroborated split index between private entries",
+      "<p>1. Fictus Uno.</p><p>2.</p><p>Synthetic models.</p><p>3. Fictus Alter.</p>",
+      "2.\nSynthetic models.",
+      "<p>Lecturer: Fictus Primus</p>",
+    ],
+    [
+      "a split role followed by split digits and private echoes",
+      "<p>1</p><p>. 2.</p><p>Fictus Alter.</p><p>2. Fictus Alter.</p>",
+      "",
+      "<p>Lectu</p><p>rer</p>",
+    ],
+    [
+      "an index ending the role paragraph",
+      "<p>Fictus Alter.</p><p>2.Fictus Tertius.</p>",
+      "",
+      "<p>Lecturer: 1.</p>",
+    ],
+    [
+      "a standalone role and a wrapped private continuation",
+      "<div><p>1. Synthetic models.</p><p>2. Fictus Alter.</p><p>Fictus Tertius.</p></div>",
+      "1. Synthetic models.",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "a surname wrapped after the first numbered value",
+      "<p>1. Fictus</p><p>Primus</p><p>2. Fictus Alter.</p>",
+      "",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "staff paragraphs inside a table cell",
+      "<table><tr><td><p>Lecturer: Fictus Primus</p><p>1.</p><p>Fictus Alter.</p><p>2. Fictus Tertius.</p></td></tr></table>",
+      "",
+      "",
+    ],
+    [
+      "an ordered list and a wrapped continuation",
+      "<ol><li>Fictus Uno.</li><li>Fictus Alter.</li></ol><div><p>3.Fictus Tertius.</p></div>",
+      "",
+      "<p>Lecturer: Fictus Primus</p>",
+    ],
+    [
+      "a private value echoed in numbered paragraphs",
+      "<p>1. Fictus Alter.</p><p>2. Fictus Alter.</p><p>3. Synthetic models.</p>",
+      "3. Synthetic models.",
+      "<p>Lecturer</p><p>Fictus Alter.</p>",
+    ],
+    [
       "matches outside the section or after the list",
       "<p>1. Fictus Alter.</p><p>2. Graph theory.</p><p>3. Algorithm analysis.</p>",
     ],
@@ -1800,10 +1864,16 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     "keeps numbered staff private across %s",
     async (_, entries, retained, role = "<p>Intro.<br>Lecturer<br></p>") => {
       const hashes = [];
-      for (const name of ["Alter", "Novus"]) {
+      const forbidden =
+        /Lecturer|Fictus|Uno|Alter|Novus|Primus|Secundus|Tertius/;
+      const original = role + entries;
+      for (const markup of [
+        original,
+        original.replace(/Fictus|Alter/g, "Novus"),
+      ]) {
         const input = card(
           first,
-          `<h2>Other</h2><p>Graph theory.</p>${topics}${role}${entries.replace("Alter", name)}<p>Algorithm analysis.</p><p>1. Graph theory.</p>${outcomes}`,
+          `<h2>Other</h2><p>Graph theory.</p>${topics}${markup}<p>Algorithm analysis.</p><p>1. Graph theory.</p>${outcomes}`,
         );
         const result = await extractDocument(input, {
           ...polimiExtractionProfile,
@@ -1815,15 +1885,16 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
           input,
           polimiHtmlNormalizer,
         );
-        hashes.push(fingerprint.normalizedTextSha256);
+        hashes.push(fingerprint);
+        expect(JSON.stringify([result.fields, result.fragments])).not.toMatch(
+          forbidden,
+        );
         for (const text of [
           result.document.sections.find((s) => s.heading === "Topics")?.text,
           await polimiHtmlNormalizer.normalize(input),
           projection?.text,
         ]) {
-          expect
-            .soft(text)
-            .not.toMatch(/Lecturer|Fictus|Uno|Alter|Novus|Tertius/);
+          expect.soft(text).not.toMatch(forbidden);
           expect
             .soft(text)
             .not.toMatch(/2\. Graph theory|3\. Algorithm analysis/);
@@ -1843,9 +1914,34 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
           `${polimiHtmlNormalizer.version}+partial`,
         );
       }
-      expect(hashes[0]).toBe(hashes[1]);
+      expect(hashes[0]?.fileSha256).not.toBe(hashes[1]?.fileSha256);
+      expect(hashes[0]?.normalizedTextSha256).toBe(
+        hashes[1]?.normalizedTextSha256,
+      );
     },
   );
+
+  it.each([
+    ["<p>Lecturer</p>", "<p>Hours: 30</p>"],
+    ["<p>Lecturer: Fictus</p>", "<p>Assessment: Written exam</p>"],
+    ["<p>Intro.<br>Lecturer<br></p><p>1.</p>", "<h2>Programme</h2>"],
+  ])("ends the list after %s at %s", async (role, boundary) => {
+    const input = card(
+      first,
+      `${topics}${role}${boundary}<p>1. New subject.</p>${outcomes}`,
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    for (const text of [
+      result.document.sections.map((s) => s.text).join("\n"),
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.text,
+    ]) {
+      expect(text).toContain("1. New subject.");
+      expect(text).not.toMatch(/Lecturer|Fictus|^1\.$/m);
+      if (boundary.includes("Hours")) expect(text).toContain("30");
+      if (boundary.includes("Assessment"))
+        expect(text).toContain("Written exam");
+    }
+  });
 
   const label = "Lecturer(s)";
   const paragraphSplits = Array.from(
