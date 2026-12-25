@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalVersions, saveProposalVersion } from "@ea/mobility";
+import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -85,7 +86,13 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  const result = await saveProposalVersion(actor, draftId, rest);
+  const result = await saveProposalVersion(
+    actor,
+    draftId,
+    rest,
+    new Date(),
+    attributeProposal,
+  );
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }
