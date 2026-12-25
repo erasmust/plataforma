@@ -210,6 +210,25 @@ export async function getLatestCaptureReview(
   return row ?? null;
 }
 
+/** Compare the exact pair in PostgreSQL so sub-millisecond differences survive. */
+export async function captureReviewCoversExtraction(
+  reviewId: string,
+  extractionId: string,
+  executor: Executor = getDb(),
+): Promise<boolean> {
+  const [row] = await executor
+    .select({
+      covered: sql<boolean>`${captureReview.decision} in ('published', 'rejected')
+        and ${captureReview.decidedAt} >= ${extraction.extractedAt}`,
+    })
+    .from(captureReview)
+    .innerJoin(extraction, eq(extraction.captureId, captureReview.captureId))
+    .where(
+      and(eq(captureReview.id, reviewId), eq(extraction.id, extractionId)),
+    );
+  return row?.covered ?? false;
+}
+
 export async function listFetchAttemptsForSource(
   sourceId: string,
   executor: Executor = getDb(),

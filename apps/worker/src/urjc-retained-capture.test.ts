@@ -7,6 +7,7 @@ import {
 } from "./origin-guide-specs.ts";
 import {
   enqueueBatchGuides,
+  inspectBatchGuides,
   type ManifestGuideRef,
 } from "./pilot-batch-core.ts";
 import { runBatchDrainWithRecovery } from "./pilot-batch-drain.ts";
@@ -204,6 +205,7 @@ describe("retained URJC captures", () => {
     "leaves a %s capture alone even if the extraction is old",
     async (decision) => {
       mockOriginal("urjc-guias-pdf-norm@1.5.0+partial");
+      vi.mocked(sources.captureReviewCoversExtraction).mockResolvedValue(true);
       vi.mocked(sources.getLatestCaptureReview).mockResolvedValue({
         id: "66666666-6666-4666-8666-666666666666",
         captureId,
@@ -213,6 +215,47 @@ describe("retained URJC captures", () => {
         notes: null,
       });
 
+      await expect(enqueueBatchGuides(batch)).resolves.toMatchObject([
+        { outcome: "already_reviewed", fetchJobId: null, extractJobId: null },
+      ]);
+      expect(jobs.enqueue).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["published", "rejected"] as const)(
+    "keeps the %s capture closed without counting a later extraction as reviewed",
+    async (decision) => {
+      mockOriginal("urjc-guias-pdf-norm@1.5.0+partial");
+      const reviewId = "66666666-6666-4666-8666-666666666666";
+      vi.mocked(sources.getLatestCaptureReview).mockResolvedValue({
+        id: reviewId,
+        captureId,
+        decision,
+        decidedAt: capturedAt,
+        decidedBy: "synthetic-reviewer",
+        notes: null,
+      });
+      vi.mocked(sources.captureReviewCoversExtraction).mockResolvedValue(false);
+      const report = await inspectBatchGuides({
+        ...batch,
+        listingUrl: guide.guideUrl,
+        includeJobInfo: false,
+      });
+      expect(report.counts).toMatchObject({
+        reviewed: 0,
+        extractionInvalid: 1,
+        inReviewQueue: 0,
+      });
+      expect(report.guides[0]).toMatchObject({
+        review: { latestDecision: decision },
+        batchStatus: "extraction_invalid",
+        blockingReasons: expect.arrayContaining(["review_before_extraction"]),
+      });
+      expect(sources.captureReviewCoversExtraction).toHaveBeenCalledWith(
+        reviewId,
+        extractionId,
+        undefined,
+      );
       await expect(enqueueBatchGuides(batch)).resolves.toMatchObject([
         { outcome: "already_reviewed", fetchJobId: null, extractJobId: null },
       ]);

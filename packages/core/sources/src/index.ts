@@ -385,6 +385,7 @@ export {
   type CaptureReviewDecision,
   type CaptureReviewRecord,
   type CaptureStatus,
+  captureReviewCoversExtraction,
   type FetchAttemptRecord,
   type FetchOutcome,
   getCapturePurge,
