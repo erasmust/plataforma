@@ -188,6 +188,17 @@ describe.each([
       );
       checkEvidence(result, ["English\nif approved"]);
     });
+    it("does not mistake punctuation within a wrapped reservation for a separate academic field", async () => {
+      const result = await extractDocument(
+        card("", "<p>Teaching language: English<br>Note: on request</p>"),
+        profile,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      checkEvidence(result, ["English\nNote: on request"]);
+    });
     it("stops at the next labeled field and preserves a sentence-final period in the citation", async () => {
       const result = await extractDocument(
         card("", "<p>Teaching language: English.<br>Period: Winter</p>"),

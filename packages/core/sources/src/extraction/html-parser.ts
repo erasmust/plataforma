@@ -2629,6 +2629,16 @@ function readHtmlSections(
           labelPattern ? [labelPattern] : [],
         )
       : undefined;
+  const fieldLabels = declarationLabels
+    ? [
+        ...Object.values(profile.fields).flatMap((rules) =>
+          rules.flatMap(({ labelPattern }) =>
+            labelPattern ? [labelPattern] : [],
+          ),
+        ),
+        ...(profile.pii?.inlineLabelPatterns ?? []),
+      ]
+    : undefined;
   const collectDeclarations = (label: string) =>
     profile.periodEvidence ||
     profile.collectLanguageEvidence === true ||
@@ -3213,15 +3223,16 @@ function readHtmlSections(
           const before = sec.pairs.length;
           addLine(sec, line, sel, el, anchors[index]);
           if (!declarationLabels) continue;
-          // A line break can split a condition from a labeled value. Keep
-          // source lines intact for redaction and stop at a new field or block.
-          if (sec.pairs.length > before) {
-            const pair = sec.pairs.at(-1);
-            languagePair =
-              pair && matchesAny(pair.label, declarationLabels)
-                ? pair
-                : undefined;
-          } else if (languagePair && blocks[index] === blocks[index - 1]) {
+          // A colon in a wrapped condition does not start a new field.
+          // Keep the original lines intact for the subsequent redaction pass.
+          const pair = sec.pairs.length > before ? sec.pairs.at(-1) : undefined;
+          if (pair && matchesAny(pair.label, declarationLabels)) {
+            languagePair = pair;
+          } else if (
+            languagePair &&
+            blocks[index] === blocks[index - 1] &&
+            !matchesAny(pair?.label ?? line, fieldLabels)
+          ) {
             languagePair.value += `\n${line}`;
           } else {
             languagePair = undefined;
