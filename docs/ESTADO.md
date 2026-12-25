@@ -24,7 +24,7 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
 
-**Pilotos de origen (#19).** En FU-01 1.9.0, cotejar la identificación y las citas con el original antes de decidir sobre las guías con el rótulo «Código Ético». Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
+**Pilotos de origen (#19).** Si el listado UAM contiene filas contradictorias para el mismo código, contrastarlas en origen antes de repetir el descubrimiento. En FU-01 1.9.0, cotejar la identificación y las citas con el original antes de decidir sobre las guías con el rótulo «Código Ético». Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. FU-01 `1.8.0` (#305) excluye el título de portada acreditado repetido en el margen superior de contenidos y resultados sobre PDF ficticios, con sus huellas y avisos comprobados; el [recuento sintético](https://github.com/erasmust/plataforma/issues/235#issuecomment-7896414414) está anotado en #235. Repetir después el cotejo privado de las 3.038 guías bajo D18. Mantener separadas las dudas de título de la URJC y las cuatro reservas de idioma de la UAM.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
 - 25/12/2026 · I1-11 (#21). En las pruebas de Łódź, FU-10 1.3.2 retira cargos compuestos y señala para revisión las entradas ambiguas sin corroboración independiente.
 - 25/12/2026 · I2-13 (#397). El informe omite grupos pequeños, separa los cursos de las versiones y usa intervalos sin recuentos de propuestas ocultas. El comando y el trabajo solo registran la ejecución.
 - 25/12/2026 · M7-03, M5-05 y S-17. D43 a D45 delimitan los ensayos de propuesta, seguimiento y conservación por finalidad.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-14 (#456). Registro de versiones de plan con fechas exactas o un curso académico acreditado, sin inventar el día de inicio.
 - 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
 - 25/12/2026 · S-26 (#398, PR-23). Documentada la ampliación aprobada por Fernán de 10 a 20 minutos del límite de ejecución del trabajo `ci`. Queda pendiente verificar la ejecución en `main` tras integrar.
-- 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
