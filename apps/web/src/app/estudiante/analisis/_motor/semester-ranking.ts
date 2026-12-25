@@ -1,5 +1,6 @@
 import {
   type AnalysisBlockDraft,
+  type AnalysisDoubtDraft,
   type AnalysisEditionInput,
   type AnalysisFragmentInput,
   type BuildDisjointBlocksResult,
@@ -244,6 +245,15 @@ function violatesRestriction(result: BuildDisjointBlocksResult) {
   ].some((v) => v.verdict === "no_cumple");
 }
 
+// Count exact evaluated doubts within one scope, preserving all evidence.
+function countDistinctDoubts(doubts: readonly AnalysisDoubtDraft[]) {
+  return new Set(
+    doubts.map(({ code, message, sourceUrl }) =>
+      JSON.stringify([code, message, sourceUrl]),
+    ),
+  ).size;
+}
+
 function score(
   option: Option,
   evaluation: BuildDisjointBlocksResult,
@@ -260,8 +270,11 @@ function score(
   );
   if (!load) return null;
   const doubts =
-    evaluation.analysisDoubts.length +
-    evaluation.blocks.reduce((total, b) => total + b.doubts.length, 0);
+    countDistinctDoubts(evaluation.analysisDoubts) +
+    evaluation.blocks.reduce(
+      (total, block) => total + countDistinctDoubts(block.doubts),
+      0,
+    );
   return { ...option, evaluation, ...load, doubts };
 }
 

@@ -1,4 +1,5 @@
 import {
+  DestinationCoverageMismatch,
   listDestinationCoverage,
   parseDestinationCoverageInput,
 } from "@ea/catalog";
@@ -53,8 +54,17 @@ export async function loadDestinationCoverage(readers: {
     } catch {
       return { status: "invalid" } as const;
     }
-    const coverage = await listDestinationCoverage(input.scopes, input.context);
-    return { status: "ready", coverage } as const;
+    try {
+      const coverage = await listDestinationCoverage(
+        input.scopes,
+        input.context,
+      );
+      return { status: "ready", coverage } as const;
+    } catch (error) {
+      if (error instanceof DestinationCoverageMismatch)
+        return { status: "invalid" } as const;
+      throw error;
+    }
   } catch {
     // Reader and query errors may contain private paths, URLs or evidence.
     return { status: "unavailable" } as const;
