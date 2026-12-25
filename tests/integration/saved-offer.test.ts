@@ -12,6 +12,7 @@ import {
 } from "@ea/institutions";
 import {
   addDestinationInterest,
+  deleteStudentContext,
   listDestinationInterests,
   purgeMutableStudentDataForUser,
   registerMobilityAccountDeletionCleanup,
@@ -312,6 +313,10 @@ describe("saved offers in PostgreSQL (M7-07)", () => {
         if (id !== owner.userId) return;
         await setContext(owner, centre);
         savedId = (await saveSelection(service, owner, centre)).id;
+        expect(await deleteStudentContext(owner, {}, now)).toMatchObject({
+          ok: true,
+          deleted: true,
+        });
       },
       async (id) => {
         if (id !== owner.userId) return;
@@ -341,82 +346,108 @@ describe("saved offers in PostgreSQL (M7-07)", () => {
     }
   });
 
-  it("purges a save made after mobility cleanup and makes a later save wait for account removal", async () => {
-    const { owner, headers } = await signedInStudent();
-    const { centre, service } = await seedOffer();
-    await setContext(owner, centre);
-    await saveSelection(service, owner, centre);
-    const other = await persistedStudent();
-    await setContext(other, centre);
-    const original = await saveSelection(service, other, centre);
+  it.each([true, false])(
+    "serializes saves during account deletion (replacement context still present: %s)",
+    async (replacement) => {
+      const { owner, headers } = await signedInStudent();
+      const { centre, service } = await seedOffer();
+      await setContext(owner, centre);
+      await saveSelection(service, owner, centre);
+      const other = await persistedStudent();
+      await setContext(other, centre);
+      const original = await saveSelection(service, other, centre);
 
-    const barrier = await sql().connect();
-    const {
-      rows: [backend],
-    } = await barrier.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
-    const locked = Promise.withResolvers<void>();
-    const unregister = registerMobilityAccountDeletionCleanup();
-    let attempted = false;
-    const afterPurge = registerAccountDeletionCleanup(
-      "synthetic-offer-race",
-      async (id) => {
-        if (id !== owner.userId) return;
-        await expectNoSavedOffers(id);
-        await setContext(owner, centre);
-        attempted = true;
-        const saved = await saveSelection(service, owner, centre);
-        // Keep the final purge waiting while the account row is locked.
-        await barrier.query("BEGIN");
-        await barrier.query(
-          "SELECT 1 FROM mobility.saved_offer WHERE id = $1 FOR UPDATE",
-          [saved.id],
-        );
-        locked.resolve();
-      },
-    );
-    const deleting = deleteAccount(headers);
-    let saving: ReturnType<Service["save"]> | undefined;
-    try {
-      await Promise.race([
-        deleting.then(() => {
-          throw new Error("account deletion bypassed the final purge");
-        }),
-        locked.promise.then(() =>
-          waitForBlockedQuery("delete%mobility%saved_offer%", backend.pid),
-        ),
-      ]);
-      saving = service.save(owner, centre, now);
-      await Promise.race([
-        saving.then(() => {
-          throw new Error("save bypassed the account lock");
-        }),
-        waitForBlockedQuery("select%identity%user%for key share%"),
-      ]);
-
-      await barrier.query("COMMIT");
-      expect((await deleting).success).toBe(true);
-      expect(attempted).toBe(true);
-      const denied = { ok: false, error: "forbidden" };
-      expect(await saving).toEqual(denied);
-      expect(await service.save(owner, centre, now)).toEqual(denied);
-      expect(await service.get(other, original.id, now)).toEqual({
-        ok: true,
-        selection: original,
-      });
-      const account = await sql().query(
-        'SELECT 1 FROM identity."user" WHERE id = $1',
-        [owner.userId],
+      const barrier = await sql().connect();
+      const {
+        rows: [backend],
+      } = await barrier.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
       );
-      expect(account.rowCount).toBe(0);
-      await expectNoSavedOffers(owner.userId);
-    } finally {
-      await barrier.query("ROLLBACK");
-      await Promise.allSettled([deleting, saving]);
-      barrier.release();
-      afterPurge();
-      unregister();
-    }
-  });
+      const locked = Promise.withResolvers<void>();
+      const unregister = registerMobilityAccountDeletionCleanup();
+      let attempted = false;
+      const afterPurge = registerAccountDeletionCleanup(
+        "synthetic-offer-race",
+        async (id) => {
+          if (id !== owner.userId) return;
+          await expectNoSavedOffers(id);
+          await setContext(owner, centre);
+          attempted = true;
+          const saved = await saveSelection(service, owner, centre);
+          if (!replacement) {
+            expect(await deleteStudentContext(owner, {}, now)).toMatchObject({
+              ok: true,
+              deleted: true,
+            });
+          }
+          // Keep the final purge waiting while the account row is locked.
+          await barrier.query("BEGIN");
+          await barrier.query(
+            "SELECT 1 FROM mobility.saved_offer WHERE id = $1 FOR UPDATE",
+            [saved.id],
+          );
+          locked.resolve();
+        },
+      );
+      const deleting = deleteAccount(headers);
+      let saving: ReturnType<Service["save"]> | undefined;
+      try {
+        await Promise.race([
+          deleting.then(() => {
+            throw new Error("account deletion bypassed the final purge");
+          }),
+          locked.promise.then(() =>
+            waitForBlockedQuery("delete%mobility%saved_offer%", backend.pid),
+          ),
+        ]);
+        saving = service.save(owner, centre, now);
+        await Promise.race([
+          saving.then(() => {
+            throw new Error("save bypassed the account lock");
+          }),
+          waitForBlockedQuery("select%identity%user%for key share%"),
+        ]);
+
+        await barrier.query("COMMIT");
+        const denied = { ok: false, error: "forbidden" };
+        if (replacement) {
+          await expect(deleting).rejects.toThrow();
+          expect((await getAuth().api.getSession({ headers }))?.user.id).toBe(
+            owner.userId,
+          );
+          expect(await saving).toMatchObject({ ok: true });
+          afterPurge();
+          expect((await deleteAccount(headers)).success).toBe(true);
+        } else {
+          expect((await deleting).success).toBe(true);
+          expect(await saving).toEqual(denied);
+        }
+        expect(attempted).toBe(true);
+        expect(await service.save(owner, centre, now)).toEqual(denied);
+        expect(await service.get(other, original.id, now)).toEqual({
+          ok: true,
+          selection: original,
+        });
+        const account = await sql().query(
+          'SELECT 1 FROM identity."user" WHERE id = $1',
+          [owner.userId],
+        );
+        expect(account.rowCount).toBe(0);
+        await expectNoSavedOffers(owner.userId);
+        const contexts = await sql().query(
+          "SELECT 1 FROM mobility.student_context WHERE user_id = $1",
+          [owner.userId],
+        );
+        expect(contexts.rowCount).toBe(0);
+      } finally {
+        await barrier.query("ROLLBACK");
+        await Promise.allSettled([deleting, saving]);
+        barrier.release();
+        afterPurge();
+        unregister();
+      }
+    },
+  );
 
   it("waits for an in-flight save before deleting the account and purging just the owner", async () => {
     const { claims, centre, service } = await seedOffer();

@@ -93,6 +93,13 @@ export function registerMobilityAccountDeletionCleanup(): () => void {
       // A context can be recreated between the first purge and account removal.
       // The account row now excludes further saves, including in-flight actors.
       await tx.delete(savedOffer).where(eq(savedOffer.userId, userId));
+      // The first cleanup already removed the context. Never extend the
+      // final purge to a replacement written by a concurrent request.
+      const [replacement] = await tx
+        .select({ id: studentContext.id })
+        .from(studentContext)
+        .where(eq(studentContext.userId, userId));
+      if (replacement) throw new Error("mobility cleanup needs a retry");
     },
   );
 }
