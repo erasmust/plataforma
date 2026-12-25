@@ -12,10 +12,10 @@ const invisibleFormatPattern =
 const visibleCharacterPattern =
   /[^\s\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]/;
 
-const isolatedLeftBoundary =
-  "(?<![\\p{L}\\p{N}\\p{M}_]|[\\p{L}\\p{N}\\p{M}_][-/.+\\\\\\u2013]+)";
-const isolatedRightBoundary =
-  "(?![\\p{L}\\p{N}\\p{M}_]|[-/.+\\\\\\u2013]+[\\p{L}\\p{N}\\p{M}_])";
+const compoundConnectorClass =
+  "[-/.+\\\\\\u2010-\\u2013\\u2044\\u2212\\u2215\\uFE63\\uFF0D\\uFF0F\\uFF3C]";
+const isolatedLeftBoundary = `(?<![\\p{L}\\p{N}\\p{M}_]|[\\p{L}\\p{N}\\p{M}_]${compoundConnectorClass}+)`;
+const isolatedRightBoundary = `(?![\\p{L}\\p{N}\\p{M}_]|${compoundConnectorClass}+[\\p{L}\\p{N}\\p{M}_])`;
 
 const isolatedAcademicYearMentionPattern = new RegExp(
   `${isolatedLeftBoundary}([1-9]\\d{3}[/-](?:\\d{2}|\\d{4}))${isolatedRightBoundary}`,
@@ -104,6 +104,20 @@ function escapeRegExp(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function buildAsciiCaseInsensitivePattern(literal: string): string {
+  let pattern = "";
+  for (const ch of literal) {
+    if (ch >= "A" && ch <= "Z") {
+      pattern += `[${ch}${ch.toLowerCase()}]`;
+    } else if (ch >= "a" && ch <= "z") {
+      pattern += `[${ch.toUpperCase()}${ch}]`;
+    } else {
+      pattern += escapeRegExp(ch);
+    }
+  }
+  return pattern;
+}
+
 type TextSpan = {
   literal: string;
   start: number;
@@ -115,8 +129,8 @@ function findIsolatedCodeMentions(
   sourceQuote: string,
 ): TextSpan[] {
   const pattern = new RegExp(
-    `${isolatedLeftBoundary}(${escapeRegExp(code)})${isolatedRightBoundary}`,
-    "giu",
+    `${isolatedLeftBoundary}(${buildAsciiCaseInsensitivePattern(code)})${isolatedRightBoundary}`,
+    "gu",
   );
   const spans: TextSpan[] = [];
   for (const match of sourceQuote.matchAll(pattern)) {

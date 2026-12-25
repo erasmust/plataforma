@@ -359,6 +359,188 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     });
   });
 
+  it("rejects Unicode dash and slash compound tokens and chained academic years while preserving literal forms", () => {
+    const unicodeConnectors = [
+      "\u2010", // HYPHEN
+      "\u2011", // NON-BREAKING HYPHEN
+      "\u2012", // FIGURE DASH
+      "\u2212", // MINUS SIGN
+      "\u2044", // FRACTION SLASH
+      "\u2215", // DIVISION SLASH
+      "\uFE63", // SMALL HYPHEN-MINUS
+      "\uFF0D", // FULLWIDTH HYPHEN-MINUS
+      "\uFF0F", // FULLWIDTH SOLIDUS
+      "\uFF3C", // FULLWIDTH REVERSE SOLIDUS
+    ];
+
+    for (const sep of unicodeConnectors) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan 771${sep}2 curso 2026-27`,
+        }),
+      ).toEqual({ ok: false, reason: "missing_code" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan 2${sep}771 curso 2026-27`,
+        }),
+      ).toEqual({ ok: false, reason: "missing_code" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan EXT${sep}${sep}771 curso 2026-27`,
+        }),
+      ).toEqual({ ok: false, reason: "missing_code" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan 771 curso 2025${sep}2026-27`,
+        }),
+      ).toEqual({ ok: false, reason: "missing_academic_year" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan 771 curso 2026-27${sep}28`,
+        }),
+      ).toEqual({ ok: false, reason: "missing_academic_year" });
+
+      // Official academic-year mentions still require literal ASCII '-' or '/'.
+      expect(normalizeAcademicYearMention(`2026${sep}27`)).toBeNull();
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan 771 curso 2026${sep}27`,
+        }),
+      ).toEqual({ ok: false, reason: "missing_academic_year" });
+    }
+
+    // Literal hyphen in code does not match a Unicode hyphen in the quote.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-1",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN\u20111 curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    // Spaced Unicode dash and prose em-dash separators remain valid.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2026-27",
+        sourceQuote: "Plan 771 \u2010 Grado ficticio. Curso 2026/27",
+      }).ok,
+    ).toBe(true);
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2026-27",
+        sourceQuote: "Plan 771\u2014curso 2026/27",
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("rejects Unicode Kelvin and long-s case-folding false positives while keeping legitimate ASCII case contrasts", () => {
+    // Non-ASCII compatibility/case-folding characters must not match ASCII K or S.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-K",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-\u212A curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-S",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-\u017F curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    // Symmetric check: non-ASCII symbols in code must not match ASCII letters.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-\u212A",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-K curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-\u017F",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-S curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    // Literal non-ASCII code matches itself literally.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-\u212A",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-\u212A curso 2026-27",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "PLAN-\u212A",
+      matchedAcademicYear: "2026-27",
+      normalizedAcademicYear: "2026-27",
+    });
+
+    // Legitimate ASCII case contrasts keep matching and preserve the quote literal.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "PLAN-K",
+        academicYear: "2026-27",
+        sourceQuote: "Plan plan-k curso 2026-27",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "plan-k",
+      matchedAcademicYear: "2026-27",
+      normalizedAcademicYear: "2026-27",
+    });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "plan-s",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-S curso 2026/2027",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "PLAN-S",
+      matchedAcademicYear: "2026/2027",
+      normalizedAcademicYear: "2026-27",
+    });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "Plan-A.1",
+        academicYear: "2026-27",
+        sourceQuote: "Plan PLAN-a.1 curso 2026/27",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "PLAN-a.1",
+      matchedAcademicYear: "2026/27",
+      normalizedAcademicYear: "2026-27",
+    });
+  });
+
   it("rejects wrong, partial, extra-digit, ISO-date, and chained academic years", () => {
     for (const sourceQuote of [
       "Plan 771 curso 2025-26",
@@ -414,6 +596,8 @@ describe("matchStudyPlanAcademicYearQuote", () => {
       "\u200D",
       "\u200E",
       "\u200F",
+      "\u2028",
+      "\u2029",
       "\u202E",
       "\u2060",
       "\u2066",
@@ -425,6 +609,8 @@ describe("matchStudyPlanAcademicYearQuote", () => {
       "\u3164",
       "\u0000",
       "\u0007",
+      "\u000B",
+      "\u000C",
     ];
 
     for (const ch of invisibles) {
