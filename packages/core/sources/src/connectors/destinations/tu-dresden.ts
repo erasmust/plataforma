@@ -18,7 +18,21 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-export const TU_DRESDEN_NORMALIZER_VERSION = "tu-dresden-pdf-norm@1.2.2";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.3";
+export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
+
+const GERMAN_STAFF_HEADING =
+  /^(?:Verantwortlich(?:er|e(?:\(r\))?)(?:\s+Dozent(?:in|\(in\))?)?|Modulverantwortlich(?:er|e(?:\(r\))?)|Ansprechpartner(?:in)?)(?=$|[\s:])\s*:?\s*/i;
+const GERMAN_LANGUAGE_HEADING =
+  /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
+const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
+const GERMAN_CONTENTS_AND_OUTCOMES =
+  /^Inhalte\s+und\s+Qualifikationsziele(?=$|[\s:])\s*:?\s*/i;
+const GERMAN_CREDITS =
+  /^Leistungspunkte(?:\s+und\s+Noten)?(?=$|[\s:])\s*:?\s*/i;
+const GERMAN_FREQUENCY = /^Häufigkeit\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i;
+const GERMAN_LANGUAGE_SENTENCE_PATTERN =
+  /\b(?:Unterrichts|Lehr)sprache\s+ist\s+(Deutsch|Englisch|GER|ENG)\b/i;
 
 const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
   /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b/i;
@@ -28,8 +42,7 @@ const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
  * Dresden (Fakultät Informatik) module PDFs (`FU-08`, `DOMINIO.md` §5.2).
  *
  * - Drops PDF `/Author` metadata automatically (`parsePdfDocument`) and strips
- *   `Responsible lecturer` / `Responsible` (including `@tu-dresden.de` emails
- *   and phones) before saving any fragment.
+ *   staff sections and labels in both languages before saving any fragment.
  * - Preserves `GER`, `ENG` and `GER / ENG` (as well as `German` / `English` in
  *   `Teaching and learning methods`) as structured data (AR-12) without
  *   filtering out German-taught modules.
@@ -39,7 +52,7 @@ const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
  */
 export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   profileId: TU_DRESDEN_CONNECTOR_ID,
-  version: "1.2.2",
+  version: TU_DRESDEN_PROFILE_VERSION,
   format: "pdf",
   // A full stop alone could end an abbreviation. Require the semester
   // sentence and the isolated label tail, with no trailing continuation.
@@ -55,6 +68,19 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     },
   },
   sectionHeadingPatterns: [
+    GERMAN_STAFF_HEADING,
+    /^Modul(?:nummer|name)(?=$|[\s:])\s*:?\s*/i,
+    GERMAN_CONTENTS_AND_OUTCOMES,
+    /^Inhalte(?:\s*:?$|\s*:\s*|\s+(?=[A-ZÄÖÜ]))/,
+    /^Qualifikationsziele(?=$|[\s:])\s*:?\s*/i,
+    GERMAN_TEACHING_METHODS,
+    GERMAN_LANGUAGE_HEADING,
+    /^Voraussetzungen\s+für\s+die\s+(?:Teilnahme|Vergabe\s+von\s+Leistungspunkten)(?=$|[\s:])\s*:?\s*/i,
+    /^Verwendbarkeit(?=$|[\s:])\s*:?\s*/i,
+    GERMAN_CREDITS,
+    GERMAN_FREQUENCY,
+    /^Arbeitsaufwand(?=$|[\s:])\s*:?\s*/i,
+    /^Dauer\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i,
     // Alternate two-column form. Require the opening words of the value when
     // the left-hand label is split, to avoid taking prose as a new section.
     /^Qualification\s+goals(?:\s*:?$|\s*:\s*|\s+)/i,
@@ -86,7 +112,10 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     /^Responsible\s+lecturer\s*:?$/i,
   ],
   pii: {
-    sectionHeadingPatterns: [/^Responsible\s+lecturer\b/i],
+    sectionHeadingPatterns: [
+      /^Responsible\s+lecturer\b/i,
+      GERMAN_STAFF_HEADING,
+    ],
     inlineLabelPatterns: [
       /^Responsible(?:\s+lecturer)?$/i,
       /^Lecturer(?:s)?$/i,
@@ -102,6 +131,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   },
   fields: {
     code: [
+      { sectionHeadingPattern: /^Modulnummer$/i },
       { labelPattern: /^Module\s+number$/i },
       { labelPattern: /^Module\s+code$/i },
       {
@@ -110,6 +140,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     title: [
+      { sectionHeadingPattern: /^Modulname$/i },
       { labelPattern: /^Module\s+name$/i },
       {
         labelPattern: /^Module\s+name\s+[^:\s]/i,
@@ -118,6 +149,11 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     credits: [
+      {
+        sectionHeadingPattern: GERMAN_CREDITS,
+        creditEvidence: "unit_bound",
+        defaultCreditSystem: "CP",
+      },
       {
         labelPattern: /^Credit\s+points$/i,
         creditEvidence: "unit_bound_or_bare_number",
@@ -141,10 +177,16 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     period: [
+      { sectionHeadingPattern: GERMAN_FREQUENCY },
       { labelPattern: /^(?:Module\s+frequency|Semester|Frequency)$/i },
       { sectionHeadingPattern: /^(?:Module\s+frequency|Frequency of the)\b/i },
     ],
     languages: [
+      { sectionHeadingPattern: GERMAN_LANGUAGE_HEADING },
+      {
+        sectionHeadingPattern: GERMAN_TEACHING_METHODS,
+        valuePattern: GERMAN_LANGUAGE_SENTENCE_PATTERN,
+      },
       {
         labelPattern:
           /^(?:Language(?:\s+of\s+instruction)?|Teaching\s+language)$/i,
@@ -160,6 +202,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     learningOutcomes: [
+      { sectionHeadingPattern: /^Qualifikationsziele$/i },
+      { sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES },
       {
         sectionHeadingPattern:
           /^Qualification(?:$|\s+goals\b|\s+objec(?:tives|-)?\b)/i,
@@ -167,6 +211,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^Qualification\s+objectives$/i },
     ],
     contents: [
+      { sectionHeadingPattern: /^Inhalte$/i },
+      { sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES },
       { sectionHeadingPattern: /^Contents?\b/i },
       { labelPattern: /^Content$/i },
     ],
@@ -180,8 +226,7 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
     const profile = tuDresdenExtractionProfile;
     const parsed = await parsePdfDocument(bytes, profile);
     const { document } = sanitizeDocumentPii(parsed, profile.pii);
-    // Sanitized pages already contain the headings and nonempty lines in
-    // the same order as the 1.2.0 projection. Only coverage can change.
+    // Hash the same sanitized projection used for extraction.
     const text = document.pages.flatMap((page) => page.lines).join("\n");
     if (!text) return null;
     return {

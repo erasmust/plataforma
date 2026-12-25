@@ -241,7 +241,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.2");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.3");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -267,7 +267,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.2");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.3");
   });
 
   it.each([
@@ -1105,4 +1105,99 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
     expect(result.qualityReport.needsReview).toBe(true);
     expect(result.qualityReport.reasons).toContain("missing:credits");
   });
+});
+
+describe("FU-08 · binding German module descriptions", () => {
+  it.each([
+    "Verantwortlicher Dozent",
+    "Verantwortliche Dozentin",
+    "Verantwortliche(r) Dozent(in)",
+    "Modulverantwortliche(r)",
+    "Ansprechpartner",
+  ])(
+    "removes the entire %s block and quotes all seven fields",
+    async (staffLabel) => {
+      const title = "Softwaretechnik: Synthetisches Modul";
+      const syllabus = "Studierende entwerfen und testen Datenmodelle.";
+      const period = "Das Modul wird jedes Wintersemester angeboten.";
+      const input = {
+        ...source,
+        bytes: buildSyntheticPdf({
+          author: "Ficticio German Author",
+          pages: [
+            [
+              "Modulnummer: INF-25-Ba-SYN-DE",
+              "Modulname",
+              title,
+              `${staffLabel}: Prof. Dr. Ficticio Muster`,
+              "Ficticio Beispiel",
+              "ficticio@example.test",
+              "Inhalte und Qualifikationsziele",
+              syllabus,
+              "Lehr- und Lernformen: Übungen",
+              "Unterrichtssprache: Deutsch",
+              "Voraussetzungen für die Teilnahme: Mathematik",
+              "Verwendbarkeit: Wahlpflichtbereich",
+              "Voraussetzungen für die Vergabe von Leistungspunkten: Klausur",
+              "Leistungspunkte und Noten",
+              "Klausurdauer: 90 Minuten. Das Modul ergibt 6 Leistungspunkte.",
+              "Häufigkeit des Moduls",
+              period,
+              "Arbeitsaufwand: 180 Stunden",
+              "Dauer des Moduls: Ein Semester",
+            ],
+          ],
+        }),
+      };
+
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const normalizedText = await normalizer.normalize(input);
+      expect(normalizedText).toContain(syllabus);
+      expect(JSON.stringify([result, normalizedText])).not.toMatch(
+        /Ficticio|example[.]test/i,
+      );
+      expect(result.fields).toEqual({
+        code: "INF-25-Ba-SYN-DE",
+        title,
+        credits: { value: "6", raw: "6 Leistungspunkte", system: "CP" },
+        period,
+        languages: ["Deutsch"],
+        contents: syllabus,
+        learningOutcomes: syllabus,
+      });
+      expect(result.qualityReport.needsReview).toBe(false);
+      for (const fragment of result.fragments.filter(
+        (f) => f.field !== "section",
+      )) {
+        const { page, section, startOffset, endOffset } = fragment.locator;
+        const body = result.document.sections.find(
+          (s) => s.page === page && s.heading === section,
+        );
+        expect(body?.text.slice(startOffset, endOffset)).toBe(fragment.text);
+      }
+    },
+  );
+
+  it.each([
+    ["6 LP", "CP"],
+    ["6 ECTS", "ECTS"],
+    ["6 CP", "CP"],
+    ["180 Stunden", null],
+  ])(
+    "requires a credit unit in the German credit section: %s",
+    async (value, system) => {
+      const bytes = buildSyntheticPdf({
+        pages: [
+          ["Leistungspunkte und Noten", value, "Arbeitsaufwand: 90 Stunden"],
+        ],
+      });
+      const { fields } = await extractDocument(
+        { bytes },
+        tuDresdenExtractionProfile,
+      );
+      expect(fields.credits).toEqual(
+        system ? { value: "6", system, raw: value } : null,
+      );
+    },
+  );
 });
