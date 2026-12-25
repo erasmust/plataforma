@@ -12,10 +12,11 @@ const invisibleFormatPattern =
 const visibleCharacterPattern =
   /[^\s\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]/;
 
-const compoundConnectorClass =
-  "[-/.+\\\\\\u2010-\\u2013\\u2044\\u2212\\u2215\\uFE63\\uFF0D\\uFF0F\\uFF3C]";
-const isolatedLeftBoundary = `(?<![\\p{L}\\p{N}\\p{M}_]|[\\p{L}\\p{N}\\p{M}_]${compoundConnectorClass}+)`;
-const isolatedRightBoundary = `(?![\\p{L}\\p{N}\\p{M}_]|${compoundConnectorClass}+[\\p{L}\\p{N}\\p{M}_])`;
+// An em dash may introduce prose, but it cannot split a numeric range.
+const compoundConnector =
+  "(?:[-/.+\\\\\\u2010-\\u2013\\u2015\\u2044\\u2212\\u2215\\uFE63\\uFF0D\\uFF0F\\uFF3C]|\\u2014(?!\\p{L}))";
+const isolatedLeftBoundary = `(?<![\\p{L}\\p{N}\\p{M}_]|[\\p{L}\\p{N}\\p{M}_]${compoundConnector}+)`;
+const isolatedRightBoundary = `(?![\\p{L}\\p{N}\\p{M}_]|${compoundConnector}+[\\p{L}\\p{N}\\p{M}_])`;
 
 const isolatedAcademicYearMentionPattern = new RegExp(
   `${isolatedLeftBoundary}([1-9]\\d{3}[/-](?:\\d{2}|\\d{4}))${isolatedRightBoundary}`,
