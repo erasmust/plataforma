@@ -1898,6 +1898,17 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
         `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
     },
     {
+      name: "successive qualifications without punctuation",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>STAFFMARK (PhD)</p><p>Fictus ${mark.toLowerCase()} (LLM)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "qualified staff followed by two academic abbreviations",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO</p><p>${mark} (PhD)</p><p>Models (ABC)</p><p>Graph algorithms (FFT)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Models (ABC)</p><p>Graph algorithms (FFT)</p>",
+    },
+    {
       name: "qualified staff followed by an acronym in a topic",
       staffMarkup: (mark: string) =>
         `<p>Lecturer</p><p>STAFFMARK</p><p>${mark} (PhD)</p><p>Graph algorithms (FFT).</p><p>Algorithm analysis.</p>`,
@@ -1990,7 +2001,12 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
         expect.soft(topicsText).toContain("Synthetic models.");
         expect.soft(topicsText).toContain(neighbor);
         if ("afterStaff" in testCase)
-          expect.soft(topicsText).toContain(parse(testCase.afterStaff).text);
+          expect.soft(topicsText).toContain(
+            parse(testCase.afterStaff)
+              .querySelectorAll("p")
+              .map((p) => p.text)
+              .join("\n"),
+          );
         expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
         const contents = result.fragments.find((f) => f.field === "contents");
         expect.soft(result.fields.contents).toBeNull();
@@ -2022,6 +2038,12 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     ],
     ["short sentence", "Graph theory", "", "Lecturer explains sorting."],
     ["comparison", "Graph theory", "", "Lecturer compares sorting algorithms."],
+    [
+      "motivation",
+      "Graph theory",
+      "",
+      "Lecturer motivates sorting algorithms.",
+    ],
     ["different verb", "Graph theory", "", "Lecturer evaluates graph models."],
     [
       "teaching verb",

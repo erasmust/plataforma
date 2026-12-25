@@ -367,7 +367,7 @@ function isTeachingSentence(node: HTMLElement, role: string, rest: string) {
 
   // A suffix alone is never evidence of a predicate.
   const verb =
-    /^ (?:explains|presents|introduces|discusses|demonstrates|teaches|covers|describes|illustrates|shows|compares|evaluates)(?= )/u.exec(
+    /^ (?:explains|presents|introduces|discusses|demonstrates|teaches|covers|describes|illustrates|shows|compares|evaluates|motivates|analy[sz]es|defines|derives|applies|reviews|examines|summari[sz]es|proves)(?= )/u.exec(
       rest,
     )?.[0];
   if (node.childNodes.length === 1)
@@ -404,7 +404,7 @@ function startsNameParagraph(node: HTMLElement, text: string, roles: RegExp[]) {
 // A final qualification may lack a comma or full stop. Recognize degrees
 // written in capitals before considering an acronym in the next paragraph.
 function endsWithQualification(line: string) {
-  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|mba|md|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
+  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|[mb]\.?eng|[mb]\.?ed|ll\.?[mbd]|mba|md|mph|jd|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
     line.replace(/\)[.,;:]$/u, ")"),
   );
 }
@@ -416,7 +416,7 @@ function hasTitle(line: string, afterQualification: boolean) {
   // can resume the syllabus. A standalone or punctuated title cannot.
   if (
     afterQualification &&
-    /^\p{Lu}\p{Ll}+(?: \p{Ll}{2,})+ \(\p{Lu}{3,}\)\.?$/u.test(line)
+    /^\p{Lu}\p{Ll}+(?: \p{Ll}{2,})* \(\p{Lu}{3,}\)\.?$/u.test(line)
   )
     return false;
   // Punctuation outside a parenthetical qualifier belongs to the entry.
