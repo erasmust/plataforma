@@ -195,6 +195,15 @@ describe("M7-02 bilateral thematic evidence", () => {
     ],
     ["shared extractionId", { before: { extractionId: origin.extractionId } }],
     ["unsafe edition URL", { before: { sourceUrl: unsafeUrl } }],
+    ["loopback URL", { before: { sourceUrl: "http://127.0.0.1/guide/2" } }],
+    [
+      "email query URL",
+      {
+        before: { sourceUrl: `${target.sourceUrl}?email=student@example.org` },
+      },
+    ],
+    ["leading space URL", { before: { sourceUrl: ` ${target.sourceUrl}` } }],
+    ["trailing space URL", { before: { sourceUrl: `${target.sourceUrl} ` } }],
     ["exact duplicate id", { dup: [targetFrag] }],
     [
       "case-variant duplicate id",

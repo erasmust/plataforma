@@ -15,6 +15,12 @@ const targets: [Type, typeof dest][] = [
 ];
 const defects = [
   ["private URL", { sourceUrl: "http://127.0.0.1/rules" }],
+  [
+    "email query URL",
+    { sourceUrl: "https://example.org/rules?email=student@example.org" },
+  ],
+  ["leading space URL", { sourceUrl: " https://example.org/rules" }],
+  ["trailing space URL", { sourceUrl: "https://example.org/rules " }],
   ["blank quote", { sourceQuote: "   " }],
 ] as const;
 const cases = targets.flatMap(([type, bad]) =>

@@ -35,10 +35,13 @@ const withRationale = (rationale: string): Patch =>
     ),
   }));
 
-const emptyDoubtCases: [string, Doubt][] = [
+const emptyDoubtCases: [string, Doubt | Patch][] = [
   ["empty code", { ...validDoubt, code: "" }],
   ["whitespace code", { ...validDoubt, code: "   " }],
   ["whitespace message", { ...validDoubt, message: "   " }],
+  ["dot-only message", { ...validDoubt, message: "." }],
+  ["zero-width message", { ...validDoubt, message: "\u200b" }],
+  ["symbol-only rationale", withRationale(".-+")],
 ];
 
 const approvalCases: [string, Patch][] = [
@@ -63,6 +66,18 @@ const approvalCases: [string, Patch][] = [
   [
     "rationale with 'convalidado'",
     withRationale("Temario convalidado por coincidencia en SQL."),
+  ],
+  [
+    "doubt code with 'convalidada'",
+    withDoubts([{ ...validDoubt, code: "convalidada" }]),
+  ],
+  [
+    "doubt message with zero-width 'aprobada'",
+    withDoubts([{ ...validDoubt, message: "Asignatura a\u200bprobada." }]),
+  ],
+  [
+    "rationale with zero-width 'convalidado'",
+    withRationale("Temario con\u200bvalidado por coincidencia en SQL."),
   ],
 ];
 
@@ -236,7 +251,8 @@ describe("M7-02 semester judgment integrity", () => {
 
   it.each(emptyDoubtCases)(
     "leaves target outside as sin_evaluar on %s",
-    (_, doubt) => expectTargetOutside(withDoubts([doubt])),
+    (_, c) =>
+      expectTargetOutside(typeof c === "function" ? c : withDoubts([c])),
   );
 
   it.each(approvalCases)(
