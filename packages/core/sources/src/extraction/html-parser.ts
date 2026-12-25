@@ -397,6 +397,87 @@ function structuredLines(text: string): string[] {
     .filter(Boolean);
 }
 
+const STRUCTURED_TOPIC_STOPWORDS = new Set([
+  "about",
+  "after",
+  "also",
+  "based",
+  "before",
+  "between",
+  "both",
+  "content",
+  "contents",
+  "course",
+  "courses",
+  "during",
+  "each",
+  "first",
+  "from",
+  "have",
+  "hour",
+  "hours",
+  "into",
+  "module",
+  "modules",
+  "more",
+  "most",
+  "only",
+  "other",
+  "over",
+  "part",
+  "parts",
+  "second",
+  "some",
+  "subject",
+  "subjects",
+  "such",
+  "syllabus",
+  "than",
+  "that",
+  "their",
+  "them",
+  "then",
+  "they",
+  "third",
+  "this",
+  "through",
+  "topic",
+  "topics",
+  "under",
+  "using",
+  "very",
+  "week",
+  "weeks",
+  "well",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "will",
+  "with",
+  "within",
+  "without",
+]);
+
+const STRUCTURED_PERSONAL_OR_AFFILIATION_TERM =
+  /(?<!\p{L})(?:person(?:s|nel)?|people|staff|member(?:s)?|faculty|department(?:s)?|institute(?:s)?|university|universities|college(?:s)?|school(?:s)?|division(?:s)?|office(?:s)?|dean(?:s)?|rector(?:s)?|director(?:s)?|professor(?:s)?|prof|doctor(?:s)?|teacher(?:s)?|tutor(?:s)?|assistant(?:s)?|researcher(?:s)?|author(?:s)?|supervisor(?:s)?|secretary|coordinator(?:s)?|chair(?:m[ae]n|wom[ae]n|persons?)?|council|committee|contact(?:s)?|room|building|phone|tel|email|mail|osoba|osoby|wydzia[łl]\p{L}*|instytu\p{L}*|katedr\p{L}*|zak[łl]ad\p{L}*|uczelni\p{L}*|pracownik\p{L}*|dziekan\p{L}*|profesor\p{L}*|doktor\p{L}*|kontakt\p{L}*|pok[oó]j\p{L}*|budyn\p{L}*)(?!\p{L})/iu;
+
+function extractContentsTerms(text: string): string[] {
+  const terms: string[] = [];
+  for (const match of text.toLowerCase().matchAll(/\p{L}{4,}/gu)) {
+    const word = match[0];
+    if (
+      !STRUCTURED_TOPIC_STOPWORDS.has(word) &&
+      !STRUCTURED_PERSONAL_OR_AFFILIATION_TERM.test(word)
+    ) {
+      terms.push(word);
+    }
+  }
+  return terms;
+}
+
 function structuredFieldReader(
   academicLabels: RegExp[],
   contents: ConnectorExtractionProfile["fields"]["contents"],
@@ -410,6 +491,23 @@ function structuredFieldReader(
     /^(?:course\s+)?assessment(?:\s+(?:methods?|criteria))?$/i,
   ];
   const compiled = new Map<RegExp, RegExp>();
+  const embeddedStaff = new Map<RegExp, RegExp>();
+
+  function containsStaffPattern(text: string, patterns?: RegExp[]): boolean {
+    for (const pattern of patterns ?? []) {
+      let matcher = embeddedStaff.get(pattern);
+      if (!matcher) {
+        const source = pattern.source.replace(/^\^/, "").replace(/\$$/, "");
+        matcher = new RegExp(
+          `(?<!\\p{L})(?:${source})(?!\\p{L})`,
+          `${pattern.flags.replace(/[gmyu]/g, "")}u`,
+        );
+        embeddedStaff.set(pattern, matcher);
+      }
+      if (matcher.test(text)) return true;
+    }
+    return false;
+  }
 
   // Match at a line boundary only. Multiline anchors delimit complete labels
   // while the profile's whitespace can span any number of breaks. Never build
@@ -507,19 +605,30 @@ function structuredFieldReader(
       rule.sectionHeadingPattern?.test(normalizeLine(heading.text)),
     ) ?? false;
 
-  function isNumberedTopic(line: string, staff?: RegExp[]) {
-    // Numbered staff lists also end in periods. Require sentence case, a
-    // connective and several full words, with no initials or internal stops.
+  function isNumberedTopic(
+    line: string,
+    staff: RegExp[] | undefined,
+    contentsTerms: ReadonlySet<string>,
+  ) {
+    // Numbered staff lists and lowercase affiliations can mimic sentence case.
+    // Never release free prose by shape alone: require a non-personal numbered
+    // topic corroborated by already-accepted terms in the same contents section.
+    if (contentsTerms.size === 0) return false;
     const prose =
       /^\d+(?:\.\d+)*[.)] (\p{Lu}\p{Ll}{2,}(?: \p{Ll}{2,}){3,})[.!?]$/u.exec(
         line,
       )?.[1];
-    return (
-      !!prose &&
-      / (?:and|or|of|for|in|with|to|on) /u.test(prose) &&
-      !matchesAny(prose, staff) &&
-      !matchesAny(prose, inlineValues)
-    );
+    if (
+      !prose ||
+      !/ (?:and|or|of|for|in|with|to|on) /u.test(prose) ||
+      matchesAny(prose, staff) ||
+      matchesAny(prose, inlineValues) ||
+      containsStaffPattern(prose, staff) ||
+      STRUCTURED_PERSONAL_OR_AFFILIATION_TERM.test(prose)
+    ) {
+      return false;
+    }
+    return extractContentsTerms(prose).some((term) => contentsTerms.has(term));
   }
   return { read, classify, isContentsHeading, isNumberedTopic };
 }
@@ -926,6 +1035,7 @@ function stripStructuredPiiInlineText(
   let bareLabelBlock: HTMLElement | null = null;
   let awaitingParent: HTMLElement | null = null;
   let inContents = false;
+  const contentsTerms = new Set<string>();
   let trailingBreak = false;
   const privateNodes = new Set<Node>();
   const parents = new Set<HTMLElement>();
@@ -957,6 +1067,7 @@ function stripStructuredPiiInlineText(
 
   const processLine = (
     kind: StructuredField["kind"],
+    text: string,
     nodes: Node[],
     block: HTMLElement,
     hasMoreInBlock: boolean,
@@ -983,7 +1094,18 @@ function stripStructuredPiiInlineText(
       block === privateBlock ||
       pendingValueBlock !== null ||
       (awaitingParent !== null && block === awaitingParent);
-    if (!inPrivateSpan) return;
+    if (!inPrivateSpan) {
+      if (
+        inContents &&
+        !HEADING_TAGS.has(block.tagName) &&
+        !customHeadings?.has(block)
+      ) {
+        for (const term of extractContentsTerms(text)) {
+          contentsTerms.add(term);
+        }
+      }
+      return;
+    }
     redactNodes(nodes);
     if (pendingValueBlock) {
       privateContainer = pendingValueBlock;
@@ -1026,7 +1148,7 @@ function stripStructuredPiiInlineText(
         kind === "text" &&
         inContents &&
         (separateParagraph || afterValue) &&
-        structuredFields.isNumberedTopic(first.text, patterns)
+        structuredFields.isNumberedTopic(first.text, patterns, contentsTerms)
       ) {
         // Release only this standalone topic. Ambiguous siblings still
         // belong to the private field until an explicit academic label.
@@ -1037,7 +1159,9 @@ function stripStructuredPiiInlineText(
         end === start + 1
           ? first.nodes
           : entries.slice(start, end).flatMap((entry) => entry.nodes);
-      processLine(kind, nodes, first.block, hasMoreInBlock(end - 1));
+      const text =
+        end === start + 1 ? first.text : lines.slice(start, end).join(" ");
+      processLine(kind, text, nodes, first.block, hasMoreInBlock(end - 1));
       valueSubblock =
         kind === "staff" || (kind === "text" && privateBlock === first.block)
           ? (entries[end - 1]?.subblock ?? null)
@@ -1058,6 +1182,7 @@ function stripStructuredPiiInlineText(
         flushBuffered();
         clearState();
         inContents = structuredFields.isContentsHeading(element);
+        contentsTerms.clear();
       },
       enterBlock: (element) => {
         flushBuffered();
