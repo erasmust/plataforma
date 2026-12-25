@@ -12,6 +12,8 @@ const row = (label: string, value: string) =>
   `<tr><th>${label}</th><td>${value}</td></tr>`;
 const english = row("Teaching language", "English");
 const heading = "<h2>Language of instruction</h2>";
+const international =
+  "<h2>Information in English to support internationalization</h2>";
 const card = (milan: boolean, rows: string, extra = "") => {
   const identity = milan
     ? row("Course", "012345 - Synthetic proof course") + row("Cfu", "5.00")
@@ -161,6 +163,62 @@ it("keeps conflicting labelled periods distinct from the same words in a heading
 
 describe("FU-09 language evidence", () => {
   const { extractionProfile, normalizer } = polimiConnector;
+  it.each([
+    [heading, "English"],
+    [international, "Course offered in English."],
+  ])(
+    "distinguishes plan text from a condition under %s",
+    async (title, language) => {
+      const prefix = title + `<p>${language}</p>`;
+      const plan = (note: string) =>
+        card(
+          true,
+          english,
+          prefix +
+            `<table><tbody><tr><th>Programme</th><th>Course</th></tr>${row("Note", note)}</tbody></table>`,
+        );
+      const table = plan("Only on request");
+      const paragraphs = card(
+        true,
+        english,
+        prefix + "<p>Programme: Course</p><p>Note: Only on request</p>",
+      );
+      const confirmed = await extractDocument(table, extractionProfile);
+      const conditional = await extractDocument(paragraphs, extractionProfile);
+      expect(confirmed.fields.languages).toEqual(["English"]);
+      expect(confirmed.qualityReport.needsReview).toBe(false);
+      expect(evidence(confirmed)).toEqual(["English", language]);
+      expect(conditional.fields.languages).toEqual([]);
+      expect(conditional.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(evidence(conditional)).toEqual([
+        "English",
+        `${language}\nProgramme: Course\nNote: Only on request`,
+      ]);
+      const a = await computeFingerprints(table, normalizer);
+      const b = await computeFingerprints(paragraphs, normalizer);
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizerVersion).toBe(normalizer.version);
+      expect(b.normalizerVersion).toBe(normalizer.version);
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+      const text = await normalizer.normalize(table);
+      expect(text).toContain("Programme: Course\nNote: Only on request");
+      expect(text).toContain(
+        JSON.stringify({
+          field: "languages",
+          value: "English",
+          reasons: [],
+          citations: evidence(confirmed),
+        }),
+      );
+      const changed = await computeFingerprints(
+        plan("Changed plan"),
+        normalizer,
+      );
+      expect(changed.normalizedTextSha256).not.toBe(a.normalizedTextSha256);
+    },
+  );
   it("keeps dynamic print dates out of both the text and the declaration evidence", async () => {
     const dated = (day: string) =>
       card(
@@ -173,6 +231,17 @@ describe("FU-09 language evidence", () => {
     const second = await computeFingerprints(dated("02"), normalizer);
     expect(first.fileSha256).not.toBe(second.fileSha256);
     expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+    const plain = card(
+      true,
+      english,
+      international + "<p>Course offered in English.</p>",
+    );
+    expect(first.normalizedTextSha256).toBe(
+      (await computeFingerprints(plain, normalizer)).normalizedTextSha256,
+    );
+    const result = await extractDocument(dated("01"), extractionProfile);
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.needsReview).toBe(false);
     expect(await normalizer.normalize(dated("01"))).not.toContain("01/12/2026");
   });
   it.each([

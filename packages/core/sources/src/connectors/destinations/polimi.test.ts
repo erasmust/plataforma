@@ -1424,9 +1424,9 @@ describe("FU-09 · course title evidence", () => {
     expect(
       result.fragments.find((f) => f.field === "title")?.locator.startOffset,
     ).toBe(result.document.sections[0]?.text.lastIndexOf("SYNTHETIC MODELS"));
-    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.5");
+    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.6");
     expect(result.extractorVersion).toBe(
-      "rules@1.0.0+polimi-scheda-html@1.2.5",
+      "rules@1.0.0+polimi-scheda-html@1.2.6",
     );
   });
 

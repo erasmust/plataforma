@@ -81,6 +81,8 @@ export type SelectorMatch = {
 
 export type ParsedHtmlResult = {
   document: StructuredDocument;
+  /** FU-09 only. Include the plan in the general text, never in field decisions. */
+  sectionsWithProgrammes?: StructuredSection[];
   checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
   checkCourseSections?: (clean: StructuredDocument) => {
     interrupted: Set<string>;
@@ -2534,6 +2536,7 @@ export function parseHtmlDocument(
       structuredInlineFields,
     );
 
+  let sectionsWithProgrammes: StructuredSection[] | undefined;
   if (courseRows && profile.htmlCourseRows) {
     // Let the standard privacy guards inspect the original table layout first.
     for (const table of courseRows.privateTables) {
@@ -2554,12 +2557,13 @@ export function parseHtmlDocument(
       row.remove();
       droppedPiiInlineZonesCount++;
     }
-    // Remove before walking sections: even plain table text can become
-    // contents or learning outcomes. AR-13 retains only the sanitized rows.
-    if (purpose === "extract") {
-      for (const table of courseRows.programmeTables) {
-        if (!courseRows.privateTables.has(table)) table.remove();
-      }
+    // Save the general text before removing plans. Both purposes then use
+    // the same DOM, sections and coverage checks for academic evidence.
+    if (purpose === "normalize" && courseRows.programmeTables.size) {
+      sectionsWithProgrammes = readHtmlSections(walk, customHeadingSet, {});
+    }
+    for (const table of courseRows.programmeTables) {
+      if (!courseRows.privateTables.has(table)) table.remove();
     }
   }
 
@@ -2571,6 +2575,7 @@ export function parseHtmlDocument(
   const ambiguousNameBoundary =
     droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
   return {
+    ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),
     ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
     ...(courseSections
