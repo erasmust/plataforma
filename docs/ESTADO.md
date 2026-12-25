@@ -24,6 +24,8 @@
 
 **Milán (#353, #21).** El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
 
+**Łódź (#21).** Antes de publicar nuevas fichas de FU-10, comprobar que los rótulos de responsabilidad académica y sus valores quedan fuera del temario y que se conserva el contenido contiguo.
+
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
@@ -131,6 +133,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#412). FU-10 excluye el campo de presidencia del consejo del programa en la extracción y la normalización de las fichas de Łódź.
 - 25/12/2026 · I1-11 (#409). FU-08 distingue la duración del examen de la cifra de créditos. Si las cifras son ambiguas, la ficha queda para revisión.
 - 25/12/2026 · I2-10 (#411). Se rechazan ediciones repetidas por lado y se comprueban las citas de catálogo al guardar borradores y crear versiones. Las versiones previas se conservan.
 - 25/12/2026 · I2-06a (#410). El motor cuenta cada asignatura de catálogo una sola vez por lado, aunque lleguen varias ediciones en uno o varios bloques.
@@ -140,4 +143,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.
 - 21/12/2026 · M5-01 (#273) e I1-17 (#235). Prueba de mesa de las condiciones de cada oferta con casos ficticios, sin programar. Solo se excluye con una norma con fuente y el dato conocido, y la versión guardada es inmutable. El cribado y la propuesta trabajan por institución y, sin indicarlo, usan la guía del último curso publicado y mezclan centros y niveles. Anotado en #235 el recuento sintético de FU-01 `1.8.0` (26 de 26). El cotejo privado de las 3.038 guías sigue pendiente.
 - 21/12/2026 · I2-05a (#29). Ensayo sintético que compara el reparto conjunto de candidatas con el actual por código de origen, sin cambiar la regla de producción (pruebas en `@ea/engine`). En modo parcial, la asignatura de origen que se queda sin candidata recibe una duda propia: recorte a K, con la cifra exacta de candidatas que le daría una, o catálogo agotado, que ampliar K no resuelve. Los textos no afirman estados académicos y la abstención se mantiene. Sin migraciones ni cambios en la web.
-- 20/12/2026 · M5-03, M5-06 e I1-20 (#316, #317, #318, #319 y #324). Pruebas de mesa sobre `main` con casos ficticios, sin programar. No existen campus, ciudad, gasto, preferencias ni precedentes. El explorador une idioma de docencia y requisito bajo «Idioma» y sus filtros ocultan sin aviso destinos con datos ausentes. Los indicadores de I2-13 suprimen grupos de menos de cinco, pero el recuento de suprimidos y la comparación entre ejecuciones permiten deducir datos ocultos. Las propuestas esperan una decisión (PR-22).

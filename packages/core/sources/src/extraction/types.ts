@@ -330,6 +330,13 @@ export type PiiProfileRules = {
   inlineLabelPatterns?: RegExp[];
   /** Single-line inline PII patterns (e.g. space-delimited `LECTURER <Name>`) dropped without consuming the next line. */
   inlineLinePatterns?: RegExp[];
+  /**
+   * Respect HTML structural boundaries for inline PII fields and vertical
+   * `<th>`/`<td>` key-value tables: keep vertical key-value tables for
+   * row-level redaction, redact `<br>`-split values inside the same container,
+   * and stop empty bare labels at container/cell boundaries.
+   */
+  htmlStructuredInlineFields?: boolean;
   /** Personal directory or profile URL patterns to strip from text. */
   personalUrlPatterns?: RegExp[];
   /**
