@@ -120,6 +120,26 @@ function assertHonestDisjoint(combo: Combination) {
 }
 
 describe("rehearseSemester allocation and alternatives", () => {
+  it("uses normalized vector keys and falls back on ambiguous aliases", () => {
+    const o = edition("origin", "abc");
+    const d = edition("destination", "abc");
+    const vectorsByEditionId = new Map([
+      [o.editionId.toUpperCase(), [1, 0]],
+      [d.editionId.toUpperCase(), [1, 0]],
+    ]);
+    const args = input({
+      originEditions: [o],
+      destinationEditions: [d],
+      selectedOriginCourseIds: [o.courseId],
+      vectorsByEditionId,
+    });
+    expect(rehearseSemester(args).candidates[0]?.rankingMode).toBe("hybrid");
+    vectorsByEditionId.set(d.editionId, [0, 1]);
+    expect(rehearseSemester(args).candidates[0]?.rankingMode).toBe(
+      "lexical_only",
+    );
+  });
+
   it("returns no combination when selection is empty, missing, or has no destinations", () => {
     const oAlg = edition("origin", "alg", {
       title: "algorithms",
@@ -583,6 +603,10 @@ describe("rehearseSemester allocation and alternatives", () => {
     assertHonestDisjoint(distinctAlt);
     expect(pairsOf(distinctAlt)).toEqual([[oAlg.editionId, dBd.editionId]]);
     expect(distinctAlt.uncoveredCourseIds).toEqual([oBd.courseId]);
+    expect(distinctAlt.exhaustion).toMatchObject([
+      { origin: oBd, reason: "k_cut", candidatesNeeded: 3 },
+    ]);
+    expect(withSpare.alternatives[0]?.uncoveredCourseIds).toEqual([]);
 
     // D30 stability: withdrawing a used destination from topK preserves full-catalogue
     // pair scores instead of recomputing corpus IDF and inverting d-a above d-b.

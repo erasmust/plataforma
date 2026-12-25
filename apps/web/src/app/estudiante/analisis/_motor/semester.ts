@@ -6,6 +6,8 @@ import {
   type BaseLayerExcludedCourse,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
+  compareExactCredits,
+  ExactCreditError,
   explainOriginsWithoutCandidate,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
@@ -53,6 +55,7 @@ export type SemesterRehearsal = {
   alternatives: Combination[];
   selectedCourseIds: string[];
   missingOriginCourseIds: string[];
+  creditIssues: { code: "unsupported_credit_precision"; editionId: string }[];
   unverifiedEditionIds: string[];
   excludedByRuleIds: string[];
   excludedByRule: BaseLayerExcludedCourse[];
@@ -142,9 +145,34 @@ function scopeEditions(input: SemesterInput, selected: ReadonlySet<string>) {
   };
 }
 
+function usableCredits(edition: AnalysisEditionInput): boolean {
+  try {
+    return (
+      !!edition.creditsSystem.trim() &&
+      compareExactCredits(edition.creditsValue, "0") > 0
+    );
+  } catch (error) {
+    if (error instanceof ExactCreditError) return false;
+    throw error;
+  }
+}
+
 function credits(editions: AnalysisEditionInput[]): Credits {
   const { total, system, mixedSystems } = sumEditionCredits(editions);
   return mixedSystems || system === "unknown" ? null : { total, system };
+}
+
+function normalizedVectors(vectors: SemesterInput["vectorsByEditionId"]) {
+  if (!vectors) return undefined;
+  const result = new Map<string, readonly number[]>();
+  const seen = new Set<string>();
+  for (const [key, vector] of vectors) {
+    const id = identity(key);
+    if (seen.has(id)) result.delete(id);
+    else result.set(id, vector);
+    seen.add(id);
+  }
+  return result;
 }
 
 /** Synthetic placements only. The persisted analysis identifies a university,
@@ -154,11 +182,25 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     input.selectedOriginCourseIds.map(identity).filter(Boolean),
   );
   const selectedCourseIds = [...selected].sort();
-  const { originEditions, destinationEditions, links, unverifiedEditionIds } =
-    scopeEditions(input, selected);
+  const scoped = scopeEditions(input, selected);
+  const { links, unverifiedEditionIds } = scoped;
+  // The allocator consumes a place before the engine validates the block.
+  // Keep the rejection visible even when there are no surviving blocks.
+  const creditIssues: SemesterRehearsal["creditIssues"] = [];
+  function admit(edition: AnalysisEditionInput) {
+    if (usableCredits(edition)) return true;
+    creditIssues.push({
+      code: "unsupported_credit_precision",
+      editionId: edition.editionId,
+    });
+    return false;
+  }
+  const originEditions = scoped.originEditions.filter(admit);
+  const destinationEditions = scoped.destinationEditions.filter(admit);
   const { topCandidates, allCandidates, excludedByRule } =
     selectBaseLayerCandidates({
       ...input,
+      vectorsByEditionId: normalizedVectors(input.vectorsByEditionId),
       originEditions,
       destinationEditions,
     });
@@ -205,6 +247,11 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
         consideredCandidates: candidates,
         eligibleCandidates: allCandidates.filter(retained),
         excludedByRuleCount: excludedByRule.length,
+      }).map((item) => {
+        // The removed edition was inside the original cut. Count its
+        // position when reporting how far the caller must expand topK.
+        if (!removedId || item.candidatesNeeded === null) return item;
+        return { ...item, candidatesNeeded: item.candidatesNeeded + 1 };
       }),
     };
   }
@@ -225,8 +272,9 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     initial,
     alternatives,
     selectedCourseIds,
+    creditIssues,
     missingOriginCourseIds: selectedCourseIds.filter(
-      (id) => !originEditions.some((e) => e.courseId === id),
+      (id) => !scoped.originEditions.some((e) => e.courseId === id),
     ),
     unverifiedEditionIds,
     excludedByRule,

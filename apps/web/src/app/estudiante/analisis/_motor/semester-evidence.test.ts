@@ -139,6 +139,60 @@ async function evaluatePair(destination: AnalysisEditionInput, quote: string) {
 }
 
 describe("M7-02 semester evidence", () => {
+  it.each([
+    { creditsValue: "0" },
+    { creditsValue: "" },
+    { creditsValue: "1.0000000000000000001" },
+    { creditsSystem: " " },
+  ])(
+    "reports unusable credits before the cut and allocation: %o",
+    (invalid) => {
+      const bad = { ...edition(2), ...invalid };
+      const result = rehearseSemester({
+        ...input,
+        topK: 1,
+        destinationEditions: [bad, edition(3)],
+      });
+      expect(result.initial?.destinations).toEqual([edition(3)]);
+      expect(result.initial?.uncoveredCourseIds).toEqual([]);
+      expect(result.creditIssues).toEqual([
+        { code: "unsupported_credit_precision", editionId: bad.editionId },
+      ]);
+      const empty = rehearseSemester({ ...input, destinationEditions: [bad] });
+      expect(empty.initial).toBeNull();
+      expect(empty.creditIssues).toEqual(result.creditIssues);
+    },
+  );
+
+  it("does not reserve a place for an invalid origin or mix origin periods", () => {
+    const other = { ...edition(4), institutionId: "home" };
+    const later = {
+      ...edition(5),
+      institutionId: "home",
+      periodNormalized: "S2" as const,
+    };
+    const result = rehearseSemester({
+      ...input,
+      originEditions: [{ ...origin, creditsValue: "0" }, other, later],
+      selectedOriginCourseIds: [
+        origin.courseId,
+        other.courseId,
+        later.courseId,
+      ],
+      topK: 1,
+    });
+    expect(result.initial?.origins).toEqual([other]);
+    expect(result.initial?.uncoveredCourseIds).toEqual([
+      origin.courseId,
+      later.courseId,
+    ]);
+    expect(result.creditIssues).toEqual([
+      { code: "unsupported_credit_precision", editionId: origin.editionId },
+    ]);
+    expect(result.missingOriginCourseIds).toEqual([later.courseId]);
+    expect(result.initial?.exhaustion).toEqual([]);
+  });
+
   it("explains the original cut and distinguishes a missing guide from exhaustion", () => {
     const second = { ...edition(4), institutionId: "home" };
     const selection = {
