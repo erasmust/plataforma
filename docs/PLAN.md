@@ -220,7 +220,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 ### I1-11 · Conectores de destino
 - **Módulos:** `sources`. **Crítico:** sí. **Depende de** I1-10, I1-16 y de una evaluación por fuente, igual que I1-04.
 - **Qué:** un conector genérico configurable (HTML o PDF con mapa de campos) y, solo si hace falta, conectores específicos.
-- **Hecho cuando:** las guías de los destinos elegidos están capturadas y extraídas en `pruebas`.
+- **Hecho cuando:** las guías de los destinos elegidos están capturadas y extraídas en `pruebas`. En #393 preparar las fichas de D41 y documentar las condiciones de cada fuente y la titulación antes de desarrollar conectores. Comprobar el alcance del ensayo manual con #420 y que la ausencia de guías no acredita compatibilidad.
 
 ### I1-18 · Destinos adicionales de Ingeniería del Software de la URJC (#253)
 - **Módulos:** `sources`, `catalog` y comprobación con el motor existente. **Crítico:** sí. **Depende de** I1-10, I1-16 y la evaluación de cada fuente como en I1-04.
@@ -244,12 +244,12 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Módulos:** `apps/web`, `catalog`, `sources`, `institutions`. **Crítico:** sí (fuentes y visibilidad del equipo, D09).
 - **Qué:** ampliar `/equipo/cobertura` con una matriz de solo lectura por destino, centro, oferta, curso y periodo, limitada a los destinos de I1-10 e I1-18. Cada celda separa cinco etapas: fuente activa, captura, extracción, revisión y publicación. La aplicabilidad a la oferta se muestra aparte y solo con dato y cita. Cada recuento lleva su denominador. Sin inventario completo no hay porcentaje global.
 - **Arquitectura:**
-  - entregar el inventario y el registro de pilotos en una carpeta privada que el servidor solo pueda leer, con responsable identificado (D31, #336).
+  - entregar el inventario y el registro de pilotos en una carpeta privada que el servidor solo pueda leer, con responsable identificado (D31, #336). El montaje y la carga quedan en pausa (D42).
   - consulta nueva junto a `listReviewCoverage` en `packages/core/catalog/src/coverage.ts`, componiendo la evidencia por guía de `@ea/sources`, las ofertas de `@ea/institutions` y las ediciones vigentes de `catalog`. El inventario debe acreditar el alcance de cada entrada. Los totales de una institución no permiten atribuir una guía a una oferta. Sin importar esquemas ajenos (ADR-014);
   - función pura que construye la matriz y la compara con la edición anterior de cada curso, para señalar qué celda cambió sin tocar las demás;
   - página `apps/web/src/app/equipo/cobertura/` con la misma acción `team.sources.read` y el segundo factor del equipo. Sin acciones nuevas en `authorize`;
   - textos en `messages/es.json`; 0 migraciones; 0 escrituras.
-- **Hecho cuando:** con un lote ficticio de diez entradas (siete publicadas, dos pendientes y una sin guía) la matriz muestra 7 de 10 y nunca un porcentaje sin inventario. Un fallo de descarga no figura como plaza retirada. Ninguna ficha pendiente cuenta como cobertura confirmada. Pruebas de la función pura, prueba de integración contra PostgreSQL y casos negativos de acceso (visitante, estudiante, equipo sin segundo factor).
+- **Hecho cuando:** con un lote ficticio de diez entradas (siete publicadas, dos pendientes y una sin guía) la matriz muestra 7 de 10 y nunca un porcentaje sin inventario. Un fallo de descarga no figura como plaza retirada. Ninguna ficha pendiente cuenta como cobertura confirmada. Pruebas de la función pura, prueba de integración contra PostgreSQL y casos negativos de acceso (visitante, estudiante, equipo sin segundo factor). La comprobación local de D42 usa datos ficticios y cubre integridad, aislamiento, reversión y separación entre cobertura parcial y vínculo acreditado.
 - **Fuera:** señalar un campo incorrecto (necesita tabla, acción de permiso y retención), avisos a estudiantes, nuevos conectores, publicación automática y destinos fuera de los pilotos (incremento 4).
 
 ### I1-13 · Catálogo público
@@ -283,6 +283,10 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Fuera:** el borrado de cuentas y datos de usuarios (S-07).
 
 ### I1-14 · Cierre del incremento 1
+- **Dos cambios previos a la primera publicación en pruebas** (D38, [#24](https://github.com/erasmust/plataforma/issues/24)). Ambos son críticos y requieren pruebas con datos ficticios, revisión independiente D09 y migraciones reversibles que preserven los datos.
+  - [#456](https://github.com/erasmust/plataforma/issues/456) · El equipo registra la versión y su vigencia con URL y cita literal, mediante fechas exactas o cursos académicos según la fuente. Conservar los registros por día. Permitir un único curso acreditado sin atribuir un día, continuidad o cohorte. Rechazar límites incoherentes, precisiones mezcladas y falta de evidencia. Limitar los cambios del formulario a los campos necesarios.
+  - [#457](https://github.com/erasmust/plataforma/issues/457) · El servidor determina cuándo el origen exige plan. Verificar la institución, la versión y la vigencia acreditada para la edición y el curso. Si falta un vínculo obligatorio o alguno es ajeno, está sustituido, caducado o sin acreditar, rechazar la operación completa sin decisión terminal ni cambios de catálogo. Conservar destinos sin obligación de plan y varios planes válidos. Probar permisos, doble envío y aislamiento de las ediciones de una misma asignatura entre planes y cursos.
+  - Tras verificar ambos cambios desplegados en pruebas, comprobar el alta de un plan, la publicación vinculada de una edición y su consulta como visitante con curso, fecha y fuente. Comprobar la ausencia en planes ajenos. El ensayo no completa por sí solo el incremento.
 - **Qué:**
   - medir la cobertura y el tiempo y coste por guía;
   - observación con 1–2 estudiantes reales que revisan si los datos de su titulación son correctos (sin cuentas reales en las pruebas);
@@ -420,7 +424,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
   - borrador con guardado automático y detección de conflictos;
   - «Guardar versión» inmutable con clave de idempotencia;
   - la versión es **el objeto que revisará la coordinación** (incremento 5): guarda referencias exactas a las ediciones, normas, análisis y fragmentos citados, y se puede mostrar y compartir tal como se guardó, sin recalcular nada;
-  - exportación en PDF marcada «No oficial», con fuentes, fechas y dudas.
+  - exportación en PDF marcada «No oficial», con fuentes y fechas. Para M7-03 aplicar D43 a la selección de dudas abiertas sin regenerar las versiones previas.
 - **Hecho cuando:** hay pruebas de idempotencia, de conflicto y de inmutabilidad, y una versión guardada se muestra igual aunque después cambien sus fuentes.
 
 ### I2-11 · Puerta de evaluación
@@ -431,16 +435,16 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Hecho cuando:** ningún cambio del motor se integra con errores críticos.
 
 ### I2-13 · Indicadores de valor para la universidad
-- **Módulos:** `mobility` y un informe del worker. **Crítico:** sí (datos). Decisión D17.
+- **Módulos:** `mobility` y un informe del worker. **Crítico:** sí (datos). Decisiones D17 y D40 (#397).
 - **Qué:**
   - calcular desde el primer estudiante real, **con los datos que `mobility` ya guarda** (borradores, versiones y dudas, con sus fechas) y sin eventos nuevos en `@ea/audit`:
     - el tiempo desde el primer borrador hasta la primera versión;
     - el número de versiones por propuesta;
     - las dudas abiertas en cada versión y cuántas se cierran antes de la versión final;
-  - un informe agregado por titulación y curso, que no muestra ningún grupo por debajo de un número mínimo de casos (se fija en el paquete) para que no se pueda identificar a nadie;
+  - un informe agregado por titulación y curso con la protección estadística de D40.
   - «propuestas devueltas con cambios» solo se mide si el estudiante lo declara como hecho externo, hasta que exista la revisión (incremento 5).
-- **Hecho cuando:** el informe sale en `pruebas` con datos ficticios, y hay pruebas de que el informe no contiene correos, textos ni nada que identifique a una persona.
-- **Fuera:** el panel para universidades (incremento 7) y abrir el módulo de seguimiento antes de tiempo (R-02).
+- **Hecho cuando:** el informe sale en `pruebas` con datos ficticios, y hay pruebas de que el informe no contiene correos, textos ni nada que identifique a una persona. Verificar D09, los límites de supresión por grupo y por métrica y que cifras, consultas sucesivas y registros mantienen ocultos los grupos suprimidos. Comprobar que solo los cursos cerrados pueden entrar en un informe externo.
+- **Fuera:** publicación externa, permisos nuevos, el panel para universidades (incremento 7) y abrir el módulo de seguimiento antes de tiempo (R-02).
 
 ### I2-12 · Cierre del incremento 2
 - **Requisito previo:** S-03 cerrada con la red privada de S-13 antes de incorporar datos de estudiantes reales.
@@ -500,7 +504,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 | S-14 | Textos legales: privacidad, aviso legal y cookies, tras la consulta profesional (D13, I-06) | Antes del lanzamiento público | Sí |
 | S-15 | Auditoría protegida en la base (AR-10): un disparador rechaza modificar o borrar filas de `audit.event`, con una prueba de integración que lo intenta. **Mientras la aplicación se conecte como administrador (`eaadmin`), solo protege frente a errores**, porque el administrador puede desactivar el disparador. La protección frente a la propia aplicación llega con el usuario sin privilegios de S-02 | En paralelo; hecho antes de cerrar el incremento 1 | Sí |
 | S-16 | Aviso diario del worker (#72): un flujo de GitHub, después de la ejecución de las 03:00 UTC, comprueba con la identidad de Azure que `ea-pruebas-jobs-env` sigue en modo `WorkloadProfiles` y que la última ejecución de `ea-pruebas-worker` es de las últimas 26 h y terminó bien. Si no, abre o actualiza una issue de aviso. Sin coste | Ya | Sí |
-| S-17 | Borrado de datos mutables de movilidad y endurecimiento de privacidad (#129). **Primera fase, sin migraciones y sin tocar nada pendiente de Q-06:** (1) al borrar la cuenta (S-07) se eliminan, de forma atómica e idempotente, `mobility.student_context`, `mobility.destination_interest` y `mobility.proposal_draft` del usuario, mediante un punto de extensión de `@ea/identity` que `@ea/mobility` rellena desde `apps/web` (ADR-014); (2) `GET /api/estudiante/propuestas/versiones/[versionId]/exportar` pasa a ser de solo lectura (`404` si el PDF aún no existe; solo `POST` lo genera); (3) las lecturas y escrituras por identificador de destinos, borradores, versiones y exportaciones responden siempre `403` sin revelar si el UUID existe; (4) el aviso de `/cuenta/seguridad` describe con exactitud qué se elimina y qué no. **Diferido a Q-06 (#56):** `mobility.proposal_version`, `mobility.proposal_export`, los blobs `exports/` de `@ea/files` y el disparador `proposal_version_immutable` no se modifican ni se debilitan hasta la consulta legal. D09 | Antes de estudiantes reales (primera fase); el resto, tras Q-06 | Sí |
+| S-17 | **Ensayo aislado (#464, D45).** Con datos ficticios, probar caducidad y borrado verificable e idempotente por tipo de dato y finalidad. Comprobar usos concurrentes, falta de finalidad y límites de D18. Mantener la continuidad de cada uso solo mientras esté justificado y permitido. Conservar los plazos, los permisos y el comportamiento reales hasta Q-06 y #56. Borrado de datos mutables de movilidad y endurecimiento de privacidad (#129). **Primera fase, sin migraciones y sin tocar nada pendiente de Q-06:** (1) al borrar la cuenta (S-07) se eliminan, de forma atómica e idempotente, `mobility.student_context`, `mobility.destination_interest` y `mobility.proposal_draft` del usuario, mediante un punto de extensión de `@ea/identity` que `@ea/mobility` rellena desde `apps/web` (ADR-014); (2) `GET /api/estudiante/propuestas/versiones/[versionId]/exportar` pasa a ser de solo lectura (`404` si el PDF aún no existe; solo `POST` lo genera); (3) las lecturas y escrituras por identificador de destinos, borradores, versiones y exportaciones responden siempre `403` sin revelar si el UUID existe; (4) el aviso de `/cuenta/seguridad` describe con exactitud qué se elimina y qué no. **Diferido a Q-06 (#56):** `mobility.proposal_version`, `mobility.proposal_export`, los blobs `exports/` de `@ea/files` y el disparador `proposal_version_immutable` no se modifican ni se debilitan hasta la consulta legal. D09 | Antes de estudiantes reales (primera fase); el resto, tras Q-06 | Sí |
 | S-18 | Verificación de PR por riesgo ([#295](https://github.com/erasmust/plataforma/issues/295)). La guía y la plantilla indican las pruebas y revisiones por nivel, cuándo hace falta el visto bueno humano, cómo delegar la integración y cómo prevenir errores repetidos. La CI de solo lectura comprueba el nivel y los cuatro campos de trazabilidad al abrir, editar, actualizar o reabrir la PR. Se exime a los bots | Ya | Sí |
 | S-19 | Segunda opinión opcional con Antigravity ([#299](https://github.com/erasmust/plataforma/issues/299), PR-19). Para una PR amarilla o roja abierta en este repositorio, comprobar que el diff y los archivos corresponden a las revisiones exactas de base y cabeza. Validar las herramientas, la respuesta y la vigencia de ambas revisiones antes de mostrar la opinión en español o publicarla. El coordinador solo puede publicarla por orden expresa y una vez por SHA de cabeza. Probar cambios de revisión y fallos con ejecutables simulados y completar una prueba real sobre una PR estable sin publicar. La opinión es consultiva y queda fuera de CI. | Tras S-18, bajo demanda | Sí |
 | S-20 | Protección antes de usar datos reales (#334). Cuatro entregas independientes. Verificar las cabeceras de protección en el navegador. Revocar las demás sesiones al activar el segundo factor y comprobar la vigencia de las sesiones de equipo. Igualar la respuesta al consultar un perfil ajeno o inexistente. Limitar cada descarga a la dirección validada, incluidas las redirecciones. En cada entrega comprobar el caso permitido y la denegación con recursos ficticios. | Ya, antes de estudiantes reales | Sí |
@@ -509,6 +513,7 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 | S-23 | Evaluación de agentes (#298). Comparar cinco casos fijos con datos ficticios y criterios independientes del cambio evaluado. Medir reproducción previa, respeto del alcance, conservación de controles, petición de autorización y rigor del texto académico. Registrar resultado por caso y consumo. | Ya, sin servicios de pago | Sin cambios de producto |
 | S-24 | Nombre público (#288, MA-05). Usar Erasmust en correos y altas nuevas del segundo factor. Comprobar con cuentas ficticias que funcionan el alta, el acceso previo y la recuperación. Aplicar el nombre en los PDF de versiones nuevas. Probar también el primer PDF de una versión anterior y la descarga de uno ya generado. | Ya, sin cambiar configuración externa | Sí |
 | S-25 | Controles preventivos de integración (#296, PR-20). Desactivar la persistencia de credenciales en el paso de descarga del repositorio de CI y comprobar en pruebas los flujos vigentes. Verificar permisos explícitos, acciones fijadas por SHA, descarga sin credenciales persistentes, ausencia de `pull_request_target` y de filtros de rutas o condiciones que omitan los trabajos `ci` o `pr-body`. Comprobar `pr-body` al abrir, editar, actualizar y reabrir una PR. Conservar las condiciones del despliegue existente. | Tras S-18 | Sí |
+| S-26 | Presupuesto de tiempo del trabajo `ci` ([#398](https://github.com/erasmust/plataforma/issues/398), PR-23). Ampliar de 10 a 20 minutos exclusivamente `timeout-minutes` del trabajo `ci` en `.github/workflows/ci.yml`, sin modificar otros ajustes ni omitir pruebas. Riesgo rojo (D09): requiere verificación independiente del diff exacto, CI en verde y verificación de la ejecución tras integrar en `main`. | Tras incorporar este plan | Sí |
 
 ### 7.2 Fase M · Marca, diseño y experiencia
 
@@ -589,7 +594,7 @@ En cada issue registrar el caso, el resultado observable, las dudas y el siguien
 | M5-02 | Simular preferencias (#274), sustitución de una asignatura (#275), trámites y responsables (#276) y comparación de gastos y ayudas (#277). | Mostrar qué cambiaría antes de viajar, qué documentos y plazos requieren revisión y qué gastos quedan sin cubrir o por comprobar. Sin ofertas comerciales. |
 | M5-03 | Ensayar preferencias (#317) y precedentes con contexto y vigencia (#319). | Explicar una sugerencia y contrastar un caso vigente, otro caducado y otro sin datos. La universidad decide. Sin modificar el motor. |
 | M5-04 | Simular la revisión por un centro (#278) y coordinar el recorrido (#306). Asignar y reasignar (#309), compartir y retirar una versión (#310), gestionar una bandeja (#311), conversar (#312), solicitar cambios por materia (#313) y avisar (#314). | Cronometrar la revisión de un caso ficticio. Registrar por actor qué se puede ver antes y después de retirar el acceso o reasignar. Ningún mensaje debe conceder permisos ni convertir la revisión en una decisión de la universidad. |
-| M5-05 | Simular el itinerario desde la elección (#320), la llegada y una incidencia (#321) hasta el regreso (#322). | Registrar por etapa la acción, el responsable, la evidencia y el trámite pendiente. Separar hechos oficiales y recordatorios. |
+| M5-05 | Simular en el backend la movilidad desde la elección (#320) hasta el regreso (#322), incluida la llegada y una incidencia (#321). Empezar por tareas y recordatorios privados (#462, D44), después preparar la revisión semestral por el equipo de las fuentes oficiales de llegada y regreso (#463). | Registrar por etapa la acción, el responsable, la evidencia y el trámite pendiente. Con datos ficticios, verificar titularidad, denegación ajena, caducidad y reapertura por etapa (#129). Separar recordatorios, trámites y hechos oficiales. Simular enlaces rotos, pendientes y de acceso restringido por ámbito sin contactar servicios ni actualizar la fecha de verificación sin evidencia. Sin permisos universitarios. |
 | M5-06 | Simular administración de centros y vigencias (#323), indicadores agregados (#324) y continuidad con el canal oficial (#325). | Explicar el efecto del vencimiento, mostrar utilidad y coste sin exponer a una persona e identificar el paso que corresponde al campus. Sin conexiones ni permisos reales. |
 | M5-07 | Evaluar riesgos del apoyo voluntario entre estudiantes (#326). | Ejemplos ficticios de exposición de identidad, moderación y retirada. Anotar medidas y dudas antes de plantear un servicio. Sin contactar a personas. |
 | M5-08 | Preparar con #62 los guiones para I2-12 (#36) e I3-06 (#42). | Definir con ejemplos ficticios qué observar en la propuesta y la elección de destino. El cierre exige las ventanas reales y las condiciones para trabajar con estudiantes. |
@@ -609,7 +614,7 @@ El ensayo M5-04 se conserva. Sus casos de reparto, bandeja, conversación y reti
 Reutilizar el Explorador para tabla, ficha y comparación por oferta, campus y periodo. Mostrar las fuentes, qué falta y cuántos destinos se analizaron.
 
 - **Inicio.** Tras integrar el plan M7, usar datos ficticios. Para datos reales hacen falta ofertas y guías revisadas.
-- **Aceptación.** Probar dos ofertas de una universidad, un destino sin datos y otro descartado por norma. Mostrar «Sin analizar» con motivo cuando corresponda. Toda cifra debe tener evidencia. Contrastar #396 sin asumir su alcance completo.
+- **Aceptación.** Probar dos ofertas de una universidad, un destino sin datos y otro descartado por norma. Mostrar «Sin analizar» con motivo cuando corresponda. Toda cifra debe tener evidencia. Verificar la identidad y las revisiones de D39, las citas por afirmación y los vínculos por edición. Cubrir en pruebas de backend los puntos 1–4 de #396 recogidos en D39.
 
 #### M7-02 · Generar el semestre recomendado y sus alternativas (#416, P0)
 
@@ -623,6 +628,8 @@ Usar el motor vigente con las materias seleccionadas y destacar la mejor combina
 Llevar una combinación al borrador. Permitir cambiar materias, revisar dudas y guardar una nueva versión con PDF «NO OFICIAL» que descarga el titular para coordinación (D19 y D23). Quedan fuera el envío y el acceso de terceros.
 
 - **Inicio.** Integración tras M7-02 y validaciones de #411. Antes se pueden preparar casos ficticios.
+- **Dudas y PDF (#460, D43).** Ensayar con datos ficticios la exportación de la propuesta, justificaciones, fuentes y únicamente las dudas abiertas elegidas por el titular. Excluir las notas privadas, las dudas resueltas y cualquier selección ajena, obsoleta o revocada. Sin selección, no exportar dudas. Al sustituir una materia conservar las dudas vinculadas a la anterior, sin reasignarlas. El titular decide si las conserva o las elimina.
+- **Comparación (#461, D43).** Ensayar altas, bajas y cambios de asignatura, edición, versión de guía, créditos, periodo, campus, universidad, curso y equivalencias, incluso con el mismo código. Distinguir datos ausentes de diferencias acreditadas. Verificar el permiso para ambas versiones antes de comparar. Mantener las versiones anteriores intactas y coordinar con #313 y #320. Ninguno de los dos ensayos habilita envíos ni amplía la visibilidad.
 - **Aceptación.** Sustituir una materia y comprobar que totales y citas coinciden en pantalla y PDF. Conservar la versión previa. Al copiar o editar comprobar D21, incluido «Sin evaluar» y «Sin evaluar · añadido por ti» en los bloques manuales. Probar acceso ajeno denegado y repetir el guardado. La universidad decide.
 
 #### M7-04 · Organizar la navegación del estudiante (#418, P1)
@@ -648,10 +655,10 @@ Diseñar la aportación opcional cuando falte una guía. Priorizar enlace oficia
 
 #### M7-07 · Guardar destinos y recuperar una comparación (#421, P1)
 
-Guardar ofertas diferenciando campus y periodo. Recuperar la selección propia y detectar cambios de disponibilidad.
+Guardar y recuperar la selección propia según la identidad de D39.
 
 - **Inicio.** Tras definir la identidad de oferta en M7-01. Revisar permisos y persistencia antes de integrar.
-- **Aceptación.** Probar guardado repetido, retirada, oferta caducada y acceso ajeno denegado. Volver a la ficha correcta sin mezclar campus.
+- **Aceptación.** Probar dos sedes y dos semestres de una universidad, guardado idempotente, retirada, recuperación de la ficha correcta y borrado de cuenta. Con dos titulares ficticios, verificar que retirar una oferta o borrar una cuenta conserva intactos los guardados del otro titular. Comprobar los avisos de revisión y la conservación del original y de los destinos anteriores. Probar una oferta caducada. Denegar por igual el acceso ajeno y a un recurso inexistente. Comprobar que se rechazan los privilegios extra según D39.
 
 ## 8. Incrementos 4–8
 

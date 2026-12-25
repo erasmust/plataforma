@@ -1,8 +1,9 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
 import { type FileStore, getFileStore } from "@ea/files";
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { lockCaptureOriginal } from "../capture-lock.ts";
+import { guideExtraction } from "../guide-provenance.ts";
 import {
   CaptureNotFoundError,
   type CaptureReviewRecord,
@@ -214,12 +215,13 @@ export async function getExtractionOrigin(
       captureStatus: capture.status,
       fileKey: capture.fileKey,
       institutionId: source.institutionId,
+      connector: source.connector,
       sourceUrl: capture.sourceUrl,
     })
     .from(extraction)
     .innerJoin(capture, eq(extraction.captureId, capture.id))
     .innerJoin(source, eq(capture.sourceId, source.id))
-    .where(eq(extraction.id, extractionId));
+    .where(and(eq(extraction.id, extractionId), guideExtraction()));
   if (
     row?.captureStatus !== "downloaded" ||
     !row.fileKey ||
@@ -248,6 +250,7 @@ export async function getExtractionOrigin(
     captureId: row.captureId,
     capturedAt: row.capturedAt,
     institutionId: row.institutionId,
+    connector: row.connector,
     sourceUrl: row.sourceUrl,
     reviewed: review?.valid ?? false,
   };

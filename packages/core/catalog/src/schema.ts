@@ -8,6 +8,7 @@ import {
   jsonb,
   numeric,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -122,6 +123,36 @@ export const planCourse = catalog.table(
         OR (${table.creditsValue} IS NOT NULL AND ${table.creditsSystem} IS NOT NULL
           AND ${table.creditsValue} > 0 AND ${table.creditsValue} < 'Infinity'::numeric)`,
     ),
+  ],
+);
+
+export const planCourseEdition = catalog.table(
+  "plan_course_edition",
+  {
+    studyPlanId: uuid("study_plan_id").notNull(),
+    courseId: uuid("course_id").notNull(),
+    academicYear: text("academic_year").notNull(),
+    editionId: uuid("edition_id").notNull(),
+    // The review may reuse an edition published from a different extraction.
+    extractionId: uuid("extraction_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.studyPlanId, table.editionId] }),
+    foreignKey({
+      name: "plan_course_edition_membership_fk",
+      columns: [table.studyPlanId, table.courseId],
+      foreignColumns: [planCourse.studyPlanId, planCourse.courseId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "plan_course_edition_edition_fk",
+      columns: [table.courseId, table.academicYear, table.editionId],
+      foreignColumns: [
+        courseEdition.courseId,
+        courseEdition.academicYear,
+        courseEdition.id,
+      ],
+    }).onDelete("restrict"),
+    index("plan_course_edition_edition_idx").on(table.editionId),
   ],
 );
 
