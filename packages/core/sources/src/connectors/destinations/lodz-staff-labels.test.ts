@@ -2000,6 +2000,9 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     name: string;
     html: string;
     cleanHtml?: string;
+    publicTopic?: string;
+    beforeContents?: string;
+    requiresReview?: true;
     preserved: readonly string[];
     forbidden?: readonly string[];
   }>([
@@ -2053,28 +2056,55 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       preserved: ["Course assessment: Exam"],
     },
     {
-      name: "a numbered topic after a staff paragraph with a trailing br",
+      name: "a corroborated numbered topic after a staff paragraph with a trailing br",
       html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
       cleanHtml: `<p>1. Indexing and query optimization.</p>`,
+      publicTopic: "Indexing and query optimization.",
       preserved: ["1. Indexing and query optimization."],
+    },
+    {
+      name: "a numbered topic corroborated by the next public paragraph",
+      html: `<p>Chair of the Programme Board<br></p><p>1. ${nextTopic}</p>`,
+      cleanHtml: `<p>1. ${nextTopic}</p>`,
+      preserved: [`1. ${nextTopic}`],
+    },
+    {
+      name: "an uncorroborated numbered line after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "Indexing and query optimization."],
     },
     {
       name: "a numbered staff name after a staff paragraph with a trailing br",
       html: `<p>Chair of the Programme Board<br></p><p>1. Prof. MARKER Z.</p>`,
+      requiresReview: true,
       cleanHtml: "",
       preserved: [],
+      forbidden: ["Chair of", "Prof.", "MARKER", "Z."],
     },
     {
       name: "a numbered bare staff value after a staff paragraph with a trailing br",
       html: `<p>Chair of the Programme Board<br></p><p>1. MARKER.</p>`,
+      requiresReview: true,
       cleanHtml: "",
       preserved: [],
     },
     {
-      name: "a numbered topic after a staff value in the same table cell",
+      name: "a corroborated numbered topic after a staff value in the same table cell",
       html: `<table><tr><td><div>Chair of the Programme Board</div><div>MARKER</div><div>1. Indexing and query optimization.</div></td></tr></table>`,
       cleanHtml: `<table><tr><td><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      publicTopic: "Indexing and query optimization.",
       preserved: ["1. Indexing and query optimization."],
+    },
+    {
+      name: "an uncorroborated numbered line after a staff value in the same table cell",
+      html: `<table><tr><td><div>Chair of the Programme Board</div><div>MARKER</div><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "MARKER", "Indexing and query optimization."],
     },
     {
       name: "a comma-separated compound staff label with a colon value",
@@ -2097,6 +2127,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     {
       name: "a numbered lowercase person and affiliation after a staff paragraph with a trailing br",
       html: `<p>Chair of the Programme Board<br></p><p>1. Marker person of faculty and department.</p>`,
+      requiresReview: true,
       cleanHtml: "",
       preserved: [],
       forbidden: [
@@ -2104,6 +2135,64 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         "Marker",
         "person of faculty and department",
         "1. Marker person of faculty and department.",
+      ],
+    },
+    {
+      name: "a numbered lowercase affiliation sharing a topic term after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Marker unit of algebra and logic.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of",
+        "Marker",
+        "unit of algebra and logic",
+        "1. Marker unit of algebra and logic.",
+      ],
+    },
+    {
+      name: "a numbered -ing affiliation with of sharing a topic term after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Markering of relational engineering.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Chair of",
+        "Markering",
+        "of relational engineering",
+        "1. Markering of relational engineering.",
+      ],
+    },
+    {
+      name: "a numbered line matching only part of a public topic",
+      publicTopic: "Advanced Indexing and query optimization.",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "1. Indexing and query optimization."],
+    },
+    {
+      name: "a numbered line repeated in another section only",
+      beforeContents: `<h2>Teaching methods</h2><p>Indexing and query optimization.</p>`,
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Chair of", "1. Indexing and query optimization."],
+    },
+    {
+      name: "a numbered affiliation repeated only in personal text",
+      html: `<p>Lecturer<br></p><p>Markering of relational engineering.</p>
+        <p>Chair of the Programme Board<br></p><p>1. Markering of relational engineering.</p>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: [
+        "Lecturer",
+        "Chair of",
+        "Markering",
+        "of relational engineering",
       ],
     },
   ])("handles $name in Course contents", async (testCase) => {
@@ -2117,8 +2206,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         <dt>Period</dt><dd>Semester 3</dd>
         <dt>Language of instruction</dt><dd>English</dd>
       </dl>
+      ${testCase.beforeContents ?? ""}
       ${contentsHeading}
       <p>${firstTopic}</p>
+      ${testCase.publicTopic ? `<p>${testCase.publicTopic}</p>` : ""}
       ${body}
       <p>${nextTopic}</p>
     </main></body></html>`);
@@ -2134,7 +2225,14 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       .map((fragment) => fragment.text)
       .join("\n");
 
-    expect.soft(extraction.qualityReport.needsReview).toBe(false);
+    expect
+      .soft(extraction.qualityReport.needsReview)
+      .toBe(testCase.requiresReview ?? false);
+    if (testCase.requiresReview) {
+      expect
+        .soft(extraction.qualityReport.reasons)
+        .toContain("ambiguous_name_boundary");
+    }
     expect.soft(extraction.fields).toMatchObject({
       code: "W02-CSC-1SO-04032-00",
       title: "Synthetic Relational Databases",
@@ -2142,7 +2240,8 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       period: "Semester 3",
       languages: ["English"],
     });
-    for (const text of [firstTopic, ...preserved, nextTopic]) {
+    const publicTopics = testCase.publicTopic ? [testCase.publicTopic] : [];
+    for (const text of [firstTopic, ...publicTopics, ...preserved, nextTopic]) {
       expect.soft(extraction.fields.contents).toContain(text);
       expect.soft(contentFragments).toContain(text);
       expect.soft(normalized).toContain(text);
