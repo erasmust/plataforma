@@ -49,7 +49,8 @@ function confirmsVersion(
   plan: CurrentStudyPlanRecord,
   label: string,
   value: string,
-  sameCentreGuide: boolean,
+  guide: OriginGuideVerifiableFacts,
+  guideUrl: string,
 ) {
   const { code, degreeName } = plan;
   const version = value.replace(/ (?:vigente (?:en el|para el)|del)$/iu, "");
@@ -58,12 +59,61 @@ function confirmsVersion(
   // the formal graduate title. Keep the complete discipline and quote intact.
   const prefix = "Grado en ";
   return (
-    sameCentreGuide &&
+    guide.portalCentreCode !== null &&
+    code === guide.portalPlanCode &&
+    plan.sourceUrl === guideUrl &&
     label === "titulación" &&
     degreeName.startsWith(prefix) &&
     degreeName.length > prefix.length &&
     value === `${code} - Graduado/a en ${degreeName.slice(prefix.length)}`
   );
+}
+
+function centreLabel(name: string | null, portalCode: string | null) {
+  if (!name) return null;
+  return portalCode === null ? name : `${portalCode} - ${name}`;
+}
+
+// A mismatch returns no key. Synonyms return the same key so a second
+// field cannot override the first, even when the two labels differ.
+function confirmedField(
+  plan: CurrentStudyPlanRecord,
+  guide: OriginGuideVerifiableFacts,
+  guideUrl: string,
+  label: string | undefined,
+  value: string,
+) {
+  const { portalCentreCode, academicYear } = guide;
+  switch (label) {
+    case "plan":
+    case "plan de estudios":
+    case "titulación": {
+      return confirmsVersion(plan, label, value, guide, guideUrl)
+        ? "plan"
+        : null;
+    }
+    case "curso":
+    case "curso académico":
+      return normalizeAcademicYearMention(value) === academicYear
+        ? "curso"
+        : null;
+    case "materia":
+    case "asignatura":
+      return value === guide.subjectCode ? "asignatura" : null;
+    case "centro": {
+      return value === centreLabel(plan.centreName, portalCentreCode)
+        ? label
+        : null;
+    }
+    case "institución":
+      return value === plan.institutionCode || value === plan.institutionName
+        ? label
+        : null;
+    case "tipo de enseñanza":
+      return /^[\p{L}\p{M}]+$/u.test(value) ? label : null;
+    default:
+      return null;
+  }
 }
 
 // Read entire labelled values. Finding independent tokens in arbitrary prose
@@ -74,7 +124,7 @@ function confirmsQuote(
   guideUrl: string,
 ) {
   const { code, sourceQuote } = plan;
-  const { academicYear, portalCentreCode, subjectCode, portalPlanCode } = guide;
+  const { academicYear, portalCentreCode, portalPlanCode } = guide;
   if (!matchStudyPlanAcademicYearQuote({ code, sourceQuote, academicYear }).ok)
     return false;
 
@@ -94,49 +144,7 @@ function confirmsQuote(
       .trim()
       .replace(/[.,;·|]$/u, "")
       .trim();
-    let key = label;
-    switch (label) {
-      case "plan":
-      case "plan de estudios":
-      case "titulación": {
-        key = "plan";
-        const sameCentreGuide =
-          portalCentreCode !== null &&
-          code === portalPlanCode &&
-          plan.sourceUrl === guideUrl;
-        if (!confirmsVersion(plan, label, value, sameCentreGuide)) return false;
-        break;
-      }
-      case "curso":
-      case "curso académico":
-        key = "curso";
-        if (normalizeAcademicYearMention(value) !== academicYear) return false;
-        break;
-      case "materia":
-      case "asignatura":
-        key = "asignatura";
-        if (value !== subjectCode) return false;
-        break;
-      case "centro":
-        if (
-          !plan.centreName ||
-          value !==
-            (portalCentreCode === null
-              ? plan.centreName
-              : `${portalCentreCode} - ${plan.centreName}`)
-        )
-          return false;
-        break;
-      case "institución":
-        if (value !== plan.institutionCode && value !== plan.institutionName)
-          return false;
-        break;
-      case "tipo de enseñanza":
-        if (!/^[\p{L}\p{M}]+$/u.test(value)) return false;
-        break;
-      default:
-        return false;
-    }
+    const key = confirmedField(plan, guide, guideUrl, label, value);
     if (!key || seen.has(key)) return false;
     seen.add(key);
   }
@@ -148,6 +156,62 @@ function confirmsQuote(
       seen.has("centro")) &&
     (code === portalPlanCode || seen.has("asignatura"))
   );
+}
+
+function checkPlanSource(
+  plan: CurrentStudyPlanRecord,
+  guide: OriginGuideVerifiableFacts,
+  guideUrl: URL,
+  connector: string,
+) {
+  const source = assertHttpUrl(plan.sourceUrl);
+  const website = assertHttpUrl(plan.institutionWebsite);
+  if (
+    !belongsToInstitution(guideUrl, website) ||
+    !belongsToInstitution(source, website)
+  )
+    throw new CatalogError("plan_issuer_mismatch");
+  // A guide URL cannot evade the connector grammar by changing its path
+  // while retaining scope parameters. Never pick the first repeated value.
+  const parameters = [...source.searchParams.keys()];
+  if (new Set(parameters).size !== parameters.length)
+    throw new CatalogError("plan_course_conflict");
+  if (
+    (source.hostname === guideUrl.hostname &&
+      source.pathname === guideUrl.pathname) ||
+    parameters.some((name) => guideUrl.searchParams.has(name))
+  ) {
+    const facts = readOriginGuideVerifiableFacts({
+      connector,
+      sourceUrl: plan.sourceUrl,
+      extractedCode: guide.subjectCode,
+    });
+    if (
+      !facts ||
+      facts.portalPlanCode !== plan.code ||
+      facts.academicYear !== guide.academicYear ||
+      facts.portalCentreCode !== guide.portalCentreCode
+    )
+      throw new CatalogError("plan_course_conflict");
+  }
+}
+
+async function selectedPlans(
+  studyPlanIds: readonly string[],
+  institutionId: string,
+  tx: DbTransaction,
+) {
+  const plans = await lockCurrentStudyPlans(studyPlanIds, tx);
+  if (
+    plans.length !== studyPlanIds.length ||
+    plans.some(
+      (plan, i) =>
+        plan.id !== studyPlanIds[i] || plan.institutionId !== institutionId,
+    )
+  ) {
+    throw new CatalogError("plan_issuer_mismatch");
+  }
+  return plans;
 }
 
 /** Called only after authorization. Keep the shared version locks until the
@@ -163,17 +227,7 @@ export async function validatePublicationPlans(
     if (required) throw new CatalogError("plan_course_conflict");
     return;
   }
-  const plans = await lockCurrentStudyPlans(studyPlanIds, tx);
-  if (
-    plans.length !== studyPlanIds.length ||
-    plans.some(
-      (plan, i) =>
-        plan.id !== studyPlanIds[i] ||
-        plan.institutionId !== origin.institutionId,
-    )
-  ) {
-    throw new CatalogError("plan_issuer_mismatch");
-  }
+  const plans = await selectedPlans(studyPlanIds, origin.institutionId, tx);
   if (!required) {
     for (const plan of plans) assertHttpUrl(plan.sourceUrl);
     return;
@@ -191,36 +245,7 @@ export async function validatePublicationPlans(
 
   const codes = new Set<string>();
   for (const plan of plans) {
-    const source = assertHttpUrl(plan.sourceUrl);
-    const website = assertHttpUrl(plan.institutionWebsite);
-    if (
-      !belongsToInstitution(guideUrl, website) ||
-      !belongsToInstitution(source, website)
-    )
-      throw new CatalogError("plan_issuer_mismatch");
-    // A guide URL cannot evade the connector grammar by changing its path
-    // while retaining scope parameters. Never pick the first repeated value.
-    const parameters = [...source.searchParams.keys()];
-    if (new Set(parameters).size !== parameters.length)
-      throw new CatalogError("plan_course_conflict");
-    if (
-      (source.hostname === guideUrl.hostname &&
-        source.pathname === guideUrl.pathname) ||
-      parameters.some((name) => guideUrl.searchParams.has(name))
-    ) {
-      const facts = readOriginGuideVerifiableFacts({
-        connector: origin.connector,
-        sourceUrl: plan.sourceUrl,
-        extractedCode,
-      });
-      if (
-        !facts ||
-        facts.portalPlanCode !== plan.code ||
-        facts.academicYear !== academicYear ||
-        facts.portalCentreCode !== guide.portalCentreCode
-      )
-        throw new CatalogError("plan_course_conflict");
-    }
+    checkPlanSource(plan, guide, guideUrl, origin.connector);
     if (
       codes.has(plan.code) ||
       !coversYear(plan, academicYear) ||
