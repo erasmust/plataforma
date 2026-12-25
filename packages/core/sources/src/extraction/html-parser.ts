@@ -308,43 +308,76 @@ function stripPiiDlChildren(
   return dropped;
 }
 
+function nameParagraphText(text: string) {
+  return text
+    .replace(/[\s\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu, " ")
+    .trim();
+}
+
 // Only a complete label can start a private field. An isolated prefix may
 // belong to a course topic and must not consume the next paragraph.
 function joinNameLabelParagraphs(first: HTMLElement, patterns: RegExp[]) {
-  const previous: HTMLElement[] = [];
+  const previous: { node: HTMLElement; text: string }[] = [];
   for (const node of first.parentNode?.childNodes ?? []) {
-    if (!(node instanceof HTMLElement) && !normalizeLine(node.text)) continue;
+    if (!(node instanceof HTMLElement) && !nameParagraphText(node.text))
+      continue;
     if (!(node instanceof HTMLElement) || node.tagName !== "P") {
       previous.length = 0;
       continue;
     }
-    let label = normalizeLine(node.text.split(/[:：]/, 1)[0] ?? "");
+    const text = nameParagraphText(node.text);
+    if (!text) continue;
+    // Same 80-character label bound as isInlinePiiLine plus the boundary.
+    const tail = text.slice(0, 81);
+    let prefix = "";
     let start = previous.length;
-    // Same label bound as isInlinePiiLine. Never cross a value delimiter.
-    for (let i = start - 1; i >= 0 && label; i--) {
-      const part = normalizeLine(previous[i]?.text ?? "");
-      if (!part || part.length + label.length > 80) break;
-      label = part + label;
-      if (patterns.some((role) => role.test(label))) start = i;
+    for (let i = start - 1; i >= 0; i--) {
+      const part = previous[i]?.text;
+      if (!part || part.length + prefix.length >= 80) break;
+      prefix = part + prefix;
+      // The role itself must extend into this paragraph, not just its value.
+      const candidate = prefix + tail;
+      if (
+        patterns.some(
+          (role) => (role.exec(candidate)?.[0].length ?? 0) > prefix.length,
+        )
+      )
+        start = i;
     }
-    for (const prefix of previous.splice(start).reverse()) {
-      node.prepend(...prefix.childNodes);
+    const parts = previous.splice(start);
+    for (const part of parts.reverse()) {
+      node.prepend(...part.node.childNodes);
     }
-    previous.push(node);
+    previous.push({
+      node,
+      text: parts.length ? nameParagraphText(node.text) : text,
+    });
   }
 }
 
 // A name label can be a heading between two academic paragraphs. Remove the
 // field before reading heading ranges, including surnames wrapped in extra P's.
-function stripHtmlNames(root: HTMLElement, patterns?: RegExp[]) {
+function stripHtmlNames(
+  root: HTMLElement,
+  patterns?: RegExp[],
+  roles?: RegExp[],
+) {
   let dropped = 0;
   let ambiguous = false;
   if (!patterns?.length) return { dropped, ambiguous };
+  const read = roles ? nameParagraphText : normalizeLine;
   for (const label of root.querySelectorAll("h1,h2,h3,h4,h5,h6,p")) {
-    const text = normalizeLine(label.text);
-    if (!isInlinePiiLine(text, patterns)) continue;
+    const text = read(label.text);
+    if (
+      !isInlinePiiLine(text, patterns) &&
+      !(label.tagName === "P" && matchesAny(text, roles))
+    )
+      continue;
     let node = label.nextElementSibling;
-    let awaitingValue = isBarePiiLabel(text, patterns);
+    let awaitingValue = isBarePiiLabel(
+      roles ? text.replace(/[–—/-]$/, "") : text,
+      patterns,
+    );
     if (awaitingValue && node?.tagName !== "P" && node?.tagName !== "DIV")
       continue;
     label.remove();
@@ -353,8 +386,13 @@ function stripHtmlNames(root: HTMLElement, patterns?: RegExp[]) {
     if (!awaitingValue && label.tagName !== "P") continue;
     while (node?.tagName === "P" || node?.tagName === "DIV") {
       if (node.querySelector("h1,h2,h3,h4,h5,h6,table")) break;
-      const line = normalizeLine(node.text);
-      if (!awaitingValue && !isWrappedNamePart(line)) break;
+      const line = read(node.text);
+      if (
+        !awaitingValue &&
+        !isWrappedNamePart(line) &&
+        !(roles && (!line || /^(?:dr|prof|dott|ing)\./iu.test(line)))
+      )
+        break;
       if (!awaitingValue) ambiguous = true;
       const next = node.nextElementSibling;
       node.remove();
@@ -1967,9 +2005,12 @@ export function parseHtmlDocument(
     };
   }
 
-  if (profile.pii?.joinSplitNameLabels && profile.pii.htmlNameLabels?.length) {
+  const nameRoles = profile.pii?.joinSplitNameLabels
+    ? profile.pii.sectionHeadingPatterns
+    : undefined;
+  if (nameRoles?.length && profile.pii?.htmlNameLabels?.length) {
     for (const first of scopedRoot.querySelectorAll("p:first-of-type")) {
-      joinNameLabelParagraphs(first, profile.pii.htmlNameLabels);
+      joinNameLabelParagraphs(first, nameRoles);
     }
   }
 
@@ -2067,7 +2108,11 @@ export function parseHtmlDocument(
     structuredInlineFields,
     profile.excludeLinePatterns,
   );
-  const droppedNames = stripHtmlNames(scopedRoot, profile.pii?.htmlNameLabels);
+  const droppedNames = stripHtmlNames(
+    scopedRoot,
+    profile.pii?.htmlNameLabels,
+    nameRoles,
+  );
   droppedPiiSectionsCount += stripPiiHeadings(
     scopedRoot,
     profile.pii?.sectionHeadingPatterns,

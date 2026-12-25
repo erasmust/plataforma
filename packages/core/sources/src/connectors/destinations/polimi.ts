@@ -82,13 +82,6 @@ const POLIMI_COTITOLARI_SPLIT =
   "c\\s?o\\s?-?\\s?t\\s?i\\s?t\\s?o\\s?l\\s?a\\s?r\\s?[ei]";
 const POLIMI_DOCENTE_SPLIT = "d\\s?o\\s?c\\s?e\\s?n\\s?t\\s?[ei]";
 
-const POLIMI_STAFF_HEADING_PATTERNS: RegExp[] = [
-  new RegExp(`^${POLIMI_LECTURER_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
-  new RegExp(`^${POLIMI_DOCENTE_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
-  new RegExp(`^${POLIMI_TITOLARE_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
-  new RegExp(`^${POLIMI_COTITOLARI_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
-];
-
 const POLIMI_STAFF_COLUMN_PATTERNS: RegExp[] = [
   new RegExp(`^${POLIMI_LECTURER_SPLIT}$`, "i"),
   new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
@@ -99,18 +92,19 @@ const POLIMI_STAFF_COLUMN_PATTERNS: RegExp[] = [
   new RegExp(`^${POLIMI_COTITOLARI_SPLIT}$`, "i"),
 ];
 
-const POLIMI_STAFF_LABEL_PATTERNS: RegExp[] = [
-  new RegExp(
-    `^${POLIMI_LECTURER_SPLIT}(?:\\s*:\\s*${POLIMI_TITOLARE_SPLIT}\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?$`,
-    "i",
-  ),
-  new RegExp(
-    `^${POLIMI_TITOLARE_SPLIT}(?:\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?$`,
-    "i",
-  ),
-  new RegExp(`^${POLIMI_COTITOLARI_SPLIT}$`, "i"),
-  new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
+const POLIMI_STAFF_ROLES = [
+  `${POLIMI_LECTURER_SPLIT}(?:\\s*:\\s*${POLIMI_TITOLARE_SPLIT}\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?`,
+  `${POLIMI_TITOLARE_SPLIT}(?:\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?`,
+  POLIMI_COTITOLARI_SPLIT,
+  POLIMI_DOCENTE_SPLIT,
 ];
+const POLIMI_STAFF_LABEL_PATTERNS = POLIMI_STAFF_ROLES.map(
+  (role) => new RegExp(`^${role}$`, "i"),
+);
+// A closing parenthesis also delimits a role immediately followed by a value.
+const POLIMI_STAFF_HEADING_PATTERNS = POLIMI_STAFF_ROLES.map(
+  (role) => new RegExp(`^${role}(?:(?=$|[\\s:：/–—(-])|(?<=\\)))`, "i"),
+);
 
 function hasCourseNumber(text: string) {
   return /\d{5}/.test(text.replace(/\s+/g, ""));
@@ -544,6 +538,7 @@ function parseSpan(cell: HTMLElement, attr: "colspan" | "rowspan"): number {
 }
 
 function isManifestoTeacherHeader(text: string): boolean {
+  text = text.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "");
   return (
     Boolean(text) &&
     !COURSE_PREFIX.test(text) &&
@@ -707,7 +702,7 @@ function resolveManifestoTitle(
 ): string {
   const linked = normalizeLine(link.text);
   const linkTitle = cleanManifestoText(linked);
-  // Padding can conceal a shifted staff cell even at the expected width.
+  // Neither padding nor an icon identifies the adjacent text as a title.
   if (
     requireLinkedTitle &&
     (!/\p{L}/u.test(linkTitle) || linked !== normalizeLine(linkCell.node.text))
@@ -732,7 +727,7 @@ function resolveManifestoTitle(
       );
       if (!cols.some((c) => deepest.has(c))) continue;
       if (!cols.every((c) => header.titleCols.has(c))) return "";
-      // An empty guide icon only identifies text in its own cell.
+      // A plain empty anchor can only identify text in its own cell.
       if (header.teacherCols.size && cell !== linkCell) return "";
       const text = cleanManifestoText(normalizeLine(cell.node.text));
       if (text && text !== code && !/^\d{5,8}$/.test(text)) {
@@ -929,7 +924,11 @@ export function parsePolimiManifestoHtml(
         linkMatch.link,
         linkMatch.cell,
         code,
-        hasTeacherCols && placed.some(({ node }) => !normalizeLine(node.text)),
+        hasTeacherCols &&
+          (linkMatch.link.childNodes.length > 0 ||
+            placed.some(({ node }) =>
+              /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}]*$/u.test(node.text),
+            )),
       );
 
       if (!code || !title) continue;
