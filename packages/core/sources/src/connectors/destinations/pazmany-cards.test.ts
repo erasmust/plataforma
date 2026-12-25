@@ -28,6 +28,8 @@ describe("private FU-06 course boundaries", () => {
     ["6", ",5", false],
     ["6,", "5", true],
     ["6", ".5 ECTS", true],
+    ["6", ",5 ECTS CREDITS", true],
+    ["6", ".5 ECTS.", false],
     ["6.", "5", false],
   ] as const)(
     "flags a split credit value %s / %s (page break: %s)",

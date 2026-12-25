@@ -55,7 +55,9 @@ function hasSplitDecimal(value: string, next: Line | undefined): boolean {
   return (
     /^\d+[.,]?$/.test(value) &&
     next !== undefined &&
-    /^(?:[.,]\s*)?\d+(?:\s*(?:ECTS|credits?))?$/i.test(next.text)
+    /^(?:[.,]\s*)?\d+(?:\s*(?:ECTS(?:\s+credits?)?|credits?))?\.?$/i.test(
+      next.text,
+    )
   );
 }
 
