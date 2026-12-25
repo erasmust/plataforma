@@ -392,7 +392,7 @@ function hasHorizontalHeaderRow(table: HTMLElement): boolean {
 }
 
 const SPLIT_LABEL_SEPARATOR_END = /[/–—(-]$/;
-const SPLIT_LABEL_SEPARATOR_START = /^[/–—(-]/;
+const SPLIT_LABEL_SEPARATOR_START = /^[/–—():：-]/;
 
 function hasSplitLabelSeparator(previous: string, next: string): boolean {
   return (
@@ -426,20 +426,22 @@ function matchesStructuredLabelElement(
     return false;
   }
   if (lines.every(matchesOne)) return true;
+  // A heading or key can contain a value after the label and still govern
+  // its section, column or paired value. Plain TDs require a bare label.
+  if (
+    mode !== "bare" &&
+    (matchesOne(lines[0] ?? "") ||
+      isInlinePiiLine(`${lines[0]} ${lines[1]}`, patterns))
+  )
+    return true;
   const joined = lines.join(" ");
   if (!matchesOne(joined)) return false;
-  const firstLine = lines[0] ?? "";
-  const secondLine = lines[1] ?? "";
   return (
     lines.some(
       (line, index) =>
         index + 1 < lines.length &&
         hasSplitLabelSeparator(line, lines[index + 1] ?? ""),
-    ) ||
-    (mode !== "bare" &&
-      matchesOne(firstLine) &&
-      (/[:：]/.test(firstLine) || /^[:：]/.test(secondLine))) ||
-    lines.every((line) => !matchesOne(line))
+    ) || lines.every((line) => !matchesOne(line))
   );
 }
 
@@ -903,6 +905,14 @@ function stripStructuredPiiInlineText(
     if (buffered.length === 0) return;
     const entries = buffered;
     buffered = [];
+    // A trailing BR ends a label paragraph but denotes an empty value in a DIV.
+    const hasMoreInBlock = (index: number) => {
+      const entry = entries[index];
+      return (
+        index < entries.length - 1 ||
+        (entry?.afterBreak === true && entry.block.tagName !== "P")
+      );
+    };
     for (let i = 0; i < entries.length; i++) {
       const current = entries[i];
       if (!current) continue;
@@ -911,7 +921,9 @@ function stripStructuredPiiInlineText(
         current.afterBreak &&
         next &&
         next.block === current.block &&
-        hasSplitLabelSeparator(current.text, next.text) &&
+        (hasSplitLabelSeparator(current.text, next.text) ||
+          (!isInlinePiiLine(current.text, patterns) &&
+            !matchesAny(current.text, linePatterns))) &&
         !isInlinePiiLine(current.text, academicLabels) &&
         !isInlinePiiLine(next.text, academicLabels)
       ) {
@@ -920,12 +932,11 @@ function stripStructuredPiiInlineText(
           isInlinePiiLine(combined, patterns) ||
           matchesAny(combined, linePatterns)
         ) {
-          const hasMoreInBlock = next.afterBreak || i + 1 < entries.length - 1;
           processLine(
             combined,
             [...current.nodes, ...next.nodes],
             current.block,
-            hasMoreInBlock,
+            hasMoreInBlock(i + 1),
           );
           i++;
           continue;
@@ -936,11 +947,12 @@ function stripStructuredPiiInlineText(
         .map((part) => part.trim())
         .filter((part) => part.length > 0);
       for (const [index, line] of splitLines.entries()) {
-        const hasMoreInBlock =
-          current.afterBreak ||
-          index < splitLines.length - 1 ||
-          i < entries.length - 1;
-        processLine(line, current.nodes, current.block, hasMoreInBlock);
+        processLine(
+          line,
+          current.nodes,
+          current.block,
+          index < splitLines.length - 1 || hasMoreInBlock(i),
+        );
       }
     }
   };
@@ -984,6 +996,17 @@ function stripStructuredPiiInlineText(
       line: (text, nodes, block, afterBreak) => {
         if (buffered.length > 0 && buffered[0]?.block !== block) {
           flushBuffered();
+        }
+        const previous = buffered.at(-1);
+        if (
+          previous?.afterBreak &&
+          /^[:：]$/.test(text) &&
+          !/[:：]$/.test(previous.text)
+        ) {
+          previous.text += text;
+          previous.nodes = previous.nodes.concat(nodes);
+          previous.afterBreak = afterBreak;
+          return;
         }
         buffered.push({ text, nodes, block, afterBreak });
       },
