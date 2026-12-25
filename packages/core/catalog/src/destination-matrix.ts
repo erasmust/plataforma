@@ -311,9 +311,18 @@ function changes({ current, previous }: Publication) {
   return fields;
 }
 
-// Punctuation inside an identifier (COURSE-01.2) is not a sentence ending.
-// A numeric component separated by spaces can also belong to a longer code,
-// even if the private inventory has not yet listed that code.
+// Require word boundaries even if a longer identifier is absent from the
+// inventory. A separate numeric component, e.g. " / 2", is ambiguous.
+const leftBoundary = /(?:^|\p{White_Space})[\p{Ps}\p{Pi}"']?$/u;
+const rightBoundary =
+  /^[\p{Pe}\p{Pf}"']?[\p{Terminal_Punctuation}…]?(?:\p{White_Space}|$)/u;
+const numericSuffix =
+  /^[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+\p{N}/u;
+// Look backwards from the match. A previous token like S1 or COURSE-01.2
+// is not a standalone numeric prefix of the next course.
+const numericPrefix =
+  /(?<=(?:^|\p{White_Space})\p{N}+[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+)$/u;
+
 function namesCourse(quote: string, code: string) {
   let from = 0;
   while (from < quote.length) {
@@ -322,10 +331,10 @@ function namesCourse(quote: string, code: string) {
     const before = quote.slice(0, index);
     const after = quote.slice(index + code.length);
     if (
-      /(?:^|\p{White_Space})[\p{Ps}\p{Pi}"']?$/u.test(before) &&
-      /^[\p{Pe}\p{Pf}"']?[.,;:!?…。！？]?(?:\p{White_Space}|$)/u.test(after) &&
-      !/\p{N}\p{Zs}+$/u.test(before) &&
-      !/^\p{Zs}+\p{N}/u.test(after)
+      leftBoundary.test(before) &&
+      rightBoundary.test(after) &&
+      !numericSuffix.test(after) &&
+      !numericPrefix.test(before)
     )
       return true;
     from = index + 1;
