@@ -656,7 +656,7 @@ Diseñar la aportación opcional cuando falte una guía. Priorizar enlace oficia
 Guardar y recuperar la selección propia según la identidad de D39.
 
 - **Inicio.** Tras definir la identidad de oferta en M7-01. Revisar permisos y persistencia antes de integrar.
-- **Aceptación.** Probar dos sedes y dos semestres de una universidad, guardado idempotente, retirada, recuperación de la ficha correcta y borrado de cuenta. Verificar el aislamiento del titular también al retirar. Comprobar los avisos de revisión y la conservación del original y de los destinos anteriores. Probar una oferta caducada. Denegar por igual el acceso ajeno y a un recurso inexistente. Comprobar que se rechazan los privilegios extra según D39.
+- **Aceptación.** Probar dos sedes y dos semestres de una universidad, guardado idempotente, retirada, recuperación de la ficha correcta y borrado de cuenta. Con dos titulares ficticios, verificar que retirar una oferta o borrar una cuenta conserva intactos los guardados del otro titular. Comprobar los avisos de revisión y la conservación del original y de los destinos anteriores. Probar una oferta caducada. Denegar por igual el acceso ajeno y a un recurso inexistente. Comprobar que se rechazan los privilegios extra según D39.
 
 ## 8. Incrementos 4–8
 
