@@ -11,6 +11,13 @@ export type MobilityCase = Omit<CaseResource, "kind" | "assignment"> & {
   period: string;
 };
 
+type InboxQuery = {
+  destinationId?: string;
+  academicYear?: string;
+  offset?: number;
+  limit?: number;
+};
+
 type Segment = NonNullable<CaseResource["assignment"]> & { revision: number };
 type Allocation = {
   coordinatorId: string;
@@ -162,8 +169,12 @@ export class Assignments {
       : undefined;
   }
 
-  protected access(id: string, code: string) {
-    const at = this.#clock();
+  #read(
+    id: string,
+    code: string,
+    at: number,
+    action: "rehearsal.read" | "rehearsal.inbox",
+  ) {
     const actor = this.#actor(id);
     const row = this.#cases.get(code);
     if (!row || !actor) return;
@@ -183,9 +194,50 @@ export class Assignments {
         ? active
         : null;
     const resource = { ...candidate, assignment };
-    if (!authorize(actor, "rehearsal.read", resource, new Date(at)).allowed)
-      return;
+    if (!authorize(actor, action, resource, new Date(at)).allowed) return;
     return structuredClone({ actor, mobility: row.mobility, assignment, at });
+  }
+
+  protected access(id: string, code: string) {
+    return this.#read(id, code, this.#clock(), "rehearsal.read");
+  }
+
+  #summary(id: string, code: string, at: number) {
+    const access = this.#read(id, code, at, "rehearsal.inbox");
+    if (!access) return null;
+    const { destinationId, academicYear, period } = access.mobility;
+    return { code, destinationId, academicYear, period };
+  }
+
+  detail(id: string, code: string) {
+    return this.#summary(id, code, this.#clock());
+  }
+
+  inbox(id: string, query: InboxQuery = {}) {
+    const { destinationId, academicYear, offset = 0, limit = 10 } = query;
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1
+    )
+      return null;
+    const at = this.#clock();
+    const visible = [];
+    for (const code of this.#cases.keys()) {
+      const row = this.#summary(id, code, at);
+      if (
+        !row ||
+        (destinationId !== undefined && row.destinationId !== destinationId) ||
+        (academicYear !== undefined && row.academicYear !== academicYear)
+      )
+        continue;
+      visible.push(row);
+    }
+    return {
+      total: visible.length,
+      items: visible.slice(offset, offset + limit),
+    };
   }
 
   current(id: string, code: string) {

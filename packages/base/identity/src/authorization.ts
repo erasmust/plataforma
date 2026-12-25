@@ -65,6 +65,7 @@ export type ResourceFor = {
   "rehearsal.assigned": CaseResource;
   "rehearsal.assign": CaseResource;
   "rehearsal.receive": CaseResource;
+  "rehearsal.inbox": CaseResource;
   "rehearsal.read": CaseResource;
   "catalog.public.read": GlobalResource;
   "student.area.enter": GlobalResource;
@@ -88,6 +89,7 @@ const EXPECTED_KIND: { [A in Action]: ResourceFor[A]["kind"] } = {
   "rehearsal.assigned": "rehearsalCase",
   "rehearsal.assign": "rehearsalCase",
   "rehearsal.receive": "rehearsalCase",
+  "rehearsal.inbox": "rehearsalCase",
   "rehearsal.read": "rehearsalCase",
   "catalog.public.read": "global",
   "student.area.enter": "global",
