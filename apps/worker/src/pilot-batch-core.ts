@@ -27,6 +27,7 @@ import {
   sourceFetchJob,
   URJC_CONNECTOR_ID,
 } from "@ea/sources";
+import { z } from "zod";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const CAPTURE_FILE_KEY_PATTERN = /^captures\/[0-9a-f]{64}$/;
@@ -1300,76 +1301,109 @@ export function summarizeEnqueueCounts(
   };
 }
 
-export function readManifestReferences(manifestPath: string): {
-  guides: ManifestGuideRef[];
-  listingUrl?: string;
-} {
-  const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-    scope?: { listingUrl?: string };
-    guides?: unknown[];
-    verification?: { scope?: { listingUrl?: string }; guides?: unknown[] };
-    enqueue?: { scope?: { listingUrl?: string }; guides?: unknown[] };
-  };
-  const rawGuides =
-    parsed.guides ??
-    parsed.enqueue?.guides ??
-    parsed.verification?.guides ??
-    [];
-  if (!Array.isArray(rawGuides) || rawGuides.length === 0) {
-    failPilotBatch("Manifest file contains no guide entries");
+const manifestText = z.string().nullish();
+const manifestId = z.string().trim().min(1);
+const manifestJob = z.object({ jobId: manifestId }).nullish();
+const manifestGuide = z
+  .object({
+    code: z.string().trim().min(1),
+    guideUrl: z.string().min(1),
+    title: manifestText,
+    discoveredTitle: manifestText,
+    courseYear: manifestText,
+    credits: manifestText,
+    discoveredCredits: manifestText,
+    period: manifestText,
+    discoveredPeriod: manifestText,
+    language: manifestText,
+    status: manifestText,
+    discoveredStatus: manifestText,
+    sourceId: manifestId.nullish(),
+    fetchJobId: manifestId.nullish(),
+    extractJobId: manifestId.nullish(),
+    jobs: z
+      .object({ fetchJob: manifestJob, extractJob: manifestJob })
+      .optional(),
+  })
+  .transform(
+    (row): ManifestGuideRef => ({
+      code: row.code,
+      guideUrl: row.guideUrl,
+      title: (row.title ?? row.discoveredTitle ?? "").trim(),
+      courseYear: row.courseYear ?? null,
+      credits: row.credits ?? row.discoveredCredits ?? null,
+      period: row.period ?? row.discoveredPeriod ?? null,
+      language: row.language ?? null,
+      status: row.status ?? row.discoveredStatus,
+      sourceId: row.sourceId ?? null,
+      fetchJobId: row.fetchJobId ?? row.jobs?.fetchJob?.jobId ?? null,
+      extractJobId: row.extractJobId ?? row.jobs?.extractJob?.jobId ?? null,
+    }),
+  );
+
+const manifestSection = z.object({
+  scope: z.object({ listingUrl: z.string().optional() }).optional(),
+  guides: z.array(manifestGuide).min(1).optional(),
+});
+const pilotManifest = manifestSection.extend({
+  enqueue: manifestSection.optional(),
+  verification: manifestSection.optional(),
+});
+
+export function readManifestReferences(
+  manifestPath: string,
+  listingUrl: string,
+  validateGuides: (guides: readonly ManifestGuideRef[]) => void,
+): { guides: ManifestGuideRef[]; listingUrl: string } {
+  const contents = readFileSync(manifestPath, "utf8");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(contents);
+  } catch {
+    failPilotBatch("Invalid manifest JSON");
   }
-  const guides: ManifestGuideRef[] = [];
-  for (const item of rawGuides) {
-    if (!item || typeof item !== "object") continue;
-    const row = item as Record<string, unknown>;
-    const code = typeof row.code === "string" ? row.code.trim() : "";
-    const guideUrl =
-      typeof row.guideUrl === "string" ? row.guideUrl.trim() : "";
-    const title =
-      typeof row.title === "string"
-        ? row.title.trim()
-        : typeof row.discoveredTitle === "string"
-          ? row.discoveredTitle.trim()
-          : "";
-    if (!code || !guideUrl) {
-      failPilotBatch("Manifest guide entry is missing code or guideUrl");
+  const parsed = pilotManifest.safeParse(raw);
+  if (!parsed.success) failPilotBatch("Invalid pilot manifest or guide entry");
+
+  // Run manifests contain both sections. Prefer enqueue for job IDs, but
+  // validate each section independently, including its own listing.
+  const manifest = parsed.data;
+  let guides: ManifestGuideRef[] | undefined;
+  for (const section of [manifest, manifest.enqueue, manifest.verification]) {
+    const listed = section?.scope?.listingUrl;
+    if (listed !== undefined && listed !== listingUrl) {
+      failPilotBatch("Manifest listingUrl does not match the requested scope");
     }
-    guides.push({
-      code,
-      title,
-      courseYear: typeof row.courseYear === "string" ? row.courseYear : null,
-      credits:
-        typeof row.credits === "string"
-          ? row.credits
-          : typeof row.discoveredCredits === "string"
-            ? row.discoveredCredits
-            : null,
-      period:
-        typeof row.period === "string"
-          ? row.period
-          : typeof row.discoveredPeriod === "string"
-            ? row.discoveredPeriod
-            : null,
-      language: typeof row.language === "string" ? row.language : null,
-      ...(typeof row.status === "string"
-        ? { status: row.status }
-        : typeof row.discoveredStatus === "string"
-          ? { status: row.discoveredStatus }
-          : {}),
-      guideUrl,
-      sourceId: typeof row.sourceId === "string" ? row.sourceId : null,
-      fetchJobId: typeof row.fetchJobId === "string" ? row.fetchJobId : null,
-      extractJobId:
-        typeof row.extractJobId === "string" ? row.extractJobId : null,
-    });
+    if (!section?.guides) continue;
+    const rows = section.guides;
+    if (
+      findDuplicates(rows.map((g) => g.code)).length ||
+      findDuplicates(rows.map((g) => g.guideUrl)).length
+    ) {
+      failPilotBatch("Duplicate manifest guide code or guideUrl");
+    }
+    validateGuides(rows);
+    guides ??= rows;
   }
-  return {
-    guides,
-    listingUrl:
-      parsed.scope?.listingUrl ??
-      parsed.enqueue?.scope?.listingUrl ??
-      parsed.verification?.scope?.listingUrl,
-  };
+  if (!guides) failPilotBatch("Manifest file contains no guide entries");
+  return { guides, listingUrl };
+}
+
+export function attachManifestJobs(
+  discovered: ManifestGuideRef[],
+  references?: readonly ManifestGuideRef[],
+): ManifestGuideRef[] {
+  if (!references) return discovered;
+  const byUrl = new Map(references.map((ref) => [ref.guideUrl, ref]));
+  return discovered.map((guide) => {
+    const ref = byUrl.get(guide.guideUrl);
+    if (!ref || ref.code !== guide.code) return guide;
+    return {
+      ...guide,
+      fetchJobId: ref.fetchJobId ?? null,
+      extractJobId: ref.extractJobId ?? null,
+    };
+  });
 }
 
 export async function inspectBatchGuides(input: {
