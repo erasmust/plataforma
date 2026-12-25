@@ -17,16 +17,27 @@ export type OfferCase = Pick<SemesterInput, "destinationEditions" | "links"> & {
   assessments: readonly SemesterAssessment[];
 };
 
+// Keep literal evidence intact. This is a gate for synthetic inputs, not
+// a personal-data scrubber or permission to expose the source documents.
+function usableQuote(quote: string | null) {
+  return !!quote && /[\p{L}\p{N}]/u.test(quote) && !quote.includes("@");
+}
+
 function missingReason(
   result: ReturnType<typeof rankSemesters>,
-  editions: number,
+  editions: OfferCase["destinationEditions"],
 ) {
   const { rehearsal, groups, outside } = result;
   // A verified judgment can fail a restriction or lack a comparable total.
   // Neither makes it a recommendation. Unjudged options remain in outside.
   if (groups.length || outside.some((option) => option.evaluation)) return null;
-  if (!editions) return "no_editions";
-  if (rehearsal.excludedByRule.length === editions)
+  if (!editions.length) return "no_editions";
+  // One current edition per course survives the semester selection.
+  const courses = new Set(editions.map((e) => e.courseId.trim().toLowerCase()));
+  if (
+    !rehearsal.unverifiedEditionIds.length &&
+    rehearsal.excludedByRule.length === courses.size
+  )
     return "all_excluded_by_rule";
   if (!rehearsal.selectedOrigins.length) return "no_usable_origin";
   if (outside.length) return "no_verified_assessment";
@@ -50,6 +61,10 @@ export function offerCoverage(
     seen.add(key);
   }
 
+  // Preserve the succession chain even for an unusable rule.
+  const rules = selection.rules.map((rule) =>
+    usableQuote(rule.sourceQuote) ? rule : { ...rule, sourceQuote: "" },
+  );
   const offered = new Set<string>();
   const analyzed = new Set<string>();
   const rejected: {
@@ -57,15 +72,18 @@ export function offerCoverage(
     reason: "unverified_offer" | "ambiguous_offer";
   }[] = [];
   const rows: {
-    offer: PlacementEvidence;
+    index: number;
+    assessed: number[];
+    outside: ReturnType<typeof rankSemesters>["outside"][number]["reason"][];
+    exclusions: { edition: number; rules: number[] }[];
     reason: ReturnType<typeof missingReason>;
-    result: ReturnType<typeof rankSemesters>;
   }[] = [];
   for (const [index, item] of cases.entries()) {
     const { offer, links, destinationEditions, fragments, assessments } = item;
     const key = evidenceKey(offer);
     if (
       !key ||
+      !usableQuote(offer.sourceQuote) ||
       !["S1", "S2"].includes(offer.period) ||
       [
         offer.destinationInstitutionId,
@@ -99,20 +117,47 @@ export function offerCoverage(
           academicYear,
         },
         mobilityPeriod: period,
-        links,
+        rules,
+        links: links.filter((link) => usableQuote(link.sourceQuote)),
         destinationEditions,
       },
       fragments,
       assessments,
     );
-    const reason = missingReason(result, destinationEditions.length);
+    const reason = missingReason(result, destinationEditions);
     offered.add(destinationInstitutionId);
     if (reason === null) analyzed.add(destinationInstitutionId);
-    const { sourceUrl, sourceQuote } = offer;
+    // References into this exact input only. Never return free text, URLs,
+    // guides or the serialized assessment keys as part of the counters.
+    const evaluated = new Set([
+      ...result.groups.flat().map((entry) => entry.key),
+      ...result.outside
+        .filter((entry) => entry.evaluation)
+        .map((entry) => entry.key),
+    ]);
+    const exclusions = result.rehearsal.excludedByRule.map((course) => {
+      const verdicts = [...course.periodVerdicts, ...course.languageVerdicts];
+      return {
+        edition: destinationEditions.findIndex(
+          (e) => e.editionId.trim().toLowerCase() === course.editionId,
+        ),
+        rules: rules.flatMap((rule, i) =>
+          verdicts.some(
+            (v) => v.verdict === "no_cumple" && v.ruleId === rule.id,
+          )
+            ? [i]
+            : [],
+        ),
+      };
+    });
     rows.push({
-      offer: { ...result.rehearsal.placement, sourceUrl, sourceQuote },
+      index,
+      assessed: assessments.flatMap((entry, i) =>
+        evaluated.has(entry.key) ? [i] : [],
+      ),
+      outside: result.outside.map((option) => option.reason),
+      exclusions,
       reason,
-      result,
     });
   }
   return {

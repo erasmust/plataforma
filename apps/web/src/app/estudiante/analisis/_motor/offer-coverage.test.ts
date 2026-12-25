@@ -59,23 +59,16 @@ describe("M7-01 coverage of supplied offers", () => {
       "no_editions",
       "all_excluded_by_rule",
     ]);
-    expect(result.rows[0]?.result.groups.flat()).toHaveLength(2);
+    expect(result.rows[0]?.assessed).toEqual([0, 1]);
     expect(
-      result.rows[0]?.result.groups[0]?.[0]?.evaluation.blocks[0]?.claims[0]
-        ?.quotedText,
+      first.assessments[result.rows[0]?.assessed[0] ?? -1]?.blocks[0]
+        ?.claims?.[0]?.quotedText,
     ).toBe("SQL joins");
-    expect(result.rows[2]?.offer).toEqual(missing.offer);
-    expect(result.rows[3]?.result.rehearsal.excludedByRule).toMatchObject([
-      {
-        links: [excluded.links[0]],
-        languageVerdicts: [
-          {
-            verdict: "no_cumple",
-            sourceQuote: "Teaching language must be declared.",
-          },
-        ],
-      },
-    ]);
+    expect(result.rows[2]?.index).toBe(2);
+    expect(result.rows[3]?.exclusions).toEqual([{ edition: 0, rules: [0] }]);
+    expect(
+      input.rules[result.rows[3]?.exclusions[0]?.rules[0] ?? -1]?.sourceQuote,
+    ).toBe("Teaching language must be declared.");
   });
 
   it.each([
@@ -93,7 +86,7 @@ describe("M7-01 coverage of supplied offers", () => {
     const result = offerCoverage(input, [first, other]);
     expect(result.placements).toEqual({ offered: 2, analyzed: 1 });
     expect(result.rows[1]?.reason).not.toBeNull();
-    expect(result.rows[1]?.result.groups).toEqual([]);
+    expect(result.rows[1]?.assessed).toEqual([]);
   });
 
   it("does not discard an entire offer for one excluded and one unverified edition", () => {
@@ -104,7 +97,7 @@ describe("M7-01 coverage of supplied offers", () => {
       },
     ]);
     expect(result.rows[0]?.reason).toBe("unverified_editions");
-    expect(result.rows[0]?.result.rehearsal.excludedByRule).toHaveLength(1);
+    expect(result.rows[0]?.exclusions).toHaveLength(1);
   });
 
   it("rejects repeated scopes without picking the most favorable result", () => {
@@ -120,6 +113,8 @@ describe("M7-01 coverage of supplied offers", () => {
     { campusId: " " },
     { destinationInstitutionId: "away " },
     { sourceQuote: " " },
+    { sourceQuote: "\u200b\u2060" },
+    { sourceQuote: "Contact test@example.invalid" },
     { sourceUrl: "https://example.org/?email=test%40example.org" },
     { sourceUrl: "http://localhost/offer" },
   ])("excludes unsupported scopes from both counts and output %j", (change) => {
@@ -149,19 +144,15 @@ describe("M7-01 coverage of supplied offers", () => {
       { ...first, ...simulate(restricted) },
     ]);
     expect(result.placements.analyzed).toBe(1);
-    expect(result.rows[0]?.result.groups).toEqual([]);
-    expect(
-      result.rows[0]?.result.outside.map((option) => option.reason),
-    ).toEqual(["restriction", "restriction"]);
+    expect(result.rows[0]?.assessed).toEqual([0, 1]);
+    expect(result.rows[0]?.outside).toEqual(["restriction", "restriction"]);
   });
   it("keeps an unjudged alternative separate from the assessed one", () => {
     const result = offerCoverage(input, [
       { ...first, assessments: first.assessments.slice(0, 1) },
     ]);
     expect(result.placements.analyzed).toBe(1);
-    expect(result.rows[0]?.result.outside).toMatchObject([
-      { reason: "sin_evaluar" },
-    ]);
+    expect(result.rows[0]?.outside).toMatchObject(["sin_evaluar"]);
   });
   it("never counts candidates, duplicate judgments or missing citations as analysis", () => {
     for (const change of [
@@ -173,5 +164,46 @@ describe("M7-01 coverage of supplied offers", () => {
       expect(result.placements.analyzed).toBe(0);
       expect(result.rows[0]?.reason).toBe("no_verified_assessment");
     }
+  });
+
+  it("uses only the current edition when all eligible courses were excluded", () => {
+    const destinationEditions = [edition(2), edition(3)].map((e) => ({
+      ...e,
+      courseId: "same",
+      languages: ["de"],
+    }));
+    const result = offerCoverage(input, [{ ...first, destinationEditions }]);
+    expect(result.rows[0]).toMatchObject({
+      reason: "all_excluded_by_rule",
+      exclusions: [{ edition: 1, rules: [0] }],
+    });
+  });
+  it("does not exclude for an invisible rule or analyze on invisible links", () => {
+    const blank = "\u200b";
+    const rules = input.rules.map((r) =>
+      r.type === "language" ? { ...r, sourceQuote: blank } : r,
+    );
+    const destinationEditions = [{ ...edition(2), languages: ["de"] }];
+    const result = offerCoverage({ ...input, rules }, [
+      { ...first, destinationEditions },
+    ]);
+    expect(result.rows[0]?.exclusions).toEqual([]);
+    expect(result.rows[0]?.reason).not.toBe("all_excluded_by_rule");
+    for (const sourceQuote of [blank, "Contact test@example.invalid"]) {
+      const links = input.links.map((link) => ({ ...link, sourceQuote }));
+      const coverage = offerCoverage(input, [{ ...first, links }]);
+      expect(coverage.rows[0]?.reason).toBe("unverified_editions");
+      expect(coverage.placements.analyzed).toBe(0);
+      expect(JSON.stringify(coverage)).not.toContain("example.invalid");
+    }
+  });
+  it("returns only local references, never the URLs and contents of preliminary guides", () => {
+    const destinationEditions = input.destinationEditions.map((e) => ({
+      ...e,
+      sourceUrl: "https://example.org/?email=test%40example.invalid",
+    }));
+    const result = offerCoverage(input, [{ ...first, destinationEditions }]);
+    expect(result.rows).toHaveLength(1);
+    expect(JSON.stringify(result)).not.toMatch(/example\.invalid|https|SQL/);
   });
 });
