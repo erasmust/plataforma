@@ -2224,6 +2224,28 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       requiresReview: true,
       preserved: [],
     },
+    ...[
+      "<p>Lecturer: 1.</p><p>MARKER</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>2<br>. MARKER B.</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>2<br>.<br>MARKER B.</p>",
+      "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
+      "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd></dl><p>2. MARKER B.</p>",
+    ].flatMap((body) =>
+      [false, true].map((teaching) => ({
+        name: `a staff continuation in ${teaching ? "methods" : "contents"} after ${body}`,
+        beforeContents: teaching ? `<h2>Teaching methods</h2>${body}` : "",
+        html: teaching ? "" : body,
+        cleanHtml: teaching ? undefined : "",
+        requiresReview: true as const,
+        preserved: [],
+      })),
+    ),
+    {
+      name: "a public numbered topic after an independent academic field",
+      html: "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd><dt>Hours</dt><dd>30</dd></dl><p>2. Graph theory</p>",
+      cleanHtml: "<dl><dt>Hours</dt><dd>30</dd></dl><p>2. Graph theory</p>",
+      preserved: ["Graph theory"],
+    },
     {
       name: "unspaced numbering after a staff value",
       html: "<p>Lecturer: 1. MARKER A.</p><p>2.MARKER B.</p>",
