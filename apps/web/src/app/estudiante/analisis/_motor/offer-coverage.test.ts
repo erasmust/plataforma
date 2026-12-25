@@ -15,6 +15,15 @@ const first: OfferCase = {
 };
 
 describe("M7-01 coverage of supplied offers", () => {
+  it("attributes an exclusion to the exact edition, ignoring a padded alias", () => {
+    const valid = { ...edition(2), languages: ["de"] };
+    const invalid = { ...valid, editionId: `${valid.editionId}\ufeff` };
+    const result = offerCoverage(input, [
+      { ...first, destinationEditions: [invalid, valid] },
+    ]);
+    expect(result.rows[0]?.exclusions).toEqual([{ edition: 1, rules: [0] }]);
+  });
+
   it("counts universities separately and preserves sources for offers without a judgment", () => {
     const second = {
       ...first,
@@ -111,6 +120,13 @@ describe("M7-01 coverage of supplied offers", () => {
 
   it.each([
     { campusId: " " },
+    { campusId: "\u200b" },
+    { campusId: "\ufff9" },
+    { offerId: "\u2800" },
+    { campusId: "north " },
+    { offerId: "off\u200ber" },
+    { destinationInstitutionId: "\u115f" },
+    { academicYear: "\u3164" },
     { destinationInstitutionId: "away " },
     { sourceQuote: " " },
     { sourceQuote: "\u200b\u2060" },

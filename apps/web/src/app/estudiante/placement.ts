@@ -26,6 +26,16 @@ export function hasEvidenceText(value: string | null) {
   );
 }
 
+export function isVisibleIdentifier(value: string) {
+  // Require a visible letter or number. A braille blank is a symbol, not
+  // whitespace, and format controls are not all default-ignorable.
+  return (
+    hasEvidenceText(value) &&
+    value === value.trim() &&
+    !/[\p{Default_Ignorable_Code_Point}\p{C}\p{Zl}\p{Zp}\u2800]/u.test(value)
+  );
+}
+
 export function placementKey(scope: PlacementScope) {
   const { offerId, campusId, destinationInstitutionId, academicYear, period } =
     scope;
@@ -36,7 +46,9 @@ export function placementKey(scope: PlacementScope) {
     academicYear,
     period,
   ];
-  return fields.every((field) => field.trim()) ? JSON.stringify(fields) : null;
+  // Never repair a malformed identity into a match with another offer.
+  if (period !== "S1" && period !== "S2") return null;
+  return fields.every(isVisibleIdentifier) ? JSON.stringify(fields) : null;
 }
 
 export function evidenceKey(evidence: PlacementEvidence) {

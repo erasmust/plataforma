@@ -18,6 +18,8 @@ import { evaluateRules } from "@ea/institutions";
 import { publicSourceLink } from "../../../equipo/source-link";
 import {
   evidenceKey,
+  hasEvidenceText,
+  isVisibleIdentifier,
   type Placement,
   type PlacementEvidence,
   type PlacementScope,
@@ -51,6 +53,7 @@ type Combination = BuildDisjointBlocksResult & {
 };
 
 export type SemesterRehearsal = {
+  ambiguousRules: boolean;
   placement: PlacementScope;
   initial: Combination | null;
   alternatives: Combination[];
@@ -65,12 +68,21 @@ export type SemesterRehearsal = {
   disclaimer: string;
 };
 
-const identity = (value: string) => value.trim().toLowerCase();
+// Keep padding and control characters visible to the eligibility check.
+// Trimming here could turn a malformed identifier into a valid binding.
+const identity = (value: string) => value.toLowerCase();
 
 // Use the engine's URL privacy check, including encoded parameters, as well
 // as the public-host check. Reject whitespace before the schema trims it.
-function safeSource(url: string) {
+function safeSource({
+  sourceQuote,
+  sourceUrl: url,
+}: {
+  sourceQuote: string | null;
+  sourceUrl: string;
+}) {
   return (
+    hasEvidenceText(sourceQuote) &&
     !/\s/.test(url) &&
     llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(url).success &&
     publicSourceLink(url) !== null
@@ -90,7 +102,7 @@ function placementLinks({ placement, mobilityPeriod, links }: SemesterInput) {
   const key = placementKey({ ...placement, period: mobilityPeriod });
   if (!key) return verified;
   for (const link of links) {
-    if (evidenceKey(link) !== key || !safeSource(link.sourceUrl)) continue;
+    if (evidenceKey(link) !== key || !safeSource(link)) continue;
     const editionId = identity(link.editionId);
     const sources = verified.get(editionId) ?? [];
     sources.push({ ...link, editionId });
@@ -109,8 +121,8 @@ function scopeEditions(input: SemesterInput, selected: ReadonlySet<string>) {
   }
   const { academicYear, destinationInstitutionId } = input.placement;
   const eligible = (e: AnalysisEditionInput) =>
-    e.editionId &&
-    e.courseId &&
+    isVisibleIdentifier(e.editionId) &&
+    isVisibleIdentifier(e.courseId) &&
     counts.get(e.editionId) === 1 &&
     e.academicYear === academicYear &&
     e.periodNormalized === input.mobilityPeriod;
@@ -176,8 +188,12 @@ export function prepareSemester(input: SemesterInput) {
     referenceLoad,
     conditions,
   } = input;
+  // Verdicts refer to a single record by ID, even across versions and drafts.
+  const ambiguousRules =
+    new Set(input.rules.map((r) => r.id)).size !== input.rules.length;
+  const history = ambiguousRules ? [] : input.rules;
   const active = new Set(
-    evaluateRules(input.rules, { scope, asOf }).map((v) => v.ruleId),
+    evaluateRules(history, { scope, asOf }).map((v) => v.ruleId),
   );
   const restrictions = {
     scope,
@@ -187,12 +203,8 @@ export function prepareSemester(input: SemesterInput) {
     accreditedLanguages,
     referenceLoad,
     conditions,
-    rules: input.rules.filter(
-      (r) => active.has(r.id) && safeSource(r.sourceUrl),
-    ),
-    creditConversions: input.creditConversions?.filter((c) =>
-      safeSource(c.sourceUrl),
-    ),
+    rules: history.filter((r) => active.has(r.id) && safeSource(r)),
+    creditConversions: input.creditConversions?.filter(safeSource),
   };
   const selected = new Set(
     input.selectedOriginCourseIds.map(identity).filter(Boolean),
@@ -212,7 +224,9 @@ export function prepareSemester(input: SemesterInput) {
     return false;
   }
   const originEditions = scoped.originEditions.filter(admit);
-  const destinationEditions = scoped.destinationEditions.filter(admit);
+  const destinationEditions = ambiguousRules
+    ? []
+    : scoped.destinationEditions.filter(admit);
   const { topCandidates, allCandidates, excludedByRule } =
     selectBaseLayerCandidates({
       ...restrictions,
@@ -288,6 +302,7 @@ export function prepareSemester(input: SemesterInput) {
     }
   }
   const rehearsal: SemesterRehearsal = {
+    ambiguousRules,
     placement: { ...input.placement, period: input.mobilityPeriod },
     initial,
     alternatives,
