@@ -1,5 +1,6 @@
 import {
   type DestinationCoverageContext,
+  DestinationCoverageMismatch,
   type DestinationCoverageScope,
   listDestinationCoverage,
 } from "@ea/catalog";
@@ -329,6 +330,27 @@ describe("loadDestinationCoverage", () => {
     });
     expect(listDestinationCoverage).not.toHaveBeenCalled();
   });
+
+  it.each([
+    "destination_scope_mismatch",
+    "destination_pilot_mismatch",
+  ] as const)(
+    "treats a catalog contract mismatch as invalid without exposing details (%s)",
+    async (reason) => {
+      vi.mocked(listDestinationCoverage).mockRejectedValueOnce(
+        new DestinationCoverageMismatch(reason),
+      );
+      await expect(loadDestinationCoverage(documents())).resolves.toEqual({
+        status: "invalid",
+      });
+      vi.mocked(listDestinationCoverage).mockRejectedValueOnce(
+        new Error(reason),
+      );
+      await expect(loadDestinationCoverage(documents())).resolves.toEqual({
+        status: "unavailable",
+      });
+    },
+  );
 
   it("contains query failures without exposing the underlying error", async () => {
     vi.mocked(listDestinationCoverage).mockRejectedValue(

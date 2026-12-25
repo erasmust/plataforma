@@ -9,11 +9,30 @@ import { z } from "zod";
 import type { EditionRecord } from "./queries.ts";
 import { academicYear, id, nonBlank, period } from "./validation.ts";
 
+export class DestinationCoverageMismatch extends Error {
+  constructor(
+    reason: "destination_scope_mismatch" | "destination_pilot_mismatch",
+  ) {
+    super(reason);
+  }
+}
+
 // PostgreSQL returns UUIDs in lowercase. Compare identities in that same form.
 const coverageId = id.toLowerCase();
+// Keep literal evidence intact, including non-Latin text. Some Unicode
+// fillers count as letters even though they have no visible content.
+const visibleText = nonBlank.refine((value) =>
+  /[\p{L}\p{N}]/u.test(value.replace(/\p{Default_Ignorable_Code_Point}/gu, "")),
+);
+// Check the original text before trimming inventory padding. In particular,
+// trim() alone would silently turn a code with a BOM into a different key.
+const courseCode = visibleText.refine(
+  (value) =>
+    !/[\p{Default_Ignorable_Code_Point}\p{C}\p{Zl}\p{Zp}\u2800]/u.test(value),
+);
 const citation = z.strictObject({
   sourceUrl: z.url(),
-  sourceQuote: nonBlank,
+  sourceQuote: visibleText,
 });
 
 // A separate allowlist is curated on the server. An unconfigured reader
@@ -33,7 +52,7 @@ const reviewedLink = citation.extend({
   offerId: coverageId,
   academicYear,
   period,
-  code: nonBlank.refine((code) => code === code.trim()),
+  code: courseCode.refine((code) => code === code.trim()),
 });
 
 const maxGuides = 5000;
@@ -85,7 +104,7 @@ const scopeSchema = z.strictObject({
   guides: z
     .array(
       z.strictObject({
-        code: nonBlank.trim(),
+        code: courseCode.trim(),
         url: z.url().nullable(),
         // Explicit editorial assessment, never inferred from an offer's existence.
         applicability: citation.extend({ applies: z.boolean() }).optional(),
@@ -300,16 +319,39 @@ function changes({ current, previous }: Publication) {
   return fields;
 }
 
-// A prefix of a different course code cannot substantiate the assessment.
+// Require word boundaries even if a longer identifier is absent from the
+// inventory. A separate numeric component, e.g. " / 2", is ambiguous.
+const leftBoundary = /(?:^|\p{White_Space})[\p{Ps}\p{Pi}"']?$/u;
+const rightBoundary =
+  /^[\p{Pe}\p{Pf}"']?[\p{Terminal_Punctuation}…]?(?:\p{White_Space}|$)/u;
+const numericSuffix =
+  /^[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+\p{N}/u;
+// Look backwards from the match. A previous token like S1 or COURSE-01.2
+// is not a standalone numeric prefix of the next course.
+const numericPrefix =
+  /(?<=(?:^|\p{White_Space})[\p{N}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]*\p{N}[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+)$/u;
+
 function namesCourse(quote: string, code: string) {
-  const token = /[\p{L}\p{M}\p{N}_-]/u;
+  // A line break cannot occur in a code. Do not join numeric components
+  // across lines or discard an independent citation on a later line.
+  for (const [line] of quote.matchAll(/[^\r\n\u0085\u2028\u2029]+/gu)) {
+    if (line && namesCourseOnLine(line, code)) return true;
+  }
+  return false;
+}
+
+function namesCourseOnLine(quote: string, code: string) {
   let from = 0;
   while (from < quote.length) {
     const index = quote.indexOf(code, from);
     if (index < 0) return false;
+    const before = quote.slice(0, index);
+    const after = quote.slice(index + code.length);
     if (
-      !token.test(quote[index - 1] ?? "") &&
-      !token.test(quote[index + code.length] ?? "")
+      leftBoundary.test(before) &&
+      rightBoundary.test(after) &&
+      !numericSuffix.test(after) &&
+      !numericPrefix.test(before)
     )
       return true;
     from = index + 1;
@@ -358,7 +400,7 @@ export function buildDestinationMatrix(
           offer.destinationCentreId !== destinationCentreId ||
           offer.academicYear !== academicYear))
     )
-      throw new Error("destination_scope_mismatch");
+      throw new DestinationCoverageMismatch("destination_scope_mismatch");
 
     if (
       !pilots.some(
@@ -369,7 +411,7 @@ export function buildDestinationMatrix(
               pilot.degreeId === offer.degreeId)),
       )
     )
-      throw new Error("destination_pilot_mismatch");
+      throw new DestinationCoverageMismatch("destination_pilot_mismatch");
 
     const kind = connectorId
       ? requireSourceConnector(connectorId).format
