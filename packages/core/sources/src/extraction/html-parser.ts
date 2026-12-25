@@ -178,9 +178,8 @@ function stripPiiHeadings(
   root: HTMLElement,
   patterns?: RegExp[],
   customHeadings: ReadonlySet<HTMLElement> = new Set(),
-  structuredFields = false,
+  structuredFields?: StructuredFields,
   excludeLinePatterns?: RegExp[],
-  academicLabels?: RegExp[],
 ): number {
   if (!patterns?.length) return 0;
   let blockedLevel: number | null = null;
@@ -206,13 +205,8 @@ function stripPiiHeadings(
             blockedLevel = null;
           }
           const matchedHeading = structuredFields
-            ? matchesStructuredLabelElement(
-                element,
-                patterns,
-                "exact",
-                excludeLinePatterns,
-                academicLabels,
-              )
+            ? structuredFields.classify(element, patterns, excludeLinePatterns)
+                .privateField
             : matchesAny(title, patterns);
           if (blockedLevel === null && matchedHeading) {
             blockedLevel = level;
@@ -252,9 +246,8 @@ function stripPiiDlChildren(
   container: HTMLElement,
   patterns: RegExp[],
   isGroupDiv: boolean,
-  structuredFields = false,
+  structuredFields?: StructuredFields,
   excludeLinePatterns?: RegExp[],
-  academicLabels?: RegExp[],
 ): number {
   let dropped = 0;
   let privateTerm = false;
@@ -279,7 +272,6 @@ function stripPiiDlChildren(
         true,
         structuredFields,
         excludeLinePatterns,
-        academicLabels,
       );
       return item.childNodes.some((child) =>
         child.nodeType === NodeType.ELEMENT_NODE
@@ -289,16 +281,15 @@ function stripPiiDlChildren(
       );
     }
     if (tag === "DT") {
-      privateTerm = structuredFields
-        ? matchesStructuredLabelElement(
-            item,
-            patterns,
-            "inline",
-            excludeLinePatterns,
-            academicLabels,
-          )
-        : isInlinePiiLine(normalizePiiLabel(item.text), patterns);
-      return !privateTerm;
+      const fields = structuredFields?.classify(
+        item,
+        patterns,
+        excludeLinePatterns,
+      );
+      privateTerm =
+        fields?.privateField ??
+        isInlinePiiLine(normalizePiiLabel(item.text), patterns);
+      return !privateTerm || Boolean(fields?.hasAcademic);
     }
     if (tag === "DD") {
       if (privateTerm) {
@@ -391,56 +382,146 @@ function hasHorizontalHeaderRow(table: HTMLElement): boolean {
   return tableRows(table).some((row) => isHorizontalHeaderRow(row));
 }
 
-const SPLIT_LABEL_SEPARATOR_END = /[/–—(-]$/;
-const SPLIT_LABEL_SEPARATOR_START = /^[/–—(-]/;
+type StructuredField = {
+  start: number;
+  end: number;
+  kind: "academic" | "staff" | "bareStaff" | "text";
+};
 
-function hasSplitLabelSeparator(previous: string, next: string): boolean {
-  return (
-    SPLIT_LABEL_SEPARATOR_END.test(previous) ||
-    SPLIT_LABEL_SEPARATOR_START.test(next)
-  );
+type StructuredFields = ReturnType<typeof structuredFieldReader>;
+
+function structuredLines(text: string): string[] {
+  return text
+    .split("\n")
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
-function matchesStructuredLabelElement(
-  element: HTMLElement,
-  patterns: RegExp[] | undefined,
-  mode: "bare" | "inline" | "exact",
-  excludeLinePatterns?: RegExp[],
-  academicLabels?: RegExp[],
-): boolean {
-  if (!patterns?.length) return false;
-  const lines = extractInlineLinesFromElement(element, excludeLinePatterns);
-  if (lines.length === 0) return false;
-  const matchesOne = (text: string) => {
-    if (mode === "bare") return isBarePiiLabel(text, patterns);
-    if (mode === "inline") {
-      return isInlinePiiLine(normalizePiiLabel(text), patterns);
-    }
-    return matchesAny(text, patterns);
-  };
-  if (lines.length === 1) return matchesOne(lines[0] ?? "");
-  if (
-    academicLabels?.length &&
-    lines.some((line) => isInlinePiiLine(line, academicLabels))
+function structuredFieldReader(
+  academicLabels: RegExp[],
+  contents: ConnectorExtractionProfile["fields"]["contents"],
+  inlineValues?: RegExp[],
+) {
+  const hours = /^hours$/i;
+  const academic = [
+    ...academicLabels,
+    hours,
+    /^form\s+of\s+verification$/i,
+    /^(?:course\s+)?assessment(?:\s+(?:methods?|criteria))?$/i,
+  ];
+  const compiled = new Map<RegExp, RegExp>();
+
+  // Match at a line boundary only. Multiline anchors delimit complete labels
+  // while the profile's whitespace can span any number of breaks. Never build
+  // or retry successively longer prefixes of an unrecognized paragraph.
+  function matchEnd(
+    patterns: RegExp[] | undefined,
+    text: string,
+    start: number,
   ) {
-    return false;
+    let end = start;
+    for (const pattern of patterns ?? []) {
+      let matcher = compiled.get(pattern);
+      if (!matcher) {
+        matcher = new RegExp(
+          pattern.source,
+          `${pattern.flags.replace(/[gmy]/g, "")}my`,
+        );
+        compiled.set(pattern, matcher);
+      }
+      matcher.lastIndex = start;
+      if (matcher.test(text)) end = Math.max(end, matcher.lastIndex);
+    }
+    return end;
   }
-  if (lines.every(matchesOne)) return true;
-  const joined = lines.join(" ");
-  if (!matchesOne(joined)) return false;
-  const firstLine = lines[0] ?? "";
-  const secondLine = lines[1] ?? "";
-  return (
-    lines.some(
-      (line, index) =>
-        index + 1 < lines.length &&
-        hasSplitLabelSeparator(line, lines[index + 1] ?? ""),
-    ) ||
-    (mode !== "bare" &&
-      matchesOne(firstLine) &&
-      (/[:：]/.test(firstLine) || /^[:：]/.test(secondLine))) ||
-    lines.every((line) => !matchesOne(line))
-  );
+
+  function* read(
+    lines: string[],
+    staff?: RegExp[],
+  ): Generator<StructuredField> {
+    // Let an anchored label end before an inline value. Keep the colon in
+    // the matching copy so a label cannot extend through it into the value.
+    const parts = lines.map((line) => line.replace(/ ?([:：])/, "\n$1"));
+    const text = parts.join("\n");
+    let offset = 0;
+    for (let start = 0; start < lines.length; ) {
+      const label = matchEnd(staff, text, offset);
+      const matched = label > offset ? label : matchEnd(academic, text, offset);
+      const isAcademic = matched > label;
+      // A bare role takes precedence over value patterns that could consume
+      // the next academic field as a space-separated name.
+      const limit =
+        matched > offset ? matched : matchEnd(inlineValues, text, offset);
+      const isStaff = !isAcademic && limit > offset;
+      let end = start;
+      do {
+        offset += (parts[end]?.length ?? 0) + 1;
+        end++;
+      } while (end < lines.length && offset < limit);
+      let kind: StructuredField["kind"] = "text";
+      if (isAcademic) kind = "academic";
+      else if (isStaff) {
+        const original = lines.slice(start, end).join(" ");
+        kind =
+          isBarePiiLabel(original, staff) && !matchesAny(original, inlineValues)
+            ? "bareStaff"
+            : "staff";
+      }
+      yield { start, end, kind };
+      start = end;
+    }
+  }
+
+  function classify(
+    element: HTMLElement,
+    patterns: RegExp[],
+    exclude?: RegExp[],
+  ) {
+    const lines = extractInlineLinesFromElement(element, exclude).flatMap(
+      structuredLines,
+    );
+    let privateField = false;
+    let hasAcademic = false;
+    let hoursWithInlineStaff = false;
+    let bare = lines.length > 0;
+    for (const { start, end, kind } of read(lines, patterns)) {
+      if (kind !== "bareStaff") bare = false;
+      if (kind === "academic") {
+        privateField = false;
+        hasAcademic = true;
+      } else if (kind !== "text") {
+        privateField = true;
+        hoursWithInlineStaff =
+          kind === "staff" &&
+          start === 1 &&
+          end === lines.length &&
+          hours.test(lines[0] ?? "") &&
+          /[:：]\s*\S/u.test(lines[end - 1] ?? "");
+      }
+    }
+    return { privateField, hasAcademic, bare, hoursWithInlineStaff };
+  }
+
+  const isContentsHeading = (heading: HTMLElement) =>
+    contents?.some((rule) =>
+      rule.sectionHeadingPattern?.test(normalizeLine(heading.text)),
+    ) ?? false;
+
+  function isNumberedTopic(line: string, staff?: RegExp[]) {
+    // Numbered staff lists also end in periods. Require sentence case, a
+    // connective and several full words, with no initials or internal stops.
+    const prose =
+      /^\d+(?:\.\d+)*[.)] (\p{Lu}\p{Ll}{2,}(?: \p{Ll}{2,}){3,})[.!?]$/u.exec(
+        line,
+      )?.[1];
+    return (
+      !!prose &&
+      / (?:and|or|of|for|in|with|to|on) /u.test(prose) &&
+      !matchesAny(prose, staff) &&
+      !matchesAny(prose, inlineValues)
+    );
+  }
+  return { read, classify, isContentsHeading, isNumberedTopic };
 }
 
 // A numeric value may start a new academic field. Only a unique association
@@ -552,7 +633,7 @@ function stripPiiLabeledGroups(
   exclude?: RegExp[],
   academicLabels?: RegExp[],
   academicCells?: WeakSet<HTMLElement>,
-  structuredFields = false,
+  structuredFields?: StructuredFields,
 ): number {
   const definitionPatterns = stripContactPairs
     ? [...(patterns ?? []), ...CONTACT_PAIR_LABELS]
@@ -566,7 +647,6 @@ function stripPiiLabeledGroups(
       false,
       structuredFields,
       exclude,
-      academicLabels,
     );
   }
   const horizontalTables = new WeakSet<HTMLElement>();
@@ -605,17 +685,15 @@ function stripPiiLabeledGroups(
       const keyCell = cells[i];
       const valueCell = cells[i + 1];
       if (!keyCell || !valueCell) continue;
-      const mode = keyCell.tagName === "TH" ? "inline" : "bare";
-      if (
-        matchesStructuredLabelElement(
-          keyCell,
-          patterns,
-          mode,
-          exclude,
-          academicLabels,
-        )
-      ) {
-        privateCells.push(keyCell, valueCell);
+      const fields = structuredFields.classify(
+        keyCell,
+        definitionPatterns,
+        exclude,
+      );
+      // A TD with its own value is not a key for the adjacent cell.
+      if (keyCell.tagName === "TH" ? fields.privateField : fields.bare) {
+        if (!fields.hasAcademic) privateCells.push(keyCell);
+        privateCells.push(valueCell);
         dropped++;
       }
     }
@@ -666,10 +744,13 @@ type InlineTextObserver = {
     block: HTMLElement,
     afterBreak: boolean,
   ) => void;
-  heading: () => void;
+  heading: (element: HTMLElement) => void;
+  groupFields?: boolean;
   enterBlock?: (element: HTMLElement) => void;
   leaveBlock?: (element: HTMLElement) => void;
 };
+
+const FIELD_TAGS = new Set(["TH", "TD", "DT", "DD", ...HEADING_TAGS]);
 
 function extractInlineLinesFromElement(
   el: HTMLElement,
@@ -714,10 +795,19 @@ function extractInlineLinesFromElement(
       return;
     }
 
-    const isBlock = BLOCK_TAGS.has(tag);
+    // Inside a field, subblocks delimit lines, just as in classify(). Keep
+    // their text nodes in the same scope so a wrapped label is redacted whole.
+    const customHeading = customHeadings?.has(element);
+    const isBlock =
+      BLOCK_TAGS.has(tag) || (observer?.groupFields && customHeading);
+    const insideField =
+      observer?.groupFields &&
+      (FIELD_TAGS.has(block.tagName) || customHeadings?.has(block));
+    const boundary =
+      isBlock && (!insideField || tag === "TABLE" || tag === "DL");
     if (isBlock) flush(block, list, false);
-    if (HEADING_TAGS.has(tag) || customHeadings?.has(element)) {
-      observer?.heading();
+    if (!insideField && (HEADING_TAGS.has(tag) || customHeading)) {
+      observer?.heading(element);
     }
 
     if (tag === "TR" && !observer) {
@@ -732,13 +822,13 @@ function extractInlineLinesFromElement(
       return;
     }
 
-    if (isBlock) observer?.enterBlock?.(element);
-    const childBlock = isBlock ? element : block;
+    if (boundary) observer?.enterBlock?.(element);
+    const childBlock = boundary ? element : block;
     const childList = tag === "UL" || tag === "OL" ? element : list;
     for (const child of node.childNodes) walk(child, childBlock, childList);
     if (isBlock) {
       flush(childBlock, childList, false);
-      observer?.leaveBlock?.(element);
+      if (boundary) observer?.leaveBlock?.(element);
     }
   };
 
@@ -810,14 +900,24 @@ function canBeValueBlock(
   return !containsAnyNode(element, customHeadings);
 }
 
+// Keep the direct subblock boundary even when a cell is read as one field
+// to match wrapped labels. A BR or an inline wrapper never ends a value.
+function cellSubblock(block: HTMLElement, node?: Node) {
+  if (block.tagName !== "TD") return null;
+  let parent = node?.parentNode;
+  while (parent && parent !== block && parent.parentNode !== block) {
+    parent = parent.parentNode;
+  }
+  return parent?.tagName === "DIV" || parent?.tagName === "P" ? parent : null;
+}
+
 /** Opt-in structural inline redaction for `<br>`-split values and empty-field boundaries. */
 function stripStructuredPiiInlineText(
   root: HTMLElement,
+  structuredFields: StructuredFields,
   patterns?: RegExp[],
   excludeLinePatterns?: RegExp[],
-  linePatterns?: RegExp[],
   customHeadings?: ReadonlySet<HTMLElement>,
-  academicLabels?: RegExp[],
 ): number {
   let dropped = 0;
   let privateBlock: HTMLElement | null = null;
@@ -825,7 +925,10 @@ function stripStructuredPiiInlineText(
   let pendingValueBlock: HTMLElement | null = null;
   let bareLabelBlock: HTMLElement | null = null;
   let awaitingParent: HTMLElement | null = null;
+  let inContents = false;
+  let trailingBreak = false;
   const privateNodes = new Set<Node>();
+  const parents = new Set<HTMLElement>();
 
   const clearState = () => {
     privateBlock = null;
@@ -833,53 +936,46 @@ function stripStructuredPiiInlineText(
     pendingValueBlock = null;
     bareLabelBlock = null;
     awaitingParent = null;
+    trailingBreak = false;
   };
 
   const redactNodes = (nodes: Node[]) => {
-    for (const node of nodes) privateNodes.add(node);
+    if (nodes[0] && privateNodes.has(nodes[0])) return;
+    for (const node of nodes) {
+      privateNodes.add(node);
+      if (node.parentNode) parents.add(node.parentNode);
+    }
   };
 
   let buffered: {
     text: string;
     nodes: Node[];
     block: HTMLElement;
+    subblock: HTMLElement | null;
     afterBreak: boolean;
   }[] = [];
 
   const processLine = (
-    line: string,
+    kind: StructuredField["kind"],
     nodes: Node[],
     block: HTMLElement,
     hasMoreInBlock: boolean,
   ) => {
-    const lineMatched = matchesAny(line, linePatterns);
-    const labeled = !lineMatched && isInlinePiiLine(line, patterns);
-    if (lineMatched) {
+    if (kind === "academic") {
+      clearState();
+      return;
+    }
+    if (kind !== "text") {
       redactNodes(nodes);
       dropped++;
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
       privateBlock = hasMoreInBlock ? block : null;
-      return;
-    }
-    if (labeled) {
-      redactNodes(nodes);
-      dropped++;
-      pendingValueBlock = null;
-      awaitingParent = null;
-      bareLabelBlock = null;
-      if (isBarePiiLabel(line, patterns) && !hasMoreInBlock) {
-        privateBlock = null;
+      if (kind === "bareStaff" && !hasMoreInBlock) {
         bareLabelBlock = block;
         awaitingParent = block;
-      } else {
-        privateBlock = hasMoreInBlock ? block : null;
       }
-      return;
-    }
-    if (isInlinePiiLine(line, academicLabels)) {
-      clearState();
       return;
     }
     const inPrivateSpan =
@@ -903,45 +999,53 @@ function stripStructuredPiiInlineText(
     if (buffered.length === 0) return;
     const entries = buffered;
     buffered = [];
-    for (let i = 0; i < entries.length; i++) {
-      const current = entries[i];
-      if (!current) continue;
-      const next = entries[i + 1];
+    // A trailing BR ends a label paragraph but denotes an empty value in a DIV.
+    const hasMoreInBlock = (index: number) => {
+      const entry = entries[index];
+      return (
+        index < entries.length - 1 ||
+        (entry?.afterBreak === true && entry.block.tagName !== "P")
+      );
+    };
+    const lines = entries.map((entry) => entry.text);
+    let valueSubblock: HTMLElement | null = null;
+    for (const { start, end, kind } of structuredFields.read(lines, patterns)) {
+      const first = entries[start];
+      if (!first) continue;
+      const separateParagraph =
+        trailingBreak &&
+        pendingValueBlock?.tagName === "P" &&
+        pendingValueBlock === first.block &&
+        lines.length === 1;
+      const afterValue =
+        valueSubblock &&
+        first.subblock &&
+        first.subblock !== valueSubblock &&
+        first.subblock !== entries[end]?.subblock;
       if (
-        current.afterBreak &&
-        next &&
-        next.block === current.block &&
-        hasSplitLabelSeparator(current.text, next.text) &&
-        !isInlinePiiLine(current.text, academicLabels) &&
-        !isInlinePiiLine(next.text, academicLabels)
+        kind === "text" &&
+        inContents &&
+        (separateParagraph || afterValue) &&
+        structuredFields.isNumberedTopic(first.text, patterns)
       ) {
-        const combined = `${current.text} ${next.text}`;
-        if (
-          isInlinePiiLine(combined, patterns) ||
-          matchesAny(combined, linePatterns)
-        ) {
-          const hasMoreInBlock = next.afterBreak || i + 1 < entries.length - 1;
-          processLine(
-            combined,
-            [...current.nodes, ...next.nodes],
-            current.block,
-            hasMoreInBlock,
-          );
-          i++;
-          continue;
-        }
+        // Release only this standalone topic. Ambiguous siblings still
+        // belong to the private field until an explicit academic label.
+        trailingBreak = false;
+        continue;
       }
-      const splitLines = current.text
-        .split("\n")
-        .map((part) => part.trim())
-        .filter((part) => part.length > 0);
-      for (const [index, line] of splitLines.entries()) {
-        const hasMoreInBlock =
-          current.afterBreak ||
-          index < splitLines.length - 1 ||
-          i < entries.length - 1;
-        processLine(line, current.nodes, current.block, hasMoreInBlock);
-      }
+      const nodes =
+        end === start + 1
+          ? first.nodes
+          : entries.slice(start, end).flatMap((entry) => entry.nodes);
+      processLine(kind, nodes, first.block, hasMoreInBlock(end - 1));
+      valueSubblock =
+        kind === "staff" || (kind === "text" && privateBlock === first.block)
+          ? (entries[end - 1]?.subblock ?? null)
+          : null;
+      trailingBreak =
+        kind === "bareStaff" &&
+        first.block.tagName === "P" &&
+        entries[end - 1]?.afterBreak === true;
     }
   };
 
@@ -949,9 +1053,11 @@ function stripStructuredPiiInlineText(
     root,
     excludeLinePatterns,
     {
-      heading: () => {
+      groupFields: true,
+      heading: (element) => {
         flushBuffered();
         clearState();
+        inContents = structuredFields.isContentsHeading(element);
       },
       enterBlock: (element) => {
         flushBuffered();
@@ -985,13 +1091,21 @@ function stripStructuredPiiInlineText(
         if (buffered.length > 0 && buffered[0]?.block !== block) {
           flushBuffered();
         }
-        buffered.push({ text, nodes, block, afterBreak });
+        const subblock = cellSubblock(block, nodes[0]);
+        for (const part of structuredLines(text)) {
+          buffered.push({ text: part, nodes, block, subblock, afterBreak });
+        }
       },
     },
     customHeadings,
   );
   flushBuffered();
-  for (const node of privateNodes) node.parentNode?.removeChild(node);
+  // removeChild filters all siblings. Filter once even for long lists of values.
+  for (const parent of parents) {
+    parent.childNodes = parent.childNodes.filter(
+      (node) => !privateNodes.has(node),
+    );
+  }
   return dropped;
 }
 
@@ -1002,18 +1116,16 @@ function stripPiiInlineText(
   excludeLinePatterns?: RegExp[],
   linePatterns?: RegExp[],
   customHeadings?: ReadonlySet<HTMLElement>,
-  structuredFields = false,
-  academicLabels?: RegExp[],
+  structuredFields?: StructuredFields,
 ): number {
   if (!patterns?.length && !linePatterns?.length) return 0;
   if (structuredFields) {
     return stripStructuredPiiInlineText(
       root,
+      structuredFields,
       patterns,
       excludeLinePatterns,
-      linePatterns,
       customHeadings,
-      academicLabels,
     );
   }
   let dropped = 0;
@@ -1466,7 +1578,7 @@ function stripPiiTableColumns(
   stripContactColumns = false,
   academicCells?: WeakSet<HTMLElement>,
   teachingRows?: PiiProfileRules["htmlTeachingRows"],
-  preserveVerticalKeyValueRows = false,
+  structuredFields?: StructuredFields,
   excludeLinePatterns?: RegExp[],
 ): number {
   if (!columnPatterns || columnPatterns.length === 0) return 0;
@@ -1483,13 +1595,11 @@ function stripPiiTableColumns(
       : undefined;
     const headers = rows.filter((row) => {
       if (row.parentNode?.tagName !== "THEAD") return false;
-      return !(
-        preserveVerticalKeyValueRows && isVerticalThTdRow(rowCells(row))
-      );
+      return !(structuredFields && isVerticalThTdRow(rowCells(row)));
     });
     const firstHeader = rows.find((row) => {
       const cells = rowCells(row);
-      if (preserveVerticalKeyValueRows && isVerticalThTdRow(cells)) {
+      if (structuredFields && isVerticalThTdRow(cells)) {
         return false;
       }
       return cells.some((cell) => cell.tagName === "TH");
@@ -1524,6 +1634,8 @@ function stripPiiTableColumns(
       end: number;
       header: boolean;
     }[] = [];
+    const mixedHeaders = new Set<HTMLElement>();
+    const mixedHours = new Set<number>();
     const piiColumns = new Set<number>();
     const implicitColumns = new Set<number>();
     let group: HTMLElement | null = null;
@@ -1599,15 +1711,27 @@ function stripPiiTableColumns(
         const start = column;
         const end = start + cellSpan(node, "colspan");
         const rowSpan = cellSpan(node, "rowspan");
-        const matchesColumnHeader = preserveVerticalKeyValueRows
-          ? matchesStructuredLabelElement(
-              node,
-              columnPatterns,
-              "exact",
-              excludeLinePatterns,
-              academicLabels,
-            )
-          : matchesAny(normalizeLine(node.text), columnPatterns);
+        const fields =
+          header && structuredFields
+            ? structuredFields.classify(
+                node,
+                columnPatterns,
+                excludeLinePatterns,
+              )
+            : undefined;
+        const matchesColumnHeader =
+          fields?.privateField ??
+          (header && matchesAny(normalizeLine(node.text), columnPatterns));
+        // Keep the earlier academic text for inline redaction, but still
+        // remove all values governed by a final staff field.
+        if (fields?.privateField && fields.hasAcademic) mixedHeaders.add(node);
+        if (
+          fields?.hoursWithInlineStaff &&
+          headerRows.size === 1 &&
+          end === start + 1 &&
+          rowSpan === 1
+        )
+          mixedHours.add(start);
         const privateHeader =
           header &&
           (matchesColumnHeader ||
@@ -1670,7 +1794,20 @@ function stripPiiTableColumns(
           piiColumns.has(column) ||
           (implicitColumns.has(column) && !labeled.has(node));
       }
-      if (!privateCell) continue;
+      if (!privateCell || mixedHeaders.has(node)) continue;
+      // A self-contained staff annotation can share a heading with Hours.
+      // Only a plain hours count under that single heading is unambiguous.
+      if (
+        !header &&
+        mixedHours.has(start) &&
+        end === start + 1 &&
+        node.tagName === "TD" &&
+        !node.hasAttribute("headers") &&
+        node.childNodes.length === 1 &&
+        node.firstChild?.nodeType === NodeType.TEXT_NODE &&
+        /^\d{1,3}$/u.test(node.text.trim())
+      )
+        continue;
       if (!header && normalizeLine(node.text)) droppedCount++;
       node.remove();
     }
@@ -1880,9 +2017,13 @@ export function parseHtmlDocument(
   const academicCells = collectLanguageAnchors
     ? academicColumnCells(scopedRoot, academicLabels)
     : undefined;
-  const structuredInlineFields = Boolean(
-    profile.pii?.htmlStructuredInlineFields,
-  );
+  const structuredInlineFields = profile.pii?.htmlStructuredInlineFields
+    ? structuredFieldReader(
+        academicLabels,
+        profile.fields.contents,
+        profile.pii.inlineLinePatterns,
+      )
+    : undefined;
   const droppedPiiTableColumnsCount = stripPiiTableColumns(
     scopedRoot,
     profile.pii?.tableColumnPatterns,
@@ -1901,7 +2042,6 @@ export function parseHtmlDocument(
     customHeadingSet,
     structuredInlineFields,
     profile.excludeLinePatterns,
-    academicLabels,
   );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
@@ -1923,7 +2063,6 @@ export function parseHtmlDocument(
       inlineLinePatterns,
       customHeadingSet,
       structuredInlineFields,
-      academicLabels,
     );
 
   if (courseRows && profile.htmlCourseRows) {

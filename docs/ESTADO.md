@@ -26,7 +26,7 @@
 
 **Milán (#353, #21).** El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
 
-**Łódź (#21).** Antes de publicar nuevas fichas de FU-10, comprobar que los rótulos de responsabilidad académica y sus valores quedan fuera del temario y que se conserva el contenido contiguo.
+**Łódź (#21).** Antes de publicar nuevas fichas de FU-10, contrastar el perfil `1.3.1` en la cola de revisión y comprobar que los rótulos de responsabilidad académica y sus valores quedan fuera del temario y que se conserva el contenido contiguo.
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
@@ -137,6 +137,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#21). FU-10 1.3.1 retira los rótulos de responsabilidad partidos por saltos de línea y sus valores en las pruebas de Łódź, conservando los campos académicos vecinos.
 - 25/12/2026 · M7-06 (#420). El ensayo de guías aísla los originales entre instancias, descarta el envío si se revoca al titular durante la preparación y comprueba la huella del texto del enlace ficticio.
 - 25/12/2026 · I1-09 (#19). El verificador de los pilotos contrasta el ámbito y las filas del manifiesto y omite estados de trabajos sin vínculo comprobado.
 - 25/12/2026 · M7-01 y M7-02 (#415, #416). El ensayo identifica carencias incluso en ofertas evaluadas, conserva exclusiones al fallar los créditos y evita clasificar sin fecha válida o romper empates por dudas idénticas repetidas.
@@ -146,4 +147,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
 - 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.
 - 25/12/2026 · I5-04 (#432). El titular puede confirmar y retirar la ficha exacta que previsualizó. La lectura se limita al responsable vigente en el ensayo ficticio.
-- 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo cuenta por separado universidades y ofertas con alguna evaluación acreditada. Agrupa puntos ficticios según el zoom y conserva la selección exacta aunque falte la ubicación.
