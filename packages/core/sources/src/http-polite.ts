@@ -128,6 +128,8 @@ export function createValidatedConnector(
   connectorBuilder: ConnectorBuilder = buildConnector,
 ): buildConnector.connector {
   const connectorOptions: buildConnector.BuildOptions = {
+    // Node 24 fetch uses the HTTP/1.1 dispatcher compatibility API.
+    allowH2: false,
     rejectUnauthorized: true,
     ...(target.addresses !== null
       ? { lookup: createPinnedLookup(target) }
@@ -155,6 +157,7 @@ export function createValidatedDispatcher(
   connectorBuilder: ConnectorBuilder = buildConnector,
 ): Agent {
   return new Agent({
+    allowH2: false,
     connections: 1,
     keepAliveTimeout: 10,
     keepAliveMaxTimeout: 10,

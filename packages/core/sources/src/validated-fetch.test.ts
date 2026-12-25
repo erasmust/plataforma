@@ -720,6 +720,7 @@ describe("createValidatedConnector transport and TLS guards (S-20 #334)", () => 
     };
 
     const connector = createValidatedConnector(target, connectorBuilder);
+    expect(capturedBuildOpts?.allowH2).toBe(false);
     expect(
       capturedBuildOpts &&
         "rejectUnauthorized" in capturedBuildOpts &&
