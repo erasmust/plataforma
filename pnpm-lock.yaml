@@ -520,7 +520,11 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/core/collaboration: {}
+  packages/core/collaboration:
+    dependencies:
+      '@ea/identity':
+        specifier: workspace:*
+        version: link:../../base/identity
 
   packages/core/engine:
     dependencies:

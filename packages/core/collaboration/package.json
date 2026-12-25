@@ -6,6 +6,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "dependencies": {
+    "@ea/identity": "workspace:*"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   }
