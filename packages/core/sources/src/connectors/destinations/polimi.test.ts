@@ -1478,6 +1478,77 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
   };
 
   it.each([
+    '<tr><th colspan="4">Semester</th></tr>',
+    '<tr><th colspan="4">Course</th></tr>',
+    '<tr><th>Period</th><th colspan="3">CFU</th></tr>',
+    "<tr><th>Semester</th></tr>",
+    fourCells("Code", "Course Title", "", "CFU"),
+  ])(
+    "keeps the private column across a section %s until a new full header",
+    (section) => {
+      const header = fourCells("Lecturer(s)", "Code", "Course Title", "CFU");
+      const before = fourCells(
+        "STAFFMARK",
+        "012345",
+        link("012345", "FIRST"),
+        "5.00",
+      );
+      const missing = fourCells(
+        "STAFFMARK",
+        "",
+        link("023456", "NO CODE"),
+        "7.00",
+      );
+      const numeric = fourCells(
+        "999999",
+        "",
+        link("034567", "NO CODE"),
+        "7.00",
+      );
+      const displaced = fourCells(
+        "",
+        "STAFFMARK",
+        link("056789", "NO CODE"),
+        "7.00",
+      );
+      const after = fourCells(
+        "STAFFMARK",
+        "045678",
+        link("045678", "SECOND"),
+        "4.50",
+      );
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${header}${before}${section}${missing}${numeric}${displaced}${after}${teacherBeforeCredits}${control}</table>`,
+      );
+      expect.soft(JSON.stringify(parsed)).not.toMatch(/STAFFMARK|999999/);
+      expect.soft(parsed.droppedTeacherCells).toBe(5);
+      expect(parsed.guides).toMatchObject([
+        { code: "012345", title: "FIRST", credits: "5.00" },
+        { code: "045678", title: "SECOND", credits: "4.50" },
+        controlGuide,
+      ]);
+    },
+  );
+
+  it("keeps bare CFU after a section and ignores links in the private column", () => {
+    const section = '<tr><th colspan="4">Semester</th></tr>';
+    const hidden = fourCells("012345", "", link("012345", "STAFFMARK"), "5.00");
+    const intact = fourCells(
+      "045678",
+      link("045678", "SECOND"),
+      "STAFFMARK",
+      "4.50",
+    );
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}${control}${section}${hidden}${intact}</table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      controlGuide,
+      { code: "045678", title: "SECOND", credits: "4.50" },
+    ]);
+  });
+
+  it.each([
     ["th header with colspan=2", spanned("th")],
     ["td header with colspan=2", spanned("td")],
     [
@@ -1788,6 +1859,29 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
         `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>Arch. ${mark}</p><p>Algorithm analysis.</p>`,
     },
     ...[
+      "Lecturer:",
+      "Lecturer(s)",
+      "Lectu</p><p>rer",
+      "Lecturer<br>",
+      "Lecturer\n",
+      "<strong>Lecturer</strong>",
+    ].map((role) => ({
+      name: `explicit role ${role} with a sentence-shaped value`,
+      staffMarkup: (mark: string) =>
+        `<p>${role} compares ${mark.toLowerCase()} algorithms.</p><p>Algorithm analysis.</p>`,
+    })),
+    {
+      name: "unmarked lowercase name ending in s",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer fictus ${mark.toLowerCase()}.</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "qualified staff followed by a parenthetical topic",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO</p><p>${mark} (PhD).</p><p>Sorting algorithms (advanced).</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Sorting algorithms (advanced).</p>",
+    },
+    ...[
       ", Ph.D.",
       " M.Sc.",
       ", Prof.",
@@ -1798,6 +1892,10 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       ", dott.",
       " (PhD.)",
       " (Ph.D.)",
+      " (PhD).",
+      " (M.Sc.).",
+      " (DPhil).",
+      ", (PhD).",
       ", prof.ssa",
     ].map((suffix) => ({
       name: `staff continuation with a trailing qualification ${suffix}`,
@@ -1883,6 +1981,9 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
   it.each([
     ["single-letter prefix", "L", "", "Graph theory"],
     ["quantified subject", "Graph theory", "", "Lecturer presents two proofs."],
+    ["short sentence", "Graph theory", "", "Lecturer explains sorting."],
+    ["comparison", "Graph theory", "", "Lecturer compares sorting algorithms."],
+    ["different verb", "Graph theory", "", "Lecturer evaluates graph models."],
     [
       "teaching verb",
       "Graph theory",

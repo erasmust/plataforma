@@ -355,19 +355,27 @@ function joinNameLabelParagraphs(first: HTMLElement, patterns: RegExp[]) {
   }
 }
 
-function startsNameParagraph(text: string, roles: RegExp[]) {
+function startsNameParagraph(node: HTMLElement, text: string, roles: RegExp[]) {
   for (const pattern of roles) {
     const role = pattern.exec(text)?.[0];
     if (!role) continue;
-    // An unmarked role can be the subject of a complete sentence. As for
-    // numbered topics, require a grammatical cue beyond lowercase words.
+    // Only continuous prose can turn a role into a grammatical subject.
+    // A joined label, a break or a separate element still delimits a field.
     const rest = text.slice(role.length);
     const prose =
+      node.childNodes.length === 1 &&
+      node.firstChild?.nodeType === NodeType.TEXT_NODE &&
+      !/[\r\n]/u.test(node.text.trim()) &&
       /^\p{L}+$/u.test(role) &&
-      /^ \p{Ll}{2,}(?: \p{Ll}+)+ \p{Ll}{2,}[.!?]$/u.test(rest) &&
+      /^ \p{Ll}{2,}(?: \p{Ll}+)* \p{Ll}{2,}[.!?]$/u.test(rest) &&
+      // A name can also end in s. Require a teaching verb, a productive
+      // verb suffix, a gerund object or a grammatical link in the clause.
       (/^ (?:explains|presents|introduces|discusses|demonstrates|teaches|covers|describes|illustrates|shows) /u.test(
         rest,
       ) ||
+        /^ \p{Ll}{2,}(?:ates|izes|ises|ifies|s \p{Ll}{2,}ing)(?= |[.!?])/u.test(
+          rest,
+        ) ||
         / (?:a|an|the|and|or|of|for|in|with|to|on|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple) /u.test(
           rest,
         ));
@@ -379,11 +387,20 @@ function startsNameParagraph(text: string, roles: RegExp[]) {
 // Only inside an explicit staff field. A title can be abbreviated on
 // its own or after a qualifier, before the next part of the name.
 function hasTitle(line: string) {
+  // Punctuation outside a parenthetical qualifier belongs to the entry.
+  // Match its structure independently of the spelling of the degree.
+  const qualifier = /[,;]?\s*\(([\p{L}\p{M}. -]+)\)[.,;:]?$/u.exec(line);
+  if (
+    qualifier &&
+    /[\p{Lu}.]/u.test(qualifier[1] ?? "") &&
+    (qualifier.index === 0 || isWrappedNamePart(line.slice(0, qualifier.index)))
+  )
+    return true;
   return (
     // A final qualification may lack a comma or full stop. A comma
     // followed by ordinary prose is not, on its own, a qualification.
     /[\s,;(](?:ph\.?d|[mb]\.?sc|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
-      line,
+      line.replace(/\)[.,;:]$/u, ")"),
     ) ||
     /[,;]\s*\p{Lu}\p{L}*(?:\.\p{L}+)*\.$/u.test(line) ||
     /^(?:[\p{L}\p{M}’'-]+ )*[\p{L}\p{M}’'-]+\.(?=.)/u.test(line) ||
@@ -406,7 +423,11 @@ function stripHtmlNames(
     const text = read(label.text);
     if (
       !isInlinePiiLine(text, patterns) &&
-      !(roles && label.tagName === "P" && startsNameParagraph(text, roles))
+      !(
+        roles &&
+        label.tagName === "P" &&
+        startsNameParagraph(label, text, roles)
+      )
     )
       continue;
     let node = label.nextElementSibling;

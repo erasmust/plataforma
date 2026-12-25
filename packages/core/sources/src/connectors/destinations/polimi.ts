@@ -516,8 +516,10 @@ const POLIMI_TEACHER_HEADER_PATTERN =
 
 const MANIFESTO_TITLE_HEADER =
   /^(?:course\s+title|course|insegnamento|denominazione)$/i;
-const MANIFESTO_KNOWN_HEADER =
-  /^(?:id\s+code|course\s+code|code|cod\.?|codice|course\s+title|course|insegnamento|denominazione|cfu|ects|credits?(?:\s*\(cfu(?:\s*\/\s*ects)?\))?|period|periodo|semester|semestre|ssd)$/i;
+const MANIFESTO_CODE_HEADER =
+  /^(?:id\s+code|course\s+code|code|cod\.?|codice)$/i;
+const MANIFESTO_OTHER_HEADER =
+  /^(?:cfu|ects|credits?(?:\s*\(cfu(?:\s*\/\s*ects)?\))?|period|periodo|semester|semestre|ssd)$/i;
 const MANIFESTO_GUIDE_LINK =
   /SchedaPublic\.do|id_servizio=178|EVN_DETTAGLIO_RIGA_MANIFESTO/i;
 
@@ -532,6 +534,8 @@ type ManifestoHeaderState = {
   width: number;
   teacherCols: Set<number>;
   titleCols: Map<number, number>;
+  codeCols: Set<number>;
+  identifiedCols: Set<number>;
 };
 
 function parseSpan(cell: HTMLElement, attr: "colspan" | "rowspan"): number {
@@ -550,6 +554,14 @@ function isManifestoTeacherHeader(text: string): boolean {
     Boolean(text) &&
     !COURSE_PREFIX.test(text) &&
     (POLIMI_TEACHER_HEADER_PATTERN.test(text) || isTeachingLabel(text))
+  );
+}
+
+function isManifestoHeaderLabel(label: string) {
+  return (
+    MANIFESTO_CODE_HEADER.test(label) ||
+    MANIFESTO_TITLE_HEADER.test(label) ||
+    MANIFESTO_OTHER_HEADER.test(label)
   );
 }
 
@@ -628,10 +640,10 @@ function classifyManifestoRow(
   }
   const hasTeacher = texts.some(isManifestoTeacherHeader);
   const knownCount = texts.filter((t) =>
-    MANIFESTO_KNOWN_HEADER.test(normalizePiiLabel(t)),
+    isManifestoHeaderLabel(normalizePiiLabel(t)),
   ).length;
   const only = placed.length === 1 ? placed[0] : undefined;
-  if (only && only.end - only.start > 1 && !hasTeacher && knownCount === 0) {
+  if (only && only.end - only.start > 1 && !hasTeacher) {
     return "banner";
   }
   if (row.parentNode?.tagName === "THEAD") return "header";
@@ -679,12 +691,42 @@ function updateManifestoHeader(
       if (teacher) {
         header.teacherCols.add(c);
         header.titleCols.delete(c);
+        header.codeCols.delete(c);
+        header.identifiedCols.add(c);
       } else if (!header.teacherCols.has(c)) {
         if (title) header.titleCols.set(c, level);
         else if (label) header.titleCols.delete(c);
+        if (MANIFESTO_CODE_HEADER.test(label)) header.codeCols.add(c);
+        else if (label) header.codeCols.delete(c);
+        if (end === start + 1 && isManifestoHeaderLabel(label))
+          header.identifiedCols.add(c);
+        else if (label) header.identifiedCols.delete(c);
       }
     }
   }
+}
+
+// A section or a partial heading can add private columns, but cannot
+// declassify a previous one. Validate the whole grid against its first row.
+function acceptManifestoHeader(
+  current: ManifestoHeaderState | null,
+  candidate: ManifestoHeaderState,
+  width: number,
+) {
+  if (
+    !current?.teacherCols.size ||
+    (candidate.width === width &&
+      candidate.identifiedCols.size === width &&
+      candidate.codeCols.size === 1 &&
+      candidate.titleCols.size === 1)
+  )
+    return candidate;
+  for (const column of candidate.teacherCols) {
+    current.teacherCols.add(column);
+    current.titleCols.delete(column);
+    current.codeCols.delete(column);
+  }
+  return current;
 }
 
 function cleanManifestoText(raw: string): string {
@@ -791,7 +833,7 @@ export function parsePolimiManifestoHtml(
       .filter((r) => r.closest("table") === table);
     const placedRows = layoutManifestoRows(rows);
     let header: ManifestoHeaderState | null = null;
-    let inHeader = false;
+    let pendingHeader: ManifestoHeaderState | null = null;
     let headerRowSpanEnd = 0;
     let colspanCols = new Set<number>();
 
@@ -803,17 +845,19 @@ export function parsePolimiManifestoHtml(
         row,
         placed,
         rowIndex,
-        inHeader ? headerRowSpanEnd : 0,
-        inHeader ? colspanCols : new Set<number>(),
+        headerRowSpanEnd,
+        colspanCols,
       );
       if (kind === "banner") continue;
       if (kind === "header") {
-        if (!inHeader || !header) {
-          header = { width: 0, teacherCols: new Set(), titleCols: new Map() };
-          headerRowSpanEnd = 0;
-        }
-        inHeader = true;
-        updateManifestoHeader(header, placed, rowIndex);
+        pendingHeader ??= {
+          width: 0,
+          teacherCols: new Set(),
+          titleCols: new Map(),
+          codeCols: new Set(),
+          identifiedCols: new Set(),
+        };
+        updateManifestoHeader(pendingHeader, placed, rowIndex);
         colspanCols = new Set<number>();
         for (const cell of placed) {
           headerRowSpanEnd = Math.max(headerRowSpanEnd, cell.rowEnd);
@@ -824,7 +868,10 @@ export function parsePolimiManifestoHtml(
         continue;
       }
 
-      inHeader = false;
+      if (pendingHeader) {
+        header = acceptManifestoHeader(header, pendingHeader, layout.width);
+        pendingHeader = null;
+      }
       headerRowSpanEnd = 0;
       colspanCols = new Set<number>();
 
@@ -913,7 +960,17 @@ export function parsePolimiManifestoHtml(
       const cells = surviving
         .map(({ node }) => cleanManifestoText(normalizeLine(node.text)))
         .filter(Boolean);
-      const code = cells.find((c) => /^\d{5,8}$/.test(c)) ?? cells[0] ?? "";
+      // Never promote a neighbouring value when the declared code is missing.
+      const codeCell = header?.codeCols.size
+        ? surviving.find(
+            ({ start, end }) =>
+              end === start + 1 && header?.codeCols.has(start),
+          )
+        : undefined;
+      const code = header?.codeCols.size
+        ? cleanManifestoText(normalizeLine(codeCell?.node.text ?? ""))
+        : (cells.find((c) => /^\d{5,8}$/.test(c)) ?? cells[0] ?? "");
+      if (hasTeacherCols && !/^\d{5,8}$/.test(code)) continue;
       const credits =
         cells.find(
           (c) =>
