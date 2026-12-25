@@ -76,7 +76,7 @@ function user(
   userId: string,
   membership: Partial<ActiveMembership>,
   mfaEnabled = false,
-): Actor {
+): Extract<Actor, { kind: "user" }> {
   return {
     kind: "user",
     userId,
@@ -179,10 +179,8 @@ type Entry = Pick<Prepared, "provenance" | "clean" | "fingerprints"> & {
 
 // Test-only model. Existing actions are proxies for identity and role predicates.
 // Their use here grants no contribution permission anywhere in the application.
-export function createRehearsal(
-  originals: Map<number, Uint8Array>,
-  catalogAvailability: GuideAvailability,
-) {
+export function createRehearsal(catalogAvailability: GuideAvailability) {
+  const originals = new Map<number, Uint8Array>();
   const versions = new Map<number, Entry>();
   let nextVersion = 1;
 
@@ -203,7 +201,7 @@ export function createRehearsal(
     return entry;
   }
 
-  return {
+  const rehearsal = {
     async submit(actor: Actor, input: Submission) {
       if (!canManage(actor)) throw new Error("forbidden");
       if (catalogAvailability !== "missing") {
@@ -211,6 +209,7 @@ export function createRehearsal(
       }
       const { provenance, bytes, clean, fingerprints } =
         await prepareSubmission(input);
+      if (!canManage(actor)) throw new Error("forbidden");
       const version = nextVersion++;
       versions.set(version, {
         version,
@@ -244,4 +243,5 @@ export function createRehearsal(
       return versions.delete(version);
     },
   };
+  return { rehearsal, originals: originals as ReadonlyMap<number, Uint8Array> };
 }
