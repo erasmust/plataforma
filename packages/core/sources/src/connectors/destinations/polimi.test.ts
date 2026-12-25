@@ -1762,7 +1762,7 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     },
   );
 
-  it.each([
+  it.each<[string, string, string?, string?]>([
     ["two paragraphs", "<p>1. Fictus Uno.</p><p>2. Fictus Alter.</p>"],
     [
       "three compact entries",
@@ -1796,7 +1796,7 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       "matches outside the section or after the list",
       "<p>1. Fictus Alter.</p><p>2. Graph theory.</p><p>3. Algorithm analysis.</p>",
     ],
-  ] as const)(
+  ])(
     "keeps numbered staff private across %s",
     async (_, entries, retained, role = "<p>Intro.<br>Lecturer<br></p>") => {
       const hashes = [];
