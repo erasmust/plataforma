@@ -137,6 +137,8 @@ describe("version card binding", () => {
       "bad-dest",
       "bad-year",
       "bad-period",
+      "OK",
+      " ok ",
     ]) {
       expect(store.preview("owner", "A", versionId, ["q1"], 40)).toBeNull();
     }

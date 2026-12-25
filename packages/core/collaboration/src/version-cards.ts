@@ -71,7 +71,7 @@ export class VersionCards extends Assignments {
     if (
       !assignment ||
       !versionKey ||
-      !version ||
+      version?.versionId !== versionId ||
       !matchesCase(version, mobility) ||
       !Number.isFinite(validUntil) ||
       validUntil <= at ||
