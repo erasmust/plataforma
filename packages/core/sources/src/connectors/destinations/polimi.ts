@@ -535,6 +535,7 @@ type ManifestoHeaderState = {
   teacherCols: Set<number>;
   titleCols: Map<number, number>;
   codeCols: Set<number>;
+  creditCols: Set<number>;
   identifiedCols: Set<number>;
 };
 
@@ -692,12 +693,21 @@ function updateManifestoHeader(
         header.teacherCols.add(c);
         header.titleCols.delete(c);
         header.codeCols.delete(c);
+        header.creditCols.delete(c);
         header.identifiedCols.add(c);
       } else if (!header.teacherCols.has(c)) {
         if (title) header.titleCols.set(c, level);
         else if (label) header.titleCols.delete(c);
         if (MANIFESTO_CODE_HEADER.test(label)) header.codeCols.add(c);
         else if (label) header.codeCols.delete(c);
+        if (
+          end === start + 1 &&
+          (CREDIT_LABEL.test(label) ||
+            DUAL_CREDIT_LABEL.test(label) ||
+            /^ects$/i.test(label))
+        )
+          header.creditCols.add(c);
+        else if (label) header.creditCols.delete(c);
         if (end === start + 1 && isManifestoHeaderLabel(label))
           header.identifiedCols.add(c);
         else if (label) header.identifiedCols.delete(c);
@@ -725,8 +735,34 @@ function acceptManifestoHeader(
     current.teacherCols.add(column);
     current.titleCols.delete(column);
     current.codeCols.delete(column);
+    current.creditCols.delete(column);
   }
   return current;
+}
+
+// A single empty spacer between a staff column and the final CFU column
+// does not shift any name into a public field. Reject all other shifts.
+function creditAfterSpacer(
+  cells: ManifestoCell[],
+  header: ManifestoHeaderState,
+) {
+  const spacer = cells.at(-2);
+  const last = cells.at(-1);
+  if (
+    !spacer ||
+    !last ||
+    cells.length !== header.width + 1 ||
+    !cells.every(({ start, end }, i) => start === i && end === i + 1) ||
+    !header.teacherCols.has(spacer.start - 1) ||
+    !header.creditCols.has(spacer.start) ||
+    header.creditCols.size !== 1 ||
+    spacer.node.children.length ||
+    normalizeLine(spacer.node.text) ||
+    last.node.children.length
+  )
+    return null;
+  const text = normalizeLine(last.node.text);
+  return /^\d{1,2}(?:[.,]\d+)?$/.test(text) ? text : null;
 }
 
 function cleanManifestoText(raw: string): string {
@@ -827,7 +863,10 @@ export function parsePolimiManifestoHtml(
   const guides: PolimiDiscoveredGuide[] = [];
   const seenUrls = new Set<string>();
 
+  // The selector returns a snapshot, including tables in cells removed later.
+  const privateTables = new WeakSet<HTMLElement>();
   for (const table of root.querySelectorAll("table")) {
+    if (privateTables.has(table)) continue;
     const rows = table
       .querySelectorAll("tr")
       .filter((r) => r.closest("table") === table);
@@ -855,6 +894,7 @@ export function parsePolimiManifestoHtml(
           teacherCols: new Set(),
           titleCols: new Map(),
           codeCols: new Set(),
+          creditCols: new Set(),
           identifiedCols: new Set(),
         };
         updateManifestoHeader(pendingHeader, placed, rowIndex);
@@ -884,6 +924,8 @@ export function parsePolimiManifestoHtml(
 
       const surviving: ManifestoCell[] = [];
       const explicitCredits: string[] = [];
+      const spacerCredit =
+        header && shifted ? creditAfterSpacer(placed, header) : null;
       for (const cell of placed) {
         const overlapsTeacher =
           (shifted && cell.end > Math.min(2, minTeacherCol)) ||
@@ -893,6 +935,8 @@ export function parsePolimiManifestoHtml(
               (_, i) => cell.start + i,
             ).some((c) => header?.teacherCols.has(c)));
         if (overlapsTeacher) {
+          for (const nested of cell.node.querySelectorAll("table"))
+            privateTables.add(nested);
           const text = normalizeLine(cell.node.text);
           if (shifted && /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text))
             explicitCredits.push(text);
@@ -951,7 +995,9 @@ export function parsePolimiManifestoHtml(
         )
           continue;
         const credits =
-          explicitCredits.length === 1 ? (explicitCredits[0] ?? null) : null;
+          explicitCredits.length === 1
+            ? (explicitCredits[0] ?? null)
+            : spacerCredit;
         seenUrls.add(resolved);
         guides.push({ code, title, credits, period: null, guideUrl: resolved });
         continue;
@@ -971,8 +1017,16 @@ export function parsePolimiManifestoHtml(
         ? cleanManifestoText(normalizeLine(codeCell?.node.text ?? ""))
         : (cells.find((c) => /^\d{5,8}$/.test(c)) ?? cells[0] ?? "");
       if (hasTeacherCols && !/^\d{5,8}$/.test(code)) continue;
+      const creditCols = header?.creditCols;
+      const creditCells = creditCols?.size
+        ? surviving
+            .filter(
+              ({ start, end }) => end === start + 1 && creditCols.has(start),
+            )
+            .map(({ node }) => cleanManifestoText(normalizeLine(node.text)))
+        : cells;
       const credits =
-        cells.find(
+        creditCells.find(
           (c) =>
             c !== code && /^\d{1,2}(?:[.,]\d+)?(?:\s*(?:cfu|ects))?$/i.test(c),
         ) ?? null;

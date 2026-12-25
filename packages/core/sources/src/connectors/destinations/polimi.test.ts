@@ -1623,6 +1623,41 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     },
   );
 
+  it("never rediscovers nested guide links in a removed lecturer cell", () => {
+    const privateTable = `<table><tr><td>123456</td><td>${link("123456", "STAFFMARK")}</td><td>6</td></tr></table>`;
+    const row = fourCells(
+      "012345",
+      link("012345", "SYNTHETIC SYSTEMS"),
+      privateTable,
+      "5.00",
+    );
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}${row}${control}</table>`,
+    );
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: "5.00" },
+      controlGuide,
+    ]);
+  });
+
+  it.each([
+    [
+      "period before credits",
+      "<td>Period</td><td>CFU</td>",
+      "<td>2</td><td>5,00</td>",
+    ],
+    ["empty spacer after staff", "<td>CFU</td>", "<td></td><td>5,00</td>"],
+  ])("selects only the credit column with %s", (_, head, tail) => {
+    const parsed =
+      parsePolimiManifestoHtml(`<table><tr><td>Code</td><td>Course Title</td><td>Lecturer(s)</td>${head}</tr>
+      <tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td><td>STAFFMARK</td>${tail}</tr></table>`);
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: "5,00" },
+    ]);
+  });
+
   it("retains credits in both rows covered by a lecturer rowspan", () => {
     const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
     const parsed = parsePolimiManifestoHtml(
@@ -1896,6 +1931,11 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       name: "successive credentials in parentheses",
       staffMarkup: (mark: string) =>
         `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "single family name with qualification",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO (PhD)</p><p>Fict${mark.toLowerCase()} (DDS)</p><p>Algorithm analysis.</p>`,
     },
     {
       name: "successive qualifications without punctuation",

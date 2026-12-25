@@ -416,7 +416,9 @@ function hasTitle(line: string, afterQualification: boolean) {
   // can resume the syllabus. A standalone or punctuated title cannot.
   if (
     afterQualification &&
-    /^\p{Lu}\p{Ll}+(?: \p{Ll}{2,})* \(\p{Lu}{3,}\)\.?$/u.test(line)
+    /^(?:\p{Lu}\p{Ll}+(?: \p{Ll}{2,})* )?(?:[Mm]odels|[Aa]lgorithms|[Nn]etworks|[Ss]ystems|[Mm]ethods|[Pp]rotocols|[Tt]heory|[Tt]ransforms|[Ss]tructures|[Dd]atabases) \(\p{Lu}{3,}\)\.?$/u.test(
+      line,
+    )
   )
     return false;
   // Punctuation outside a parenthetical qualifier belongs to the entry.
