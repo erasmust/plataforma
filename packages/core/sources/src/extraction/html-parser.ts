@@ -975,6 +975,8 @@ function stripStructuredPiiInlineText(
     if (kind !== "text") {
       redactNodes(nodes);
       dropped++;
+      // A list may start on the label line or outside its layout wrapper.
+      inNumberedStaffList = inContents;
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;

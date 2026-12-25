@@ -41,9 +41,9 @@ const LODZ_STAFF_ROLE_LABEL = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_NEXT_ROLE})*(?:\\s*[–—-])?(?:\\s*[:：])?$`,
   "iu",
 );
-// A hyphen inside an academic compound is not a field delimiter. Keep
-// unspaced hyphens between two complete staff roles.
-const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?=\\s|${LODZ_STAFF_ROLE_ATOM}))`;
+// A hyphen can introduce a name even without spaces. Only exempt complete
+// teaching-method phrases, never a prefix followed by an arbitrary value.
+const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!led (?:discussions?|seminars?|workshops?|tutorials?)\\.?$))`;
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_ROLE_DELIMITER}|$)`,
   "iu",
