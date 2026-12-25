@@ -1,6 +1,27 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { expect, it } from "vitest";
-import { attributedBlocks } from "./honest-status";
+import { attributedBlocks, studentDraftInput } from "./honest-status";
+
+it("discards client verdicts without repairing malformed items", () => {
+  const blocks = [
+    { id: "one" },
+    { id: "two", status: null },
+    { id: "three", status: "unknown" },
+    { id: "four", status: "recomendada" },
+  ];
+  expect(
+    studentDraftInput({ title: "T", blocks: [...blocks, null, "invalid"] }),
+  ).toEqual({
+    title: "T",
+    blocks: [
+      ...blocks.map(({ id }) => ({ id, status: "sin_evaluar" })),
+      null,
+      "invalid",
+    ],
+  });
+  expect(studentDraftInput(null)).toBeNull();
+  expect(studentDraftInput({ blocks: 3 })).toEqual({ blocks: 3 });
+});
 
 type Analysis = NonNullable<
   ReturnType<Parameters<typeof attributedBlocks>[1]["get"]>

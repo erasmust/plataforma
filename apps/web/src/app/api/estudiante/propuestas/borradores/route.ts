@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalDrafts, saveProposalDraft } from "@ea/mobility";
+import { studentDraftInput } from "../../../../estudiante/propuestas/honest-status";
 import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
 
 const PRIVATE_HEADERS = {
@@ -68,7 +69,7 @@ export async function PUT(request: Request): Promise<Response> {
     return jsonError("invalid", 400);
   }
   // A student never chooses a block's status (M6-11, decision 4).
-  const result = await saveProposalDraft(actor, body, {
+  const result = await saveProposalDraft(actor, studentDraftInput(body), {
     attribute: attributeProposal,
   });
   if (!result.ok) {

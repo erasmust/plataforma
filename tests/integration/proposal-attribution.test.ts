@@ -215,6 +215,32 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
     expect(await read.json()).toMatchObject(saved);
   });
 
+  it("ignores missing and invalid client statuses on both draft routes", async () => {
+    const { headers, exact } = await analysedBlock();
+    const body = draftBody(exact);
+    const create = await createDraft(
+      request(headers, "borradores", "PUT", {
+        ...body,
+        blocks: [{ ...exact, status: undefined }],
+      }),
+    );
+    expect(create.status).toBe(201);
+    const { draft } = await create.json();
+    expect(draft.blocks).toEqual([exact]);
+    const edit = await updateDraft(
+      request(headers, `borradores/${draft.id}`, "PUT", {
+        ...body,
+        blocks: [{ ...exact, analysisId: null, status: "invalid" }],
+        expectedRevision: 1,
+      }),
+      { params: Promise.resolve({ draftId: draft.id }) },
+    );
+    expect(edit.status).toBe(200);
+    expect(await edit.json()).toMatchObject({
+      draft: { blocks: [unattributed] },
+    });
+  });
+
   it.each(["foreign", "missing"])(
     "drops a %s analysis even when the editions match",
     async (source) => {

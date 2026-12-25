@@ -16,6 +16,26 @@ type Analysis = Pick<
   >[];
 };
 
+// The HTTP API has never required clients to supply a valid verdict. Ignore
+// that field before schema validation. Only the server can upgrade the status.
+export function studentDraftInput(body: unknown): unknown {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("blocks" in body) ||
+    !Array.isArray(body.blocks)
+  )
+    return body;
+  return {
+    ...body,
+    blocks: body.blocks.map((block: unknown) =>
+      block && typeof block === "object" && !Array.isArray(block)
+        ? { ...block, status: "sin_evaluar" }
+        : block,
+    ),
+  };
+}
+
 function normalizeUuid(id: string): string {
   return id.trim().toLowerCase();
 }
