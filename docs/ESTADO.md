@@ -6,6 +6,8 @@
 
 ## Siguiente paso
 
+**Primera edición en pruebas (I1-14, D38).** Comprobar la vigencia por día o curso en [#456](https://github.com/erasmust/plataforma/issues/456) y la publicación de origen con plan acreditado en [#457](https://github.com/erasmust/plataforma/issues/457). Verificar ambos cambios desplegados antes de dar de alta el plan y publicar una edición en pruebas. La investigación de cohortes de #19 sigue separada.
+
 **Recorrido del estudiante (#408, D36).** Al trasladar una combinación al borrador, comprobar que solo las mismas ediciones de un análisis propio conservan su atribución (#450). Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
@@ -137,6 +139,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
 - 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
 - 25/12/2026 · I1-11 (#21). FU-10 1.3.1 retira los rótulos de responsabilidad partidos por saltos de línea y sus valores en las pruebas de Łódź, conservando los campos académicos vecinos.
 - 25/12/2026 · M7-06 (#420). El ensayo de guías aísla los originales entre instancias, descarta el envío si se revoca al titular durante la preparación y comprueba la huella del texto del enlace ficticio.
@@ -146,4 +149,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Se comprueba el código por línea y se distinguen los desacuerdos con el catálogo de los fallos de consulta.
 - 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.
 - 25/12/2026 · M7-02 (#416). Una cita invisible ya no acredita el vínculo, la norma o la conversión de créditos. Si hay identificadores de norma repetidos se detiene el reparto.
-- 25/12/2026 · I1-19 (#336). Probada la lectura de dos documentos de cobertura desde una carpeta privada en Linux, sin activar el lector ni recibir datos reales.

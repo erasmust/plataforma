@@ -283,6 +283,10 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Fuera:** el borrado de cuentas y datos de usuarios (S-07).
 
 ### I1-14 · Cierre del incremento 1
+- **Dos cambios previos a la primera publicación en pruebas** (D38, [#24](https://github.com/erasmust/plataforma/issues/24)). Ambos son críticos y requieren pruebas con datos ficticios, revisión independiente D09 y migraciones reversibles que preserven los datos.
+  - [#456](https://github.com/erasmust/plataforma/issues/456) · El equipo registra la versión y su vigencia con URL y cita literal, mediante fechas exactas o cursos académicos según la fuente. Conservar los registros por día. Permitir un único curso acreditado sin atribuir un día, continuidad o cohorte. Rechazar límites incoherentes, precisiones mezcladas y falta de evidencia. Limitar los cambios del formulario a los campos necesarios.
+  - [#457](https://github.com/erasmust/plataforma/issues/457) · El servidor determina cuándo el origen exige plan. Verificar la institución, la versión y la vigencia acreditada para la edición y el curso. Si falta un vínculo obligatorio o alguno es ajeno, está sustituido, caducado o sin acreditar, rechazar la operación completa sin decisión terminal ni cambios de catálogo. Conservar destinos sin obligación de plan y varios planes válidos. Probar permisos, doble envío y aislamiento de las ediciones de una misma asignatura entre planes y cursos.
+  - Tras verificar ambos cambios desplegados en pruebas, comprobar el alta de un plan, la publicación vinculada de una edición y su consulta como visitante con curso, fecha y fuente. Comprobar la ausencia en planes ajenos. El ensayo no completa por sí solo el incremento.
 - **Qué:**
   - medir la cobertura y el tiempo y coste por guía;
   - observación con 1–2 estudiantes reales que revisan si los datos de su titulación son correctos (sin cuentas reales en las pruebas);
