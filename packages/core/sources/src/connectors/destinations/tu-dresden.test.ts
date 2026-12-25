@@ -1201,3 +1201,86 @@ describe("FU-08 · binding German module descriptions", () => {
     },
   );
 });
+
+describe("FU-08 · qualified teaching language", () => {
+  it("withholds a conditional value under a dedicated German language label", async () => {
+    const declaration = "Englisch, je nach Teilnehmern.";
+    const bytes = buildSyntheticPdf({
+      pages: [[`Lehrsprache: ${declaration}`]],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(result.fragments.find((f) => f.field === "languages")?.text).toBe(
+      declaration,
+    );
+  });
+
+  it("reads a standalone German declaration with an affirmative value", async () => {
+    const bytes = buildSyntheticPdf({
+      pages: [["Die Lehrsprache ist Deutsch."]],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual(["Deutsch"]);
+  });
+
+  it.each([
+    [
+      "Teaching and learning methods",
+      "The language of instruction is not English. It is German.",
+    ],
+    [
+      "Teaching and learning methods",
+      "The language of instruction for lectures is English or German depending on the participants.",
+    ],
+    [
+      "Teaching and learning methods",
+      "The teaching language may be German or English upon request.",
+    ],
+    [
+      "Teaching and learning methods",
+      "The language of instruction is English if requested.",
+    ],
+    [
+      "Teaching and learning methods",
+      "The language of instruction is English\nif requested.",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Unterrichtssprache ist nicht Englisch, sondern Deutsch.",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Die Lehrsprache ist nach Bedarf Englisch oder Deutsch.",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Die Unterrichtssprache ist Deutsch oder Englisch je nach Teilnehmern.",
+    ],
+  ])("keeps the qualified language quote in %s", async (label, declaration) => {
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [
+          "Module number: SYN42",
+          "Module name: Fictional Systems",
+          "Content: A synthetic experiment.",
+          "Credits and grades: 4 credit points.",
+          label,
+          ...declaration.split("\n"),
+          "Workload 90 hours",
+        ],
+      ],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments.find((f) => f.field === "languages")?.text).toBe(
+      declaration,
+    );
+  });
+});

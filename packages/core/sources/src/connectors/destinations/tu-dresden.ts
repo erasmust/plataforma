@@ -25,6 +25,8 @@ const GERMAN_STAFF_HEADING =
   /^(?:Verantwortlich(?:er|e(?:\(r\))?)(?:\s+Dozent(?:in|\(in\))?)?|Modulverantwortlich(?:er|e(?:\(r\))?)|Ansprechpartner(?:in)?)(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
+const GERMAN_LANGUAGE_DECLARATION =
+  /^(?:Die\s+)?(?:Unterrichts|Lehr)sprache\s+ist\b/i;
 const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_CONTENTS_AND_OUTCOMES =
   /^Inhalte\s+und\s+Qualifikationsziele(?=$|[\s:])\s*:?\s*/i;
@@ -32,10 +34,22 @@ const GERMAN_CREDITS =
   /^Leistungspunkte(?:\s+und\s+Noten)?(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_FREQUENCY = /^Häufigkeit\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_LANGUAGE_SENTENCE_PATTERN =
-  /\b(?:Unterrichts|Lehr)sprache\s+ist\s+(Deutsch|Englisch|GER|ENG)\b/i;
+  /\b(?:Unterrichts|Lehr)sprache\s+ist\s+((?:Deutsch|Englisch|GER|ENG)(?:\s*(?:\/|und|oder|,)\s*(?:Deutsch|Englisch|GER|ENG))*)\b/i;
 
 const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
   /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b/i;
+const LANGUAGE_QUALIFIER =
+  /\b(?:not|never|if|unless|except|depending\s+on|(?:upon|on)\s+request|nicht|kein(?:e|en|er|es|em)?|weder|je\s+nach|nach\s+Bedarf|auf\s+(?:Anfrage|Wunsch)|falls|sofern)\b/i;
+const LANGUAGE_DECLARATION =
+  /\b(?:(?:the|die)\s+)?(?:language\s+of\s+instruction|teaching\s+language|Unterrichtssprache|Lehrsprache)\b/i;
+// Capture the whole qualified statement before a value-only rule can truncate
+// it. Keep an immediately following correction attached to a negation.
+const QUALIFIED_LANGUAGE_SENTENCE = new RegExp(
+  String.raw`${LANGUAGE_DECLARATION.source}[^.!?]*?${LANGUAGE_QUALIFIER.source}[^.!?]*[.!?]?(?:\s+It is\s+(?:English|German)\b[.!?]?)?`,
+  "i",
+);
+const TEACHING_METHODS_HEADING =
+  /^(?:Forms of teaching|Teaching\s+and(?:\s+learning\s+methods)?|Lehr-\s+und\s+Lernformen)\b/i;
 
 /**
  * Deterministic extraction and PII removal profile for Technische Universität
@@ -182,9 +196,17 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { sectionHeadingPattern: /^(?:Module\s+frequency|Frequency of the)\b/i },
     ],
     languages: [
+      {
+        sectionHeadingPattern: TEACHING_METHODS_HEADING,
+        labelPattern: LANGUAGE_DECLARATION,
+        matchWholeLine: true,
+        valuePattern: QUALIFIED_LANGUAGE_SENTENCE,
+      },
       { sectionHeadingPattern: GERMAN_LANGUAGE_HEADING },
       {
         sectionHeadingPattern: GERMAN_TEACHING_METHODS,
+        labelPattern: GERMAN_LANGUAGE_DECLARATION,
+        matchWholeLine: true,
         valuePattern: GERMAN_LANGUAGE_SENTENCE_PATTERN,
       },
       {
@@ -217,6 +239,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^Content$/i },
     ],
   },
+  conditionalLanguagePattern: LANGUAGE_QUALIFIER,
   criticalFields: ["code", "title", "credits", "contents"],
   includeSectionFragments: true,
 };
