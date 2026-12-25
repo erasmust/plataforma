@@ -455,8 +455,24 @@ function structuredFieldReader(
       const isAcademic = matched > label;
       // A bare role takes precedence over value patterns that could consume
       // the next academic field as a space-separated name.
-      const limit =
+      let limit =
         matched > offset ? matched : matchEnd(inlineValues, text, offset);
+      // An independently labelled academic field ends the current value,
+      // even when the source separates both fields with a single break.
+      if (
+        protectStaffLists &&
+        matched === offset &&
+        limit > offset &&
+        start + 1 < parts.length
+      ) {
+        const line = parts[start] ?? "";
+        const next = offset + line.length + 1;
+        if (
+          matchEnd(academic, text, next) > next &&
+          matchEnd(inlineValues, line, 0) === 0
+        )
+          limit = offset;
+      }
       const isStaff = !isAcademic && limit > offset;
       let end = start;
       do {

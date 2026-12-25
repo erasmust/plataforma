@@ -2450,6 +2450,11 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       html: `<p>Lecturer-led ${method}</p>`,
       preserved: [`Lecturer-led ${method}`],
     })),
+    {
+      name: "method followed by an independent academic field after a break",
+      html: "<p>Lecturer-led discussions on operating systems<br>Hours: 30</p>",
+      preserved: ["Lecturer-led discussions on operating systems", "Hours: 30"],
+    },
     ...[
       "-led MARKER",
       "-led discussions: MARKER",
