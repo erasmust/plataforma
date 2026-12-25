@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   type AnalysisCourseEdition,
   listCurrentAnalysisEditions,
+  listEditionSnapshotsByIds,
 } from "@ea/catalog";
 import { closeDb } from "@ea/db";
 import { getAuth, loadUserActorByEmail } from "@ea/identity";
@@ -35,7 +36,7 @@ function item(edition: AnalysisCourseEdition) {
     academicYear: edition.academicYear,
     extractionId: edition.extractionId,
     sourceUrl: edition.sourceUrl,
-    sourceDate: null,
+    sourceDate: data.capturedAt.get(edition.editionId) ?? null,
     period: edition.periodNormalized,
   };
 }
@@ -57,7 +58,15 @@ async function catalogues() {
     locator: null,
     textFingerprint: null,
   };
-  return { origin, home, host, replacement, citation };
+  const editions = await listEditionSnapshotsByIds([
+    home.editionId,
+    host.editionId,
+    replacement.editionId,
+  ]);
+  const capturedAt = new Map(
+    editions.map((ed) => [ed.editionId, ed.capturedAt?.toISOString()]),
+  );
+  return { origin, home, host, replacement, citation, capturedAt };
 }
 
 let data: Awaited<ReturnType<typeof catalogues>>;
@@ -214,6 +223,43 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
     expect(read.status).toBe(200);
     expect(await read.json()).toMatchObject(saved);
   });
+
+  it.each(["originItems", "destinationItems"] as const)(
+    "restores catalog fields for %s and keeps exact attribution on PUT and GET (#450)",
+    async (side) => {
+      const { headers, exact } = await analysedBlock();
+      const draft = await saveNew(headers, exact);
+      const tampered = {
+        ...exact,
+        [side]: exact[side].map((course) => ({
+          ...course,
+          courseId: randomUUID(),
+          code: "FALSE-CODE",
+          title: "Título ficticio alterado",
+          creditsValue: "97",
+          sourceDate: "2020-01-01",
+          sourceUrl: "https://example.org/other",
+        })),
+      };
+
+      const path = `borradores/${draft.id}`;
+      const params = Promise.resolve({ draftId: draft.id });
+      const response = await updateDraft(
+        request(headers, path, "PUT", {
+          ...draftBody(tampered),
+          expectedRevision: 1,
+        }),
+        { params },
+      );
+      const saved = { draft: { revision: 2, blocks: [exact] } };
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject(saved);
+
+      const read = await readDraft(request(headers, path), { params });
+      expect(read.status).toBe(200);
+      expect(await read.json()).toMatchObject(saved);
+    },
+  );
 
   it("ignores missing and invalid client statuses on both draft routes", async () => {
     const { headers, exact } = await analysedBlock();

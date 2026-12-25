@@ -9,6 +9,7 @@ import {
   resourceFromProposalRow,
 } from "./proposal-auth.ts";
 import {
+  catalogBlockItems,
   normalizeUuid,
   resolveAndValidateProposalReferences,
 } from "./proposal-evidence.ts";
@@ -16,11 +17,17 @@ import type { ProposalBlock } from "./proposal-types.ts";
 import { proposalDraft, studentContext } from "./schema.ts";
 import {
   draftIdSchema,
+  proposalBlockInput,
   proposalDraftSaveInput,
   proposalDraftUpdateInput,
 } from "./validation.ts";
 
 export type ProposalDraftRecord = typeof proposalDraft.$inferSelect;
+
+type ProposalScope = Pick<
+  ProposalDraftRecord,
+  "userId" | "originInstitutionId" | "destinationInstitutionId"
+>;
 
 // The web layer supplies the engine reader. Mobility cannot import the engine,
 // which itself depends on mobility. Run it on the authorized, validated draft
@@ -28,10 +35,7 @@ export type ProposalDraftRecord = typeof proposalDraft.$inferSelect;
 export type ProposalAttribution = (
   tx: DbTransaction,
   actor: Actor,
-  scope: Pick<
-    ProposalDraftRecord,
-    "userId" | "originInstitutionId" | "destinationInstitutionId"
-  >,
+  scope: ProposalScope,
   blocks: readonly ProposalBlock[],
   now: Date,
 ) => Promise<ProposalBlock[]>;
@@ -60,19 +64,40 @@ export type DeleteProposalDraftResult =
   | { ok: true; deleted: true; id: string }
   | { ok: false; error: ProposalAuthError | "invalid" };
 
-export async function verifyDraftReferences(
+async function prepareDraftBlocks(
   tx: DbTransaction,
-  originInstitutionId: string,
-  destinationInstitutionId: string,
-  blocks: readonly ProposalBlock[],
-): Promise<boolean> {
-  const result = await resolveAndValidateProposalReferences(
+  actor: Actor,
+  scope: ProposalScope,
+  blocks: ProposalBlock[],
+  now: Date,
+  attribute: ProposalAttribution | undefined,
+): Promise<ProposalBlock[] | null> {
+  const resolved = await resolveAndValidateProposalReferences(
     tx,
-    originInstitutionId,
-    destinationInstitutionId,
+    scope.originInstitutionId,
+    scope.destinationInstitutionId,
     blocks,
   );
-  return result.ok;
+  if (!resolved.ok) return null;
+  if (!attribute) return blocks;
+
+  const attributed = await attribute(tx, actor, scope, blocks, now);
+  const prepared: ProposalBlock[] = [];
+  for (const block of attributed) {
+    if (!block.analysisId) {
+      prepared.push(block);
+      continue;
+    }
+    // A verdict must describe the catalog editions, including the fields
+    // displayed in the draft. Keep the saved draft valid for subsequent edits.
+    const canonical = proposalBlockInput.safeParse({
+      ...block,
+      ...catalogBlockItems(block, resolved, "draft"),
+    });
+    if (!canonical.success) return null;
+    prepared.push(canonical.data);
+  }
+  return prepared;
 }
 
 /**
@@ -266,19 +291,17 @@ export async function saveProposalDraft(
         };
       }
 
-      const validRefs = await verifyDraftReferences(
+      const blocks = await prepareDraftBlocks(
         tx,
-        row.originInstitutionId,
-        row.destinationInstitutionId,
+        actor,
+        row,
         parsed.data.blocks,
+        now,
+        options.attribute,
       );
-      if (!validRefs) {
+      if (!blocks) {
         return { ok: false, error: "reference" };
       }
-
-      const blocks = options.attribute
-        ? await options.attribute(tx, actor, row, parsed.data.blocks, now)
-        : parsed.data.blocks;
       const [updated] = await tx
         .update(proposalDraft)
         .set({
@@ -371,25 +394,17 @@ export async function saveProposalDraft(
           };
         }
 
-        const validRefs = await verifyDraftReferences(
+        const blocks = await prepareDraftBlocks(
           tx,
-          existing.originInstitutionId,
-          existing.destinationInstitutionId,
+          actor,
+          existing,
           parsed.data.blocks,
+          now,
+          options.attribute,
         );
-        if (!validRefs) {
+        if (!blocks) {
           return { ok: false, error: "reference" };
         }
-
-        const blocks = options.attribute
-          ? await options.attribute(
-              tx,
-              actor,
-              existing,
-              parsed.data.blocks,
-              now,
-            )
-          : parsed.data.blocks;
         const [updated] = await tx
           .update(proposalDraft)
           .set({
@@ -465,24 +480,22 @@ export async function saveProposalDraft(
         return { ok: false, error: "conflict", currentRevision: 0 };
       }
 
-      const validRefs = await verifyDraftReferences(
-        tx,
-        ctx.institutionId,
-        parsed.data.destinationInstitutionId,
-        parsed.data.blocks,
-      );
-      if (!validRefs) {
-        return { ok: false, error: "reference" };
-      }
-
       const scope = {
         userId: actor.userId,
         originInstitutionId: ctx.institutionId,
         destinationInstitutionId: parsed.data.destinationInstitutionId,
       };
-      const blocks = options.attribute
-        ? await options.attribute(tx, actor, scope, parsed.data.blocks, now)
-        : parsed.data.blocks;
+      const blocks = await prepareDraftBlocks(
+        tx,
+        actor,
+        scope,
+        parsed.data.blocks,
+        now,
+        options.attribute,
+      );
+      if (!blocks) {
+        return { ok: false, error: "reference" };
+      }
       const [created] = await tx
         .insert(proposalDraft)
         .values({

@@ -10,6 +10,7 @@ import {
 } from "./proposal-auth.ts";
 import type { ProposalAttribution } from "./proposal-drafts.ts";
 import {
+  catalogBlockItems,
   normalizeUuid,
   type ResolvedProposalReferences,
   resolveAndValidateProposalReferences,
@@ -18,7 +19,6 @@ import {
   PROPOSAL_RECOMMENDATION_NOTICE,
   PROPOSAL_UNOFFICIAL_MARK,
   type ProposalBlock,
-  type ProposalBlockItem,
   type ProposalSnapshot,
   type ProposalSnapshotAnalysisRef,
   type ProposalSnapshotEdition,
@@ -102,30 +102,10 @@ function buildProposalSnapshot(
     }
   }
 
-  const enrichItem = (item: ProposalBlockItem): ProposalBlockItem => {
-    if (!item.editionId) return { ...item };
-    const ed = resolved.editionById.get(normalizeUuid(item.editionId));
-    if (!ed) return { ...item };
-    return {
-      editionId: ed.editionId,
-      courseId: ed.courseId,
-      code: ed.code,
-      title: ed.title,
-      creditsValue: ed.creditsValue,
-      creditsSystem: ed.creditsSystem,
-      period: ed.periodNormalized,
-      academicYear: ed.academicYear,
-      sourceUrl: ed.sourceUrl ?? item.sourceUrl,
-      sourceDate: ed.capturedAt ? ed.capturedAt.toISOString() : item.sourceDate,
-      extractionId: ed.extractionId,
-    };
-  };
-
   const frozenBlocks: ProposalBlock[] = draft.blocks.map((block) => ({
     id: block.id,
     status: block.status,
-    originItems: block.originItems.map(enrichItem),
-    destinationItems: block.destinationItems.map(enrichItem),
+    ...catalogBlockItems(block, resolved, "version"),
     analysisId: block.analysisId ? normalizeUuid(block.analysisId) : null,
     ruleIds: [...new Set(block.ruleIds.map(normalizeUuid))],
     citations: block.citations.map((citation) => {
