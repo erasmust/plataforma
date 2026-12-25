@@ -11,7 +11,9 @@ import {
   fetchSource,
   getCapturePurge,
   HostRateLimiter,
+  LODZ_NORMALIZER_VERSION,
   listFetchAttemptsForSource,
+  lodzConnector,
   type NormalizeInput,
   purgeOriginals,
   RobotsCache,
@@ -559,6 +561,47 @@ it.each([
         }),
       );
     }
+  },
+);
+
+it.each([true, false])(
+  "FU-10 checks ambiguous lists before deduplication (ambiguous %s)",
+  async (ambiguous) => {
+    const src = await sourceFixture();
+    const put = vi.fn(files.put);
+    const download = (staff: string) =>
+      fetchSource({
+        sourceId: src.id,
+        ...fetchOptions(
+          `<html><body><main>
+      <h2>Course contents</h2><p>Graph theory and logic.</p>
+      <p>Lecturer: ${staff}</p>
+      <p>2. ${ambiguous ? "Synthetic unit of algebra and logic." : "Graph theory and logic."}</p>
+      <p>Transactions and isolation.</p></main></body></html>`,
+          { ...files, put },
+        ),
+        normalizer: lodzConnector.normalizer,
+      });
+    const first = await download("STAFFMARK");
+    expect(first).toMatchObject({
+      outcome: "downloaded",
+      normalizerVersion:
+        LODZ_NORMALIZER_VERSION + (ambiguous ? "+partial" : ""),
+    });
+    const second = await download("OTHERMARK");
+    expect(second).toMatchObject({
+      outcome: ambiguous ? "failed" : "unchanged",
+      storedNewCapture: false,
+      captureId: ambiguous ? null : first.captureId,
+    });
+    expect(put).toHaveBeenCalledOnce();
+    if (ambiguous)
+      expect(await listFetchAttemptsForSource(src.id)).toContainEqual(
+        expect.objectContaining({
+          errorCode: "GUIDE_TEXT_INDETERMINATE",
+          captureId: null,
+        }),
+      );
   },
 );
 

@@ -98,6 +98,12 @@ function studyPlanVersionLock(id: string | SQLWrapper) {
 export type CurrentStudyPlanRecord = {
   id: string;
   institutionId: string;
+  institutionWebsite: string;
+  institutionCode: string;
+  institutionName: string;
+  degreeName: string;
+  centreId: string | null;
+  centreName: string | null;
   degreeId: string;
   code: string;
   previousId: string | null;
@@ -144,6 +150,12 @@ export async function lockCurrentStudyPlans(
     .select({
       id: studyPlan.id,
       institutionId: degree.institutionId,
+      institutionWebsite: institution.website,
+      institutionCode: institution.code,
+      institutionName: institution.name,
+      degreeName: degree.name,
+      centreId: degree.centreId,
+      centreName: centre.name,
       degreeId: studyPlan.degreeId,
       code: studyPlan.code,
       previousId: studyPlan.previousId,
@@ -155,6 +167,8 @@ export async function lockCurrentStudyPlans(
     })
     .from(studyPlan)
     .innerJoin(degree, eq(studyPlan.degreeId, degree.id))
+    .innerJoin(institution, eq(degree.institutionId, institution.id))
+    .leftJoin(centre, eq(degree.centreId, centre.id))
     .where(
       and(
         inArray(studyPlan.id, canonicalIds),

@@ -65,6 +65,14 @@ describe("publishReview", () => {
     [{ ...reviewer, memberships: [{ ...team, role: "student" }] }, "forbidden"],
     [{ ...reviewer, memberships: [] }, "forbidden"],
     [
+      { ...reviewer, memberships: [{ ...team, revokedAt: new Date(1) }] },
+      "forbidden",
+    ],
+    [
+      { ...reviewer, memberships: [{ ...team, validUntil: new Date(1) }] },
+      "forbidden",
+    ],
+    [
       {
         ...reviewer,
         memberships: [
@@ -185,6 +193,10 @@ describe("publishReview", () => {
     ["studyPlanId", new File([planA], "plan.txt")],
     ["studyPlanIds", planA],
     ["institutionId", planB],
+    ["requiresOriginPlan", "false"],
+    ["connector", "destination"],
+    ["planVerified", "true"],
+    ["sourceQuote", "Synthetic plan evidence"],
   ] as const)(
     "rejects malformed or repeated form entries (%#)",
     async (key, value) => {
@@ -194,6 +206,7 @@ describe("publishReview", () => {
         publishReview(captureId, extractionId, null, form),
       ).resolves.toEqual({ error: "invalid" });
       expect(publishReviewedCapture).not.toHaveBeenCalled();
+      expect(markCourseEditionSuperseded).not.toHaveBeenCalled();
     },
   );
 
