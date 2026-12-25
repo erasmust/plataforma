@@ -131,7 +131,7 @@ it("filters the complete batch without restoring a duplicate identity", () => {
 });
 
 it("keeps the verified point and identity when the filter changes its inputs", () => {
-  const offer = { ...north };
+  const offer: Parameters<typeof locateOffers>[0][number] = { ...north };
   const candidate = { ...point };
   const result = clusterOffers([offer], [candidate], 1, north, () => {
     candidate.x = 0;
