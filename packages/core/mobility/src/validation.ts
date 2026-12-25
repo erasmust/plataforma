@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasUniqueEditionIdsPerSide } from "./proposal-evidence.ts";
 import { proposalBlockStatuses } from "./proposal-types.ts";
 import { mobilityPeriods } from "./schema.ts";
 
@@ -152,8 +153,10 @@ export type ParsedDestinationInterestUpdateInput = z.output<
   typeof destinationInterestUpdateInput
 >;
 
-export const draftIdSchema = uuid;
-export const versionIdSchema = uuid;
+const proposalUuid = uuid.transform((value) => value.toLowerCase());
+
+export const draftIdSchema = proposalUuid;
+export const versionIdSchema = proposalUuid;
 
 const FORBIDDEN_ACADEMIC_STATUS_RE =
   /\b(?:aprobad[oa]s?|convalidad[oa]s?|reconocid[oa]s?)\b/i;
@@ -206,8 +209,8 @@ const exactPositiveCredits = z
 
 export const proposalBlockItemInput = z
   .object({
-    editionId: optional(uuid),
-    courseId: optional(uuid),
+    editionId: optional(proposalUuid),
+    courseId: optional(proposalUuid),
     code: z.string().trim().min(1).max(60),
     title: z.string().trim().min(1).max(200),
     creditsValue: exactPositiveCredits,
@@ -216,13 +219,13 @@ export const proposalBlockItemInput = z
     academicYear: optional(academicYear),
     sourceUrl: optional(httpUrl),
     sourceDate: optional(z.string().trim().min(4).max(64)),
-    extractionId: optional(uuid),
+    extractionId: optional(proposalUuid),
   })
   .strict();
 
 export const proposalCitationInput = z
   .object({
-    fragmentId: optional(uuid),
+    fragmentId: optional(proposalUuid),
     quote: z.string().trim().min(1).max(2000),
     sourceUrl: httpUrl,
     capturedAt: optional(z.string().trim().min(4).max(64)),
@@ -242,9 +245,9 @@ export const proposalBlockInput = z
     status: z.enum(proposalBlockStatuses),
     originItems: z.array(proposalBlockItemInput).min(1).max(20),
     destinationItems: z.array(proposalBlockItemInput).min(1).max(20),
-    analysisId: optional(uuid),
+    analysisId: optional(proposalUuid),
     ruleIds: z
-      .array(uuid)
+      .array(proposalUuid)
       .max(50)
       .default([])
       .transform((ids) => [...new Set(ids)]),
@@ -276,7 +279,10 @@ const proposalDraftFields = {
     .array(proposalBlockInput)
     .max(50)
     .default([])
-    .refine(uniqueIds, { message: "Block IDs must be unique" }),
+    .refine(uniqueIds, { message: "Block IDs must be unique" })
+    .refine(hasUniqueEditionIdsPerSide, {
+      message: "Course edition IDs must be unique per side",
+    }),
   doubts: z
     .array(proposalDoubtInput)
     .max(100)
@@ -291,14 +297,14 @@ const proposalDraftFields = {
  */
 export const proposalDraftSaveInput = z
   .object({
-    destinationInstitutionId: uuid,
+    destinationInstitutionId: proposalUuid,
     ...proposalDraftFields,
   })
   .strict();
 
 export const proposalDraftUpdateInput = z
   .object({
-    destinationInstitutionId: uuid.optional(),
+    destinationInstitutionId: proposalUuid.optional(),
     ...proposalDraftFields,
   })
   .strict();
@@ -320,7 +326,7 @@ export const proposalVersionSaveInput = z
 
 export const proposalVersionCreateBodyInput = z
   .object({
-    draftId: uuid,
+    draftId: proposalUuid,
     idempotencyKey: proposalIdempotencyKeySchema,
   })
   .strict();
