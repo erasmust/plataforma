@@ -1506,15 +1506,38 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     },
   );
 
-  it("does not promote staff to title when an image link is beside the code", () => {
+  it.each([
+    ["no trailing cell", ""],
+    ["a trailing empty cell", "<td></td>"],
+  ])(
+    "does not promote staff to title when an image link is beside the code with %s",
+    (_, trailingCell) => {
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${teacherBeforeCredits}<tr>
+          <td>012345${link("012345", '<img src="guide.png" alt="">')}</td>
+          <td>STAFFMARK</td><td>5.00</td>${trailingCell}
+        </tr>${control}</table>`,
+      );
+      expect.soft(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+      expect(parsed.guides).toMatchObject([controlGuide]);
+    },
+  );
+
+  it("retains credits in both rows covered by a lecturer rowspan", () => {
+    const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
     const parsed = parsePolimiManifestoHtml(
-      `<table>${teacherBeforeCredits}<tr>
-        <td>012345${link("012345", '<img src="guide.png" alt="">')}</td>
-        <td>STAFFMARK</td><td>5.00</td>
-      </tr>${control}</table>`,
+      `<table>${header}<tr>
+        <td>012345</td><td>${link("012345", "FIRST MODULE")}</td>
+        <td>6.00</td><td rowspan="2">STAFFMARK</td>
+      </tr><tr>
+        <td>045678</td><td>${link("045678", "SECOND MODULE")}</td><td>5.00</td>
+      </tr></table>`,
     );
-    expect(parsed.guides).toMatchObject([controlGuide]);
     expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "FIRST MODULE", credits: "6.00" },
+      { code: "045678", title: "SECOND MODULE", credits: "5.00" },
+    ]);
   });
 
   it.each([
@@ -1539,6 +1562,21 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
 
 describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
   const first = course("012345 - FIRST");
+  const label = "Lecturer(s)";
+  const paragraphSplits = Array.from(
+    { length: label.length - 1 },
+    (_, index) => {
+      const position = index + 1;
+      const left = label.slice(0, position);
+      const right = label.slice(position);
+      return [
+        `Lecturer(s) label split at position ${position} (${left}|${right})`,
+        `<p>${left}</p><p>${right}: STAFFMARK</p><p>Algorithm analysis.</p>`,
+        /STAFFMARK|Lectu|rer\(s\)/i,
+        ["Synthetic models.", "Algorithm analysis."],
+      ] as const;
+    },
+  );
 
   it.each([
     [
@@ -1553,12 +1591,7 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       /\b(?:UNO|DOS)\b|STAFFMARK|Lecturer\(s\)/i,
       ["Synthetic models."],
     ],
-    [
-      "Lecturer(s) label split across paragraphs",
-      "<p>Lectu</p><p>rer(s): STAFFMARK</p><p>Algorithm analysis.</p>",
-      /STAFFMARK|Lectu|rer\(s\)/i,
-      ["Synthetic models.", "Algorithm analysis."],
-    ],
+    ...paragraphSplits,
   ] as const)(
     "removes %s in Topics from sections, fields, fragments and AR-13 while preserving unambiguous academic data",
     async (_, injected, forbidden, retainedTopics) => {
@@ -1570,6 +1603,10 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       const normalized = await polimiHtmlNormalizer.normalize(input);
       const projection =
         await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      const fingerprint = await computeFingerprints(
+        input,
+        polimiHtmlNormalizer,
+      );
       const sectionsText = result.document.sections
         .map((s) =>
           [
@@ -1583,15 +1620,19 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
 
       expect(normalized).not.toBeNull();
       expect(projection?.text).toBeTypeOf("string");
-      for (const surface of [
+      for (const [name, surface] of Object.entries({
         sectionsText,
-        JSON.stringify(result.fields),
-        JSON.stringify(result.fragments),
+        fields: JSON.stringify(result.fields),
+        fragments: JSON.stringify(result.fragments),
         normalized,
-        projection?.text,
-      ]) {
-        expect(surface).not.toMatch(forbidden);
+        projection: projection?.text,
+      })) {
+        expect.soft(surface, name).not.toMatch(forbidden);
       }
+      expect.soft(projection?.partial).toBe(true);
+      expect
+        .soft(fingerprint.normalizerVersion)
+        .toBe(`${polimiHtmlNormalizer.version}+partial`);
 
       expect(result.fields).toMatchObject({
         code: "012345",
@@ -1618,8 +1659,6 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
           (s) => s.heading === "Expected learning outcomes",
         )?.text,
       ).toBe("Build a model.");
-      expect(projection?.partial).toBe(true);
-
       const topicsText = result.document.sections.find(
         (s) => s.heading === "Topics",
       )?.text;
