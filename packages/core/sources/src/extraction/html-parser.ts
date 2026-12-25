@@ -1857,6 +1857,14 @@ function captureCourseSections(walk: HtmlWalk) {
     const withheld = new Set<string>();
     const mark = (heading: string | null, id?: string) => {
       if (id) interrupted.add(id);
+      // Some value rows have no label cell: their heading scopes the table.
+      if (
+        heading &&
+        languageRules?.some(({ sectionHeadingPattern }) =>
+          sectionHeadingPattern?.test(heading),
+        )
+      )
+        fields.add("languages");
       const field = heading && fieldFor(heading, "sectionHeadingPattern");
       if (field) {
         fields.add(field);

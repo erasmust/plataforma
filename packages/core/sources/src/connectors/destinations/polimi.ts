@@ -405,7 +405,9 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
           line && !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) => re.test(line)),
       )
       .join("\n");
-    return text
+    const coverage = parsed.checkCourseSections?.(document);
+    // Even an empty language projection must not fall back to the file hash.
+    return text || coverage?.fields.has("languages")
       ? {
           text: withDeclarationEvidence(
             text,
@@ -413,8 +415,7 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
             polimiExtractionProfile,
           ),
           partial: Boolean(
-            parsed.checkCourseRows?.(document) ||
-              parsed.checkCourseSections?.(document).partial,
+            coverage?.partial || parsed.checkCourseRows?.(document),
           ),
         }
       : null;

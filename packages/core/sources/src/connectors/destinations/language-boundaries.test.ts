@@ -134,6 +134,48 @@ describe.each([
 
 describe("FU-09 withdrawn language rows", () => {
   const { extractionProfile, normalizer } = polimiConnector;
+  it.each([
+    heading,
+    '<table><tr><td class="TitleInfoCard">Information in English to support internationalization</td></tr></table>',
+  ])("detects removal of a value row under %s", async (title) => {
+    const source = card(
+      true,
+      english,
+      title +
+        "<table><tr><td>Course offered in Italian on request: staff@example.invalid</td></tr></table>",
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(evidence(result)).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    const projection = await normalizer.normalizeForCapture?.(source);
+    expect(projection?.partial).toBe(true);
+    expect(JSON.stringify([result, projection])).not.toMatch(
+      /Italian|example\.invalid/,
+    );
+  });
+  it("keeps a completely withdrawn language row out of the normalized hash", async () => {
+    const fingerprints = await Promise.all(
+      ["first", "second"].map((marker) =>
+        computeFingerprints(
+          {
+            ...card(true, ""),
+            bytes: Buffer.from(
+              `<table>${row("Teaching language", `English: ${marker}@example.invalid`)}</table>`,
+            ),
+          },
+          normalizer,
+        ),
+      ),
+    );
+    const [first, second] = fingerprints;
+    expect(first?.fileSha256).not.toBe(second?.fileSha256);
+    expect(first?.normalizedTextSha256).toBe(second?.normalizedTextSha256);
+    for (const fp of fingerprints)
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+  });
   it.each(["same", "separate", "alternating"])(
     "marks a loss in a %s table without fingerprinting the withdrawn value",
     async (kind) => {
