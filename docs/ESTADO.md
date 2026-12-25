@@ -30,7 +30,7 @@
 
 **Milán (#353, #21).** El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
 
-**Łódź (#21).** Antes de publicar nuevas fichas de FU-10, contrastar el perfil `1.3.1` en la cola de revisión y comprobar que los rótulos de responsabilidad académica y sus valores quedan fuera del temario y que se conserva el contenido contiguo.
+**Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.2` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#21). En las pruebas de Łódź, FU-10 1.3.2 retira cargos compuestos y señala para revisión las entradas ambiguas sin corroboración independiente.
 - 25/12/2026 · I2-13 (#397). El informe omite grupos pequeños, separa los cursos de las versiones y usa intervalos sin recuentos de propuestas ocultas. El comando y el trabajo solo registran la ejecución.
 - 25/12/2026 · M7-03, M5-05 y S-17. D43 a D45 delimitan los ensayos de propuesta, seguimiento y conservación por finalidad.
 - 25/12/2026 · I1-14 (#457). El servidor valida todos los planes antes de publicar una guía de origen que los requiere y limita la consulta a las ediciones acreditadas para cada versión.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
 - 25/12/2026 · S-26 (#398, PR-23). Documentada la ampliación aprobada por Fernán de 10 a 20 minutos del límite de ejecución del trabajo `ci`. Queda pendiente verificar la ejecución en `main` tras integrar.
 - 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
-- 25/12/2026 · I1-11 (#21). FU-10 1.3.1 retira los rótulos de responsabilidad partidos por saltos de línea y sus valores en las pruebas de Łódź, conservando los campos académicos vecinos.
