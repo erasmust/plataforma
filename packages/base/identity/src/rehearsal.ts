@@ -36,6 +36,29 @@ function active(window: { validFrom: number; validUntil: number }, at: number) {
   );
 }
 
+function permitsOwner(
+  actor: RehearsalActor,
+  action: string,
+  resource: CaseResource,
+  at: number,
+): boolean {
+  const segment = resource.assignment;
+  if (actor.userId !== resource.ownerId) return false;
+  // The owner can still revoke consent after an assignment ends.
+  if (action === "rehearsal.read" || action === "rehearsal.card.withdraw")
+    return true;
+  return (
+    (action === "rehearsal.history" ||
+      action === "rehearsal.send" ||
+      action === "rehearsal.history.unshared" ||
+      action === "rehearsal.card.preview" ||
+      action === "rehearsal.card.grant") &&
+    !!segment &&
+    segment.coordinatorId !== actor.userId &&
+    active(segment, at)
+  );
+}
+
 export function permitsCase(
   actor: RehearsalActor,
   action: string,
@@ -60,20 +83,8 @@ export function permitsCase(
   const segment = resource.assignment;
   const conversation =
     action === "rehearsal.history" || action === "rehearsal.send";
-  if (actor.role === "student") {
-    if (actor.userId !== resource.ownerId) return false;
-    // The owner can still revoke consent after an assignment ends.
-    if (action === "rehearsal.read" || action === "rehearsal.card.withdraw")
-      return true;
-    return (
-      (conversation ||
-        action === "rehearsal.card.preview" ||
-        action === "rehearsal.card.grant") &&
-      !!segment &&
-      segment.coordinatorId !== actor.userId &&
-      active(segment, at)
-    );
-  }
+  if (actor.role === "student")
+    return permitsOwner(actor, action, resource, at);
   if (
     !segment ||
     actor.role !== "coordinator" ||

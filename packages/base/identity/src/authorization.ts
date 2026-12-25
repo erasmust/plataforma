@@ -71,6 +71,7 @@ export type ResourceFor = {
   "rehearsal.card.withdraw": CaseResource;
   "rehearsal.card.read": CaseResource;
   "rehearsal.history": CaseResource;
+  "rehearsal.history.unshared": CaseResource;
   "rehearsal.send": CaseResource;
   "rehearsal.read": CaseResource;
   "catalog.public.read": GlobalResource;
@@ -101,6 +102,7 @@ const EXPECTED_KIND: { [A in Action]: ResourceFor[A]["kind"] } = {
   "rehearsal.card.withdraw": "rehearsalCase",
   "rehearsal.card.read": "rehearsalCase",
   "rehearsal.history": "rehearsalCase",
+  "rehearsal.history.unshared": "rehearsalCase",
   "rehearsal.send": "rehearsalCase",
   "rehearsal.read": "rehearsalCase",
   "catalog.public.read": "global",

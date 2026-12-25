@@ -33,6 +33,7 @@ describe("isolated assignments", () => {
       "rehearsal.card.withdraw",
       "rehearsal.card.read",
       "rehearsal.history",
+      "rehearsal.history.unshared",
       "rehearsal.send",
       "rehearsal.read",
       "rehearsal.receive",
