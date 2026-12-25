@@ -1942,4 +1942,57 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     expect(normalized).toContain("Form of verification");
     expect(normalized).toContain("Exam");
   });
+
+  it.each([
+    {
+      name: "an academic paragraph after a staff label with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>Form of verification: Exam</p>`,
+      preserved: ["Form of verification: Exam"],
+    },
+    {
+      name: "an academic value under a mixed staff and hours table header",
+      html: `<table>
+        <tr><th>Topic</th><th>Chair of the Programme Board:<br>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Indexes: 15"],
+    },
+    {
+      name: "a staff label split by two br elements between academic paragraphs",
+      html: `<p>Chair of<br>the Programme<br>Board: MARKER</p>`,
+      preserved: [],
+    },
+  ])("handles $name in Course contents", async ({ html, preserved }) => {
+    const sample = lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Relational Databases</div>
+      <dl>
+        <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+        <dt>Total ECTS points</dt><dd>4</dd>
+        <dt>Period</dt><dd>Semester 3</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      ${contentsHeading}
+      <p>${firstTopic}</p>
+      ${html}
+      <p>${nextTopic}</p>
+    </main></body></html>`);
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    const contentFragments = extraction.fragments
+      .filter((fragment) => fragment.field === "contents")
+      .map((fragment) => fragment.text)
+      .join("\n");
+
+    for (const text of [firstTopic, ...preserved, nextTopic]) {
+      expect.soft(extraction.fields.contents).toContain(text);
+      expect.soft(contentFragments).toContain(text);
+      expect.soft(normalized).toContain(text);
+    }
+    const extractedPayload = JSON.stringify(extraction);
+    for (const staffText of ["MARKER", "Chair of"]) {
+      expect.soft(extractedPayload).not.toContain(staffText);
+      expect.soft(normalized).not.toContain(staffText);
+    }
+  });
 });

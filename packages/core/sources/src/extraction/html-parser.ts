@@ -391,6 +391,7 @@ function hasHorizontalHeaderRow(table: HTMLElement): boolean {
   return tableRows(table).some((row) => isHorizontalHeaderRow(row));
 }
 
+const HOURS_HEADER = /^hours$/i;
 const SPLIT_LABEL_SEPARATOR_END = /[/–—(-]$/;
 const SPLIT_LABEL_SEPARATOR_START = /^[/–—():：-]/;
 
@@ -419,6 +420,13 @@ function matchesStructuredLabelElement(
     return matchesAny(text, patterns);
   };
   if (lines.length === 1) return matchesOne(lines[0] ?? "");
+  // Only an empty staff field followed by Hours yields the column to Hours.
+  if (mode === "exact" && element.tagName === "TH" && lines.length === 2) {
+    const [first = "", last = ""] = lines;
+    if (isBarePiiLabel(first, patterns) && HOURS_HEADER.test(last))
+      return false;
+    if (HOURS_HEADER.test(first) && matchesOne(last)) return true;
+  }
   if (
     academicLabels?.length &&
     lines.some((line) => isInlinePiiLine(line, academicLabels))
@@ -848,6 +856,11 @@ function stripStructuredPiiInlineText(
     afterBreak: boolean;
   }[] = [];
 
+  const isAcademic = (line: string, block: HTMLElement) =>
+    isInlinePiiLine(line, academicLabels) ||
+    (block.tagName === "TH" && HOURS_HEADER.test(line)) ||
+    (block.tagName === "P" && /^form of verification\s*[:：]/i.test(line));
+
   const processLine = (
     line: string,
     nodes: Node[],
@@ -880,7 +893,7 @@ function stripStructuredPiiInlineText(
       }
       return;
     }
-    if (isInlinePiiLine(line, academicLabels)) {
+    if (isAcademic(line, block)) {
       clearState();
       return;
     }
@@ -913,34 +926,41 @@ function stripStructuredPiiInlineText(
         (entry?.afterBreak === true && entry.block.tagName !== "P")
       );
     };
+    const matchesStaff = (text: string) =>
+      isInlinePiiLine(text, patterns) || matchesAny(text, linePatterns);
     for (let i = 0; i < entries.length; i++) {
       const current = entries[i];
       if (!current) continue;
-      const next = entries[i + 1];
-      if (
-        current.afterBreak &&
-        next &&
-        next.block === current.block &&
-        (hasSplitLabelSeparator(current.text, next.text) ||
-          (!isInlinePiiLine(current.text, patterns) &&
-            !matchesAny(current.text, linePatterns))) &&
-        !isInlinePiiLine(current.text, academicLabels) &&
-        !isInlinePiiLine(next.text, academicLabels)
-      ) {
-        const combined = `${current.text} ${next.text}`;
+      // Try the shortest matching label, bounded to two breaks in this block.
+      let combined = current.text;
+      let end = i;
+      for (let j = i + 1; j <= i + 2; j++) {
+        const next = entries[j];
         if (
-          isInlinePiiLine(combined, patterns) ||
-          matchesAny(combined, linePatterns)
-        ) {
-          processLine(
-            combined,
-            [...current.nodes, ...next.nodes],
-            current.block,
-            hasMoreInBlock(i + 1),
-          );
-          i++;
-          continue;
+          !entries[j - 1]?.afterBreak ||
+          !next ||
+          next.block !== current.block ||
+          isAcademic(current.text, current.block) ||
+          isAcademic(next.text, next.block) ||
+          (!hasSplitLabelSeparator(combined, next.text) &&
+            matchesStaff(combined))
+        )
+          break;
+        combined += ` ${next.text}`;
+        if (matchesStaff(combined)) {
+          end = j;
+          break;
         }
+      }
+      if (end > i) {
+        processLine(
+          combined,
+          entries.slice(i, end + 1).flatMap((entry) => entry.nodes),
+          current.block,
+          hasMoreInBlock(end),
+        );
+        i = end;
+        continue;
       }
       const splitLines = current.text
         .split("\n")
