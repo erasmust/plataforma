@@ -19,6 +19,7 @@ import { publicSourceLink } from "../../../equipo/source-link";
 import {
   evidenceKey,
   hasEvidenceText,
+  isVisibleIdentifier,
   type Placement,
   type PlacementEvidence,
   type PlacementScope,
@@ -118,8 +119,8 @@ function scopeEditions(input: SemesterInput, selected: ReadonlySet<string>) {
   }
   const { academicYear, destinationInstitutionId } = input.placement;
   const eligible = (e: AnalysisEditionInput) =>
-    e.editionId &&
-    e.courseId &&
+    isVisibleIdentifier(e.editionId) &&
+    isVisibleIdentifier(e.courseId) &&
     counts.get(e.editionId) === 1 &&
     e.academicYear === academicYear &&
     e.periodNormalized === input.mobilityPeriod;

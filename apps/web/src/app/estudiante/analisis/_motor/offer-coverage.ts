@@ -83,13 +83,6 @@ export function offerCoverage(
     if (
       !key ||
       !hasEvidenceText(offer.sourceQuote) ||
-      !["S1", "S2"].includes(offer.period) ||
-      [
-        offer.destinationInstitutionId,
-        offer.offerId,
-        offer.campusId,
-        offer.academicYear,
-      ].some((value) => value !== value.trim()) ||
       !llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(offer.sourceUrl).success
     ) {
       rejected.push({ index, reason: "unverified_offer" });
