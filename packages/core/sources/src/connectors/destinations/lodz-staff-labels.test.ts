@@ -94,6 +94,8 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       aghExtractionProfile.pii?.htmlStructuredInlineFields,
     ).toBeUndefined();
     expect(lodzExtractionProfile.pii?.htmlStructuredInlineFields).toBe(true);
+    expect(aghExtractionProfile.pii?.htmlStaffLists).toBeUndefined();
+    expect(lodzExtractionProfile.pii?.htmlStaffLists).toBe(true);
 
     const aghGuide = {
       bytes: utf8(`<html><body><main>
@@ -2212,6 +2214,42 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       name: "a numbered list after a wrapped role",
       html: `<div><p>Lecturer<br></p></div><p>1. MARKER A.</p><p>2. MARKER B.</p>`,
       cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a numbered list after a separate staff value",
+      html: "<p>Lecturer</p><p>MARKER A.</p><p>2. MARKER B.</p>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "unspaced numbering after a staff value",
+      html: "<p>Lecturer: 1. MARKER A.</p><p>2.MARKER B.</p>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a staff list index separated by a line break",
+      html: "<p>Lecturer: 1. MARKER A.</p><p>2.<br>MARKER B.</p>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "an ordered staff list outside a wrapper",
+      html: "<div><p>Lecturer<br></p></div><ol><li>MARKER A.</li><li><p>MARKER B.</p></li></ol>",
+      cleanHtml: "",
+      requiresReview: true,
+      preserved: [],
+    },
+    {
+      name: "a numbered list in a separate teaching section",
+      beforeContents:
+        "<h2>Teaching methods</h2><p>Lecturer: 1. MARKER A.</p><p>2. MARKER B.</p>",
+      html: "",
       requiresReview: true,
       preserved: [],
     },
