@@ -391,6 +391,16 @@ function hasHorizontalHeaderRow(table: HTMLElement): boolean {
   return tableRows(table).some((row) => isHorizontalHeaderRow(row));
 }
 
+const SPLIT_LABEL_SEPARATOR_END = /[/–—(-]$/;
+const SPLIT_LABEL_SEPARATOR_START = /^[/–—(-]/;
+
+function hasSplitLabelSeparator(previous: string, next: string): boolean {
+  return (
+    SPLIT_LABEL_SEPARATOR_END.test(previous) ||
+    SPLIT_LABEL_SEPARATOR_START.test(next)
+  );
+}
+
 function matchesStructuredLabelElement(
   element: HTMLElement,
   patterns: RegExp[] | undefined,
@@ -418,8 +428,17 @@ function matchesStructuredLabelElement(
   if (lines.every(matchesOne)) return true;
   const joined = lines.join(" ");
   if (!matchesOne(joined)) return false;
+  const firstLine = lines[0] ?? "";
+  const secondLine = lines[1] ?? "";
   return (
-    lines.some((line) => /^[/–—(-]|[/–—(-]$/.test(line)) ||
+    lines.some(
+      (line, index) =>
+        index + 1 < lines.length &&
+        hasSplitLabelSeparator(line, lines[index + 1] ?? ""),
+    ) ||
+    (mode !== "bare" &&
+      matchesOne(firstLine) &&
+      (/[:：]/.test(firstLine) || /^[:：]/.test(secondLine))) ||
     lines.every((line) => !matchesOne(line))
   );
 }
@@ -892,11 +911,15 @@ function stripStructuredPiiInlineText(
         current.afterBreak &&
         next &&
         next.block === current.block &&
-        (current.text.endsWith("/") || next.text.startsWith("/")) &&
+        hasSplitLabelSeparator(current.text, next.text) &&
+        !isInlinePiiLine(current.text, academicLabels) &&
         !isInlinePiiLine(next.text, academicLabels)
       ) {
         const combined = `${current.text} ${next.text}`;
-        if (isInlinePiiLine(combined, patterns)) {
+        if (
+          isInlinePiiLine(combined, patterns) ||
+          matchesAny(combined, linePatterns)
+        ) {
           const hasMoreInBlock = next.afterBreak || i + 1 < entries.length - 1;
           processLine(
             combined,
