@@ -518,7 +518,7 @@ function structuredFieldReader(
   // container can have empty rows or a separate academic field after it.
   const staffEnds = new Map<
     HTMLElement,
-    { pending: boolean; remove: boolean; resumesTopics: boolean }
+    { pending: boolean; remove: boolean }
   >();
   return {
     recordStaffEnd(node: HTMLElement, value: HTMLElement, remove: boolean) {
@@ -526,11 +526,6 @@ function structuredFieldReader(
       staffEnds.set(node, {
         pending: LIST_INDEX.test(text),
         remove,
-        resumesTopics:
-          remove &&
-          node.tagName === "TR" &&
-          !/^\(?\d/u.test(text) &&
-          betweenNumberedRows(node),
       });
       if (remove) node.childNodes = [];
     },
@@ -937,19 +932,19 @@ function cellSubblock(block: HTMLElement, node?: Node) {
 
 const LIST_INDEX = /^(?:\(?\d+(?:\.\d+)*[.)]?|[.)])$/u;
 
-// An isolated staff row can interrupt a contents table whose first column
-// already numbers the topics. Require the same layout on both sides.
-function betweenNumberedRows(row: HTMLElement): boolean {
-  function index(sibling: HTMLElement | null) {
-    if (sibling?.tagName !== "TR") return null;
-    const cells = rowCells(sibling);
-    if (cells.length !== 2 || !cells.every((cell) => cell.tagName === "TD"))
-      return null;
-    const n = /^(\d{1,2})\.$/u.exec(normalizeLine(cells[0]?.text ?? ""));
-    return n && normalizeLine(cells[1]?.text ?? "") ? Number(n[1]) : null;
-  }
-  const before = index(row.previousElementSibling);
-  return before !== null && index(row.nextElementSibling) === before + 1;
+// Index and text may occupy separate cells. Both have to pass the same
+// independent check. Adjacent row numbers alone cannot establish a topic.
+function numberedCellTopic(block: HTMLElement) {
+  if (block.tagName !== "TD" || block.parentNode?.tagName !== "TR") return;
+  const [index, value, extra] = rowCells(block.parentNode);
+  if (
+    !index ||
+    !value ||
+    extra ||
+    !/^\d{1,2}[.)]$/u.test(normalizeLine(index.text))
+  )
+    return;
+  return normalizeLine(value.text);
 }
 
 /** Opt-in structural inline redaction for `<br>`-split values and empty-field boundaries. */
@@ -1035,7 +1030,7 @@ function stripStructuredPiiInlineText(
       // A list may start on the label line or outside its layout wrapper.
       afterStaffEntry = structuredFields.protectStaffLists;
       awaitingListValue =
-        afterStaffEntry && /(?:^|[:：\s–—-])\(?\d+[.)]?$/u.test(text);
+        afterStaffEntry && /(?:^|[:：,;/\s–—-])\(?\d+[.)]?$/u.test(text);
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
@@ -1064,13 +1059,10 @@ function stripStructuredPiiInlineText(
       awaitingListValue = LIST_INDEX.test(text);
       // Only a short list index may be new. The complete phrase must
       // appear outside the private span in this contents section.
-      const topic = /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1];
-      if (
-        inContents &&
-        standaloneTopic &&
-        topic &&
-        /\p{L}\s+\p{L}/u.test(topic)
-      ) {
+      const topic = standaloneTopic
+        ? /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1]
+        : numberedCellTopic(block);
+      if (inContents && topic && /\p{L}\s+\p{L}/u.test(topic)) {
         pendingTopics.push({ topic, nodes });
       } else {
         structuredFields.ambiguousNameBoundary = true;
@@ -1178,7 +1170,7 @@ function stripStructuredPiiInlineText(
         flushBuffered();
         const end = structuredFields.staffEnds.get(element);
         if (end) {
-          afterStaffEntry = !(inContents && end.resumesTopics);
+          afterStaffEntry = true;
           awaitingListValue = end.pending;
         }
         if (privateBlock === element) privateBlock = null;
