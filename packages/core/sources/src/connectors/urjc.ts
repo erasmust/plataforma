@@ -29,7 +29,7 @@ export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.8.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.9.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
 const codeName =
@@ -148,7 +148,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.8.0",
+  version: "1.9.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -219,8 +219,10 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     pdfLiteralEvidence: {
       cover,
       declarationField,
+      // This exact standalone heading names an ethics code. Extra text,
+      // including a possible identifier, must still block attribution.
       codeHint: new RegExp(
-        String.raw`(?<![\p{L}\p{N}])${codeName.source}(?=\s|[:：]|$)`,
+        String.raw`(?!^código ético$)(?<![\p{L}\p{N}])${codeName.source}(?=\s|[:：]|$)`,
         "iu",
       ),
       personalCell,

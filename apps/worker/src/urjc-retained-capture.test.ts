@@ -103,7 +103,7 @@ function mockExtraction(extractorVersion: string) {
   });
 }
 
-const previousExtractorVersion = `${sources.EXTRACTOR_ENGINE_VERSION}+urjc-guias-pdf@1.7.0`;
+const previousExtractorVersion = `${sources.EXTRACTOR_ENGINE_VERSION}+urjc-guias-pdf@1.8.0`;
 
 describe("retained URJC captures", () => {
   beforeEach(() => {
@@ -149,7 +149,9 @@ describe("retained URJC captures", () => {
     "urjc-guias-pdf-norm@1.7.0",
     "urjc-guias-pdf-norm@1.7.0+partial",
     "urjc-guias-pdf-norm@1.8.0",
+    "urjc-guias-pdf-norm@1.9.0",
     "urjc-guias-pdf-norm@1.8.0+partial",
+    "urjc-guias-pdf-norm@1.9.0+partial",
   ])(
     "enqueues only extraction for %s until the current version exists",
     async (version) => {
@@ -183,7 +185,9 @@ describe("retained URJC captures", () => {
     "urjc-guias-pdf-norm@1.7.0+partial.1",
     "urjc-guias-pdf-norm@1.7.1",
     "urjc-guias-pdf-norm@1.8.0+partial.1",
+    "urjc-guias-pdf-norm@1.9.0+partial.1",
     "urjc-guias-pdf-norm@1.8.1",
+    "urjc-guias-pdf-norm@1.9.1",
   ])(
     "skips an unrecognized normalizer %s without downloading again",
     async (version) => {
@@ -230,7 +234,7 @@ describe("retained URJC captures", () => {
     expect(jobs.enqueue).not.toHaveBeenCalled();
   });
 
-  it.each(["1.5.0", "1.6.0", "1.7.0", "1.8.0"])(
+  it.each(["1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0"])(
     "retries extraction without fetching a retained %s partial capture",
     async (version) => {
       mockOriginal(`urjc-guias-pdf-norm@${version}+partial`);
