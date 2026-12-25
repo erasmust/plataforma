@@ -7,7 +7,7 @@ import type {
 } from "@ea/institutions";
 import type { MobilityPeriod } from "@ea/mobility";
 
-export const SCREENING_VERSION = "i3-04.v1" as const;
+export const SCREENING_VERSION = "i3-04.v2" as const;
 
 /**
  * Mandatory product disclaimer (D05 / CV-02): never claims official approval,
@@ -24,6 +24,15 @@ export type GuideCoverage = {
   editionsWithContents: number;
   editionsWithLearningOutcomes: number;
   editionsWithAcademicDetails: number;
+};
+
+export type GuideEvidence = {
+  requestedAcademicYear: string | null;
+  guideAcademicYears: string[];
+  /** null when there is no requested year or no guide to compare. */
+  mismatchedEditionIds: string[] | null;
+  teachingLanguages: string[];
+  editionsWithoutTeachingLanguage: number;
 };
 
 export type CompatibilityStatus =
@@ -83,7 +92,9 @@ export type DestinationOfferMetadata = {
   places: number;
   months: string | null;
   level: string | null;
+  /** Offer metadata, independent of the selected guides. */
   languages: string[];
+  /** Literal requirement, never proof that the student meets it. */
   languageRequirement: string | null;
   notes: string | null;
   applicationOpensAt: string | null;
@@ -112,6 +123,8 @@ export type DestinationScreeningItem = {
   screeningStatus: DestinationScreeningStatus;
   notice: string;
   coverage: GuideCoverage;
+  /** Absent in v1 screening items. */
+  guideEvidence?: GuideEvidence;
   period: DimensionCompatibility;
   language: DimensionCompatibility;
   candidateCount: number;
@@ -149,6 +162,11 @@ export type ScreenDestinationsInput = {
 
 export type DestinationScreeningReport = {
   screeningVersion: typeof SCREENING_VERSION;
+  checks: {
+    dimensions: ["period", "teaching_language"];
+    offerAccessChecked: false;
+    languageCertificateChecked: false;
+  };
   asOf: string;
   aiUsed: false;
   notice: typeof SCREENING_DISCLAIMER;
@@ -159,7 +177,7 @@ export type DestinationScreeningReport = {
   academicYear: string | null;
   period: MobilityPeriod;
   evaluatedRuleIds: string[];
-  destinations: DestinationScreeningItem[];
+  destinations: (DestinationScreeningItem & { guideEvidence: GuideEvidence })[];
 };
 
 export type ScreeningQueryOptions = {

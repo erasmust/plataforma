@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeDb } from "@ea/db";
 import { localFileStore } from "@ea/files";
-import { closeJobs, drain } from "@ea/jobs";
+import { closeJobs, drain, enqueue } from "@ea/jobs";
 import {
   fetchRegisteredSourceWithConnector,
   HostRateLimiter,
@@ -662,7 +662,7 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
     const capture20107Id = fetch20107.captureId;
     expect(capture20107Id).toBeTruthy();
     if (!capture20107Id) throw new Error("expected captureId for 20107");
-    await recordCaptureReview({
+    const earlyReview = await recordCaptureReview({
       captureId: capture20107Id,
       decision: "rejected",
       notes: "Rechazada manualmente en prueba",
@@ -759,6 +759,7 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
 
     // Pass 3: --retry-failed --retry-unavailable recovers 20103 (404 -> 200),
     // while TDM-reserved 20106 STILL stays blocked_by_policy!
+    const manifestFile = join(tempDir, "batch-edge.json");
     const pass3 = await executeUamPilotBatch(
       parseUamPilotBatchArgs([
         "run",
@@ -774,6 +775,8 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
         "--retry-unavailable",
         "--recovery-passes",
         "0",
+        "--manifest",
+        manifestFile,
         "--allow-local-test",
         "--uam-base-url",
         serverUrl,
@@ -789,6 +792,69 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
     expect(
       (await listCapturesForSource(p3Ver.get("20101")?.sourceId ?? "")).length,
     ).toBe(1);
+
+    expect(p3Ver.get("20107")).toMatchObject({
+      batchStatus: "reviewed",
+      extraction: null,
+    });
+    const controlCaptureId = p3Ver.get("20101")?.capture?.captureId;
+    if (!controlCaptureId) throw new Error("expected captureId for 20101");
+    await recordCaptureReview({
+      captureId: controlCaptureId,
+      decision: "rejected",
+    });
+
+    const requestsBeforeLateExtraction = requestLog.length;
+    await enqueue(sourceExtractJob, { captureId: capture20107Id });
+    await drain(
+      createHandlers({ sourceExtract: { files: sharedFiles } }).filter(
+        (handler) => handler.job.name === sourceExtractJob.name,
+      ),
+    );
+
+    const lateSummary = join(tempDir, "batch-edge.md");
+    const verified = await executeUamPilotBatch(
+      parseUamPilotBatchArgs([
+        "verify",
+        "--institution-id",
+        uamInstitutionId,
+        "--manifest",
+        manifestFile,
+        "--summary-markdown",
+        lateSummary,
+        "--offline",
+        "--allow-local-test",
+        "--uam-base-url",
+        serverUrl,
+      ]),
+      createVirtualDeps(),
+    );
+    const report = verified.payload as BatchVerificationManifest;
+    expect(report.guides.find((g) => g.code === "20101")?.batchStatus).toBe(
+      "reviewed",
+    );
+    const stale = report.guides.find((g) => g.code === "20107");
+    expect(stale).toMatchObject({
+      capture: { captureId: capture20107Id },
+      review: {
+        latestDecision: earlyReview.decision,
+        decidedAt: earlyReview.decidedAt.toISOString(),
+        inReviewQueue: false,
+      },
+    });
+    expect(Date.parse(stale?.extraction?.extractedAt ?? "")).toBeGreaterThan(
+      earlyReview.decidedAt.getTime(),
+    );
+    expect(
+      (await listReviewQueue()).some((row) => row.id === capture20107Id),
+    ).toBe(false);
+    expect(requestLog).toHaveLength(requestsBeforeLateExtraction);
+    expect(stale?.batchStatus).toBe("extraction_invalid");
+    expect(stale?.blockingReasons).toContain("review_before_extraction");
+    expect(report.counts.reviewed).toBe(1);
+    const markdown = await readFile(lateSummary, "utf8");
+    expect(markdown).toContain("review_before_extraction");
+    expect(markdown).toContain("**1** revisadas");
   });
 
   it("reconciles configured SOURCE_SYNC_TARGETS across runs respecting maxNewFetchesPerRun and emitting PII-free verification logs", async () => {

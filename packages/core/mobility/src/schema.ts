@@ -114,6 +114,54 @@ export const destinationInterest = mobility.table(
   ],
 );
 
+// M7-07. The original D39 reference survives edits and removal of the offer.
+// No foreign keys to mutable catalog records or to other modules (ADR-014).
+export const savedOffer = mobility.table(
+  "saved_offer",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id").notNull(),
+    offerId: uuid("offer_id").notNull(),
+    destinationInstitutionId: uuid("destination_institution_id").notNull(),
+    siteType: text("site_type", { enum: ["campus", "centre"] }).notNull(),
+    siteId: uuid("site_id").notNull(),
+    originInstitutionId: uuid("origin_institution_id").notNull(),
+    degreeId: uuid("degree_id").notNull(),
+    academicYear: text("academic_year").notNull(),
+    period: text("period", { enum: ["S1", "S2"] }).notNull(),
+    revision: text("revision").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    unique("saved_offer_owner_scope_unique").on(
+      t.userId,
+      t.offerId,
+      t.destinationInstitutionId,
+      t.siteType,
+      t.siteId,
+      t.originInstitutionId,
+      t.degreeId,
+      t.academicYear,
+      t.period,
+    ),
+    check(
+      "saved_offer_distinct_institutions",
+      sql`${t.originInstitutionId} <> ${t.destinationInstitutionId}`,
+    ),
+    check("saved_offer_site", sql`${t.siteType} IN ('campus','centre')`),
+    check("saved_offer_period", sql`${t.period} IN ('S1','S2')`),
+    check("saved_offer_revision", sql`${t.revision} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "saved_offer_year",
+      sql`CASE WHEN ${t.academicYear} ~ '^[1-9][0-9]{3}-[0-9]{2}$'
+      THEN (left(${t.academicYear},4)::integer + 1) % 100 = right(${t.academicYear},2)::integer
+      ELSE false END`,
+    ),
+  ],
+);
+
 /**
  * Private editable proposal draft per student and destination (I2-10).
  * Optimistic concurrency via monotonically increasing `revision >= 1`.

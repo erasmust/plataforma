@@ -139,7 +139,9 @@ const analysis = (
 function input(over: Partial<ExplorerInput> = {}): ExplorerInput {
   return {
     screening: [
-      item("bo", "Università di Bologna", "Italia"),
+      item("bo", "Università di Bologna", "Italia", {
+        courses: [screenedCourse("bo")],
+      }),
       item("dr", "TU Dresden", "Alemania", {
         screeningStatus: "con_datos_por_confirmar",
         totalPlaces: 1,
@@ -153,6 +155,7 @@ function input(over: Partial<ExplorerInput> = {}): ExplorerInput {
         offers: [offer({ offerId: "of-dr", languages: ["Alemán"], places: 1 })],
       }),
       item("br", "Brno University of Technology", "Chequia", {
+        courses: [screenedCourse("br")],
         totalPlaces: 3,
       }),
     ],
@@ -274,6 +277,85 @@ describe("explorerView (M6-10)", () => {
     expect(ids("estudio,guias")).toEqual([]);
     // Unknown filters are ignored.
     expect(ids("precedentes")).toHaveLength(4);
+  });
+
+  it("uses teaching evidence independently of the offer language, certificate and year", () => {
+    const guideEvidence = {
+      requestedAcademicYear: "2027-28",
+      guideAcademicYears: ["2026-27"],
+      mismatchedEditionIds: ["ed-a"],
+      teachingLanguages: ["Italiano"],
+      editionsWithoutTeachingLanguage: 0,
+    };
+    const screening = [item("a", "Alpha", "Italia", { guideEvidence })];
+    const view = explorerView(input({ screening, extraInstitutions: [] }));
+    expect(view.academicYear).toBe("2027-28");
+    expect(view.detail).toMatchObject({
+      english: false,
+      languages: ["Inglés"],
+      languageRequirement: "B2",
+      guideEvidence,
+    });
+    const filtered = explorerView(
+      input({
+        screening,
+        extraInstitutions: [],
+        query: parseExplorerQuery({ filtro: "ingles" }),
+      }),
+    );
+    expect(filtered.rows).toEqual([]);
+    expect(filtered.hiddenForMissingData).toEqual({
+      total: 0,
+      ingles: 0,
+      guias: 0,
+    });
+  });
+
+  it("counts unique hidden destinations after search and excludes unrelated filters", () => {
+    const unknown = item("a", "Alpha", "Italia", {
+      coverage: { ...item("a", "Alpha", "Italia").coverage, status: "parcial" },
+      offers: [offer(), offer({ offerId: "second" })],
+      guideEvidence: {
+        requestedAcademicYear: null,
+        guideAcademicYears: ["2026-27"],
+        mismatchedEditionIds: null,
+        teachingLanguages: [],
+        editionsWithoutTeachingLanguage: 1,
+      },
+    });
+    const screening = [unknown, unknown, item("b", "Beta", "Alemania")];
+    const run = (filtro: string) =>
+      explorerView(
+        input({
+          screening,
+          extraInstitutions: [],
+          query: parseExplorerQuery({ q: "ital", filtro }),
+        }),
+      );
+    expect(run("").academicYear).toBeNull();
+    expect(run("").hiddenForMissingData.total).toBe(0);
+    expect(run("ingles,guias").hiddenForMissingData).toEqual({
+      total: 1,
+      ingles: 1,
+      guias: 1,
+    });
+    expect(run("estudio,ingles").hiddenForMissingData.total).toBe(0);
+    expect(run("ingles").rows).toEqual([]);
+  });
+
+  it("does not choose the first of conflicting call years on legacy input", () => {
+    const test = (years: string[]) =>
+      explorerView(
+        input({
+          screening: [
+            item("a", "Alpha", "Italia", {
+              offers: years.map((academicYear) => offer({ academicYear })),
+            }),
+          ],
+        }),
+      ).academicYear;
+    expect(test(["2026-27", "2027-28"])).toBeNull();
+    expect(test(["2027-28", "2026-27"])).toBeNull();
   });
 
   it("sorts by places or name, and keeps the selection in the URL", () => {

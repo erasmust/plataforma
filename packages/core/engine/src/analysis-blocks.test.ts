@@ -181,7 +181,7 @@ describe("analysis-blocks (disjoint N:M blocks, rules, and honest statuses)", ()
     ).toBe("sin_evaluar");
   });
 
-  it("supports N:M blocks (1:2 with 3 + 3 = 6 ECTS) and evaluates block_credits and minimum_load on the block/proposal", () => {
+  it.each(["S1", "S2"] as const)("N:M credit checks S1 + %s", (period) => {
     const originMap = new Map<string, AnalysisEditionInput>([
       [
         ORIG_ED_1,
@@ -214,6 +214,8 @@ describe("analysis-blocks (disjoint N:M blocks, rules, and honest statuses)", ()
           courseId: "c-dest-2",
           institutionId: INST_DEST,
           code: "D-ALG-B",
+          periodRaw: period,
+          periodNormalized: period,
           creditsValue: "3",
           extractionId: EXT_DEST_2,
         }),

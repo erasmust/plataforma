@@ -9,6 +9,7 @@ import {
 import { enqueue, getJobInfo } from "@ea/jobs";
 import {
   type ConnectorId,
+  captureReviewCoversExtraction,
   getCapturePurge,
   getLatestCaptureReview,
   getLatestContentCapture,
@@ -1000,9 +1001,24 @@ export async function inspectOneGuide(
   const inReviewQueue = latestDownloaded
     ? reviewQueueIds.has(latestDownloaded.id)
     : false;
+  const decided =
+    latestDecision === "published" || latestDecision === "rejected";
+  // Keep the capture closed for enqueue and recovery. A later extraction
+  // still needs its own evidence before it can count as reviewed.
+  const staleDecision =
+    decided &&
+    latestReview !== null &&
+    extractionRow !== null &&
+    !(await captureReviewCoversExtraction(
+      latestReview.id,
+      extractionRow.id,
+      tx,
+    ));
 
   if (latestDownloaded) {
-    if (latestDecision === "published" || latestDecision === "rejected") {
+    if (staleDecision) {
+      blockingReasons.push("review_before_extraction");
+    } else if (decided) {
       blockingReasons.push(`already_reviewed:${latestDecision}`);
     } else if (!inReviewQueue) {
       blockingReasons.push("not_in_review_queue");
@@ -1018,7 +1034,9 @@ export async function inspectOneGuide(
   let batchStatus: BatchGuideStatus;
   if (!latestDownloaded) {
     batchStatus = "absent";
-  } else if (latestDecision === "published" || latestDecision === "rejected") {
+  } else if (staleDecision) {
+    batchStatus = "extraction_invalid";
+  } else if (decided) {
     batchStatus = "reviewed";
   } else if (
     !policy.ok ||
@@ -1958,6 +1976,7 @@ export function renderVerificationMarkdown(input: {
     "",
     `- Institución: ${input.institution.name} (\`${input.institution.id}\`)`,
     `- Conector / Extractor / Normalizador: \`${input.connector}\` · \`${input.extractorVersion}\` · \`${input.normalizerVersion}\``,
+    "Los recuentos se refieren a la última descarga de cada guía. Una decisión anterior a la extracción no la acredita.",
     ...(input.extraHeaderLines ?? []),
     `- Descubiertas: **${input.counts.discovered}**${input.counts.expectedCount !== null ? ` (esperadas: ${input.counts.expectedCount})` : ""} · Registradas: **${input.counts.registered}** · Capturadas: **${input.counts.captured}** · Extraídas: **${input.counts.extracted}**`,
     `- Estados: **${input.counts.readyForReview}** listas · **${input.counts.inReview}** en revisión · **${input.counts.reviewed}** revisadas · **${input.counts.extractionInvalid}** extracción inválida · **${input.counts.absent}** ausentes`,
@@ -2009,7 +2028,7 @@ export function renderEnqueueMarkdown(input: {
     `- Institución: ${input.institution.name} (\`${input.institution.id}\`)`,
     ...(input.extraHeaderLines ?? []),
     `- Descubiertas: **${input.counts.discovered}** · Encoladas fetch: **${input.counts.enqueuedFetch}** (duplicadas en cola: ${input.counts.duplicateFetch}) · Solo extracción: **${input.counts.enqueuedExtract}** (duplicadas: ${input.counts.duplicateExtract})`,
-    `- Ya capturadas y extraídas: **${input.counts.alreadyCapturedAndExtracted}** · Ya revisadas: **${input.counts.alreadyReviewed}** · Intentadas previas: **${input.counts.alreadyAttempted}** · Bloqueadas por política: **${input.counts.blockedByPolicy}**`,
+    `- Ya capturadas y extraídas: **${input.counts.alreadyCapturedAndExtracted}** · Capturas ya revisadas: **${input.counts.alreadyReviewed}** · Intentadas previas: **${input.counts.alreadyAttempted}** · Bloqueadas por política: **${input.counts.blockedByPolicy}**`,
     "",
     "| Código | Resultado | `sourceId` | `fetchJobId` | `extractJobId` | Incidencias |",
     "| --- | --- | --- | --- | --- | --- |",

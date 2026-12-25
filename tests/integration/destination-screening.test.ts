@@ -781,7 +781,22 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     expect(beta?.coverage.status).toBe("sin_guias");
     expect(beta?.screeningStatus).toBe("sin_guias");
     expect(beta?.candidateCount).toBe(0);
-    expect(beta?.language.status).toBe("compatible");
+    // The offer names a language. Without a guide there is no evidence
+    // that any particular course is taught in it.
+    expect(beta?.offers[0]?.languages).toEqual(["English"]);
+    expect(beta?.language.status).toBe("desconocido");
+    expect(beta?.guideEvidence).toEqual({
+      requestedAcademicYear: "2026-27",
+      guideAcademicYears: [],
+      mismatchedEditionIds: null,
+      teachingLanguages: [],
+      editionsWithoutTeachingLanguage: 0,
+    });
+    expect(screening.checks).toEqual({
+      dimensions: ["period", "teaching_language"],
+      offerAccessChecked: false,
+      languageCertificateChecked: false,
+    });
 
     // Product rule guard: zero forbidden academic words anywhere in payload.
     expect(JSON.stringify(screening)).not.toMatch(FORBIDDEN_ACADEMIC_WORDS);
