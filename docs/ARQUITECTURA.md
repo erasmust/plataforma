@@ -230,7 +230,7 @@ El puerto puede retirar un total final en ECTS de una frase temática de estruct
 | Disponibilidad | Sin SLA al principio; copias diarias; restauración probada (RPO de 24 h) | Prueba periódica de restauración |
 | Accesibilidad | WCAG 2.2 AA como objetivo | Revisión automática y manual |
 | Idiomas | Interfaz en español e inglés; contenidos en cualquier idioma; vocabulario por institución | Pruebas de interfaz |
-| Mantenibilidad | Límites de módulos verificados; CI por PR de menos de 10 min; entorno que funciona en Windows sin scripts POSIX; un solo lugar para las instrucciones de los agentes | CI |
+| Mantenibilidad | Límites de módulos verificados; objetivo de CI por PR de menos de 10 min y límite de ejecución de 20 min para el trabajo `ci` según S-26; entorno que funciona en Windows sin scripts POSIX; un solo lugar para las instrucciones de los agentes | CI |
 | Observabilidad | Registros estructurados sin datos personales; errores, trabajos y coste de IA | Paneles |
 | Calidad de datos | Procedencia, fecha y cobertura visibles en cada dato académico | Panel del equipo |
 
@@ -389,7 +389,7 @@ En FU-01, la sesión técnica y las redirecciones se limitan al portal de guías
   - el chequeo de importaciones de `@ea/files` reserva `getCaptureFileStore()` para `sources` y exige importaciones estáticas con nombre para los demás consumidores.
 - **Superficie pública:** cada paquete expone solo su `src/index.ts`. Los `schema.ts` (tablas) **nunca** se exportan.
 - **Calidad:** TypeScript estricto y Biome (lint y formato). `tests/workflows.test.ts` lee el YAML de los flujos de GitHub y comprueba los permisos, las acciones fijadas por SHA y la descarga sin credenciales persistentes (S-12, S-25). Comprueba también que `ci` y `pr-body` se ejecutan sin filtros de rutas ni condiciones que los omitan. `pr-body` se ejecuta al abrir, editar, actualizar y reabrir una PR.
-- **Pruebas:** Vitest (unitarias), integración contra PostgreSQL real y Playwright (de extremo a extremo y accesibilidad con axe). La CI ejecuta todo en menos de 2 minutos.
+- **Pruebas:** Vitest (unitarias), integración contra PostgreSQL real y Playwright (de extremo a extremo y accesibilidad con axe). La duración se comprueba en cada ejecución de la CI.
 - **`main` protegida:** solo se integra por PR con la CI `ci` en verde; sin *force push* y sin *squash* (PR-13).
 
 ### 12.4 Datos
