@@ -1996,6 +1996,25 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     expect(normalized).toContain("Exam");
   });
 
+  it("keeps the teaching section under a hyphenated academic heading", async () => {
+    const sample = lodzInput(`<html><body><main>
+      <h2>Lecturer-MARKER</h2><p>STAFFMARK</p>
+      <h2>Academic teacher-led discussions</h2><p>Graph traversal workshop.</p>
+      ${contentsHeading}<p>${firstTopic}</p>
+    </main></body></html>`);
+    const result = await extractDocument(sample, lodzExtractionProfile);
+    expect(allSerializedSections(result)).not.toContain("STAFFMARK");
+    expect(await lodzConnector.normalizer.normalize(sample)).not.toContain(
+      "STAFFMARK",
+    );
+    expect(allSerializedSections(result)).toContain(
+      "Graph traversal workshop.",
+    );
+    expect(await lodzConnector.normalizer.normalize(sample)).toContain(
+      "Graph traversal workshop.",
+    );
+  });
+
   it.each<{
     name: string;
     html: string;
@@ -2180,6 +2199,20 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       cleanHtml: "",
       preserved: [],
       forbidden: ["Chair of", "1. Indexing and query optimization."],
+    },
+    {
+      name: "a repeated numbered affiliation wrapped in a different container",
+      html: `<p>Lecturer<br></p><p>1. Marker unit of algebra and logic.</p>
+        <div><p>2. Marker unit of algebra and logic.</p></div>`,
+      requiresReview: true,
+      cleanHtml: "",
+      preserved: [],
+      forbidden: ["Lecturer", "Marker", "unit of algebra and logic"],
+    },
+    {
+      name: "a hyphenated teaching method in an academic paragraph",
+      html: "<p>Lecturer-led discussions</p>",
+      preserved: ["Lecturer-led discussions"],
     },
     {
       name: "a numbered affiliation repeated only in personal text",
