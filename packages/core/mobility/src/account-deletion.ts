@@ -5,6 +5,7 @@ import {
   destinationInterest,
   homeVisit,
   proposalDraft,
+  savedOffer,
   studentContext,
 } from "./schema.ts";
 
@@ -13,13 +14,14 @@ type Executor = Db | DbTransaction;
 export type PurgeMutableStudentDataResult = {
   studentContexts: number;
   destinationInterests: number;
+  savedOffers: number;
   proposalDrafts: number;
   homeVisits: number;
 };
 
 /**
  * Deletes the mutable data `mobility` keeps for a user: academic context,
- * destinations under study, proposal drafts and when they last saw their
+ * destinations under study, saved offers, proposal drafts and when they last saw their
  * home (S-07, S-17, M6-08, ADR-014).
  *
  * Atomic (one transaction) and idempotent: a user without data, or a second
@@ -44,6 +46,12 @@ export async function purgeMutableStudentDataForUser(
       .delete(studentContext)
       .where(eq(studentContext.userId, userId))
       .returning({ id: studentContext.id });
+    // Saving takes a shared row lock on the context before insertion.
+    // Delete the context first so an in-flight save is included here.
+    const offers = await tx
+      .delete(savedOffer)
+      .where(eq(savedOffer.userId, userId))
+      .returning({ id: savedOffer.id });
     const interests = await tx
       .delete(destinationInterest)
       .where(eq(destinationInterest.userId, userId))
@@ -60,6 +68,7 @@ export async function purgeMutableStudentDataForUser(
     return {
       studentContexts: contexts.length,
       destinationInterests: interests.length,
+      savedOffers: offers.length,
       proposalDrafts: drafts.length,
       homeVisits: visits.length,
     };
