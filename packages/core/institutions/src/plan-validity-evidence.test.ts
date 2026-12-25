@@ -364,6 +364,8 @@ describe("matchStudyPlanAcademicYearQuote", () => {
       "\u2010", // HYPHEN
       "\u2011", // NON-BREAKING HYPHEN
       "\u2012", // FIGURE DASH
+      "\u2014", // EM DASH between numbers
+      "\u2015", // HORIZONTAL BAR
       "\u2212", // MINUS SIGN
       "\u2044", // FRACTION SLASH
       "\u2215", // DIVISION SLASH
@@ -431,6 +433,14 @@ describe("matchStudyPlanAcademicYearQuote", () => {
         code: "PLAN-1",
         academicYear: "2026-27",
         sourceQuote: "Plan PLAN\u20111 curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "LABX",
+        academicYear: "2073-74",
+        sourceQuote: "Plan LABX\u20159 curso 2073/74.",
       }),
     ).toEqual({ ok: false, reason: "missing_code" });
 
