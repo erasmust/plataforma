@@ -1817,7 +1817,23 @@ function captureCourseSections(walk: HtmlWalk) {
     string,
     { field: ExtractedFieldName; value: string | null; breaks: HTMLElement[] }
   >();
+  // FU-09 can remove an entire language row with a contact in any cell.
+  // Track only its original value anchor, never the withdrawn text.
+  const languageRules =
+    typeof profile.collectLanguageEvidence === "function"
+      ? profile.fields.languages
+      : undefined;
+  const isLanguageLabel = (label: string) =>
+    languageRules?.some(({ labelPattern }) => labelPattern?.test(label));
+  const languageCells = new Set<string | null>();
   const remember: ObservePair = (selector, node, label, value) => {
+    if (
+      (node.tagName === "TD" || node.tagName === "TH") &&
+      isLanguageLabel(label)
+    ) {
+      languageCells.add(selector);
+      return;
+    }
     const field = fieldFor(label, "labelPattern");
     if (!field || !value) return;
     const key = `${selector}|${label}`;
@@ -1891,8 +1907,11 @@ function captureCourseSections(walk: HtmlWalk) {
       }
     }
     const missing = new Map(labelled);
+    const missingLanguages = new Set(languageCells);
     for (const section of clean.sections) {
       for (const pair of section.pairs) {
+        if (pair.selector && isLanguageLabel(pair.label))
+          missingLanguages.delete(pair.selector);
         const field = fieldFor(pair.label, "labelPattern");
         if (!field) continue;
         const key = `${pair.selector}|${pair.label}`;
@@ -1907,6 +1926,7 @@ function captureCourseSections(walk: HtmlWalk) {
       }
     }
     for (const { field } of missing.values()) fields.add(field);
+    if (missingLanguages.size) fields.add("languages");
     const evidence = {
       ...clean,
       sections: clean.sections.filter((s) => !withheld.has(s.id)),

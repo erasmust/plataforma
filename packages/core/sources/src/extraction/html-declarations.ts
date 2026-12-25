@@ -219,10 +219,16 @@ export function resolveHtmlDeclarations(
   const labeled: Declaration[] = [];
   const details: Declaration[] = [];
   const conditionalLabels: Citation[] = [];
+  const nestedQualifiers: Citation[] = [];
   let missingQualifier = false;
   const citedAncestors = new Map<string, Citation>();
   let ancestors: { section: StructuredSection; heading: string }[] = [];
   const { field, conditionalPattern } = options;
+  const isDetailHeading = (heading: string) =>
+    rules.some(
+      ({ sectionHeadingPattern }) =>
+        sectionHeadingPattern && matches(heading, sectionHeadingPattern),
+    );
   const isCondition = (text: string) => {
     if (conditionalPattern && matches(text, conditionalPattern)) return true;
     if (!options.parseLanguage) return false;
@@ -241,14 +247,7 @@ export function resolveHtmlDeclarations(
         path.length < section.path.length &&
         path.every((part, index) => section.path[index] === part),
     );
-    const detailHeading =
-      heading &&
-      rules.some(
-        ({ sectionHeadingPattern }) =>
-          sectionHeadingPattern && matches(heading, sectionHeadingPattern),
-      )
-        ? heading
-        : null;
+    const detailHeading = heading && isDetailHeading(heading) ? heading : null;
     const pairs = section.pairs.filter(({ label }) =>
       rules.some(
         ({ labelPattern }) => labelPattern && matches(label, labelPattern),
@@ -270,6 +269,21 @@ export function resolveHtmlDeclarations(
       }
     }
     const hasDetail = detailHeading && text && !isWrapped(section, pairs);
+    // Unknown subdivisions of a language block may limit the offer. Keep
+    // their heading and body as context, never as standalone language names.
+    if (
+      options.parseLanguage &&
+      heading &&
+      !detailHeading &&
+      section.path.slice(0, -1).some(isDetailHeading)
+    ) {
+      nestedQualifiers.push(headingCitation(section, heading));
+      if (text && !isWrapped(section, pairs))
+        nestedQualifiers.push({
+          text,
+          locator: locator(section, text, 0, section.selector),
+        });
+    }
     if (hasDetail) {
       details.push({
         text,
@@ -303,7 +317,11 @@ export function resolveHtmlDeclarations(
           : { text, locator, value },
       );
     }
-    for (const citation of [...conditionalLabels, ...citedAncestors.values()]) {
+    for (const citation of [
+      ...conditionalLabels,
+      ...citedAncestors.values(),
+      ...nestedQualifiers,
+    ]) {
       citations.push({
         ...citation,
         value: null,

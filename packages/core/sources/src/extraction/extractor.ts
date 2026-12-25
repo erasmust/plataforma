@@ -1010,7 +1010,7 @@ export async function extractDocument(
         reviewUnstructuredLanguage =
           "reviewUnstructured" in result && result.reviewUnstructured === true;
       if (field === "period") fields.period = result.value;
-      else if (result.value)
+      else if (!interrupted && result.value)
         fields.languages = parseLanguagesList(result.value);
       continue;
     }
