@@ -18,17 +18,20 @@ describe("parseValueIndicatorsArgs", () => {
         "--academic-year",
         "2026-27",
         "--min-group-size",
-        "7",
+        "5",
         "--enqueue",
       ]),
     ).toEqual({
       academicYear: "2026-27",
-      minGroupSize: 7,
+      minGroupSize: 5,
       enqueue: true,
     });
   });
 
-  it("rejects min-group-size below 5, emails, invalid academic years and unknown flags", () => {
+  it("rejects thresholds other than 5, emails, invalid academic years and unknown flags", () => {
+    expect(() => parseValueIndicatorsArgs(["--min-group-size", "7"])).toThrow(
+      InvalidValueIndicatorsOptionsError,
+    );
     expect(() => parseValueIndicatorsArgs(["--min-group-size", "4"])).toThrow(
       InvalidValueIndicatorsOptionsError,
     );
