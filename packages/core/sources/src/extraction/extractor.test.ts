@@ -184,6 +184,28 @@ describe("parseExactCredits (I1-06)", () => {
     ]);
   });
 
+  it.each(["+", "~", "∼", "…", "−", "–", "-", "/", "&", "±"])(
+    "never reports the first amount of a compound credit expression separated by %s",
+    (operator) => {
+      for (const expression of [
+        `3 CP${operator}6 CP`,
+        `3 CP ${operator} 6.`,
+        `3${operator}6 CP`,
+      ]) {
+        const matches = findUnitBoundCreditMatches(expression);
+        expect(matches, expression).toHaveLength(1);
+        expect(matches[0]?.parsed.ok, expression).toBe(false);
+      }
+    },
+  );
+
+  it.each(["≥", "≤", "≈", ">", "<", "±"])(
+    "does not interpret %s as an exact amount",
+    (prefix) => {
+      expect(findUnitBoundCreditMatches(`${prefix}6 CP`)).toEqual([]);
+    },
+  );
+
   it("rejects Unicode minus ranges, en-dash negatives and trailing bare ranges without assuming the upper bound", () => {
     for (const range of [
       "3\u22126 CP",

@@ -995,6 +995,16 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
       "doubtful:credits:conflicting_values",
     ],
     [
+      "both terms have a unit and no whitespace around the plus",
+      ["Credits and grades", "3 CP+3 CP"],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "both terms have a unit and no whitespace around the range",
+      ["Credits and grades", "3 CP~6 CP"],
+      "doubtful:credits:credit_range",
+    ],
+    [
       "compound sum expression 3 + 3 CP",
       ["Credits and grades", "Written exam (90 min). 3 + 3 CP."],
       "doubtful:credits:conflicting_values",

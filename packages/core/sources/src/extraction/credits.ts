@@ -48,7 +48,10 @@ export type UnitBoundCreditMatch = {
 const CREDIT_SIGN = "[-−–—‑‒]";
 const NEGATIVE_SIGN_PREFIX_PATTERN = /^[-−–—‑‒]/;
 const CREDIT_NUM = String.raw`${CREDIT_SIGN}?(?:\d+(?:[.,]\d+)?|[.,]\d+)`;
-const CREDIT_CONNECTOR = String.raw`(?:[ \t]*(?:\n[ \t]*)?(?:[-−–—‑‒/+&~∼…]|\b(?:[Tt][Oo]|[Bb][Ii][Ss]|[Aa]|[Oo][Rr]|[Oo][Dd][Ee][Rr]|[Aa][Nn][Dd]|[Uu][Nn][Dd])\b)[ \t]*(?:\n[ \t]*)?)`;
+// A symbol that prevents a suffix from matching on its own must also
+// make the preceding credit amount ambiguous when the two are adjacent.
+const CREDIT_OPERATORS = "-−–—‑‒/+&~∼…±≥≤≈<>";
+const CREDIT_CONNECTOR = String.raw`(?:[ \t]*(?:\n[ \t]*)?(?:[${CREDIT_OPERATORS}]|\b(?:[Tt][Oo]|[Bb][Ii][Ss]|[Aa]|[Oo][Rr]|[Oo][Dd][Ee][Rr]|[Aa][Nn][Dd]|[Uu][Nn][Dd])\b)[ \t]*(?:\n[ \t]*)?)`;
 const INLINE_WS = String.raw`[ \t]+`;
 const BREAK_WS = String.raw`[ \t]*\n[ \t]*`;
 const CREDIT_POINTS_INLINE = `[Cc]redit(?:${INLINE_WS}[Pp]oints?|${BREAK_WS}points?(?![ \\t]*:))`;
@@ -67,12 +70,12 @@ const CROSS_LINE_CREDIT_UNIT = `(?:${CROSS_LINE_ECTS_UNIT}|${CREDIT_POINTS_LOWER
 // restricted to standalone figure/unit continuations so unrelated numbers
 // cannot attach to a following label or prose sentence.
 const UNIT_BOUND_CREDIT_PATTERN = new RegExp(
-  String.raw`(?:(?<![\w.,\-−–—‑‒+~∼…])(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b|(?<=(?:^|\n)[ \t]*)(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?${BREAK_WS}${CROSS_LINE_CREDIT_UNIT}\b(?=[ \t]*[.,;)\]]?[ \t]*(?:\n|$)))`,
+  String.raw`(?:(?<![${CREDIT_OPERATORS}\w.,])(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b|(?<=(?:^|\n)[ \t]*)(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?${BREAK_WS}${CROSS_LINE_CREDIT_UNIT}\b(?=[ \t]*[.,;)\]]?[ \t]*(?:\n|$)))`,
   "g",
 );
 
-const TRAILING_BARE_RANGE_PATTERN = new RegExp(
-  String.raw`^(?:[ \t]*(?:[-−–—‑‒/~∼…]|\b(?:to|bis|a|or|oder)\b)[ \t]*${CREDIT_NUM}(?=[ \t]*(?:[.,;)\]]|$|\n))|[-−–—‑‒]${CREDIT_NUM}(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b)?)`,
+const TRAILING_COMPOUND_PATTERN = new RegExp(
+  String.raw`^(?:${CREDIT_CONNECTOR}${CREDIT_NUM}(?=[ \t]*(?:[.,;)\]]|$|\n))|[${CREDIT_OPERATORS}]${CREDIT_NUM}(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b)?)`,
   "i",
 );
 
@@ -143,9 +146,12 @@ function inspectTrailingCreditAmbiguity(
   rest: string,
   defaultSystem?: string,
 ): { extension: string; reason: "credit_range" | "conflicting_values" } | null {
-  const trailingRange = TRAILING_BARE_RANGE_PATTERN.exec(rest);
-  if (trailingRange) {
-    return { extension: trailingRange[0], reason: "credit_range" };
+  const trailingCompound = TRAILING_COMPOUND_PATTERN.exec(rest);
+  if (trailingCompound) {
+    return {
+      extension: trailingCompound[0],
+      reason: classifyCompoundCredit(trailingCompound[0]),
+    };
   }
   const trailingUnit = TRAILING_SECOND_UNIT_PATTERN.exec(rest);
   if (!trailingUnit) return null;
