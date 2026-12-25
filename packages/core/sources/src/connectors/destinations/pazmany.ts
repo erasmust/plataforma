@@ -16,7 +16,7 @@ export const PAZMANY_MIN_INTERVAL_SECONDS = 5;
 export const PAZMANY_DEFAULT_BASE_URL =
   "https://itk.ppke.hu/en/courses-in-english";
 export const PAZMANY_LEGAL_NOTICE_URL = "https://itk.ppke.hu/en/impressum";
-export const PAZMANY_NORMALIZER_VERSION = "pazmany-itk-pdf-norm@1.2.0";
+export const PAZMANY_NORMALIZER_VERSION = "pazmany-itk-pdf-norm@1.3.0";
 /** FU-06: pages 11–12 hold the coordinators directory ("COORDINATORS AND TUITION FEES"). */
 export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
   11, 12,
@@ -36,8 +36,16 @@ export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
  */
 export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
   profileId: PAZMANY_CONNECTOR_ID,
-  version: "1.2.3",
+  version: "1.3.0",
   format: "pdf",
+  pdfCreditRows: {
+    declaration: pazmanyCreditRule.labelPattern,
+    continuations: [
+      /^(?:[+&/−–—-]|(?:or|and|to)\b)\s*(?:$|[+−–—-]?\s*[.,]?\d)/i,
+      /^[.,]\s*(?:$|\d)/,
+      /^\d+(?:[.,]\d+)?(?:\s*(?:ECTS(?:\s+credits?)?|credits?|CFU|CP|LP|hp|CATS))?\.?$/i,
+    ],
+  },
   piiPages: [...PAZMANY_PII_DIRECTORY_PAGES],
   sectionHeadingPatterns: [
     /^COORDINATORS?\s+AND\s+TUITION\s+FEES\b/i,

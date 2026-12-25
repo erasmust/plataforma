@@ -30,7 +30,7 @@ describe("private FU-06 course boundaries", () => {
       const page = (redact: boolean) =>
         [...first, ...second].map((line, index) =>
           line === "ECTS CREDIT VALUE: 3" && index < first.length === redact
-            ? line + " ficticio@example.test"
+            ? `${line} ficticio@example.test`
             : line,
         );
       const pages = [["LECTURER:"], ["DOCENTE FICTICIO", ...page(redactFirst)]];

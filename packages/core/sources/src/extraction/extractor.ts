@@ -33,6 +33,8 @@ import type {
   ExtractionOutput,
   FieldExtractionRule,
   FragmentLocator,
+  PdfRowEvidence,
+  PdfRows,
   PiiRemovalBreakdown,
   QualityIssue,
   QualityReport,
@@ -69,6 +71,7 @@ type CandidateMatch = {
   locator: FragmentLocator;
   section?: StructuredSection;
   lineStart?: number;
+  incompleteCreditRow?: boolean;
 };
 
 function matchesRegex(value: string, pattern: RegExp): boolean {
@@ -238,6 +241,7 @@ function findRuleMatches(
   titleRows?: ReadonlyMap<StructuredSection, Set<number>>,
   runningHeaderOffsets?: ReadonlyMap<StructuredSection, number>,
   onRunningHeaderOnly?: () => void,
+  creditRows?: PdfRows,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -346,8 +350,12 @@ function findRuleMatches(
           // FU-01 captures a suffix. The same words can also occur in
           // the label itself or in an earlier, unrelated declaration.
           const literal = profile.pii?.pdfLiteralEvidence;
+          const row = creditRows?.get(section)?.[index];
           candidates.push({
             text: extracted,
+            ...(creditRows && (!row?.intact || row.continued)
+              ? { incompleteCreditRow: true }
+              : {}),
             ...(literal ? { section, lineStart } : {}),
             locator: computeLocator(
               section,
@@ -785,6 +793,68 @@ export function checkPdfPeriodEvidence(
   return { interrupted, partial: continued || interrupted.size > 0 };
 }
 
+/** Replay only the simple inline PDF filters used by this opt-in profile.
+ * Match the complete ordered projection before trusting any occurrence.
+ * Neither removed text nor its positions leave this function. */
+function pdfRowEvidence(
+  parsed: StructuredDocument,
+  clean: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+): PdfRows | undefined {
+  const rules = profile.pdfCreditRows;
+  if (!rules || parsed.format !== "pdf") return;
+  const rows = new Map<StructuredSection, PdfRowEvidence[]>();
+  const sections = new Map(clean.sections.map((s) => [s.id, s]));
+  let pending = false;
+  let credit: PdfRowEvidence | undefined;
+  for (const section of parsed.sections) {
+    const target = sections.get(section.id);
+    if (section.headingOnPage) credit = undefined;
+    const heading = section.heading;
+    if (
+      heading &&
+      profile.pii?.sectionHeadingPatterns?.some((pattern) =>
+        matchesRegex(heading, pattern),
+      )
+    ) {
+      pending = false;
+      continue;
+    }
+    const { kept, awaitingValue } = stripInlinePiiLines(
+      section.lines,
+      profile.pii?.inlineLabelPatterns,
+      profile.pii?.inlineLinePatterns,
+      pending && !section.headingOnPage,
+    );
+    pending = !!profile.pii?.continueInlineAcrossPages && awaitingValue;
+    const evidence: PdfRowEvidence[] = [];
+    for (const line of kept) {
+      const { text, breakdown } = scrubPiiText(line, profile.pii);
+      // Edge punctuation such as a lone slash can disappear in cleanup.
+      const punctuationOnly = text !== line && !sumPiiBreakdown(breakdown);
+      if (
+        credit &&
+        rules.continuations.some(
+          (pattern) =>
+            matchesRegex(text, pattern) ||
+            (punctuationOnly && matchesRegex(line, pattern)),
+        )
+      )
+        credit.continued = true;
+      if (!text) continue;
+      if (!target || target.lines[evidence.length] !== text) return new Map();
+      const row = { intact: text === line, continued: false };
+      evidence.push(row);
+      credit = matchesRegex(text, rules.declaration) ? row : undefined;
+    }
+    if (target) {
+      if (target.lines.length !== evidence.length) return new Map();
+      rows.set(target, evidence);
+    }
+  }
+  return rows;
+}
+
 /**
  * Pure, deterministic document extraction pipeline (I1-06):
  * 1. Parses HTML or PDF into structured pages and sections.
@@ -883,14 +953,9 @@ export async function extractDocument(
     pushFragment(field, text, locator);
   };
 
+  const pdfRows = pdfRowEvidence(parsedDoc, cleanDoc, profile);
   const cards =
-    profile.privateCourseCards?.(
-      cleanDoc,
-      (page, text) =>
-        parsedDoc.pages
-          .find((p) => p.pageNumber === page)
-          ?.lines.includes(text) ?? false,
-    ) ?? null;
+    profile.privateCourseCards?.(cleanDoc, pdfRows ?? new Map()) ?? null;
   const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
   const courseSections = htmlResult?.checkCourseSections?.(cleanDoc);
   let hasMultipleCourseCodes =
@@ -1037,6 +1102,7 @@ export async function extractDocument(
               hadRunningHeaderOnly = true;
             }
           : undefined,
+        field === "credits" ? pdfRows : undefined,
       );
       if (found.length > 0) {
         if (!matchedRule) {
@@ -1079,6 +1145,10 @@ export async function extractDocument(
         let agreed: ExtractedCredits | undefined;
         let reason: string | null = null;
         for (const match of matches) {
+          if (match.incompleteCreditRow) {
+            reason = "unparseable_credits";
+            continue;
+          }
           pushDeclaration(field, match);
           if (isPlaceholder(match.text, profile.placeholderPatterns)) {
             reason = "placeholder";
@@ -1385,6 +1455,24 @@ export function createExtractionNormalizer(
         undefined,
         profile.pdfRunningTitle,
       );
+      const rows = pdfRowEvidence(parsed, document, profile);
+      if (rows) {
+        // AR-13 must distinguish equal clean strings with different citable
+        // occurrences. Frame page/section boundaries and clean row flags only.
+        return document.sections
+          .map((section) =>
+            JSON.stringify([
+              section.page,
+              section.headingOnPage,
+              section.heading,
+              section.lines,
+              rows
+                .get(section)
+                ?.map(({ intact, continued }) => [intact, continued]),
+            ]),
+          )
+          .join("\n");
+      }
       return document.sections
         .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
         .filter((part) => part.length > 0)

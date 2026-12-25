@@ -2,6 +2,8 @@ import { parseExactCredits } from "../../extraction/credits.ts";
 import type {
   ExtractedFieldName,
   FieldExtractionRule,
+  PdfRowEvidence,
+  PdfRows,
   PrivateCourseCard,
   QualityIssue,
   StructuredDocument,
@@ -60,31 +62,11 @@ function identify(text: string, page: number, section: string | null) {
   }
   return { field: null, text, page, section, value: "" };
 }
-type Line = ReturnType<typeof identify>;
-
-type OriginalLine = (page: number, text: string) => boolean;
-
-// Sanitization may strip a comma or slash at a line edge. A bare numeric
-// continuation is ambiguous too. Never assemble evidence from two lines.
-function hasCreditContinuation(value: string, next: Line | undefined): boolean {
-  if (
-    !next ||
-    (!pazmanyCreditRule.exactCreditPattern.test(value) &&
-      !/^\d+[.,]$/.test(value))
-  )
-    return false;
-  return (
-    /^(?:[+&/−–—-]|(?:or|and|to)\b)\s*(?:$|[.,]?\d)/i.test(next.text) ||
-    /^(?:[.,]\s*)?\d+(?:[.,]\d+)?(?:\s*(?:ECTS(?:\s+credits?)?|credits?|CFU|CP|LP|hp|CATS))?\.?$/i.test(
-      next.text,
-    )
-  );
-}
+type Line = ReturnType<typeof identify> & { row?: PdfRowEvidence };
 
 function readCard(
   lines: Line[],
   labelledTitle: boolean,
-  isOriginalLine: OriginalLine,
 ): PrivateCourseCard | null {
   const quotes: PrivateCourseCard["quotes"] = [];
   const doubtfulFields: QualityIssue[] = [];
@@ -116,11 +98,11 @@ function readCard(
         value = next.text;
       }
     }
-    if (field === "credits" && hasCreditContinuation(value, lines[index + 1])) {
+    if (field === "credits" && (line.row?.continued || !line.row?.intact)) {
       doubtfulFields.push({ field, reason: "unparseable_credits" });
       continue;
     }
-    if (!isOriginalLine(evidence.page, evidence.text)) {
+    if (!evidence.row?.intact) {
       if (field === "code") return null;
       continue;
     }
@@ -190,16 +172,18 @@ function readCard(
  * catalogue blocked and exposes no potentially mixed evidence. */
 export function readPazmanyCards(
   document: StructuredDocument,
-  isOriginalLine: OriginalLine,
+  rows: PdfRows,
 ): PrivateCourseCard[] | null {
   const lines = document.sections.flatMap((section) => {
     const page = section.page;
     if (page === null) return [];
-    const physical =
-      section.headingOnPage && section.heading
-        ? [section.heading, ...section.lines]
-        : section.lines;
-    return physical.map((text) => identify(text, page, section.heading));
+    const physical: Line[] = section.lines.map((text, index) => ({
+      ...identify(text, page, section.heading),
+      row: rows.get(section)?.[index],
+    }));
+    if (section.headingOnPage && section.heading)
+      physical.unshift(identify(section.heading, page, section.heading));
+    return physical;
   });
   const titles = lines.filter((line) => line.field === "title").length;
   const periods = lines.filter((line) => line.field === "period").length;
@@ -229,11 +213,7 @@ export function readPazmanyCards(
   const cards = new Map<string, PrivateCourseCard | null>();
   const truncatedPrefixes = new Set<string>();
   for (const [i, start] of starts.entries()) {
-    const card = readCard(
-      lines.slice(start, starts[i + 1]),
-      titles > 0,
-      isOriginalLine,
-    );
+    const card = readCard(lines.slice(start, starts[i + 1]), titles > 0);
     if (!card) return [];
     const key = card.code.toUpperCase();
     const truncated =

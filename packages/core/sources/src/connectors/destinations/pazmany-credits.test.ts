@@ -30,6 +30,10 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([
     ["/ 4", false],
     ["+ 4", false],
+    ["/ -4", false],
+    ["or +4", true],
+    [",5 / 4", false],
+    ["4,", true],
     [",5", false],
     [".5 ECTS", true],
     ["- 4", true],
@@ -60,9 +64,9 @@ describe("FU-06 · single-course PDF credits", () => {
   );
 
   it.each([
-    [credit + " ficticio@example.test"],
-    [credit + " /"],
-    [credit + "-"],
+    [`${credit} ficticio@example.test`],
+    [`${credit} /`],
+    [`${credit}-`],
   ])("does not accredit %s", async (line) => {
     const result = await extract(line);
     expect(result.fields.credits).toBeNull();
@@ -74,7 +78,7 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([true, false])(
     "only locates the intact duplicate (first: %s)",
     async (intactFirst) => {
-      const redacted = credit + " ficticio@example.test";
+      const redacted = `${credit} ficticio@example.test`;
       const result = await extract(
         ...(intactFirst ? [credit, redacted] : [redacted, credit]),
       );
@@ -98,6 +102,18 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(fragments[0]?.locator.startOffset).toBe(
       result.document.sections[0]?.text.lastIndexOf("3"),
     );
+  });
+
+  it("keeps both intact occurrences across a dropped lecturer line", async () => {
+    const result = await extract(credit, "LECTURER: DOCENTE FICTICIO", credit);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.fields.credits?.value).toBe("3");
+    const text = [...course, credit, credit].join("\n");
+    expect(
+      result.fragments
+        .filter((f) => f.field === "credits")
+        .map((f) => f.locator.startOffset),
+    ).toEqual([text.indexOf("3"), text.lastIndexOf("3")]);
   });
 
   it("distinguishes AR-13 evidence without fingerprinting the removed contact", async () => {
@@ -191,7 +207,7 @@ describe("FU-06 · single-course PDF credits", () => {
       [{ text: "-3", locator: { page: 1 } }],
     );
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.2.0",
+      "pazmany-itk-pdf-norm@1.3.0",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({
@@ -199,6 +215,14 @@ describe("FU-06 · single-course PDF credits", () => {
         contentType: "application/pdf",
         url: "https://example.test/guide.pdf",
       }),
-    ).toBe([...course, line, description].join("\n"));
+    ).toBe(
+      JSON.stringify([
+        1,
+        false,
+        null,
+        [...course, line, description],
+        Array.from({ length: 5 }, () => [true, false]),
+      ]),
+    );
   });
 });
