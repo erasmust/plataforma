@@ -530,6 +530,7 @@ pnpm sources:urjc-inventory --output-dir "$INVENTORY_DIR" --offline
 ## Retención y borrado de cuentas (S-07)
 
 - **Borrado de cuenta a petición:** desde `/cuenta/seguridad`, exigiendo contraseña actual y confirmación explícita. Elimina `identity.user` (y en cascada `session`, `account`, `two_factor` y `membership`) además de los tokens pendientes en `identity.verification`.
+- **Guardados de ofertas (M7-07).** La limpieza de movilidad retira las referencias del titular. La baja comprueba de nuevo los guardados en la transacción de identidad. Si esta falla, la cuenta sigue disponible para reintentar la baja. La limpieza previa de movilidad ya confirmada permanece efectiva.
 - **Limpieza periódica:** cada ejecución diaria del worker encola y drena `identity.prune_expired` (también ejecutable a mano con `pnpm admin:prune-identity`), borrando filas caducadas de `identity.session` y `identity.verification` y cubetas de `identity.rate_limit` con más de 24 h.
 - **Auditoría (`audit.event`):** no se toca al borrar una cuenta porque solo guarda identificadores opacos (sin correos, nombres ni secretos), de modo que al eliminar `identity.user` se rompe el vínculo con la persona. El **plazo de conservación de la auditoría** queda pendiente de la consulta legal (`Q-06`).
 - **Vía privilegiada por obligación legal:** nunca existe borrado de auditoría desde la web ni con cuentas sin privilegios (`ea_app`). Si una obligación legal exige suprimir filas de `audit.event` de un `user_id` concreto:
