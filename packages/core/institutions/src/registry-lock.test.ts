@@ -95,13 +95,13 @@ describe("study plan transactional advisory lock serialization (#456/#457)", () 
       id: idLow,
       institutionId: "22222222-2222-4222-8222-222222222222",
       degreeId,
-      code: "771",
+      code: "841",
       previousId: null,
       validFrom: null,
       validUntil: null,
       validAcademicYear: "2026-27",
-      sourceUrl: "https://example.test/plan-771",
-      sourceQuote: "Plan 771 vigente en el curso 2026/27.",
+      sourceUrl: "https://example.test/plan-841",
+      sourceQuote: "Plan 841 vigente en el curso 2026/27.",
     };
     const { tx, operations } = createMockTransaction({ currentRows: [record] });
 
@@ -152,10 +152,10 @@ describe("study plan transactional advisory lock serialization (#456/#457)", () 
       idLow,
       {
         degreeId,
-        code: "771",
+        code: "841",
         validAcademicYear: "2026-27",
-        sourceUrl: "https://example.test/plan-771",
-        sourceQuote: "Plan 771 del curso 2026/27.",
+        sourceUrl: "https://example.test/plan-841",
+        sourceQuote: "Plan 841 del curso 2026/27.",
       },
       "synthetic-team-actor",
     );

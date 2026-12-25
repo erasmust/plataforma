@@ -83,22 +83,22 @@ describe("academic year canonical validation and mention normalization", () => {
 describe("matchStudyPlanAcademicYearQuote", () => {
   it("matches all four official year formats while keeping the quote literal", () => {
     const cases = [
-      { quote: "Plan 771 vigente en el curso 2026-27.", literal: "2026-27" },
-      { quote: "Plan (771), curso académico 2026/27", literal: "2026/27" },
-      { quote: "Código:771 · Curso 2026-2027", literal: "2026-2027" },
-      { quote: "[771] Oferta oficial 2026/2027.", literal: "2026/2027" },
+      { quote: "Plan 841 vigente en el curso 2026-27.", literal: "2026-27" },
+      { quote: "Plan (841), curso académico 2026/27", literal: "2026/27" },
+      { quote: "Código:841 · Curso 2026-2027", literal: "2026-2027" },
+      { quote: "[841] Oferta oficial 2026/2027.", literal: "2026/2027" },
     ];
 
     for (const { quote, literal } of cases) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
           sourceQuote: quote,
         }),
       ).toEqual({
         ok: true,
-        matchedCode: "771",
+        matchedCode: "841",
         matchedAcademicYear: literal,
         normalizedAcademicYear: "2026-27",
       });
@@ -107,14 +107,14 @@ describe("matchStudyPlanAcademicYearQuote", () => {
 
   it("handles century rollovers and rejects different-century four-digit years", () => {
     for (const quote of [
-      "Plan 771 curso 2099-00",
-      "Plan 771 curso 2099/00",
-      "Plan 771 curso 2099-2100",
-      "Plan 771 curso 2099/2100",
+      "Plan 841 curso 2099-00",
+      "Plan 841 curso 2099/00",
+      "Plan 841 curso 2099-2100",
+      "Plan 841 curso 2099/2100",
     ]) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2099-00",
           sourceQuote: quote,
         }).ok,
@@ -122,14 +122,14 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     }
 
     for (const quote of [
-      "Plan 771 curso 2099-2000",
-      "Plan 771 curso 2099/2000",
-      "Plan 771 curso 2099-2200",
-      "Plan 771 curso 2099-1900",
+      "Plan 841 curso 2099-2000",
+      "Plan 841 curso 2099/2000",
+      "Plan 841 curso 2099-2200",
+      "Plan 841 curso 2099-1900",
     ]) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2099-00",
           sourceQuote: quote,
         }),
@@ -138,16 +138,16 @@ describe("matchStudyPlanAcademicYearQuote", () => {
 
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "1999-00",
-        sourceQuote: "Plan 771 curso 1999/2000",
+        sourceQuote: "Plan 841 curso 1999/2000",
       }).ok,
     ).toBe(true);
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "1999-00",
-        sourceQuote: "Plan 771 curso 1999/1900",
+        sourceQuote: "Plan 841 curso 1999/1900",
       }),
     ).toEqual({ ok: false, reason: "missing_academic_year" });
   });
@@ -178,7 +178,7 @@ describe("matchStudyPlanAcademicYearQuote", () => {
       matchStudyPlanAcademicYearQuote({
         code: ".*",
         academicYear: "2026-27",
-        sourceQuote: "Plan 771 curso 2026/27",
+        sourceQuote: "Plan 841 curso 2026/27",
       }),
     ).toEqual({ ok: false, reason: "missing_code" });
 
@@ -194,33 +194,33 @@ describe("matchStudyPlanAcademicYearQuote", () => {
       matchStudyPlanAcademicYearQuote({
         code: "77(1)",
         academicYear: "2026-27",
-        sourceQuote: "Plan 771 curso 2026/27",
+        sourceQuote: "Plan 841 curso 2026/27",
       }),
     ).toEqual({ ok: false, reason: "missing_code" });
   });
 
   it("rejects substrings and composite codes containing the version code", () => {
-    const nonIsolatedFor771 = [
-      "Plan 1771 curso 2026-27",
-      "Plan 7710 curso 2026-27",
-      "Plan 17710 curso 2026-27",
-      "Plan A771 curso 2026-27",
-      "Plan 771B curso 2026-27",
-      "Plan 771-2 curso 2026-27",
-      "Plan 2-771 curso 2026-27",
-      "Plan 771/2 curso 2026-27",
-      "Plan 101/771 curso 2026-27",
-      "Plan 771.2 curso 2026-27",
-      "Plan 771_2 curso 2026-27",
-      "Plan 771+2 curso 2026-27",
-      "Plan 771–2 curso 2026-27",
-      "Plan 771-2026/27 curso 2026-27",
-      "Plan-771 curso 2026-27",
+    const nonIsolatedFor841 = [
+      "Plan 1841 curso 2026-27",
+      "Plan 8410 curso 2026-27",
+      "Plan 18410 curso 2026-27",
+      "Plan A841 curso 2026-27",
+      "Plan 841B curso 2026-27",
+      "Plan 841-2 curso 2026-27",
+      "Plan 2-841 curso 2026-27",
+      "Plan 841/2 curso 2026-27",
+      "Plan 101/841 curso 2026-27",
+      "Plan 841.2 curso 2026-27",
+      "Plan 841_2 curso 2026-27",
+      "Plan 841+2 curso 2026-27",
+      "Plan 841–2 curso 2026-27",
+      "Plan 841-2026/27 curso 2026-27",
+      "Plan-841 curso 2026-27",
     ];
-    for (const sourceQuote of nonIsolatedFor771) {
+    for (const sourceQuote of nonIsolatedFor841) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
           sourceQuote,
         }),
@@ -247,9 +247,9 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     // URL path segments do not count as isolated code or academic year mentions.
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2026-27",
-        sourceQuote: "https://example.test/planes/771/2026-27",
+        sourceQuote: "https://example.test/planes/841/2026-27",
       }),
     ).toEqual({ ok: false, reason: "missing_code_and_academic_year" });
 
@@ -274,9 +274,9 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     // If a quote contains both a composite code and a genuine isolated mention, it matches the isolated one.
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2026-27",
-        sourceQuote: "El plan 771-2 sustituye al plan 771 en 2026/27.",
+        sourceQuote: "El plan 841-2 sustituye al plan 841 en 2026/27.",
       }).ok,
     ).toBe(true);
   });
@@ -376,41 +376,41 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     for (const sep of unicodeConnectors) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `Plan 771${sep}2 curso 2026-27`,
+          sourceQuote: `Plan 841${sep}2 curso 2026-27`,
         }),
       ).toEqual({ ok: false, reason: "missing_code" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `Plan 2${sep}771 curso 2026-27`,
+          sourceQuote: `Plan 2${sep}841 curso 2026-27`,
         }),
       ).toEqual({ ok: false, reason: "missing_code" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `Plan EXT${sep}${sep}771 curso 2026-27`,
+          sourceQuote: `Plan EXT${sep}${sep}841 curso 2026-27`,
         }),
       ).toEqual({ ok: false, reason: "missing_code" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `Plan 771 curso 2025${sep}2026-27`,
+          sourceQuote: `Plan 841 curso 2025${sep}2026-27`,
         }),
       ).toEqual({ ok: false, reason: "missing_academic_year" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `Plan 771 curso 2026-27${sep}28`,
+          sourceQuote: `Plan 841 curso 2026-27${sep}28`,
         }),
       ).toEqual({ ok: false, reason: "missing_academic_year" });
 
@@ -418,9 +418,9 @@ describe("matchStudyPlanAcademicYearQuote", () => {
       expect(normalizeAcademicYearMention(`2026${sep}27`)).toBeNull();
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `Plan 771 curso 2026${sep}27`,
+          sourceQuote: `Plan 841 curso 2026${sep}27`,
         }),
       ).toEqual({ ok: false, reason: "missing_academic_year" });
     }
@@ -437,16 +437,16 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     // Spaced Unicode dash and prose em-dash separators remain valid.
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2026-27",
-        sourceQuote: "Plan 771 \u2010 Grado ficticio. Curso 2026/27",
+        sourceQuote: "Plan 841 \u2010 Grado ficticio. Curso 2026/27",
       }).ok,
     ).toBe(true);
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2026-27",
-        sourceQuote: "Plan 771\u2014curso 2026/27",
+        sourceQuote: "Plan 841\u2014curso 2026/27",
       }).ok,
     ).toBe(true);
   });
@@ -543,29 +543,29 @@ describe("matchStudyPlanAcademicYearQuote", () => {
 
   it("rejects wrong, partial, extra-digit, ISO-date, and chained academic years", () => {
     for (const sourceQuote of [
-      "Plan 771 curso 2025-26",
-      "Plan 771 curso 2027-28",
-      "Plan 771 curso 2026",
-      "Plan 771 curso 2026-28",
-      "Plan 771 curso 2026/2028",
-      "Plan 771 curso 2026-2",
-      "Plan 771 curso 2026-202",
-      "Plan 771 curso 12026-27",
-      "Plan 771 curso 02026-27",
-      "Plan 771 curso 2026-270",
-      "Plan 771 curso 2026-20270",
-      "Plan 771 curso 2026/271",
-      "Plan 771 curso 2026 - 27",
-      "Plan 771 curso 2026–27",
-      "Plan 771 curso 2025/2026-27",
-      "Plan 771 curso 2026-27/28",
-      "Plan 771 curso PLAN2026-27",
-      "Plan 771 curso 2026-27A",
-      "Plan 771 curso 2026-2127",
+      "Plan 841 curso 2025-26",
+      "Plan 841 curso 2027-28",
+      "Plan 841 curso 2026",
+      "Plan 841 curso 2026-28",
+      "Plan 841 curso 2026/2028",
+      "Plan 841 curso 2026-2",
+      "Plan 841 curso 2026-202",
+      "Plan 841 curso 12026-27",
+      "Plan 841 curso 02026-27",
+      "Plan 841 curso 2026-270",
+      "Plan 841 curso 2026-20270",
+      "Plan 841 curso 2026/271",
+      "Plan 841 curso 2026 - 27",
+      "Plan 841 curso 2026–27",
+      "Plan 841 curso 2025/2026-27",
+      "Plan 841 curso 2026-27/28",
+      "Plan 841 curso PLAN2026-27",
+      "Plan 841 curso 2026-27A",
+      "Plan 841 curso 2026-2127",
     ]) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
           sourceQuote,
         }),
@@ -575,16 +575,16 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     // ISO date 2010-11-15 must never match academic year 2010-11.
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2010-11",
-        sourceQuote: "Plan 771 publicado el 2010-11-15.",
+        sourceQuote: "Plan 841 publicado el 2010-11-15.",
       }),
     ).toEqual({ ok: false, reason: "missing_academic_year" });
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2010-11",
-        sourceQuote: "Plan 771 publicado el 2010/11/15.",
+        sourceQuote: "Plan 841 publicado el 2010/11/15.",
       }),
     ).toEqual({ ok: false, reason: "missing_academic_year" });
   });
@@ -616,31 +616,31 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     for (const ch of invisibles) {
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: `771${ch}`,
+          code: `841${ch}`,
           academicYear: "2026-27",
-          sourceQuote: "Plan 771 curso 2026-27",
+          sourceQuote: "Plan 841 curso 2026-27",
         }),
       ).toEqual({ ok: false, reason: "invalid_code" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: `${ch}771`,
+          code: `${ch}841`,
           academicYear: "2026-27",
-          sourceQuote: "Plan 771 curso 2026-27",
+          sourceQuote: "Plan 841 curso 2026-27",
         }),
       ).toEqual({ ok: false, reason: "invalid_code" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: `2026-27${ch}`,
-          sourceQuote: "Plan 771 curso 2026-27",
+          sourceQuote: "Plan 841 curso 2026-27",
         }),
       ).toEqual({ ok: false, reason: "invalid_academic_year" });
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
           sourceQuote: `Plan 7${ch}71 curso 2026-27`,
         }),
@@ -648,9 +648,9 @@ describe("matchStudyPlanAcademicYearQuote", () => {
 
       expect(
         matchStudyPlanAcademicYearQuote({
-          code: "771",
+          code: "841",
           academicYear: "2026-27",
-          sourceQuote: `${ch}Plan 771 curso 2026-27`,
+          sourceQuote: `${ch}Plan 841 curso 2026-27`,
         }),
       ).toEqual({ ok: false, reason: "invalid_quote" });
     }
@@ -658,7 +658,7 @@ describe("matchStudyPlanAcademicYearQuote", () => {
     // Blank / non-ASCII-space-only quotes and codes are rejected, while NBSP between words in a quote is allowed.
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2026-27",
         sourceQuote: " \u00A0\u2003 ",
       }),
@@ -666,21 +666,21 @@ describe("matchStudyPlanAcademicYearQuote", () => {
 
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771\u00A0",
+        code: "841\u00A0",
         academicYear: "2026-27",
-        sourceQuote: "Plan 771 curso 2026-27",
+        sourceQuote: "Plan 841 curso 2026-27",
       }),
     ).toEqual({ ok: false, reason: "invalid_code" });
 
     expect(
       matchStudyPlanAcademicYearQuote({
-        code: "771",
+        code: "841",
         academicYear: "2026-27",
-        sourceQuote: "Plan\u00A0771\nCurso 2026/27",
+        sourceQuote: "Plan\u00A0841\nCurso 2026/27",
       }).ok,
     ).toBe(true);
 
-    expect(hasInvisibleTextCharacters("Plan 771")).toBe(false);
-    expect(hasInvisibleTextCharacters("Plan 771\u200B")).toBe(true);
+    expect(hasInvisibleTextCharacters("Plan 841")).toBe(false);
+    expect(hasInvisibleTextCharacters("Plan 841\u200B")).toBe(true);
   });
 });

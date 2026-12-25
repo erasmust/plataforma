@@ -162,22 +162,22 @@ describe("review plan options", () => {
       {
         id: "plan-year-1",
         degreeId: degreeA,
-        code: "771",
+        code: "841",
         validFrom: null,
         validUntil: null,
         validAcademicYear: "2026-27",
-        sourceUrl: "https://example.test/plan-771",
-        sourceQuote: "Plan 771 vigente en 2026/27.",
+        sourceUrl: "https://example.test/plan-841",
+        sourceQuote: "Plan 841 vigente en 2026/27.",
       },
       {
         id: "plan-date-range",
         degreeId: degreeA,
-        code: "771",
+        code: "841",
         validFrom: "2025-09-01",
         validUntil: "2026-08-31",
         validAcademicYear: null,
-        sourceUrl: "https://example.test/plan-771-dates",
-        sourceQuote: "Plan 771 del 2025-09-01 al 2026-08-31.",
+        sourceUrl: "https://example.test/plan-841-dates",
+        sourceQuote: "Plan 841 del 2025-09-01 al 2026-08-31.",
       },
       {
         id: "plan-date-open",
@@ -235,14 +235,14 @@ describe("review plan options", () => {
     ]);
     expect(selected[1]).toEqual({
       id: "plan-year-1",
-      code: "771",
+      code: "841",
       degreeName: "Grado Alfa",
       centreName: "Centro Norte",
       validFrom: null,
       validUntil: null,
       validAcademicYear: "2026-27",
-      sourceUrl: "https://example.test/plan-771",
-      sourceQuote: "Plan 771 vigente en 2026/27.",
+      sourceUrl: "https://example.test/plan-841",
+      sourceQuote: "Plan 841 vigente en 2026/27.",
     });
     expect(selected[2]?.sourceUrl).toBeNull();
   });
@@ -256,32 +256,32 @@ describe("review plan options", () => {
         {
           id: "plan-year-b",
           degreeId: degreeA,
-          code: "771",
+          code: "841",
           validFrom: null,
           validUntil: null,
           validAcademicYear: "2026-27",
-          sourceUrl: "https://example.test/771-v2",
-          sourceQuote: "Plan 771 · 2026-27 versión 2.",
+          sourceUrl: "https://example.test/841-v2",
+          sourceQuote: "Plan 841 · 2026-27 versión 2.",
         },
         {
           id: "plan-year-a",
           degreeId: degreeA,
-          code: "771",
+          code: "841",
           validFrom: null,
           validUntil: null,
           validAcademicYear: "2026-27",
-          sourceUrl: "https://example.test/771-v1",
-          sourceQuote: "Plan 771 · 2026-27 versión 1.",
+          sourceUrl: "https://example.test/841-v1",
+          sourceQuote: "Plan 841 · 2026-27 versión 1.",
         },
         {
           id: "plan-date-range",
           degreeId: degreeA,
-          code: "771",
+          code: "841",
           validFrom: "2025-09-01",
           validUntil: "2026-08-31",
           validAcademicYear: null,
-          sourceUrl: "https://example.test/771-dates",
-          sourceQuote: "Plan 771 por fechas.",
+          sourceUrl: "https://example.test/841-dates",
+          sourceQuote: "Plan 841 por fechas.",
         },
         {
           id: "plan-date-open",
@@ -303,17 +303,17 @@ describe("review plan options", () => {
       {
         id: "plan-date-range",
         displayLabel:
-          "Grado Alfa · 771 · Centro Norte · Vigencia del 2025-09-01 al 2026-08-31",
+          "Grado Alfa · 841 · Centro Norte · Vigencia del 2025-09-01 al 2026-08-31",
       },
       {
         id: "plan-year-a",
         displayLabel:
-          "Grado Alfa · 771 · Centro Norte · Vigencia en el curso 2026-27 · ID plan-year-a",
+          "Grado Alfa · 841 · Centro Norte · Vigencia en el curso 2026-27 · ID plan-year-a",
       },
       {
         id: "plan-year-b",
         displayLabel:
-          "Grado Alfa · 771 · Centro Norte · Vigencia en el curso 2026-27 · ID plan-year-b",
+          "Grado Alfa · 841 · Centro Norte · Vigencia en el curso 2026-27 · ID plan-year-b",
       },
       {
         id: "plan-date-open",

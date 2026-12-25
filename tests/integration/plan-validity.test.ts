@@ -344,9 +344,9 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       ],
       [
         "version code containing literal regex metacharacters",
-        "PLAN.771+A",
+        "PLAN.841+A",
         "2026-27",
-        "Oferta oficial del plan PLAN.771+A vigente en el curso 2026-27.",
+        "Oferta oficial del plan PLAN.841+A vigente en el curso 2026-27.",
       ],
     ])(
       "accepts academic-year plan with %s, preserves literal quote and infers neither dates nor cohort",
@@ -496,7 +496,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "missing version code in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceQuote: "Resolución sintética del grado para el curso 2026-27.",
         },
@@ -504,81 +504,81 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "missing academic year in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Resolución sintética del plan 771 sin curso.",
+          sourceQuote: "Resolución sintética del plan 841 sin curso.",
         },
       ],
       [
         "code only appears as suffix of a longer number",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 1771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 1841 vigente en el curso 2026-27.",
         },
       ],
       [
         "code only appears as prefix of a longer number",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 7710 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 8410 vigente en el curso 2026-27.",
         },
       ],
       [
         "code embedded inside alphanumeric token",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan A771B vigente en el curso 2026-27.",
+          sourceQuote: "Plan A841B vigente en el curso 2026-27.",
         },
       ],
       [
         "code only appears inside compound hyphenated code (prefix)",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771-A vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841-A vigente en el curso 2026-27.",
         },
       ],
       [
         "code only appears inside compound hyphenated code (suffix)",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan PLAN-771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan PLAN-841 vigente en el curso 2026-27.",
         },
       ],
       [
         "regex metacharacter dot must not match arbitrary character",
         {
-          code: "PLAN.771",
+          code: "PLAN.841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan PLANX771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan PLANX841 vigente en el curso 2026-27.",
         },
       ],
       [
         "different academic year in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en el curso 2025-26.",
+          sourceQuote: "Plan 841 vigente en el curso 2025-26.",
         },
       ],
       [
         "non-consecutive 4-digit year in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en el curso 2026-2028.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-2028.",
         },
       ],
       [
         "wrong century 4-digit end year in quote (2026/2127)",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en el curso 2026/2127.",
+          sourceQuote: "Plan 841 vigente en el curso 2026/2127.",
         },
       ],
       [
@@ -592,31 +592,31 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "academic year with trailing extra digit in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en el curso 2026-270.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-270.",
         },
       ],
       [
         "academic year with leading extra digit in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en el curso 12026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 12026-27.",
         },
       ],
       [
         "partial single year only in quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en 2026.",
+          sourceQuote: "Plan 841 vigente en 2026.",
         },
       ],
       [
         "invisible character splitting code inside quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceQuote: "Plan 7\u200b71 vigente en el curso 2026-27.",
         },
@@ -624,9 +624,9 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "invisible character splitting year inside quote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
-          sourceQuote: "Plan 771 vigente en el curso 2026-\u200b27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-\u200b27.",
         },
       ],
       [
@@ -664,7 +664,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "empty sourceQuote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceQuote: "",
         },
@@ -672,7 +672,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "whitespace and invisible-only sourceQuote",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceQuote: " \t\n\u00a0\u200b\ufeff",
         },
@@ -680,64 +680,64 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       [
         "non-HTTP(S) URL (ftp)",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "ftp://plan-validity.example.test/plan",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
       [
         "javascript URL",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "javascript:alert(1)",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
       [
         "URL with embedded credentials",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "https://user:secret@plan-validity.example.test/plan",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
       [
         "URL with empty host",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "https:///plan",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
       [
         "URL with out-of-range port",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "https://plan-validity.example.test:65536/plan",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
       [
         "URL with spaces",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "https://plan-validity.example.test/plan 2026",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
       [
         "URL with backslash",
         {
-          code: "771",
+          code: "841",
           validAcademicYear: "2026-27",
           sourceUrl: "https://plan-validity.example.test\\plan",
-          sourceQuote: "Plan 771 vigente en el curso 2026-27.",
+          sourceQuote: "Plan 841 vigente en el curso 2026-27.",
         },
       ],
     ])("rejects invalid academic-year plan: %s", async (_label, override) => {
@@ -782,7 +782,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       const v1Quote = "Plan histórico inicial por día exacto sin curso.";
       const v1Id = await saveRequired("studyPlan", {
         degreeId,
-        code: "CHAIN-771",
+        code: "CHAIN-841",
         validFrom: "2024-09-01",
         sourceUrl: v1Url,
         sourceQuote: v1Quote,
@@ -796,12 +796,12 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       });
 
       const v2Url = "https://plan-validity.example.test/chain/v2";
-      const v2Quote = "Versión CHAIN-771 vigente en el curso 2026/27.";
+      const v2Quote = "Versión CHAIN-841 vigente en el curso 2026/27.";
       const v2Id = await saveRequired(
         "studyPlan",
         {
           degreeId,
-          code: "CHAIN-771",
+          code: "CHAIN-841",
           validAcademicYear: "2026-27",
           sourceUrl: v2Url,
           sourceQuote: v2Quote,
@@ -813,7 +813,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       expect(await fetchRawPlan(v1Id)).toEqual({
         id: v1Id,
         degree_id: degreeId,
-        code: "CHAIN-771",
+        code: "CHAIN-841",
         valid_from: "2024-09-01",
         valid_until: null,
         valid_academic_year: null,
@@ -824,7 +824,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       expect(await fetchRawPlan(v2Id)).toEqual({
         id: v2Id,
         degree_id: degreeId,
-        code: "CHAIN-771",
+        code: "CHAIN-841",
         valid_from: null,
         valid_until: null,
         valid_academic_year: "2026-27",
@@ -858,7 +858,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
         expect.arrayContaining([
           expect.objectContaining({
             id: v1Id,
-            code: "CHAIN-771",
+            code: "CHAIN-841",
             validFrom: "2024-09-01",
             validUntil: null,
             validAcademicYear: null,
@@ -866,7 +866,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
           }),
           expect.objectContaining({
             id: v2Id,
-            code: "CHAIN-771",
+            code: "CHAIN-841",
             validFrom: null,
             validUntil: null,
             validAcademicYear: "2026-27",
@@ -889,14 +889,14 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
         expect.arrayContaining([
           expect.objectContaining({
             id: v1Id,
-            code: "CHAIN-771",
+            code: "CHAIN-841",
             validFrom: "2024-09-01",
             validAcademicYear: null,
             institutionId,
           }),
           expect.objectContaining({
             id: v2Id,
-            code: "CHAIN-771",
+            code: "CHAIN-841",
             validFrom: null,
             validAcademicYear: "2026-27",
             institutionId,
@@ -914,7 +914,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
       // Current-head queries exclude superseded v1 and keep both day and academic-year heads.
       const publicDegree = await getPublicDegree(institutionId, degreeId);
       expect(publicDegree?.plans).toEqual([
-        { id: v2Id, code: "CHAIN-771" },
+        { id: v2Id, code: "CHAIN-841" },
         { id: standaloneDayId, code: "CHAIN-DAY-HEAD" },
       ]);
 
@@ -992,10 +992,10 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
           v2Id,
           {
             degreeId,
-            code: "CHAIN-771",
+            code: "CHAIN-841",
             validAcademicYear: "2027-28",
             sourceUrl: "https://plan-validity.example.test/chain/race-a",
-            sourceQuote: "Plan CHAIN-771 vigente en el curso 2027-28 (rama A).",
+            sourceQuote: "Plan CHAIN-841 vigente en el curso 2027-28 (rama A).",
           },
           teamActor,
         ),
@@ -1004,7 +1004,7 @@ describe("studyPlan validity precision by exact days or academic year (I1-14, #4
           v2Id,
           {
             degreeId,
-            code: "CHAIN-771",
+            code: "CHAIN-841",
             validFrom: "2027-09-01",
             validUntil: "2028-08-31",
             sourceUrl: "https://plan-validity.example.test/chain/race-b",

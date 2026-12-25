@@ -23,9 +23,9 @@ const degreeId = "30c5aeb0-bb67-4c94-b3ad-8c82ced87601";
 const previousPlanId = "30c5aeb0-bb67-4c94-b3ad-8c82ced87602";
 const savedPlanId = "30c5aeb0-bb67-4c94-b3ad-8c82ced87603";
 const institutionId = "30c5aeb0-bb67-4c94-b3ad-8c82ced87604";
-const sourceUrl = "https://example.test/plan-771";
-const dateQuote = "Plan 771 vigente desde el 2026-09-01.";
-const yearQuote = "Plan 771 acreditado para el curso 2026/27.";
+const sourceUrl = "https://example.test/plan-841";
+const dateQuote = "Plan 841 vigente desde el 2026-09-01.";
+const yearQuote = "Plan 841 acreditado para el curso 2026/27.";
 
 const team: ActiveMembership = {
   role: "team",
@@ -82,7 +82,7 @@ describe("saveInstitutionEntry", () => {
       vi.mocked(getActor).mockResolvedValueOnce(actor);
       const form = studyPlanForm({
         degreeId,
-        code: "771",
+        code: "841",
         validAcademicYear: "2026-27",
         sourceUrl,
         sourceQuote: yearQuote,
@@ -98,7 +98,7 @@ describe("saveInstitutionEntry", () => {
     vi.mocked(saveEntry).mockResolvedValueOnce({ ok: true, id: savedPlanId });
     const form = studyPlanForm({
       degreeId,
-      code: "771",
+      code: "841",
       validityPrecision: "dates",
       validFrom: "2026-09-01",
       validUntil: "   ",
@@ -115,7 +115,7 @@ describe("saveInstitutionEntry", () => {
       null,
       {
         degreeId,
-        code: "771",
+        code: "841",
         validFrom: "2026-09-01",
         sourceUrl,
         sourceQuote: dateQuote,
@@ -128,7 +128,7 @@ describe("saveInstitutionEntry", () => {
     vi.mocked(saveEntry).mockResolvedValueOnce({ ok: true, id: savedPlanId });
     const form = studyPlanForm({
       degreeId,
-      code: "771",
+      code: "841",
       validityPrecision: "dates",
       validFrom: "2026-09-01",
       validUntil: "2027-08-31",
@@ -146,7 +146,7 @@ describe("saveInstitutionEntry", () => {
       previousPlanId,
       {
         degreeId,
-        code: "771",
+        code: "841",
         validFrom: "2026-09-01",
         validUntil: "2027-08-31",
         sourceUrl,
@@ -160,7 +160,7 @@ describe("saveInstitutionEntry", () => {
     vi.mocked(saveEntry).mockResolvedValueOnce({ ok: true, id: savedPlanId });
     const form = studyPlanForm({
       degreeId,
-      code: "771",
+      code: "841",
       validityPrecision: "academicYear",
       validFrom: "",
       validUntil: "  ",
@@ -178,7 +178,7 @@ describe("saveInstitutionEntry", () => {
       previousPlanId,
       {
         degreeId,
-        code: "771",
+        code: "841",
         validAcademicYear: "2026-27",
         sourceUrl,
         sourceQuote: yearQuote,
@@ -330,7 +330,7 @@ describe("saveInstitutionEntry", () => {
       });
       const form = studyPlanForm({
         degreeId,
-        code: "771",
+        code: "841",
         sourceUrl,
         sourceQuote: yearQuote,
         ...fields,
@@ -345,7 +345,7 @@ describe("saveInstitutionEntry", () => {
         null,
         {
           degreeId,
-          code: "771",
+          code: "841",
           sourceUrl,
           sourceQuote: yearQuote,
           ...expectedValidity,
@@ -361,13 +361,13 @@ describe("saveInstitutionEntry", () => {
     ["validUntil", ["2027-06-30", "2027-08-31"]],
     ["validAcademicYear", ["2026-27", "2027-28"]],
     ["validAcademicYear", ["", "2026-27"]],
-    ["code", ["771", "772"]],
+    ["code", ["841", "772"]],
   ] as const)(
     "rejects duplicate %s entries before calling saveEntry (%#)",
     async (key, values) => {
       const form = studyPlanForm({
         degreeId,
-        code: "771",
+        code: "841",
         validAcademicYear: "2026-27",
         sourceUrl,
         sourceQuote: yearQuote,
@@ -385,7 +385,7 @@ describe("saveInstitutionEntry", () => {
   it("rejects non-string File entries in studyPlan validity fields", async () => {
     const form = studyPlanForm({
       degreeId,
-      code: "771",
+      code: "841",
       sourceUrl,
       sourceQuote: yearQuote,
     });
@@ -401,7 +401,7 @@ describe("saveInstitutionEntry", () => {
     vi.mocked(saveEntry).mockResolvedValueOnce({ ok: false, error: "invalid" });
     const form = studyPlanForm({
       degreeId,
-      code: "771",
+      code: "841",
       validAcademicYear: "2026-28",
       sourceUrl,
       sourceQuote: "Cita sin código ni curso.",
@@ -415,7 +415,7 @@ describe("saveInstitutionEntry", () => {
       null,
       {
         degreeId,
-        code: "771",
+        code: "841",
         validAcademicYear: "2026-28",
         sourceUrl,
         sourceQuote: "Cita sin código ni curso.",
@@ -462,7 +462,7 @@ describe("saveInstitutionEntry", () => {
   it("omits only ASCII-blank validity keys when none are provided on studyPlan", () => {
     const form = studyPlanForm({
       degreeId,
-      code: "771",
+      code: "841",
       validFrom: "",
       validUntil: "\t\r\n",
       validAcademicYear: "   ",
@@ -473,7 +473,7 @@ describe("saveInstitutionEntry", () => {
       ok: true,
       input: {
         degreeId,
-        code: "771",
+        code: "841",
         sourceUrl,
         sourceQuote: yearQuote,
       },
@@ -499,7 +499,7 @@ describe("saveInstitutionEntry", () => {
       ] as const) {
         const form = studyPlanForm({
           degreeId,
-          code: "771",
+          code: "841",
           [field]: rawValue,
           sourceUrl,
           sourceQuote: yearQuote,
@@ -508,7 +508,7 @@ describe("saveInstitutionEntry", () => {
           ok: true,
           input: {
             degreeId,
-            code: "771",
+            code: "841",
             [field]: rawValue,
             sourceUrl,
             sourceQuote: yearQuote,
