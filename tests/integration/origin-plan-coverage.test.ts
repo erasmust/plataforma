@@ -15,6 +15,8 @@ import { closeDb } from "@ea/db";
 import { getFileStore } from "@ea/files";
 import { type EntryKind, saveEntry } from "@ea/institutions";
 import {
+  buildUamGuideUrl,
+  buildUrjcGuideUrl,
   type ConnectorExtractionProfile,
   extractCapture,
   getReviewDetail,
@@ -22,8 +24,43 @@ import {
   recordSyntheticCapture,
   registerSource,
 } from "@ea/sources";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 import { closeSql, sql } from "./helpers.ts";
+
+// Use the original connectors with synthetic portal addresses only.
+vi.mock(
+  import("../../packages/core/sources/src/connectors/uam.ts"),
+  async (load) => {
+    const connector = await load();
+    return {
+      ...connector,
+      buildUamGuideUrl: (
+        input: Parameters<typeof connector.buildUamGuideUrl>[0],
+      ) =>
+        connector.buildUamGuideUrl({
+          baseUrl: "https://coverage.example.test/uam",
+          ...input,
+        }),
+    };
+  },
+);
+
+vi.mock(
+  import("../../packages/core/sources/src/connectors/urjc.ts"),
+  async (load) => {
+    const connector = await load();
+    return {
+      ...connector,
+      buildUrjcGuideUrl: (
+        input: Parameters<typeof connector.buildUrjcGuideUrl>[0],
+      ) =>
+        connector.buildUrjcGuideUrl({
+          baseUrl: "https://coverage.example.test/urjc",
+          ...input,
+        }),
+    };
+  },
+);
 
 const actor = "synthetic-origin-coverage";
 const connectorId = "uam-sigma-html";
@@ -48,9 +85,9 @@ async function save(kind: EntryKind, values: object) {
     kind,
     null,
     {
-      ...values,
       sourceUrl: baseUrl,
       sourceQuote: "Registro académico ficticio.",
+      ...values,
     },
     actor,
   );
@@ -67,19 +104,68 @@ async function saveInstitution(name: string) {
   });
 }
 
+const centreName = "Escuela de Ejemplo";
+
+async function createDegree(
+  institutionId: string,
+  centreId: string,
+  name: string,
+) {
+  const degreeId = await save("degree", {
+    institutionId,
+    centreId,
+    name,
+    level: "Grado",
+  });
+  return { degreeId, name };
+}
+
+async function createPlan(
+  { degreeId, name }: Awaited<ReturnType<typeof createDegree>>,
+  code: string,
+  subject?: string,
+  year = academicYear,
+) {
+  return save("studyPlan", {
+    degreeId,
+    code,
+    validAcademicYear: year,
+    sourceUrl: `${baseUrl}/planes/${code}`,
+    sourceQuote: `Titulación: ${code} - ${name} Centro: TEST - ${centreName} Tipo de enseñanza: Presencial Curso Académico: ${year.replace("-", "/")}${subject ? ` Asignatura: ${subject}` : ""}`,
+  });
+}
+
 async function captureGuide(
   institutionId: string,
   plan: string,
   code: string,
   options: {
     connector?: string;
+    year?: string;
     extractedCode?: string;
     skipExtraction?: boolean;
     contents?: string;
     editorialNote?: string;
   } = {},
 ) {
-  const guideUrl = `${baseUrl}/${plan}/${code}`;
+  const year = options.year ?? academicYear;
+  const guideUrl =
+    options.connector === urjcConnectorId
+      ? buildUrjcGuideUrl({
+          academicYear: year,
+          planCode: plan,
+          subjectCode: code,
+        })
+      : buildUamGuideUrl({
+          formFields: {
+            _anoAcademico: year.slice(0, 4),
+            _codAsignatura: code,
+            _codigoPlan: plan,
+            _centroDesc: "TEST",
+            entradaPublica: "true",
+            ...(options.editorialNote ? { idiomaPais: "es.ES" } : {}),
+          },
+        });
   const source = await registerSource({
     institutionId,
     url: guideUrl,
@@ -135,26 +221,44 @@ it("rolls back plan links for different provenance and reuses an equivalent guid
   const foreignId = await saveInstitution(
     "Institución ficticia fuera del ámbito",
   );
-  const createPlan = async (issuer: string, code: string) => {
-    const degreeId = await save("degree", {
-      institutionId: issuer,
-      name: `Titulación ficticia ${code}`,
-      level: "Grado",
-    });
-    return save("studyPlan", { degreeId, code, validFrom: "2026-09-01" });
-  };
-  const planA = await createPlan(institutionId, "SHARED-A");
-  const planB = await createPlan(institutionId, "SHARED-B");
-  const planC = await createPlan(institutionId, "SHARED-C");
-  const foreignPlan = await createPlan(foreignId, "SHARED-FUERA");
+  const centreId = await save("centre", { institutionId, name: centreName });
+  const sharedPlan = async (code: string) =>
+    createPlan(
+      await createDegree(institutionId, centreId, `Grado ficticio ${code}`),
+      code,
+      "REUSE",
+    );
+  const planA = await sharedPlan("SHARED-A");
+  const planB = await sharedPlan("SHARED-B");
+  const planC = await sharedPlan("SHARED-C");
+  const foreignCentre = await save("centre", {
+    institutionId: foreignId,
+    name: centreName,
+  });
+  const foreignPlan = await createPlan(
+    await createDegree(foreignId, foreignCentre, "Grado ajeno"),
+    "SHARED-FUERA",
+    "REUSE",
+  );
   const first = await captureGuide(institutionId, "SHARED-A", "REUSE");
   const alias = await captureGuide(institutionId, "SHARED-B", "REUSE");
   if (!alias.extractionId) throw new Error("fixture extraction missing");
-  const { edition } = await publish(first);
-  const originalMembership = await associatePlanCourse(
-    { studyPlanId: planA, courseId: edition.courseId, yearOfStudy: 2 },
+  const course = await resolveCourse(
+    { institutionId, code: first.code, title: "Guía ficticia REUSE" },
     actor,
   );
+  const originalMembership = await associatePlanCourse(
+    {
+      studyPlanId: planA,
+      courseId: course.id,
+      yearOfStudy: 2,
+      character: "Obligatoria",
+      credits: { value: "5", system: "ECTS" },
+    },
+    actor,
+  );
+  const { edition } = await publish(first, planA);
+  expect(edition.courseId).toBe(course.id);
   const publication = {
     captureId: alias.captureId,
     extractionId: alias.extractionId,
@@ -170,7 +274,7 @@ it("rolls back plan links for different provenance and reuses an equivalent guid
   expect(await listPlanCourses(planB)).toEqual([]);
   expect(await listPlanCourses(foreignPlan)).toEqual([]);
 
-  const different = await captureGuide(institutionId, "SHARED-B-ALT", "REUSE", {
+  const different = await captureGuide(institutionId, "SHARED-B", "REUSE", {
     editorialNote: "Nota editorial ficticia fuera del temario.",
   });
   if (!different.extractionId) throw new Error("fixture extraction missing");
@@ -236,7 +340,11 @@ it("rolls back plan links for different provenance and reuses an equivalent guid
   await expect(publish(different, planB)).rejects.toMatchObject(
     provenanceConflict,
   );
-  await expect(publish(different)).rejects.toMatchObject(provenanceConflict);
+  // Even an existing link cannot substitute for explicit selection.
+  await expect(publish(different)).rejects.toMatchObject({
+    name: "CatalogError",
+    reason: "plan_course_conflict",
+  });
   expect((await getReviewDetail(different.captureId))?.reviews).toEqual(
     differentBefore?.reviews,
   );
@@ -316,43 +424,44 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
     "Universidad de cobertura ficticia",
   );
   const foreignId = await saveInstitution("Universidad ajena ficticia");
-  const degreeId = await save("degree", {
-    institutionId,
-    name: "Titulación ficticia",
-    level: "Grado",
-  });
-  const planA = await save("studyPlan", {
-    degreeId,
-    code: "A",
-    validFrom: "2026-09-01",
-  });
-  const planB = await save("studyPlan", {
-    degreeId,
-    code: "B",
-    validFrom: "2026-09-01",
-  });
-  const planC = await save("studyPlan", {
-    degreeId,
-    code: "C",
-    validFrom: "2026-09-01",
-  });
+  const centreId = await save("centre", { institutionId, name: centreName });
+  const degree = await createDegree(institutionId, centreId, "Grado ficticio");
+  const planA = await createPlan(degree, "A");
+  const planB = await createPlan(degree, "B", "SHARED");
+  const planC = await createPlan(degree, "C");
+  const priorPlan = await createPlan(degree, "A", undefined, "2025-26");
 
   const shared = await captureGuide(institutionId, "A", "SHARED");
   const alias = await captureGuide(institutionId, "B", "SHARED");
   const variant = await captureGuide(institutionId, "C", "SHARED", {
     contents: "Temario diferente",
   });
-  const sharedEdition = (await publish(shared, planA)).edition;
-  for (const studyPlanId of [planB, planC]) {
-    await associatePlanCourse(
-      { studyPlanId, courseId: sharedEdition.courseId },
-      actor,
-    );
-  }
-  const unlinked = await captureGuide(institutionId, "A", "UNLINKED");
-  await publish(unlinked);
-  const older = await captureGuide(institutionId, "A", "OLDER");
-  await publish(older, planA, "2025-26");
+  if (!shared.extractionId) throw new Error("fixture extraction missing");
+  const { edition: sharedEdition } = await publishReviewedCapture(
+    {
+      captureId: shared.captureId,
+      extractionId: shared.extractionId,
+      academicYear,
+      periodNormalized: "desconocido",
+      studyPlanIds: [planA, planB],
+    },
+    actor,
+  );
+  await associatePlanCourse(
+    { studyPlanId: planC, courseId: sharedEdition.courseId },
+    actor,
+  );
+  // Published elsewhere, still unlinked to the plan under examination.
+  const unlinked = await captureGuide(institutionId, "C", "UNLINKED");
+  await publish(unlinked, planC);
+  const older = await captureGuide(institutionId, "A", "OLDER", {
+    year: "2025-26",
+  });
+  const prior = await publish(older, priorPlan, "2025-26");
+  await associatePlanCourse(
+    { studyPlanId: planA, courseId: prior.edition.courseId },
+    actor,
+  );
   const downloaded = await captureGuide(institutionId, "A", "DOWNLOADED", {
     skipExtraction: true,
   });
@@ -395,10 +504,24 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
     "insert into sources.fetch_attempt (source_id, target_url, host, outcome, duration_ms) values ($1, $2, 'coverage.example.test', 'unavailable', 1)",
     [unavailableSource.id, unavailable.guideUrl],
   );
-  const foreign = await captureGuide(foreignId, "A", "FOREIGN", {
+  const foreign = await captureGuide(foreignId, "URJC-TEST", "FOREIGN", {
     connector: urjcConnectorId,
   });
-  await publish(foreign);
+  const foreignDegree = await save("degree", {
+    institutionId: foreignId,
+    name: "Grado ficticio",
+    level: "Grado",
+  });
+  await publish(
+    foreign,
+    await save("studyPlan", {
+      degreeId: foreignDegree,
+      code: "URJC-TEST",
+      validAcademicYear: academicYear,
+      sourceUrl: foreign.guideUrl,
+      sourceQuote: "Plan URJC-TEST. Curso 2026/27.",
+    }),
+  );
   const extra = await resolveCourse(
     { institutionId, code: "EXTRA", title: "Materia adicional" },
     actor,
@@ -457,8 +580,17 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
     selectableEditionId: null,
     issues: ["plan_course_missing"],
   });
-  expect(byCode.get("OLDER")).toMatchObject({
+  // Only the version with a proven link can fall back to the older year.
+  const previous = await reportOriginPlanCoverage({
+    ...input,
+    studyPlanId: priorPlan,
+    guides: [older],
+    incidents: [],
+    expectedCount: 1,
+  });
+  expect(previous.rows[0]).toMatchObject({
     publicationMatchesGuide: false,
+    selectableEditionId: prior.edition.id,
     selectableAcademicYear: "2025-26",
     issues: [
       "review_published_without_matching_edition",
@@ -691,4 +823,16 @@ it("reconciles persisted guide stages and keeps shared publication, plan members
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+
+  // Both have a course membership but neither has a link to this edition.
+  expect([byCode.get("OLDER"), reportC.rows[0]]).toMatchObject([
+    {
+      publicationMatchesGuide: false,
+      associated: true,
+      selectableEditionId: null,
+      selectableAcademicYear: null,
+      issues: ["review_published_without_matching_edition"],
+    },
+    { selectableEditionId: null, selectableAcademicYear: null },
+  ]);
 });

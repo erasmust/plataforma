@@ -122,6 +122,7 @@ GRANT UPDATE (places, months, level, languages, language_requirement, notes, sou
 -- Catalog (I1-08, I2-05a): draft publication is the only allowed update on
 -- course_edition. Versioned syllabus embeddings are strictly append-only.
 GRANT SELECT, INSERT ON catalog.course, catalog.course_edition, catalog.plan_course, catalog.course_edition_embedding TO ea_app;
+GRANT SELECT, INSERT ON catalog.plan_course_edition TO ea_app;
 GRANT UPDATE (status, supersedes_edition_id, published_at, published_by) ON catalog.course_edition TO ea_app;
 
 -- Mobility (I2-08): students manage and self-delete only their own context
