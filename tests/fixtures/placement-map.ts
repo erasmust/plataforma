@@ -27,6 +27,10 @@ function uniqueIndex<T>(
   return index;
 }
 
+function hasLabel(value: string) {
+  return /[\p{L}\p{N}]/u.test(value) && !value.includes("@");
+}
+
 export function locateOffers(
   offers: readonly Offer[],
   locations: readonly CampusLocation[],
@@ -37,9 +41,11 @@ export function locateOffers(
     const key = placementKey(offer);
     const point = key && rows.get(key) ? atlas.get(key) : null;
     const location =
-      point?.city.trim() &&
+      point &&
+      hasLabel(point.city) &&
+      hasLabel(point.sourceQuote) &&
       point.city === offer.city &&
-      point.attribution.trim() &&
+      hasLabel(point.attribution) &&
       Number.isFinite(point.x) &&
       Number.isFinite(point.y)
         ? point

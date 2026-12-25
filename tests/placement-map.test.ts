@@ -68,6 +68,9 @@ it.each([
   { sourceQuote: " " },
   { sourceUrl: "file:///atlas" },
   { attribution: "" },
+  { attribution: "\u200b" },
+  { sourceQuote: "\u200b\u2060" },
+  { sourceQuote: "Contact test@example.invalid" },
   { x: Number.NaN },
   { y: Number.POSITIVE_INFINITY },
 ] as const)("keeps the offer without a point for %j", (change) => {
