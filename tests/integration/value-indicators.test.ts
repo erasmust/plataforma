@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
 import { closeDb } from "@ea/db";
 import { closeJobs, drain, enqueue, getJobInfo } from "@ea/jobs";
 import {
@@ -265,12 +267,17 @@ describe("I2-13 value indicators report against PostgreSQL (ea_app) and worker",
     const auditAfter = await countAuditEvents();
     expect(auditAfter).toBe(auditBefore);
 
-    expect(report.schemaVersion).toBe(1);
+    expect(report.schemaVersion).toBe(2);
     expect(report.academicYearFilter).toBe(TEST_ACADEMIC_YEAR);
     expect(report.minGroupSize).toBe(5);
     expect(report.publishedGroupsCount).toBe(1);
-    expect(report.suppressedGroupsCount).toBe(1);
-    expect(report.suppressedProposalsCount).toBe(3);
+    for (const key of [
+      "suppressedGroupsCount",
+      "suppressedProposalsCount",
+      "omittedWithoutContextProposalsCount",
+    ]) {
+      expect(report).not.toHaveProperty(key);
+    }
     expect(report.groups).toHaveLength(1);
 
     const group = report.groups[0];
@@ -278,38 +285,13 @@ describe("I2-13 value indicators report against PostgreSQL (ea_app) and worker",
       institutionId: originInstitutionId,
       degreeId: publishedDegreeId,
       academicYear: TEST_ACADEMIC_YEAR,
-      studentCount: 5,
-      proposalCount: 5,
-      draftToFirstVersionHours: {
-        sampleCount: 4,
-        omittedWithoutDraftCount: 1,
-        medianHours: 5,
-        p90Hours: 8.8,
-        meanHours: 5.5,
-      },
-      versionsPerProposal: {
-        proposalCount: 5,
-        totalVersions: 9,
-        mean: 1.8,
-        median: 2,
-        max: 3,
-      },
-      openDoubtsFirstVersion: {
-        total: 6,
-        meanPerProposal: 1.2,
-      },
-      openDoubtsFinalVersion: {
-        total: 3,
-        meanPerProposal: 0.6,
-      },
-      openDoubtsAcrossAllVersions: {
-        total: 9,
-        meanPerVersion: 1,
-      },
-      doubtsClosedBeforeFinal: {
-        total: 4,
-        closureRate: 0.67,
-      },
+      studentCountBand: "5-9",
+      draftToFirstVersionHours: null,
+      versionsPerProposal: null,
+      openDoubtsFirstVersion: null,
+      openDoubtsFinalVersion: null,
+      openDoubtsAcrossAllVersions: null,
+      doubtsClosedBeforeFinal: null,
       returnedWithChanges: {
         status: "unavailable_until_external_fact_or_i5",
         count: null,
@@ -330,7 +312,7 @@ describe("I2-13 value indicators report against PostgreSQL (ea_app) and worker",
         g.degreeId === publishedDegreeId &&
         g.academicYear === TEST_ACADEMIC_YEAR,
     );
-    expect(published?.studentCount).toBe(5);
+    expect(published?.studentCountBand).toBe("5-9");
 
     const suppressed = report.groups.find(
       (g) => g.degreeId === suppressedDegreeId,
@@ -407,25 +389,89 @@ describe("I2-13 value indicators report against PostgreSQL (ea_app) and worker",
     expect(await countAuditEvents()).toBe(auditBefore);
     expect(capturedReports).toHaveLength(2);
     expect(capturedReports[0]?.groups).toEqual(capturedReports[1]?.groups);
-    expect(capturedReports[0]?.suppressedGroupsCount).toBe(1);
-    expect(capturedReports[0]?.suppressedProposalsCount).toBe(3);
+    expect(capturedReports[0]?.groups).toHaveLength(1);
+    expect(capturedReports[0]).not.toHaveProperty("suppressedGroupsCount");
+    expect(capturedReports[0]).not.toHaveProperty("suppressedProposalsCount");
 
     const workerLogText = loggedLines.join("");
-    expect(workerLogText).toContain("mobility.value_indicators_report done");
-    expect(workerLogText).toContain("mobility.value_indicators_report group");
+    expect(workerLogText).not.toContain(
+      "mobility.value_indicators_report group",
+    );
+    for (const hidden of [
+      publishedDegreeId,
+      originInstitutionId,
+      TEST_ACADEMIC_YEAR,
+    ]) {
+      expect(workerLogText).not.toContain(hidden);
+    }
+    const summaries = loggedLines.filter((line) =>
+      line.includes("mobility.value_indicators_report done"),
+    );
+    expect(summaries).toHaveLength(2);
+    for (const summary of summaries) {
+      expect(JSON.parse(summary)).toStrictEqual({
+        time: expect.any(String),
+        level: "info",
+        service: "worker",
+        message: "mobility.value_indicators_report done",
+        jobId: expect.any(String),
+        attempt: expect.any(Number),
+      });
+    }
     assertContainsNoSecrets(workerLogText);
   });
 
-  it("refuses minGroupSize below 5 in both direct generation and job enqueue", async () => {
-    await expect(
-      generateValueIndicatorsReport({ minGroupSize: 4 }),
-    ).rejects.toThrow(InvalidValueIndicatorsOptionsError);
-
-    await expect(
-      enqueue(mobilityValueIndicatorsReportJob, {
-        academicYear: TEST_ACADEMIC_YEAR,
-        minGroupSize: 4,
-      }),
-    ).rejects.toThrow();
+  it("never prints a live report, even when comparing a populated and an empty year", async () => {
+    const auditBefore = await countAuditEvents();
+    for (const year of [TEST_ACADEMIC_YEAR, "2095-96"]) {
+      const { stdout } = await promisify(execFile)(process.execPath, [
+        "--experimental-transform-types",
+        "apps/worker/src/commands/value-indicators.ts",
+        "--academic-year",
+        year,
+      ]);
+      expect(JSON.parse(stdout)).toStrictEqual({
+        time: expect.any(String),
+        level: "info",
+        service: "worker",
+        message: "value indicators calculation done",
+      });
+    }
+    expect(await countAuditEvents()).toBe(auditBefore);
   });
+
+  it("adding a fourth hidden contributor leaves the report unchanged", async () => {
+    const options = {
+      academicYear: TEST_ACADEMIC_YEAR,
+      generatedAt: BASE_TIME,
+    };
+    const before = await generateValueIndicatorsReport(options);
+    await seedStudentProposal({
+      label: "sup-4",
+      degreeId: suppressedDegreeId,
+      includeDraft: true,
+      versions: [
+        { hoursFromBase: 100, doubts: [{ id: "hidden", resolved: false }] },
+      ],
+    });
+    const after = await generateValueIndicatorsReport(options);
+    expect(after).toStrictEqual(before);
+    assertContainsNoSecrets(JSON.stringify(after));
+  });
+
+  it.each([4, 6, 10])(
+    "refuses minGroupSize %i in both direct generation and job enqueue",
+    async (minGroupSize) => {
+      await expect(
+        generateValueIndicatorsReport({ minGroupSize }),
+      ).rejects.toThrow(InvalidValueIndicatorsOptionsError);
+
+      await expect(
+        enqueue(mobilityValueIndicatorsReportJob, {
+          academicYear: TEST_ACADEMIC_YEAR,
+          minGroupSize,
+        }),
+      ).rejects.toThrow();
+    },
+  );
 });

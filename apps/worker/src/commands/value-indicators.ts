@@ -11,8 +11,8 @@ import { parseValueIndicatorsArgs } from "./value-indicators-args.ts";
 // Usage:
 //   pnpm jobs:value-indicators [-- --academic-year 2026-27 --min-group-size 5]
 //   pnpm jobs:value-indicators -- --enqueue [--academic-year 2026-27 --min-group-size 5]
-// Runs under `ea_app`, writes zero audit events and outputs only k-anonymous
-// aggregates without personal data (I2-13, D17).
+// Runs under `ea_app`, writes zero audit events and never prints a live report.
+// No authoritative course closure is available for external reporting (D40).
 let exitCode = 0;
 let usedJobs = false;
 try {
@@ -27,15 +27,13 @@ try {
     log("info", "value indicators job queued", {
       job: mobilityValueIndicatorsReportJob.name,
       jobId: result.enqueued ? result.jobId : null,
-      academicYear: payload.academicYear,
-      minGroupSize: payload.minGroupSize,
     });
   } else {
-    const report = await generateValueIndicatorsReport({
+    await generateValueIndicatorsReport({
       academicYear: options.academicYear,
       minGroupSize: options.minGroupSize,
     });
-    process.stdout.write(`${JSON.stringify(report)}\n`);
+    log("info", "value indicators calculation done");
   }
 } catch (error) {
   log("error", "command failed", {
