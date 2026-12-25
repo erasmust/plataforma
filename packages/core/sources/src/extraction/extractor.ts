@@ -1,6 +1,7 @@
 import type { ContentNormalizer } from "../normalizer.ts";
 import {
   type CreditParseFailureReason,
+  detectExplicitCreditSystem,
   findUnitBoundCreditMatches,
   parseBareCreditValue,
   parseExactCredits,
@@ -378,18 +379,89 @@ function findRuleMatches(
   return candidates;
 }
 
-function creditKey({ value, system }: ExtractedCredits) {
+function normalizedCreditNumber(value: string): string {
   const [whole, fraction = ""] = value.split(".");
-  return [
-    system,
-    whole?.replace(/^0+(?=\d)/, ""),
-    fraction.replace(/0+$/, ""),
-  ].join(".");
+  return [whole?.replace(/^0+(?=\d)/, ""), fraction.replace(/0+$/, "")].join(
+    ".",
+  );
 }
+
+function creditKey({ value, system }: ExtractedCredits) {
+  return `${system}.${normalizedCreditNumber(value)}`;
+}
+
+type CreditCandidateSource = "section" | "label" | "selector";
 
 type CreditEvidenceCandidate = CandidateMatch & {
   parsed: UnitBoundCreditParseResult;
+  source: CreditCandidateSource;
+  explicitSystem: boolean;
 };
+
+function creditSourceSpecificity(source: CreditCandidateSource): number {
+  return source === "section" ? 1 : 2;
+}
+
+function parsedResultKey(parsed: UnitBoundCreditParseResult): string {
+  return parsed.ok ? `ok:${creditKey(parsed.credits)}` : `err:${parsed.reason}`;
+}
+
+function creditSpanKey(candidate: CreditEvidenceCandidate): string {
+  const { page, startOffset, endOffset } = candidate.locator;
+  return JSON.stringify([
+    page,
+    candidate.section?.id ?? null,
+    startOffset,
+    endOffset,
+  ]);
+}
+
+function resolveSpanCandidates(
+  group: readonly CreditEvidenceCandidate[],
+): CreditEvidenceCandidate {
+  const first = group[0] as CreditEvidenceCandidate;
+  if (group.length === 1) return first;
+
+  const maxSpecificity = Math.max(
+    ...group.map((candidate) => creditSourceSpecificity(candidate.source)),
+  );
+  const primary = group.filter(
+    (candidate) => creditSourceSpecificity(candidate.source) === maxSpecificity,
+  );
+  const secondary = group.filter(
+    (candidate) => creditSourceSpecificity(candidate.source) < maxSpecificity,
+  );
+
+  const chosen = primary[0] as CreditEvidenceCandidate;
+  const chosenKey = parsedResultKey(chosen.parsed);
+  const primaryKeys = new Set(
+    primary.map((candidate) => parsedResultKey(candidate.parsed)),
+  );
+  if (primaryKeys.size > 1) {
+    return {
+      ...chosen,
+      parsed: { ok: false, reason: "conflicting_values" },
+    };
+  }
+
+  for (const fallback of secondary) {
+    if (parsedResultKey(fallback.parsed) === chosenKey) continue;
+    const refinedSectionDefault =
+      chosen.parsed.ok &&
+      fallback.parsed.ok &&
+      !fallback.explicitSystem &&
+      normalizedCreditNumber(chosen.parsed.credits.value) ===
+        normalizedCreditNumber(fallback.parsed.credits.value);
+    if (!refinedSectionDefault) {
+      return {
+        ...chosen,
+        parsed: { ok: false, reason: "conflicting_values" },
+      };
+    }
+  }
+
+  return chosen;
+}
 
 function findPairValueOffset(
   section: StructuredSection,
@@ -430,16 +502,17 @@ function resolveCreditEvidence(
   citation: CandidateMatch | null;
   reason: CreditParseFailureReason | "placeholder" | null;
 } {
-  const candidatesBySpan = new Map<string, CreditEvidenceCandidate>();
+  const candidatesBySpan = new Map<string, CreditEvidenceCandidate[]>();
   let sawDeclaration = false;
   let sawPlaceholder = false;
 
   const addCandidate = (candidate: CreditEvidenceCandidate) => {
-    const { page, section, selector, startOffset, endOffset } =
-      candidate.locator;
-    const key = `${page ?? ""}|${section ?? ""}|${selector ?? ""}|${startOffset}|${endOffset}`;
-    if (!candidatesBySpan.has(key)) {
-      candidatesBySpan.set(key, candidate);
+    const key = creditSpanKey(candidate);
+    const existing = candidatesBySpan.get(key);
+    if (existing) {
+      existing.push(candidate);
+    } else {
+      candidatesBySpan.set(key, [candidate]);
     }
   };
 
@@ -449,6 +522,7 @@ function resolveCreditEvidence(
     section: StructuredSection | null,
     selector: string | null | undefined,
     baseOffset: number,
+    source: CreditCandidateSource,
     lineStart?: number,
   ) => {
     const trimmed = rawText.trim();
@@ -478,6 +552,8 @@ function resolveCreditEvidence(
             endOffset: trimmedOffset + trimmed.length,
           },
           parsed: bare,
+          source,
+          explicitSystem: detectExplicitCreditSystem(trimmed) !== null,
         });
         return;
       }
@@ -500,15 +576,19 @@ function resolveCreditEvidence(
           endOffset,
         },
         parsed: hit.parsed,
+        source,
+        explicitSystem: detectExplicitCreditSystem(hit.text) !== null,
       });
     }
   };
 
-  for (const rule of rules) {
+  for (const [ruleIndex, rule] of rules.entries()) {
     if (interrupted && !rule.sectionHeadingPattern) continue;
 
     if (rule.selector && htmlResult) {
+      let selectorHitIndex = 0;
       for (const hit of htmlResult.querySelectorAll(rule.selector)) {
+        const hitIndex = selectorHitIndex++;
         const safeLines = stripInlinePiiLines(
           hit.text.split("\n"),
           profile.pii?.inlineLabelPatterns,
@@ -520,7 +600,9 @@ function resolveCreditEvidence(
           rule,
           scrubbed.text,
           {
-            id: "html-selector",
+            id: hit.selector
+              ? `html-selector:${hit.selector}`
+              : `html-selector:${ruleIndex}:${hitIndex}`,
             heading: hit.section,
             path: hit.section ? [hit.section] : [],
             page: null,
@@ -531,6 +613,7 @@ function resolveCreditEvidence(
           },
           hit.selector,
           0,
+          "selector",
         );
       }
     }
@@ -542,7 +625,7 @@ function resolveCreditEvidence(
           matchesRegex(section.heading, rule.sectionHeadingPattern) &&
           section.text.length > 0
         ) {
-          inspectTarget(rule, section.text, section, undefined, 0);
+          inspectTarget(rule, section.text, section, undefined, 0, "section");
         }
       }
     }
@@ -570,6 +653,7 @@ function resolveCreditEvidence(
               section,
               pair.selector ?? (profile.originalHtmlAnchors ? null : undefined),
               offset,
+              "label",
             );
           }
         }
@@ -593,6 +677,7 @@ function resolveCreditEvidence(
                 section,
                 undefined,
                 lineStart + colonIdx + 1,
+                "label",
                 profile.pii?.pdfLiteralEvidence ? lineStart : undefined,
               );
             } else if (rule.valuePattern) {
@@ -608,6 +693,7 @@ function resolveCreditEvidence(
                 section,
                 undefined,
                 lineStart + Math.max(offset, 0),
+                "label",
                 profile.pii?.pdfLiteralEvidence ? lineStart : undefined,
               );
             }
@@ -617,7 +703,7 @@ function resolveCreditEvidence(
     }
   }
 
-  const candidates = [...candidatesBySpan.values()];
+  const candidates = [...candidatesBySpan.values()].map(resolveSpanCandidates);
   if (candidates.length === 0) {
     if (sawPlaceholder) {
       return { credits: null, citation: null, reason: "placeholder" };

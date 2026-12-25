@@ -1153,4 +1153,110 @@ describe("quality report flags incomplete or doubtful guides for review (I1-06)"
       "Line One Fictitious\nLine Two Fictitious",
     );
   });
+
+  it("distinguishes credit spans by section identity, lets labels refine section defaults, and abstains on same-span conflicts", async () => {
+    const htmlWithNestedLabel = new TextEncoder().encode(`<html><body>
+      <h1>Synthetic Credits Precedence</h1>
+      <p>Code: SYN-409</p>
+      <h2>Credits and grades</h2>
+      <dl><dt>ECTS</dt><dd>6 credits</dd></dl>
+      <h2>Description</h2>
+      <p>Synthetic syllabus body.</p>
+    </body></html>`);
+
+    const makeHtmlProfile = (
+      creditsRules: ConnectorExtractionProfile["fields"]["credits"],
+    ): ConnectorExtractionProfile => ({
+      profileId: "fictitious-credit-evidence-html",
+      version: "1.0.0",
+      format: "html",
+      fields: {
+        code: [{ labelPattern: /^Code$/i }],
+        title: [{ selector: "h1" }],
+        credits: creditsRules,
+        contents: [{ sectionHeadingPattern: /^Description$/i }],
+      },
+    });
+
+    const sectionRule = {
+      sectionHeadingPattern: /^Credits and grades$/i,
+      creditEvidence: "unit_bound" as const,
+      defaultCreditSystem: "CP",
+    };
+    const ectsLabelRule = {
+      labelPattern: /^ECTS$/i,
+      creditEvidence: "unit_bound_or_bare_number" as const,
+      defaultCreditSystem: "ECTS",
+    };
+
+    // Order-independent: section rule before label rule AND label rule before section rule
+    // both resolve to ECTS and keep the label's more specific citation selector.
+    for (const rules of [
+      [sectionRule, ectsLabelRule],
+      [ectsLabelRule, sectionRule],
+    ]) {
+      const res = await extractDocument(
+        {
+          bytes: htmlWithNestedLabel,
+          contentType: "text/html; charset=utf-8",
+        },
+        makeHtmlProfile(rules),
+      );
+      expect(res.fields.credits).toEqual({
+        value: "6",
+        system: "ECTS",
+        raw: "6 credits",
+      });
+      expect(res.qualityReport.needsReview).toBe(false);
+      const frag = res.fragments.find((f) => f.field === "credits");
+      expect(frag?.text).toBe("6 credits");
+      expect(frag?.locator.selector).toContain("dd");
+    }
+
+    // Equal-specificity rules disagreeing on the same span must abstain.
+    const equalConflictProfile = makeHtmlProfile([
+      {
+        labelPattern: /^ECTS$/i,
+        creditEvidence: "unit_bound_or_bare_number",
+        defaultCreditSystem: "CP",
+      },
+      ectsLabelRule,
+    ]);
+    const conflictRes = await extractDocument(
+      { bytes: htmlWithNestedLabel, contentType: "text/html; charset=utf-8" },
+      equalConflictProfile,
+    );
+    expect(conflictRes.fields.credits).toBeNull();
+    expect(conflictRes.fragments.some((f) => f.field === "credits")).toBe(
+      false,
+    );
+    expect(conflictRes.qualityReport.needsReview).toBe(true);
+    expect(conflictRes.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+
+    // Two distinct sections with identical heading and offsets must abstain.
+    const duplicateSectionsHtml = new TextEncoder().encode(`<html><body>
+      <h1>Synthetic Duplicate Sections</h1>
+      <p>Code: SYN-409</p>
+      <h2>Credits and grades</h2>
+      <p>6 CP</p>
+      <h2>Workload</h2>
+      <p>180 hours</p>
+      <h2>Credits and grades</h2>
+      <p>9 CP</p>
+      <h2>Description</h2>
+      <p>Synthetic syllabus body.</p>
+    </body></html>`);
+    const dupRes = await extractDocument(
+      { bytes: duplicateSectionsHtml, contentType: "text/html; charset=utf-8" },
+      makeHtmlProfile([sectionRule]),
+    );
+    expect(dupRes.fields.credits).toBeNull();
+    expect(dupRes.fragments.some((f) => f.field === "credits")).toBe(false);
+    expect(dupRes.qualityReport.needsReview).toBe(true);
+    expect(dupRes.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+  });
 });

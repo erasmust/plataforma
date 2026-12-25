@@ -126,11 +126,15 @@ export function findUnitBoundCreditMatches(
   return matches;
 }
 
-function detectCreditSystem(raw: string, defaultSystem?: string): string {
+export function detectExplicitCreditSystem(raw: string): string | null {
   for (const { pattern, system } of CREDIT_SYSTEM_PATTERNS) {
     if (pattern.test(raw)) return system;
   }
-  return defaultSystem ?? "unknown";
+  return null;
+}
+
+function detectCreditSystem(raw: string, defaultSystem?: string): string {
+  return detectExplicitCreditSystem(raw) ?? defaultSystem ?? "unknown";
 }
 
 function isZeroDecimal(exactValue: string): boolean {

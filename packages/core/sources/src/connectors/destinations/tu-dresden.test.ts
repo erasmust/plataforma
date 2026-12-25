@@ -671,6 +671,26 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
       { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
     ],
     [
+      "nested ECTS label with generic credits unit inside Credits and grades",
+      ["Credits and grades", "ECTS: 6 credits"],
+      {
+        value: "6",
+        system: "ECTS",
+        raw: "6 credits",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "nested ECTS label with generic credits unit after exam duration inside Credits and grades",
+      ["Credits and grades", "Written exam (90 min).", "ECTS: 6 credits"],
+      {
+        value: "6",
+        system: "ECTS",
+        raw: "6 credits",
+        section: "Credits and grades",
+      },
+    ],
+    [
       "6 ECTS followed by new sentence starting with Credit points on next line",
       [
         "Credits and grades",
@@ -854,6 +874,56 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
     [
       "conflict between Credits and grades and ECTS label",
       ["ECTS: 9", "Credits and grades", "Written exam (90 min). 6 CP."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "two Credits and grades sections on same page with identical offsets and conflicting figures",
+      [
+        "Credits and grades",
+        "6 CP",
+        "Workload",
+        "180 hours",
+        "Credits and grades",
+        "9 CP",
+      ],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "two Credits and grades sections on same page with identical offsets and repeated figures",
+      [
+        "Credits and grades",
+        "6 CP",
+        "Workload",
+        "180 hours",
+        "Credits and grades",
+        "6 CP",
+      ],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "two inline Credits and grades sections on same page with identical offsets",
+      [
+        "Credits and grades 6 CP",
+        "Workload 180 hours",
+        "Credits and grades 9 CP",
+      ],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "Credits and grades with conflicting nested ECTS label and CP figure",
+      ["Credits and grades", "ECTS: 6 credits", "6 CP can be earned."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "two Credits and grades sections with nested ECTS labels at identical offsets",
+      [
+        "Credits and grades",
+        "ECTS: 6 credits",
+        "Workload",
+        "180 hours",
+        "Credits and grades",
+        "ECTS: 9 credits",
+      ],
       "doubtful:credits:conflicting_values",
     ],
   ])(
