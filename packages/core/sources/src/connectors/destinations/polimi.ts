@@ -33,7 +33,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.1";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.2";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -74,6 +74,43 @@ function rowLabels(row: HTMLElement) {
 }
 
 const TEACHING_ROLE = /lecturer|docent[ei]|titolare|co-titolari/i;
+
+const POLIMI_LECTURER_SPLIT =
+  "l\\s?e\\s?c\\s?t\\s?u\\s?r\\s?e\\s?r(?:\\s?\\(\\s?s\\s?\\)|\\s?s)?";
+const POLIMI_TITOLARE_SPLIT = "t\\s?i\\s?t\\s?o\\s?l\\s?a\\s?r\\s?[ei]";
+const POLIMI_COTITOLARI_SPLIT =
+  "c\\s?o\\s?-?\\s?t\\s?i\\s?t\\s?o\\s?l\\s?a\\s?r\\s?[ei]";
+const POLIMI_DOCENTE_SPLIT = "d\\s?o\\s?c\\s?e\\s?n\\s?t\\s?[ei]";
+
+const POLIMI_STAFF_HEADING_PATTERNS: RegExp[] = [
+  new RegExp(`^${POLIMI_LECTURER_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
+  new RegExp(`^${POLIMI_DOCENTE_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
+  new RegExp(`^${POLIMI_TITOLARE_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
+  new RegExp(`^${POLIMI_COTITOLARI_SPLIT}(?=$|[\\s:：/–—(-])`, "i"),
+];
+
+const POLIMI_STAFF_COLUMN_PATTERNS: RegExp[] = [
+  new RegExp(`^${POLIMI_LECTURER_SPLIT}$`, "i"),
+  new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
+  new RegExp(
+    `^${POLIMI_TITOLARE_SPLIT}(?:\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?$`,
+    "i",
+  ),
+  new RegExp(`^${POLIMI_COTITOLARI_SPLIT}$`, "i"),
+];
+
+const POLIMI_STAFF_LABEL_PATTERNS: RegExp[] = [
+  new RegExp(
+    `^${POLIMI_LECTURER_SPLIT}(?:\\s*:\\s*${POLIMI_TITOLARE_SPLIT}\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?$`,
+    "i",
+  ),
+  new RegExp(
+    `^${POLIMI_TITOLARE_SPLIT}(?:\\s*\\(\\s*${POLIMI_COTITOLARI_SPLIT}\\s*\\))?$`,
+    "i",
+  ),
+  new RegExp(`^${POLIMI_COTITOLARI_SPLIT}$`, "i"),
+  new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
+];
 
 function hasCourseNumber(text: string) {
   return /\d{5}/.test(text.replace(/\s+/g, ""));
@@ -130,7 +167,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.1",
+  version: "1.2.2",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: [
@@ -153,22 +190,11 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       "[data-section='lecturers']",
       "a[href*='RicercaPerDocentiPublic.do']",
     ],
-    sectionHeadingPatterns: [
-      /^lecturer(?:\(s\)|s)?\b/i,
-      /^docent[ei]\b/i,
-      /^titolare\b/i,
-    ],
-    tableColumnPatterns: [
-      /^lecturer(?:\(s\)|s)?$/i,
-      /^docent[ei]$/i,
-      /^titolare(?:\s*\(co-titolari\))?$/i,
-    ],
-    inlineLabelPatterns: [
-      /^lecturer(?:\(s\)|s)?(?:\s*:\s*titolare\s*\(co-titolari\))?$/i,
-      /^titolare(?:\s*\(co-titolari\))?$/i,
-      /^co-titolari$/i,
-      /^docent[ei]$/i,
-    ],
+    sectionHeadingPatterns: [...POLIMI_STAFF_HEADING_PATTERNS],
+    tableColumnPatterns: [...POLIMI_STAFF_COLUMN_PATTERNS],
+    htmlNameLabels: [...POLIMI_STAFF_LABEL_PATTERNS],
+    inlineLabelPatterns: [...POLIMI_STAFF_LABEL_PATTERNS],
+    htmlStructuredInlineFields: true,
     personalUrlPatterns: [
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
@@ -484,7 +510,218 @@ export type DiscoverPolimiGuidesResult =
     };
 
 const POLIMI_TEACHER_HEADER_PATTERN =
-  /\b(?:lecturer(?:\(s\)|s)?|docent[ei]|titolare)\b/i;
+  /\b(?:lecturer(?:\(s\)|s)?|docent[ei]|titolar[ei]|co-?titolar[ei])\b/i;
+
+const MANIFESTO_TITLE_HEADER =
+  /^(?:course\s+title|course|insegnamento|denominazione)$/i;
+const MANIFESTO_KNOWN_HEADER =
+  /^(?:id\s+code|course\s+code|code|cod\.?|codice|course\s+title|course|insegnamento|denominazione|cfu|ects|credits?(?:\s*\(cfu(?:\s*\/\s*ects)?\))?|period|periodo|semester|semestre|ssd)$/i;
+const MANIFESTO_GUIDE_LINK =
+  /SchedaPublic\.do|id_servizio=178|EVN_DETTAGLIO_RIGA_MANIFESTO/i;
+
+type ManifestoCell = {
+  node: HTMLElement;
+  start: number;
+  end: number;
+  rowEnd: number;
+};
+
+type ManifestoHeaderState = {
+  width: number;
+  teacherCols: Set<number>;
+  titleCols: Map<number, number>;
+};
+
+function parseSpan(cell: HTMLElement, attr: "colspan" | "rowspan"): number {
+  const parsed = Number(
+    /^\+?\d+/.exec(cell.getAttribute(attr)?.trim() ?? "")?.[0] ?? 1,
+  );
+  if (!Number.isFinite(parsed)) return 1;
+  return attr === "colspan"
+    ? Math.max(1, Math.min(parsed, 1_000))
+    : Math.max(0, Math.min(parsed, 65_534));
+}
+
+function isManifestoTeacherHeader(text: string): boolean {
+  return (
+    Boolean(text) &&
+    !COURSE_PREFIX.test(text) &&
+    (POLIMI_TEACHER_HEADER_PATTERN.test(text) || isTeachingLabel(text))
+  );
+}
+
+function isManifestoGuideLink(anchor: HTMLElement): boolean {
+  return MANIFESTO_GUIDE_LINK.test(anchor.getAttribute("href") ?? "");
+}
+
+function layoutManifestoRows(rows: readonly HTMLElement[]): ManifestoCell[][] {
+  const placedRows: ManifestoCell[][] = [];
+  const occupied = new Map<number, number>();
+  let group: HTMLElement | null = null;
+  for (const [rowIndex, row] of rows.entries()) {
+    if (row.parentNode !== group) {
+      group = row.parentNode;
+      occupied.clear();
+    }
+    const direct = row
+      .querySelectorAll("th, td")
+      .filter((cell) => cell.parentNode === row);
+    const placed: ManifestoCell[] = [];
+    let col = 0;
+    for (const node of direct) {
+      while ((occupied.get(col) ?? 0) > rowIndex) col++;
+      const start = col;
+      const end = start + parseSpan(node, "colspan");
+      const rowSpan = parseSpan(node, "rowspan");
+      const rowEnd =
+        rowSpan === 0 ? rows.length : rowIndex + Math.max(1, rowSpan);
+      if (rowEnd > rowIndex + 1) {
+        for (let c = start; c < end; c++) {
+          occupied.set(c, Math.max(occupied.get(c) ?? 0, rowEnd));
+        }
+      }
+      placed.push({ node, start, end, rowEnd });
+      col = end;
+    }
+    placedRows.push(placed);
+  }
+  return placedRows;
+}
+
+function classifyManifestoRow(
+  row: HTMLElement,
+  placed: readonly ManifestoCell[],
+  rowIndex: number,
+  headerRowSpanEnd: number,
+  colspanCols: ReadonlySet<number>,
+): "data" | "header" | "banner" {
+  if (placed.length === 0) return "banner";
+  if (
+    row
+      .querySelectorAll("a[href]")
+      .some((a) => a.closest("tr") === row && isManifestoGuideLink(a))
+  ) {
+    return "data";
+  }
+  const texts = placed.map(({ node }) => normalizeLine(node.text));
+  if (texts.some((t) => /^\d{5,8}$/.test(t) || COURSE_PREFIX.test(t))) {
+    return "data";
+  }
+  const hasTeacher = texts.some(isManifestoTeacherHeader);
+  const knownCount = texts.filter((t) =>
+    MANIFESTO_KNOWN_HEADER.test(normalizePiiLabel(t)),
+  ).length;
+  const only = placed.length === 1 ? placed[0] : undefined;
+  if (only && only.end - only.start > 1 && !hasTeacher && knownCount === 0) {
+    return "banner";
+  }
+  if (row.parentNode?.tagName === "THEAD") return "header";
+  if (
+    placed.some(
+      ({ node }) =>
+        node.tagName === "TH" &&
+        !/^row(?:group)?$/i.test(node.getAttribute("scope")?.trim() ?? ""),
+    )
+  ) {
+    return "header";
+  }
+  if (hasTeacher || knownCount >= 2 || headerRowSpanEnd > rowIndex) {
+    return "header";
+  }
+  if (
+    colspanCols.size > 0 &&
+    !texts.some((t) => /^\d{1,2}(?:[.,]\d+)?(?:\s*(?:cfu|ects))?$/i.test(t)) &&
+    placed.some(({ node }) => normalizeLine(node.text).length > 0) &&
+    placed.every(
+      ({ node, start, end }) =>
+        normalizeLine(node.text).length === 0 ||
+        Array.from({ length: end - start }, (_, i) => start + i).every((c) =>
+          colspanCols.has(c),
+        ),
+    )
+  ) {
+    return "header";
+  }
+  return "data";
+}
+
+function updateManifestoHeader(
+  header: ManifestoHeaderState,
+  placed: readonly ManifestoCell[],
+  level: number,
+): void {
+  for (const { node, start, end } of placed) {
+    if (end > header.width) header.width = end;
+    const text = normalizeLine(node.text);
+    const label = normalizePiiLabel(text);
+    const teacher = isManifestoTeacherHeader(text);
+    const title = !teacher && MANIFESTO_TITLE_HEADER.test(label);
+    for (let c = start; c < end; c++) {
+      if (teacher) {
+        header.teacherCols.add(c);
+        header.titleCols.delete(c);
+      } else if (!header.teacherCols.has(c)) {
+        if (title) header.titleCols.set(c, level);
+        else if (label) header.titleCols.delete(c);
+      }
+    }
+  }
+}
+
+function cleanManifestoText(raw: string): string {
+  if (!raw) return "";
+  const scrubbed = scrubPiiText(raw, polimiExtractionProfile.pii);
+  if (
+    sumPiiBreakdown(scrubbed.breakdown) > 0 ||
+    isManifestoTeacherHeader(raw)
+  ) {
+    return "";
+  }
+  return scrubbed.text;
+}
+
+function resolveManifestoTitle(
+  surviving: readonly ManifestoCell[],
+  header: ManifestoHeaderState | null,
+  link: HTMLElement,
+  linkCell: ManifestoCell,
+  code: string,
+): string {
+  const linkTitle = cleanManifestoText(normalizeLine(link.text));
+  if (linkTitle && linkTitle !== code && !/^\d{5,8}$/.test(linkTitle)) {
+    return linkTitle;
+  }
+
+  if (header && header.titleCols.size > 0) {
+    const maxLevel = Math.max(...header.titleCols.values());
+    const deepest = new Set(
+      [...header.titleCols.entries()]
+        .filter(([, level]) => level === maxLevel)
+        .map(([col]) => col),
+    );
+    const candidates: string[] = [];
+    for (const cell of surviving) {
+      const cols = Array.from(
+        { length: cell.end - cell.start },
+        (_, i) => cell.start + i,
+      );
+      if (!cols.some((c) => deepest.has(c))) continue;
+      if (!cols.every((c) => header.titleCols.has(c))) return "";
+      const text = cleanManifestoText(normalizeLine(cell.node.text));
+      if (text && text !== code && !/^\d{5,8}$/.test(text)) {
+        candidates.push(text);
+      }
+    }
+    const distinct = new Set(candidates);
+    return distinct.size === 1 ? (candidates[0] ?? "") : "";
+  }
+
+  const ownText = cleanManifestoText(normalizeLine(linkCell.node.text));
+  if (ownText && ownText !== code && !/^\d{5,8}$/.test(ownText)) {
+    return ownText;
+  }
+  return "";
+}
 
 /**
  * Parses Politecnico di Milano `ManifestoPublic.do` HTML after stripping
@@ -516,38 +753,6 @@ export function parsePolimiManifestoHtml(
     droppedTeacherCells++;
   }
 
-  for (const table of root.querySelectorAll("table")) {
-    const rows = table
-      .querySelectorAll("tr")
-      .filter((r) => r.closest("table") === table);
-    const headerRow = rows.find((r) =>
-      r.querySelectorAll("th").some((th) => th.parentNode === r),
-    );
-    if (!headerRow) continue;
-    const piiCols = new Set<number>();
-    headerRow
-      .querySelectorAll("th, td")
-      .filter((c) => c.parentNode === headerRow)
-      .forEach((cell, idx) => {
-        if (POLIMI_TEACHER_HEADER_PATTERN.test(normalizeLine(cell.text))) {
-          piiCols.add(idx);
-        }
-      });
-    if (piiCols.size === 0) continue;
-    for (const row of rows) {
-      const cells = row
-        .querySelectorAll("th, td")
-        .filter((c) => c.parentNode === row);
-      cells.forEach((cell, idx) => {
-        if (!piiCols.has(idx)) return;
-        if (row !== headerRow && normalizeLine(cell.text).length > 0) {
-          droppedTeacherCells++;
-        }
-        cell.remove();
-      });
-    }
-  }
-
   const guides: PolimiDiscoveredGuide[] = [];
   const seenUrls = new Set<string>();
 
@@ -555,31 +760,82 @@ export function parsePolimiManifestoHtml(
     const rows = table
       .querySelectorAll("tr")
       .filter((r) => r.closest("table") === table);
-    const headerRow = rows.find((r) =>
-      r.querySelectorAll("th").some((th) => th.parentNode === r),
-    );
-    const headerTexts = headerRow
-      ? headerRow
-          .querySelectorAll("th, td")
-          .filter((c) => c.parentNode === headerRow)
-          .map((c) => normalizeLine(c.text))
-      : [];
-    const titleColIdx = headerTexts.findIndex((h) =>
-      /^(?:course\s+title|course|insegnamento|denominazione)$/i.test(h),
-    );
+    const placedRows = layoutManifestoRows(rows);
+    let header: ManifestoHeaderState | null = null;
+    let inHeader = false;
+    let headerRowSpanEnd = 0;
+    let colspanCols = new Set<number>();
 
-    for (const row of rows) {
-      const link = row.querySelectorAll("a[href]").find((a) => {
-        const href = a.getAttribute("href") ?? "";
-        return (
-          /SchedaPublic\.do/i.test(href) ||
-          /id_servizio=178/i.test(href) ||
-          /EVN_DETTAGLIO_RIGA_MANIFESTO/i.test(href)
-        );
-      });
-      if (!link) continue;
+    for (const [rowIndex, row] of rows.entries()) {
+      const placed = placedRows[rowIndex] ?? [];
+      const kind = classifyManifestoRow(
+        row,
+        placed,
+        rowIndex,
+        inHeader ? headerRowSpanEnd : 0,
+        inHeader ? colspanCols : new Set<number>(),
+      );
+      if (kind === "banner") continue;
+      if (kind === "header") {
+        if (!inHeader || !header) {
+          header = { width: 0, teacherCols: new Set(), titleCols: new Map() };
+          headerRowSpanEnd = 0;
+        }
+        inHeader = true;
+        updateManifestoHeader(header, placed, rowIndex);
+        colspanCols = new Set<number>();
+        for (const cell of placed) {
+          headerRowSpanEnd = Math.max(headerRowSpanEnd, cell.rowEnd);
+          if (cell.end - cell.start > 1) {
+            for (let c = cell.start; c < cell.end; c++) colspanCols.add(c);
+          }
+        }
+        continue;
+      }
 
-      const href = link.getAttribute("href")?.trim();
+      inHeader = false;
+      headerRowSpanEnd = 0;
+      colspanCols = new Set<number>();
+
+      const rowWidth = placed.reduce((max, c) => Math.max(max, c.end), 0);
+      const hasTeacherCols = (header?.teacherCols.size ?? 0) > 0;
+      const minTeacherCol = hasTeacherCols
+        ? Math.min(...(header?.teacherCols ?? []))
+        : Number.POSITIVE_INFINITY;
+      const shifted =
+        hasTeacherCols && header !== null && rowWidth > header.width;
+
+      const surviving: ManifestoCell[] = [];
+      for (const cell of placed) {
+        const overlapsTeacher =
+          (shifted && cell.start >= minTeacherCol) ||
+          (header !== null &&
+            Array.from(
+              { length: cell.end - cell.start },
+              (_, i) => cell.start + i,
+            ).some((c) => header?.teacherCols.has(c)));
+        if (overlapsTeacher) {
+          if (normalizeLine(cell.node.text).length > 0) droppedTeacherCells++;
+          cell.node.remove();
+          continue;
+        }
+        surviving.push(cell);
+      }
+      if (shifted) continue;
+
+      let linkMatch: { link: HTMLElement; cell: ManifestoCell } | null = null;
+      for (const cell of surviving) {
+        const found = cell.node
+          .querySelectorAll("a[href]")
+          .find((a) => a.closest("tr") === row && isManifestoGuideLink(a));
+        if (found) {
+          linkMatch = { link: found, cell };
+          break;
+        }
+      }
+      if (!linkMatch) continue;
+
+      const href = linkMatch.link.getAttribute("href")?.trim();
       if (!href) continue;
       let resolved: string;
       try {
@@ -592,21 +848,10 @@ export function parsePolimiManifestoHtml(
         continue;
       }
       if (seenUrls.has(resolved)) continue;
-      seenUrls.add(resolved);
 
-      const rawCells = row
-        .querySelectorAll("td")
-        .filter((cell) => cell.parentNode === row)
-        .map(
-          (cell) =>
-            scrubPiiText(normalizeLine(cell.text), polimiExtractionProfile.pii)
-              .text,
-        );
-      const cells = rawCells.filter(Boolean);
-      const linkTitle = scrubPiiText(
-        normalizeLine(link.text),
-        polimiExtractionProfile.pii,
-      ).text;
+      const cells = surviving
+        .map(({ node }) => cleanManifestoText(normalizeLine(node.text)))
+        .filter(Boolean);
       const code = cells.find((c) => /^\d{5,8}$/.test(c)) ?? cells[0] ?? "";
       const credits =
         cells.find(
@@ -619,22 +864,16 @@ export function parsePolimiManifestoHtml(
             c,
           ),
         ) ?? null;
-      const colTitle =
-        titleColIdx >= 0 ? (rawCells[titleColIdx] ?? "").trim() : "";
-      const title =
-        linkTitle ||
-        colTitle ||
-        cells.find(
-          (c) =>
-            c !== code &&
-            c !== credits &&
-            c !== period &&
-            !/^[A-Z]{2,5}(?:-[A-Z0-9]+)?\/\d{2}[A-Z]?$/i.test(c) &&
-            c.length > 3,
-        ) ||
-        "";
+      const title = resolveManifestoTitle(
+        surviving,
+        header,
+        linkMatch.link,
+        linkMatch.cell,
+        code,
+      );
 
       if (!code || !title) continue;
+      seenUrls.add(resolved);
       guides.push({ code, title, credits, period, guideUrl: resolved });
     }
   }
