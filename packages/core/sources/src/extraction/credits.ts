@@ -18,12 +18,113 @@ const CREDIT_SYSTEM_PATTERNS: { pattern: RegExp; system: string }[] = [
   { pattern: /\bCATS\b/i, system: "CATS" },
 ];
 
+export type CreditParseFailureReason =
+  | "credit_range"
+  | "non_positive_credits"
+  | "unparseable_credits"
+  | "conflicting_values";
+
 export type CreditParseResult =
   | { ok: true; credits: ExtractedCredits }
   | {
       ok: false;
       reason: "credit_range" | "non_positive_credits" | "unparseable_credits";
     };
+
+export type UnitBoundCreditParseResult =
+  | { ok: true; credits: ExtractedCredits }
+  | {
+      ok: false;
+      reason: CreditParseFailureReason;
+    };
+
+export type UnitBoundCreditMatch = {
+  text: string;
+  startOffset: number;
+  endOffset: number;
+  parsed: UnitBoundCreditParseResult;
+};
+
+const CREDIT_NUM = String.raw`[-−]?(?:\d+(?:[.,]\d+)?|[.,]\d+)`;
+const CREDIT_CONNECTOR = String.raw`(?:[ \t]*(?:\n[ \t]*)?(?:[-–—/+]|\b(?:[Tt][Oo]|[Bb][Ii][Ss]|[Aa]|[Oo][Rr]|[Oo][Dd][Ee][Rr]|[Aa][Nn][Dd]|[Uu][Nn][Dd])\b)[ \t]*(?:\n[ \t]*)?)`;
+const INLINE_WS = String.raw`[ \t]+`;
+const BREAK_WS = String.raw`[ \t]*\n[ \t]*`;
+const CREDIT_POINTS_INLINE = `[Cc]redit(?:${INLINE_WS}[Pp]oints?|${BREAK_WS}points?)`;
+const CREDIT_POINTS_LOWER = `credit(?:${INLINE_WS}points?|${BREAK_WS}points?)`;
+const ECTS_SUFFIX = String.raw`(?:${INLINE_WS}(?:${CREDIT_POINTS_INLINE}|[Cc]redits|[Pp]oints?)|${BREAK_WS}(?:${CREDIT_POINTS_LOWER}|credits|points?)(?![ \t]*:))`;
+
+const SAME_LINE_CREDIT_UNIT = `(?:[Ee][Cc][Tt][Ss]${ECTS_SUFFIX}?|${CREDIT_POINTS_INLINE}|[Cc]redits|[Ll]eistungspunkte?|[Cc][Pp]|[Ll][Pp])`;
+const CROSS_LINE_CREDIT_UNIT = String.raw`(?:(?:ECTS${ECTS_SUFFIX}?|${CREDIT_POINTS_LOWER}|credits|[Ll]eistungspunkte?|CP|LP)(?![ \t]*:))`;
+
+// Matches a credit figure directly bound to a credit unit, capturing any
+// attached range/choice/sum or sign/malformed decimal as one span so ambiguous
+// expressions fail closed instead of matching a trailing suffix (e.g. "6 CP"
+// inside "3-6 CP" or "-6 CP").
+const UNIT_BOUND_CREDIT_PATTERN = new RegExp(
+  String.raw`(?<![\w.,-])(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}|${BREAK_WS}${CROSS_LINE_CREDIT_UNIT})\b`,
+  "g",
+);
+
+const BARE_CREDIT_PATTERN = new RegExp(
+  String.raw`^(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?\.?$`,
+);
+
+const RANGE_CONNECTOR_PATTERN = /(?:[-–—/]|\b(?:to|bis|a|or|oder)\b)/i;
+
+function classifyCompoundCredit(
+  compoundSuffix: string,
+): "credit_range" | "conflicting_values" {
+  return RANGE_CONNECTOR_PATTERN.test(compoundSuffix)
+    ? "credit_range"
+    : "conflicting_values";
+}
+
+/**
+ * Parses a standalone numeric credit value (without extra words) for dedicated
+ * credit labels such as `Credit points: 6` or `ECTS: 6`. Returns `null` when
+ * the text contains non-numeric prose (e.g. `90 min` or `6 CP`) so callers
+ * fall back to unit-bound matching.
+ */
+export function parseBareCreditValue(
+  rawInput: string,
+  defaultSystem?: string,
+): UnitBoundCreditParseResult | null {
+  const raw = rawInput.trim();
+  if (!raw) return null;
+  const match = BARE_CREDIT_PATTERN.exec(raw);
+  if (!match) return null;
+  if (match[2]) {
+    return { ok: false, reason: classifyCompoundCredit(match[2]) };
+  }
+  return parseExactCredits(raw, defaultSystem);
+}
+
+/**
+ * Finds all credit expressions in `rawInput` whose figure is directly linked
+ * to a credit unit (`CP`, `credit points`, `credits`, `ECTS`, `LP`,
+ * `Leistungspunkte`), scanning across line breaks and preserving exact offsets
+ * in `rawInput`. Non-credit figures such as `90 min`, `180 hours`, `4 SWS` or
+ * bare grade numbers are ignored.
+ */
+export function findUnitBoundCreditMatches(
+  rawInput: string,
+  defaultSystem?: string,
+): UnitBoundCreditMatch[] {
+  const matches: UnitBoundCreditMatch[] = [];
+  UNIT_BOUND_CREDIT_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null = UNIT_BOUND_CREDIT_PATTERN.exec(rawInput);
+  while (match !== null) {
+    const text = match[0];
+    const startOffset = match.index;
+    const endOffset = startOffset + text.length;
+    const parsed: UnitBoundCreditParseResult = match[2]
+      ? { ok: false, reason: classifyCompoundCredit(match[2]) }
+      : parseExactCredits(text, defaultSystem);
+    matches.push({ text, startOffset, endOffset, parsed });
+    match = UNIT_BOUND_CREDIT_PATTERN.exec(rawInput);
+  }
+  return matches;
+}
 
 function detectCreditSystem(raw: string, defaultSystem?: string): string {
   for (const { pattern, system } of CREDIT_SYSTEM_PATTERNS) {

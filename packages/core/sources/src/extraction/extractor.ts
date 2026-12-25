@@ -1,5 +1,11 @@
 import type { ContentNormalizer } from "../normalizer.ts";
-import { parseExactCredits } from "./credits.ts";
+import {
+  type CreditParseFailureReason,
+  findUnitBoundCreditMatches,
+  parseBareCreditValue,
+  parseExactCredits,
+  type UnitBoundCreditParseResult,
+} from "./credits.ts";
 import {
   isConditionalOrUnstructuredLanguage,
   parseLanguagesList,
@@ -381,6 +387,274 @@ function creditKey({ value, system }: ExtractedCredits) {
   ].join(".");
 }
 
+type CreditEvidenceCandidate = CandidateMatch & {
+  parsed: UnitBoundCreditParseResult;
+};
+
+function findPairValueOffset(
+  section: StructuredSection,
+  label: string,
+  value: string,
+  valueOffset: number | undefined,
+  usedOffsets: Set<number>,
+): number {
+  if (valueOffset !== undefined) return valueOffset;
+  let lineOffset = 0;
+  for (const line of section.lines) {
+    const colonIdx = line.indexOf(":");
+    if (colonIdx > 0 && line.slice(0, colonIdx).trim() === label) {
+      const afterColon = line.slice(colonIdx + 1);
+      const valIdx = afterColon.indexOf(value);
+      if (valIdx >= 0) {
+        const candidate = lineOffset + colonIdx + 1 + valIdx;
+        if (!usedOffsets.has(candidate)) {
+          usedOffsets.add(candidate);
+          return candidate;
+        }
+      }
+    }
+    lineOffset += line.length + 1;
+  }
+  return Math.max(section.text.indexOf(value), 0);
+}
+
+function resolveCreditEvidence(
+  rules: readonly FieldExtractionRule[],
+  cleanDoc: StructuredDocument,
+  htmlResult: ParsedHtmlResult | null,
+  profile: ConnectorExtractionProfile,
+  interrupted: boolean,
+  titleRows?: ReadonlyMap<StructuredSection, Set<number>>,
+): {
+  credits: ExtractedCredits | null;
+  citation: CandidateMatch | null;
+  reason: CreditParseFailureReason | "placeholder" | null;
+} {
+  const candidatesBySpan = new Map<string, CreditEvidenceCandidate>();
+  let sawDeclaration = false;
+  let sawPlaceholder = false;
+
+  const addCandidate = (candidate: CreditEvidenceCandidate) => {
+    const { page, section, selector, startOffset, endOffset } =
+      candidate.locator;
+    const key = `${page ?? ""}|${section ?? ""}|${selector ?? ""}|${startOffset}|${endOffset}`;
+    if (!candidatesBySpan.has(key)) {
+      candidatesBySpan.set(key, candidate);
+    }
+  };
+
+  const inspectTarget = (
+    rule: FieldExtractionRule,
+    rawText: string,
+    section: StructuredSection | null,
+    selector: string | null | undefined,
+    baseOffset: number,
+    lineStart?: number,
+  ) => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+    sawDeclaration = true;
+    if (isPlaceholder(trimmed, profile.placeholderPatterns)) {
+      sawPlaceholder = true;
+      return;
+    }
+
+    const leadingTrim = rawText.indexOf(trimmed);
+    const trimmedOffset = baseOffset + Math.max(leadingTrim, 0);
+
+    if (rule.creditEvidence === "unit_bound_or_bare_number") {
+      const bare = parseBareCreditValue(trimmed, rule.defaultCreditSystem);
+      if (bare) {
+        addCandidate({
+          text: trimmed,
+          ...(section ? { section } : {}),
+          ...(lineStart !== undefined ? { lineStart } : {}),
+          locator: {
+            page: section?.page ?? null,
+            section: section?.heading ?? null,
+            selector:
+              selector === undefined ? (section?.selector ?? null) : selector,
+            startOffset: trimmedOffset,
+            endOffset: trimmedOffset + trimmed.length,
+          },
+          parsed: bare,
+        });
+        return;
+      }
+    }
+
+    const hits = findUnitBoundCreditMatches(rawText, rule.defaultCreditSystem);
+    for (const hit of hits) {
+      const startOffset = baseOffset + hit.startOffset;
+      const endOffset = baseOffset + hit.endOffset;
+      addCandidate({
+        text: hit.text,
+        ...(section ? { section } : {}),
+        ...(lineStart !== undefined ? { lineStart } : {}),
+        locator: {
+          page: section?.page ?? null,
+          section: section?.heading ?? null,
+          selector:
+            selector === undefined ? (section?.selector ?? null) : selector,
+          startOffset,
+          endOffset,
+        },
+        parsed: hit.parsed,
+      });
+    }
+  };
+
+  for (const rule of rules) {
+    if (interrupted && !rule.sectionHeadingPattern) continue;
+
+    if (rule.selector && htmlResult) {
+      for (const hit of htmlResult.querySelectorAll(rule.selector)) {
+        const safeLines = stripInlinePiiLines(
+          hit.text.split("\n"),
+          profile.pii?.inlineLabelPatterns,
+          profile.pii?.inlineLinePatterns,
+        ).kept;
+        const scrubbed = scrubPiiText(safeLines.join("\n"), profile.pii);
+        if (!scrubbed.text) continue;
+        inspectTarget(
+          rule,
+          scrubbed.text,
+          {
+            id: "html-selector",
+            heading: hit.section,
+            path: hit.section ? [hit.section] : [],
+            page: null,
+            selector: hit.selector,
+            lines: scrubbed.text.split("\n"),
+            text: scrubbed.text,
+            pairs: [],
+          },
+          hit.selector,
+          0,
+        );
+      }
+    }
+
+    if (rule.sectionHeadingPattern) {
+      for (const section of cleanDoc.sections) {
+        if (
+          section.heading &&
+          matchesRegex(section.heading, rule.sectionHeadingPattern) &&
+          section.text.length > 0
+        ) {
+          inspectTarget(rule, section.text, section, undefined, 0);
+        }
+      }
+    }
+
+    if (rule.labelPattern) {
+      let matchedPairs = false;
+      for (const section of cleanDoc.sections) {
+        const usedOffsets = new Set<number>();
+        for (const pair of section.pairs) {
+          if (
+            !rule.matchWholeLine &&
+            matchesRegex(pair.label, rule.labelPattern)
+          ) {
+            matchedPairs = true;
+            const offset = findPairValueOffset(
+              section,
+              pair.label,
+              pair.value,
+              pair.valueOffset,
+              usedOffsets,
+            );
+            inspectTarget(
+              rule,
+              pair.value,
+              section,
+              pair.selector ?? (profile.originalHtmlAnchors ? null : undefined),
+              offset,
+            );
+          }
+        }
+      }
+      if (!matchedPairs) {
+        for (const section of cleanDoc.sections) {
+          let nextOffset = 0;
+          const reserved = titleRows?.get(section);
+          for (const [index, line] of section.lines.entries()) {
+            const lineStart = nextOffset;
+            nextOffset += line.length + 1;
+            if (reserved?.has(index)) continue;
+            if (!matchesRegex(line, rule.labelPattern)) continue;
+            const colonIdx = line.indexOf(":");
+            if (colonIdx > 0 && !rule.matchWholeLine) {
+              const rawVal = line.slice(colonIdx + 1);
+              if (!rawVal.trim()) continue;
+              inspectTarget(
+                rule,
+                rawVal,
+                section,
+                undefined,
+                lineStart + colonIdx + 1,
+                profile.pii?.pdfLiteralEvidence ? lineStart : undefined,
+              );
+            } else if (rule.valuePattern) {
+              const extracted = applyValuePattern(
+                line.trim(),
+                rule.valuePattern,
+              );
+              if (!extracted) continue;
+              const offset = line.indexOf(extracted);
+              inspectTarget(
+                rule,
+                extracted,
+                section,
+                undefined,
+                lineStart + Math.max(offset, 0),
+                profile.pii?.pdfLiteralEvidence ? lineStart : undefined,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const candidates = [...candidatesBySpan.values()];
+  if (candidates.length === 0) {
+    if (sawPlaceholder) {
+      return { credits: null, citation: null, reason: "placeholder" };
+    }
+    if (sawDeclaration) {
+      return { credits: null, citation: null, reason: "unparseable_credits" };
+    }
+    return { credits: null, citation: null, reason: null };
+  }
+
+  if (candidates.length === 1) {
+    const only = candidates[0] as CreditEvidenceCandidate;
+    if (sawPlaceholder) {
+      return { credits: null, citation: null, reason: "conflicting_values" };
+    }
+    if (!only.parsed.ok) {
+      return { credits: null, citation: null, reason: only.parsed.reason };
+    }
+    return {
+      credits: only.parsed.credits,
+      citation: only,
+      reason: null,
+    };
+  }
+
+  const failureReasons = new Set(
+    candidates.map((c) => (c.parsed.ok ? null : c.parsed.reason)),
+  );
+  const singleFailure =
+    failureReasons.size === 1 ? [...failureReasons][0] : null;
+  return {
+    credits: null,
+    citation: null,
+    reason: singleFailure ?? "conflicting_values",
+  };
+}
+
 function isMultiPartField(
   field: ExtractedFieldName,
 ): field is "contents" | "learningOutcomes" {
@@ -569,6 +843,27 @@ export async function extractDocument(
     const interrupted = courseSections?.fields.has(field);
     if (interrupted)
       doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+
+    if (
+      field === "credits" &&
+      rules.some((rule) => rule.creditEvidence !== undefined)
+    ) {
+      const resolved = resolveCreditEvidence(
+        rules,
+        cleanDoc,
+        htmlResult,
+        profile,
+        Boolean(interrupted),
+        sanitized.pdfTitles?.rows,
+      );
+      if (resolved.reason) {
+        doubtfulFields.push({ field: "credits", reason: resolved.reason });
+      } else if (resolved.credits && resolved.citation) {
+        fields.credits = resolved.credits;
+        pushDeclaration("credits", resolved.citation);
+      }
+      continue;
+    }
 
     if (field === "period" && pdfPeriods?.partial) {
       doubtfulFields.push({ field, reason: "unlocatable_evidence" });
