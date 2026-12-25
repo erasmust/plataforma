@@ -1523,26 +1523,34 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     },
   );
 
-  it("omits a guide whose title cell only has a link icon and ambiguous staff text", () => {
-    const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
-    const ambiguous = fourCells(
-      "012345",
-      `${link("012345", '<img src="guide.png" alt="">')}STAFFMARK`,
-      "5.00",
-      "",
-    );
-    const intact = fourCells(
-      controlGuide.code,
-      link(controlGuide.code, controlGuide.title),
-      controlGuide.credits,
-      "",
-    );
-    const parsed = parsePolimiManifestoHtml(
-      `<table>${header}${ambiguous}${intact}</table>`,
-    );
-    expect.soft(JSON.stringify(parsed)).not.toContain("STAFFMARK");
-    expect(parsed.guides).toMatchObject([controlGuide]);
-  });
+  it.each([
+    ["td", "empty", ""],
+    ["td", "zero-width space", "\u200b"],
+    ["th", "zero-width space", "\u200b"],
+  ])(
+    "omits an ambiguous icon-only title under a %s header with a %s staff cell",
+    (tag, _, staffCell) => {
+      const header = `<tr><${tag}>Code</${tag}><${tag}>Course Title</${tag}>
+        <${tag}>CFU</${tag}><${tag}>Lecturer(s)</${tag}></tr>`;
+      const ambiguous = fourCells(
+        "012345",
+        `${link("012345", '<img src="guide.png" alt="">')}STAFFMARK`,
+        "5.00",
+        staffCell,
+      );
+      const intact = fourCells(
+        controlGuide.code,
+        link(controlGuide.code, controlGuide.title),
+        controlGuide.credits,
+        staffCell,
+      );
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${header}${ambiguous}${intact}</table>`,
+      );
+      expect.soft(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+      expect(parsed.guides).toMatchObject([controlGuide]);
+    },
+  );
 
   it("retains credits in both rows covered by a lecturer rowspan", () => {
     const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
@@ -1692,13 +1700,36 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     },
   );
 
-  it.each(paragraphSplits.map(([name], index) => [name, index + 1] as const))(
-    "removes both values and keeps AR-13 stable for %s",
-    async (_, position) => {
+  const staffLayouts = [
+    ["two values", (right, mark) => `<p>${right}</p><p>UNO</p><p>${mark}</p>`],
+    [
+      "inline value without a colon",
+      (right, mark) => `<p>${right} ${mark}</p>`,
+    ],
+    [
+      "empty paragraph in the label",
+      (right, mark) => `<p></p><p>${right}</p><p>${mark}</p>`,
+    ],
+    [
+      "second value with a title",
+      (right, mark) => `<p>${right}</p><p>UNO</p><p>Dr. ${mark}</p>`,
+    ],
+  ] satisfies [string, (right: string, mark: string) => string][];
+
+  it.each(
+    paragraphSplits.flatMap(([name], index) =>
+      staffLayouts.map(
+        ([layout, paragraphs]) =>
+          [name, layout, index + 1, paragraphs] as const,
+      ),
+    ),
+  )(
+    "redacts staff and keeps AR-13 stable for %s with %s",
+    async (_, __, position, paragraphs) => {
       const makeInput = (secondValue: string) =>
         card(
           first,
-          `${topics}<p>${label.slice(0, position)}</p><p>${label.slice(position)}</p><p>UNO</p><p>${secondValue}</p>${outcomes}`,
+          `${topics}<p>${label.slice(0, position)}</p>${paragraphs(label.slice(position), secondValue)}${outcomes}`,
         );
       const fingerprints = [];
       for (const secondValue of ["STAFFMARK", "OTHERMARK"]) {
@@ -1716,13 +1747,20 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
         );
         fingerprints.push(fingerprint);
 
-        const forbidden = /\b(?:UNO|STAFFMARK|OTHERMARK)\b/;
+        const forbidden = /\b(?:UNO|STAFFMARK|OTHERMARK)\b|\bDr\./;
         expect
           .soft(JSON.stringify(result.document.sections))
           .not.toMatch(forbidden);
         expect.soft(JSON.stringify(result.fields)).not.toMatch(forbidden);
         expect.soft(JSON.stringify(result.fragments)).not.toMatch(forbidden);
+        expect.soft(result.fields).toMatchObject({
+          code: "012345",
+          title: "FIRST",
+          credits: { value: "5.00", system: "CFU" },
+          learningOutcomes: "Build a model.",
+        });
         expect.soft(normalized).toContain("Synthetic models.");
+        expect.soft(normalized).toContain("Build a model.");
         expect.soft(normalized).not.toMatch(forbidden);
         expect.soft(projection?.text).not.toMatch(forbidden);
         expect.soft(projection?.partial).toBe(true);
@@ -1738,23 +1776,37 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     },
   );
 
-  it("preserves the topic next to a paragraph containing only L", async () => {
-    const input = card(
-      first,
-      `<h2>Topics</h2><p>L</p><p>Graph theory</p>${outcomes}`,
-    );
-    const result = await extractDocument(input, {
-      ...polimiExtractionProfile,
-      includeSectionFragments: true,
-    });
+  it.each([
+    ["single-letter prefix", "L", "", "Graph theory"],
+    ["near match", "Lec", "", "ture notes on graph theory"],
+    [
+      "near match across an empty paragraph",
+      "Lec",
+      "<p></p>",
+      "ture notes on graph theory",
+    ],
+  ])(
+    "preserves legitimate Topics text with a %s",
+    async (_, prefix, gap, topic) => {
+      const input = card(
+        first,
+        `<h2>Topics</h2><p>${prefix}</p>${gap}<p>${topic}</p>${outcomes}`,
+      );
+      const result = await extractDocument(input, {
+        ...polimiExtractionProfile,
+        includeSectionFragments: true,
+      });
 
-    const topicsText = result.document.sections.find(
-      (section) => section.heading === "Topics",
-    )?.text;
-    expect.soft(topicsText).toContain("Graph theory");
-    expect
-      .soft(await polimiHtmlNormalizer.normalize(input))
-      .toContain("Graph theory");
-    expect(result.fields.contents).toContain("Graph theory");
-  });
+      const topicsText = result.document.sections.find(
+        (section) => section.heading === "Topics",
+      )?.text;
+      expect.soft(topicsText).toContain(topic);
+      expect.soft(await polimiHtmlNormalizer.normalize(input)).toContain(topic);
+      expect.soft(result.fields.contents).toContain(topic);
+      expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(false);
+    },
+  );
 });
