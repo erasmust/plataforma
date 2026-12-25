@@ -26,6 +26,8 @@
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición.
 
+**Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
+
 **Cobertura de destinos (D29).** Fernán coordina la entrega de los dos documentos pendientes de recepción de I1-19 (#336) por carpeta privada de solo lectura. Verificar los dos documentos, conectar el lector a `/equipo/cobertura` con el diseño de Fernán y comprobar el recorrido del equipo. La revisión de guías reales continúa en #24.
 
 **Identidad visual ([#60](https://github.com/erasmust/plataforma/issues/60)).** La nueva identidad está acordada. Fernán prepara la portada y las pantallas. Contrastar la entrega con el inventario de #61 y retomar entonces Intro en el Explorador y el foco en el editor (#63). Verificar el icono en pequeño y su contraste en oscuro cuando llegue la nueva entrega. Sigue vigente MA-03. #148 y #177 esperan su entrega. S-24 (#288) aplica Erasmust al correo y a las altas nuevas del segundo factor. Los PDF conservan el productor de la versión guardada. Mantener el acceso de las cuentas anteriores al comprobar la nueva identidad.
@@ -129,6 +131,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#413). Las fichas privadas de FU-06 pasan a revisión cuando el salto de línea deja una cifra de créditos ambigua. El extractor conserva los decimales íntegros.
 - 25/12/2026 · M7 (#408). Planificado el recorrido del estudiante con semestre recomendado, mapa para la primera versión pública y aportación opcional de guías sujeta a revisión.
 - 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.
 - 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.
@@ -138,4 +141,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · M5-08 (D35, #36, #42, #62). Guiones ficticios de las sesiones de elección y propuesta, con los ensayos en papel de preferencias (#274) y sustitución y trámites (#275 y #276). Cada tarea separa lo que muestra la demo de lo que solo se ensaya en papel. No son validación con estudiantes ni cierran I2-12 o I3-06.
 - 20/12/2026 · I1-17 (#347, paso 1). El manifiesto de origen conserva el método de cruce de cada plan URJC. El informe interno separa los vínculos del itinerario oficial, las hipótesis del selector y los indeterminados. Los manifiestos y recibos antiguos no se modifican y quedan indeterminados salvo que el checkpoint muestre la misma evidencia. Sin migraciones ni permisos nuevos. La revisión del equipo (paso 2, alternativa A o B) espera la decisión de Fernán y Juan.
 - 20/12/2026 · I2-11 (D35, #35). ARQUITECTURA (apartado 14) define cómo comparar el análisis con y sin modelo sobre las mismas candidatas, y la hoja de resultados por materia: candidatas, acierto, errores críticos, citas, duda, tiempo y coste. La pertinencia de las citas requiere revisión humana a ciegas. Los umbrales para elegir proveedor siguen por acordar con Q-03.
-- 20/12/2026 · I1-17 (#305). FU-01 `1.8.0` excluye el título de portada acreditado cuando se repite aislado en el margen superior de contenidos y resultados, conservando el cuerpo, las posiciones de cita y las huellas AR-13. Comprobado en 26 casos sintéticos con `urjc-guias-pdf-norm@1.8.0` y reprocesamiento compatible con originales retenidos (`1.1.0`–`1.7.0`, D18).
