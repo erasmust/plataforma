@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416, acordar cómo comparar semestres evaluados y comprobar el vínculo de cada edición con la oferta y el campus antes de usar datos del catálogo. Probar la agrupación de ubicaciones ficticias según el zoom y la selección entre mapa y lista (#419) y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes del centro de cada oferta antes de atribuir guías o análisis a un campus o periodo.
+**Recorrido del estudiante (#408, D36).** Continuar la comparación (#415) y la navegación (#418). En #416, acordar cómo comparar semestres evaluados y comprobar el vínculo de cada edición con la oferta y el campus antes de usar datos del catálogo. Probar la agrupación de ubicaciones ficticias según el zoom y la selección entre mapa y lista (#419) y resolver Q-06, permisos, retención, borrado y tratamiento seguro antes de activar la aportación de guías (#420). Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes del centro de cada oferta antes de atribuir guías o análisis a un campus o periodo.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -136,6 +136,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 25/12/2026 · I5 (#431). Fernán adelanta cinco paquetes internos de conversación de origen en paralelo a M7, solo con identidades y datos ficticios.
+- 25/12/2026 · M7-06 (#420). Ensayo en memoria con enlace y PDF ficticios, revisión de extractos limpios, rechazo y borrado por versión. Las aportaciones reales siguen desactivadas.
 - 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo conserva la oferta y el campus aunque falte la combinación. Se comprueba la localización ficticia por curso y semestre con citas y sin perder las ofertas sin punto.
 - 25/12/2026 · M7-02 (#416). Ensayo con datos ficticios de reparto, alternativas y créditos por lado. Las combinaciones sin evaluación conservan ese estado. Falta decidir el criterio entre semestres.
 - 25/12/2026 · M7-01 (#415). La ficha distingue el centro de destino y las fuentes de oferta, convenio y convocatoria. Los análisis siguen referidos a la universidad.
@@ -144,4 +145,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-01 (#415). La ficha del Explorador distingue qué asignaturas cumplen cada norma y cuáles quedan excluidas o sin comprobar. Conserva el motivo y la cita disponibles. El recuento distingue análisis completos y parciales por universidad.
 - 25/12/2026 · I1-11 (#412). FU-10 excluye el campo de presidencia del consejo del programa en la extracción y la normalización de las fichas de Łódź.
 - 25/12/2026 · I1-11 (#409). FU-08 distingue la duración del examen de la cifra de créditos. Si las cifras son ambiguas, la ficha queda para revisión.
-- 25/12/2026 · I2-10 (#411). Se rechazan ediciones repetidas por lado y se comprueban las citas de catálogo al guardar borradores y crear versiones. Las versiones previas se conservan.
