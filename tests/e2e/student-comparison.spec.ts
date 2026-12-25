@@ -610,6 +610,9 @@ test("student compares studied destinations with viability, unknown metadata kep
     .click();
   const unknown = page.getByRole("region", { name: scenario.destUnknownName });
   await expect(unknown.getByText("Con datos por confirmar")).toBeVisible();
+  await expect(
+    unknown.getByText(/ningún análisis registrado para este destino/),
+  ).toBeVisible();
   await expect(unknown.getByText("No confirmado").first()).toBeVisible();
   await expect(
     unknown.getByText("Revisar idioma de prácticas antes de decidir."),
@@ -701,6 +704,17 @@ test("a bookmark never selects one of two offers by position and the saved offer
   expect(context.status()).toBe(201);
   await page.goto(`${COMPARISON_PATH}?destino=${scenario.destReadyId}`);
   const detail = page.getByRole("region", { name: scenario.destReadyName });
+  // The alternative offer is not an additional destination or analysis.
+  const coverage = page.getByText(
+    "En tu historial visible hay 0 destinos con último análisis completo y 0 con análisis parcial, sobre 2 destinos ofertados.",
+    { exact: true },
+  );
+  await expect(coverage).toBeVisible();
+  await expect(
+    detail.getByText(
+      /ninguna asignatura publicada queda como candidata con las normas citadas/,
+    ),
+  ).toBeVisible();
   await expect(detail.getByText("5 meses · Inglés")).toBeVisible();
   await expect(detail.getByText("10 meses · Francés · B2")).toBeVisible();
   await expect(detail.getByText("Plazo de solicitud general")).toHaveCount(1);
@@ -742,6 +756,8 @@ test("a bookmark never selects one of two offers by position and the saved offer
   );
   expect(updated.ok()).toBe(true);
   await page.reload();
+  await expect(coverage).toBeVisible();
+  await expect(detail.getByText(/universidad de destino/)).toBeVisible();
   await expect(detail.getByText("10 meses", { exact: true })).toBeVisible();
   await expect(detail.getByText("Francés · B2", { exact: true })).toBeVisible();
   await expect(
