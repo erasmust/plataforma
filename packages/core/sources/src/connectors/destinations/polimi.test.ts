@@ -1426,7 +1426,7 @@ describe("FU-09 · course title evidence", () => {
     ).toBe(result.document.sections[0]?.text.lastIndexOf("SYNTHETIC MODELS"));
     expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.2");
     expect(result.extractorVersion).toBe(
-      "rules@1.0.0+polimi-scheda-html@1.2.2",
+      "rules@1.0.0+polimi-scheda-html@1.2.3",
     );
   });
 
@@ -2503,4 +2503,131 @@ describe("FU-09 · split and multi-paragraph staff labels", () => {
       expect(projection?.partial).toBe(false);
     },
   );
+});
+
+describe("FU-09 · conditional language statements in Information in English", () => {
+  const buildPolimiGuide = (languageBody: string) => ({
+    bytes: Buffer.from(`<!doctype html><html><body>
+      <table class="BoxInfoCard">
+        ${course("054443 - SYNTHETIC LANGUAGE CHECK")}
+        ${row("Cfu", "5.00")}
+      </table>
+      ${topics}${outcomes}
+      <table class="BodyInfoCard"><tr><td class="TitleInfoCard">Information in English to support internationalization</td></tr></table>
+      <table class="BoxInfoCard"><tr><td>${languageBody}</td></tr></table>
+    </body></html>`),
+    contentType: "text/html; charset=utf-8",
+    url: "https://fixture.invalid/",
+  });
+
+  it.each([
+    [
+      "upon request clause",
+      "Course offered in English upon request.",
+      "Course offered in English upon request.",
+    ],
+    [
+      "parenthetical if requested clause",
+      "Course offered in Italian (English if requested).",
+      "Course offered in Italian (English if requested).",
+    ],
+    [
+      "enrolment threshold clause",
+      "Course offered in English if enough students enrol.",
+      "Course offered in English if enough students enrol.",
+    ],
+    [
+      "leading condition before course offered in",
+      "If enough students enrol, course offered in English.",
+      "If enough students enrol, course offered in English.",
+    ],
+    [
+      "line break before upon request",
+      "Course offered in English<br/>upon request.",
+      "Course offered in English\nupon request.",
+    ],
+    [
+      "follow-up sentence with on request",
+      "Course offered in Italian. English on request.",
+      "Course offered in Italian. English on request.",
+    ],
+  ])(
+    "flags %s for review with the full literal citation instead of asserting a language",
+    async (_, htmlBody, expectedCitation) => {
+      const result = await extractDocument(
+        buildPolimiGuide(htmlBody),
+        polimiExtractionProfile,
+      );
+
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.doubtfulFields).toContainEqual({
+        field: "languages",
+        reason: "conditional_language",
+      });
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      const languageFragments = result.fragments.filter(
+        (fragment) => fragment.field === "languages",
+      );
+      expect(languageFragments).toHaveLength(1);
+      expect(languageFragments[0]?.text).toBe(expectedCitation);
+    },
+  );
+
+  it.each([
+    [
+      "single unconditional language",
+      "Course offered in English.",
+      ["English"],
+    ],
+    [
+      "line break inside unconditional sentence",
+      "<div>Course offered in<br/>English</div>",
+      ["English"],
+    ],
+    [
+      "multiple unconditional languages",
+      "Course offered in English and Italian.",
+      ["English", "Italian"],
+    ],
+  ])(
+    "continues extracting %s without false review flags",
+    async (_, htmlBody, expectedLanguages) => {
+      const result = await extractDocument(
+        buildPolimiGuide(htmlBody),
+        polimiExtractionProfile,
+      );
+
+      expect(result.fields.languages).toEqual(expectedLanguages);
+      expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
+  it("flags conditional Information in English table rows without dropping the condition", async () => {
+    const input = {
+      bytes: Buffer.from(`<!doctype html><html><body>
+        <table class="BoxInfoCard">
+          ${course("054443 - SYNTHETIC LANGUAGE ROW")}
+          ${row("Cfu", "5.00")}
+          ${row("Information in English to support internationalization", "Course offered in English upon request.")}
+        </table>
+        ${topics}${outcomes}
+      </body></html>`),
+      contentType: "text/html; charset=utf-8",
+      url: "https://fixture.invalid/",
+    };
+
+    const result = await extractDocument(input, polimiExtractionProfile);
+
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(
+      result.fragments.find((fragment) => fragment.field === "languages")?.text,
+    ).toBe("Course offered in English upon request.");
+  });
 });

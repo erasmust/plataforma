@@ -53,7 +53,7 @@ const POLIMI_INLINE_FOOTER_DATE_PATTERN =
   /\b(?:data|date|print\s+date|printed\s+on|generated\s+on|aggiornato\s+al)\s*:\s*(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?/gi;
 
 const POLIMI_LANGUAGE_SENTENCE_PATTERN =
-  /course\s+offered\s+in\s+([A-Za-z]+(?:\s*(?:\/|and|,)\s*[A-Za-z]+)*)/i;
+  /^(?:\s*course\s+offered\s+in\s+([A-Za-z]+(?:\s*(?:\/|\band\b|,)\s*[A-Za-z]+)*)[.!?]?\s*$|[\s\S]*?\bcourse\s+offered\s+in\b[\s\S]*)$/i;
 
 const COURSE_LABEL = /^course$/i;
 const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;
@@ -168,7 +168,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.2",
+  version: "1.2.3",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: [
