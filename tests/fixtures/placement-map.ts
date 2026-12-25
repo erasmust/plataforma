@@ -115,9 +115,10 @@ export function createPlacementMap(records: readonly CampusLocation[]) {
         point.attribution === record.attribution &&
         point.sourceUrl === record.sourceUrl &&
         point.sourceQuote === record.sourceQuote
-          ? point
+          ? Object.freeze({ ...point })
           : null;
-      return { offer, location };
+      // The filter must see the same scope and point that passed validation.
+      return { offer: Object.freeze({ ...offer }), location };
     });
   }
 

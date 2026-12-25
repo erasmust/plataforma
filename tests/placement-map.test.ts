@@ -130,6 +130,19 @@ it("filters the complete batch without restoring a duplicate identity", () => {
   });
 });
 
+it("keeps the verified point and identity when the filter changes its inputs", () => {
+  const offer = { ...north };
+  const candidate = { ...point };
+  const result = clusterOffers([offer], [candidate], 1, north, () => {
+    candidate.x = 0;
+    candidate.sourceQuote = "Different campus";
+    offer.campusId = "south";
+    return true;
+  });
+  expect(result.selected).toEqual({ offer: north, location: point });
+  expect(result.clusters).toEqual([[result.selected]]);
+});
+
 it("keeps the filtered list and exact selection on projection failure", () => {
   const offers = [south, north, spring];
   const include = (offer: { period: string }) => offer.period === "S2";
