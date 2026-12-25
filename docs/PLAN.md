@@ -35,6 +35,7 @@ Este documento solo cambia cuando cambia el alcance, nunca por cada avance. El e
 flowchart LR
   I0[0 · Esqueleto] --> I1[1 · Datos] --> I2[2 · Motor y propuesta] --> I3[3 · Oferta y comparación] --> AV[Acabado visual]
   AV --> I4[4 · Escala de datos] --> I5[5 · Colaboración] --> I6[6 · Seguimiento] --> I7[7 · Universidad] --> I8[8 · Integraciones y servicios]
+  M -.en paralelo con M7.-> L[I5-01 a I5-05 · Solo pruebas locales]
   S[Línea S · Seguridad y operación] -.obligatoria antes de estudiantes reales.-> I2
   M[Fase M · Marca y diseño] -.entrega antes del acabado.-> AV
 ```
@@ -46,7 +47,7 @@ flowchart LR
 | **2 · Motor y propuesta** | Demostrar el valor académico (D02) | El estudiante ve qué podría cursar en un destino, con citas, y exporta su propuesta | Apartado 5 |
 | **3 · Oferta y comparación** | Elegir destino con información | El estudiante compara su oferta real | Apartado 6 |
 | **Acabado visual** | Fin de la primera iteración | La marca aplicada, en español e inglés | M6 |
-| **4–8** | La plataforma completa (D12) | Apartado 8 | Se detallan al cerrar el 3 |
+| **4–8** | La plataforma completa (D12) | Apartado 8 | I5-01 a I5-05 se adelantan según D37. El resto se detalla al cerrar el 3 |
 | **Línea S** | Seguridad y operación | Lo necesario antes de estudiantes reales y de producción | Apartado 7.1 |
 | **Fase M** | Marca, diseño y experiencia | Nombre, identidad, sistema de diseño e investigación con estudiantes | Apartado 7.2 |
 
@@ -593,13 +594,15 @@ En cada issue registrar el caso, el resultado observable, las dudas y el siguien
 | M5-07 | Evaluar riesgos del apoyo voluntario entre estudiantes (#326). | Ejemplos ficticios de exposición de identidad, moderación y retirada. Anotar medidas y dudas antes de plantear un servicio. Sin contactar a personas. |
 | M5-08 | Preparar con #62 los guiones para I2-12 (#36) e I3-06 (#42). | Definir con ejemplos ficticios qué observar en la propuesta y la elección de destino. El cierre exige las ventanas reales y las condiciones para trabajar con estudiantes. |
 
+El ensayo M5-04 se conserva. Sus casos de reparto, bandeja, conversación y retirada sirven de pruebas de aceptación en I5 (§8.1). La revisión por materia (#313) y los avisos (#314) siguen en simulación.
+
 ### 7.5 M7 · Recorrido del estudiante (#408, D36)
 
 **Objetivo.** Desde el grado y las materias elegidas, comparar destinos, montar un semestre y descargar una propuesta justificada para coordinación. La universidad decide. Empezar por Ingeniería del Software de la URJC y Ciencia e Ingeniería de Datos de la UAM. Comprobar el recorrido completo con un grado y un destino con oferta, convenio y guías revisadas antes de atribuir cobertura real. Registrar por separado lo comprobado en cada piloto (#24 y #336).
 
 **Orden.** Trabajar en paralelo en la comparación, el semestre y la estructura de navegación. La propuesta se conecta al semestre. Priorizar tabla y fichas antes de conectar el mapa, obligatorio para la primera versión pública. Preparar la aportación opcional de guías en una segunda fase. Cada issue delimita qué puede empezar con datos ficticios. Mantener las condiciones de lanzamiento del apartado 9.
 
-**Interfaz.** Juan trabaja en la maqueta y Fernán coordina la implementación. Se pueden adaptar navegación, distribución e interacción con los valores centralizados de MA-03 hasta la entrega de MA-04. Aplazar precedentes, mensajes y estancia. Las decisiones sobre #60, #25 y #62 se tramitan aparte.
+**Interfaz.** Juan trabaja en la maqueta y Fernán coordina la implementación. Se pueden adaptar navegación, distribución e interacción con los valores centralizados de MA-03 hasta la entrega de MA-04. Aplazar precedentes, interfaz de mensajes y estancia. El backend interno de conversación avanza por separado (§8.1). M7-03 conserva la descarga exclusiva del titular. Las decisiones sobre #60, #25 y #62 se tramitan aparte.
 
 #### M7-01 · Comparar ofertas y explicar la cobertura (#415, P0)
 
@@ -650,17 +653,31 @@ Guardar ofertas diferenciando campus y periodo. Recuperar la selección propia y
 - **Inicio.** Tras definir la identidad de oferta en M7-01. Revisar permisos y persistencia antes de integrar.
 - **Aceptación.** Probar guardado repetido, retirada, oferta caducada y acceso ajeno denegado. Volver a la ficha correcta sin mezclar campus.
 
-## 8. Incrementos 4–8 (alcance; se detallan al cerrar el 3)
+## 8. Incrementos 4–8
 
 **No se programa nada de estos incrementos antes de detallarlos aquí.**
 
 | Incremento | Alcance | Condición para empezar |
 | --- | --- | --- |
 | **4 · Escala de datos** | Más titulaciones y universidades de Madrid; detección de cambios; panel de cobertura; precedentes (declarados e institucionales) | Coste por titulación conocido (I1-14) y S-03 hecha |
-| **5 · Colaboración** | Compartir una versión exacta; invitar a coordinación con ámbito y vigencia; comentarios; revisión, que **nunca** es aprobación; correo | Contacto con alguna coordinación (D01) |
+| **5 · Colaboración** | Compartir una versión exacta; invitar a coordinación con ámbito y vigencia; comentarios; revisión, que **nunca** es aprobación; correo | Contacto con alguna coordinación (D01). Única excepción para desarrollo interno en §8.1 |
 | **6 · Seguimiento** | Seguimiento personal de plazos, tareas, hechos externos constatados y espacio personal. La consulta de convocatorias existentes se detalla en M6-14 (D27) | — |
 | **7 · Universidad** | Administración institucional, panel de la ORI, indicadores agregados sin datos individuales y SSO si hace falta | Interés institucional real (H-10) |
 | **8 · Integraciones y servicios** | OLA y EWP según admisión; servicios y comunidad (D10) | Admisión en EWP u otro acuerdo |
+
+### 8.1 I5 · Conversación privada con coordinación de origen (#431, D37)
+
+Fernán adelanta estos cinco paquetes en paralelo a M7, antes de terminar I4 y sin exigir contacto previo para las pruebas. **Solo backend interno con identidades y datos ficticios en pruebas locales aisladas.** Sin interfaz, rutas web, cuentas existentes, correo ni activación en entornos compartidos. Cada paquete requiere pruebas negativas por actor, auditoría D09, revisión independiente y los controles de PR-17.
+
+| Paquete y dependencia | Alcance y aceptación |
+| --- | --- |
+| I5-01 · Asignación (#436). Tras integrar #431 | Por movilidad, titular, centro de origen y vigencia. Solo reparto habilitado en el centro con segundo factor puede asignar o sustituir. Ve únicamente datos de reparto. Probar dos movilidades del mismo titular, inicio futuro, caducidad, baja, centro ajeno, ausencia de segundo factor, reintento y concurrencia. Una sola asignación vigente. El relevo corta el acceso anterior incluso con sesión abierta (#309, #323). |
+| I5-02 · Bandeja mínima (#434). Tras I5-01 | Listar y consultar solo casos propios vigentes de coordinación con segundo factor, incluso sin propuesta. Filtrar antes de contar y paginar. Responder igual ante casos ajenos e inexistentes. Probar otro centro, antiguo responsable y terceros. Sin mensajes ni datos académicos (#311). |
+| I5-03 · Pregunta y respuesta (#433). Tras I5-01 e I5-02 | Texto asíncrono por tramo entre titular y responsable. Preguntar sin borrador, cerrar sesión y responder después. Comprobar rol, vigencia y segundo factor de coordinación en cada operación. Probar reintento sin duplicados, revocación durante el envío y aislamiento entre movilidades y tramos (#312). |
+| I5-04 · Ficha revocable (#432). Tras I5-01 e I2-10. Bandeja tras I5-02 | El titular previsualiza y concede a su responsable la misma selección de una versión exacta. Ante vínculo ambiguo, denegar. Excluir título libre, notas privadas, dudas no elegidas, índice, PDF y otras versiones. Probar versiones de igual número, retirada, caducidad y relevo. Leer no habilita revisión (#310, #311). |
+| I5-05 · Conversación sobre una materia (#435). Tras I5-03 e I5-04 | Vincular solo una materia de la ficha compartida. Las respuestas heredan la restricción. Retirar durante una respuesta impide enviarla y oculta a coordinación la rama completa, incluso en enlaces, búsquedas y recuentos. Conservar la conversación general autorizada (#310, #312). |
+
+Se mantienen #278, #306 y #309–#314. Antes de abrir el canal real hacen falta contacto con coordinación, responsable de atención, condiciones de conservación y borrado (#56, #129), garantías de la línea S y decisión expresa de apertura. Quedan fuera adjuntos, grupos, revisión académica y avisos. Mensajes y fichas no producen decisiones oficiales.
 
 ## 9. Decisiones pendientes que bloquean paquetes
 
