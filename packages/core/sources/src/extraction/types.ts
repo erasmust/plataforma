@@ -212,6 +212,16 @@ export type FieldExtractionRule = {
   /** Require every credit declaration to match this format and agree numerically. */
   exactCreditPattern?: RegExp;
   /**
+   * Credit extraction mode for sections or labels that may contain non-credit
+   * figures such as exam durations (`credits` field only):
+   * - `"unit_bound"`: extract only figures directly bound to a credit unit
+   *   across line breaks; abstain and flag for review when missing or ambiguous.
+   * - `"unit_bound_or_bare_number"`: accept a standalone numeric value (or
+   *   range/placeholder) on a dedicated credit label, otherwise apply
+   *   `"unit_bound"`.
+   */
+  creditEvidence?: "unit_bound" | "unit_bound_or_bare_number";
+  /**
    * Query parameter read exclusively from the raw query string of
    * `ExtractionInput.sourceUrl` when the document omits an identifier.
    *
