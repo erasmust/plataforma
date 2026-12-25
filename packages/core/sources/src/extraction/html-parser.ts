@@ -293,6 +293,8 @@ function stripPiiDlChildren(
     }
     if (tag === "DD") {
       if (privateTerm) {
+        if (!item.nextElementSibling)
+          structuredFields?.endStaffGroup(container);
         if (normalizeLine(item.text)) dropped++;
         return false;
       }
@@ -510,7 +512,14 @@ function structuredFieldReader(
       rule.sectionHeadingPattern?.test(normalizeLine(heading.text)),
     ) ?? false;
 
+  // The key/value pass removes rows and definitions before inline text is
+  // visited. Keep the end of the field with the surviving container.
+  const staffEnds = new WeakSet<HTMLElement>();
   return {
+    endStaffGroup(container: HTMLElement) {
+      if (protectStaffLists) staffEnds.add(container);
+    },
+    staffEnds,
     read,
     classify,
     isContentsHeading,
@@ -693,6 +702,8 @@ function stripPiiLabeledGroups(
       }
     }
     if (privateCells.length === cells.length) {
+      if (!row.nextElementSibling)
+        structuredFields.endStaffGroup(row.parentNode);
       row.remove();
     } else {
       for (const cell of privateCells) cell.remove();
@@ -990,6 +1001,8 @@ function stripStructuredPiiInlineText(
       dropped++;
       // A list may start on the label line or outside its layout wrapper.
       afterStaffEntry = structuredFields.protectStaffLists;
+      awaitingListValue =
+        afterStaffEntry && /(?:^|[:：\s])\d+[.)]?$/u.test(text);
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
@@ -1015,7 +1028,7 @@ function stripStructuredPiiInlineText(
     if (listEntry) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
-      awaitingListValue = text.replace(numbering, "") === "";
+      awaitingListValue = /^(?:\d+(?:\.\d+)*[.)]?|[.)])$/u.test(text);
       // Only a short list index may be new. The complete phrase must
       // appear outside the private span in this contents section.
       const topic = /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1];
@@ -1063,7 +1076,10 @@ function stripStructuredPiiInlineText(
       // Wrapping a list entry in a different container does not end the list.
       const listEntry =
         structuredFields.protectStaffLists &&
-        (first.inList || numbering.test(first.text) || awaitingListValue);
+        (first.inList ||
+          numbering.test(first.text) ||
+          /^\d+$/u.test(first.text) ||
+          awaitingListValue);
       const continuation = afterStaffEntry && listEntry;
       afterStaffEntry = false;
       awaitingListValue = false;
@@ -1127,6 +1143,7 @@ function stripStructuredPiiInlineText(
       },
       leaveBlock: (element) => {
         flushBuffered();
+        if (structuredFields.staffEnds.has(element)) afterStaffEntry = true;
         if (privateBlock === element) privateBlock = null;
         if (privateContainer === element) privateContainer = null;
         if (pendingValueBlock === element) pendingValueBlock = null;
