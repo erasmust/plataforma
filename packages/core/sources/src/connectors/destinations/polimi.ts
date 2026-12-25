@@ -112,6 +112,50 @@ const POLIMI_STAFF_LABEL_PATTERNS: RegExp[] = [
   new RegExp(`^${POLIMI_DOCENTE_SPLIT}$`, "i"),
 ];
 
+// Paragraphs are classified independently. Match only whole fragments of
+// the fixed role vocabulary. The suffix can own a separate value paragraph.
+// A complete role after a prefix may already have been removed by the HTML
+// name pass, so that prefix must not consume the next academic paragraph.
+function staffLabelParts() {
+  const prefixes = new Set<string>();
+  const labels = new Set<string>();
+  for (const role of [
+    "lecturer",
+    "lecturers",
+    "lecturer(s)",
+    "docente",
+    "docenti",
+    "titolare",
+    "titolari",
+    "co-titolare",
+    "co-titolari",
+    "cotitolare",
+    "cotitolari",
+    "titolare(co-titolari)",
+    "titolari(co-titolari)",
+  ]) {
+    for (let split = 1; split < role.length; split++) {
+      const prefix = role.slice(0, split);
+      const suffix = role.slice(split);
+      labels.add(suffix);
+      if (POLIMI_STAFF_LABEL_PATTERNS.some((pattern) => pattern.test(suffix)))
+        prefixes.add(prefix);
+      else labels.add(prefix);
+    }
+  }
+  const matcher = (parts: Set<string>) => {
+    const alternatives = [...parts]
+      .sort((a, b) => b.length - a.length)
+      .map((part) =>
+        [...part].map((c) => c.replace(/[()]/g, "\\$&")).join("\\s?"),
+      );
+    return new RegExp(`^(?:${alternatives.join("|")})$`, "i");
+  };
+  return { label: matcher(labels), prefix: matcher(prefixes) };
+}
+
+const staffParts = staffLabelParts();
+
 function hasCourseNumber(text: string) {
   return /\d{5}/.test(text.replace(/\s+/g, ""));
 }
@@ -193,14 +237,8 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     sectionHeadingPatterns: [...POLIMI_STAFF_HEADING_PATTERNS],
     tableColumnPatterns: [...POLIMI_STAFF_COLUMN_PATTERNS],
     htmlNameLabels: [...POLIMI_STAFF_LABEL_PATTERNS],
-    inlineLabelPatterns: [
-      ...POLIMI_STAFF_LABEL_PATTERNS,
-      // Separate paragraphs are read independently. A standalone role stem
-      // owns the following value block, just like a bare staff label.
-      /^lect(?:ur?)?$/i,
-      // The remainder may itself be a bare label before a separate name.
-      /^(?:urer|rer|er)\s*\(\s*s\s*\)$/i,
-    ],
+    inlineLabelPatterns: [...POLIMI_STAFF_LABEL_PATTERNS, staffParts.label],
+    inlineLinePatterns: [staffParts.prefix],
     htmlStructuredInlineFields: true,
     personalUrlPatterns: [
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
@@ -561,15 +599,26 @@ function isManifestoGuideLink(anchor: HTMLElement): boolean {
   return MANIFESTO_GUIDE_LINK.test(anchor.getAttribute("href") ?? "");
 }
 
-function layoutManifestoRows(rows: readonly HTMLElement[]): ManifestoCell[][] {
-  const placedRows: ManifestoCell[][] = [];
+function layoutManifestoRows(rows: readonly HTMLElement[]) {
+  const placedRows: { cells: ManifestoCell[]; width: number }[] = [];
   const occupied = new Map<number, number>();
+  const expiring = new Map<number, ManifestoCell[]>();
   let group: HTMLElement | null = null;
   for (const [rowIndex, row] of rows.entries()) {
     if (row.parentNode !== group) {
       group = row.parentNode;
       occupied.clear();
+      expiring.clear();
     }
+    // Count each span once, even at the right edge. Scanning every trailing
+    // column on every row would multiply a large colspan by its rowspan.
+    for (const { start, end } of expiring.get(rowIndex) ?? []) {
+      for (let c = start; c < end; c++) {
+        if (occupied.get(c) === rowIndex) occupied.delete(c);
+      }
+    }
+    expiring.delete(rowIndex);
+    let width = occupied.size;
     const direct = row
       .querySelectorAll("th, td")
       .filter((cell) => cell.parentNode === row);
@@ -579,18 +628,23 @@ function layoutManifestoRows(rows: readonly HTMLElement[]): ManifestoCell[][] {
       while ((occupied.get(col) ?? 0) > rowIndex) col++;
       const start = col;
       const end = start + parseSpan(node, "colspan");
+      width += end - start;
       const rowSpan = parseSpan(node, "rowspan");
       const rowEnd =
         rowSpan === 0 ? rows.length : rowIndex + Math.max(1, rowSpan);
+      const cell = { node, start, end, rowEnd };
       if (rowEnd > rowIndex + 1) {
+        const spans = expiring.get(rowEnd) ?? [];
+        spans.push(cell);
+        expiring.set(rowEnd, spans);
         for (let c = start; c < end; c++) {
           occupied.set(c, Math.max(occupied.get(c) ?? 0, rowEnd));
         }
       }
-      placed.push({ node, start, end, rowEnd });
+      placed.push(cell);
       col = end;
     }
-    placedRows.push(placed);
+    placedRows.push({ cells: placed, width });
   }
   return placedRows;
 }
@@ -714,6 +768,9 @@ function resolveManifestoTitle(
       );
       if (!cols.some((c) => deepest.has(c))) continue;
       if (!cols.every((c) => header.titleCols.has(c))) return "";
+      // Padding can conceal a missing title even at the expected width.
+      // An empty guide icon only identifies text in its own cell.
+      if (header.teacherCols.size && cell !== linkCell) return "";
       const text = cleanManifestoText(normalizeLine(cell.node.text));
       if (text && text !== code && !/^\d{5,8}$/.test(text)) {
         candidates.push(text);
@@ -774,7 +831,9 @@ export function parsePolimiManifestoHtml(
     let colspanCols = new Set<number>();
 
     for (const [rowIndex, row] of rows.entries()) {
-      const placed = placedRows[rowIndex] ?? [];
+      const layout = placedRows[rowIndex];
+      if (!layout) continue;
+      const placed = layout.cells;
       const kind = classifyManifestoRow(
         row,
         placed,
@@ -804,13 +863,12 @@ export function parsePolimiManifestoHtml(
       headerRowSpanEnd = 0;
       colspanCols = new Set<number>();
 
-      const rowWidth = placed.reduce((max, c) => Math.max(max, c.end), 0);
       const hasTeacherCols = (header?.teacherCols.size ?? 0) > 0;
       const minTeacherCol = hasTeacherCols
         ? Math.min(...(header?.teacherCols ?? []))
         : Number.POSITIVE_INFINITY;
       const shifted =
-        hasTeacherCols && header !== null && rowWidth !== header.width;
+        hasTeacherCols && header !== null && layout.width !== header.width;
 
       const surviving: ManifestoCell[] = [];
       const explicitCredits: string[] = [];
