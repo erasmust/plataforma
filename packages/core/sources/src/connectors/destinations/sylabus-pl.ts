@@ -43,7 +43,7 @@ const LODZ_STAFF_ROLE_LABEL = new RegExp(
 );
 // A hyphen can introduce a name even without spaces. Only exempt complete
 // teaching-method phrases, never a prefix followed by an arbitrary value.
-const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!led (?:discussions?|seminars?|workshops?|tutorials?)\\.?$))`;
+const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!led (?:[a-z]+[ -]){0,3}(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?)\\.?$))`;
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_ROLE_DELIMITER}|$)`,
   "iu",

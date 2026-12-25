@@ -2241,6 +2241,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         (delimiter) => `<p>Lecturer${delimiter}1.</p><p>MARKER</p>`,
       ),
       "<p>Lecturer: 1. MARKER A.</p><p>(2) MARKER B.</p>",
+      "<p>Lecturer: 1. MARKER A.</p><p>2 MARKER B.</p>",
       "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr></tr></table><p>2. MARKER B.</p>",
       "<table><tr><th>Hours</th><td>30</td><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
       "<dl><div><dt>Lecturer</dt><dd>1. MARKER A.</dd></div></dl><p>2. MARKER B.</p>",
@@ -2324,11 +2325,20 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       preserved: [],
       forbidden: ["Lecturer", "Marker", "unit of algebra and logic"],
     },
-    {
-      name: "a hyphenated teaching method in an academic paragraph",
-      html: "<p>Lecturer-led discussions</p>",
-      preserved: ["Lecturer-led discussions"],
-    },
+    ...["discussions", "group discussions", "small group tutorials"].map(
+      (method) => ({
+        name: `a hyphenated teaching method in an academic paragraph: ${method}`,
+        html: `<p>Lecturer-led ${method}</p>`,
+        preserved: [`Lecturer-led ${method}`],
+      }),
+    ),
+    ...["2 . 1", "2 . 1.", "2", "(2 . 1)"].map((index) => ({
+      name: `a corroborated topic with index ${index}`,
+      html: `<p>Lecturer: MARKER</p><p>${index} Graph theory and logic.</p>`,
+      cleanHtml: `<p>${index} Graph theory and logic.</p>`,
+      publicTopic: "Graph theory and logic.",
+      preserved: [`${index} Graph theory and logic.`],
+    })),
     {
       name: "a numbered affiliation repeated only in personal text",
       html: `<p>Lecturer<br></p><p>Markering of relational engineering.</p>

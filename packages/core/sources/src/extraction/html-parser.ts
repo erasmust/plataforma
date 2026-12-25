@@ -935,7 +935,7 @@ function cellSubblock(block: HTMLElement, node?: Node) {
 const INDEX_DIGITS = String.raw`(?:\(\s*)?\d+(?:\s*\.\s*\d+)*\s*`;
 const LIST_INDEX = new RegExp(`^(?:${INDEX_DIGITS}[.)]?|[.)])$`, "u");
 const ROLE_INDEX = new RegExp(`(?:^|[:：,;/\\s–—-])${INDEX_DIGITS}[.)]?$`, "u");
-const NUMBERING = new RegExp(`^${INDEX_DIGITS}[.)]\\s*`, "u");
+const NUMBERING = new RegExp(`^${INDEX_DIGITS}(?:[.)]\\s*|\\s+)`, "u");
 
 // Index and text may occupy separate cells. Both have to pass the same
 // independent check. Adjacent row numbers alone cannot establish a topic.
