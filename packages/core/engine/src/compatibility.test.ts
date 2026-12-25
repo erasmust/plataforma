@@ -2,6 +2,7 @@ import type { RuleRecord } from "@ea/institutions";
 import { describe, expect, it } from "vitest";
 import {
   aggregateDimensionCompatibility,
+  aggregateScreeningCompatibility,
   evaluateLanguageCompatibility,
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
@@ -307,10 +308,7 @@ describe("aggregateDimensionCompatibility", () => {
       { status: "compatible", citations: [citation] },
     ]);
     expect(compat.status).toBe("compatible");
-    expect(compat.citations).toEqual([
-      citation,
-      { ...citation, verdict: "no_cumple" },
-    ]);
+    expect(compat.citations).toEqual([{ ...citation, verdict: "cumple" }]);
 
     const unknown = aggregateDimensionCompatibility([
       {
@@ -360,11 +358,11 @@ describe("aggregateDimensionCompatibility", () => {
       },
       { status: "compatible" as const, citations: [citation, { ...citation }] },
     ];
-    const result = aggregateDimensionCompatibility(items);
+    const result = aggregateScreeningCompatibility(items);
     expect(result).toEqual({
       status: "compatible",
       citations: [citation, missing, otherSource, undefinedPeriod, excluded],
     });
-    expect(aggregateDimensionCompatibility(items.reverse())).toEqual(result);
+    expect(aggregateScreeningCompatibility(items.reverse())).toEqual(result);
   });
 });

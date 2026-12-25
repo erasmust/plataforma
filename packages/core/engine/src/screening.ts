@@ -1,7 +1,7 @@
 import type { ScreeningCourseEdition } from "@ea/catalog";
 import type { OfferDetail } from "@ea/institutions";
 import {
-  aggregateDimensionCompatibility,
+  aggregateScreeningCompatibility,
   evaluateLanguageCompatibility,
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
@@ -294,10 +294,10 @@ export function screenDestinations(
       courses.length === 0
         ? evaluateTeaching(input, null)
         : {
-            period: aggregateDimensionCompatibility(
+            period: aggregateScreeningCompatibility(
               courses.map((c) => c.period),
             ),
-            language: aggregateDimensionCompatibility(
+            language: aggregateScreeningCompatibility(
               courses.map((c) => c.language),
             ),
           };
