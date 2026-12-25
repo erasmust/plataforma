@@ -404,7 +404,7 @@ function startsNameParagraph(node: HTMLElement, text: string, roles: RegExp[]) {
 // A final qualification may lack a comma or full stop. Recognize degrees
 // written in capitals before considering an acronym in the next paragraph.
 function endsWithQualification(line: string) {
-  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|[mb]\.?eng|[mb]\.?ed|ll\.?[mbd]|mba|md|mph|jd|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
+  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|[mb]\.?eng|[mb]\.?ed|ll\.?[mbd]|mba|md|mph|jd|dds|dmd|dvm|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
     line.replace(/\)[.,;:]$/u, ")"),
   );
 }
@@ -416,7 +416,7 @@ function hasTitle(line: string, afterQualification: boolean) {
   // can resume the syllabus. A standalone or punctuated title cannot.
   if (
     afterQualification &&
-    /^(?:\p{Lu}\p{Ll}+(?: \p{Ll}{2,})* )?(?:[Mm]odels|[Aa]lgorithms|[Nn]etworks|[Ss]ystems|[Mm]ethods|[Pp]rotocols|[Tt]heory|[Tt]ransforms|[Ss]tructures|[Dd]atabases) \(\p{Lu}{3,}\)\.?$/u.test(
+    /^(?:(?:Graph|Network|Data|Computer|Numerical|Distributed|Database|Software|Linear|Statistical|Mathematical|Machine learning) )?(?:[Mm]odels|[Aa]lgorithms|[Nn]etworks|[Ss]ystems|[Mm]ethods|[Pp]rotocols|[Tt]heory|[Tt]ransforms|[Ss]tructures|[Dd]atabases) \(\p{Lu}{3,}\)\.?$/u.test(
       line,
     )
   )
@@ -487,7 +487,8 @@ function stripHtmlNames(
       node = next;
       if (line) {
         awaitingValue = false;
-        afterQualification = qualified;
+        afterQualification =
+          qualified || (!!roles && /\([\p{Lu}.]{2,}\)\.?$/u.test(line));
       }
     }
   }

@@ -938,7 +938,11 @@ export function parsePolimiManifestoHtml(
           for (const nested of cell.node.querySelectorAll("table"))
             privateTables.add(nested);
           const text = normalizeLine(cell.node.text);
-          if (shifted && /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text))
+          if (
+            shifted &&
+            cell.end === layout.width &&
+            /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text)
+          )
             explicitCredits.push(text);
           else if (text) droppedTeacherCells++;
           cell.node.remove();
