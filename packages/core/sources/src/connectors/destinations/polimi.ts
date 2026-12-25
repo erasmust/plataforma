@@ -193,7 +193,14 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     sectionHeadingPatterns: [...POLIMI_STAFF_HEADING_PATTERNS],
     tableColumnPatterns: [...POLIMI_STAFF_COLUMN_PATTERNS],
     htmlNameLabels: [...POLIMI_STAFF_LABEL_PATTERNS],
-    inlineLabelPatterns: [...POLIMI_STAFF_LABEL_PATTERNS],
+    inlineLabelPatterns: [
+      ...POLIMI_STAFF_LABEL_PATTERNS,
+      // Separate paragraphs are read independently. A standalone role stem
+      // owns the following value block, just like a bare staff label.
+      /^lect(?:ur?)?$/i,
+      // The remainder may itself be a bare label before a separate name.
+      /^(?:urer|rer|er)\s*\(\s*s\s*\)$/i,
+    ],
     htmlStructuredInlineFields: true,
     personalUrlPatterns: [
       /https?:\/\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
@@ -803,25 +810,28 @@ export function parsePolimiManifestoHtml(
         ? Math.min(...(header?.teacherCols ?? []))
         : Number.POSITIVE_INFINITY;
       const shifted =
-        hasTeacherCols && header !== null && rowWidth > header.width;
+        hasTeacherCols && header !== null && rowWidth !== header.width;
 
       const surviving: ManifestoCell[] = [];
+      const explicitCredits: string[] = [];
       for (const cell of placed) {
         const overlapsTeacher =
-          (shifted && cell.start >= minTeacherCol) ||
+          (shifted && cell.end > Math.min(2, minTeacherCol)) ||
           (header !== null &&
             Array.from(
               { length: cell.end - cell.start },
               (_, i) => cell.start + i,
             ).some((c) => header?.teacherCols.has(c)));
         if (overlapsTeacher) {
-          if (normalizeLine(cell.node.text).length > 0) droppedTeacherCells++;
+          const text = normalizeLine(cell.node.text);
+          if (shifted && /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text))
+            explicitCredits.push(text);
+          else if (text) droppedTeacherCells++;
           cell.node.remove();
           continue;
         }
         surviving.push(cell);
       }
-      if (shifted) continue;
 
       let linkMatch: { link: HTMLElement; cell: ManifestoCell } | null = null;
       for (const cell of surviving) {
@@ -848,6 +858,34 @@ export function parsePolimiManifestoHtml(
         continue;
       }
       if (seenUrls.has(resolved)) continue;
+
+      // A short or long row can put staff under the title header. Only
+      // retain the intact code/title prefix when the guide link confirms
+      // the entire title. Beyond it, trust only an explicit credit unit.
+      if (shifted) {
+        const [codeCell, titleCell] = surviving;
+        if (
+          !codeCell ||
+          !titleCell ||
+          titleCell !== linkMatch.cell ||
+          !header?.titleCols.has(titleCell.start)
+        )
+          continue;
+        const code = cleanManifestoText(normalizeLine(codeCell.node.text));
+        const linked = normalizeLine(linkMatch.link.text);
+        const title = cleanManifestoText(linked);
+        if (
+          !/^\d{5,8}$/.test(code) ||
+          !/\p{L}/u.test(title) ||
+          linked !== normalizeLine(titleCell.node.text)
+        )
+          continue;
+        const credits =
+          explicitCredits.length === 1 ? (explicitCredits[0] ?? null) : null;
+        seenUrls.add(resolved);
+        guides.push({ code, title, credits, period: null, guideUrl: resolved });
+        continue;
+      }
 
       const cells = surviving
         .map(({ node }) => cleanManifestoText(normalizeLine(node.text)))
