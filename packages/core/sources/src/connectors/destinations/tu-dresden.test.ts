@@ -241,7 +241,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.1");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.2");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -267,7 +267,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.1");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.2");
   });
 
   it.each([
@@ -444,5 +444,452 @@ describe("FU-08 · split frequency heading", () => {
     expect(partial.result.qualityReport.reasons).toEqual([
       "doubtful:period:unlocatable_evidence",
     ]);
+  });
+});
+
+describe("FU-08 · unit-bound credits vs exam duration", () => {
+  async function readCreditsGuide(
+    creditPages: (string | { text: string; x: number; y: number })[][],
+  ) {
+    const [firstPage = [], ...restPages] = creditPages;
+    const basePage: (string | { text: string; x: number; y: number })[] = [
+      "Module number: SYN-409",
+      "Module name: Synthetic Formal Verification",
+      "Content: Deterministic extraction checks.",
+      ...firstPage,
+    ];
+    const bytes = buildSyntheticPdf({
+      author: "Hidden Dresden Author",
+      pages: [basePage, ...restPages],
+    });
+    const result = await extractDocument(
+      { bytes, ...source },
+      tuDresdenExtractionProfile,
+    );
+    expect(JSON.stringify(result)).not.toMatch(/Hidden Dresden/i);
+    return result;
+  }
+
+  function expectLiteralCreditCitation(
+    result: Awaited<ReturnType<typeof extractDocument>>,
+    expected: {
+      value: string;
+      system: string;
+      raw: string;
+      section: string | null;
+      page: number;
+    },
+  ) {
+    expect(result.fields.credits).toEqual({
+      value: expected.value,
+      system: expected.system,
+      raw: expected.raw,
+    });
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.qualityReport.reasons).toEqual([]);
+    const creditFragments = result.fragments.filter(
+      (fragment) => fragment.field === "credits",
+    );
+    expect(creditFragments).toHaveLength(1);
+    const citation = creditFragments[0];
+    expect(citation).toMatchObject({
+      field: "credits",
+      text: expected.raw,
+      locator: {
+        page: expected.page,
+        section: expected.section,
+        selector: null,
+      },
+    });
+    const section = result.document.sections.find(
+      (s) =>
+        s.heading === citation?.locator.section &&
+        s.page === citation?.locator.page,
+    );
+    expect(
+      section?.text.slice(
+        citation?.locator.startOffset,
+        citation?.locator.endOffset,
+      ),
+    ).toBe(expected.raw);
+  }
+
+  it.each([
+    [
+      "90 min before 6 CP on same line",
+      ["Credits and grades", "Written exam (90 min). 6 CP can be earned."],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "90 min on line 1 and 6 CP on line 2",
+      ["Credits and grades", "Written exam (90 min).", "6 CP can be earned."],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "6 CP before 90 min on same line",
+      ["Credits and grades", "6 CP. Written exam (90 min)."],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "6 CP on line 1 and 90 min on line 2",
+      ["Credits and grades", "6 CP", "Written exam (90 min)."],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "inline two-column heading with digit first (90 min before 6 CP)",
+      ["Credits and grades 90 min written exam, 6 CP."],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "inline two-column heading with prose before 6 CP on next line",
+      [
+        "Credits and grades Written exam (90 min).",
+        "6 CP can be earned through the module.",
+      ],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "colon heading with 90 min before 6 CP",
+      ["Credits and grades: Written exam (90 min). 6 CP"],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "multiple non-credit numbers before and after 6 credit points",
+      [
+        "Credit points and grades",
+        "Written exam (90 min), oral re-exam (30 min), passing grade 4.0, weight 100%.",
+        "6 credit points can be earned. Workload 180 hours.",
+      ],
+      {
+        value: "6",
+        system: "CP",
+        raw: "6 credit points",
+        section: "Credit points and grades",
+      },
+    ],
+    [
+      "split Credit points and / grades heading with 90 min before 6 credit points",
+      [
+        "Credit points and Written exam (90 min).",
+        "grades 6 credit points can be earned through the module.",
+      ],
+      {
+        value: "6",
+        system: "CP",
+        raw: "6 credit points",
+        section: "Credit points and",
+      },
+    ],
+    [
+      "exact decimals and ECTS unit after 90 min",
+      ["Credits and grades", "Written exam (90 min). 7,5 ECTS."],
+      {
+        value: "7.5",
+        system: "ECTS",
+        raw: "7,5 ECTS",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "exact decimal 4,35 credit points after 90 min",
+      ["Credits and grades", "Written exam (90 min). 4,35 credit points."],
+      {
+        value: "4.35",
+        system: "CP",
+        raw: "4,35 credit points",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "German LP unit after 90 min",
+      ["Credits and grades", "Klausur (90 min). 5 LP."],
+      { value: "5", system: "CP", raw: "5 LP", section: "Credits and grades" },
+    ],
+    [
+      "German Leistungspunkte unit after 90 min",
+      ["Credits and grades", "Klausur (90 Minuten). 6 Leistungspunkte."],
+      {
+        value: "6",
+        system: "CP",
+        raw: "6 Leistungspunkte",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "line break between figure and CP unit",
+      ["Credits and grades", "Written exam (90 min).", "6", "CP"],
+      {
+        value: "6",
+        system: "CP",
+        raw: "6\nCP",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "line break inside credit points unit",
+      [
+        "Credits and grades",
+        "Written exam (90 min).",
+        "6 credit",
+        "points can be earned.",
+      ],
+      {
+        value: "6",
+        system: "CP",
+        raw: "6 credit\npoints",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "line break between figure and lowercase credit points",
+      ["Credits and grades", "Written exam (90 min).", "6", "credit points"],
+      {
+        value: "6",
+        system: "CP",
+        raw: "6\ncredit points",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "dedicated Credit points label with 90 min before 6 CP",
+      ["Credit points: Written exam (90 min). 6 CP"],
+      { value: "6", system: "CP", raw: "6 CP", section: "Content" },
+    ],
+    [
+      "dedicated Credit points label with bare number",
+      ["Credit points: 6"],
+      { value: "6", system: "CP", raw: "6", section: "Content" },
+    ],
+    [
+      "dedicated ECTS label with bare number",
+      ["ECTS: 6"],
+      { value: "6", system: "ECTS", raw: "6", section: "Content" },
+    ],
+    [
+      "Credits and grades with exam duration and nested Credit points label",
+      ["Credits and grades", "Written exam (90 min).", "Credit points: 6 CP"],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "6 ECTS followed by new sentence starting with Credit points on next line",
+      [
+        "Credits and grades",
+        "Written exam (90 min). 6 ECTS",
+        "Credit points are awarded upon passing.",
+      ],
+      {
+        value: "6",
+        system: "ECTS",
+        raw: "6 ECTS",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "bare exam duration on line 1 cannot attach to next-line Credit points label",
+      ["Credits and grades", "Exam duration: 90", "Credit points: 6 CP"],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+  ])("extracts unit-bound credits for %s", async (_label, lines, expected) => {
+    const result = await readCreditsGuide([lines]);
+    expectLiteralCreditCitation(result, { ...expected, page: 1 });
+  });
+
+  it("extracts 6 CP from a positioned two-column Credits and grades layout", async () => {
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [
+          { text: "Module number: SYN-409", x: 48, y: 740 },
+          { text: "Module name: Synthetic Two-Column", x: 48, y: 724 },
+          { text: "Content: Synthetic topics.", x: 48, y: 708 },
+          { text: "Credits and grades", x: 48, y: 680 },
+          { text: "Written exam (90 min).", x: 190, y: 680 },
+          { text: "6 CP can be earned.", x: 190, y: 664 },
+        ],
+      ],
+    });
+    const result = await extractDocument(
+      { bytes, ...source },
+      tuDresdenExtractionProfile,
+    );
+    expectLiteralCreditCitation(result, {
+      value: "6",
+      system: "CP",
+      raw: "6 CP",
+      section: "Credits and grades",
+      page: 1,
+    });
+  });
+
+  it("locates 6 CP on page 2 when Credits and grades continues across a page break", async () => {
+    const result = await readCreditsGuide([
+      ["Credits and grades", "Written exam (90 min)."],
+      ["6 CP can be earned through the module."],
+    ]);
+    expectLiteralCreditCitation(result, {
+      value: "6",
+      system: "CP",
+      raw: "6 CP",
+      section: "Credits and grades",
+      page: 2,
+    });
+  });
+
+  it.each([
+    [
+      "only 90 min exam duration without credit unit",
+      ["Credits and grades", "Written exam (90 min)."],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "exam durations, workload and grades without credit unit",
+      [
+        "Credits and grades",
+        "Written exam (90 minutes) and oral exam (30 min).",
+        "Passing grade 4.0, weighting 50%, workload 180 hours.",
+      ],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare number without credit unit in Credits and grades",
+      ["Credits and grades", "Written exam (90 min).", "6"],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare number on line 1 followed by capitalized Credit points sentence",
+      [
+        "Credits and grades",
+        "Exam duration: 90",
+        "Credit points are earned by examination.",
+      ],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "dedicated Credit points label with only 90 min",
+      ["Credit points: Written exam (90 min)."],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "dedicated ECTS label with only 90 min",
+      ["ECTS: 90 min"],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "placeholder in Credits and grades",
+      ["Credits and grades", "NA."],
+      "doubtful:credits:placeholder",
+    ],
+    [
+      "credit range with hyphen after 90 min",
+      ["Credits and grades", "Written exam (90 min). 3-6 CP."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "credit range with en-dash and credit points",
+      ["Credits and grades", "Written exam (90 min). 3 – 6 credit points."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "credit range with 'to' across a line break",
+      ["Credits and grades", "Written exam (90 min).", "3 to", "6 CP"],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "German credit range with 'bis'",
+      ["Credits and grades", "Klausur (90 min). 3 bis 6 LP."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "slash credit alternative",
+      ["Credits and grades", "Written exam (90 min). 3/6 CP."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "zero credits",
+      ["Credits and grades", "Written exam (90 min). 0 CP."],
+      "doubtful:credits:non_positive_credits",
+    ],
+    [
+      "negative credits",
+      ["Credits and grades", "Written exam (90 min). -6 CP."],
+      "doubtful:credits:non_positive_credits",
+    ],
+    [
+      "malformed decimal without leading zero",
+      ["Credits and grades", "Written exam (90 min). .5 CP."],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "malformed multi-dot number before CP",
+      ["Credits and grades", "Written exam (90 min). 1.2.3 CP."],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "conflicting credit amounts on same line",
+      ["Credits and grades", "Written exam (90 min). 6 CP or 9 CP."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "conflicting credit amounts on separate lines",
+      ["Credits and grades", "6 CP for Bachelor.", "9 CP for Master."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "ambiguous component credit breakdown",
+      [
+        "Credits and grades",
+        "Written exam (90 min). 3 CP for lectures and 3 CP for seminar.",
+      ],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "compound sum expression 3 + 3 CP",
+      ["Credits and grades", "Written exam (90 min). 3 + 3 CP."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "conflicting credit systems CP and ECTS",
+      ["Credits and grades", "Written exam (90 min). 6 CP (6 ECTS)."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "conflict between Credits and grades and ECTS label",
+      ["ECTS: 9", "Credits and grades", "Written exam (90 min). 6 CP."],
+      "doubtful:credits:conflicting_values",
+    ],
+  ])(
+    "withholds credits and asks for review on %s",
+    async (_label, lines, expectedReason) => {
+      const result = await readCreditsGuide([lines]);
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.missingFields).toContain("credits");
+      expect(result.qualityReport.reasons).toContain("missing:credits");
+      expect(result.qualityReport.reasons).toContain(expectedReason);
+    },
+  );
+
+  it("withholds credits and asks for review when conflicting credit figures span two pages", async () => {
+    const result = await readCreditsGuide([
+      ["Credits and grades", "Written exam (90 min). 6 CP."],
+      ["9 CP for Master track."],
+    ]);
+    expect(result.fields.credits).toBeNull();
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+  });
+
+  it("does not emit credits when a split number and unit cross a page break", async () => {
+    const result = await readCreditsGuide([
+      ["Credits and grades", "Written exam (90 min).", "6"],
+      ["CP can be earned."],
+    ]);
+    expect(result.fields.credits).toBeNull();
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain("missing:credits");
   });
 });

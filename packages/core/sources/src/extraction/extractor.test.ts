@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseExactCredits } from "./credits.ts";
+import {
+  findUnitBoundCreditMatches,
+  parseBareCreditValue,
+  parseExactCredits,
+} from "./credits.ts";
 import { createExtractionNormalizer, extractDocument } from "./extractor.ts";
 import { MAX_HTML_BYTES, MAX_HTML_DEPTH } from "./html-parser.ts";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "./pdf-parser.ts";
@@ -68,6 +72,48 @@ describe("parseExactCredits (I1-06)", () => {
       ok: false,
       reason: "unparseable_credits",
     });
+  });
+
+  it("binds unit-scoped credit matches to exact offsets across line breaks without matching durations", () => {
+    const sample = "Written exam (90 min).\n6 CP can be earned.";
+    expect(findUnitBoundCreditMatches(sample, "CP")).toEqual([
+      {
+        text: "6 CP",
+        startOffset: 23,
+        endOffset: 27,
+        parsed: {
+          ok: true,
+          credits: { value: "6", system: "CP", raw: "6 CP" },
+        },
+      },
+    ]);
+    expect(findUnitBoundCreditMatches("Written exam (90 min).", "CP")).toEqual(
+      [],
+    );
+    expect(
+      findUnitBoundCreditMatches("Written exam (90 min).\n6\nCP", "CP"),
+    ).toEqual([
+      {
+        text: "6\nCP",
+        startOffset: 23,
+        endOffset: 27,
+        parsed: {
+          ok: true,
+          credits: { value: "6", system: "CP", raw: "6\nCP" },
+        },
+      },
+    ]);
+    expect(
+      findUnitBoundCreditMatches("3-6 CP", "CP").map((m) => m.parsed),
+    ).toEqual([{ ok: false, reason: "credit_range" }]);
+    expect(
+      findUnitBoundCreditMatches("-6 CP", "CP").map((m) => m.parsed),
+    ).toEqual([{ ok: false, reason: "non_positive_credits" }]);
+    expect(parseBareCreditValue("6", "CP")).toEqual({
+      ok: true,
+      credits: { value: "6", system: "CP", raw: "6" },
+    });
+    expect(parseBareCreditValue("90 min", "CP")).toBeNull();
   });
 });
 
