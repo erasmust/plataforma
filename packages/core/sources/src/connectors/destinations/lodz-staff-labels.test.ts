@@ -370,6 +370,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     "Przewodniczący(a) Rady Programowej",
     "Przewodniczący / Przewodnicząca Rady Kierunku",
     "Przewodniczący Rady Programowej Kierunku",
+    "Przewodniczący Rady Programowej Kierunku studiów",
     "Przewodniczący Rady Kierunku studiów",
     "Przewodniczacy Rady Programowej",
     "Chair of the Programme Board / Przewodniczący Rady Programowej",
@@ -454,6 +455,142 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       expect(extraction.fields.learningOutcomes).toContain(
         "Analyze concurrency hazards and deadlock prevention.",
       );
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    "Chair of the Programme Board / Course coordinator",
+    "Chair of the Programme Board (Course coordinator)",
+    "Chair of the Programme Board -",
+  ])(
+    "treats bare label %j as awaiting a next-line value without leaking it or dropping neighboring syllabus text",
+    async (label) => {
+      const buildGuide = (suffix: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Learning outcomes</h2>
+          <p>Design third normal form relational schemas.</p>
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          <p>${label}</p>
+          <p>SYNTHETIC-NEXT-LINE-P-${suffix}</p>
+          <p>Index structures and join algorithms.</p>
+          <div><strong>${label}</strong><br/>SYNTHETIC-NEXT-LINE-BR-${suffix}</div>
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("ALPHA");
+      const second = buildGuide("BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, [
+        label,
+        "SYNTHETIC-NEXT-LINE-P-ALPHA",
+        "SYNTHETIC-NEXT-LINE-BR-ALPHA",
+      ]);
+
+      expect(extraction.pii.breakdown.inlineZones).toBeGreaterThan(0);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields).toMatchObject({
+        code: "W02-CSC-1SO-04032-00",
+        title: "Synthetic Relational Databases",
+        credits: { value: "4", system: "ECTS", raw: "4" },
+        period: "Semester 3",
+        languages: ["English"],
+      });
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Index structures and join algorithms.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Index structures and join algorithms.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
+
+      const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
+      const fp2 = await computeFingerprints(second, lodzConnector.normalizer);
+      expect(fp2.fileSha256).not.toBe(fp1.fileSha256);
+      expect(fp2.normalizedTextSha256).toBe(fp1.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    [
+      "dash-separated inline value",
+      (marker: string) => `<p>Chair of the Programme Board - ${marker}</p>`,
+    ],
+    [
+      "slash-paired mixed roles with space-separated inline value",
+      (marker: string) =>
+        `<p>Chair of the Programme Board / Course coordinator ${marker}</p>`,
+    ],
+    [
+      "parenthesized mixed roles with space-separated inline value",
+      (marker: string) =>
+        `<p>Chair of the Programme Board (Course coordinator) ${marker}</p>`,
+    ],
+    [
+      "Polish Programme Board of the field of study with inline value",
+      (marker: string) =>
+        `<p>Przewodniczący Rady Programowej Kierunku studiów ${marker}</p>`,
+    ],
+  ])(
+    "strips %s on a single line while preserving the immediately following syllabus paragraph",
+    async (_caseName, renderLine) => {
+      const buildGuide = (marker: string) =>
+        lodzInput(`<html><body><main>
+          <div class="syllabus-name">Synthetic Relational Databases</div>
+          <h2>Basic information</h2>
+          <dl>
+            <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+            <dt>Language of instruction</dt><dd>English</dd>
+          </dl>
+          <table><tr>
+            <td><div class="row_header">Period</div><div>Semester 3</div></td>
+            <td><div class="row_header">Total ECTS points</div><div>4</div></td>
+          </tr></table>
+          <h2>Course contents</h2>
+          <p>Relational algebra and query plans.</p>
+          ${renderLine(marker)}
+          <p>Transactions and MVCC isolation.</p>
+        </main></body></html>`);
+
+      const first = buildGuide("SYNTHETIC-INLINE-ALPHA");
+      const second = buildGuide("SYNTHETIC-INLINE-BETA");
+
+      const extraction = await extractDocument(first, lodzExtractionProfile);
+      const normalized = await lodzConnector.normalizer.normalize(first);
+
+      assertStaffExcluded(extraction, normalized, ["SYNTHETIC-INLINE-ALPHA"]);
+      expect(extraction.qualityReport.needsReview).toBe(false);
+      expect(extraction.fields.contents).toContain(
+        "Relational algebra and query plans.",
+      );
+      expect(extraction.fields.contents).toContain(
+        "Transactions and MVCC isolation.",
+      );
+      expect(normalized).toContain("Relational algebra and query plans.");
+      expect(normalized).toContain("Transactions and MVCC isolation.");
 
       const fp1 = await computeFingerprints(first, lodzConnector.normalizer);
       const fp2 = await computeFingerprints(second, lodzConnector.normalizer);

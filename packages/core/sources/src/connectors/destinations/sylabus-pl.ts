@@ -29,19 +29,30 @@ export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VE
 const LODZ_PROGRAMME_BOARD_EN =
   "(?:(?:chair(?:s|m[ae]n|wom[ae]n|persons?)?|head(?:s)?)\\s+of\\s+(?:the\\s+)?(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)|(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)\\s+chair(?:s|m[ae]n|wom[ae]n|persons?)?)";
 const LODZ_PROGRAMME_BOARD_PL =
-  "przewodnicz(?:ący|ąca|acy|aca)(?:\\s*\\/\\s*(?:a|przewodnicz(?:ący|ąca|acy|aca))|\\s*\\(\\s*a\\s*\\))?\\s+rady\\s+(?:programowej(?:\\s+(?:kierunku|studi[oó]w))?|kierunku(?:\\s+studi[oó]w)?)";
+  "przewodnicz(?:ący|ąca|acy|aca)(?:\\s*\\/\\s*(?:a|przewodnicz(?:ący|ąca|acy|aca))|\\s*\\(\\s*a\\s*\\))?\\s+rady\\s+(?:(?:programowej\\s+)?kierunku(?:\\s+studi[oó]w)?|programowej(?:\\s+studi[oó]w)?)";
 const LODZ_PROGRAMME_BOARD_ATOM = `(?:${LODZ_PROGRAMME_BOARD_EN}|${LODZ_PROGRAMME_BOARD_PL})`;
-const LODZ_PROGRAMME_BOARD_BILINGUAL = `${LODZ_PROGRAMME_BOARD_ATOM}(?:\\s*(?:[/–—-]\\s*${LODZ_PROGRAMME_BOARD_ATOM}|\\(\\s*${LODZ_PROGRAMME_BOARD_ATOM}\\s*\\)))?`;
 
 const LODZ_STAFF_ROLE_ATOM = `(?:${LODZ_PROGRAMME_BOARD_ATOM}|course\\s+coordinator(?:s)?|koordynator(?:zy)?\\s+(?:przedmiotu|kursu|modu[łl]u)|person\\s+responsible(?:\\s+for\\s+(?:the\\s+)?(?:course|subject|module|syllabus))?|osob[ay]\\s+odpowiedzialn(?:a|e)(?:\\s+za\\s+(?:przedmiot|kurs|modu[łl]|sylabus))?|academic\\s+teacher(?:s)?|nauczyciel(?:e)?\\s+akademic(?:ki|cy)|course\\s+instructor(?:\\(s\\)|s)?|prowadz(?:ący|ąca|acy|aca)(?:\\s+(?:przedmiot|zaj[ęe]cia|kurs|modu[łl]))?|lecturer(?:s)?|wyk[łl]adowc(?:a|y)|teaching\\s+staff|kadra\\s+dydaktyczna)`;
-const LODZ_STAFF_ROLE_BILINGUAL = `${LODZ_STAFF_ROLE_ATOM}(?:\\s*(?:[/–—-]\\s*${LODZ_STAFF_ROLE_ATOM}|\\(\\s*${LODZ_STAFF_ROLE_ATOM}\\s*\\)))?`;
+
+const withOptionalSecondaryRole = (primary: string, secondary: string) =>
+  `${primary}(?:\\s*(?:[/–—-]\\s*${secondary}|\\(\\s*${secondary}\\s*\\)))?`;
+
+const LODZ_PROGRAMME_BOARD_BILINGUAL = withOptionalSecondaryRole(
+  LODZ_PROGRAMME_BOARD_ATOM,
+  LODZ_STAFF_ROLE_ATOM,
+);
+const LODZ_STAFF_ROLE_BILINGUAL = withOptionalSecondaryRole(
+  LODZ_STAFF_ROLE_ATOM,
+  LODZ_STAFF_ROLE_ATOM,
+);
+const LODZ_STAFF_ROLE_BARE_LABEL = `${LODZ_STAFF_ROLE_BILINGUAL}(?:\\s*[–—-])?(?:\\s*[:：])?`;
 
 const LODZ_STAFF_ROLE_LABEL = new RegExp(
-  `^${LODZ_STAFF_ROLE_BILINGUAL}(?:\\s*[:：])?$`,
+  `^${LODZ_STAFF_ROLE_BARE_LABEL}$`,
   "iu",
 );
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
-  `^${LODZ_STAFF_ROLE_BILINGUAL}(?:\\s*[:：]|$)`,
+  `^${LODZ_STAFF_ROLE_BILINGUAL}(?:\\s*[:：]|\\s+[–—-]|$)`,
   "iu",
 );
 const LODZ_PROGRAMME_BOARD_HEADING = new RegExp(
@@ -53,7 +64,7 @@ const LODZ_STAFF_ROLE_INLINE_COLON = new RegExp(
   "iu",
 );
 const LODZ_PROGRAMME_BOARD_INLINE_VALUE = new RegExp(
-  `^(?!${LODZ_PROGRAMME_BOARD_BILINGUAL}(?:\\s*[:：])?\\s*$)${LODZ_PROGRAMME_BOARD_BILINGUAL}\\s+(?:[–—-]\\s*)?\\S`,
+  `^(?!${LODZ_STAFF_ROLE_BARE_LABEL}\\s*$)${LODZ_PROGRAMME_BOARD_BILINGUAL}\\s+(?:[–—-]\\s*)?(?![\\s:：–—/-]*$)\\S`,
   "iu",
 );
 
