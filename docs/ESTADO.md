@@ -38,7 +38,7 @@
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
 
-**Conversación privada (I5, D37).** Continuar con preguntas y respuestas sin borrador #433 y la ficha revocable #432. Las referencias #435 requieren chat y ficha. Mantener el aislamiento de D37.
+**Conversación privada (I5, D37).** La conversación general ya se prueba sin borrador. Continuar con la ficha revocable #432 y después con referencias a materias #435. Mantener el aislamiento de D37.
 
 **Movilidad compartida.** La [hoja de ruta](https://github.com/erasmust/plataforma/issues/306) se ensaya con expedientes ficticios. Medir el tiempo de revisión en #278 y comprobar qué ve cada actor al asignar el caso, compartir una versión, pedir un cambio, retirar el acceso o reasignar. Los ensayos M5-01 a M5-08 e I1-20 se detallan en [el plan](PLAN.md#74-ensayos-de-movilidad-y-cobertura). No se habilitan contactos, integraciones ni permisos. Las pruebas de mesa de #273, #316, #317, #318, #319 y #324 separan lo que el código ya cumple de los huecos, que son desarrollo nuevo y requieren decisión de Fernán o Juan e incorporación al plan (PR-14, PR-22). Antes de mostrar indicadores fuera del equipo, decidir qué agregados se publican: el recuento de suprimidos y la comparación entre ejecuciones permiten deducir datos de grupos ocultos (#324). En M5-01 queda por acordar si basta con explicar el alcance por institución o si la versión debe guardar la vía y sus fuentes ([#273](https://github.com/erasmust/plataforma/issues/273#issuecomment-7896414105)).
 
@@ -135,6 +135,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I5-03 (#433). Preguntas y respuestas de texto por tramo en pruebas aisladas. Los reintentos concurrentes conservan un único mensaje.
 - 25/12/2026 · I5-02 (#434). Bandeja de coordinación en pruebas con filtro de permisos antes del recuento y la paginación.
 - 25/12/2026 · I5-01 (#436). Reparto en memoria por centro y vigencia, con revocación del tramo anterior y comprobación del segundo factor. Solo en pruebas ficticias.
 - 25/12/2026 · M7-02 (#416). Se comparan semestres ficticios con restricciones y citas verificadas, se conservan los empates y se separan las alternativas sin evaluar.
@@ -144,4 +145,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-01 (#415). La ficha distingue el centro de destino y las fuentes de oferta, convenio y convocatoria. Los análisis siguen referidos a la universidad.
 - 25/12/2026 · S-12 y S-20 (#402). El cliente de fuentes usa Undici 8 con el adaptador de Node 24, la dirección validada por salto y HTTP/1.1 en TLS.
 - 25/12/2026 · S-12 (#406). Se actualizan 13 dependencias. Se mantiene la versión de node-html-parser por la pérdida de evidencia de SIGMA.
-- 25/12/2026 · M7-01 (#415). La ficha del Explorador distingue qué asignaturas cumplen cada norma y cuáles quedan excluidas o sin comprobar. Conserva el motivo y la cita disponibles. El recuento distingue análisis completos y parciales por universidad.
