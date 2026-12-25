@@ -192,8 +192,14 @@ const KNOWN_RULE_REASONS = new Set([
 
 const INLINE_RULE_COURSES = 3;
 
-async function RuleCourses({ courses }: { courses: ExplorerRule["courses"] }) {
-  const t = await getTranslations("StudentExplorer");
+function RuleCourses({
+  rule,
+  t,
+}: {
+  rule: ExplorerRule;
+  t: Awaited<ReturnType<typeof getTranslations<"StudentExplorer">>>;
+}) {
+  const { courses } = rule;
   const unnamed = t("ruleCourseUnnamed");
 
   if (courses.length === 0) {
@@ -235,6 +241,10 @@ async function RuleCourses({ courses }: { courses: ExplorerRule["courses"] }) {
           />
         </svg>
         {t("ruleCoursesToggle", { count: courses.length })}
+        <span className="sr-only">
+          {" "}
+          {t("ruleFor", { dimension: rule.dimension, verdict: rule.verdict })}
+        </span>
       </summary>
       <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-ink-2">
         {courses.map((course) => (
@@ -247,7 +257,7 @@ async function RuleCourses({ courses }: { courses: ExplorerRule["courses"] }) {
   );
 }
 
-async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
+export async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
   const t = await getTranslations("StudentExplorer");
   const te = await getTranslations("StudentHomeEvidence");
 
@@ -272,14 +282,14 @@ async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
                   {t("ruleVerdict", { verdict: r.verdict })}
                 </span>
               </span>
-              <RuleCourses courses={r.courses} />
+              <RuleCourses rule={r} t={t} />
               {r.reason && KNOWN_RULE_REASONS.has(r.reason) ? (
                 <span className="text-xs text-pretty text-ink-2">
                   {t("ruleReason", { value: r.reason })}
                 </span>
               ) : null}
               {r.sourceQuote ? (
-                <q className="text-pretty text-ink-2 [quotes:'«'_'»']">
+                <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
                   {r.sourceQuote}
                 </q>
               ) : null}

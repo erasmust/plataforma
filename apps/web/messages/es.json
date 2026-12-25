@@ -944,7 +944,7 @@
     "rulesTitle": "Normas de tu centro",
     "ruleDimension": "{dimension, select, periodo {Periodo} other {Idioma}}",
     "ruleVerdict": "{verdict, select, cumple {Cumple} no_cumple {No cumple} other {No se puede comprobar}}",
-    "ruleReason": "{value, select, no_applicable_sourced_rule {Ninguna norma de tu centro con fuente lo regula.} condition_unknown {No se sabe si se da la condición de la norma.} missing_data {Falta un dato en las guías para comprobarlo.} exception_met {Se aplica la excepción que prevé la norma.} period_not_defined {La norma no contempla este periodo de movilidad.} missing_conversion {Falta una conversión con fuente entre sistemas de créditos.} credits_system_mismatch {Los créditos están en sistemas distintos y no se convierten.} other {}}",
+    "ruleReason": "{value, select, no_applicable_sourced_rule {Ninguna norma de tu centro con fuente lo regula.} condition_unknown {No se sabe si se da la condición de la norma.} missing_data {Faltan datos para comprobarlo.} exception_met {Se aplica la excepción que prevé la norma.} period_not_defined {La norma no contempla este periodo de movilidad.} missing_conversion {Falta una conversión con fuente entre sistemas de créditos.} credits_system_mismatch {Los créditos están en sistemas distintos y no se convierten.} other {}}",
     "ruleScopeDestination": "Alcance general del destino",
     "ruleCoursesInline": "{count, plural, one {Asignatura: {courses}} other {# asignaturas: {courses}}}",
     "ruleCoursesToggle": "Ver las {count} asignaturas afectadas",
