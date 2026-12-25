@@ -11,7 +11,6 @@ import {
   evaluateLanguageCompatibility,
   evaluatePeriodCompatibility,
   explainOriginsWithoutCandidate,
-  llmAnalysisDoubtSchema,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
   screeningQuerySchema,
@@ -19,7 +18,6 @@ import {
   selectOneCurrentEditionPerCourse,
 } from "@ea/engine";
 import { evaluateRules } from "@ea/institutions";
-import { publicSourceLink } from "../../../equipo/source-link";
 import {
   evidenceKey,
   hasEvidenceText,
@@ -29,7 +27,11 @@ import {
   type PlacementScope,
   placementKey,
 } from "../../placement";
-import { sumSideCredits, usableCredits } from "./semester-load";
+import {
+  sumSideCredits,
+  usableCredits,
+  usableSourceUrl,
+} from "./semester-load";
 
 type PlacementLink = PlacementEvidence & { editionId: string };
 
@@ -77,8 +79,6 @@ export type SemesterRehearsal = {
 // Trimming here could turn a malformed identifier into a valid binding.
 const identity = (value: string) => value.toLowerCase();
 
-// Use the engine's URL privacy check, including encoded parameters, as well
-// as the public-host check. Reject whitespace before the schema trims it.
 function safeSource({
   sourceQuote,
   sourceUrl: url,
@@ -86,12 +86,7 @@ function safeSource({
   sourceQuote: string | null;
   sourceUrl: string;
 }) {
-  return (
-    hasEvidenceText(sourceQuote) &&
-    !/\s/.test(url) &&
-    llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(url).success &&
-    publicSourceLink(url) !== null
-  );
+  return hasEvidenceText(sourceQuote) && usableSourceUrl(url);
 }
 
 function normalizeEdition(edition: AnalysisEditionInput) {

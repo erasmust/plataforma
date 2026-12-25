@@ -15,6 +15,40 @@ const first: OfferCase = {
 };
 
 describe("M7-01 coverage of supplied offers", () => {
+  it("keeps an unsafe unpaired origin out of the selected total", () => {
+    const selection = {
+      ...input,
+      selectedOriginCourseIds: ["course-1", "course-5"],
+      originEditions: [
+        edition(1),
+        {
+          ...edition(5),
+          institutionId: "home",
+          contents: null,
+          title: "",
+          fieldFragmentRefs: {},
+          sourceUrl: "https://example.org/guide?email=student%40example.org",
+        },
+      ],
+    };
+    const report = offerCoverage(selection, [
+      { ...first, ...simulate(selection) },
+    ]);
+    expect(report.rows[0]?.assessed).not.toHaveLength(0);
+    expect(report.rows[0]?.outside).toContain("unverified_total");
+  });
+
+  it("explains why an invalid assessment date prevents analyzing a verified offer", () => {
+    const report = offerCoverage({ ...input, asOf: "2026-02-29" }, [first]);
+    expect(report.placements).toEqual({ offered: 1, analyzed: 0 });
+    expect(report.universities).toEqual({ offered: 1, analyzed: 0 });
+    expect(report.rows[0]).toMatchObject({
+      reason: "invalid_as_of",
+      assessed: [],
+      exclusions: [],
+    });
+  });
+
   it("keeps all gaps alongside a verified assessment and a rule exclusion", () => {
     const origin = {
       ...edition(5),
