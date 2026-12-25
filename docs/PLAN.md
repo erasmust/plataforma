@@ -613,7 +613,7 @@ Reutilizar el Explorador para tabla, ficha y comparación por oferta, campus y p
 Usar el motor vigente con las materias seleccionadas y destacar la mejor combinación entre las evaluadas. Explicar el criterio, los créditos por lado, las citas y las alternativas disponibles.
 
 - **Inicio.** Tras integrar el plan M7, comenzar con casos ficticios fuera de las reservas del motor. Sin proveedor de pago.
-- **Aceptación.** Probar empates, ausencia de combinaciones y cobertura parcial. Impedir doble cómputo y mezcla de campus o periodos. Mantener el criterio de ordenación vigente y documentar sus límites. Conservar «Sin evaluar» en las alternativas sin evaluación (D21). Coordinar con #404, #410 y #29.
+- **Aceptación.** Probar empates, ausencia de combinaciones y cobertura parcial. Impedir doble cómputo y mezcla de campus o periodos. Mantener D30 para elegir candidatas. Al comparar semestres de la misma selección y ámbito, aplicar las restricciones acreditadas y maximizar los créditos de origen con recomendación justificada y total acreditado (D20). En caso de empate, considerar la calidad solo con una métrica fiable, después menos dudas y por último menor carga extra en destino. Conservar empates con sus diferencias y explicar los límites del orden (D36). Conservar «Sin evaluar» en las alternativas sin evaluación (D21). Coordinar con #404, #410 y #29.
 
 #### M7-03 · Editar el semestre y preparar la propuesta (#417, P0)
 
