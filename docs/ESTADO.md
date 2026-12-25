@@ -6,7 +6,9 @@
 
 ## Siguiente paso
 
-**Primera edición en pruebas (I1-14, D38).** El equipo ya puede registrar la vigencia acreditada por fecha o por curso. Verificar en [#457](https://github.com/erasmust/plataforma/issues/457) que la publicación de origen exige el vínculo acreditado con la edición. Comprobar el despliegue de ambos cambios antes del alta y la publicación piloto de [#24](https://github.com/erasmust/plataforma/issues/24). La investigación de cohortes de #19 sigue separada.
+**Propuesta y seguimiento (D43 a D45).** Priorizar los ensayos de dudas y comparación de versiones (#460 y #461). La integración de #417 espera a #416 y a las validaciones de #411. Preparar con datos ficticios las tareas privadas (#462), la revisión de enlaces (#463) y el borrado por finalidad (#464). Mantener los límites actuales hasta Q-06 y #56.
+
+**Primera edición en pruebas (I1-14, D38).** Comprobar que el despliegue de pruebas contiene el registro de vigencia y la publicación con vínculo por edición. Solo entonces realizar el alta y la publicación piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
 
 **Recorrido del estudiante (#408, D36).** Al trasladar una combinación al borrador, comprobar que solo las mismas ediciones de un análisis propio conservan su atribución (#450). Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y preparar los guardados (#421) tras cerrar el contrato de identidad de #415 y revisar permisos y persistencia (D39). Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
@@ -22,7 +24,7 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
 
-**Pilotos de origen (#19).** Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
+**Pilotos de origen (#19).** En FU-01 1.9.0, cotejar la identificación y las citas con el original antes de decidir sobre las guías con el rótulo «Código Ético». Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. FU-01 `1.8.0` (#305) excluye el título de portada acreditado repetido en el margen superior de contenidos y resultados sobre PDF ficticios, con sus huellas y avisos comprobados; el [recuento sintético](https://github.com/erasmust/plataforma/issues/235#issuecomment-7896414414) está anotado en #235. Repetir después el cotejo privado de las 3.038 guías bajo D18. Mantener separadas las dudas de título de la URJC y las cuatro reservas de idioma de la UAM.
 
@@ -143,6 +145,9 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-03, M5-05 y S-17. D43 a D45 delimitan los ensayos de propuesta, seguimiento y conservación por finalidad.
+- 25/12/2026 · I1-14 (#457). El servidor valida todos los planes antes de publicar una guía de origen que los requiere y limita la consulta a las ediciones acreditadas para cada versión.
+- 25/12/2026 · I1-09 (#19). FU-01 1.9.0 distingue el rótulo aislado «Código Ético» de los indicios de código de asignatura en secciones retiradas.
 - 25/12/2026 · D39–D42. Fernán concreta el guardado de ofertas y la comparación, la protección de los indicadores y la evaluación de dos destinos. El montaje de cobertura sigue en pausa.
 - 25/12/2026 · I1-14 (#456). Registro de versiones de plan con fechas exactas o un curso académico acreditado, sin inventar el día de inicio.
 - 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
@@ -150,6 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
 - 25/12/2026 · I1-11 (#21). FU-10 1.3.1 retira los rótulos de responsabilidad partidos por saltos de línea y sus valores en las pruebas de Łódź, conservando los campos académicos vecinos.
 - 25/12/2026 · M7-06 (#420). El ensayo de guías aísla los originales entre instancias, descarta el envío si se revoca al titular durante la preparación y comprueba la huella del texto del enlace ficticio.
-- 25/12/2026 · I1-09 (#19). El verificador de los pilotos contrasta el ámbito y las filas del manifiesto y omite estados de trabajos sin vínculo comprobado.
-- 25/12/2026 · M7-01 y M7-02 (#415, #416). El ensayo identifica carencias incluso en ofertas evaluadas, conserva exclusiones al fallar los créditos y evita clasificar sin fecha válida o romper empates por dudas idénticas repetidas.
-- 25/12/2026 · M7-05 (#419). El mapa ficticio comprueba la procedencia de los puntos y conserva las ambigüedades del lote al filtrar la lista.

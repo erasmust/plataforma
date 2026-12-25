@@ -10,7 +10,8 @@ import {
   type PublishCourseEditionHooks,
   publishEditionFromReview,
 } from "./editions.ts";
-import { associateReviewedPlanCourse, resolveCourse } from "./registry.ts";
+import { validatePublicationPlans } from "./publication-plans.ts";
+import { resolveCourse } from "./registry.ts";
 import {
   academicYear,
   CatalogError,
@@ -47,7 +48,11 @@ export async function publishReviewedCapture(
 ) {
   const values = publication.parse(input);
   return getDb().transaction(async (tx) => {
-    const origin = await getExtractionOrigin(values.extractionId, tx);
+    // Lock the original before taking any plan locks. The source service
+    // still checks the terminal state and expected extraction when writing.
+    const origin = await getExtractionOrigin(values.extractionId, tx, {
+      checkReview: true,
+    });
     if (!origin || origin.captureId !== values.captureId) {
       throw new CatalogError("extraction_invalid");
     }
@@ -56,6 +61,14 @@ export async function publishReviewedCapture(
       throw new CatalogError("extraction_invalid");
     }
     assertHttpUrl(origin.sourceUrl);
+
+    const studyPlanIds = values.studyPlanIds.sort();
+    await validatePublicationPlans(
+      origin,
+      values.academicYear,
+      studyPlanIds,
+      tx,
+    );
 
     await recordCaptureReview(
       {
@@ -77,20 +90,6 @@ export async function publishReviewedCapture(
       tx,
     );
 
-    // Keep the lock order stable when different reviews share plan memberships.
-    const review = {
-      captureId: values.captureId,
-      extractionId: values.extractionId,
-    };
-    for (const studyPlanId of values.studyPlanIds.sort()) {
-      await associateReviewedPlanCourse(
-        { studyPlanId, courseId: course.id },
-        review,
-        actorUserId,
-        tx,
-      );
-    }
-
     const fieldFragmentRefs: FieldFragmentRefs = {};
     for (const { id, field } of await listFragmentsForExtraction(
       values.extractionId,
@@ -107,6 +106,12 @@ export async function publishReviewedCapture(
         academicYear: values.academicYear,
         periodNormalized: values.periodNormalized,
         fieldFragmentRefs,
+        review: {
+          captureId: origin.captureId,
+          connector: origin.connector,
+          sourceUrl: origin.sourceUrl,
+          studyPlanIds,
+        },
       },
       course,
       actorUserId,
