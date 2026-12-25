@@ -111,6 +111,11 @@ describe("M7-01 coverage of supplied offers", () => {
 
   it.each([
     { campusId: " " },
+    { campusId: "\u200b" },
+    { campusId: "north " },
+    { offerId: "off\u200ber" },
+    { destinationInstitutionId: "\u115f" },
+    { academicYear: "\u3164" },
     { destinationInstitutionId: "away " },
     { sourceQuote: " " },
     { sourceQuote: "\u200b\u2060" },

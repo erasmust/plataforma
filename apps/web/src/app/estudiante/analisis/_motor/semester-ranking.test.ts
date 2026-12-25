@@ -3,6 +3,27 @@ import { edition, input, simulate } from "./semester-fixtures";
 import { rankSemesters } from "./semester-ranking";
 
 describe("M7-02 semester ranking", () => {
+  it.each([
+    { campusId: "north " },
+    { campusId: "\u200b" },
+    { campusId: "nor\u200bth" },
+    { offerId: "\u3164" },
+    { offerId: " offer" },
+  ])("rejects an invalid scope even with matching links %j", (change) => {
+    const selection = {
+      ...input,
+      placement: { ...input.placement, ...change },
+      links: input.links.map((link) => ({ ...link, ...change })),
+    };
+    const { fragments, assessments } = simulate(selection);
+    const result = rankSemesters(selection, fragments, assessments);
+    expect(result.groups).toEqual([]);
+    expect(result.rehearsal.candidates).toEqual([]);
+    expect(result.rehearsal.unverifiedEditionIds).toEqual(
+      input.destinationEditions.map((e) => e.editionId),
+    );
+  });
+
   it.each(["draft", "published"] as const)(
     "rejects ambiguous rule IDs before ranking or excluding courses (%s)",
     (status) => {

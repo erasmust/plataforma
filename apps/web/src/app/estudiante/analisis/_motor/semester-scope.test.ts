@@ -119,6 +119,12 @@ describe("rehearseSemester scope isolation and evidence", () => {
     link?: Partial<Link> | null;
   }>([
     { name: "missing offer link", link: null },
+    { name: "invisible course", destination: { courseId: "\u3164" } },
+    { name: "invisible edition", destination: { editionId: "\u200b" } },
+    {
+      name: "hidden character in edition",
+      destination: { editionId: "ed-\u200bd-bad" },
+    },
     { name: "different campus on link", link: { campusId: "campus-b" } },
     { name: "different offer on link", link: { offerId: "offer-b" } },
     { name: "different period on link", link: { period: "S2" } },
@@ -198,7 +204,7 @@ describe("rehearseSemester scope isolation and evidence", () => {
 
       expect(result.initial).toBeNull();
       expect(result.alternatives).toEqual([]);
-      expect(result.unverifiedEditionIds).toEqual(["ed-d-bad"]);
+      expect(result.unverifiedEditionIds).toEqual([candidate.editionId]);
       expect(result.excludedByRuleIds).toEqual([]);
       expect(result.disclaimer).toBe(ANALYSIS_DISCLAIMER);
       expect(containsForbiddenAcademicTerm(result.disclaimer)).toBe(false);
