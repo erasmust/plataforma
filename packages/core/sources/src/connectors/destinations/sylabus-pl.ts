@@ -80,6 +80,7 @@ export type SylabusPlProfileOptions = {
   extraPiiInlineLinePatterns?: RegExp[];
   extraPiiSectionSelectors?: string[];
   extraPiiSectionHeadingPatterns?: RegExp[];
+  htmlStructuredInlineFields?: boolean;
 };
 
 /**
@@ -139,6 +140,9 @@ export function createSylabusPlExtractionProfile(
       inlineLabelPatterns: staffLabels,
       ...(options.extraPiiInlineLinePatterns?.length
         ? { inlineLinePatterns: options.extraPiiInlineLinePatterns }
+        : {}),
+      ...(options.htmlStructuredInlineFields
+        ? { htmlStructuredInlineFields: true }
         : {}),
     },
     fields: {
@@ -244,6 +248,7 @@ export const lodzExtractionProfile: ConnectorExtractionProfile =
       LODZ_PROGRAMME_BOARD_HEADING,
       LODZ_STAFF_ROLE_HEADING,
     ],
+    htmlStructuredInlineFields: true,
   });
 
 export const aghConnector: SourceConnector<typeof AGH_CONNECTOR_ID> =
