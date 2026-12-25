@@ -28,30 +28,7 @@ function uniqueIndex<T>(
   return index;
 }
 
-export function locateOffers(
-  offers: readonly Offer[],
-  locations: readonly CampusLocation[],
-) {
-  const rows = uniqueIndex(offers, placementKey);
-  const atlas = uniqueIndex(locations, evidenceKey);
-  return offers.map((offer) => {
-    const key = placementKey(offer);
-    const point = key && rows.get(key) ? atlas.get(key) : null;
-    const location =
-      point &&
-      hasEvidenceText(point.city) &&
-      hasEvidenceText(point.sourceQuote) &&
-      point.city === offer.city &&
-      hasEvidenceText(point.attribution) &&
-      Number.isFinite(point.x) &&
-      Number.isFinite(point.y)
-        ? point
-        : null;
-    return { offer, location };
-  });
-}
-
-type OfferRow = ReturnType<typeof locateOffers>[number];
+type OfferRow = { offer: Offer; location: CampusLocation | null };
 
 type ProjectedPoint = {
   key: string;
@@ -103,22 +80,71 @@ function groupNearbyPoints(points: readonly ProjectedPoint[]) {
   return clusters;
 }
 
-export function clusterOffers(
-  offers: readonly Offer[],
-  atlas: readonly CampusLocation[],
-  scale: number,
-  selection?: PlacementScope | null,
-) {
-  const rows = locateOffers(offers, atlas);
-  const selectedKey = selection ? placementKey(selection) : null;
-  const matches = selectedKey
-    ? rows.filter(({ offer }) => placementKey(offer) === selectedKey)
-    : [];
-  const selected = matches.length === 1 ? (matches[0] ?? null) : null;
+// Snapshot the trusted fictional records before receiving candidate points.
+// The key binds the full scope. Neither quotes nor URLs encode matching rules.
+export function createPlacementMap(records: readonly CampusLocation[]) {
+  const reference = uniqueIndex(
+    records.map((record) => ({ ...record })),
+    placementKey,
+  );
 
-  // Scale multiplies fictional grid units. Null clusters leave the list usable.
-  const points =
-    Number.isFinite(scale) && scale > 0 ? projectPoints(rows, scale) : null;
-  const clusters = points ? groupNearbyPoints(points) : null;
-  return { rows, selected, clusters };
+  function locateOffers(
+    offers: readonly Offer[],
+    locations: readonly CampusLocation[],
+  ): OfferRow[] {
+    const rows = uniqueIndex(offers, placementKey);
+    // Even an unusable citation counts towards ambiguity for a valid scope.
+    const candidates = uniqueIndex(locations, placementKey);
+    return offers.map((offer) => {
+      const key = placementKey(offer);
+      const point = key && rows.get(key) ? candidates.get(key) : null;
+      const record = key && reference.get(key);
+      const location =
+        point &&
+        record &&
+        evidenceKey(point) === key &&
+        hasEvidenceText(point.city) &&
+        hasEvidenceText(point.sourceQuote) &&
+        point.city === offer.city &&
+        hasEvidenceText(point.attribution) &&
+        Number.isFinite(point.x) &&
+        Number.isFinite(point.y) &&
+        point.city === record.city &&
+        point.x === record.x &&
+        point.y === record.y &&
+        point.attribution === record.attribution &&
+        point.sourceUrl === record.sourceUrl &&
+        point.sourceQuote === record.sourceQuote
+          ? point
+          : null;
+      return { offer, location };
+    });
+  }
+
+  function clusterOffers(
+    offers: readonly Offer[],
+    locations: readonly CampusLocation[],
+    scale: number,
+    selection?: PlacementScope | null,
+    include?: (offer: Readonly<Offer>) => boolean,
+  ) {
+    const batch = locateOffers(offers, locations);
+    const selectedKey = selection ? placementKey(selection) : null;
+    const matches = selectedKey
+      ? batch.filter(({ offer }) => placementKey(offer) === selectedKey)
+      : [];
+    const rows = include ? batch.filter(({ offer }) => include(offer)) : batch;
+    const selected =
+      matches.length === 1 && matches[0] && rows.includes(matches[0])
+        ? matches[0]
+        : null;
+
+    // Scale multiplies fictional grid units. Null clusters leave the list usable.
+    const points =
+      Number.isFinite(scale) && scale > 0 ? projectPoints(rows, scale) : null;
+    const clusters = points ? groupNearbyPoints(points) : null;
+    return { rows, selected, clusters };
+  }
+
+  return { locateOffers, clusterOffers };
 }

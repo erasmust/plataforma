@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 import {
   type CampusLocation,
-  clusterOffers,
-  locateOffers,
+  createPlacementMap,
 } from "./fixtures/placement-map.ts";
 
 const north = {
@@ -21,7 +20,7 @@ const withoutLocation = {
   destinationInstitutionId: "institution-b",
 };
 
-const point: CampusLocation = {
+const northRecord: CampusLocation = {
   ...north,
   x: 478,
   y: 251,
@@ -29,16 +28,16 @@ const point: CampusLocation = {
   sourceQuote: "Brumalia · Norte · S1 · (478, 251)",
   sourceUrl: "https://example.org/atlas/north#s1",
 };
-const atlas = [
-  point,
+const reference = [
+  northRecord,
   {
-    ...point,
+    ...northRecord,
     ...spring,
     sourceQuote: "Brumalia · Norte · S2 · (478, 251)",
     sourceUrl: "https://example.org/atlas/north#s2",
   },
   {
-    ...point,
+    ...northRecord,
     ...south,
     x: 491,
     y: 285,
@@ -46,6 +45,10 @@ const atlas = [
     sourceUrl: "https://example.org/atlas/south#s2",
   },
 ] as const;
+
+const { locateOffers, clusterOffers } = createPlacementMap(reference);
+const point = { ...northRecord };
+const atlas = [point, { ...reference[1] }, { ...reference[2] }] as const;
 
 it("retains two campuses, coincident points and unlocated rows across filtering and reordering", () => {
   const offers = [north, spring, south, withoutLocation];
@@ -80,6 +83,18 @@ it.each([
   ]);
 });
 
+it.each([
+  { attribution: "\u200b" },
+  { sourceUrl: "file:///atlas" },
+  { sourceQuote: "Contact test@example.invalid" },
+  { sourceQuote: "\u3164" },
+  { y: Number.POSITIVE_INFINITY },
+])("rejects malformed evidence even in a matching record %j", (change) => {
+  const record = { ...northRecord, ...change };
+  const map = createPlacementMap([record]);
+  expect(map.locateOffers([north], [{ ...record }])[0]?.location).toBeNull();
+});
+
 it("does not choose a point for ambiguous offers, locations or incomplete identities", () => {
   expect(
     locateOffers([north, north], atlas).map((row) => row.location),
@@ -91,6 +106,97 @@ it("does not choose a point for ambiguous offers, locations or incomplete identi
   expect(
     locateOffers([invalid], [{ ...point, ...invalid }])[0]?.location,
   ).toBeNull();
+});
+
+it("filters the complete batch without restoring a duplicate identity", () => {
+  const hidden = { ...north, city: "Otra" };
+  const offers = [south, hidden, north, withoutLocation];
+  const inCity = (offer: { city: string }) => offer.city === north.city;
+  const result = clusterOffers(offers, atlas, 1, north, inCity);
+  expect(result.rows).toEqual([
+    { offer: south, location: atlas[2] },
+    { offer: north, location: null },
+    { offer: withoutLocation, location: null },
+  ]);
+  expect(result.selected).toBeNull();
+  expect(result.clusters).toEqual([[result.rows[0]]]);
+  expect(
+    clusterOffers(offers, atlas, 1, withoutLocation, inCity).selected,
+  ).toEqual(result.rows[2]);
+  expect(clusterOffers(offers, atlas, 1, south, () => false)).toEqual({
+    rows: [],
+    selected: null,
+    clusters: [],
+  });
+});
+
+it("keeps the filtered list and exact selection on projection failure", () => {
+  const offers = [south, north, spring];
+  const include = (offer: { period: string }) => offer.period === "S2";
+  const result = clusterOffers(offers, atlas, 2, spring, include);
+  expect(result.rows.map(({ offer }) => offer)).toEqual([south, spring]);
+  expect(result.selected).toBe(result.rows[1]);
+  expect(result.clusters).toEqual([[result.rows[1]], [result.rows[0]]]);
+  expect(clusterOffers(offers, atlas, Number.NaN, spring, include)).toEqual({
+    ...result,
+    clusters: null,
+  });
+});
+
+it.each([{ city: "Otra" }, { sourceUrl: "" }, { sourceQuote: "" }])(
+  "counts duplicate points before filtering or rejecting %j",
+  (change) => {
+    const result = clusterOffers(
+      [north, south],
+      [point, { ...point, ...change }],
+      1,
+      north,
+      (offer) => offer.campusId === north.campusId,
+    );
+    expect(result.rows).toEqual([{ offer: north, location: null }]);
+    expect(result.selected).toBe(result.rows[0]);
+    expect(result.clusters).toEqual([]);
+  },
+);
+
+it.each([
+  { ...atlas[2], ...north },
+  { ...atlas[1], ...north },
+  { ...point, x: point.x + 1 },
+  { ...point, y: point.y + 1 },
+  { ...point, attribution: "Otro atlas" },
+  { ...point, sourceUrl: atlas[2].sourceUrl },
+  { ...point, sourceQuote: `${point.sourceQuote} ` },
+  { ...point, city: "Otra" },
+  { ...point, academicYear: "2025-26" },
+  { ...point, destinationInstitutionId: "institution-b" },
+  { ...point, offerId: "other" },
+  { ...point, campusId: "south" },
+])(
+  "requires an independent atlas match even when offer and point agree %j",
+  (candidate) => {
+    const result = clusterOffers([candidate], [candidate], 1, candidate);
+    expect(result.rows).toEqual([{ offer: candidate, location: null }]);
+    expect(result.selected).toBe(result.rows[0]);
+    expect(result.clusters).toEqual([]);
+  },
+);
+
+it("requires a unique reference and treats its URL and quote as opaque literals", () => {
+  const record = {
+    ...northRecord,
+    sourceUrl: "https://example.org/42",
+    sourceQuote: "Registro Z",
+  };
+  const candidate = { ...record };
+  for (const records of [[], [record, record]]) {
+    expect(
+      createPlacementMap(records).locateOffers([north], [candidate])[0]
+        ?.location,
+    ).toBeNull();
+  }
+  const map = createPlacementMap([record]);
+  expect(map.locateOffers([north], [candidate])[0]?.location).toEqual(record);
 });
 
 it("groups nearby points when zoomed out and keeps coincident offers together when zoomed in", () => {
@@ -119,23 +225,23 @@ it("groups nearby points when zoomed out and keeps coincident offers together wh
 
 it("uses the radius inclusively and joins chains of nearby points by connectivity", () => {
   const east = { ...north, offerId: "offer-east", campusId: "east" };
-  const locations = [
+  const records = [
     {
-      ...point,
+      ...northRecord,
       x: 0,
       y: 0,
       sourceQuote: "Norte · (0, 0)",
       sourceUrl: "https://example.org/atlas/chain#north",
     },
     {
-      ...atlas[2],
+      ...reference[2],
       x: 40,
       y: 0,
       sourceQuote: "Sur · (40, 0)",
       sourceUrl: "https://example.org/atlas/chain#south",
     },
     {
-      ...point,
+      ...northRecord,
       ...east,
       x: 80,
       y: 0,
@@ -143,6 +249,8 @@ it("uses the radius inclusively and joins chains of nearby points by connectivit
       sourceUrl: "https://example.org/atlas/chain#east",
     },
   ];
+  const { clusterOffers } = createPlacementMap(records);
+  const locations = records.map((record) => ({ ...record }));
   const offers = [east, north, south];
 
   expect(clusterOffers(offers, locations, 1).clusters).toHaveLength(1);
@@ -208,16 +316,18 @@ it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
 );
 
 it("discards partial grouping on projection overflow while keeping the list and selection", () => {
-  const locations = [
+  const records = [
     {
-      ...point,
+      ...northRecord,
       x: 0,
       y: 0,
       sourceQuote: "Norte · (0, 0)",
       sourceUrl: "https://example.org/atlas/overflow#north",
     },
-    atlas[2],
+    reference[2],
   ];
+  const { locateOffers, clusterOffers } = createPlacementMap(records);
+  const locations = records.map((record) => ({ ...record }));
   const offers = [north, south];
   const result = clusterOffers(offers, locations, Number.MAX_VALUE, south);
   expect(result.rows).toEqual(locateOffers(offers, locations));
