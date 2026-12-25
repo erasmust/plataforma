@@ -178,6 +178,9 @@ function stripPiiHeadings(
   root: HTMLElement,
   patterns?: RegExp[],
   customHeadings: ReadonlySet<HTMLElement> = new Set(),
+  structuredFields = false,
+  excludeLinePatterns?: RegExp[],
+  academicLabels?: RegExp[],
 ): number {
   if (!patterns?.length) return 0;
   let blockedLevel: number | null = null;
@@ -202,7 +205,16 @@ function stripPiiHeadings(
           if (blockedLevel !== null && level <= blockedLevel) {
             blockedLevel = null;
           }
-          if (blockedLevel === null && matchesAny(title, patterns)) {
+          const matchedHeading = structuredFields
+            ? matchesStructuredLabelElement(
+                element,
+                patterns,
+                "exact",
+                excludeLinePatterns,
+                academicLabels,
+              )
+            : matchesAny(title, patterns);
+          if (blockedLevel === null && matchedHeading) {
             blockedLevel = level;
           }
           if (blockedLevel !== null) dropped++;
@@ -240,6 +252,9 @@ function stripPiiDlChildren(
   container: HTMLElement,
   patterns: RegExp[],
   isGroupDiv: boolean,
+  structuredFields = false,
+  excludeLinePatterns?: RegExp[],
+  academicLabels?: RegExp[],
 ): number {
   let dropped = 0;
   let privateTerm = false;
@@ -258,7 +273,14 @@ function stripPiiDlChildren(
     const tag = item.tagName.toUpperCase();
     if (tag === "DIV") {
       privateTerm = false;
-      dropped += stripPiiDlChildren(item, patterns, true);
+      dropped += stripPiiDlChildren(
+        item,
+        patterns,
+        true,
+        structuredFields,
+        excludeLinePatterns,
+        academicLabels,
+      );
       return item.childNodes.some((child) =>
         child.nodeType === NodeType.ELEMENT_NODE
           ? true
@@ -267,7 +289,15 @@ function stripPiiDlChildren(
       );
     }
     if (tag === "DT") {
-      privateTerm = isInlinePiiLine(normalizePiiLabel(item.text), patterns);
+      privateTerm = structuredFields
+        ? matchesStructuredLabelElement(
+            item,
+            patterns,
+            "inline",
+            excludeLinePatterns,
+            academicLabels,
+          )
+        : isInlinePiiLine(normalizePiiLabel(item.text), patterns);
       return !privateTerm;
     }
     if (tag === "DD") {
@@ -327,15 +357,70 @@ function isColumnScope(node: HTMLElement): boolean {
   return /^col(?:group)?$/iu.test(node.getAttribute("scope")?.trim() ?? "");
 }
 
-function isVerticalKeyValueRow(cells: readonly HTMLElement[]): boolean {
+function isKeyValuePairRow(cells: readonly HTMLElement[]): boolean {
   return (
     cells.length >= 2 &&
     cells.length % 2 === 0 &&
     cells.every((cell, index) =>
       index % 2 === 0
-        ? cell.tagName === "TH" && !isColumnScope(cell)
+        ? cell.tagName === "TD" ||
+          (cell.tagName === "TH" && !isColumnScope(cell))
         : cell.tagName === "TD",
-    )
+    ) &&
+    cells.every((cell) => cell.querySelector(".row_header") === null)
+  );
+}
+
+function isVerticalThTdRow(cells: readonly HTMLElement[]): boolean {
+  return (
+    isKeyValuePairRow(cells) && cells.some((cell) => cell.tagName === "TH")
+  );
+}
+
+function isHorizontalHeaderRow(row: HTMLElement): boolean {
+  const cells = rowCells(row);
+  if (cells.some(isColumnScope)) return true;
+  if (cells.length < 2 || isVerticalThTdRow(cells)) return false;
+  return (
+    row.parentNode?.tagName === "THEAD" ||
+    cells.some((cell) => cell.tagName === "TH")
+  );
+}
+
+function hasHorizontalHeaderRow(table: HTMLElement): boolean {
+  return tableRows(table).some((row) => isHorizontalHeaderRow(row));
+}
+
+function matchesStructuredLabelElement(
+  element: HTMLElement,
+  patterns: RegExp[] | undefined,
+  mode: "bare" | "inline" | "exact",
+  excludeLinePatterns?: RegExp[],
+  academicLabels?: RegExp[],
+): boolean {
+  if (!patterns?.length) return false;
+  const lines = extractInlineLinesFromElement(element, excludeLinePatterns);
+  if (lines.length === 0) return false;
+  const matchesOne = (text: string) => {
+    if (mode === "bare") return isBarePiiLabel(text, patterns);
+    if (mode === "inline") {
+      return isInlinePiiLine(normalizePiiLabel(text), patterns);
+    }
+    return matchesAny(text, patterns);
+  };
+  if (lines.length === 1) return matchesOne(lines[0] ?? "");
+  if (
+    academicLabels?.length &&
+    lines.some((line) => isInlinePiiLine(line, academicLabels))
+  ) {
+    return false;
+  }
+  if (lines.every(matchesOne)) return true;
+  const joined = lines.join(" ");
+  if (!matchesOne(joined)) return false;
+  return (
+    lines.some((line) => /^[/–—(-]|[/–—(-]$/.test(line)) ||
+    lines.every((line) => !matchesOne(line))
   );
 }
 
@@ -456,63 +541,69 @@ function stripPiiLabeledGroups(
   if (!definitionPatterns?.length) return 0;
   let dropped = 0;
   for (const list of root.querySelectorAll("dl")) {
-    dropped += stripPiiDlChildren(list, definitionPatterns, false);
+    dropped += stripPiiDlChildren(
+      list,
+      definitionPatterns,
+      false,
+      structuredFields,
+      exclude,
+      academicLabels,
+    );
+  }
+  const horizontalTables = new WeakSet<HTMLElement>();
+  if (structuredFields) {
+    for (const table of root.querySelectorAll("table")) {
+      if (hasHorizontalHeaderRow(table)) horizontalTables.add(table);
+    }
   }
   // Process nested tables before inspecting their containing cells.
   const rows = root.querySelectorAll("tr");
   if (stripContactPairs) rows.reverse();
   for (const row of rows) {
+    if (!row.parentNode) continue;
     if (stripContactPairs)
       dropped += stripContactCells(row, exclude, academicLabels, academicCells);
     const cells = rowCells(row);
     const label = cells[0];
-    const hasSelfLabeledCell =
-      structuredFields &&
-      cells.length === 2 &&
-      (label?.querySelector(".row_header") !== null ||
-        cells[1]?.querySelector(".row_header") !== null);
-    if (
-      !hasSelfLabeledCell &&
-      cells.length === 2 &&
-      cells[1]?.tagName === "TD" &&
-      ((label?.tagName === "TH" &&
-        isInlinePiiLine(
-          normalizePiiLabel(
-            structuredFields ? normalizeLine(label.text) : label.text,
-          ),
-          patterns,
-        )) ||
-        (label?.tagName === "TD" &&
-          isBarePiiLabel(
-            structuredFields ? normalizeLine(label.text) : label.text,
-            patterns,
-          )))
-    ) {
-      row.remove();
-      dropped++;
+    if (!structuredFields) {
+      if (
+        cells.length === 2 &&
+        cells[1]?.tagName === "TD" &&
+        ((label?.tagName === "TH" &&
+          isInlinePiiLine(normalizePiiLabel(label.text), patterns)) ||
+          (label?.tagName === "TD" && isBarePiiLabel(label.text, patterns)))
+      ) {
+        row.remove();
+        dropped++;
+      }
       continue;
     }
-    if (structuredFields && cells.length >= 4 && isVerticalKeyValueRow(cells)) {
-      const privateCells: HTMLElement[] = [];
-      for (let i = 0; i < cells.length; i += 2) {
-        const keyCell = cells[i];
-        const valueCell = cells[i + 1];
-        if (!keyCell || !valueCell) continue;
-        if (
-          isInlinePiiLine(
-            normalizePiiLabel(normalizeLine(keyCell.text)),
-            patterns,
-          )
-        ) {
-          privateCells.push(keyCell, valueCell);
-          dropped++;
-        }
+    if (!isKeyValuePairRow(cells)) continue;
+    const table = row.closest("table");
+    if (cells.length >= 4 && table && horizontalTables.has(table)) continue;
+    const privateCells: HTMLElement[] = [];
+    for (let i = 0; i < cells.length; i += 2) {
+      const keyCell = cells[i];
+      const valueCell = cells[i + 1];
+      if (!keyCell || !valueCell) continue;
+      const mode = keyCell.tagName === "TH" ? "inline" : "bare";
+      if (
+        matchesStructuredLabelElement(
+          keyCell,
+          patterns,
+          mode,
+          exclude,
+          academicLabels,
+        )
+      ) {
+        privateCells.push(keyCell, valueCell);
+        dropped++;
       }
-      if (privateCells.length === cells.length) {
-        row.remove();
-      } else {
-        for (const cell of privateCells) cell.remove();
-      }
+    }
+    if (privateCells.length === cells.length) {
+      row.remove();
+    } else {
+      for (const cell of privateCells) cell.remove();
     }
   }
   return dropped;
@@ -729,12 +820,118 @@ function stripStructuredPiiInlineText(
     for (const node of nodes) privateNodes.add(node);
   };
 
+  let buffered: {
+    text: string;
+    nodes: Node[];
+    block: HTMLElement;
+    afterBreak: boolean;
+  }[] = [];
+
+  const processLine = (
+    line: string,
+    nodes: Node[],
+    block: HTMLElement,
+    hasMoreInBlock: boolean,
+  ) => {
+    const lineMatched = matchesAny(line, linePatterns);
+    const labeled = !lineMatched && isInlinePiiLine(line, patterns);
+    if (lineMatched) {
+      redactNodes(nodes);
+      dropped++;
+      pendingValueBlock = null;
+      awaitingParent = null;
+      bareLabelBlock = null;
+      privateBlock = hasMoreInBlock ? block : null;
+      return;
+    }
+    if (labeled) {
+      redactNodes(nodes);
+      dropped++;
+      pendingValueBlock = null;
+      awaitingParent = null;
+      bareLabelBlock = null;
+      if (isBarePiiLabel(line, patterns) && !hasMoreInBlock) {
+        privateBlock = null;
+        bareLabelBlock = block;
+        awaitingParent = block;
+      } else {
+        privateBlock = hasMoreInBlock ? block : null;
+      }
+      return;
+    }
+    if (isInlinePiiLine(line, academicLabels)) {
+      clearState();
+      return;
+    }
+    const inPrivateSpan =
+      privateContainer !== null ||
+      block === privateBlock ||
+      pendingValueBlock !== null ||
+      (awaitingParent !== null && block === awaitingParent);
+    if (!inPrivateSpan) return;
+    redactNodes(nodes);
+    if (pendingValueBlock) {
+      privateContainer = pendingValueBlock;
+      pendingValueBlock = null;
+    } else if (awaitingParent && block === awaitingParent) {
+      awaitingParent = null;
+      bareLabelBlock = null;
+      privateBlock = hasMoreInBlock ? block : null;
+    }
+  };
+
+  const flushBuffered = () => {
+    if (buffered.length === 0) return;
+    const entries = buffered;
+    buffered = [];
+    for (let i = 0; i < entries.length; i++) {
+      const current = entries[i];
+      if (!current) continue;
+      const next = entries[i + 1];
+      if (
+        current.afterBreak &&
+        next &&
+        next.block === current.block &&
+        (current.text.endsWith("/") || next.text.startsWith("/")) &&
+        !isInlinePiiLine(next.text, academicLabels)
+      ) {
+        const combined = `${current.text} ${next.text}`;
+        if (isInlinePiiLine(combined, patterns)) {
+          const hasMoreInBlock = next.afterBreak || i + 1 < entries.length - 1;
+          processLine(
+            combined,
+            [...current.nodes, ...next.nodes],
+            current.block,
+            hasMoreInBlock,
+          );
+          i++;
+          continue;
+        }
+      }
+      const splitLines = current.text
+        .split("\n")
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0);
+      for (const [index, line] of splitLines.entries()) {
+        const hasMoreInBlock =
+          current.afterBreak ||
+          index < splitLines.length - 1 ||
+          i < entries.length - 1;
+        processLine(line, current.nodes, current.block, hasMoreInBlock);
+      }
+    }
+  };
+
   extractInlineLinesFromElement(
     root,
     excludeLinePatterns,
     {
-      heading: clearState,
+      heading: () => {
+        flushBuffered();
+        clearState();
+      },
       enterBlock: (element) => {
+        flushBuffered();
         privateBlock = null;
         if (privateContainer || pendingValueBlock) return;
         if (awaitingParent && element.parentNode === awaitingParent) {
@@ -746,6 +943,7 @@ function stripStructuredPiiInlineText(
         }
       },
       leaveBlock: (element) => {
+        flushBuffered();
         if (privateBlock === element) privateBlock = null;
         if (privateContainer === element) privateContainer = null;
         if (pendingValueBlock === element) pendingValueBlock = null;
@@ -761,62 +959,15 @@ function stripStructuredPiiInlineText(
         }
       },
       line: (text, nodes, block, afterBreak) => {
-        const splitLines = text
-          .split("\n")
-          .map((part) => part.trim())
-          .filter((part) => part.length > 0);
-        for (const [index, line] of splitLines.entries()) {
-          const hasMoreInBlock = afterBreak || index < splitLines.length - 1;
-          const lineMatched = matchesAny(line, linePatterns);
-          const labeled = !lineMatched && isInlinePiiLine(line, patterns);
-          if (lineMatched) {
-            redactNodes(nodes);
-            dropped++;
-            pendingValueBlock = null;
-            awaitingParent = null;
-            bareLabelBlock = null;
-            privateBlock = hasMoreInBlock ? block : null;
-            continue;
-          }
-          if (labeled) {
-            redactNodes(nodes);
-            dropped++;
-            pendingValueBlock = null;
-            awaitingParent = null;
-            bareLabelBlock = null;
-            if (isBarePiiLabel(line, patterns) && !hasMoreInBlock) {
-              privateBlock = null;
-              bareLabelBlock = block;
-              awaitingParent = block;
-            } else {
-              privateBlock = hasMoreInBlock ? block : null;
-            }
-            continue;
-          }
-          if (isInlinePiiLine(line, academicLabels)) {
-            clearState();
-            continue;
-          }
-          const inPrivateSpan =
-            privateContainer !== null ||
-            block === privateBlock ||
-            pendingValueBlock !== null ||
-            (awaitingParent !== null && block === awaitingParent);
-          if (!inPrivateSpan) continue;
-          redactNodes(nodes);
-          if (pendingValueBlock) {
-            privateContainer = pendingValueBlock;
-            pendingValueBlock = null;
-          } else if (awaitingParent && block === awaitingParent) {
-            awaitingParent = null;
-            bareLabelBlock = null;
-            privateBlock = hasMoreInBlock ? block : null;
-          }
+        if (buffered.length > 0 && buffered[0]?.block !== block) {
+          flushBuffered();
         }
+        buffered.push({ text, nodes, block, afterBreak });
       },
     },
     customHeadings,
   );
+  flushBuffered();
   for (const node of privateNodes) node.parentNode?.removeChild(node);
   return dropped;
 }
@@ -1293,6 +1444,7 @@ function stripPiiTableColumns(
   academicCells?: WeakSet<HTMLElement>,
   teachingRows?: PiiProfileRules["htmlTeachingRows"],
   preserveVerticalKeyValueRows = false,
+  excludeLinePatterns?: RegExp[],
 ): number {
   if (!columnPatterns || columnPatterns.length === 0) return 0;
   const rowLabels = [
@@ -1306,10 +1458,15 @@ function stripPiiTableColumns(
     const linked = stripContactColumns
       ? privateTableValues(rows, columnPatterns)
       : undefined;
-    const headers = rows.filter((row) => row.parentNode?.tagName === "THEAD");
+    const headers = rows.filter((row) => {
+      if (row.parentNode?.tagName !== "THEAD") return false;
+      return !(
+        preserveVerticalKeyValueRows && isVerticalThTdRow(rowCells(row))
+      );
+    });
     const firstHeader = rows.find((row) => {
       const cells = rowCells(row);
-      if (preserveVerticalKeyValueRows && isVerticalKeyValueRow(cells)) {
+      if (preserveVerticalKeyValueRows && isVerticalThTdRow(cells)) {
         return false;
       }
       return cells.some((cell) => cell.tagName === "TH");
@@ -1419,9 +1576,18 @@ function stripPiiTableColumns(
         const start = column;
         const end = start + cellSpan(node, "colspan");
         const rowSpan = cellSpan(node, "rowspan");
+        const matchesColumnHeader = preserveVerticalKeyValueRows
+          ? matchesStructuredLabelElement(
+              node,
+              columnPatterns,
+              "exact",
+              excludeLinePatterns,
+              academicLabels,
+            )
+          : matchesAny(normalizeLine(node.text), columnPatterns);
         const privateHeader =
           header &&
-          (matchesAny(normalizeLine(node.text), columnPatterns) ||
+          (matchesColumnHeader ||
             (stripContactColumns &&
               ((contactHeadings && !isRowHeader(node)) ||
                 /^col(?:group)?$/iu.test(
@@ -1703,12 +1869,16 @@ export function parseHtmlDocument(
     academicCells,
     profile.pii?.htmlTeachingRows,
     structuredInlineFields,
+    profile.excludeLinePatterns,
   );
   const droppedNames = stripHtmlNames(scopedRoot, profile.pii?.htmlNameLabels);
   droppedPiiSectionsCount += stripPiiHeadings(
     scopedRoot,
     profile.pii?.sectionHeadingPatterns,
     customHeadingSet,
+    structuredInlineFields,
+    profile.excludeLinePatterns,
+    academicLabels,
   );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
@@ -2246,6 +2416,9 @@ function readHtmlSections(
       const tableHasHeaderTag = rows.some((r) =>
         rowCells(r).some((c) => c.tagName === "TH"),
       );
+      const structuredAlternating =
+        Boolean(profile.pii?.htmlStructuredInlineFields) &&
+        !hasHorizontalHeaderRow(el);
       for (const row of rows) {
         const cells = readRowCells(row, profile.excludeLinePatterns);
         if (cells.length === 0) continue;
@@ -2258,6 +2431,8 @@ function readHtmlSections(
           cells.length >= 4 &&
           cells.length % 2 === 0 &&
           (!tableHasHeaderTag ||
+            (structuredAlternating &&
+              isKeyValuePairRow(cells.map(({ node }) => node))) ||
             (scoped &&
               row.parentNode?.tagName !== "THEAD" &&
               cells.every(
