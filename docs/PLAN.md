@@ -595,7 +595,7 @@ En cada issue registrar el caso, el resultado observable, las dudas y el siguien
 
 ### 7.5 M7 · Recorrido del estudiante (#408, D36)
 
-**Objetivo.** Desde el grado y las materias elegidas, comparar destinos, montar un semestre y entregar una propuesta justificada a coordinación. La universidad decide. Empezar por Ingeniería del Software de la URJC y Ciencia e Ingeniería de Datos de la UAM. Comprobar el recorrido completo con un grado y un destino con oferta, convenio y guías revisadas antes de atribuir cobertura real. Registrar por separado lo comprobado en cada piloto (#24 y #336).
+**Objetivo.** Desde el grado y las materias elegidas, comparar destinos, montar un semestre y descargar una propuesta justificada para coordinación. La universidad decide. Empezar por Ingeniería del Software de la URJC y Ciencia e Ingeniería de Datos de la UAM. Comprobar el recorrido completo con un grado y un destino con oferta, convenio y guías revisadas antes de atribuir cobertura real. Registrar por separado lo comprobado en cada piloto (#24 y #336).
 
 **Orden.** Trabajar en paralelo en la comparación, el semestre y la estructura de navegación. La propuesta se conecta al semestre. Priorizar tabla y fichas antes de conectar el mapa, obligatorio para la primera versión pública. Preparar la aportación opcional de guías en una segunda fase. Cada issue delimita qué puede empezar con datos ficticios. Mantener las condiciones de lanzamiento del apartado 9.
 
@@ -613,14 +613,14 @@ Reutilizar el Explorador para tabla, ficha y comparación por oferta, campus y p
 Usar el motor vigente con las materias seleccionadas y destacar la mejor combinación entre las evaluadas. Explicar el criterio, los créditos por lado, las citas y las alternativas disponibles.
 
 - **Inicio.** Tras integrar el plan M7, comenzar con casos ficticios fuera de las reservas del motor. Sin proveedor de pago.
-- **Aceptación.** Probar empates, ausencia de combinaciones y cobertura parcial. Impedir doble cómputo y mezcla de campus o periodos. Mantener el criterio de ordenación vigente y documentar sus límites. Coordinar con #404, #410 y #29.
+- **Aceptación.** Probar empates, ausencia de combinaciones y cobertura parcial. Impedir doble cómputo y mezcla de campus o periodos. Mantener el criterio de ordenación vigente y documentar sus límites. Conservar «Sin evaluar» en las alternativas sin evaluación (D21). Coordinar con #404, #410 y #29.
 
 #### M7-03 · Editar el semestre y preparar la propuesta (#417, P0)
 
-Llevar una combinación al borrador. Permitir cambiar materias, revisar dudas y guardar una nueva versión con PDF para coordinación.
+Llevar una combinación al borrador. Permitir cambiar materias, revisar dudas y guardar una nueva versión con PDF «NO OFICIAL» que descarga el titular para coordinación (D19 y D23). Quedan fuera el envío y el acceso de terceros.
 
 - **Inicio.** Integración tras M7-02 y validaciones de #411. Antes se pueden preparar casos ficticios.
-- **Aceptación.** Sustituir una materia y comprobar que totales y citas coinciden en pantalla y PDF. Conservar la versión previa. Probar acceso ajeno denegado y repetir el guardado. La universidad decide.
+- **Aceptación.** Sustituir una materia y comprobar que totales y citas coinciden en pantalla y PDF. Conservar la versión previa. Al copiar o editar comprobar D21, incluido «Sin evaluar» y «Sin evaluar · añadido por ti» en los bloques manuales. Probar acceso ajeno denegado y repetir el guardado. La universidad decide.
 
 #### M7-04 · Organizar la navegación del estudiante (#418, P1)
 
