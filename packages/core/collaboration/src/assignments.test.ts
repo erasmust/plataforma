@@ -28,6 +28,10 @@ describe("isolated assignments", () => {
     for (const action of [
       "rehearsal.assign",
       "rehearsal.inbox",
+      "rehearsal.card.preview",
+      "rehearsal.card.grant",
+      "rehearsal.card.withdraw",
+      "rehearsal.card.read",
       "rehearsal.history",
       "rehearsal.send",
       "rehearsal.read",
