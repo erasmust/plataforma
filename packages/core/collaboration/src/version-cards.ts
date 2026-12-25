@@ -60,8 +60,8 @@ export class VersionCards extends Assignments {
     selectedDoubtIds: readonly string[],
     validUntil: number,
   ) {
-    const access = this.access(id, code);
-    if (access?.actor.role !== "student") return null;
+    const access = this.access(id, code, "rehearsal.card.preview");
+    if (!access) return null;
     this.#pending.delete(code);
     if (typeof versionId !== "string" || !Array.isArray(selectedDoubtIds))
       return null;
@@ -100,8 +100,8 @@ export class VersionCards extends Assignments {
   }
 
   grant(id: string, code: string, previewId: string) {
-    const access = this.access(id, code);
-    if (access?.actor.role !== "student") return null;
+    const access = this.access(id, code, "rehearsal.card.grant");
+    if (!access) return null;
     const pending = this.#pending.get(code);
     if (!pending || pending.id !== previewId) return null;
     this.#pending.delete(code);
@@ -120,8 +120,8 @@ export class VersionCards extends Assignments {
   }
 
   readCard(id: string, code: string, grantId: string): VersionCard | null {
-    const access = this.access(id, code);
-    if (access?.actor.role !== "coordinator") return null;
+    const access = this.access(id, code, "rehearsal.card.read");
+    if (!access) return null;
     const grant = this.#grants.get(code);
     if (
       !grant ||
@@ -136,8 +136,7 @@ export class VersionCards extends Assignments {
   }
 
   withdraw(id: string, code: string, grantId: string) {
-    const access = this.access(id, code);
-    if (access?.actor.role !== "student") return false;
+    if (!this.access(id, code, "rehearsal.card.withdraw")) return false;
     const grant = this.#grants.get(code);
     if (!grant || grant.id !== grantId) return false;
     this.#pending.delete(code);

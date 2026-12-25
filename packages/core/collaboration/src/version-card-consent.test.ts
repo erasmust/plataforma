@@ -14,6 +14,41 @@ function setup() {
 }
 
 describe("confirmation of the exact card preview", () => {
+  it("separates consent from coordinator access in the central policy", () => {
+    const owner = person("owner", "student");
+    const coordinator = person("c1", "coordinator");
+    const resource = {
+      ...mobility("A"),
+      kind: "rehearsalCase" as const,
+      assignment: {
+        coordinatorId: coordinator.userId,
+        membershipId: coordinator.membershipId,
+        validFrom: 10,
+        validUntil: 70,
+      },
+    };
+    const at = new Date(10);
+    for (const action of [
+      "rehearsal.card.preview",
+      "rehearsal.card.grant",
+      "rehearsal.card.withdraw",
+    ] as const) {
+      expect(authorize(owner, action, resource, at).allowed).toBe(true);
+      expect(authorize(coordinator, action, resource, at).allowed).toBe(false);
+    }
+    const read = "rehearsal.card.read";
+    expect(authorize(coordinator, read, resource, at).allowed).toBe(true);
+    expect(authorize(owner, read, resource, at).allowed).toBe(false);
+    const unassigned = { ...resource, assignment: null };
+    expect(authorize(coordinator, read, unassigned, at).allowed).toBe(false);
+    expect(
+      authorize(owner, "rehearsal.card.grant", unassigned, at).allowed,
+    ).toBe(false);
+    expect(
+      authorize(owner, "rehearsal.card.withdraw", unassigned, at).allowed,
+    ).toBe(true);
+  });
+
   it.each([
     { state: "revoked", membership: { revoked: true } },
     { state: "expired", membership: { validUntil: 10 } },
