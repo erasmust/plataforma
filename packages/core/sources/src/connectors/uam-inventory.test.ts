@@ -33,14 +33,7 @@ const card = `<main><h1>Doble Grado en Álgebras y Lógicas</h1>
 </main>`;
 const rowWithoutGuide =
   "<tr><td>1</td><td>90102</td><td>Sin guía</td><td>6.0</td><td>Segundo semestre</td><td>Otra Persona Ficticia</td></tr>";
-const listing = `<main>
-  <form name="formu_Edi" action="look[conpub]MostrarPubGuiaDocAs">
-    <input type="hidden" name="entradaPublica" value="true">
-    <input type="hidden" name="idiomaPais" value="es.ES">
-  </form>
-  <table>
-    <tr><th>Curso</th><th>Código</th><th>Asignatura</th><th>Créditos</th><th>Semestre</th><th>Docentes</th></tr>
-    <tr>
+const rowWithGuide = `<tr>
       <td>1</td><td><a href="javascript:lanzarUrl('MostrarPubGuiaDocAs','formu_Edi','90101')">90101</a></td>
       <td>Álgebra ficticia</td><td>6.0</td><td>Primer semestre</td><td>Persona Ficticia</td>
       <td>
@@ -50,7 +43,15 @@ const listing = `<main>
         <input type="hidden" name="_codigoCurso90101" value="1">
         <input type="hidden" name="_numGrupos90101" value="1">
       </td>
-    </tr>
+    </tr>`;
+const listing = `<main>
+  <form name="formu_Edi" action="look[conpub]MostrarPubGuiaDocAs">
+    <input type="hidden" name="entradaPublica" value="true">
+    <input type="hidden" name="idiomaPais" value="es.ES">
+  </form>
+  <table>
+    <tr><th>Curso</th><th>Código</th><th>Asignatura</th><th>Créditos</th><th>Semestre</th><th>Docentes</th></tr>
+    ${rowWithGuide}
     ${rowWithoutGuide}
   </table>
 </main>`;
@@ -254,6 +255,23 @@ describe("UAM inventory", () => {
       incidents: [{ code: "90102", reason: "no_canonical_guide" }],
     });
   });
+
+  it.each(["Álgebra ficticia", "Lógica ficticia"])(
+    "flags a repeated listing code with second title %s",
+    (secondTitle) => {
+      const repeated = rowWithGuide.replace("Álgebra ficticia", secondTitle);
+      const unique = rowWithGuide.replaceAll("90101", "90103");
+      const html = listing.replace("</table>", `${repeated}${unique}</table>`);
+      expect(parseUamPlanListing(html, scope)).toMatchObject({
+        expectedCount: 3,
+        guides: [{ code: "90103", title: "Álgebra ficticia" }],
+        incidents: [
+          { code: "90101", reason: "duplicate_listing_code" },
+          { code: "90102", reason: "no_canonical_guide" },
+        ],
+      });
+    },
+  );
 
   it("rejects a partial plan from a different year before resuming", async () => {
     const existing = await checkpoint(table());

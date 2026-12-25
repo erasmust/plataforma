@@ -2773,6 +2773,86 @@ describe("FU-02 language declarations", () => {
   });
 });
 
+describe("discoverUamGuides duplicate listing rows (I1-09)", () => {
+  const course = {
+    code: "TEST-01",
+    title: "Asignatura ficticia",
+    credits: "6",
+    language: "Espa&ntilde;ol",
+    period: "1",
+    year: "1",
+    _numGrupos: "1",
+  };
+
+  function row(values: typeof course, teacherColumn = "") {
+    const { code, title, credits, language, period, year, _numGrupos } = values;
+    return `<tr><td>${code}</td><td>${title}</td><td>${credits}</td>
+      <td>${language}</td><td>${period}</td><td>${year}</td>
+      <td><input type="hidden" name="_numGrupos" value="${_numGrupos}"></td>
+      <td>${teacherColumn}</td></tr>`;
+  }
+
+  function discoverRows(...rows: string[]) {
+    const html = `<table><tr><th>C&oacute;digo</th><th>Asignatura</th><th>ECTS</th>
+      <th>Idioma</th><th>Semestre</th><th>Curso</th><th>Formulario</th>
+      <th>Docentes</th></tr>${rows.join("")}</table>`;
+    return discoverUamGuides({
+      baseUrl: "http://127.0.0.1",
+      academicYear: "2026-27",
+      centreCode: "TEST-CENTRE",
+      planCode: "TEST-PLAN",
+      allowPrivateAddresses: true,
+      rateLimiter: new HostRateLimiter({ sleep: async () => {} }),
+      robotsCache: new RobotsCache(),
+      fetchFn: async (url) =>
+        new URL(url).pathname === "/robots.txt"
+          ? new Response(null, { status: 404 })
+          : new Response(html, { headers: { "content-type": "text/html" } }),
+    });
+  }
+
+  describe.each(["forward", "reversed"])("%s row order", (order) => {
+    it.each([
+      ["title", "Otra asignatura ficticia"],
+      ["credits", "9"],
+      ["language", "Ingl&eacute;s"],
+      ["period", "2"],
+      ["year", "2"],
+      ["_numGrupos", "2"],
+    ])(
+      "rejects a conflict in %s even with an unrelated valid row",
+      async (field, value) => {
+        const rows = [row(course), row({ ...course, [field]: value })];
+        if (order === "reversed") rows.reverse();
+
+        expect(
+          await discoverRows(row({ ...course, code: "TEST-02" }), ...rows),
+        ).toMatchObject({
+          outcome: "failed",
+          errorCode: "conflicting_guide_rows",
+          guides: [],
+          droppedTeacherCells: 0,
+        });
+      },
+    );
+  });
+
+  it("keeps one guide when the rows match after removing the teacher column", async () => {
+    const result = await discoverRows(
+      row(course),
+      row(course, '<input type="hidden" name="_numGrupos" value="2">'),
+    );
+
+    expect(result.outcome).toBe("ok");
+    expect(result.droppedTeacherCells).toBe(0);
+    expect(result.guides).toHaveLength(1);
+    expect(result.guides[0]).toMatchObject({
+      code: course.code,
+      formFields: { _numGrupos: course._numGrupos },
+    });
+  });
+});
+
 describe("discoverUamGuides against a local simulated HTTP server (I1-09)", () => {
   type RouteHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
