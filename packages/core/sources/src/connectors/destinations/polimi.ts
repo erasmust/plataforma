@@ -940,6 +940,8 @@ export function parsePolimiManifestoHtml(
           const text = normalizeLine(cell.node.text);
           if (
             shifted &&
+            header?.creditCols.size === 1 &&
+            header.creditCols.has(header.width - 1) &&
             cell.end === layout.width &&
             /^\d{1,2}(?:[.,]\d+)?\s*(?:cfu|ects)$/i.test(text)
           )

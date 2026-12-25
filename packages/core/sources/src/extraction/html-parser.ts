@@ -416,7 +416,7 @@ function hasTitle(line: string, afterQualification: boolean) {
   // can resume the syllabus. A standalone or punctuated title cannot.
   if (
     afterQualification &&
-    /^(?:(?:Graph|Network|Data|Computer|Numerical|Distributed|Database|Software|Linear|Statistical|Mathematical|Machine learning) )?(?:[Mm]odels|[Aa]lgorithms|[Nn]etworks|[Ss]ystems|[Mm]ethods|[Pp]rotocols|[Tt]heory|[Tt]ransforms|[Ss]tructures|[Dd]atabases) \(\p{Lu}{3,}\)\.?$/u.test(
+    /^(?:(?:Advanced|Graph|Network|Data|Computer|Numerical|Distributed|Database|Software|Linear|Statistical|Mathematical|Machine learning) )?(?:[Mm]odels|[Aa]lgorithms|[Nn]etworks|[Ss]ystems|[Mm]ethods|[Pp]rotocols|[Tt]heory|[Tt]ransforms|[Ss]tructures|[Dd]atabases) \(\p{Lu}{3,}\)\.?$/u.test(
       line,
     )
   )
@@ -471,10 +471,19 @@ function stripHtmlNames(
     // A filled heading ends at the heading boundary. Paragraphs can wrap.
     if (!awaitingValue && label.tagName !== "P") continue;
     let afterQualification = false;
+    const privateSuffixes = new Set<string>();
     while (node?.tagName === "P" || node?.tagName === "DIV") {
       if (node.querySelector("h1,h2,h3,h4,h5,h6,table")) break;
       const line = read(node.text);
-      const qualified = !!roles && endsWithQualification(line);
+      // Repeated qualifications in the same list remain private even if
+      // a name happens to match a subject. Never learn across fields.
+      const suffix = roles
+        ? /\(([\p{Lu}.]{2,})\)[.,;:]?$/u.exec(line)?.[1]?.replaceAll(".", "")
+        : undefined;
+      const qualified =
+        !!roles &&
+        (endsWithQualification(line) ||
+          (!!suffix && privateSuffixes.has(suffix)));
       if (
         !awaitingValue &&
         !isWrappedNamePart(line) &&
@@ -487,8 +496,8 @@ function stripHtmlNames(
       node = next;
       if (line) {
         awaitingValue = false;
-        afterQualification =
-          qualified || (!!roles && /\([\p{Lu}.]{2,}\)\.?$/u.test(line));
+        if (suffix) privateSuffixes.add(suffix);
+        afterQualification = qualified || !!suffix;
       }
     }
   }

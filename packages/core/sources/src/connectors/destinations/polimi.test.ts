@@ -1684,6 +1684,16 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
     ]);
   });
 
+  it("does not recover a credit-like staff value when a trailing period is missing", () => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table><tr><th>Code</th><th>Course Title</th><th>CFU</th><th>Lecturer(s)</th><th>Period</th></tr>
+      <tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td><td></td><td>2 CFU</td></tr></table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: null },
+    ]);
+  });
+
   it.each([
     ["omitted staff cell", "<td>5.00 CFU</td>"],
     [
@@ -1940,6 +1950,17 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       name: "successive credentials in parentheses",
       staffMarkup: (mark: string) =>
         `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "repeated professional suffix on an apparent topic",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO (PhD)</p><p>Fictus (PMP)</p><p>${mark === "STAFFMARK" ? "Graph" : "Data"} Systems (PMP)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "advanced topic after a qualification",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>${mark} (PhD)</p><p>Advanced models (ABC)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Advanced models (ABC)</p>",
     },
     {
       name: "academic noun in a qualified name",
