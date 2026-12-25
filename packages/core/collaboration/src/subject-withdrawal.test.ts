@@ -85,9 +85,9 @@ describe("subject conversation withdrawal", () => {
       for (const id of [root, child, leaf, "absent"]) {
         expect(chat.readMessage("c1", thread, id)).toBeNull();
       }
-      expect(await chat.send("c1", { ...reply, replyTo: generalId })).toBeTypeOf(
-        "string",
-      );
+      expect(
+        await chat.send("c1", { ...reply, replyTo: generalId }),
+      ).toBeTypeOf("string");
     },
   );
 
