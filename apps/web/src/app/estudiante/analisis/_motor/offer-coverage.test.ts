@@ -15,28 +15,42 @@ const first: OfferCase = {
 };
 
 describe("M7-01 coverage of supplied offers", () => {
-  it("keeps an unsafe unpaired origin out of the selected total", () => {
-    const selection = {
-      ...input,
-      selectedOriginCourseIds: ["course-1", "course-5"],
-      originEditions: [
-        edition(1),
-        {
-          ...edition(5),
-          institutionId: "home",
-          contents: null,
-          title: "",
-          fieldFragmentRefs: {},
-          sourceUrl: "https://example.org/guide?email=student%40example.org",
+  it.each([null, "https://example.org/guide?email=student%40example.invalid"])(
+    "locates an unpaired origin with an unusable source (%s)",
+    (sourceUrl) => {
+      const selection = {
+        ...input,
+        selectedOriginCourseIds: ["course-1", "course-5"],
+        originEditions: [
+          edition(1),
+          {
+            ...edition(5),
+            institutionId: "home",
+            contents: null,
+            title: "",
+            fieldFragmentRefs: {},
+            sourceUrl,
+          },
+        ],
+      };
+      const report = offerCoverage(selection, [
+        { ...first, ...simulate(selection) },
+      ]);
+      expect(report.placements).toEqual({ offered: 1, analyzed: 1 });
+      expect(report.universities).toEqual({ offered: 1, analyzed: 1 });
+      expect(report.rows[0]).toMatchObject({
+        assessed: [1],
+        outside: ["sin_evaluar", "unverified_total"],
+        reason: null,
+        gaps: {
+          missingOriginSelections: [],
+          unsupportedOriginCredits: [],
+          unverifiedOriginCreditSources: [1],
+          unverifiedDestinationCreditSources: [],
         },
-      ],
-    };
-    const report = offerCoverage(selection, [
-      { ...first, ...simulate(selection) },
-    ]);
-    expect(report.rows[0]?.assessed).not.toHaveLength(0);
-    expect(report.rows[0]?.outside).toContain("unverified_total");
-  });
+      });
+    },
+  );
 
   it("explains why an invalid assessment date prevents analyzing a verified offer", () => {
     const report = offerCoverage({ ...input, asOf: "2026-02-29" }, [first]);
@@ -55,11 +69,13 @@ describe("M7-01 coverage of supplied offers", () => {
       institutionId: "home",
       editionId: "ORIGIN",
       creditsValue: "0",
+      sourceUrl: null,
     };
     const destination = {
       ...edition(6),
       editionId: "AWAY",
       creditsSystem: " ",
+      sourceUrl: null,
     };
     const mixed = {
       ...input,
@@ -89,23 +105,30 @@ describe("M7-01 coverage of supplied offers", () => {
         missingOriginSelections: [2, 3],
         unsupportedOriginCredits: [1],
         unsupportedDestinationCredits: [2],
+        unverifiedOriginCreditSources: [],
+        unverifiedDestinationCreditSources: [],
       },
     });
   });
 
   it("retains every ambiguous position without assigning credit issues across sides", () => {
-    const duplicate = { ...edition(2), editionId: "Alias", creditsValue: "0" };
+    const duplicate = {
+      ...edition(2),
+      editionId: "Alias",
+      creditsValue: "0",
+      sourceUrl: null,
+    };
     const selection = {
       ...input,
       selectedOriginCourseIds: ["", "COURSE-1", "course-1 "],
-      originEditions: [{ ...edition(1), editionId: "ALIAS" }],
+      originEditions: [{ ...edition(1), editionId: "ALIAS", sourceUrl: null }],
     };
     const result = offerCoverage(selection, [
       {
         ...first,
         destinationEditions: [
           duplicate,
-          { ...duplicate, editionId: "alias" },
+          { ...duplicate, editionId: "alias", creditsValue: "6" },
           edition(3),
         ],
         links: input.links.map((link) =>
@@ -121,6 +144,8 @@ describe("M7-01 coverage of supplied offers", () => {
       missingOriginSelections: [1, 2],
       unsupportedOriginCredits: [],
       unsupportedDestinationCredits: [],
+      unverifiedOriginCreditSources: [],
+      unverifiedDestinationCreditSources: [],
     });
   });
 
@@ -138,6 +163,8 @@ describe("M7-01 coverage of supplied offers", () => {
       missingOriginSelections: [],
       unsupportedOriginCredits: [0],
       unsupportedDestinationCredits: [],
+      unverifiedOriginCreditSources: [],
+      unverifiedDestinationCreditSources: [],
     });
   });
 
@@ -349,8 +376,82 @@ describe("M7-01 coverage of supplied offers", () => {
       sourceUrl: "https://example.org/?email=test%40example.invalid",
     }));
     const result = offerCoverage(input, [{ ...first, destinationEditions }]);
-    expect(result.rows).toHaveLength(1);
-    expect(JSON.stringify(result)).not.toMatch(/example\.invalid|https|SQL/);
+    expect(result.rows[0]).toMatchObject({
+      reason: "no_verified_assessment",
+      assessed: [],
+      gaps: {
+        unverifiedDestinationEditions: [],
+        unsupportedDestinationCredits: [],
+        unverifiedDestinationCreditSources: [0, 1],
+      },
+    });
+    expect(result.placements).toEqual({ offered: 1, analyzed: 0 });
+    expect(JSON.stringify(result)).not.toMatch(
+      /example\.invalid|https|SQL|course-|10000000/,
+    );
+  });
+
+  it("reports source gaps only for editions retained in the exact offer and selection", () => {
+    const origin = { ...edition(1), sourceUrl: null };
+    const destination = { ...edition(3), sourceUrl: null };
+    const wrongCampus = { ...edition(4), sourceUrl: null };
+    const wrongPeriod = {
+      ...edition(5),
+      sourceUrl: null,
+      periodNormalized: "S2" as const,
+    };
+    const olderChoice = {
+      ...edition(2),
+      courseId: destination.courseId,
+      sourceUrl: null,
+    };
+    const result = offerCoverage(
+      {
+        ...input,
+        originEditions: [
+          { ...origin, editionId: "0", sourceUrl: null },
+          { ...origin, editionId: edition(6).editionId, institutionId: "away" },
+          {
+            ...origin,
+            editionId: edition(7).editionId,
+            academicYear: "2025-26",
+          },
+          {
+            ...origin,
+            editionId: edition(8).editionId,
+            courseId: "unselected",
+          },
+          origin,
+        ],
+      },
+      [
+        {
+          ...first,
+          destinationEditions: [
+            wrongCampus,
+            destination,
+            olderChoice,
+            wrongPeriod,
+          ],
+          links: [
+            ...first.links,
+            {
+              ...first.offer,
+              editionId: wrongCampus.editionId,
+              campusId: "south",
+            },
+            { ...first.offer, editionId: wrongPeriod.editionId },
+          ],
+          assessments: [],
+        },
+      ],
+    );
+    expect(result.rows[0]?.gaps).toMatchObject({
+      missingOriginSelections: [],
+      unverifiedDestinationEditions: [0, 3],
+      unverifiedOriginCreditSources: [4],
+      unverifiedDestinationCreditSources: [1],
+    });
   });
 
   it("never attributes a verdict to a draft sharing the applied rule ID", () => {

@@ -29,6 +29,7 @@ function coverageGaps(
   const unsupported = new Set(
     rehearsal.creditIssues.map((issue) => issue.editionId),
   );
+  const unverifiedSources = new Set(rehearsal.unverifiedCreditSourceEditionIds);
   // Match semester identity without trimming. Keep every original position,
   // including duplicates collapsed into one unverified ID by the rehearsal.
   function positions(
@@ -46,6 +47,14 @@ function coverageGaps(
     ),
     unsupportedOriginCredits: positions(selection.originEditions, unsupported),
     unsupportedDestinationCredits: positions(destinations, unsupported),
+    unverifiedOriginCreditSources: positions(
+      selection.originEditions,
+      unverifiedSources,
+    ),
+    unverifiedDestinationCreditSources: positions(
+      destinations,
+      unverifiedSources,
+    ),
   };
 }
 

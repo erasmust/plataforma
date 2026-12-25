@@ -68,6 +68,7 @@ export type SemesterRehearsal = {
   selectedOrigins: AnalysisEditionInput[];
   missingOriginCourseIds: string[];
   creditIssues: { code: "unsupported_credit_precision"; editionId: string }[];
+  unverifiedCreditSourceEditionIds: string[];
   unverifiedEditionIds: string[];
   excludedByRuleIds: string[];
   excludedByRule: (BaseLayerExcludedCourse & { links: PlacementLink[] })[];
@@ -218,8 +219,14 @@ export function prepareSemester(input: SemesterInput) {
   // The allocator consumes a place before the engine validates the block.
   // Keep the rejection visible even when there are no surviving blocks.
   const creditIssues: SemesterRehearsal["creditIssues"] = [];
+  const unverifiedCreditSourceEditionIds: string[] = [];
   function admit(edition: AnalysisEditionInput) {
-    if (usableCredits(edition)) return true;
+    if (usableCredits(edition)) {
+      if (!usableSourceUrl(edition.sourceUrl)) {
+        unverifiedCreditSourceEditionIds.push(edition.editionId);
+      }
+      return true;
+    }
     creditIssues.push({
       code: "unsupported_credit_precision",
       editionId: edition.editionId,
@@ -337,6 +344,7 @@ export function prepareSemester(input: SemesterInput) {
     selectedCourseIds,
     selectedOrigins: originEditions,
     creditIssues,
+    unverifiedCreditSourceEditionIds,
     missingOriginCourseIds: selectedCourseIds.filter(
       (id) => !scoped.originEditions.some((e) => e.courseId === id),
     ),
