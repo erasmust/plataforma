@@ -1,18 +1,67 @@
+import { authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import { describe, expect, it } from "vitest";
-import { directory, mobility, order } from "./fixtures.ts";
+import { directory, mobility, order, person } from "./fixtures.ts";
 import { version } from "./version-card-fixtures.ts";
 import { VersionCards } from "./version-cards.ts";
 
 function setup() {
-  const { resolve, now, clock } = directory();
+  const { actors, resolve, now, clock } = directory();
   const cards = new VersionCards([mobility("A")], resolve, now, [version()]);
   expect(cards.change("dispatch", order())).toBe("changed");
   const preview = (until = 50) =>
     cards.preview("owner", "A", "a2", ["q1"], until);
-  return { cards, clock, preview };
+  return { actors, cards, clock, preview };
 }
 
 describe("confirmation of the exact card preview", () => {
+  it.each([
+    { state: "revoked", membership: { revoked: true } },
+    { state: "expired", membership: { validUntil: 10 } },
+    { state: "not yet active", membership: { validFrom: 11 } },
+  ])(
+    "denies card consent when the owner membership is $state",
+    ({ membership }) => {
+      const { actors, cards, preview } = setup();
+      const initial = preview();
+      if (initial === null) throw new Error("Missing initial preview");
+      const grantId = cards.grant("owner", "A", initial.previewId);
+      if (grantId === null) throw new Error("Missing active grant");
+      const pending = preview();
+      if (pending === null) throw new Error("Missing pending preview");
+
+      actors.set("owner", person("owner", "student", membership));
+      expect(preview()).toBeNull();
+      expect(cards.grant("owner", "A", pending.previewId)).toBeNull();
+      expect(cards.withdraw("owner", "A", grantId)).toBe(false);
+      expect(cards.readCard("c1", "A", grantId)).toEqual(initial.card);
+
+      actors.set("owner", person("owner", "student"));
+      expect(cards.grant("owner", "A", pending.previewId)).not.toBeNull();
+    },
+  );
+
+  it("keeps catalog review forbidden after an assigned coordinator reads a card", () => {
+    const { actors, cards, clock, preview } = setup();
+    const coordinator = actors.get("c1");
+    if (coordinator === undefined) throw new Error("Missing coordinator");
+    const pending = preview();
+    if (pending === null) throw new Error("Missing preview");
+    const grantId = cards.grant("owner", "A", pending.previewId);
+    if (grantId === null) throw new Error("Missing grant");
+
+    expect(cards.readCard(coordinator.userId, "A", grantId)).toEqual(
+      pending.card,
+    );
+    expect(
+      authorize(
+        coordinator,
+        "team.catalog.review",
+        GLOBAL_RESOURCE,
+        new Date(clock.at),
+      ),
+    ).toEqual({ allowed: false, reason: "forbidden" });
+  });
+
   it.each([10, 71, Number.NaN, Number.POSITIVE_INFINITY])(
     "rejects an expiry outside the active interval (%s)",
     (until) => {

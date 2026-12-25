@@ -38,6 +38,36 @@ function setup(versions: readonly CardVersion[]) {
 }
 
 describe("version card binding", () => {
+  it("keeps questions bound to the exact version when one case has equal version numbers", () => {
+    const { store } = setup([
+      version("A", "a2"),
+      version("A", "a2-copy", {
+        doubts: [{ id: "q1", subjectId: "s1", text: "¿Hay examen?" }],
+      }),
+    ]);
+
+    const first = store.preview("owner", "A", "a2", ["q1"], 40);
+    if (first === null) throw new Error("Missing first preview");
+    expect(first.card).toEqual(
+      expectedCard("destination-A", ["¿Incluye productos?"]),
+    );
+    const firstGrant = store.grant("owner", "A", first.previewId);
+    if (firstGrant === null) throw new Error("Missing first grant");
+
+    expect(store.preview("owner", "A", "a2-copy", ["q2"], 50)).toBeNull();
+    const second = store.preview("owner", "A", "a2-copy", ["q1"], 50);
+    if (second === null) throw new Error("Missing second preview");
+    expect(second.card).toEqual(
+      expectedCard("destination-A", ["¿Hay examen?"]),
+    );
+    expect(store.readCard("c1", "A", firstGrant)).toEqual(first.card);
+
+    const secondGrant = store.grant("owner", "A", second.previewId);
+    if (secondGrant === null) throw new Error("Missing second grant");
+    expect(store.readCard("c1", "A", secondGrant)).toEqual(second.card);
+    expect(store.readCard("c1", "A", firstGrant)).toBeNull();
+  });
+
   it("keeps same-number versions separate across two mobilities of one owner and blocks cross-id use", () => {
     const { store } = setup([version("A", "a2"), version("B", "b2")]);
 
