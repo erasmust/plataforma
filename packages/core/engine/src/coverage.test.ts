@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeGuideCoverage,
   selectCurrentEditionsPerCourse,
+  summarizeGuideEvidence,
 } from "./coverage.ts";
 
 function makeEdition(
@@ -91,6 +92,44 @@ describe("selectCurrentEditionsPerCourse", () => {
     expect(selectCurrentEditionsPerCourse(editions, null)[0]?.editionId).toBe(
       "ed-2",
     );
+  });
+});
+
+describe("summarizeGuideEvidence", () => {
+  it("distinguishes mixed guide years and incomplete languages from a complete match", () => {
+    const editions = [
+      makeEdition({
+        editionId: "e-2",
+        courseId: "c-2",
+        academicYear: "2025-26",
+        languages: [" "],
+      }),
+      makeEdition({
+        editionId: "e-3",
+        courseId: "c-3",
+        languages: [" English ", "English"],
+      }),
+      makeEdition({
+        editionId: "e-1",
+        courseId: "c-1",
+        academicYear: "2025-26",
+        languages: ["French"],
+      }),
+    ];
+    const evidence = summarizeGuideEvidence(editions, "2026-27");
+    expect(evidence).toEqual({
+      requestedAcademicYear: "2026-27",
+      guideAcademicYears: ["2025-26", "2026-27"],
+      mismatchedEditionIds: ["e-1", "e-2"],
+      teachingLanguages: ["English", "French"],
+      editionsWithoutTeachingLanguage: 1,
+    });
+    expect(summarizeGuideEvidence(editions.reverse(), "2026-27")).toEqual(
+      evidence,
+    );
+    expect(
+      summarizeGuideEvidence([makeEdition()], "2026-27").mismatchedEditionIds,
+    ).toEqual([]);
   });
 });
 

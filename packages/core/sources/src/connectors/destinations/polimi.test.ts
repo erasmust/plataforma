@@ -13,6 +13,7 @@ import {
 } from "../../repository.ts";
 import { RobotsCache } from "../../robots.ts";
 import {
+  parsePolimiManifestoHtml,
   polimiConnector,
   polimiExtractionProfile,
   polimiHtmlNormalizer,
@@ -1423,9 +1424,9 @@ describe("FU-09 · course title evidence", () => {
     expect(
       result.fragments.find((f) => f.field === "title")?.locator.startOffset,
     ).toBe(result.document.sections[0]?.text.lastIndexOf("SYNTHETIC MODELS"));
-    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.1");
+    expect(polimiHtmlNormalizer.version).toBe("polimi-scheda-html-norm@1.2.2");
     expect(result.extractorVersion).toBe(
-      "rules@1.0.0+polimi-scheda-html@1.2.1",
+      "rules@1.0.0+polimi-scheda-html@1.2.2",
     );
   });
 
@@ -1444,4 +1445,1062 @@ describe("FU-09 · course title evidence", () => {
       ].join("\n"),
     );
   });
+});
+
+describe("FU-09 · manifesto header colspan and td header redaction", () => {
+  const link = (code: string, content = "") =>
+    `<a href="/manifesti/manifesti/controller/ManifestoPublic.do?EVN_DETTAGLIO_RIGA_MANIFESTO=evento&amp;codDescr=${code}">${content}</a>`;
+  const body =
+    fourCells(
+      "012345",
+      `${link("012345")}SYNTHETIC SYSTEMS`,
+      "5.0",
+      "STAFFMARK ONE",
+    ) + fourCells("045678", link("045678"), "6.0", "STAFFMARK TWO");
+  const spanned = (tag: "th" | "td") =>
+    `<tr><${tag} colspan="2">Course info</${tag}><${tag}>CFU</${tag}><${tag}>Lecturer(s)</${tag}></tr>`;
+  const teacherBeforeCredits = fourCells(
+    "Code",
+    "Course Title",
+    "Lecturer(s)",
+    "CFU",
+  );
+  const control = fourCells(
+    "067890",
+    link("067890", "CONTROL MODULE"),
+    "STAFFMARK CONTROL",
+    "6.00 CFU",
+  );
+  const controlGuide = {
+    code: "067890",
+    title: "CONTROL MODULE",
+    credits: "6.00 CFU",
+  };
+
+  it.each([
+    '<tr><th colspan="4">Semester</th></tr>',
+    '<tr><th colspan="4">Course</th></tr>',
+    '<tr><th>Period</th><th colspan="3">CFU</th></tr>',
+    "<tr><th>Semester</th></tr>",
+    fourCells("Code", "Course Title", "", "CFU"),
+  ])(
+    "keeps the private column across a section %s until a new full header",
+    (section) => {
+      const header = fourCells("Lecturer(s)", "Code", "Course Title", "CFU");
+      const before = fourCells(
+        "STAFFMARK",
+        "012345",
+        link("012345", "FIRST"),
+        "5.00",
+      );
+      const missing = fourCells(
+        "STAFFMARK",
+        "",
+        link("023456", "NO CODE"),
+        "7.00",
+      );
+      const numeric = fourCells(
+        "999999",
+        "",
+        link("034567", "NO CODE"),
+        "7.00",
+      );
+      const displaced = fourCells(
+        "",
+        "STAFFMARK",
+        link("056789", "NO CODE"),
+        "7.00",
+      );
+      const after = fourCells(
+        "STAFFMARK",
+        "045678",
+        link("045678", "SECOND"),
+        "4.50",
+      );
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${header}${before}${section}${missing}${numeric}${displaced}${after}${teacherBeforeCredits}${control}</table>`,
+      );
+      expect.soft(JSON.stringify(parsed)).not.toMatch(/STAFFMARK|999999/);
+      expect.soft(parsed.droppedTeacherCells).toBe(5);
+      expect(parsed.guides).toMatchObject([
+        { code: "012345", title: "FIRST", credits: "5.00" },
+        { code: "045678", title: "SECOND", credits: "4.50" },
+        controlGuide,
+      ]);
+    },
+  );
+
+  it("keeps bare CFU after a section and ignores links in the private column", () => {
+    const section = '<tr><th colspan="4">Semester</th></tr>';
+    const hidden = fourCells("012345", "", link("012345", "STAFFMARK"), "5.00");
+    const intact = fourCells(
+      "045678",
+      link("045678", "SECOND"),
+      "STAFFMARK",
+      "4.50",
+    );
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}${control}${section}${hidden}${intact}</table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      controlGuide,
+      { code: "045678", title: "SECOND", credits: "4.50" },
+    ]);
+  });
+
+  it.each([
+    ["th header with colspan=2", spanned("th")],
+    ["td header with colspan=2", spanned("td")],
+    [
+      "td header without colspan",
+      fourCells("Code", "Course Title", "CFU", "Lecturer(s)"),
+    ],
+  ] as const)(
+    "drops Lecturer(s) under a %s without promoting staff to title or losing credits",
+    (_, header) => {
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${header}${body}</table>`,
+      );
+      expect(parsed.guides).toEqual([
+        {
+          code: "012345",
+          title: "SYNTHETIC SYSTEMS",
+          credits: "5.0",
+          period: null,
+          guideUrl:
+            "https://onlineservices.polimi.it/manifesti/manifesti/controller/ManifestoPublic.do?EVN_DETTAGLIO_RIGA_MANIFESTO=evento&codDescr=012345",
+        },
+      ]);
+      expect(parsed.droppedTeacherCells).toBe(2);
+      expect(parsed.skippedBlockedLinks).toBe(0);
+      expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    },
+  );
+
+  it.each([
+    ["no trailing cell", ""],
+    ["a trailing empty cell", "<td></td>"],
+  ])(
+    "does not promote staff to title when an image link is beside the code with %s",
+    (_, trailingCell) => {
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${teacherBeforeCredits}<tr>
+          <td>012345${link("012345", '<img src="guide.png" alt="">')}</td>
+          <td>STAFFMARK</td><td>5.00</td>${trailingCell}
+        </tr>${control}</table>`,
+      );
+      expect.soft(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+      expect(parsed.guides).toMatchObject([controlGuide]);
+    },
+  );
+
+  it.each([
+    ["td", "empty", ""],
+    ["td", "zero-width space", "\u200b"],
+    ["th", "zero-width space", "\u200b"],
+  ])(
+    "omits an ambiguous icon-only title under a %s header with a %s staff cell",
+    (tag, _, staffCell) => {
+      const header = `<tr><${tag}>Code</${tag}><${tag}>Course Title</${tag}>
+        <${tag}>CFU</${tag}><${tag}>Lecturer(s)</${tag}></tr>`;
+      const ambiguous = fourCells(
+        "012345",
+        `${link("012345", '<img src="guide.png" alt="">')}STAFFMARK`,
+        "5.00",
+        staffCell,
+      );
+      const intact = fourCells(
+        controlGuide.code,
+        link(controlGuide.code, controlGuide.title),
+        controlGuide.credits,
+        staffCell,
+      );
+      const parsed = parsePolimiManifestoHtml(
+        `<table>${header}${ambiguous}${intact}</table>`,
+      );
+      expect.soft(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+      expect(parsed.guides).toMatchObject([controlGuide]);
+    },
+  );
+
+  it("never rediscovers nested guide links in a removed lecturer cell", () => {
+    const privateTable = `<table><tr><td>123456</td><td>${link("123456", "STAFFMARK")}</td><td>6</td></tr></table>`;
+    const row = fourCells(
+      "012345",
+      link("012345", "SYNTHETIC SYSTEMS"),
+      privateTable,
+      "5.00",
+    );
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}${row}${control}</table>`,
+    );
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: "5.00" },
+      controlGuide,
+    ]);
+  });
+
+  it.each([
+    [
+      "period before credits",
+      "<td>Period</td><td>CFU</td>",
+      "<td>2</td><td>5,00</td>",
+    ],
+    ["empty spacer after staff", "<td>CFU</td>", "<td></td><td>5,00</td>"],
+    [
+      "credit-like staff text before a spacer",
+      "<td>CFU</td>",
+      "<td></td><td>5,00</td>",
+      "2 CFU",
+    ],
+  ])(
+    "selects only the credit column with %s",
+    (_, head, tail, staff = "STAFFMARK") => {
+      const parsed =
+        parsePolimiManifestoHtml(`<table><tr><td>Code</td><td>Course Title</td><td>Lecturer(s)</td>${head}</tr>
+      <tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td><td>${staff}</td>${tail}</tr></table>`);
+      expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+      expect(parsed.guides).toMatchObject([
+        { code: "012345", title: "SYNTHETIC SYSTEMS", credits: "5,00" },
+      ]);
+    },
+  );
+
+  it("retains credits in both rows covered by a lecturer rowspan", () => {
+    const header = fourCells("Code", "Course Title", "CFU", "Lecturer(s)");
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${header}<tr>
+        <td>012345</td><td>${link("012345", "FIRST MODULE")}</td>
+        <td>6.00</td><td rowspan="2">STAFFMARK</td>
+      </tr><tr>
+        <td>045678</td><td>${link("045678", "SECOND MODULE")}</td><td>5.00</td>
+      </tr></table>`,
+    );
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "FIRST MODULE", credits: "6.00" },
+      { code: "045678", title: "SECOND MODULE", credits: "5.00" },
+    ]);
+  });
+
+  it.each([
+    '<td colspan="3">2 CFU</td>',
+    "<td>2 CFU</td>",
+    "<td>5.00 CFU</td>",
+  ])("never promotes the staff cell %s to credits", (staffCell) => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}<tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td>${staffCell}</tr>${control}</table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: null },
+      controlGuide,
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+  });
+
+  it("does not recover a credit-like staff value when a trailing period is missing", () => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table><tr><th>Code</th><th>Course Title</th><th>CFU</th><th>Lecturer(s)</th><th>Period</th></tr>
+      <tr><td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td><td></td><td>2 CFU</td></tr></table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: null },
+    ]);
+  });
+
+  it.each([
+    ["empty staff cell", "<td></td><td>5.00 CFU</td>"],
+    [
+      "extra empty cell before staff",
+      "<td></td><td>STAFFMARK</td><td>5.00 CFU</td>",
+    ],
+  ])("retains a linked title and explicit credits with an %s", (_, cells) => {
+    const parsed = parsePolimiManifestoHtml(
+      `<table>${teacherBeforeCredits}<tr>
+        <td>012345</td><td>${link("012345", "SYNTHETIC SYSTEMS")}</td>${cells}
+      </tr>${control}</table>`,
+    );
+    expect(parsed.guides).toMatchObject([
+      { code: "012345", title: "SYNTHETIC SYSTEMS", credits: "5.00 CFU" },
+      controlGuide,
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain("STAFFMARK");
+  });
+});
+
+describe("FU-09 · split and multi-paragraph staff labels", () => {
+  const first = course("012345 - FIRST");
+  it.each<[string, string, string?]>([
+    ["Other", "<p>Alter</p>"],
+    ["Topics", "<div>Alter</div>"],
+    ["Goals", "<div><div>Alter</div></div>"],
+    ["Topics", "<div><p>Alter</p></div>"],
+    ["Other", "<div><p>Alter.</p></div>"],
+    ["Topics", "<div>Alter (PhD)</div>"],
+    ["Other", "<div><em>Alter</em></div>", "div"],
+  ])(
+    "keeps a staff list private across %s and %s",
+    async (heading, part, tag = "p") => {
+      const makeInput = (staff: string) =>
+        card(
+          first,
+          `${heading === "Topics" ? "" : topics}<h2>${heading}</h2><p>Graph theory.</p>${staff}<p>Algorithm analysis.</p><p>1. New subject.</p>${outcomes}`,
+        );
+      const control = makeInput("");
+      const clean = await polimiHtmlNormalizer.normalizeForCapture?.(control);
+      const baseline = await computeFingerprints(control, polimiHtmlNormalizer);
+      expect(clean?.partial).toBe(false);
+      expect(clean?.text).toContain("Algorithm analysis.");
+      expect(clean?.text).toContain("1. New subject.");
+      const hashes = [];
+      for (const mark of ["Alter", "Novus"]) {
+        const input = makeInput(
+          `<${tag}>Lecturer</${tag}><${tag}>1. Fictus</${tag}>${part.replace("Alter", mark)}<${tag}>2. Fictus Tertius.</${tag}>`,
+        );
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        hashes.push(fingerprint.fileSha256);
+        expect
+          .soft(
+            JSON.stringify([
+              result.document.sections,
+              result.fields,
+              result.fragments,
+            ]),
+          )
+          .not.toMatch(/Lecturer|Fictus|Alter|Novus|Tertius/);
+        expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
+        expect.soft(result.qualityReport.needsReview).toBe(true);
+        expect
+          .soft(await polimiHtmlNormalizer.normalize(input))
+          .toBe(clean?.text);
+        expect.soft(projection).toEqual({ text: clean?.text, partial: true });
+        expect
+          .soft(fingerprint.normalizedTextSha256)
+          .toBe(baseline.normalizedTextSha256);
+        expect
+          .soft(fingerprint.normalizerVersion)
+          .toBe(`${polimiHtmlNormalizer.version}+partial`);
+      }
+      expect(hashes[0]).not.toBe(hashes[1]);
+    },
+  );
+
+  it.each([
+    ["<p>Introduction.<br>Graph theory.</p>", false],
+    ["<p>Graph theory.<br>Introduction.</p>", false],
+    ["<div><p>Graph <em>theory.</em></p></div>", true],
+  ] as const)(
+    "checks the whole prior Topics paragraph in %s",
+    async (prior, keep) => {
+      const input = card(
+        first,
+        `${topics}${prior}<p>Lecturer</p><p>1. Graph theory.</p><p>2. Fictus Alter.</p><p>Algorithm analysis.</p>${outcomes}`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      for (const text of [
+        result.document.sections.find((s) => s.heading === "Topics")?.text,
+        projection?.text,
+      ]) {
+        expect.soft(text).toContain("Graph theory.");
+        expect.soft(text?.includes("1. Graph theory.")).toBe(keep);
+        expect.soft(text).not.toContain("Fictus");
+        expect.soft(text).toContain("Algorithm analysis.");
+      }
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
+  it.each([
+    ["Analysis of synthetic models.", true],
+    ["Analysis of synthetic models and graphs.", false],
+    ["Algorithm analysis.", false],
+    ["Marker person of faculty and department.", false],
+  ] as const)(
+    "checks the entire numbered paragraph after a role: %s",
+    async (line, keep) => {
+      const numbered = `1. ${line}`;
+      const input = card(
+        first,
+        `${topics}<p>Analysis of synthetic models.</p><p>Intro.<br>Lecturer<br></p><p>${numbered}</p><p>Algorithm analysis.</p>${outcomes}`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      for (const text of [
+        result.document.sections.find((s) => s.heading === "Topics")?.text,
+        await polimiHtmlNormalizer.normalize(input),
+        projection?.text,
+      ]) {
+        expect(text).toContain("Algorithm analysis.");
+        expect(text).not.toContain("Lecturer");
+        expect(text?.includes(numbered)).toBe(keep);
+      }
+      expect(result.fields.contents).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
+  it.each<[string, string, string?, string?]>([
+    ["two paragraphs", "<p>1. Fictus Uno.</p><p>2. Fictus Alter.</p>"],
+    [
+      "three compact entries",
+      "<p>1.Fictus Uno.</p><p>2.Fictus Alter.</p><p>3.Fictus Tertius.</p>",
+    ],
+    [
+      "divs and wrappers",
+      "<div>1. Fictus Uno.</div><div><p>2. Fictus Alter.</p></div><div>3. Fictus Tertius.</div>",
+    ],
+    [
+      "a private wrapper with a trailing value",
+      "<div><p>1. Fictus Uno.</p><p>2. Fictus Alter.</p><p>Fictus Tertius.</p></div>",
+    ],
+    [
+      "a corroborated first entry",
+      "<p>1. Synthetic models.</p><p>2. Fictus Alter.</p>",
+      "1. Synthetic models.",
+    ],
+    [
+      "a corroborated middle entry",
+      "<p>1. Fictus Uno.</p><p>2. Synthetic models.</p><p>3. Fictus Alter.</p>",
+      "2. Synthetic models.",
+    ],
+    [
+      "a standalone role",
+      "<p>1. Fictus Uno.</p><p>2. Fictus Alter.</p>",
+      "",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "a role with an inline value",
+      "<p>1. Fictus Secundus</p><p>2. Fictus Tertius</p>",
+      "",
+      "<p>Lecturer: Fictus Primus</p>",
+    ],
+    [
+      "a separate index after a line break",
+      "<p>1.</p><p>Fictus Primus</p><p>2. Fictus Tertius</p>",
+    ],
+    [
+      "a corroborated first entry after a standalone role",
+      "<p>1. Synthetic models.</p><p>2. Fictus Alter.</p>",
+      "1. Synthetic models.",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "a corroborated split index between private entries",
+      "<p>1. Fictus Uno.</p><p>2.</p><p>Synthetic models.</p><p>3. Fictus Alter.</p>",
+      "2.\nSynthetic models.",
+      "<p>Lecturer: Fictus Primus</p>",
+    ],
+    [
+      "a split role followed by split digits and private echoes",
+      "<p>1</p><p>. 2.</p><p>Fictus Alter.</p><p>2. Fictus Alter.</p>",
+      "",
+      "<p>Lectu</p><p>rer</p>",
+    ],
+    [
+      "an index ending the role paragraph",
+      "<p>Fictus Alter.</p><p>2.Fictus Tertius.</p>",
+      "",
+      "<p>Lecturer: 1.</p>",
+    ],
+    [
+      "a standalone role and a wrapped private continuation",
+      "<div><p>1. Synthetic models.</p><p>2. Fictus Alter.</p><p>Fictus Tertius.</p></div>",
+      "1. Synthetic models.",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "a surname wrapped after the first numbered value",
+      "<p>1. Fictus</p><p>Primus</p><p>2. Fictus Alter.</p>",
+      "",
+      "<p>Lecturer</p>",
+    ],
+    [
+      "staff paragraphs inside a table cell",
+      "<table><tr><td><p>Lecturer: Fictus Primus</p><p>1.</p><p>Fictus Alter.</p><p>2. Fictus Tertius.</p></td></tr></table>",
+      "",
+      "",
+    ],
+    [
+      "an ordered list and a wrapped continuation",
+      "<ol><li>Fictus Uno.</li><li>Fictus Alter.</li></ol><div><p>3.Fictus Tertius.</p></div>",
+      "",
+      "<p>Lecturer: Fictus Primus</p>",
+    ],
+    [
+      "a private value echoed in numbered paragraphs",
+      "<p>1. Fictus Alter.</p><p>2. Fictus Alter.</p><p>3. Synthetic models.</p>",
+      "3. Synthetic models.",
+      "<p>Lecturer</p><p>Fictus Alter.</p>",
+    ],
+    [
+      "matches outside the section or after the list",
+      "<p>1. Fictus Alter.</p><p>2. Graph theory.</p><p>3. Algorithm analysis.</p>",
+    ],
+  ])(
+    "keeps numbered staff private across %s",
+    async (_, entries, retained, role = "<p>Intro.<br>Lecturer<br></p>") => {
+      const hashes = [];
+      const forbidden =
+        /Lecturer|Fictus|Uno|Alter|Novus|Primus|Secundus|Tertius/;
+      const original = role + entries;
+      for (const markup of [
+        original,
+        original.replace(/Fictus|Alter/g, "Novus"),
+      ]) {
+        const input = card(
+          first,
+          `<h2>Other</h2><p>Graph theory.</p>${topics}${markup}<p>Algorithm analysis.</p><p>1. Graph theory.</p>${outcomes}`,
+        );
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        hashes.push(fingerprint);
+        expect(JSON.stringify([result.fields, result.fragments])).not.toMatch(
+          forbidden,
+        );
+        for (const text of [
+          result.document.sections.find((s) => s.heading === "Topics")?.text,
+          await polimiHtmlNormalizer.normalize(input),
+          projection?.text,
+        ]) {
+          expect.soft(text).not.toMatch(forbidden);
+          expect
+            .soft(text)
+            .not.toMatch(/2\. Graph theory|3\. Algorithm analysis/);
+          expect.soft(text).toContain("Synthetic models.");
+          if (retained) expect.soft(text).toContain(retained);
+          expect.soft(text).toContain("Algorithm analysis.");
+          expect.soft(text).toContain("1. Graph theory.");
+        }
+        expect(result.fields.contents).toBeNull();
+        expect(result.fragments.some((f) => f.field === "contents")).toBe(
+          false,
+        );
+        expect(result.fields.learningOutcomes).toBe("Build a model.");
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(projection?.partial).toBe(true);
+        expect(fingerprint.normalizerVersion).toBe(
+          `${polimiHtmlNormalizer.version}+partial`,
+        );
+      }
+      expect(hashes[0]?.fileSha256).not.toBe(hashes[1]?.fileSha256);
+      expect(hashes[0]?.normalizedTextSha256).toBe(
+        hashes[1]?.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    ["<p>Lecturer</p>", "<p>Hours: 30</p>"],
+    ["<p>Lecturer: Fictus</p>", "<p>Assessment: Written exam</p>"],
+    ["<p>Intro.<br>Lecturer<br></p><p>1.</p>", "<h2>Programme</h2>"],
+  ])("ends the list after %s at %s", async (role, boundary) => {
+    const input = card(
+      first,
+      `${topics}${role}${boundary}<p>1. New subject.</p>${outcomes}`,
+    );
+    const result = await extractDocument(input, polimiExtractionProfile);
+    for (const text of [
+      result.document.sections.map((s) => s.text).join("\n"),
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.text,
+    ]) {
+      expect(text).toContain("1. New subject.");
+      expect(text).not.toMatch(/Lecturer|Fictus|^1\.$/m);
+      if (boundary.includes("Hours")) expect(text).toContain("30");
+      if (boundary.includes("Assessment"))
+        expect(text).toContain("Written exam");
+    }
+  });
+
+  const label = "Lecturer(s)";
+  const paragraphSplits = Array.from(
+    { length: label.length - 1 },
+    (_, index) => {
+      const position = index + 1;
+      const left = label.slice(0, position);
+      const right = label.slice(position);
+      return [
+        `Lecturer(s) label split at position ${position} (${left}|${right})`,
+        `<p>${left}</p><p>${right}: STAFFMARK</p><p>Algorithm analysis.</p>`,
+        /STAFFMARK|Lectu|rer\(s\)/i,
+        ["Synthetic models.", "Algorithm analysis."],
+      ] as const;
+    },
+  );
+
+  it.each([
+    [
+      "br-split Lecturer(s) paragraph",
+      "<p>Lectu<br>rer(s): MARCADOR</p><p>Algorithm analysis.</p>",
+      /MARCADOR|STAFFMARK|Lectu|rer\(s\)/i,
+      ["Synthetic models.", "Algorithm analysis."],
+    ],
+    [
+      "multi-paragraph Lecturer(s) values",
+      "<p>Lecturer(s)</p><p>UNO</p><p>DOS</p>",
+      /\b(?:UNO|DOS)\b|STAFFMARK|Lecturer\(s\)/i,
+      ["Synthetic models."],
+    ],
+    ...paragraphSplits,
+  ] as const)(
+    "removes %s in Topics from sections, fields, fragments and AR-13 while preserving unambiguous academic data",
+    async (_, injected, forbidden, retainedTopics) => {
+      const input = card(first + staff, `${topics}${injected}${outcomes}`);
+      const result = await extractDocument(input, {
+        ...polimiExtractionProfile,
+        includeSectionFragments: true,
+      });
+      const normalized = await polimiHtmlNormalizer.normalize(input);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      const fingerprint = await computeFingerprints(
+        input,
+        polimiHtmlNormalizer,
+      );
+      const sectionsText = result.document.sections
+        .map((s) =>
+          [
+            s.heading ?? "",
+            s.path.join(" > "),
+            s.text,
+            ...s.pairs.map((p) => `${p.label}: ${p.value}`),
+          ].join("\n"),
+        )
+        .join("\n\n");
+
+      expect(normalized).not.toBeNull();
+      expect(projection?.text).toBeTypeOf("string");
+      for (const [name, surface] of Object.entries({
+        sectionsText,
+        fields: JSON.stringify(result.fields),
+        fragments: JSON.stringify(result.fragments),
+        normalized,
+        projection: projection?.text,
+      })) {
+        expect.soft(surface, name).not.toMatch(forbidden);
+      }
+      expect.soft(projection?.partial).toBe(true);
+      expect
+        .soft(fingerprint.normalizerVersion)
+        .toBe(`${polimiHtmlNormalizer.version}+partial`);
+
+      expect(result.fields).toMatchObject({
+        code: "012345",
+        title: "FIRST",
+        credits: { value: "5.00", system: "CFU" },
+        languages: ["English"],
+        contents: null,
+        learningOutcomes: "Build a model.",
+      });
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:contents:unlocatable_evidence",
+      );
+      expect(
+        result.fragments.some(
+          (f) => f.field === "contents" || f.locator.section === "Topics",
+        ),
+      ).toBe(false);
+      expect(
+        result.fragments.find((f) => f.field === "learningOutcomes")?.text,
+      ).toBe("Build a model.");
+      expect(
+        result.document.sections.find(
+          (s) => s.heading === "Expected learning outcomes",
+        )?.text,
+      ).toBe("Build a model.");
+      const topicsText = result.document.sections.find(
+        (s) => s.heading === "Topics",
+      )?.text;
+      for (const expected of retainedTopics) {
+        expect(topicsText).toContain(expected);
+        expect(projection?.text).toContain(expected);
+      }
+      expect(projection?.text).toContain("Build a model.");
+      expect(projection?.text).toContain("Cfu: 5.00");
+    },
+  );
+
+  const staffLayouts = [
+    ["two values", (right, mark) => `<p>${right}</p><p>UNO</p><p>${mark}</p>`],
+    [
+      "inline value without a colon",
+      (right, mark) => `<p>${right} ${mark}</p>`,
+    ],
+    [
+      "empty paragraph in the label",
+      (right, mark) => `<p></p><p>${right}</p><p>${mark}</p>`,
+    ],
+    [
+      "second value with a title",
+      (right, mark) => `<p>${right}</p><p>UNO</p><p>Dr. ${mark}</p>`,
+    ],
+  ] satisfies [string, (right: string, mark: string) => string][];
+
+  it.each(
+    paragraphSplits.flatMap(([name], index) =>
+      staffLayouts.map(
+        ([layout, paragraphs]) =>
+          [name, layout, index + 1, paragraphs] as const,
+      ),
+    ),
+  )(
+    "redacts staff and keeps AR-13 stable for %s with %s",
+    async (_, __, position, paragraphs) => {
+      const makeInput = (secondValue: string) =>
+        card(
+          first,
+          `${topics}<p>${label.slice(0, position)}</p>${paragraphs(label.slice(position), secondValue)}${outcomes}`,
+        );
+      const fingerprints = [];
+      for (const secondValue of ["STAFFMARK", "OTHERMARK"]) {
+        const input = makeInput(secondValue);
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const normalized = await polimiHtmlNormalizer.normalize(input);
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        fingerprints.push(fingerprint);
+
+        const forbidden = /\b(?:UNO|STAFFMARK|OTHERMARK)\b|\bDr\./;
+        expect
+          .soft(JSON.stringify(result.document.sections))
+          .not.toMatch(forbidden);
+        expect.soft(JSON.stringify(result.fields)).not.toMatch(forbidden);
+        expect.soft(JSON.stringify(result.fragments)).not.toMatch(forbidden);
+        expect.soft(result.fields).toMatchObject({
+          code: "012345",
+          title: "FIRST",
+          credits: { value: "5.00", system: "CFU" },
+          learningOutcomes: "Build a model.",
+        });
+        expect.soft(normalized).toContain("Synthetic models.");
+        expect.soft(normalized).toContain("Build a model.");
+        expect.soft(normalized).not.toMatch(forbidden);
+        expect.soft(projection?.text).not.toMatch(forbidden);
+        expect.soft(projection?.partial).toBe(true);
+        expect
+          .soft(fingerprint.normalizerVersion)
+          .toBe(`${polimiHtmlNormalizer.version}+partial`);
+      }
+
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+      expect(fingerprints[0]?.normalizedTextSha256).toBe(
+        fingerprints[1]?.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    ...["Lecturer(s)", "Lectu&shy;rer(s)"].map((label) => ({
+      name: `teaching table with ${label}`,
+      staffMarkup: (mark: string) =>
+        `<table><tr><th>${label}</th><th>Activity</th></tr>${row(mark, "Lab")}</table><p>Algorithm analysis.</p>`,
+    })),
+    {
+      name: "split label followed by two values including an architect",
+      staffMarkup: (mark: string) =>
+        `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>Arch. ${mark}</p><p>Algorithm analysis.</p>`,
+    },
+    ...[
+      "Lecturer:",
+      "Lecturer(s)",
+      "Lectu</p><p>rer",
+      "Lecturer<br>",
+      "Lecturer\n",
+      "<strong>Lecturer</strong>",
+    ].map((role) => ({
+      name: `explicit role ${role} with a sentence-shaped value`,
+      staffMarkup: (mark: string) =>
+        `<p>${role} compares ${mark.toLowerCase()} algorithms.</p><p>Algorithm analysis.</p>`,
+    })),
+    {
+      name: "unmarked lowercase name ending in s",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer fictus ${mark.toLowerCase()}.</p><p>Algorithm analysis.</p>`,
+    },
+    ...["fictus", "fictates", "fictizes", "fictises", "fictifies"].map(
+      (word) => ({
+        name: `${word} with verb-like endings in lowercase staff`,
+        staffMarkup: (mark: string) =>
+          `<p>Lecturer ${word} ${mark === "STAFFMARK" ? "markerling" : "otherling"}.</p><p>Algorithm analysis.</p>`,
+      }),
+    ),
+    {
+      name: "emphasized role before a teaching verb",
+      staffMarkup: (mark: string) =>
+        `<p><em>Lecturer</em> presents ${mark.toLowerCase()} proofs.</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "emphasized link without a teaching verb",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer fictus <em>and</em> ${mark.toLowerCase()}.</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "successive credentials in parentheses",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "explicit topic following a professional qualification",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>${mark} (PhD)</p><p>Topic: Advanced models (PMP)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Topic: Advanced models (PMP)</p>",
+    },
+    {
+      name: "professional qualification without a prior occurrence",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>Fictus (PhD)</p><p>Advanced ${mark === "STAFFMARK" ? "models" : "networks"} (PMP)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "repeated professional suffix on an apparent topic",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO (PhD)</p><p>Fictus (PMP)</p><p>${mark === "STAFFMARK" ? "Graph" : "Data"} Systems (PMP)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "advanced topic after a qualification",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>${mark} (PhD)</p><p>Advanced models (ABC)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Advanced models (ABC)</p>",
+    },
+    {
+      name: "academic noun in a qualified name",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO (PhD)</p><p>Fict${mark.toLowerCase()} Models (DDS)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "qualified name before two public topics",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO (PhD)</p><p>Fict${mark.toLowerCase()} (DDS)</p><p>Models (ABC)</p><p>Graph algorithms (FFT)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Models (ABC)</p><p>Graph algorithms (FFT)</p>",
+    },
+    {
+      name: "single family name with qualification",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO (PhD)</p><p>Fict${mark.toLowerCase()} (DDS)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "successive qualifications without punctuation",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>STAFFMARK (PhD)</p><p>Fictus ${mark.toLowerCase()} (LLM)</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "qualified staff followed by two academic abbreviations",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO</p><p>${mark} (PhD)</p><p>Models (ABC)</p><p>Graph algorithms (FFT)</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Models (ABC)</p><p>Graph algorithms (FFT)</p>",
+    },
+    {
+      name: "qualified staff followed by an acronym in a topic",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>STAFFMARK</p><p>${mark} (PhD)</p><p>Graph algorithms (FFT).</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Graph algorithms (FFT).</p>",
+    },
+    {
+      name: "qualified staff followed by a parenthetical topic",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>UNO</p><p>${mark} (PhD).</p><p>Sorting algorithms (advanced).</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Sorting algorithms (advanced).</p>",
+    },
+    ...[
+      ", Ph.D.",
+      " M.Sc.",
+      ", Prof.",
+      "; PhD.",
+      " PhD.",
+      " PhD",
+      ", MSc",
+      ", dott.",
+      " (PhD.)",
+      " (Ph.D.)",
+      " (PhD).",
+      " (M.Sc.).",
+      " (DPhil).",
+      " (MBA).",
+      " (MD).",
+      ", (PhD).",
+      ", prof.ssa",
+    ].map((suffix) => ({
+      name: `staff continuation with a trailing qualification ${suffix}`,
+      staffMarkup: (mark: string) =>
+        `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>${mark}${suffix}</p><p>Sorting, searching.</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Sorting, searching.</p>",
+    })),
+  ])(
+    "redacts $name in Topics without fingerprinting staff",
+    async (testCase) => {
+      const { staffMarkup } = testCase;
+      const neighbor = "Algorithm analysis.";
+      const makeInput = (markup: string) =>
+        card(first, `${topics}${markup}${outcomes}`);
+      const controlInput = makeInput(
+        `${"afterStaff" in testCase ? testCase.afterStaff : ""}<p>${neighbor}</p>`,
+      );
+      const control = await polimiHtmlNormalizer.normalize(controlInput);
+      expect(control).toBeTypeOf("string");
+      expect(control).toContain(neighbor);
+      const controlFingerprint = await computeFingerprints(
+        controlInput,
+        polimiHtmlNormalizer,
+      );
+      expect(controlFingerprint.normalizerVersion).toBe(
+        polimiHtmlNormalizer.version,
+      );
+
+      const fingerprints = [];
+      for (const mark of ["STAFFMARK", "OTHERMARK"]) {
+        const input = makeInput(staffMarkup(mark));
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const normalized = await polimiHtmlNormalizer.normalize(input);
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        fingerprints.push(fingerprint);
+
+        for (const [name, surface] of Object.entries({
+          sections: JSON.stringify(result.document.sections),
+          fields: JSON.stringify(result.fields),
+          fragments: JSON.stringify(result.fragments),
+          normalized,
+          projection: projection?.text,
+        })) {
+          expect
+            .soft(surface, `${mark} in ${name}`)
+            .not.toMatch(
+              /STAFFMARK|OTHERMARK|markerling|otherling|\bPhD\b|\bUNO\b|\bArch\.|Lectu|rer\(s\)|\bLab\b|Activity/i,
+            );
+        }
+
+        const topicsText = result.document.sections.find(
+          (section) => section.heading === "Topics",
+        )?.text;
+        expect.soft(topicsText).toContain("Synthetic models.");
+        expect.soft(topicsText).toContain(neighbor);
+        if ("afterStaff" in testCase)
+          expect.soft(topicsText).toContain(
+            parse(testCase.afterStaff)
+              .querySelectorAll("p")
+              .map((p) => p.text)
+              .join("\n"),
+          );
+        expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
+        const contents = result.fragments.find((f) => f.field === "contents");
+        expect.soft(result.fields.contents).toBeNull();
+        expect.soft(contents).toBeUndefined();
+        expect.soft(result.qualityReport.needsReview).toBe(true);
+        expect.soft(normalized).toBe(control);
+        expect.soft(projection).toEqual({ text: control, partial: true });
+        expect
+          .soft(fingerprint.normalizedTextSha256)
+          .toBe(controlFingerprint.normalizedTextSha256);
+        expect
+          .soft(fingerprint.normalizerVersion)
+          .toBe(`${polimiHtmlNormalizer.version}+partial`);
+      }
+
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+    },
+  );
+
+  it.each([
+    ["single-letter prefix", "L", "", "Graph theory"],
+    ["quantified subject", "Graph theory", "", "Lecturer presents two proofs."],
+    [
+      "quantifier in inline emphasis",
+      "Graph theory",
+      "",
+      "Lecturer presents two proofs.",
+      "Lecturer presents <em>two</em> proofs.",
+    ],
+    ["short sentence", "Graph theory", "", "Lecturer explains sorting."],
+    ["comparison", "Graph theory", "", "Lecturer compares sorting algorithms."],
+    [
+      "motivation",
+      "Graph theory",
+      "",
+      "Lecturer motivates sorting algorithms.",
+    ],
+    ["different verb", "Graph theory", "", "Lecturer evaluates graph models."],
+    [
+      "teaching verb",
+      "Graph theory",
+      "",
+      "Lecturer explains sorting algorithms.",
+    ],
+    ["near match", "Lec", "", "ture notes on graph theory"],
+    [
+      "near match across an empty paragraph",
+      "Lec",
+      "<p></p>",
+      "ture notes on graph theory",
+    ],
+    [
+      "academic sentence with lecturer",
+      "Synthetic models.",
+      "",
+      "Lecturer presents a proof.",
+    ],
+  ])(
+    "preserves legitimate Topics text with a %s",
+    async (_, prefix, gap, topic, markup = topic) => {
+      const input = card(
+        first,
+        `<h2>Topics</h2><p>${prefix}</p>${gap}<p>${markup}</p>${outcomes}`,
+      );
+      const result = await extractDocument(input, {
+        ...polimiExtractionProfile,
+        includeSectionFragments: true,
+      });
+
+      const topicsText = result.document.sections.find(
+        (section) => section.heading === "Topics",
+      )?.text;
+      expect.soft(topicsText).toContain(topic);
+      const normalized = await polimiHtmlNormalizer.normalize(input);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect.soft(normalized).toContain(topic);
+      expect.soft(projection?.text).toContain(topic);
+      expect.soft(result.fields.contents).toContain(topic);
+      expect
+        .soft(result.fragments.find((f) => f.field === "contents")?.text)
+        .toContain(topic);
+      expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
+      expect(projection?.partial).toBe(false);
+    },
+  );
 });

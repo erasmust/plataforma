@@ -235,6 +235,15 @@ describe("screenDestinations (I3-04 & AR-12 invariants)", () => {
     expect(dest?.period.status).toBe("compatible");
     expect(dest?.language.status).toBe("compatible");
     expect(dest?.screeningStatus).toBe("con_datos_por_confirmar");
+    for (const dimension of ["period", "language"] as const) {
+      expect(
+        dest?.[dimension].citations.map((c) => [c.verdict, c.reason]),
+      ).toEqual([
+        ["cumple", undefined],
+        ["no_cumple", undefined],
+        ["no_se_puede_comprobar", "missing_data"],
+      ]);
+    }
 
     const byCode = new Map(dest?.courses.map((c) => [c.code, c]));
     expect(byCode.get("CS-01")?.status).toBe("candidata");
@@ -354,7 +363,7 @@ describe("screenDestinations (I3-04 & AR-12 invariants)", () => {
     expect(report.evaluatedRuleIds).toEqual(["rule-language", "rule-period"]);
   });
 
-  it("handles destinations with zero published guides honestly and evaluates offer languages when present", () => {
+  it("does not infer teaching compatibility from offer languages without guides", () => {
     const report = screenDestinations({
       asOf: AS_OF,
       student: baseStudent,
@@ -384,9 +393,107 @@ describe("screenDestinations (I3-04 & AR-12 invariants)", () => {
     expect(dest?.unconfirmedCount).toBe(0);
     expect(dest?.excludedByRuleCount).toBe(0);
     expect(dest?.period.status).toBe("desconocido");
-    expect(dest?.language.status).toBe("compatible");
-    expect(dest?.language.citations[0]?.ruleId).toBe("rule-language");
+    expect(dest?.language.status).toBe("desconocido");
+    expect(dest?.language.citations[0]).toMatchObject({
+      ruleId: "rule-language",
+      verdict: "no_se_puede_comprobar",
+      reason: "missing_data",
+    });
+    expect(dest?.guideEvidence).toEqual({
+      requestedAcademicYear: baseStudent.academicYear,
+      guideAcademicYears: [],
+      mismatchedEditionIds: null,
+      teachingLanguages: [],
+      editionsWithoutTeachingLanguage: 0,
+    });
+    expect(dest?.offers[0]?.languages).toEqual(["Inglés", "Polaco"]);
     expect(JSON.stringify(report)).not.toMatch(FORBIDDEN_ACADEMIC_WORDS);
+  });
+
+  it("keeps both teaching dimensions unknown without guides, even without rules", () => {
+    const report = screenDestinations({
+      asOf: AS_OF,
+      student: baseStudent,
+      offers: [makeOffer({ languages: ["Alemán"] })],
+      editions: [],
+      rules: [],
+    });
+    const dest = report.destinations[0];
+    expect(dest?.screeningStatus).toBe("sin_guias");
+    for (const dimension of ["period", "language"] as const) {
+      expect(dest?.[dimension]).toEqual({
+        status: "desconocido",
+        reason: "no_applicable_sourced_rule",
+        citations: [],
+      });
+    }
+    expect(dest?.excludedByRuleCount).toBe(0);
+    expect(report.evaluatedRuleIds).toEqual([]);
+  });
+
+  it("keeps the fallback guide and its verdict without claiming certificate or place eligibility", () => {
+    const report = screenDestinations({
+      asOf: AS_OF,
+      student: baseStudent,
+      offers: [
+        makeOffer({ languages: ["Alemán"], languageRequirement: "C1 alemán" }),
+      ],
+      editions: [
+        makeEdition({ academicYear: "2025-26", periodNormalized: "S2" }),
+      ],
+      rules: [periodRule, languageRule],
+    });
+    expect(report.checks).toEqual({
+      dimensions: ["period", "teaching_language"],
+      offerAccessChecked: false,
+      languageCertificateChecked: false,
+    });
+    const dest = report.destinations[0];
+    expect(dest?.guideEvidence).toMatchObject({
+      requestedAcademicYear: "2026-27",
+      guideAcademicYears: ["2025-26"],
+      mismatchedEditionIds: ["ed-1"],
+      teachingLanguages: ["Inglés"],
+    });
+    expect(dest?.courses[0]).toMatchObject({
+      academicYear: "2025-26",
+      status: "excluida_por_norma",
+      language: { status: "compatible" },
+    });
+    expect(dest?.offers[0]?.languageRequirement).toBe("C1 alemán");
+    expect(dest?.excludedByRuleCount).toBe(1);
+  });
+
+  it("does not take a missing requested year or teaching language from the first offer", () => {
+    const report = screenDestinations({
+      asOf: AS_OF,
+      student: { ...baseStudent, academicYear: null },
+      offers: [
+        makeOffer(),
+        makeOffer({ id: "offer-2", academicYear: "2025-26" }),
+      ],
+      editions: [
+        makeEdition(),
+        makeEdition({
+          editionId: "latest",
+          academicYear: "2027-28",
+          languages: [],
+        }),
+      ],
+      rules: [periodRule, languageRule],
+    });
+    const dest = report.destinations[0];
+    expect(dest?.guideEvidence).toMatchObject({
+      requestedAcademicYear: null,
+      guideAcademicYears: ["2027-28"],
+      mismatchedEditionIds: null,
+      teachingLanguages: [],
+      editionsWithoutTeachingLanguage: 1,
+    });
+    expect(dest?.courses.map((c) => c.editionId)).toEqual(["latest"]);
+    expect(dest?.unconfirmedCount).toBe(1);
+    expect(dest?.excludedByRuleCount).toBe(0);
+    expect(dest?.language.status).toBe("desconocido");
   });
 
   it("groups multiple offers for the same destination institution preserving every source and deadline", () => {

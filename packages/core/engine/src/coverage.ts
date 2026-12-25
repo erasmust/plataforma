@@ -1,5 +1,9 @@
 import type { ScreeningCourseEdition } from "@ea/catalog";
-import type { GuideCoverage, GuideCoverageStatus } from "./types.ts";
+import type {
+  GuideCoverage,
+  GuideCoverageStatus,
+  GuideEvidence,
+} from "./types.ts";
 
 function compareEditionPreference(
   candidate: ScreeningCourseEdition,
@@ -52,6 +56,36 @@ export function selectCurrentEditionsPerCourse(
     }
     return 0;
   });
+}
+
+/** Summarize only the editions used for screening, independently of offers. */
+export function summarizeGuideEvidence(
+  editions: readonly ScreeningCourseEdition[],
+  requestedAcademicYear: string | null,
+): GuideEvidence {
+  const years = new Set<string>();
+  const teachingLanguages = new Set<string>();
+  const mismatchedEditionIds: string[] | null =
+    requestedAcademicYear === null || editions.length === 0 ? null : [];
+  let editionsWithoutTeachingLanguage = 0;
+
+  for (const edition of editions) {
+    years.add(edition.academicYear);
+    if (edition.academicYear !== requestedAcademicYear) {
+      mismatchedEditionIds?.push(edition.editionId);
+    }
+    const languages = edition.languages.map((l) => l.trim()).filter(Boolean);
+    if (languages.length === 0) editionsWithoutTeachingLanguage += 1;
+    for (const language of languages) teachingLanguages.add(language);
+  }
+
+  return {
+    requestedAcademicYear,
+    guideAcademicYears: [...years].sort(),
+    mismatchedEditionIds: mismatchedEditionIds?.sort() ?? null,
+    teachingLanguages: [...teachingLanguages].sort(),
+    editionsWithoutTeachingLanguage,
+  };
 }
 
 /**

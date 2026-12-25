@@ -290,3 +290,32 @@ export function aggregateDimensionCompatibility(
     ...(reason ? { reason } : {}),
   };
 }
+
+/**
+ * The destination status summarizes the best outcome. Each citation keeps
+ * its own verdict and reason. Course attribution stays on ScreenedCourse.
+ */
+export function aggregateScreeningCompatibility(
+  items: readonly DimensionCompatibility[],
+): DimensionCompatibility {
+  const citationMap = new Map<string, RuleCitation>();
+  for (const item of items) {
+    for (const citation of item.citations) {
+      const key = JSON.stringify([
+        citation.ruleId,
+        citation.type,
+        citation.verdict,
+        citation.reason,
+        citation.sourceUrl,
+        citation.sourceQuote,
+      ]);
+      citationMap.set(key, citation);
+    }
+  }
+
+  const citations = [...citationMap]
+    .sort(([left], [right]) => (left < right ? -1 : Number(left > right)))
+    .map(([, citation]) => ({ ...citation }));
+
+  return { ...aggregateDimensionCompatibility(items), citations };
+}

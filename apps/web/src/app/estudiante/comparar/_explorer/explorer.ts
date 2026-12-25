@@ -122,6 +122,8 @@ export type ExplorerRow = {
   languages: string[];
   languageRequirement: string | null;
   english: boolean;
+  guideEvidence: DestinationScreeningItem["guideEvidence"] | null;
+  missingTeachingLanguage: boolean;
   period: string | null;
   languageFit: string | null;
   coverage: { status: string; withContents: number; total: number } | null;
@@ -212,6 +214,8 @@ export type ExplorerAnalysisCoverage = {
 
 export type ExplorerView = {
   rows: ExplorerRow[];
+  /** One destination can be missing evidence for both filters. */
+  hiddenForMissingData: { total: number; ingles: number; guias: number };
   /** All destinations of the offer, before filters. */
   offered: number;
   /** Analysis coverage over unique offered destinations, stable under filters. */
@@ -685,6 +689,47 @@ function computeAnalysisCoverage(
   };
 }
 
+function screeningYear(screening: ExplorerInput["screening"]) {
+  const current = screening.some((item) => item.guideEvidence !== undefined);
+  const years = new Set(
+    current
+      ? screening.map(
+          (item) => item.guideEvidence?.requestedAcademicYear ?? null,
+        )
+      : screening.flatMap((item) =>
+          item.offers.map((offer) => offer.academicYear),
+        ),
+  );
+  return years.size === 1 ? (years.values().next().value ?? null) : null;
+}
+
+function missingCounts(
+  matches: ExplorerRow[],
+  visible: ExplorerRow[],
+  filters: ExplorerFilter[],
+) {
+  const shown = new Set(visible.map((row) => row.id));
+  const ingles = new Set<string>();
+  const guias = new Set<string>();
+  for (const row of matches) {
+    if (shown.has(row.id)) continue;
+    if (filters.includes("estudio") && !row.inStudy) continue;
+    if (filters.includes("analizados") && row.analysis.kind === "sin_analisis")
+      continue;
+    if (filters.includes("ingles") && !row.english) {
+      if (!row.missingTeachingLanguage) continue;
+      ingles.add(row.id);
+    }
+    if (filters.includes("guias") && row.coverage?.status !== "disponible")
+      guias.add(row.id);
+  }
+  return {
+    total: new Set([...ingles, ...guias]).size,
+    ingles: ingles.size,
+    guias: guias.size,
+  };
+}
+
 export function explorerView(input: ExplorerInput): ExplorerView {
   const { query } = input;
   const interestBy = new Map(
@@ -767,9 +812,17 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       months: formatMonths(offer?.months ?? null),
       languages: [...new Set(offer?.languages.filter(Boolean) ?? [])],
       languageRequirement: offer?.languageRequirement ?? null,
-      english:
-        scoped.some((o) => o.languages.some(isEnglish)) ||
-        item.courses.some((c) => c.languages.some(isEnglish)),
+      guideEvidence: item.guideEvidence ?? null,
+      english: item.guideEvidence
+        ? item.guideEvidence.teachingLanguages.some(isEnglish)
+        : item.courses.some((c) => c.languages.some(isEnglish)),
+      missingTeachingLanguage: item.guideEvidence
+        ? item.guideEvidence.teachingLanguages.length === 0 ||
+          item.guideEvidence.editionsWithoutTeachingLanguage > 0
+        : !item.courses.length ||
+          item.courses.some(
+            (c) => !c.languages.some((language) => language.trim()),
+          ),
       period: item.period.status,
       languageFit: item.language.status,
       coverage: {
@@ -806,6 +859,8 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       languages: [],
       languageRequirement: null,
       english: false,
+      guideEvidence: null,
+      missingTeachingLanguage: true,
       period: null,
       languageFit: null,
       coverage: null,
@@ -839,12 +894,12 @@ export function explorerView(input: ExplorerInput): ExplorerView {
   };
 
   const all = [...screened, ...extra];
-  const rows = all
-    .filter(
-      (r) =>
-        !needle ||
-        [r.name, r.code, r.country].some((f) => normalize(f).includes(needle)),
-    )
+  const matches = all.filter(
+    (r) =>
+      !needle ||
+      [r.name, r.code, r.country].some((f) => normalize(f).includes(needle)),
+  );
+  const rows = matches
     .filter((r) => query.filters.every((f) => test[f](r)))
     .sort(sorter[query.sort]);
 
@@ -870,14 +925,13 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   return {
     rows: withLinks,
+    hiddenForMissingData: missingCounts(matches, rows, query.filters),
     offered: analysisCoverage.offered,
     analysisCoverage,
     totalCount: all.length,
     studyCount,
     emptyKind,
-    academicYear:
-      input.screening.flatMap((s) => s.offers).find((o) => o.academicYear)
-        ?.academicYear ?? null,
+    academicYear: screeningYear(input.screening),
     detail: withLinks.find((r) => r.selected) ?? null,
     query: { ...query, selected: selectedId },
   };
