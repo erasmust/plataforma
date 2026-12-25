@@ -169,9 +169,9 @@ export async function fetchWithValidatedTarget(
 ): Promise<Response> {
   const dispatcher = createValidatedDispatcher(target);
   try {
-    const requestInit: RequestInit = {
+    const requestInit = {
       ...init,
-      redirect: "manual",
+      redirect: "manual" as const,
       // Node 24 fetch uses v1 handlers. Adapt this request only, keeping the pinned connector.
       dispatcher: new Dispatcher1Wrapper(dispatcher),
     };
