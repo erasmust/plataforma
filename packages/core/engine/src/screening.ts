@@ -8,6 +8,7 @@ import {
 import {
   computeGuideCoverage,
   selectCurrentEditionsPerCourse,
+  summarizeGuideEvidence,
 } from "./coverage.ts";
 import {
   type CourseScreeningStatus,
@@ -170,6 +171,34 @@ function compareDestinations(
   return 0;
 }
 
+function evaluateTeaching(
+  { rules, asOf, student }: ScreenDestinationsInput,
+  edition: ScreeningCourseEdition | null,
+): Pick<ScreenedCourse, "period" | "language"> {
+  const period = evaluatePeriodCompatibility({
+    rules,
+    asOf,
+    scope: student.scope,
+    mobilityPeriod: student.period,
+    teachingPeriod: edition?.periodNormalized ?? null,
+  });
+  const language = evaluateLanguageCompatibility({
+    rules,
+    asOf,
+    scope: student.scope,
+    teachingLanguages: edition?.languages ?? [],
+    declaredLanguages: student.languages,
+    accreditedLanguages: student.accreditedLanguages,
+  });
+  if (edition) return { period, language };
+
+  // Keep the rule probes and their reasons, even when no guide can be assessed.
+  return {
+    period: { ...period, status: "desconocido" },
+    language: { ...language, status: "desconocido" },
+  };
+}
+
 /**
  * Pure, deterministic destination screening (I3-04, zero external AI calls).
  *
@@ -216,43 +245,20 @@ export function screenDestinations(
   }
 
   const evaluatedRuleIdSet = new Set<string>();
-  const destinations: DestinationScreeningItem[] = [];
+  const destinations: DestinationScreeningReport["destinations"] = [];
 
   for (const group of offersByDestination.values()) {
     group.offers.sort(compareOffers);
-    const preferredAcademicYear =
-      input.student.academicYear ?? group.offers[0]?.academicYear ?? null;
+    const requestedAcademicYear = input.student.academicYear;
     const rawEditions = editionsByDestination.get(group.institutionId) ?? [];
     const selectedEditions = selectCurrentEditionsPerCourse(
       rawEditions,
-      preferredAcademicYear,
+      requestedAcademicYear,
     );
     const coverage = computeGuideCoverage(selectedEditions);
 
     const courses: ScreenedCourse[] = selectedEditions.map((edition) => {
-      const period = evaluatePeriodCompatibility({
-        rules: input.rules,
-        asOf: input.asOf,
-        scope: input.student.scope,
-        mobilityPeriod: input.student.period,
-        teachingPeriod: edition.periodNormalized,
-      });
-      const language = evaluateLanguageCompatibility({
-        rules: input.rules,
-        asOf: input.asOf,
-        scope: input.student.scope,
-        teachingLanguages: edition.languages,
-        declaredLanguages: input.student.languages,
-        accreditedLanguages: input.student.accreditedLanguages,
-      });
-
-      for (const citation of period.citations) {
-        evaluatedRuleIdSet.add(citation.ruleId);
-      }
-      for (const citation of language.citations) {
-        evaluatedRuleIdSet.add(citation.ruleId);
-      }
-
+      const { period, language } = evaluateTeaching(input, edition);
       const status = classifyScreenedCourse(period, language);
 
       return {
@@ -284,32 +290,17 @@ export function screenDestinations(
     }
     const candidateCount = confirmedCandidateCount + unconfirmedCount;
 
-    const period =
-      courses.length > 0
-        ? aggregateDimensionCompatibility(courses.map((c) => c.period))
-        : evaluatePeriodCompatibility({
-            rules: input.rules,
-            asOf: input.asOf,
-            scope: input.student.scope,
-            mobilityPeriod: input.student.period,
-            teachingPeriod: null,
-          });
-
-    const language =
-      courses.length > 0
-        ? aggregateDimensionCompatibility(courses.map((c) => c.language))
-        : aggregateDimensionCompatibility(
-            group.offers.map((offer) =>
-              evaluateLanguageCompatibility({
-                rules: input.rules,
-                asOf: input.asOf,
-                scope: input.student.scope,
-                teachingLanguages: offer.languages,
-                declaredLanguages: input.student.languages,
-                accreditedLanguages: input.student.accreditedLanguages,
-              }),
+    const { period, language } =
+      courses.length === 0
+        ? evaluateTeaching(input, null)
+        : {
+            period: aggregateDimensionCompatibility(
+              courses.map((c) => c.period),
             ),
-          );
+            language: aggregateDimensionCompatibility(
+              courses.map((c) => c.language),
+            ),
+          };
 
     for (const citation of period.citations) {
       evaluatedRuleIdSet.add(citation.ruleId);
@@ -340,6 +331,10 @@ export function screenDestinations(
       screeningStatus,
       notice: STATUS_NOTICES[screeningStatus],
       coverage,
+      guideEvidence: summarizeGuideEvidence(
+        selectedEditions,
+        requestedAcademicYear,
+      ),
       period,
       language,
       candidateCount,
@@ -355,25 +350,8 @@ export function screenDestinations(
   destinations.sort(compareDestinations);
 
   if (destinations.length === 0) {
-    const periodProbe = evaluatePeriodCompatibility({
-      rules: input.rules,
-      asOf: input.asOf,
-      scope: input.student.scope,
-      mobilityPeriod: input.student.period,
-      teachingPeriod: null,
-    });
-    const languageProbe = evaluateLanguageCompatibility({
-      rules: input.rules,
-      asOf: input.asOf,
-      scope: input.student.scope,
-      teachingLanguages: [],
-      declaredLanguages: input.student.languages,
-      accreditedLanguages: input.student.accreditedLanguages,
-    });
-    for (const citation of [
-      ...periodProbe.citations,
-      ...languageProbe.citations,
-    ]) {
+    const { period, language } = evaluateTeaching(input, null);
+    for (const citation of [...period.citations, ...language.citations]) {
       evaluatedRuleIdSet.add(citation.ruleId);
     }
   }
@@ -384,6 +362,11 @@ export function screenDestinations(
 
   return {
     screeningVersion: SCREENING_VERSION,
+    checks: {
+      dimensions: ["period", "teaching_language"],
+      offerAccessChecked: false,
+      languageCertificateChecked: false,
+    },
     asOf: input.asOf,
     aiUsed: false,
     notice: SCREENING_DISCLAIMER,

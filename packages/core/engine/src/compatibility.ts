@@ -210,23 +210,9 @@ export function evaluateLanguageCompatibility(
   return mapVerdictsToCompatibility(merged);
 }
 
-function destinationVerdictForStatus(
-  status: CompatibilityStatus,
-): "cumple" | "no_cumple" | "no_se_puede_comprobar" {
-  switch (status) {
-    case "compatible":
-      return "cumple";
-    case "no_compatible":
-      return "no_cumple";
-    case "desconocido":
-    case "no_se_puede_comprobar":
-      return "no_se_puede_comprobar";
-  }
-}
-
 /**
- * Aggregates course-level (or offer-level) compatibility results into a single
- * destination-level indicator with deduplicated, sorted rule citations.
+ * The destination status summarizes the best outcome. Each citation keeps
+ * its own verdict and reason. Course attribution stays on ScreenedCourse.
  */
 export function aggregateDimensionCompatibility(
   items: readonly DimensionCompatibility[],
@@ -251,24 +237,23 @@ export function aggregateDimensionCompatibility(
   }
 
   const citationMap = new Map<string, RuleCitation>();
-  const targetVerdict = destinationVerdictForStatus(status);
   for (const item of items) {
     for (const citation of item.citations) {
-      if (!citationMap.has(citation.ruleId)) {
-        citationMap.set(citation.ruleId, {
-          ruleId: citation.ruleId,
-          type: citation.type,
-          verdict: targetVerdict,
-          sourceUrl: citation.sourceUrl,
-          sourceQuote: citation.sourceQuote,
-        });
-      }
+      const key = JSON.stringify([
+        citation.ruleId,
+        citation.type,
+        citation.verdict,
+        citation.reason,
+        citation.sourceUrl,
+        citation.sourceQuote,
+      ]);
+      citationMap.set(key, citation);
     }
   }
 
-  const citations = [...citationMap.values()].sort((left, right) =>
-    left.ruleId < right.ruleId ? -1 : Number(left.ruleId > right.ruleId),
-  );
+  const citations = [...citationMap]
+    .sort(([left], [right]) => (left < right ? -1 : Number(left > right)))
+    .map(([, citation]) => ({ ...citation }));
 
   if (citations.length === 0) {
     const firstReason = items.find((i) => i.reason)?.reason;

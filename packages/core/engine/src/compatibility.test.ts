@@ -307,7 +307,10 @@ describe("aggregateDimensionCompatibility", () => {
       { status: "compatible", citations: [citation] },
     ]);
     expect(compat.status).toBe("compatible");
-    expect(compat.citations).toEqual([{ ...citation, verdict: "cumple" }]);
+    expect(compat.citations).toEqual([
+      citation,
+      { ...citation, verdict: "no_cumple" },
+    ]);
 
     const unknown = aggregateDimensionCompatibility([
       {
@@ -333,5 +336,35 @@ describe("aggregateDimensionCompatibility", () => {
     expect(allIncompatible.citations).toEqual([
       { ...citation, verdict: "no_cumple" },
     ]);
+  });
+
+  it("preserves conflicting outcomes, reasons and sources regardless of course order", () => {
+    const missing = {
+      ...citation,
+      verdict: "no_se_puede_comprobar" as const,
+      reason: "missing_data",
+    };
+    const undefinedPeriod = { ...missing, reason: "period_not_defined" };
+    const otherSource = { ...missing, sourceQuote: "Otra cita." };
+    const excluded = {
+      ...citation,
+      ruleId: "r-2",
+      verdict: "no_cumple" as const,
+    };
+    const items = [
+      { status: "no_compatible" as const, citations: [excluded] },
+      { status: "desconocido" as const, citations: [missing, otherSource] },
+      {
+        status: "no_se_puede_comprobar" as const,
+        citations: [undefinedPeriod],
+      },
+      { status: "compatible" as const, citations: [citation, { ...citation }] },
+    ];
+    const result = aggregateDimensionCompatibility(items);
+    expect(result).toEqual({
+      status: "compatible",
+      citations: [citation, missing, otherSource, undefinedPeriod, excluded],
+    });
+    expect(aggregateDimensionCompatibility(items.reverse())).toEqual(result);
   });
 });
