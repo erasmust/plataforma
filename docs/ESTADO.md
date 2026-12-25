@@ -6,9 +6,9 @@
 
 ## Siguiente paso
 
-**Propuesta y seguimiento (D43 a D45).** Priorizar los ensayos de dudas y comparación de versiones (#460 y #461). La integración de #417 espera a #416 y a las validaciones de #411. Preparar con datos ficticios las tareas privadas (#462), la revisión de enlaces (#463) y el borrado por finalidad (#464). Mantener los límites actuales hasta Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Priorizar los ensayos de dudas y comparación de versiones (#460 y #461). La integración de #417 espera a #416 y a las validaciones de #411. Preparar con datos ficticios las tareas privadas (#462) y la revisión de enlaces (#463). El ensayo de caducidad por finalidad (#464) no modifica los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
-**Primera edición en pruebas (I1-14, D38).** Comprobar que el despliegue de pruebas contiene el registro de vigencia y la publicación con vínculo por edición. Solo entonces realizar el alta y la publicación piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
+**Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
 
 **Recorrido del estudiante (#408, D36).** Al trasladar una combinación al borrador, comprobar que solo las mismas ediciones de un análisis propio conservan su atribución (#450). Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y preparar los guardados (#421) tras cerrar el contrato de identidad de #415 y revisar permisos y persistencia (D39). Ver PLAN §7.5. En #415, conectar el contrato interno de D39 solo cuando el servidor pueda acreditar la sede, el periodo y las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
 - 25/12/2026 · M7-01 (#415). El contrato interno de oferta separa la identidad de la revisión de condiciones y fuentes. Los vínculos con las ediciones se ensayan con datos ficticios.
 - 25/12/2026 · I1-11 (#21). En las pruebas de Łódź, FU-10 1.3.2 retira cargos compuestos y señala para revisión las entradas ambiguas sin corroboración independiente.
 - 25/12/2026 · I2-13 (#397). El informe omite grupos pequeños, separa los cursos de las versiones y usa intervalos sin recuentos de propuestas ocultas. El comando y el trabajo solo registran la ejecución.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · D39–D42. Fernán concreta el guardado de ofertas y la comparación, la protección de los indicadores y la evaluación de dos destinos. El montaje de cobertura sigue en pausa.
 - 25/12/2026 · I1-14 (#456). Registro de versiones de plan con fechas exactas o un curso académico acreditado, sin inventar el día de inicio.
 - 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
-- 25/12/2026 · S-26 (#398, PR-23). Documentada la ampliación aprobada por Fernán de 10 a 20 minutos del límite de ejecución del trabajo `ci`. Queda pendiente verificar la ejecución en `main` tras integrar.
