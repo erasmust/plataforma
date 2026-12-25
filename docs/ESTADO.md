@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Primera edición en pruebas (I1-14, D38).** Comprobar la vigencia por día o curso en [#456](https://github.com/erasmust/plataforma/issues/456) y la publicación de origen con plan acreditado en [#457](https://github.com/erasmust/plataforma/issues/457). Verificar ambos cambios desplegados antes de dar de alta el plan y publicar una edición en pruebas. La investigación de cohortes de #19 sigue separada.
+**Primera edición en pruebas (I1-14, D38).** El equipo ya puede registrar la vigencia acreditada por fecha o por curso. Verificar en [#457](https://github.com/erasmust/plataforma/issues/457) que la publicación de origen exige el vínculo acreditado con la edición. Comprobar el despliegue de ambos cambios antes del alta y la publicación piloto de [#24](https://github.com/erasmust/plataforma/issues/24). La investigación de cohortes de #19 sigue separada.
 
 **Recorrido del estudiante (#408, D36).** Al trasladar una combinación al borrador, comprobar que solo las mismas ediciones de un análisis propio conservan su atribución (#450). Continuar la comparación (#415) y la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415, contrastar las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
@@ -141,6 +141,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-14 (#456). Registro de versiones de plan con fechas exactas o un curso académico acreditado, sin inventar el día de inicio.
 - 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
 - 25/12/2026 · S-26 (#398, PR-23). Documentada la ampliación aprobada por Fernán de 10 a 20 minutos del límite de ejecución del trabajo `ci`. Queda pendiente verificar la ejecución en `main` tras integrar.
 - 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
@@ -150,4 +151,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · M7-01 y M7-02 (#415, #416). El ensayo identifica carencias incluso en ofertas evaluadas, conserva exclusiones al fallar los créditos y evita clasificar sin fecha válida o romper empates por dudas idénticas repetidas.
 - 25/12/2026 · M7-05 (#419). El mapa ficticio comprueba la procedencia de los puntos y conserva las ambigüedades del lote al filtrar la lista.
 - 25/12/2026 · I1-19 (#336). La matriz rechaza citas sin contenido legible y códigos con caracteres invisibles. Se comprueba el código por línea y se distinguen los desacuerdos con el catálogo de los fallos de consulta.
-- 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.

@@ -99,6 +99,207 @@ describe("institution curation inputs", () => {
         .academicYear,
     ).toBe("2099-00");
   });
+
+  it("enforces exclusive studyPlan validity precision, literal academic-year evidence, and invisible-character rejection", () => {
+    // Legacy date-based entry remains valid without code/year quote heuristic and preserves inclusive validUntil.
+    const sameDay = entryInput.studyPlan.parse({
+      ...source,
+      degreeId: id,
+      code: "TEST-1",
+      validFrom: "2026-09-01",
+      validUntil: "2026-09-01",
+      validAcademicYear: "",
+    });
+    expect(sameDay).toEqual({
+      degreeId: id,
+      code: "TEST-1",
+      validFrom: "2026-09-01",
+      validUntil: "2026-09-01",
+      validAcademicYear: null,
+      ...source,
+    });
+
+    // Academic-year precision accepts all four official quote formats and preserves the literal quote.
+    for (const literalQuote of [
+      "Plan 841 vigente en 2026-27.",
+      "Plan 841 vigente en 2026/27.",
+      "Plan 841 vigente en 2026-2027.",
+      "Plan 841 vigente en 2026/2027.",
+    ]) {
+      const parsed = entryInput.studyPlan.parse({
+        degreeId: id,
+        code: "841",
+        validFrom: "",
+        validUntil: null,
+        validAcademicYear: "2026-27",
+        sourceUrl: "https://example.test/plan-841",
+        sourceQuote: literalQuote,
+      });
+      expect(parsed).toEqual({
+        degreeId: id,
+        code: "841",
+        validFrom: null,
+        validUntil: null,
+        validAcademicYear: "2026-27",
+        sourceUrl: "https://example.test/plan-841",
+        sourceQuote: literalQuote,
+      });
+    }
+
+    // Century boundary works for 2099-00 with 2099/2100 and rejects 2099/2000.
+    expect(
+      entryInput.studyPlan.safeParse({
+        degreeId: id,
+        code: "841",
+        validAcademicYear: "2099-00",
+        sourceUrl: "https://example.test/plan-841",
+        sourceQuote: "Plan 841 del curso 2099/2100.",
+      }).success,
+    ).toBe(true);
+    expect(
+      entryInput.studyPlan.safeParse({
+        degreeId: id,
+        code: "841",
+        validAcademicYear: "2099-00",
+        sourceUrl: "https://example.test/plan-841",
+        sourceQuote: "Plan 841 del curso 2099/2000.",
+      }).success,
+    ).toBe(false);
+
+    // Reject missing validity, validUntil alone, mixed precisions, and invalid calendar/academic years.
+    const invalidValidityCases = [
+      { degreeId: id, code: "841", ...source },
+      { degreeId: id, code: "841", validUntil: "2026-09-01", ...source },
+      {
+        degreeId: id,
+        code: "841",
+        validFrom: "2026-09-01",
+        validAcademicYear: "2026-27",
+        sourceUrl: source.sourceUrl,
+        sourceQuote: "Plan 841 curso 2026-27",
+      },
+      {
+        degreeId: id,
+        code: "841",
+        validUntil: "2027-08-31",
+        validAcademicYear: "2026-27",
+        sourceUrl: source.sourceUrl,
+        sourceQuote: "Plan 841 curso 2026-27",
+      },
+      {
+        degreeId: id,
+        code: "841",
+        validFrom: "2026-09-01",
+        validUntil: "2027-08-31",
+        validAcademicYear: "2026-27",
+        sourceUrl: source.sourceUrl,
+        sourceQuote: "Plan 841 curso 2026-27",
+      },
+      {
+        degreeId: id,
+        code: "841",
+        validAcademicYear: "2026-28",
+        sourceUrl: source.sourceUrl,
+        sourceQuote: "Plan 841 curso 2026-28",
+      },
+      {
+        degreeId: id,
+        code: "841",
+        validAcademicYear: "2026/27",
+        sourceUrl: source.sourceUrl,
+        sourceQuote: "Plan 841 curso 2026/27",
+      },
+      {
+        degreeId: id,
+        code: "841",
+        validFrom: "2026-04-31",
+        ...source,
+      },
+    ];
+    for (const invalidCase of invalidValidityCases) {
+      expect(entryInput.studyPlan.safeParse(invalidCase).success).toBe(false);
+    }
+
+    // Reject academic-year entries whose quote omits isolated code or target year.
+    for (const badQuote of [
+      "Plan de estudios vigente en 2026-27.",
+      "Plan 1841 vigente en 2026-27.",
+      "Plan 841-2 vigente en 2026-27.",
+      "Plan EXT//841 vigente en 2026/27.",
+      "Plan 841..ABC vigente en 2026/27.",
+      "Plan 841 vigente en 2025-26.",
+      "Plan 841 vigente en 2026.",
+      "Plan 841 vigente en 2026-270.",
+    ]) {
+      expect(
+        entryInput.studyPlan.safeParse({
+          degreeId: id,
+          code: "841",
+          validAcademicYear: "2026-27",
+          sourceUrl: source.sourceUrl,
+          sourceQuote: badQuote,
+        }).success,
+      ).toBe(false);
+    }
+
+    // Reject single-span reuse when code equals the academic year, while keeping spaced separator positive.
+    expect(
+      entryInput.studyPlan.safeParse({
+        degreeId: id,
+        code: "2026-27",
+        validAcademicYear: "2026-27",
+        sourceUrl: source.sourceUrl,
+        sourceQuote: "Curso 2026-27",
+      }).success,
+    ).toBe(false);
+    expect(
+      entryInput.studyPlan.safeParse({
+        degreeId: id,
+        code: "123",
+        validAcademicYear: "2026-27",
+        sourceUrl: source.sourceUrl,
+        sourceQuote:
+          "Titulación: 123 - Grado ficticio. Curso Académico: 2026/27",
+      }).success,
+    ).toBe(true);
+
+    // Reject invisible characters before trimming and unsafe URLs on studyPlan.
+    const validYearPlan = {
+      degreeId: id,
+      code: "841",
+      validAcademicYear: "2026-27",
+      sourceUrl: "https://example.test/plan-841",
+      sourceQuote: "Plan 841 curso 2026/27.",
+    };
+    const invisibleAndUrlCases = [
+      { ...validYearPlan, code: "\uFEFF841" },
+      { ...validYearPlan, code: "841\u200B" },
+      { ...validYearPlan, code: "841\u00A0" },
+      { ...validYearPlan, validAcademicYear: "\uFEFF2026-27" },
+      { ...validYearPlan, validAcademicYear: "2026-27\u200B" },
+      { ...validYearPlan, validFrom: "\uFEFF", validAcademicYear: "2026-27" },
+      { ...validYearPlan, validUntil: "\u200B", validAcademicYear: "2026-27" },
+      { ...validYearPlan, sourceUrl: "\uFEFFhttps://example.test/plan-841" },
+      { ...validYearPlan, sourceUrl: "https://example.test/plan\u200B-841" },
+      { ...validYearPlan, sourceUrl: "https://localhost/plan-841" },
+      { ...validYearPlan, sourceUrl: "https://example.test\\plan-841" },
+      { ...validYearPlan, sourceUrl: "ftp://example.test/plan-841" },
+      { ...validYearPlan, sourceQuote: "\uFEFFPlan 841 curso 2026/27." },
+      { ...validYearPlan, sourceQuote: "Plan 841\u200B curso 2026/27." },
+      { ...validYearPlan, sourceQuote: "Plan 841\u00AD curso 2026/27." },
+      { ...validYearPlan, sourceQuote: "Plan 841\u202E curso 2026/27." },
+      {
+        degreeId: id,
+        code: "TEST-1",
+        validFrom: "2026-09-01",
+        sourceUrl: "https://example.test/plan",
+        sourceQuote: " \u00A0\u2003 ",
+      },
+    ];
+    for (const invalidCase of invisibleAndUrlCases) {
+      expect(entryInput.studyPlan.safeParse(invalidCase).success).toBe(false);
+    }
+  });
 });
 
 describe("mobility offer model inputs (I3-01)", () => {
