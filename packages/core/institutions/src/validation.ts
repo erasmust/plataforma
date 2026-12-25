@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  hasInvisibleTextCharacters,
+  hasVisibleTextCharacter,
+  isCanonicalAcademicYear,
+  matchStudyPlanAcademicYearQuote,
+} from "./plan-validity-evidence.ts";
 import { ruleParameters } from "./rule-parameters.ts";
 import { ruleSourceUrlPattern } from "./rule-source.ts";
 
@@ -76,6 +82,123 @@ export const ruleInput = z.intersection(
     .refine(datesInOrder, { path: ["validUntil"] }),
 );
 
+const asciiBlankPattern = /^[ \t\r\n]*$/;
+
+function optionalStudyPlanField<T extends z.ZodType>(schema: T) {
+  return z.preprocess(
+    (value) =>
+      value === undefined ||
+      value === null ||
+      (typeof value === "string" && asciiBlankPattern.test(value))
+        ? null
+        : value,
+    schema.nullable(),
+  );
+}
+
+const studyPlanCode = z
+  .string()
+  .refine(
+    (value) =>
+      !hasInvisibleTextCharacters(value) && hasVisibleTextCharacter(value),
+  )
+  .pipe(z.string().trim().min(1).max(80));
+
+const studyPlanSourceUrl = z
+  .string()
+  .refine((value) => !hasInvisibleTextCharacters(value))
+  .pipe(webUrl)
+  .refine((value) => new RegExp(ruleSourceUrlPattern).test(value));
+
+const studyPlanSourceQuote = z
+  .string()
+  .refine(
+    (value) =>
+      !hasInvisibleTextCharacters(value, {
+        allowTextWhitespace: true,
+        allowNonAsciiSpaces: true,
+      }) && hasVisibleTextCharacter(value),
+  )
+  .pipe(z.string().trim().min(1).max(4000));
+
+const studyPlanDate = z
+  .string()
+  .refine((value) => !hasInvisibleTextCharacters(value))
+  .pipe(z.iso.date());
+
+const studyPlanAcademicYear = z
+  .string()
+  .refine((value) => !hasInvisibleTextCharacters(value))
+  .pipe(z.string().trim().refine(isCanonicalAcademicYear));
+
+const studyPlanInput = z
+  .object({
+    degreeId: uuid,
+    code: studyPlanCode,
+    validFrom: optionalStudyPlanField(studyPlanDate),
+    validUntil: optionalStudyPlanField(studyPlanDate),
+    validAcademicYear: optionalStudyPlanField(studyPlanAcademicYear),
+    sourceUrl: studyPlanSourceUrl,
+    sourceQuote: studyPlanSourceQuote,
+  })
+  .superRefine((entry, ctx) => {
+    const hasDates = entry.validFrom !== null || entry.validUntil !== null;
+    const hasAcademicYear = entry.validAcademicYear !== null;
+
+    if (hasDates && hasAcademicYear) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["validAcademicYear"],
+        message: "Cannot mix date and academic-year validity precisions",
+      });
+      return;
+    }
+
+    if (!hasDates && !hasAcademicYear) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["validFrom"],
+        message: "Either validFrom or validAcademicYear is required",
+      });
+      return;
+    }
+
+    if (hasDates) {
+      if (entry.validFrom === null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["validFrom"],
+          message: "validFrom is required when validUntil is provided",
+        });
+        return;
+      }
+      if (entry.validUntil !== null && entry.validUntil < entry.validFrom) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["validUntil"],
+          message: "validUntil must be on or after validFrom",
+        });
+      }
+      return;
+    }
+
+    if (entry.validAcademicYear !== null) {
+      const match = matchStudyPlanAcademicYearQuote({
+        code: entry.code,
+        academicYear: entry.validAcademicYear,
+        sourceQuote: entry.sourceQuote,
+      });
+      if (!match.ok) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sourceQuote"],
+          message:
+            "Source quote must literally mention the isolated plan code and academic year",
+        });
+      }
+    }
+  });
+
 export const entryInput = {
   institution: z.object({
     ...source,
@@ -93,14 +216,7 @@ export const entryInput = {
     name: title,
     level: title,
   }),
-  studyPlan: z
-    .object({
-      ...source,
-      ...validity,
-      degreeId: uuid,
-      code,
-    })
-    .refine(datesInOrder, { path: ["validUntil"] }),
+  studyPlan: studyPlanInput,
   planCohort: z.object({ ...source, studyPlanId: uuid, academicYear }),
   vocabularyTerm: z
     .object({

@@ -3,10 +3,13 @@ import {
   compareExactCredits,
   ExactCreditError,
   formatExactDecimalUnits,
+  llmAnalysisDoubtSchema,
   parseExactDecimalUnits,
   sumEditionCredits,
   sumExactCredits,
 } from "@ea/engine";
+import { publicSourceLink } from "../../../equipo/source-link";
+import { isVisibleIdentifier } from "../../placement";
 
 export type SemesterLoad = {
   recommended: string;
@@ -46,7 +49,7 @@ function indexSide(
 export function usableCredits(edition: AnalysisEditionInput): boolean {
   try {
     return (
-      edition.creditsSystem.trim().length > 0 &&
+      isVisibleIdentifier(edition.creditsSystem) &&
       compareExactCredits(edition.creditsValue, "0") > 0
     );
   } catch (error) {
@@ -55,10 +58,25 @@ export function usableCredits(edition: AnalysisEditionInput): boolean {
   }
 }
 
+// Reject whitespace before the engine schema trims the URL. A public URL is
+// necessary for the rehearsal, but does not establish a literal credit quote.
+export function usableSourceUrl(url: string | null) {
+  return (
+    url !== null &&
+    !/\s/.test(url) &&
+    llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(url).success &&
+    publicSourceLink(url) !== null
+  );
+}
+
 export function sumSideCredits(
   editions: readonly AnalysisEditionInput[],
 ): SideCredits | null {
-  if (editions.length === 0 || !editions.every(usableCredits)) return null;
+  if (
+    editions.length === 0 ||
+    !editions.every((e) => usableCredits(e) && usableSourceUrl(e.sourceUrl))
+  )
+    return null;
   const { total, system, mixedSystems } = sumEditionCredits(editions);
   return mixedSystems || system === "unknown" ? null : { total, system };
 }

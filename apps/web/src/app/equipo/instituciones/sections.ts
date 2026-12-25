@@ -1,4 +1,5 @@
 import type { EntryKind } from "@ea/institutions";
+import type { StudyPlanValidityMode } from "../plan-validity";
 
 export const institutionsPath = "/equipo/instituciones";
 export const manageInstitutions = "team.institutions.manage" as const;
@@ -38,6 +39,14 @@ const validity = [
   { name: "validUntil", type: "date", optional: true },
 ] as const;
 
+export const studyPlanValidityFields = [
+  "validFrom",
+  "validUntil",
+  "validAcademicYear",
+] as const;
+
+export type StudyPlanValidityField = (typeof studyPlanValidityFields)[number];
+
 export const fields: Record<EntryKind, readonly Field[]> = {
   institution: [
     { name: "code" },
@@ -57,6 +66,7 @@ export const fields: Record<EntryKind, readonly Field[]> = {
     { name: "degreeId", relation: "degree", fixed: true },
     { name: "code" },
     ...validity,
+    { name: "validAcademicYear" },
   ],
   planCohort: [
     { name: "studyPlanId", relation: "studyPlan" },
@@ -78,6 +88,20 @@ export const sourceFields = [
 
 export function formFields(kind: EntryKind): readonly Field[] {
   return [...fields[kind], ...sourceFields];
+}
+
+export function visibleFormFields(
+  kind: EntryKind,
+  validityMode: StudyPlanValidityMode = "dates",
+): readonly Field[] {
+  const allFields = formFields(kind);
+  if (kind !== "studyPlan") return allFields;
+  if (validityMode === "academicYear") {
+    return allFields.filter(
+      ({ name }) => name !== "validFrom" && name !== "validUntil",
+    );
+  }
+  return allFields.filter(({ name }) => name !== "validAcademicYear");
 }
 
 export type EntryOption = {

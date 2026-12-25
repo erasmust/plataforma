@@ -28,8 +28,8 @@ function extractDoubtStates(raw: unknown): ValueIndicatorDoubtState[] {
 }
 
 /**
- * Generates the aggregated, k-anonymous university value indicators report
- * (I2-13, D17) exclusively from existing `mobility` tables (`student_context`,
+ * Generates the internal university value indicators report
+ * (I2-13, D17 and D40) exclusively from existing `mobility` tables (`student_context`,
  * `proposal_draft` and `proposal_version`).
  *
  * Strictly read-only under `ea_app`: performs no migrations, writes no rows and

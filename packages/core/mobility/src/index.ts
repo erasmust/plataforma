@@ -48,6 +48,7 @@ export {
   getProposalDraft,
   type ListProposalDraftsResult,
   listProposalDrafts,
+  type ProposalAttribution,
   type ProposalDraftRecord,
   type ProposalTarget,
   type SaveProposalDraftResult,
@@ -145,10 +146,6 @@ export {
 } from "./value-indicators-options.ts";
 export { generateValueIndicatorsReport } from "./value-indicators-report.ts";
 export {
-  type DoubtsAllVersionsStats,
-  type DoubtsClosureStats,
-  type DoubtsCountStats,
-  type DraftToFirstVersionHoursStats,
   InvalidValueIndicatorsOptionsError,
   MAX_VALUE_INDICATORS_GROUP_SIZE,
   MIN_VALUE_INDICATORS_GROUP_SIZE,
@@ -162,5 +159,4 @@ export {
   type ValueIndicatorsReport,
   type ValueIndicatorsReportOptions,
   type ValueIndicatorVersionRow,
-  type VersionsPerProposalStats,
 } from "./value-indicators-types.ts";

@@ -1,5 +1,5 @@
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { listPublicGuideOrigins } from "@ea/sources";
+import { allowsUnlinkedEdition, listPublicGuideOrigins } from "@ea/sources";
 import {
   and,
   asc,
@@ -8,10 +8,16 @@ import {
   exists,
   inArray,
   notExists,
+  or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { course, courseEdition, planCourse } from "./schema.ts";
+import {
+  course,
+  courseEdition,
+  planCourse,
+  planCourseEdition,
+} from "./schema.ts";
 import type { Period } from "./validation.ts";
 
 export type EditionRecord = typeof courseEdition.$inferSelect;
@@ -49,29 +55,68 @@ export function isCurrentEdition(db: Db | DbTransaction) {
   );
 }
 
+/**
+ * Join a membership to the edition it actually covers. Reuse can be backed
+ * by a different extraction, so match the effective edition, not its capture.
+ */
+export function planEditionJoin(db: Db | DbTransaction) {
+  return and(
+    eq(planCourse.courseId, courseEdition.courseId),
+    or(
+      exists(
+        db
+          .select({ id: planCourseEdition.editionId })
+          .from(planCourseEdition)
+          .where(
+            and(
+              eq(planCourseEdition.studyPlanId, planCourse.studyPlanId),
+              eq(planCourseEdition.courseId, courseEdition.courseId),
+              eq(planCourseEdition.academicYear, courseEdition.academicYear),
+              eq(planCourseEdition.editionId, courseEdition.id),
+            ),
+          ),
+      ),
+      allowsUnlinkedEdition(courseEdition.extractionId),
+    ),
+  );
+}
+
+function editionForPlans(
+  db: Db | DbTransaction,
+  studyPlanIds: readonly string[],
+) {
+  return exists(
+    db
+      .select({ id: planCourse.id })
+      .from(planCourse)
+      .where(
+        and(
+          inArray(planCourse.studyPlanId, [...new Set(studyPlanIds)]),
+          planEditionJoin(db),
+        ),
+      ),
+  );
+}
+
 function editionConditions(
   db: Db | DbTransaction,
   filter: EditionFilter,
   current: boolean,
 ) {
-  const scope =
+  // A caller can supply multiple scopes together. None may mask a plan.
+  const scope = and(
     "courseId" in filter
       ? eq(courseEdition.courseId, filter.courseId)
-      : "institutionId" in filter
-        ? eq(course.institutionId, filter.institutionId)
-        : exists(
-            db
-              .select({ id: planCourse.id })
-              .from(planCourse)
-              .where(
-                and(
-                  eq(planCourse.courseId, courseEdition.courseId),
-                  eq(planCourse.studyPlanId, filter.studyPlanId),
-                ),
-              ),
-          );
+      : undefined,
+    "institutionId" in filter
+      ? eq(course.institutionId, filter.institutionId)
+      : undefined,
+    "studyPlanId" in filter
+      ? editionForPlans(db, [filter.studyPlanId])
+      : undefined,
+  );
   return and(
-    scope,
+    scope ?? sql`false`,
     current ? isCurrentEdition(db) : eq(courseEdition.status, "published"),
     filter.academicYear
       ? eq(courseEdition.academicYear, filter.academicYear)
@@ -369,19 +414,7 @@ export async function listCurrentAnalysisEditions(
           ? inArray(courseEdition.courseId, uniqueCourseIds)
           : undefined,
         filter.studyPlanIds
-          ? exists(
-              executor
-                .select({ id: planCourse.id })
-                .from(planCourse)
-                .where(
-                  and(
-                    eq(planCourse.courseId, course.id),
-                    inArray(planCourse.studyPlanId, [
-                      ...new Set(filter.studyPlanIds),
-                    ]),
-                  ),
-                ),
-            )
+          ? editionForPlans(executor, filter.studyPlanIds)
           : undefined,
       ),
     )
@@ -467,10 +500,8 @@ function pickOneCurrentEditionByCourse<
 }
 
 /**
- * Lists origin courses accredited to one or more study plans of the student's
- * degree (`catalog.plan_course`) that also have a current published edition
- * (`isCurrentEdition`), enriched with public guide provenance. Never falls back
- * to institution-wide courses when no plan-course association exists (M6-13).
+ * Prefer the requested year among eligible editions only. Multiple plans
+ * can contribute metadata only if they cover the same selected edition.
  */
 export async function listOriginCatalogCoursesForStudyPlans(
   filter: {
@@ -483,55 +514,12 @@ export async function listOriginCatalogCoursesForStudyPlans(
   const uniquePlanIds = [...new Set(filter.studyPlanIds)];
   if (uniquePlanIds.length === 0) return [];
 
-  const planRows = await executor
+  const editionRows = await executor
     .select({
-      courseId: course.id,
       code: course.code,
       title: course.title,
       yearOfStudy: planCourse.yearOfStudy,
       character: planCourse.character,
-    })
-    .from(planCourse)
-    .innerJoin(course, eq(planCourse.courseId, course.id))
-    .where(
-      and(
-        eq(course.institutionId, filter.institutionId),
-        inArray(planCourse.studyPlanId, uniquePlanIds),
-      ),
-    );
-  if (planRows.length === 0) return [];
-
-  // Deduplicate courses across multiple plans of the same degree without
-  // guessing ambiguous yearOfStudy or character values.
-  const planMeta = new Map<
-    string,
-    {
-      code: string;
-      title: string;
-      years: Set<number>;
-      characters: Set<string>;
-    }
-  >();
-  for (const row of planRows) {
-    let entry = planMeta.get(row.courseId);
-    if (!entry) {
-      entry = {
-        code: row.code,
-        title: row.title,
-        years: new Set(),
-        characters: new Set(),
-      };
-      planMeta.set(row.courseId, entry);
-    }
-    if (row.yearOfStudy !== null) entry.years.add(row.yearOfStudy);
-    if (row.character !== null && row.character.trim().length > 0) {
-      entry.characters.add(row.character.trim());
-    }
-  }
-
-  const courseIds = [...planMeta.keys()];
-  const editionRows = await executor
-    .select({
       editionId: courseEdition.id,
       courseId: courseEdition.courseId,
       academicYear: courseEdition.academicYear,
@@ -542,10 +530,13 @@ export async function listOriginCatalogCoursesForStudyPlans(
       languages: courseEdition.languages,
       extractionId: courseEdition.extractionId,
     })
-    .from(courseEdition)
+    .from(planCourse)
+    .innerJoin(course, eq(planCourse.courseId, course.id))
+    .innerJoin(courseEdition, planEditionJoin(executor))
     .where(
       and(
-        inArray(courseEdition.courseId, courseIds),
+        eq(course.institutionId, filter.institutionId),
+        inArray(planCourse.studyPlanId, uniquePlanIds),
         isCurrentEdition(executor),
       ),
     )
@@ -560,6 +551,22 @@ export async function listOriginCatalogCoursesForStudyPlans(
     editionRows,
     filter.academicYear,
   );
+  const planMeta = new Map<
+    string,
+    { years: Set<number>; characters: Set<string> }
+  >();
+  for (const row of editionRows) {
+    if (selectedByCourse.get(row.courseId)?.editionId !== row.editionId)
+      continue;
+    let entry = planMeta.get(row.editionId);
+    if (!entry) {
+      entry = { years: new Set(), characters: new Set() };
+      planMeta.set(row.editionId, entry);
+    }
+    if (row.yearOfStudy !== null) entry.years.add(row.yearOfStudy);
+    const character = row.character?.trim();
+    if (character) entry.characters.add(character);
+  }
   const origins = await listPublicGuideOrigins(
     [...new Set([...selectedByCourse.values()].map((e) => e.extractionId))],
     executor,
@@ -567,7 +574,7 @@ export async function listOriginCatalogCoursesForStudyPlans(
 
   const items: OriginCatalogCourse[] = [];
   for (const [courseId, edition] of selectedByCourse) {
-    const meta = planMeta.get(courseId);
+    const meta = planMeta.get(edition.editionId);
     if (!meta) continue;
     const origin = origins.get(edition.extractionId);
     const yearOfStudy =
@@ -577,8 +584,8 @@ export async function listOriginCatalogCoursesForStudyPlans(
     items.push({
       courseId,
       editionId: edition.editionId,
-      code: meta.code,
-      title: origin?.title ?? meta.title,
+      code: edition.code,
+      title: origin?.title ?? edition.title,
       yearOfStudy,
       character,
       academicYear: edition.academicYear,
@@ -607,8 +614,7 @@ export async function listOriginCatalogCoursesForStudyPlans(
 
 /**
  * Verifies that every unique course ID in `courseIds` belongs to `institutionId`,
- * is associated with at least one study plan in `studyPlanIds` (`plan_course`),
- * and has a current published edition (`isCurrentEdition`).
+ * and has a current edition covered by at least one of the selected plans.
  */
 export async function verifyCoursesAccreditedForStudyPlans(
   institutionId: string,
@@ -618,18 +624,16 @@ export async function verifyCoursesAccreditedForStudyPlans(
 ): Promise<boolean> {
   const uniqueCourseIds = [...new Set(courseIds)];
   if (uniqueCourseIds.length === 0) return true;
-  const uniquePlanIds = [...new Set(studyPlanIds)];
-  if (uniquePlanIds.length === 0) return false;
+  if (studyPlanIds.length === 0) return false;
 
   const rows = await executor
     .selectDistinct({ courseId: course.id })
     .from(course)
-    .innerJoin(planCourse, eq(planCourse.courseId, course.id))
     .innerJoin(courseEdition, eq(courseEdition.courseId, course.id))
     .where(
       and(
         eq(course.institutionId, institutionId),
-        inArray(planCourse.studyPlanId, uniquePlanIds),
+        editionForPlans(executor, studyPlanIds),
         inArray(course.id, uniqueCourseIds),
         isCurrentEdition(executor),
       ),

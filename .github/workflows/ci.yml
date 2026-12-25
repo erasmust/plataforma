@@ -16,7 +16,7 @@ jobs:
   ci:
     name: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       # Throwaway database of the CI service container; not a secret.
       DATABASE_URL: postgres://ea_app:ea_app_ci_password@localhost:5432/ea

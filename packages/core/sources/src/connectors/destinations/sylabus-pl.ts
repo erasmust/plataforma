@@ -1,12 +1,16 @@
 import { parse } from "node-html-parser";
-import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
-import { scrubPiiText } from "../../extraction/pii.ts";
+import {
+  decodeHtmlBytes,
+  parseHtmlDocument,
+} from "../../extraction/html-parser.ts";
+import { sanitizeDocumentPii, scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../../extraction/types.ts";
 import {
   type PoliteHttpOptions,
   politeHttpRequest,
 } from "../../http-polite.ts";
+import type { ContentNormalizer, NormalizeInput } from "../../normalizer.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
 
@@ -23,7 +27,7 @@ export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 export const LODZ_MIN_INTERVAL_SECONDS = 5;
 export const LODZ_DEFAULT_BASE_URL = "https://sylabus.p.lodz.pl";
 export const LODZ_LEGAL_NOTICE_URL = "https://p.lodz.pl/en/node/595";
-const LODZ_PROFILE_VERSION = "1.3.0";
+const LODZ_PROFILE_VERSION = "1.3.2";
 export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
 
 const LODZ_PROGRAMME_BOARD_EN =
@@ -34,37 +38,45 @@ const LODZ_PROGRAMME_BOARD_ATOM = `(?:${LODZ_PROGRAMME_BOARD_EN}|${LODZ_PROGRAMM
 
 const LODZ_STAFF_ROLE_ATOM = `(?:${LODZ_PROGRAMME_BOARD_ATOM}|course\\s+coordinator(?:s)?|koordynator(?:zy)?\\s+(?:przedmiotu|kursu|modu[łl]u)|person\\s+responsible(?:\\s+for\\s+(?:the\\s+)?(?:course|subject|module|syllabus))?|osob[ay]\\s+odpowiedzialn(?:a|e)(?:\\s+za\\s+(?:przedmiot|kurs|modu[łl]|sylabus))?|academic\\s+teacher(?:s)?|nauczyciel(?:e)?\\s+akademic(?:ki|cy)|course\\s+instructor(?:\\(s\\)|s)?|prowadz(?:ący|ąca|acy|aca)(?:\\s+(?:przedmiot|zaj[ęe]cia|kurs|modu[łl]))?|lecturer(?:s)?|wyk[łl]adowc(?:a|y)|teaching\\s+staff|kadra\\s+dydaktyczna)`;
 
-const withOptionalSecondaryRole = (primary: string, secondary: string) =>
-  `${primary}(?:\\s*(?:[/–—-]\\s*${secondary}|\\(\\s*${secondary}\\s*\\)))?`;
-
-const LODZ_PROGRAMME_BOARD_BILINGUAL = withOptionalSecondaryRole(
-  LODZ_PROGRAMME_BOARD_ATOM,
-  LODZ_STAFF_ROLE_ATOM,
-);
-const LODZ_STAFF_ROLE_BILINGUAL = withOptionalSecondaryRole(
-  LODZ_STAFF_ROLE_ATOM,
-  LODZ_STAFF_ROLE_ATOM,
-);
-const LODZ_STAFF_ROLE_BARE_LABEL = `${LODZ_STAFF_ROLE_BILINGUAL}(?:\\s*[–—-])?(?:\\s*[:：])?`;
-
+// Match the complete label first, including roles separated across line breaks.
+// For inline values only the first role and its delimiter are needed.
+const LODZ_NEXT_ROLE = `\\s*(?:[,;/–—-]\\s*${LODZ_STAFF_ROLE_ATOM}|\\(\\s*${LODZ_STAFF_ROLE_ATOM}\\s*\\))`;
 const LODZ_STAFF_ROLE_LABEL = new RegExp(
-  `^${LODZ_STAFF_ROLE_BARE_LABEL}$`,
+  `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_NEXT_ROLE})*(?:\\s*[–—-])?(?:\\s*[:：])?$`,
+  "iu",
+);
+// A method heading releases the entire section. Accept only complete activity
+// phrases with known modifiers and complements. Free text even after a topic
+// can introduce staff, and the reader inserts a line break before a colon.
+const LODZ_METHOD_MODIFIERS =
+  "(?:(?:collaborative|interactive|practical|hands-on|problem-based|project-based) )?(?:(?:individual|(?:small[ -])?group) )?";
+const LODZ_ACTIVITY =
+  "(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?|debates?|labs?|projects?|(?:case )?stud(?:y|ies)|work|problem[ -]solving|exploration|learning|demonstrations?|simulations?|presentations?)";
+const LODZ_SUBJECT =
+  "(?:graphs?|networks?|databases?|algorithms?|(?:operating|distributed|embedded|information) systems?|(?:graph|network|database|data|system) (?:theory|traversal|algorithms?|structures?|analysis|design|models?|security))";
+const LODZ_METHOD_COMPLEMENT = `(?:in (?:small )?groups|(?:on|of|about) ${LODZ_SUBJECT})`;
+// Inline matching uses multiline mode. Require the end of the entire field,
+// so a break cannot split a method from an attached staff attribution.
+const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?(?![\s\S])`;
+const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
+const LODZ_GENERIC_STAFF_HEADING = new RegExp(
+  `^(?:course\\s+coordinators?|lecturers?|course\\s+instructor(?:\\(s\\)|s)?|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,
   "iu",
 );
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
-  `^${LODZ_STAFF_ROLE_BILINGUAL}(?:\\s*[:：]|\\s+[–—-]|$)`,
+  `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_ROLE_DELIMITER}|$)`,
   "iu",
 );
 const LODZ_PROGRAMME_BOARD_HEADING = new RegExp(
-  `^${LODZ_PROGRAMME_BOARD_ATOM}(?=$|[\\s:：/–—(-])`,
+  `^${LODZ_PROGRAMME_BOARD_ATOM}(?=$|[\\s:：,;/–—(-])`,
   "iu",
 );
-const LODZ_STAFF_ROLE_INLINE_COLON = new RegExp(
-  `^${LODZ_STAFF_ROLE_BILINGUAL}\\s*[:：]\\s*\\S`,
+const LODZ_STAFF_ROLE_INLINE = new RegExp(
+  `^${LODZ_STAFF_ROLE_ATOM}${LODZ_ROLE_DELIMITER}\\s*\\S`,
   "iu",
 );
 const LODZ_PROGRAMME_BOARD_INLINE_VALUE = new RegExp(
-  `^(?!${LODZ_STAFF_ROLE_BARE_LABEL}\\s*$)${LODZ_PROGRAMME_BOARD_BILINGUAL}\\s+(?:[–—-]\\s*)?(?![\\s:：–—/-]*$)\\S`,
+  `^${LODZ_PROGRAMME_BOARD_ATOM}\\s+\\S`,
   "iu",
 );
 
@@ -129,10 +141,14 @@ export function createSylabusPlExtractionProfile(
         ...(options.extraPiiSectionSelectors ?? []),
       ],
       sectionHeadingPatterns: [
-        /^course\s+coordinator(?:s)?\b/i,
-        /^lecturer(?:s)?\b/i,
-        /^course\s+instructor(?:\(s\)|s)?\b/i,
-        /^teaching\s+staff\b/i,
+        ...(options.profileId === LODZ_CONNECTOR_ID
+          ? [LODZ_GENERIC_STAFF_HEADING]
+          : [
+              /^course\s+coordinator(?:s)?\b/i,
+              /^lecturer(?:s)?\b/i,
+              /^course\s+instructor(?:\(s\)|s)?\b/i,
+              /^teaching\s+staff\b/i,
+            ]),
         ...(options.extraPiiSectionHeadingPatterns ?? []),
       ],
       tableColumnPatterns: staffLabels,
@@ -141,7 +157,21 @@ export function createSylabusPlExtractionProfile(
         ? { inlineLinePatterns: options.extraPiiInlineLinePatterns }
         : {}),
       ...(options.htmlStructuredInlineFields
-        ? { htmlStructuredInlineFields: true }
+        ? {
+            htmlStructuredInlineFields: true,
+            htmlStaffLists: true,
+            htmlTeachingMethod: {
+              method: new RegExp(
+                `^${LODZ_STAFF_ROLE_ATOM}-${LODZ_LED_METHOD}`,
+                "iu",
+              ),
+              topic: new RegExp(`^${LODZ_SUBJECT}\\.?$`, "iu"),
+              attribution: new RegExp(
+                `^(?:with|by|led by|taught by|conducted by)\\b(?! ${LODZ_SUBJECT}, students? (?:model|study|explore|analyse|analyze|compare|design) ${LODZ_SUBJECT}\\.?$)`,
+                "iu",
+              ),
+            },
+          }
         : {}),
     },
     fields: {
@@ -192,6 +222,40 @@ export function createSylabusPlExtractionProfile(
   };
 }
 
+// AR-13 compares the same sanitized projection for extraction and capture.
+// A withheld boundary must prevent an unchanged result on a visible-text tie.
+function staffListNormalizer(
+  profile: ConnectorExtractionProfile,
+  version: string,
+): ContentNormalizer {
+  function project({ bytes, contentType }: NormalizeInput) {
+    try {
+      const { document: parsed } = parseHtmlDocument(
+        bytes,
+        profile,
+        contentType,
+        false,
+        "normalize",
+      );
+      const { document } = sanitizeDocumentPii(parsed, profile.pii);
+      const text = document.sections
+        .flatMap(({ heading, text }) => [heading ?? "", ...text.split("\n")])
+        .map((line) => normalizeLine(line))
+        .filter(Boolean)
+        .join("\n");
+      const partial = !!parsed.ambiguousNameBoundary;
+      return text || partial ? { text, partial } : null;
+    } catch {
+      return null;
+    }
+  }
+  return {
+    version,
+    normalize: (input) => project(input)?.text ?? null,
+    normalizeForCapture: async (input) => project(input),
+  };
+}
+
 /**
  * Shared configurable connector factory for Polish `/en/document/<uuid>.html`
  * syllabus portals (AGH Kraków `FU-07` and Lodz `FU-10`).
@@ -213,6 +277,14 @@ export function createSylabusPlConnector<
     defaultBaseUrl: config.defaultBaseUrl,
     legalNoticeUrl: config.legalNoticeUrl,
     normalizerVersion: config.normalizerVersion,
+    ...(config.extractionProfile.pii?.htmlStaffLists
+      ? {
+          normalizer: staffListNormalizer(
+            config.extractionProfile,
+            config.normalizerVersion,
+          ),
+        }
+      : {}),
     extractionProfile: config.extractionProfile,
   });
 }
@@ -238,7 +310,7 @@ export const lodzExtractionProfile: ConnectorExtractionProfile =
     // and their English/Polish/bilingual variants across labels, columns and inline text.
     extraPiiLabels: [LODZ_STAFF_ROLE_LABEL],
     extraPiiInlineLinePatterns: [
-      LODZ_STAFF_ROLE_INLINE_COLON,
+      LODZ_STAFF_ROLE_INLINE,
       LODZ_PROGRAMME_BOARD_INLINE_VALUE,
     ],
     // Staff names also appear as authors or under academic-responsibility headings.

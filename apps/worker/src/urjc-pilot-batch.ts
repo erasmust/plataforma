@@ -18,6 +18,7 @@ import {
   URJC_BATCH_SPEC,
 } from "./origin-guide-specs.ts";
 import {
+  attachManifestJobs,
   type BatchDrainPass,
   type BatchDuplicatesAudit,
   type BatchEnqueueCounts,
@@ -203,6 +204,66 @@ export function planUrjcGuideAction(
   return planGuideActionForSpec(state, options, URJC_BATCH_SPEC);
 }
 
+type UrjcGuideScope = {
+  academicYear: string;
+  planCode: string;
+  baseUrl?: string;
+};
+
+function validateUrjcGuideUrl(
+  guide: Pick<ManifestGuideRef, "code" | "guideUrl">,
+  scope: UrjcGuideScope,
+): string {
+  const code = guide.code.trim();
+  if (!code || /^todas$/i.test(code)) {
+    failPilotBatch(
+      `Discovered URJC guide has invalid course code: "${guide.code}"`,
+    );
+  }
+  const parsed = parseUrjcGuideUrl(guide.guideUrl);
+  if (!parsed) {
+    failPilotBatch(`Discovered URJC guide ${code} has an invalid guideUrl`);
+  }
+  const parsedUrl = new URL(guide.guideUrl);
+  if (parsedUrl.searchParams.getAll("txtAsignatura").length !== 1) {
+    failPilotBatch(
+      `Discovered URJC guide ${code} URL must contain exactly one txtAsignatura parameter`,
+    );
+  }
+  if (!scope.baseUrl && parsedUrl.host.toLowerCase() !== URJC_OFFICIAL_HOST) {
+    failPilotBatch(
+      `Discovered URJC guide ${code} URL must target ${URJC_OFFICIAL_HOST} (FU-01)`,
+    );
+  }
+  const canonical = buildUrjcGuideUrl({
+    ...(scope.baseUrl ? { baseUrl: scope.baseUrl } : {}),
+    academicYear: parsed.academicYear,
+    planCode: parsed.planCode,
+    subjectCode: parsed.subjectCode,
+  });
+  if (canonical !== guide.guideUrl) {
+    failPilotBatch(
+      `Discovered URJC guide ${code} URL is not in canonical FU-01 form`,
+    );
+  }
+  if (parsed.academicYear !== scope.academicYear) {
+    failPilotBatch(
+      `Discovered URJC guide ${code} URL txtCursoAcademico (${parsed.academicYear}) does not match ${scope.academicYear}`,
+    );
+  }
+  if (parsed.planCode !== scope.planCode) {
+    failPilotBatch(
+      `Discovered URJC guide ${code} URL txtTitulacion (${parsed.planCode}) does not match ${scope.planCode}`,
+    );
+  }
+  if (parsed.subjectCode !== code) {
+    failPilotBatch(
+      `Discovered URJC guide ${code} URL txtAsignatura (${parsed.subjectCode}) does not match discovered code`,
+    );
+  }
+  return code;
+}
+
 /**
  * Validates and deduplicates discovered URJC guides against FU-01 invariants:
  * - only `Finalizada` guides are accepted (never draft/pending guides);
@@ -215,11 +276,7 @@ export function planUrjcGuideAction(
  */
 export function validateDiscoveredUrjcGuides(
   guides: readonly UrjcDiscoveredGuide[],
-  scope: {
-    academicYear: string;
-    planCode: string;
-    baseUrl?: string;
-  },
+  scope: UrjcGuideScope,
 ): {
   guides: ManifestGuideRef[];
   deduplicatedCodes: string[];
@@ -230,12 +287,7 @@ export function validateDiscoveredUrjcGuides(
   const validated: ManifestGuideRef[] = [];
 
   for (const guide of guides) {
-    const code = guide.code.trim();
-    if (!code || /^todas$/i.test(code)) {
-      failPilotBatch(
-        `Discovered URJC guide has invalid course code: "${guide.code}"`,
-      );
-    }
+    const code = validateUrjcGuideUrl(guide, scope);
     if (!guide.finalized) {
       failPilotBatch(
         `Discovered URJC guide ${code} is not Finalizada (status=${guide.status})`,
@@ -249,48 +301,6 @@ export function validateDiscoveredUrjcGuides(
     if (guide.planCode.trim() !== scope.planCode) {
       failPilotBatch(
         `Discovered URJC guide ${code} plan (${guide.planCode}) does not match ${scope.planCode}`,
-      );
-    }
-
-    const parsed = parseUrjcGuideUrl(guide.guideUrl);
-    if (!parsed) {
-      failPilotBatch(`Discovered URJC guide ${code} has an invalid guideUrl`);
-    }
-    const parsedUrl = new URL(guide.guideUrl);
-    if (parsedUrl.searchParams.getAll("txtAsignatura").length !== 1) {
-      failPilotBatch(
-        `Discovered URJC guide ${code} URL must contain exactly one txtAsignatura parameter`,
-      );
-    }
-    if (!scope.baseUrl && parsedUrl.host.toLowerCase() !== URJC_OFFICIAL_HOST) {
-      failPilotBatch(
-        `Discovered URJC guide ${code} URL must target ${URJC_OFFICIAL_HOST} (FU-01)`,
-      );
-    }
-    const canonical = buildUrjcGuideUrl({
-      ...(scope.baseUrl ? { baseUrl: scope.baseUrl } : {}),
-      academicYear: parsed.academicYear,
-      planCode: parsed.planCode,
-      subjectCode: parsed.subjectCode,
-    });
-    if (canonical !== guide.guideUrl) {
-      failPilotBatch(
-        `Discovered URJC guide ${code} URL is not in canonical FU-01 form`,
-      );
-    }
-    if (parsed.academicYear !== scope.academicYear) {
-      failPilotBatch(
-        `Discovered URJC guide ${code} URL txtCursoAcademico (${parsed.academicYear}) does not match ${scope.academicYear}`,
-      );
-    }
-    if (parsed.planCode !== scope.planCode) {
-      failPilotBatch(
-        `Discovered URJC guide ${code} URL txtTitulacion (${parsed.planCode}) does not match ${scope.planCode}`,
-      );
-    }
-    if (parsed.subjectCode !== code) {
-      failPilotBatch(
-        `Discovered URJC guide ${code} URL txtAsignatura (${parsed.subjectCode}) does not match discovered code`,
       );
     }
 
@@ -478,7 +488,7 @@ export async function buildUrjcVerificationManifest(input: {
   finalizedCount: number | null;
   deduplicatedCodes: string[];
   guides: ManifestGuideRef[];
-  includeJobInfo: boolean;
+  includeJobInfo: boolean | "manifest";
   now: () => number;
 }): Promise<UrjcBatchVerificationManifest> {
   const result = await inspectBatchGuides({
@@ -639,11 +649,29 @@ export async function executeUrjcPilotBatch(
     let finalizedCount: number | null = null;
     let deduplicatedCodes: string[] = [];
 
-    if (options.offline && options.manifestPath) {
-      const fromFile = readManifestReferences(options.manifestPath);
+    const scope = {
+      baseUrl: options.urjcBaseUrl,
+      academicYear: options.academicYear,
+      planCode: options.planCode,
+    };
+    const fromFile = options.manifestPath
+      ? readManifestReferences(
+          options.manifestPath,
+          {
+            ...scope,
+            listingUrl: buildUrjcListingUrl(scope.baseUrl),
+            policyId: "FU-01",
+            connector: URJC_CONNECTOR_ID,
+          },
+          (rows) => {
+            for (const row of rows) validateUrjcGuideUrl(row, scope);
+          },
+        )
+      : undefined;
+
+    if (options.offline && fromFile) {
       guides = fromFile.guides;
-      listingUrl =
-        fromFile.listingUrl ?? buildUrjcListingUrl(options.urjcBaseUrl);
+      listingUrl = fromFile.listingUrl;
       discoverySource = "manifest";
     } else if (options.offline) {
       guides = await listRegisteredUrjcGuidesOffline({
@@ -663,23 +691,7 @@ export async function executeUrjcPilotBatch(
         robotsCache,
         allowPrivateAddresses,
       });
-      const manifestJobByCode = new Map<
-        string,
-        { fetchJobId: string | null; extractJobId: string | null }
-      >();
-      if (options.manifestPath) {
-        const fromFile = readManifestReferences(options.manifestPath);
-        for (const item of fromFile.guides) {
-          manifestJobByCode.set(item.code, {
-            fetchJobId: item.fetchJobId ?? null,
-            extractJobId: item.extractJobId ?? null,
-          });
-        }
-      }
-      guides = discovered.guides.map((g) => ({
-        ...g,
-        ...(manifestJobByCode.get(g.code) ?? {}),
-      }));
+      guides = attachManifestJobs(discovered.guides, fromFile?.guides);
       listingUrl = discovered.listingUrl;
       discoverySource = "live";
       totalListed = discovered.totalListed;
@@ -698,7 +710,7 @@ export async function executeUrjcPilotBatch(
       finalizedCount,
       deduplicatedCodes,
       guides,
-      includeJobInfo: Boolean(options.manifestPath),
+      includeJobInfo: options.manifestPath ? "manifest" : false,
       now,
     });
     writeOptionalBatchOutputs({
