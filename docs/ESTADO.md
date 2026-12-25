@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5.
+**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5. En #415 queda separar la comparación por oferta, campus y periodo.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -133,6 +133,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-01 (#415). La ficha del Explorador distingue qué asignaturas cumplen cada norma y cuáles quedan excluidas o sin comprobar. Conserva el motivo y la cita disponibles. El recuento distingue análisis completos y parciales por universidad.
 - 25/12/2026 · I1-11 (#412). FU-10 excluye el campo de presidencia del consejo del programa en la extracción y la normalización de las fichas de Łódź.
 - 25/12/2026 · I1-11 (#409). FU-08 distingue la duración del examen de la cifra de créditos. Si las cifras son ambiguas, la ficha queda para revisión.
 - 25/12/2026 · I2-10 (#411). Se rechazan ediciones repetidas por lado y se comprueban las citas de catálogo al guardar borradores y crear versiones. Las versiones previas se conservan.
@@ -142,4 +143,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.
 - 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.
 - 21/12/2026 · M5-01 (#273) e I1-17 (#235). Prueba de mesa de las condiciones de cada oferta con casos ficticios, sin programar. Solo se excluye con una norma con fuente y el dato conocido, y la versión guardada es inmutable. El cribado y la propuesta trabajan por institución y, sin indicarlo, usan la guía del último curso publicado y mezclan centros y niveles. Anotado en #235 el recuento sintético de FU-01 `1.8.0` (26 de 26). El cotejo privado de las 3.038 guías sigue pendiente.
-- 21/12/2026 · I2-05a (#29). Ensayo sintético que compara el reparto conjunto de candidatas con el actual por código de origen, sin cambiar la regla de producción (pruebas en `@ea/engine`). En modo parcial, la asignatura de origen que se queda sin candidata recibe una duda propia: recorte a K, con la cifra exacta de candidatas que le daría una, o catálogo agotado, que ampliar K no resuelve. Los textos no afirman estados académicos y la abstención se mantiene. Sin migraciones ni cambios en la web.
