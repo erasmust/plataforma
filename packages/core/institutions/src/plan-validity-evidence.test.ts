@@ -1,0 +1,500 @@
+import { describe, expect, it } from "vitest";
+import {
+  hasInvisibleTextCharacters,
+  isCanonicalAcademicYear,
+  matchStudyPlanAcademicYearQuote,
+  normalizeAcademicYearMention,
+} from "./plan-validity-evidence.ts";
+
+describe("academic year canonical validation and mention normalization", () => {
+  it("accepts strictly consecutive canonical AAAA-AA values including century rollovers", () => {
+    for (const valid of ["2026-27", "1999-00", "2099-00", "1000-01"]) {
+      expect(isCanonicalAcademicYear(valid)).toBe(true);
+    }
+  });
+
+  it("rejects non-canonical, non-consecutive, padded, or invisible academic years", () => {
+    for (const invalid of [
+      "",
+      "2026",
+      "2026/27",
+      "2026-2027",
+      "2026-28",
+      "2026-25",
+      "0000-01",
+      "0999-00",
+      " 2026-27",
+      "2026-27 ",
+      "2026-27\u200B",
+      "\uFEFF2026-27",
+      "2026-27\u00A0",
+      "2026-27\u00AD",
+    ]) {
+      expect(isCanonicalAcademicYear(invalid)).toBe(false);
+    }
+  });
+
+  it("normalizes all four official formats including century rollovers", () => {
+    expect(normalizeAcademicYearMention("2026-27")).toBe("2026-27");
+    expect(normalizeAcademicYearMention("2026/27")).toBe("2026-27");
+    expect(normalizeAcademicYearMention("2026-2027")).toBe("2026-27");
+    expect(normalizeAcademicYearMention("2026/2027")).toBe("2026-27");
+
+    expect(normalizeAcademicYearMention("1999-00")).toBe("1999-00");
+    expect(normalizeAcademicYearMention("1999/00")).toBe("1999-00");
+    expect(normalizeAcademicYearMention("1999-2000")).toBe("1999-00");
+    expect(normalizeAcademicYearMention("1999/2000")).toBe("1999-00");
+
+    expect(normalizeAcademicYearMention("2099-00")).toBe("2099-00");
+    expect(normalizeAcademicYearMention("2099/00")).toBe("2099-00");
+    expect(normalizeAcademicYearMention("2099-2100")).toBe("2099-00");
+    expect(normalizeAcademicYearMention("2099/2100")).toBe("2099-00");
+  });
+
+  it("rejects four-digit end years from a different century, extra digits, spaces, and invisibles", () => {
+    for (const invalid of [
+      "2099-2000",
+      "2099/2000",
+      "1999-1900",
+      "1999/1900",
+      "2026-2127",
+      "2026/1927",
+      "2026-28",
+      "2026/2028",
+      "2026",
+      "2026-2",
+      "2026-202",
+      "12026-27",
+      "2026-270",
+      "2026-20270",
+      "2026 - 27",
+      "2026–27",
+      "0000-01",
+      "0000-0001",
+      "2026\u200B-27",
+      "\uFEFF2026-27",
+      "2026-27\u00AD",
+    ]) {
+      expect(normalizeAcademicYearMention(invalid)).toBeNull();
+    }
+  });
+});
+
+describe("matchStudyPlanAcademicYearQuote", () => {
+  it("matches all four official year formats while keeping the quote literal", () => {
+    const cases = [
+      { quote: "Plan 771 vigente en el curso 2026-27.", literal: "2026-27" },
+      { quote: "Plan (771), curso académico 2026/27", literal: "2026/27" },
+      { quote: "Código:771 · Curso 2026-2027", literal: "2026-2027" },
+      { quote: "[771] Oferta oficial 2026/2027.", literal: "2026/2027" },
+    ];
+
+    for (const { quote, literal } of cases) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: quote,
+        }),
+      ).toEqual({
+        ok: true,
+        matchedCode: "771",
+        matchedAcademicYear: literal,
+        normalizedAcademicYear: "2026-27",
+      });
+    }
+  });
+
+  it("handles century rollovers and rejects different-century four-digit years", () => {
+    for (const quote of [
+      "Plan 771 curso 2099-00",
+      "Plan 771 curso 2099/00",
+      "Plan 771 curso 2099-2100",
+      "Plan 771 curso 2099/2100",
+    ]) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2099-00",
+          sourceQuote: quote,
+        }).ok,
+      ).toBe(true);
+    }
+
+    for (const quote of [
+      "Plan 771 curso 2099-2000",
+      "Plan 771 curso 2099/2000",
+      "Plan 771 curso 2099-2200",
+      "Plan 771 curso 2099-1900",
+    ]) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2099-00",
+          sourceQuote: quote,
+        }),
+      ).toEqual({ ok: false, reason: "missing_academic_year" });
+    }
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "1999-00",
+        sourceQuote: "Plan 771 curso 1999/2000",
+      }).ok,
+    ).toBe(true);
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "1999-00",
+        sourceQuote: "Plan 771 curso 1999/1900",
+      }),
+    ).toEqual({ ok: false, reason: "missing_academic_year" });
+  });
+
+  it("matches isolated codes with regex metacharacters literally and rejects non-literal matches", () => {
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "A.1+B(2)[C]",
+        academicYear: "2026-27",
+        sourceQuote: "Plan A.1+B(2)[C] — curso 2026/27.",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "A.1+B(2)[C]",
+      matchedAcademicYear: "2026/27",
+      normalizedAcademicYear: "2026-27",
+    });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "A.1+B",
+        academicYear: "2026-27",
+        sourceQuote: "Plan AX1BB curso 2026/27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: ".*",
+        academicYear: "2026-27",
+        sourceQuote: "Plan 771 curso 2026/27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: ".*",
+        academicYear: "2026-27",
+        sourceQuote: "Plan .* curso 2026/27",
+      }).ok,
+    ).toBe(true);
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "77(1)",
+        academicYear: "2026-27",
+        sourceQuote: "Plan 771 curso 2026/27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+  });
+
+  it("rejects substrings and composite codes containing the version code", () => {
+    const nonIsolatedFor771 = [
+      "Plan 1771 curso 2026-27",
+      "Plan 7710 curso 2026-27",
+      "Plan 17710 curso 2026-27",
+      "Plan A771 curso 2026-27",
+      "Plan 771B curso 2026-27",
+      "Plan 771-2 curso 2026-27",
+      "Plan 2-771 curso 2026-27",
+      "Plan 771/2 curso 2026-27",
+      "Plan 101/771 curso 2026-27",
+      "Plan 771.2 curso 2026-27",
+      "Plan 771_2 curso 2026-27",
+      "Plan 771+2 curso 2026-27",
+      "Plan 771–2 curso 2026-27",
+      "Plan 771-2026/27 curso 2026-27",
+      "Plan-771 curso 2026-27",
+    ];
+    for (const sourceQuote of nonIsolatedFor771) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote,
+        }),
+      ).toEqual({ ok: false, reason: "missing_code" });
+    }
+
+    for (const sourceQuote of [
+      "Plan PLAN-10 curso 2026-27",
+      "Plan PLAN-1-B curso 2026-27",
+      "Plan X-PLAN-1 curso 2026-27",
+      "Plan PLAN-1/2 curso 2026-27",
+      "Plan PLAN-1.2 curso 2026-27",
+      "Plan PLAN-1_2 curso 2026-27",
+    ]) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "PLAN-1",
+          academicYear: "2026-27",
+          sourceQuote,
+        }),
+      ).toEqual({ ok: false, reason: "missing_code" });
+    }
+
+    // URL path segments do not count as isolated code or academic year mentions.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2026-27",
+        sourceQuote: "https://example.test/planes/771/2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code_and_academic_year" });
+
+    // A 4-digit plan code must not falsely match the start year of 2026-27.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "2026",
+        academicYear: "2026-27",
+        sourceQuote: "Oferta del curso 2026-27.",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    // Combining diacritic immediately after code prevents false match.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "A",
+        academicYear: "2026-27",
+        sourceQuote: "Plan A\u0301 curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "missing_code" });
+
+    // If a quote contains both a composite code and a genuine isolated mention, it matches the isolated one.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2026-27",
+        sourceQuote: "El plan 771-2 sustituye al plan 771 en 2026/27.",
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("rejects repeated-separator compound tokens and reused single-span evidence while preserving spaced separator positives", () => {
+    for (const sourceQuote of [
+      "Plan EXT//123 curso 2026/27",
+      "Plan 123..ABC 2026/27",
+      "Plan EXT///123 curso 2026/27",
+      "Plan 123--ABC 2026/27",
+      "Plan EXT..123 curso 2026/27",
+      "Plan 123++ABC 2026/27",
+    ]) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "123",
+          academicYear: "2026-27",
+          sourceQuote,
+        }),
+      ).toEqual({ ok: false, reason: "missing_code" });
+    }
+
+    for (const sourceQuote of [
+      "Plan 123 curso EXT//2026/27",
+      "Plan 123 curso 2026/27..9",
+      "Plan 123 curso 2026-27--B",
+    ]) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "123",
+          academicYear: "2026-27",
+          sourceQuote,
+        }),
+      ).toEqual({ ok: false, reason: "missing_academic_year" });
+    }
+
+    // One token cannot satisfy both code and academic year simultaneously.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "2026-27",
+        academicYear: "2026-27",
+        sourceQuote: "Curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "overlapping_code_and_academic_year" });
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "2026/27",
+        academicYear: "2026-27",
+        sourceQuote: "Curso 2026/27",
+      }),
+    ).toEqual({ ok: false, reason: "overlapping_code_and_academic_year" });
+
+    // Two distinct non-overlapping mentions pass when code matches the year string.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "2026-27",
+        academicYear: "2026-27",
+        sourceQuote: "Plan 2026-27 vigente en el curso 2026/27.",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "2026-27",
+      matchedAcademicYear: "2026/27",
+      normalizedAcademicYear: "2026-27",
+    });
+
+    // Preserves spaced dash separator positive.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "123",
+        academicYear: "2026-27",
+        sourceQuote:
+          "Titulación: 123 - Grado ficticio. Curso Académico: 2026/27",
+      }),
+    ).toEqual({
+      ok: true,
+      matchedCode: "123",
+      matchedAcademicYear: "2026/27",
+      normalizedAcademicYear: "2026-27",
+    });
+  });
+
+  it("rejects wrong, partial, extra-digit, ISO-date, and chained academic years", () => {
+    for (const sourceQuote of [
+      "Plan 771 curso 2025-26",
+      "Plan 771 curso 2027-28",
+      "Plan 771 curso 2026",
+      "Plan 771 curso 2026-28",
+      "Plan 771 curso 2026/2028",
+      "Plan 771 curso 2026-2",
+      "Plan 771 curso 2026-202",
+      "Plan 771 curso 12026-27",
+      "Plan 771 curso 02026-27",
+      "Plan 771 curso 2026-270",
+      "Plan 771 curso 2026-20270",
+      "Plan 771 curso 2026/271",
+      "Plan 771 curso 2026 - 27",
+      "Plan 771 curso 2026–27",
+      "Plan 771 curso 2025/2026-27",
+      "Plan 771 curso 2026-27/28",
+      "Plan 771 curso PLAN2026-27",
+      "Plan 771 curso 2026-27A",
+      "Plan 771 curso 2026-2127",
+    ]) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote,
+        }),
+      ).toEqual({ ok: false, reason: "missing_academic_year" });
+    }
+
+    // ISO date 2010-11-15 must never match academic year 2010-11.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2010-11",
+        sourceQuote: "Plan 771 publicado el 2010-11-15.",
+      }),
+    ).toEqual({ ok: false, reason: "missing_academic_year" });
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2010-11",
+        sourceQuote: "Plan 771 publicado el 2010/11/15.",
+      }),
+    ).toEqual({ ok: false, reason: "missing_academic_year" });
+  });
+
+  it("rejects invisible, zero-width, BOM, bidi, soft-hyphen, and control characters", () => {
+    const invisibles = [
+      "\u200B",
+      "\u200C",
+      "\u200D",
+      "\u200E",
+      "\u200F",
+      "\u202E",
+      "\u2060",
+      "\u2066",
+      "\uFEFF",
+      "\u00AD",
+      "\u034F",
+      "\u180E",
+      "\u2800",
+      "\u3164",
+      "\u0000",
+      "\u0007",
+    ];
+
+    for (const ch of invisibles) {
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: `771${ch}`,
+          academicYear: "2026-27",
+          sourceQuote: "Plan 771 curso 2026-27",
+        }),
+      ).toEqual({ ok: false, reason: "invalid_code" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: `${ch}771`,
+          academicYear: "2026-27",
+          sourceQuote: "Plan 771 curso 2026-27",
+        }),
+      ).toEqual({ ok: false, reason: "invalid_code" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: `2026-27${ch}`,
+          sourceQuote: "Plan 771 curso 2026-27",
+        }),
+      ).toEqual({ ok: false, reason: "invalid_academic_year" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `Plan 7${ch}71 curso 2026-27`,
+        }),
+      ).toEqual({ ok: false, reason: "invalid_quote" });
+
+      expect(
+        matchStudyPlanAcademicYearQuote({
+          code: "771",
+          academicYear: "2026-27",
+          sourceQuote: `${ch}Plan 771 curso 2026-27`,
+        }),
+      ).toEqual({ ok: false, reason: "invalid_quote" });
+    }
+
+    // Blank / non-ASCII-space-only quotes and codes are rejected, while NBSP between words in a quote is allowed.
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2026-27",
+        sourceQuote: " \u00A0\u2003 ",
+      }),
+    ).toEqual({ ok: false, reason: "invalid_quote" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771\u00A0",
+        academicYear: "2026-27",
+        sourceQuote: "Plan 771 curso 2026-27",
+      }),
+    ).toEqual({ ok: false, reason: "invalid_code" });
+
+    expect(
+      matchStudyPlanAcademicYearQuote({
+        code: "771",
+        academicYear: "2026-27",
+        sourceQuote: "Plan\u00A0771\nCurso 2026/27",
+      }).ok,
+    ).toBe(true);
+
+    expect(hasInvisibleTextCharacters("Plan 771")).toBe(false);
+    expect(hasInvisibleTextCharacters("Plan 771\u200B")).toBe(true);
+  });
+});
