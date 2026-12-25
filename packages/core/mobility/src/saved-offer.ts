@@ -1,7 +1,11 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
 import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
-import { listOffers, type OfferDetail } from "@ea/institutions";
+import {
+  isCanonicalAcademicYear,
+  listOffers,
+  type OfferDetail,
+} from "@ea/institutions";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -23,7 +27,7 @@ const selector = z.strictObject({
   degreeId: z.uuid(),
   siteType: z.enum(["campus", "centre"]),
   siteId: z.uuid(),
-  academicYear: z.string().regex(/^[1-9]\d{3}-\d{2}$/),
+  academicYear: z.string().refine(isCanonicalAcademicYear),
   period: z.enum(["S1", "S2"]),
 });
 const denied = { ok: false, error: "forbidden" } as const;

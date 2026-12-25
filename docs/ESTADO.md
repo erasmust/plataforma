@@ -146,6 +146,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 25/12/2026 · I1-11 (#21). En las pruebas sintéticas de TU Dresden, FU-08 1.2.3 retira el personal y extrae campos en guías alemanas, marca a revisión idiomas negados o condicionales y preserva citas de frecuencia con «term».
+- 25/12/2026 · M7-07 (#421). El guardado interno valida el curso canónico antes de consultar evidencia y amplía las pruebas de ofertas hermanas, cambios de evidencia y permisos en PostgreSQL.
 - 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
 - 25/12/2026 · I1-09 (#19). Las extracciones posteriores a la decisión de su captura quedan fuera del recuento de revisadas, sin reabrir la cola.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
 - 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
-- 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
