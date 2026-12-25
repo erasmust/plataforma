@@ -429,6 +429,70 @@ test("a visitor is redirected to sign in on /estudiante/comparar and gets 401 on
   expect(apiRes.headers()["cache-control"]).toBe("private, no-store");
 });
 
+test("course disclosures retain opposite language verdicts and open by keyboard", async ({
+  page,
+}) => {
+  const scenario = await seedComparisonScenario();
+  const sql = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
+  try {
+    for (const i of [1, 2, 3, 4]) {
+      await seedPublishedDestinationGuide(sql, {
+        institutionId: scenario.destReadyId,
+        code: `LANG-${i}`,
+        title: `Language sample ${i}`,
+        periodRaw: "S1",
+        periodNormalized: "S1",
+        language: i === 4 ? "Francés" : "Inglés",
+      });
+    }
+  } finally {
+    await sql.end();
+    await closeDb();
+  }
+
+  await signUpAndVerify(page, newEmail());
+
+  const ctxRes = await page.request.put("/api/estudiante/contexto", {
+    data: {
+      institutionId: scenario.originInstitutionId,
+      degreeId: scenario.degreeId,
+      studyPlanId: scenario.studyPlanId,
+      academicYear: "2026-27",
+      period: "S1",
+      languages: ["Español", "Inglés"],
+      originCourseIds: [],
+    },
+  });
+  expect(ctxRes.status()).toBe(201);
+
+  await page.goto(COMPARISON_PATH);
+  await page
+    .locator("a[data-destination-row]", { hasText: scenario.destReadyName })
+    .click();
+  await expect(page).toHaveURL(/destino=/);
+  const detail = page.getByRole("region", { name: scenario.destReadyName });
+  const excluded = detail
+    .getByRole("link", { name: /Ver norma de idioma \(no cumple\)/ })
+    .locator("..");
+  await expect(excluded.getByText(/Language sample 4/)).toBeVisible();
+  const summary = detail
+    .locator("summary")
+    .filter({ hasText: "de idioma (cumple)" });
+  await expect(summary).toHaveAccessibleName(
+    "Ver las 4 asignaturas afectadas de idioma (cumple)",
+  );
+  const list = summary.locator("..").getByRole("list");
+  await expect(list).toBeHidden();
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  await expect(list.getByText(/Language sample 1/)).toBeVisible();
+  await expect(list.getByText(/Language sample 4/)).toHaveCount(0);
+  await checkAxe(page);
+  await summary.press("Space");
+  await expect(list).toBeHidden();
+});
+
 test("student compares studied destinations with viability, unknown metadata kept as No confirmado, sourced deadlines, WCAG 2.2 AA, and private isolation", async ({
   page,
   browser,
