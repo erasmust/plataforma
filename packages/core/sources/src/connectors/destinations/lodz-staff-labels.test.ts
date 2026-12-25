@@ -61,10 +61,10 @@ function assertStaffExcluded(
 describe("FU-10 · Lodz academic responsibility staff labels", () => {
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.0");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.0");
+    expect(lodzExtractionProfile.version).toBe("1.3.1");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.1");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.0",
+      "lodz-sylabus-html-norm@1.3.1",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -81,7 +81,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.0",
+      "rules@1.0.0+lodz-sylabus-html@1.3.1",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -1714,15 +1714,127 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     },
   );
 
+  const contentsHeading = "<h2>Course contents</h2>";
+  const firstTopic = "Relational algebra and query plans.";
+  const nextTopic = "Transactions and MVCC isolation.";
+  const neighboringTopics = `${contentsHeading}<p>${firstTopic}</p><p>${nextTopic}</p>`;
+
+  const horizontalStaffTable = (
+    withThead: boolean,
+    staffHeader: string,
+    staffValue: string,
+  ) => {
+    const header = `<tr><th>Topic</th><th>${staffHeader}</th></tr>`;
+    const row = `<tr><td>${firstTopic}</td><td>${staffValue}</td></tr>`;
+    return `
+      ${contentsHeading}
+      <table>${withThead ? `<thead>${header}</thead><tbody>${row}</tbody>` : header + row}</table>
+      <p>${nextTopic}</p>
+    `;
+  };
+
   it.each([
+    [
+      "horizontal table with thead",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Chair of the Programme Board:<br/>${m1}`,
+          m2,
+        ),
+      "tableColumns" as const,
+      [],
+    ],
+    [
+      "horizontal table without thead",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          false,
+          `Chair of the Programme Board:<br/>${m1}`,
+          m2,
+        ),
+      "tableColumns" as const,
+      [],
+    ],
+    [
+      "horizontal table with a staff header split across three lines",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Chair of<br>the Programme<br>Board: ${m1}`,
+          m2,
+        ),
+      undefined,
+      [],
+    ],
+    [
+      "horizontal table with Hours before an inline staff label in the same header",
+      (m1: string, m2: string) =>
+        horizontalStaffTable(
+          true,
+          `Hours<br>Chair of the Programme Board: ${m1}`,
+          m2,
+        ),
+      undefined,
+      [],
+      ["Topic: Hours"],
+    ],
+    [
+      "bare paragraph label with trailing br followed by a value paragraph",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the Programme Board<br/></p><p>${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with colon after br",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the Programme Board<br/>: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with closing parenthesis after br",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the Programme Board (Przewodniczący Rady Kierunku<br/>) ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with programme board label split by br",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of the<br/>Programme Board: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      "inlineZones" as const,
+      [],
+    ],
+    [
+      "paragraph with a staff label split across four lines",
+      (m1: string) => `
+        ${contentsHeading}<p>${firstTopic}</p>
+        <p>Chair of<br>the<br>Programme<br>Board: ${m1}</p>
+        <p>${nextTopic}</p>
+      `,
+      undefined,
+      [],
+    ],
     [
       "h2 heading with colon and br-split value followed by paragraph",
       (m1: string, m2: string) => `
         <h2>Chair of the Programme Board:<br/>${m1}</h2>
         <p>${m2}</p>
-        <h2>Course contents</h2>
-        <p>Relational algebra and query plans.</p>
-        <p>Transactions and MVCC isolation.</p>
+        ${neighboringTopics}
       `,
       "sections" as const,
       [],
@@ -1733,8 +1845,8 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         <div class="table-responsive">
           <span class="cc-table-header">Contents - detailed selection</span>
           <table>
-            <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
-            <tr><td>2.</td><td>Transactions and MVCC isolation.</td></tr>
+            <tr><td>1.</td><td>${firstTopic}</td></tr>
+            <tr><td>2.</td><td>${nextTopic}</td></tr>
           </table>
         </div>
         <div class="table-responsive">
@@ -1756,9 +1868,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
           <dt>Chair of the Programme Board:<br/>${m1}</dt>
           <dd>${m2}</dd>
         </dl>
-        <h2>Course contents</h2>
-        <p>Relational algebra and query plans.</p>
-        <p>Transactions and MVCC isolation.</p>
+        ${neighboringTopics}
       `,
       "inlineZones" as const,
       [],
@@ -1770,16 +1880,14 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
           <tr><th>Chair of the Programme Board:<br/>${m1}</th><td>${m2}</td></tr>
           <tr><th>Form of verification</th><td>Exam</td></tr>
         </table>
-        <h2>Course contents</h2>
-        <p>Relational algebra and query plans.</p>
-        <p>Transactions and MVCC isolation.</p>
+        ${neighboringTopics}
       `,
       "inlineZones" as const,
       ["Form of verification: Exam"],
     ],
   ])(
-    "removes multiline colon-labeled %s and its following value across extraction and AR-13",
-    async (_caseName, renderBody, expectedCounter, extraPreserved) => {
+    "removes staff label and values from %s across extraction and AR-13",
+    async (_caseName, renderBody, expectedCounter, extraPreserved, extraContents = []) => {
       const buildGuide = (m1: string, m2: string) =>
         lodzInput(`<html><body><main>
           <div class="syllabus-name">Synthetic Relational Databases</div>
@@ -1802,11 +1910,17 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       const normalized = await lodzConnector.normalizer.normalize(first);
 
       assertStaffExcluded(extraction, normalized, [
-        "Chair of the Programme Board",
+        "Chair",
+        "Programme",
+        "Board",
+        "Przewodniczący Rady Kierunku",
         "MARKER-1-ALPHA",
         "MARKER-2-ALPHA",
       ]);
-      expect(extraction.pii.breakdown[expectedCounter]).toBeGreaterThan(0);
+      const { breakdown, totalRemoved } = extraction.pii;
+      expect(
+        expectedCounter ? breakdown[expectedCounter] : totalRemoved,
+      ).toBeGreaterThan(0);
       expect(extraction.qualityReport.needsReview).toBe(false);
       expect(extraction.fields).toMatchObject({
         code: "W02-CSC-1SO-04032-00",
@@ -1815,12 +1929,12 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         period: "Semester 3",
         languages: ["English"],
       });
-      expect(extraction.fields.contents).toContain(
-        "Relational algebra and query plans.",
-      );
-      expect(extraction.fields.contents).toContain(
-        "Transactions and MVCC isolation.",
-      );
+      const fragmentsText = allFragmentText(extraction);
+      for (const text of [firstTopic, nextTopic, ...extraContents]) {
+        expect(extraction.fields.contents).toContain(text);
+        expect(fragmentsText).toContain(text);
+        expect(normalized).toContain(text);
+      }
       for (const expectedText of extraPreserved) {
         expect(normalized).toContain(expectedText);
       }
@@ -1880,5 +1994,128 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     expect(normalized).toContain("Period: Semester 3");
     expect(normalized).toContain("Form of verification");
     expect(normalized).toContain("Exam");
+  });
+
+  it.each([
+    {
+      name: "an academic paragraph after a staff label with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>Form of verification: Exam</p>`,
+      preserved: ["Form of verification: Exam"],
+    },
+    {
+      name: "a br-separated academic label and value after a staff paragraph",
+      html: `<p>Chair of the Programme Board<br></p><p>Form of verification<br>Exam</p>`,
+      preserved: ["Form of verification", "Exam"],
+    },
+    {
+      name: "an academic value under a mixed staff and hours table header",
+      html: `<table>
+        <tr><th>Topic</th><th>Chair of the Programme Board:<br>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Indexes: 15"],
+    },
+    {
+      name: "the Hours header and value after a staff label split by br",
+      html: `<table>
+        <tr><th>Topic</th><th>Chair of the<br>Programme Board:<br>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Topic: Hours", "Indexes: 15"],
+    },
+    {
+      name: "a staff label split by two br elements between academic paragraphs",
+      html: `<p>Chair of<br>the Programme<br>Board: MARKER</p>`,
+      preserved: [],
+    },
+    {
+      name: "the Hours header with a staff label split across divs",
+      html: `<table>
+        <tr><th>Topic</th><th>Hours<div>Chair of the</div><div>Programme Board: MARKER</div></th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      cleanHtml: `<table>
+        <tr><th>Topic</th><th>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Topic: Hours", "Indexes: 15"],
+    },
+    {
+      name: "course assessment after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>Course assessment: Exam</p>`,
+      cleanHtml: `<p>Course assessment: Exam</p>`,
+      preserved: ["Course assessment: Exam"],
+    },
+    {
+      name: "a numbered topic after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      cleanHtml: `<p>1. Indexing and query optimization.</p>`,
+      preserved: ["1. Indexing and query optimization."],
+    },
+    {
+      name: "a numbered staff name after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Prof. MARKER Z.</p>`,
+      cleanHtml: "",
+      preserved: [],
+    },
+    {
+      name: "a numbered bare staff value after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. MARKER.</p>`,
+      cleanHtml: "",
+      preserved: [],
+    },
+    {
+      name: "a numbered topic after a staff value in the same table cell",
+      html: `<table><tr><td><div>Chair of the Programme Board</div><div>MARKER</div><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      cleanHtml: `<table><tr><td><div>1. Indexing and query optimization.</div></td></tr></table>`,
+      preserved: ["1. Indexing and query optimization."],
+    },
+  ])("handles $name in Course contents", async (testCase) => {
+    const { html, cleanHtml, preserved } = testCase;
+    const buildGuide = (body: string) =>
+      lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Relational Databases</div>
+      <dl>
+        <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+        <dt>Total ECTS points</dt><dd>4</dd>
+        <dt>Period</dt><dd>Semester 3</dd>
+        <dt>Language of instruction</dt><dd>English</dd>
+      </dl>
+      ${contentsHeading}
+      <p>${firstTopic}</p>
+      ${body}
+      <p>${nextTopic}</p>
+    </main></body></html>`);
+
+    const sample = buildGuide(html);
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    const contentFragments = extraction.fragments
+      .filter((fragment) => fragment.field === "contents")
+      .map((fragment) => fragment.text)
+      .join("\n");
+
+    for (const text of [firstTopic, ...preserved, nextTopic]) {
+      expect.soft(extraction.fields.contents).toContain(text);
+      expect.soft(contentFragments).toContain(text);
+      expect.soft(normalized).toContain(text);
+    }
+    const extractedPayload = JSON.stringify(extraction);
+    for (const staffText of ["MARKER", "Chair of"]) {
+      expect.soft(extractedPayload).not.toContain(staffText);
+      expect.soft(normalized).not.toContain(staffText);
+    }
+    if (cleanHtml !== undefined) {
+      const actual = await computeFingerprints(
+        sample,
+        lodzConnector.normalizer,
+      );
+      const clean = await computeFingerprints(
+        buildGuide(cleanHtml),
+        lodzConnector.normalizer,
+      );
+      expect.soft(actual.fileSha256).not.toBe(clean.fileSha256);
+      expect.soft(actual.normalizedTextSha256).toBe(clean.normalizedTextSha256);
+    }
   });
 });

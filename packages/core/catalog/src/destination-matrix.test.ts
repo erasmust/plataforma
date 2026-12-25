@@ -7,7 +7,10 @@ import {
   type Publication,
   validateScopes,
 } from "./destination-matrix.ts";
-import { parseDestinationCoverageInput } from "./index.ts";
+import {
+  DestinationCoverageMismatch,
+  parseDestinationCoverageInput,
+} from "./index.ts";
 
 type MatrixData = Parameters<typeof buildDestinationMatrix>[1];
 type GuideEvidence =
@@ -398,9 +401,10 @@ describe("buildDestinationMatrix", () => {
   ] satisfies Partial<OfferEvidence>[])(
     "rejects an offer outside the matrix scope (%#)",
     (patch) => {
-      expect(() =>
-        matrix([scope], evidence(undefined, undefined, { ...offer, ...patch })),
-      ).toThrow("destination_scope_mismatch");
+      const build = () =>
+        matrix([scope], evidence(undefined, undefined, { ...offer, ...patch }));
+      expect(build).toThrow("destination_scope_mismatch");
+      expect(build).toThrow(DestinationCoverageMismatch);
     },
   );
 
@@ -427,12 +431,13 @@ describe("buildDestinationMatrix", () => {
   ] satisfies Partial<OfferEvidence>[])(
     "requires the offer's origin and degree to match the pilot (%#)",
     (origin) => {
-      expect(() =>
+      const build = () =>
         matrix(
           [scope],
           evidence(undefined, undefined, { ...offer, ...origin }),
-        ),
-      ).toThrow("destination_pilot_mismatch");
+        );
+      expect(build).toThrow("destination_pilot_mismatch");
+      expect(build).toThrow(DestinationCoverageMismatch);
     },
   );
 
@@ -561,10 +566,51 @@ describe("buildDestinationMatrix", () => {
     },
   );
 
-  it.each([`${code}A`, `OLD-${code}`])(
-    "does not extract an isolated code from the identifier %s",
-    (codeInQuote) => {
-      const sourceQuote = `La oferta ficticia incluye ${codeInQuote}.`;
+  it.each([
+    [`${code}A`, "unverified"],
+    [`OLD-${code}`, "unverified"],
+    [`${code}\u200bA`, "unverified"],
+    [`OLD\u2800${code}`, "unverified"],
+    [`${code}𐐀`, "unverified"],
+    [`𐐀${code}`, "unverified"],
+    [`${code}.2`, "unverified"],
+    [`${code}/2`, "unverified"],
+    [`${code}‑2`, "unverified"],
+    [`${code}\u00002`, "unverified"],
+    [`MAIN/${code}`, "unverified"],
+    [`A.${code}`, "unverified"],
+    [`${code}\u00a02`, "unverified"],
+    [`${code} 2`, "unverified"],
+    [`2 ${code}`, "unverified"],
+    [`23 ${code}`, "unverified"],
+    [`2\u200b3 ${code}`, "unverified"],
+    [`\u200b2 ${code}`, "unverified"],
+    [`2/3 ${code}`, "unverified"],
+    [`2.3 ${code}`, "unverified"],
+    [`2-3 ${code}`, "unverified"],
+    [`${code} /2`, "unverified"],
+    [`${code} -2`, "unverified"],
+    [`${code}. 2`, "unverified"],
+    [`${code}\t2`, "unverified"],
+    [`${code} \u200b2`, "unverified"],
+    [`2 / ${code}`, "unverified"],
+    [`2\t${code}`, "unverified"],
+    [`${code}；`, "confirmed"],
+    [`${code}؟`, "confirmed"],
+    [`S1 ${code}`, "confirmed"],
+    [`${code}。`, "confirmed"],
+    [`${code}…`, "confirmed"],
+    [code, "confirmed"],
+    [`Curso «${code}».`, "confirmed"],
+    [`(${code}), otra materia`, "confirmed"],
+    [`${code}.2\n${code}.`, "confirmed"],
+    [`${code}. 2\n${code}.`, "confirmed"],
+    [`${code}\t2\n${code}.`, "confirmed"],
+    [`${code}. 2\r\n${code}.`, "confirmed"],
+    [`${code}. 2\u2028${code}.`, "confirmed"],
+  ])(
+    "requires a whole course identifier in a reviewed quote (%#)",
+    (sourceQuote, expected) => {
       const [cell] = matrix(
         [
           {
@@ -587,7 +633,7 @@ describe("buildDestinationMatrix", () => {
       );
       expect(cell?.rows[0]).toMatchObject({
         published: true,
-        applicability: "unverified",
+        applicability: expected,
       });
     },
   );
@@ -699,6 +745,86 @@ describe("parseDestinationCoverageInput", () => {
       sourceQuote: link.sourceQuote,
     },
   };
+
+  it.each(["\u200b", "\u3164", "\u2800", "\ufff9", " \ufeff… "])(
+    "requires legible evidence at each source independently (%#)",
+    (sourceQuote) => {
+      const badInventory = { ...inventory, sourceQuote };
+      const applicability = { ...guide.applicability, sourceQuote };
+      for (const patch of [
+        { inventory: badInventory },
+        { guides: [{ ...guide, applicability }] },
+      ]) {
+        expect(() =>
+          parseDestinationCoverageInput(
+            { version: 1, scopes: [{ ...scope, ...patch }] },
+            registry,
+            asOf,
+          ),
+        ).toThrow(invalid);
+      }
+      for (const patch of [
+        { pilots: [{ ...pilot, sourceQuote }] },
+        { reviewedLinks: [{ ...link, sourceQuote }] },
+      ]) {
+        expect(() =>
+          parseDestinationCoverageInput(
+            inventories,
+            { ...registry, ...patch },
+            asOf,
+          ),
+        ).toThrow(invalid);
+      }
+    },
+  );
+
+  it.each([
+    "\u200b",
+    "\u3164",
+    "\u2800",
+    "\ufff9",
+    `${code}\ufeff`,
+    `AB\u200b12`,
+  ])(
+    "rejects invisible characters in codes on either side of the match (%#)",
+    (badCode) => {
+      const guides = [{ ...guide, code: badCode }];
+      const reviewedLinks = [{ ...link, code: badCode }];
+      expect(() =>
+        parseDestinationCoverageInput(
+          { version: 1, scopes: [{ ...scope, guides }] },
+          registry,
+          asOf,
+        ),
+      ).toThrow(invalid);
+      expect(() =>
+        parseDestinationCoverageInput(
+          inventories,
+          { ...registry, reviewedLinks },
+          asOf,
+        ),
+      ).toThrow(invalid);
+    },
+  );
+
+  it("preserves literal evidence and trims ordinary inventory padding", () => {
+    const sourceQuote = "  Łódź • 課程 １\n";
+    const guides = [{ ...guide, code: ` ${code} ` }];
+    const result = parseDestinationCoverageInput(
+      {
+        version: 1,
+        scopes: [
+          { ...scope, guides, inventory: { ...inventory, sourceQuote } },
+        ],
+      },
+      registry,
+      asOf,
+    );
+    expect(result.scopes[0]).toMatchObject({
+      guides: [{ code }],
+      inventory: { sourceQuote },
+    });
+  });
 
   it("uses only the independent register to corroborate a reviewed link", () => {
     const input = parseDestinationCoverageInput(inventories, registry, asOf);
