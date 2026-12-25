@@ -80,7 +80,7 @@ export function permitsCase(
     );
   }
   return (
-    action === "rehearsal.read" &&
+    (action === "rehearsal.read" || action === "rehearsal.inbox") &&
     actor.secondFactorVerified === true &&
     active(segment, at)
   );
