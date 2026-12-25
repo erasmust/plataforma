@@ -275,15 +275,45 @@ describe("value indicators disclosure policy (D40)", () => {
     }
   });
 
-  it("excludes malformed snapshot years even without a filter", () => {
+  it("does not migrate the original draft time to a different snapshot year", () => {
+    const input = cohort(10);
+    const before = aggregateValueIndicators(input, fixed);
+    for (const draft of input.drafts) draft.academicYear = "2027-28";
+    for (const version of input.versions.slice()) {
+      input.versions.push({
+        ...version,
+        academicYear: "2027-28",
+        versionNumber: version.versionNumber + 2,
+      });
+    }
+    const after = aggregateValueIndicators(input, fixed);
+    expect(after.groups[0]).toStrictEqual(before.groups[0]);
+    expect(after.groups[1]?.draftToFirstVersionHours).toBeNull();
+  });
+
+  it("chooses bands from elapsed times before rounding", () => {
     const input = cohort(10);
     for (const version of input.versions) {
-      version.academicYear = "secret@example.test";
+      version.createdAt = new Date(FIXED_NOW.getTime() + 86_399_000);
     }
-    expect(aggregateValueIndicators(input, fixed)).toStrictEqual(
-      aggregateValueIndicators(cohort(0), fixed),
-    );
+    expect(
+      aggregateValueIndicators(input, fixed).groups[0]
+        ?.draftToFirstVersionHours,
+    ).toEqual({ medianHoursBand: "<24" });
   });
+
+  it.each([null, "secret@example.test"])(
+    "excludes malformed snapshot year %s even without a filter",
+    (year) => {
+      const input = cohort(10);
+      for (const version of input.versions) {
+        version.academicYear = year;
+      }
+      expect(aggregateValueIndicators(input, fixed)).toStrictEqual(
+        aggregateValueIndicators(cohort(0), fixed),
+      );
+    },
+  );
 
   it("protects the first, final, all-version and closure samples independently", () => {
     const input = cohort(10);

@@ -3,6 +3,7 @@ import {
   valueIndicatorsAcademicYearSchema,
 } from "./value-indicators-options.ts";
 import {
+  computeMedian,
   roundTwoDecimals,
   summarizeDraftToFirstVersionHours,
   summarizeVersionsPerProposal,
@@ -82,18 +83,20 @@ function proposalScope(row: ValueIndicatorDraftRow | ValueIndicatorVersionRow) {
 
 function resolveMatchingDraft(
   firstVersion: ValueIndicatorVersionRow,
-  proposalKey: string,
   draftById: ReadonlyMap<string, ValueIndicatorDraftRow>,
-  draftByProposalKey: ReadonlyMap<string, ValueIndicatorDraftRow>,
+  firstByDraft: ReadonlyMap<string, ValueIndicatorVersionRow>,
 ): ValueIndicatorDraftRow | null {
-  if (firstVersion.draftId !== null) {
-    const byId = draftById.get(firstVersion.draftId);
-    if (byId && proposalScope(byId) === proposalKey) {
-      return byId;
-    }
-    return null;
-  }
-  return draftByProposalKey.get(proposalKey) ?? null;
+  // The draft's year can change. Its creation time only belongs to the
+  // earliest snapshot referencing that same draft, never to a later year.
+  const { draftId } = firstVersion;
+  if (!draftId || firstByDraft.get(draftId) !== firstVersion) return null;
+  const draft = draftById.get(draftId);
+  return draft &&
+    draft.userId === firstVersion.userId &&
+    draft.originInstitutionId === firstVersion.originInstitutionId &&
+    draft.destinationInstitutionId === firstVersion.destinationInstitutionId
+    ? draft
+    : null;
 }
 
 /** Internal D17 calculations. Only the D40 projection is exported from @ea/mobility. */
@@ -107,14 +110,18 @@ export function* calculateIndicatorGroups(
   }
 
   const draftById = new Map<string, ValueIndicatorDraftRow>();
-  const draftByProposalKey = new Map<string, ValueIndicatorDraftRow>();
+  const firstByDraft = new Map<string, ValueIndicatorVersionRow>();
   for (const draft of input.drafts) {
     draftById.set(draft.id, draft);
-    draftByProposalKey.set(proposalScope(draft), draft);
   }
 
   const versionsByProposal = new Map<string, ValueIndicatorVersionRow[]>();
   for (const version of input.versions) {
+    if (version.draftId) {
+      const prior = firstByDraft.get(version.draftId);
+      if (!prior || version.versionNumber < prior.versionNumber)
+        firstByDraft.set(version.draftId, version);
+    }
     const key = proposalScope(version);
     const existing = versionsByProposal.get(key);
     if (existing) {
@@ -126,7 +133,7 @@ export function* calculateIndicatorGroups(
 
   const groupsByKey = new Map<string, GroupAccumulator>();
 
-  for (const [proposalKey, proposalVersions] of versionsByProposal) {
+  for (const proposalVersions of versionsByProposal.values()) {
     const sortedVersions = [...proposalVersions].sort(
       (a, b) =>
         a.versionNumber - b.versionNumber ||
@@ -146,18 +153,17 @@ export function* calculateIndicatorGroups(
 
     const matchingDraft = resolveMatchingDraft(
       firstVersion,
-      proposalKey,
       draftById,
-      draftByProposalKey,
+      firstByDraft,
     );
 
     const academicYear = firstVersion.academicYear;
 
     if (
       (academicYearFilter !== null && academicYear !== academicYearFilter) ||
-      (academicYear !== null &&
-        valueIndicatorsAcademicYearSchema.safeParse(academicYear).data !==
-          academicYear)
+      !academicYear ||
+      valueIndicatorsAcademicYearSchema.safeParse(academicYear).data !==
+        academicYear
     ) {
       continue;
     }
@@ -242,6 +248,10 @@ export function* calculateIndicatorGroups(
         : null;
 
     yield {
+      // D17 rounds for its internal summary. D40 must classify raw values.
+      medianHours: acc.draftToFirstVersionHours.length
+        ? computeMedian(acc.draftToFirstVersionHours.toSorted((a, b) => a - b))
+        : null,
       contributors: {
         duration: acc.durationStudents.size,
         firstOpen: acc.firstOpenStudents.size,
@@ -304,8 +314,12 @@ export function aggregateValueIndicators(
   const minimum = MIN_VALUE_INDICATORS_CONTRIBUTORS;
   for (const group of calculateIndicatorGroups(input, resolved.academicYear)) {
     const { contributors, studentCount } = group;
-    const hours = group.draftToFirstVersionHours.medianHours;
-    const rate = group.doubtsClosedBeforeFinal.closureRate;
+    const hours = group.medianHours;
+    const rate =
+      group.openDoubtsFirstVersion.total > 0
+        ? group.doubtsClosedBeforeFinal.total /
+          group.openDoubtsFirstVersion.total
+        : null;
     publishedGroups.push({
       institutionId: group.institutionId,
       degreeId: group.degreeId,
@@ -326,7 +340,7 @@ export function aggregateValueIndicators(
         contributors.firstOpen >= minimum
           ? {
               meanPerProposalBand: countBand(
-                group.openDoubtsFirstVersion.meanPerProposal,
+                group.openDoubtsFirstVersion.total / group.proposalCount,
               ),
             }
           : null,
@@ -334,7 +348,7 @@ export function aggregateValueIndicators(
         contributors.finalOpen >= minimum
           ? {
               meanPerProposalBand: countBand(
-                group.openDoubtsFinalVersion.meanPerProposal,
+                group.openDoubtsFinalVersion.total / group.proposalCount,
               ),
             }
           : null,
@@ -342,7 +356,8 @@ export function aggregateValueIndicators(
         contributors.anyOpen >= minimum
           ? {
               meanPerVersionBand: countBand(
-                group.openDoubtsAcrossAllVersions.meanPerVersion,
+                group.openDoubtsAcrossAllVersions.total /
+                  group.versionsPerProposal.totalVersions,
               ),
             }
           : null,
