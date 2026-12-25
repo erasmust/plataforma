@@ -1787,18 +1787,24 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       staffMarkup: (mark: string) =>
         `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>Arch. ${mark}</p><p>Algorithm analysis.</p>`,
     },
-    ...[", Ph.D.", " M.Sc.", ", Prof.", "; PhD."].map((suffix) => ({
-      name: `staff continuation with a trailing qualification ${suffix}`,
-      staffMarkup: (mark: string) =>
-        `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>${mark}${suffix}</p><p>Algorithm analysis.</p>`,
-    })),
+    ...[", Ph.D.", " M.Sc.", ", Prof.", "; PhD.", " PhD.", " PhD", ", MSc"].map(
+      (suffix) => ({
+        name: `staff continuation with a trailing qualification ${suffix}`,
+        staffMarkup: (mark: string) =>
+          `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>${mark}${suffix}</p><p>Sorting, searching.</p><p>Algorithm analysis.</p>`,
+        afterStaff: "<p>Sorting, searching.</p>",
+      }),
+    ),
   ])(
     "redacts $name in Topics without fingerprinting staff",
-    async ({ staffMarkup }) => {
+    async (testCase) => {
+      const { staffMarkup } = testCase;
       const neighbor = "Algorithm analysis.";
       const makeInput = (markup: string) =>
         card(first, `${topics}${markup}${outcomes}`);
-      const controlInput = makeInput(`<p>${neighbor}</p>`);
+      const controlInput = makeInput(
+        `${"afterStaff" in testCase ? testCase.afterStaff : ""}<p>${neighbor}</p>`,
+      );
       const control = await polimiHtmlNormalizer.normalize(controlInput);
       expect(control).toBeTypeOf("string");
       expect(control).toContain(neighbor);

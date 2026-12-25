@@ -377,7 +377,10 @@ function startsNameParagraph(text: string, roles: RegExp[]) {
 // its own or after a qualifier, before the next part of the name.
 function hasTitle(line: string) {
   return (
-    /[,;]\s*\p{L}+(?:\.\p{L}+)*\.$/u.test(line) ||
+    // A final qualification may lack a comma or full stop. A comma
+    // followed by ordinary prose is not, on its own, a qualification.
+    /[\s,;](?:ph\.?d|m\.?sc|b\.?sc|prof|arch|dr|ing)\.?$/iu.test(line) ||
+    /[,;]\s*\p{Lu}\p{L}*(?:\.\p{L}+)*\.$/u.test(line) ||
     /^(?:[\p{L}\p{M}’'-]+ )*[\p{L}\p{M}’'-]+\.(?=.)/u.test(line) ||
     /^[\p{L}\p{M}’'-]+\.$/u.test(line)
   );
