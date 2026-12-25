@@ -7,6 +7,7 @@ import {
 } from "./version-card-projection.ts";
 
 type AssignmentInputs = ConstructorParameters<typeof Assignments>;
+export type SubjectReference = { grantId: string; subjectCode: string };
 type Selection = {
   id: string;
   versionKey: string;
@@ -39,7 +40,7 @@ export class VersionCards extends Assignments {
     cases: AssignmentInputs[0],
     resolve: AssignmentInputs[1],
     clock: AssignmentInputs[2],
-    versions: readonly CardVersion[],
+    versions: readonly CardVersion[] = [],
   ) {
     super(cases, resolve, clock);
     for (const version of versions) {
@@ -119,18 +120,40 @@ export class VersionCards extends Assignments {
     return grantId;
   }
 
+  #activeGrant(code: string, revision: number, at: number, grantId: string) {
+    const grant = this.#grants.get(code);
+    return grant &&
+      grant.id === grantId &&
+      grant.revision === revision &&
+      at < grant.validUntil
+      ? grant
+      : null;
+  }
+
+  // The caller has authorized the conversation and its exact assignment.
+  // Only test membership in the approved projection, never return the card.
+  protected hasSharedSubject(
+    code: string,
+    revision: number,
+    at: number,
+    ref: SubjectReference,
+  ) {
+    const grant = this.#activeGrant(code, revision, at, ref.grantId);
+    if (!grant) return false;
+    const version = this.#versions.get(grant.versionKey);
+    return version?.subjects.some((s) => s.code === ref.subjectCode) ?? false;
+  }
+
   readCard(id: string, code: string, grantId: string): VersionCard | null {
     const access = this.access(id, code, "rehearsal.card.read");
-    if (!access) return null;
-    const grant = this.#grants.get(code);
-    if (
-      !grant ||
-      grant.id !== grantId ||
-      grant.coordinatorId !== id ||
-      grant.revision !== access.assignment?.revision ||
-      access.at >= grant.validUntil
-    )
-      return null;
+    if (!access?.assignment) return null;
+    const grant = this.#activeGrant(
+      code,
+      access.assignment.revision,
+      access.at,
+      grantId,
+    );
+    if (!grant || grant.coordinatorId !== id) return null;
     const version = this.#versions.get(grant.versionKey);
     return version ? projectCard(version, grant.selectedDoubtIds) : null;
   }
