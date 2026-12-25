@@ -239,6 +239,43 @@ describe("application database login (S-02)", () => {
     }
   });
 
+  it("limits saved offers to SELECT, INSERT and DELETE for ea_app (M7-07)", async () => {
+    const table = "mobility.saved_offer";
+    const { rows } = await app.query(`
+      SELECT privilege_type FROM information_schema.role_table_grants
+      WHERE grantee = current_user AND table_schema = 'mobility' AND table_name = 'saved_offer'
+      ORDER BY privilege_type`);
+    expect(rows.map((row) => row.privilege_type)).toEqual([
+      "DELETE",
+      "INSERT",
+      "SELECT",
+    ]);
+    for (const statement of [
+      `UPDATE ${table} SET revision = revision WHERE false`,
+      `UPDATE ${table} SET user_id = user_id WHERE false`,
+      `TRUNCATE ${table}`,
+      `ALTER TABLE ${table} ADD COLUMN unexpected integer`,
+    ]) {
+      await expect(app.query(statement)).rejects.toMatchObject({
+        code: "42501",
+      });
+    }
+    const {
+      rows: [privileges],
+    } = await app.query(
+      `
+      SELECT has_any_column_privilege(current_user,$1,'UPDATE') AS can_update,
+        has_any_column_privilege(current_user,$1,'REFERENCES') AS can_reference,
+        has_table_privilege(current_user,$1,'TRIGGER') AS can_trigger`,
+      [table],
+    );
+    expect(privileges).toEqual({
+      can_update: false,
+      can_reference: false,
+      can_trigger: false,
+    });
+  });
+
   it("grants destination_interest CRUD with column-scoped UPDATE and blocks immutable column changes as ea_app (I3-03)", async () => {
     await app.query("BEGIN");
     try {
