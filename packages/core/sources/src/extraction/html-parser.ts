@@ -365,9 +365,12 @@ function startsNameParagraph(text: string, roles: RegExp[]) {
     const prose =
       /^\p{L}+$/u.test(role) &&
       /^ \p{Ll}{2,}(?: \p{Ll}+)+ \p{Ll}{2,}[.!?]$/u.test(rest) &&
-      / (?:a|an|the|and|or|of|for|in|with|to|on|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple) /u.test(
+      (/^ (?:explains|presents|introduces|discusses|demonstrates|teaches|covers|describes|illustrates|shows) /u.test(
         rest,
-      );
+      ) ||
+        / (?:a|an|the|and|or|of|for|in|with|to|on|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple) /u.test(
+          rest,
+        ));
     if (!prose) return true;
   }
   return false;
@@ -379,7 +382,9 @@ function hasTitle(line: string) {
   return (
     // A final qualification may lack a comma or full stop. A comma
     // followed by ordinary prose is not, on its own, a qualification.
-    /[\s,;](?:ph\.?d|m\.?sc|b\.?sc|prof|arch|dr|ing)\.?$/iu.test(line) ||
+    /[\s,;(](?:ph\.?d|[mb]\.?sc|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
+      line,
+    ) ||
     /[,;]\s*\p{Lu}\p{L}*(?:\.\p{L}+)*\.$/u.test(line) ||
     /^(?:[\p{L}\p{M}’'-]+ )*[\p{L}\p{M}’'-]+\.(?=.)/u.test(line) ||
     /^[\p{L}\p{M}’'-]+\.$/u.test(line)
