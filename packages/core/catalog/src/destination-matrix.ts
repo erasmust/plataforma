@@ -329,7 +329,7 @@ const numericSuffix =
 // Look backwards from the match. A previous token like S1 or COURSE-01.2
 // is not a standalone numeric prefix of the next course.
 const numericPrefix =
-  /(?<=(?:^|\p{White_Space})\p{N}+[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+)$/u;
+  /(?<=(?:^|\p{White_Space})[\p{N}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]*\p{N}[\p{White_Space}\p{C}\p{Default_Ignorable_Code_Point}\u2800\p{Dash}./]+)$/u;
 
 function namesCourse(quote: string, code: string) {
   // A line break cannot occur in a code. Do not join numeric components
