@@ -2805,7 +2805,8 @@ describe("discoverUamGuides duplicate listing rows (I1-09)", () => {
       rateLimiter: new HostRateLimiter({ sleep: async () => {} }),
       robotsCache: new RobotsCache(),
       fetchFn: async (url) =>
-        new URL(url).pathname === "/robots.txt"
+        new URL(url instanceof Request ? url.url : url).pathname ===
+        "/robots.txt"
           ? new Response(null, { status: 404 })
           : new Response(html, { headers: { "content-type": "text/html" } }),
     });
