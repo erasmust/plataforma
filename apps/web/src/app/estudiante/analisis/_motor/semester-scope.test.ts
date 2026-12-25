@@ -461,3 +461,32 @@ describe("rehearseSemester scope isolation and evidence", () => {
     expect(result.initial?.links).toEqual([link]);
   });
 });
+
+it("preserves the requested placement and its evidence even without a combination", () => {
+  const language = makeLanguageRule("declared_or_accredited");
+  const link = makeLink("ed-d1");
+  const excluded = rehearseSemester(
+    makeInput({
+      rules: [language],
+      destinationEditions: [makeEdition("d1", { languages: ["de"] })],
+      links: [makeLink("ed-d1", { campusId: "campus-b" }), link],
+    }),
+  );
+  const other = { ...PLACEMENT, offerId: "offer-b", campusId: "campus-b" };
+  const missing = rehearseSemester(makeInput({ placement: other }));
+  expect(excluded.initial).toBeNull();
+  expect(excluded.placement).toEqual({ ...PLACEMENT, period: "S1" });
+  expect(excluded.excludedByRule).toMatchObject([
+    {
+      editionId: "ed-d1",
+      links: [link],
+      languageVerdicts: [
+        { verdict: "no_cumple", sourceQuote: language.sourceQuote },
+      ],
+    },
+  ]);
+  expect(missing.placement).toEqual({ ...other, period: "S1" });
+  expect(missing.initial).toBeNull();
+  expect(missing.unverifiedEditionIds).toEqual(["ed-d1"]);
+  expect(missing.excludedByRule).toEqual([]);
+});

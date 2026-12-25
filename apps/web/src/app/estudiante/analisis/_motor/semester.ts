@@ -15,26 +15,20 @@ import {
   selectOneCurrentEditionPerCourse,
   sumEditionCredits,
 } from "@ea/engine";
-import { publicSourceLink } from "../../../equipo/source-link";
+import {
+  evidenceKey,
+  type Placement,
+  type PlacementEvidence,
+  type PlacementScope,
+  placementKey,
+} from "../../placement";
 
-type Placement = {
-  offerId: string;
-  campusId: string;
-  destinationInstitutionId: string;
-  academicYear: string;
-};
-
-type PlacementLink = Placement & {
-  editionId: string;
-  period: "S1" | "S2";
-  sourceQuote: string;
-  sourceUrl: string;
-};
+type PlacementLink = PlacementEvidence & { editionId: string };
 
 export type SemesterInput = SelectBaseLayerCandidatesInput & {
   selectedOriginCourseIds: readonly string[];
   placement: Placement;
-  mobilityPeriod: "S1" | "S2";
+  mobilityPeriod: PlacementScope["period"];
   links: readonly PlacementLink[];
 };
 
@@ -51,6 +45,7 @@ type Combination = BuildDisjointBlocksResult & {
 };
 
 export type SemesterRehearsal = {
+  placement: PlacementScope;
   initial: Combination | null;
   alternatives: Combination[];
   selectedCourseIds: string[];
@@ -58,7 +53,7 @@ export type SemesterRehearsal = {
   creditIssues: { code: "unsupported_credit_precision"; editionId: string }[];
   unverifiedEditionIds: string[];
   excludedByRuleIds: string[];
-  excludedByRule: BaseLayerExcludedCourse[];
+  excludedByRule: (BaseLayerExcludedCourse & { links: PlacementLink[] })[];
   candidates: BaseLayerCandidate[];
   disclaimer: string;
 };
@@ -75,22 +70,10 @@ function normalizeEdition(edition: AnalysisEditionInput) {
 
 function placementLinks({ placement, mobilityPeriod, links }: SemesterInput) {
   const verified = new Map<string, PlacementLink[]>();
+  const key = placementKey({ ...placement, period: mobilityPeriod });
+  if (!key) return verified;
   for (const link of links) {
-    if (
-      !link.offerId.trim() ||
-      link.offerId !== placement.offerId ||
-      !link.campusId.trim() ||
-      link.campusId !== placement.campusId ||
-      !link.destinationInstitutionId.trim() ||
-      link.destinationInstitutionId !== placement.destinationInstitutionId ||
-      !link.academicYear.trim() ||
-      link.academicYear !== placement.academicYear ||
-      link.period !== mobilityPeriod ||
-      !link.sourceQuote.trim() ||
-      /[\s\\]/.test(link.sourceUrl) ||
-      !publicSourceLink(link.sourceUrl)
-    )
-      continue;
+    if (evidenceKey(link) !== key) continue;
     const editionId = identity(link.editionId);
     const sources = verified.get(editionId) ?? [];
     sources.push({ ...link, editionId });
@@ -269,6 +252,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     }
   }
   return {
+    placement: { ...input.placement, period: input.mobilityPeriod },
     initial,
     alternatives,
     selectedCourseIds,
@@ -277,7 +261,10 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
       (id) => !scoped.originEditions.some((e) => e.courseId === id),
     ),
     unverifiedEditionIds,
-    excludedByRule,
+    excludedByRule: excludedByRule.map((course) => ({
+      ...course,
+      links: links.get(course.editionId) ?? [],
+    })),
     excludedByRuleIds: excludedByRule.map((e) => e.editionId),
     candidates: topCandidates,
     disclaimer: ANALYSIS_DISCLAIMER,
