@@ -36,7 +36,7 @@
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
-**Fichas de destinos (#393, D41).** Preparar la evaluación por fuente y titulación de Amberes y Sapienza.
+**Fichas de destinos (#393, D41).** Contrastar las [fichas de Amberes y Sapienza](DOMINIO.md) con las condiciones de cada ruta y las restricciones de intercambio antes de plantear un conector. Ninguna fuente está activada. La aportación manual sigue limitada al ensayo ficticio de #420.
 
 **Cobertura de destinos (D29, D31 y D42).** El adaptador de I1-19 (#336) se ha probado con documentos ficticios. El montaje y la carga siguen en pausa. Por ahora, cotejar códigos y citas y hacer pruebas locales sin credenciales. Queda por comprobar el recorrido del equipo con el diseño de Fernán.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-11 (#21). En las pruebas de Łódź, FU-10 1.3.2 retira cargos compuestos y señala para revisión las entradas ambiguas sin corroboración independiente.
 - 25/12/2026 · I2-13 (#397). El informe omite grupos pequeños, separa los cursos de las versiones y usa intervalos sin recuentos de propuestas ocultas. El comando y el trabajo solo registran la ejecución.
 - 25/12/2026 · M7-03, M5-05 y S-17. D43 a D45 delimitan los ensayos de propuesta, seguimiento y conservación por finalidad.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-14 (#456). Registro de versiones de plan con fechas exactas o un curso académico acreditado, sin inventar el día de inicio.
 - 25/12/2026 · I1-14 (#24). D38 fija la precisión de la vigencia del plan y las condiciones de publicación de origen.
 - 25/12/2026 · S-26 (#398, PR-23). Documentada la ampliación aprobada por Fernán de 10 a 20 minutos del límite de ejecución del trabajo `ci`. Queda pendiente verificar la ejecución en `main` tras integrar.
-- 25/12/2026 · I2-10 (#450). El servidor comprueba el análisis y las ediciones al guardar un borrador o crear una versión. El borrador toma las materias atribuidas del catálogo. Una sustitución pierde la referencia y el estado del análisis anterior.
