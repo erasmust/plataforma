@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Propuesta y seguimiento (D43 a D45).** Priorizar los ensayos de dudas y comparación de versiones (#460 y #461). La integración de #417 espera a #416 y a las validaciones de #411. Preparar con datos ficticios las tareas privadas (#462) y la revisión de enlaces (#463). El ensayo de caducidad por finalidad (#464) no modifica los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Las simulaciones de dudas y comparación de versiones están cubiertas (#460 y #461). Para aplicarlas a la propuesta y al PDF, #417 espera a #416 y a las validaciones de #411. Preparar con datos ficticios las tareas privadas (#462) y la revisión de enlaces (#463). El ensayo de caducidad por finalidad (#464) no modifica los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
 - 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
 - 25/12/2026 · M7-01 (#415). El contrato interno de oferta separa la identidad de la revisión de condiciones y fuentes. Los vínculos con las ediciones se ensayan con datos ficticios.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-14 (#457). El servidor valida todos los planes antes de publicar una guía de origen que los requiere y limita la consulta a las ediciones acreditadas para cada versión.
 - 25/12/2026 · I1-09 (#19). FU-01 1.9.0 distingue el rótulo aislado «Código Ético» de los indicios de código de asignatura en secciones retiradas.
 - 25/12/2026 · D39–D42. Fernán concreta el guardado de ofertas y la comparación, la protección de los indicadores y la evaluación de dos destinos. El montaje de cobertura sigue en pausa.
-- 25/12/2026 · I1-14 (#456). Registro de versiones de plan con fechas exactas o un curso académico acreditado, sin inventar el día de inicio.
