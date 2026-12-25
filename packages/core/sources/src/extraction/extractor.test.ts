@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectExplicitCreditSystem,
   findUnitBoundCreditMatches,
   parseBareCreditValue,
   parseExactCredits,
@@ -114,6 +115,256 @@ describe("parseExactCredits (I1-06)", () => {
       credits: { value: "6", system: "CP", raw: "6" },
     });
     expect(parseBareCreditValue("90 min", "CP")).toBeNull();
+  });
+
+  it("limits cross-line credit continuations so exam durations cannot bind to labels or prose", () => {
+    for (const nonCredit of [
+      "Exam duration: 90\nECTS credits: 6",
+      "Exam duration: 90\nECTS credit points: 6",
+      "Exam duration: 90\nECTS points: 6",
+      "Exam duration: 90\nECTS\ncredits: 6",
+      "90\nECTS\ncredits: 6",
+      "90\nECTS credits: 6",
+      "90\nECTS credit points: 6",
+      "90\nECTS points: 6",
+      "Exam duration: 90\nECTS are awarded upon passing.",
+      "Klausurdauer: 90\nLeistungspunkte werden vergeben.",
+      "90\nECTS are awarded upon passing.",
+      "90\nLeistungspunkte werden vergeben.",
+      "Exam duration: 90\nECTS",
+      "Exam duration: 90\nCP",
+    ]) {
+      expect(findUnitBoundCreditMatches(nonCredit, "CP"), nonCredit).toEqual(
+        [],
+      );
+    }
+
+    expect(
+      findUnitBoundCreditMatches("Written exam (90 min).\n6\nECTS", "CP"),
+    ).toEqual([
+      {
+        text: "6\nECTS",
+        startOffset: 23,
+        endOffset: 29,
+        parsed: {
+          ok: true,
+          credits: { value: "6", system: "ECTS", raw: "6\nECTS" },
+        },
+      },
+    ]);
+    expect(
+      findUnitBoundCreditMatches(
+        "Written exam (90 min).\n6\nECTS credits",
+        "CP",
+      ),
+    ).toEqual([
+      {
+        text: "6\nECTS credits",
+        startOffset: 23,
+        endOffset: 37,
+        parsed: {
+          ok: true,
+          credits: { value: "6", system: "ECTS", raw: "6\nECTS credits" },
+        },
+      },
+    ]);
+    expect(
+      findUnitBoundCreditMatches(
+        "Exam duration: 90\nECTS credits: 6 ECTS",
+        "CP",
+      ).map((m) => ({ text: m.text, parsed: m.parsed })),
+    ).toEqual([
+      {
+        text: "6 ECTS",
+        parsed: {
+          ok: true,
+          credits: { value: "6", system: "ECTS", raw: "6 ECTS" },
+        },
+      },
+    ]);
+  });
+
+  it("rejects Unicode minus ranges, en-dash negatives and trailing bare ranges without assuming the upper bound", () => {
+    for (const range of [
+      "3\u22126 CP",
+      "3 \u2212 6 ECTS",
+      "3\u20136 CP",
+      "3 CP \u2212 6",
+      "3 CP\u22126 CP",
+      "3 CP to 6.",
+    ]) {
+      expect(
+        findUnitBoundCreditMatches(range, "CP").map((m) => m.parsed),
+        range,
+      ).toEqual([{ ok: false, reason: "credit_range" }]);
+    }
+
+    for (const negative of ["\u20136 CP", "\u22126 CP", "\u20136\nCP"]) {
+      expect(
+        findUnitBoundCreditMatches(negative, "CP").map((m) => m.parsed),
+        negative,
+      ).toEqual([{ ok: false, reason: "non_positive_credits" }]);
+    }
+
+    expect(parseBareCreditValue("3\u22126", "CP")).toEqual({
+      ok: false,
+      reason: "credit_range",
+    });
+    expect(parseBareCreditValue("\u20136", "CP")).toEqual({
+      ok: false,
+      reason: "non_positive_credits",
+    });
+    expect(parseBareCreditValue("\u22126", "CP")).toEqual({
+      ok: false,
+      reason: "non_positive_credits",
+    });
+
+    expect(
+      findUnitBoundCreditMatches("Written exam (90 min) \u2013 6 CP.", "CP"),
+    ).toEqual([
+      {
+        text: "6 CP",
+        startOffset: 24,
+        endOffset: 28,
+        parsed: {
+          ok: true,
+          credits: { value: "6", system: "CP", raw: "6 CP" },
+        },
+      },
+    ]);
+    expect(
+      findUnitBoundCreditMatches("6 CP \u2013 180 hours.", "CP").map(
+        (m) => m.parsed,
+      ),
+    ).toEqual([
+      {
+        ok: true,
+        credits: { value: "6", system: "CP", raw: "6 CP" },
+      },
+    ]);
+  });
+
+  it("recognizes singular German Leistungspunkt as CP and abstains on contradictory unit pairs", () => {
+    expect(detectExplicitCreditSystem("1 Leistungspunkt")).toBe("CP");
+    expect(findUnitBoundCreditMatches("1 Leistungspunkt")).toEqual([
+      {
+        text: "1 Leistungspunkt",
+        startOffset: 0,
+        endOffset: 16,
+        parsed: {
+          ok: true,
+          credits: { value: "1", system: "CP", raw: "1 Leistungspunkt" },
+        },
+      },
+    ]);
+    expect(findUnitBoundCreditMatches("1 Leistungspunkt", "ECTS")).toEqual([
+      {
+        text: "1 Leistungspunkt",
+        startOffset: 0,
+        endOffset: 16,
+        parsed: {
+          ok: true,
+          credits: { value: "1", system: "CP", raw: "1 Leistungspunkt" },
+        },
+      },
+    ]);
+
+    for (const contradictory of [
+      "6 CP / ECTS",
+      "6 ECTS / CP",
+      "1 Leistungspunkt / ECTS",
+      "1 Leistungspunkt (ECTS)",
+      "6 CP (ECTS)",
+      "6 ECTS (CP)",
+      "1 ECTS Leistungspunkt",
+      "6 ECTS LP",
+    ]) {
+      expect(
+        findUnitBoundCreditMatches(contradictory, "CP").map((m) => m.parsed),
+        contradictory,
+      ).toEqual([{ ok: false, reason: "conflicting_values" }]);
+    }
+
+    expect(
+      findUnitBoundCreditMatches("6 Leistungspunkte (LP)", "CP").map(
+        (m) => m.parsed,
+      ),
+    ).toEqual([
+      {
+        ok: true,
+        credits: { value: "6", system: "CP", raw: "6 Leistungspunkte" },
+      },
+    ]);
+    expect(
+      findUnitBoundCreditMatches("6 ECTS credit points", "CP").map(
+        (m) => m.parsed,
+      ),
+    ).toEqual([
+      {
+        ok: true,
+        credits: { value: "6", system: "ECTS", raw: "6 ECTS credit points" },
+      },
+    ]);
+  });
+
+  it("withholds Unicode minus ranges and en-dash negatives end-to-end in unit-bound extraction", async () => {
+    const profile: ConnectorExtractionProfile = {
+      profileId: "fictitious-unicode-credits-html",
+      version: "1.0.0",
+      format: "html",
+      fields: {
+        code: [{ labelPattern: /^Code$/i }],
+        title: [{ selector: "h1" }],
+        credits: [
+          {
+            sectionHeadingPattern: /^Credits and grades$/i,
+            creditEvidence: "unit_bound",
+            defaultCreditSystem: "CP",
+          },
+        ],
+        contents: [{ sectionHeadingPattern: /^Description$/i }],
+      },
+    };
+
+    for (const [body, expectedReason] of [
+      ["Written exam (90 min). 3\u22126 CP.", "doubtful:credits:credit_range"],
+      [
+        "Written exam (90 min). \u20136 CP.",
+        "doubtful:credits:non_positive_credits",
+      ],
+      [
+        "Written exam (90 min). \u22126 CP.",
+        "doubtful:credits:non_positive_credits",
+      ],
+      [
+        "Written exam (90 min). 3 CP \u2212 6.",
+        "doubtful:credits:credit_range",
+      ],
+      [
+        "Written exam (90 min). 1 Leistungspunkt / ECTS.",
+        "doubtful:credits:conflicting_values",
+      ],
+    ] as const) {
+      const html = new TextEncoder().encode(`<html><body>
+        <h1>Synthetic Unicode Credits</h1>
+        <p>Code: SYN-409</p>
+        <h2>Credits and grades</h2>
+        <p>${body}</p>
+        <h2>Description</h2>
+        <p>Synthetic syllabus body.</p>
+      </body></html>`);
+      const res = await extractDocument(
+        { bytes: html, contentType: "text/html; charset=utf-8" },
+        profile,
+      );
+      expect(res.fields.credits, body).toBeNull();
+      expect(
+        res.fragments.some((f) => f.field === "credits"),
+        body,
+      ).toBe(false);
+      expect(res.qualityReport.needsReview, body).toBe(true);
+      expect(res.qualityReport.reasons, body).toContain(expectedReason);
+    }
   });
 });
 

@@ -12,7 +12,7 @@ const CREDIT_SYSTEM_PATTERNS: { pattern: RegExp; system: string }[] = [
   { pattern: /\bECTS\b/i, system: "ECTS" },
   { pattern: /\b(?:hp|h[oö]gskolepo[aä]ng)\b/i, system: "hp" },
   {
-    pattern: /\b(?:credit\s+points?|leistungspunkte|CP|LP)\b/i,
+    pattern: /\b(?:credit\s+points?|leistungspunkte?|CP|LP)\b/i,
     system: "CP",
   },
   { pattern: /\bCATS\b/i, system: "CATS" },
@@ -45,31 +45,48 @@ export type UnitBoundCreditMatch = {
   parsed: UnitBoundCreditParseResult;
 };
 
-const CREDIT_NUM = String.raw`[-−]?(?:\d+(?:[.,]\d+)?|[.,]\d+)`;
-const CREDIT_CONNECTOR = String.raw`(?:[ \t]*(?:\n[ \t]*)?(?:[-–—/+]|\b(?:[Tt][Oo]|[Bb][Ii][Ss]|[Aa]|[Oo][Rr]|[Oo][Dd][Ee][Rr]|[Aa][Nn][Dd]|[Uu][Nn][Dd])\b)[ \t]*(?:\n[ \t]*)?)`;
+const CREDIT_SIGN = "[-−–—‑‒]";
+const NEGATIVE_SIGN_PREFIX_PATTERN = /^[-−–—‑‒]/;
+const CREDIT_NUM = String.raw`${CREDIT_SIGN}?(?:\d+(?:[.,]\d+)?|[.,]\d+)`;
+const CREDIT_CONNECTOR = String.raw`(?:[ \t]*(?:\n[ \t]*)?(?:[-−–—‑‒/+&~∼…]|\b(?:[Tt][Oo]|[Bb][Ii][Ss]|[Aa]|[Oo][Rr]|[Oo][Dd][Ee][Rr]|[Aa][Nn][Dd]|[Uu][Nn][Dd])\b)[ \t]*(?:\n[ \t]*)?)`;
 const INLINE_WS = String.raw`[ \t]+`;
 const BREAK_WS = String.raw`[ \t]*\n[ \t]*`;
-const CREDIT_POINTS_INLINE = `[Cc]redit(?:${INLINE_WS}[Pp]oints?|${BREAK_WS}points?)`;
+const CREDIT_POINTS_INLINE = `[Cc]redit(?:${INLINE_WS}[Pp]oints?|${BREAK_WS}points?(?![ \\t]*:))`;
 const CREDIT_POINTS_LOWER = `credit(?:${INLINE_WS}points?|${BREAK_WS}points?)`;
-const ECTS_SUFFIX = String.raw`(?:${INLINE_WS}(?:${CREDIT_POINTS_INLINE}|[Cc]redits|[Pp]oints?)|${BREAK_WS}(?:${CREDIT_POINTS_LOWER}|credits|points?)(?![ \t]*:))`;
+const SAME_LINE_ECTS_SUFFIX = `${INLINE_WS}(?:${CREDIT_POINTS_INLINE}|[Cc]redits|[Pp]oints?)`;
+const CROSS_LINE_ECTS_LABEL_TAIL = String.raw`(?:[Cc]redit(?:${INLINE_WS}[Pp]oints?|${BREAK_WS}points?)|[Cc]redits|[Pp]oints?)\b`;
+const CROSS_LINE_ECTS_UNIT = `ECTS(?:(?:${INLINE_WS}(?:${CREDIT_POINTS_INLINE}|[Cc]redits|[Pp]oints?)|${BREAK_WS}(?:${CREDIT_POINTS_LOWER}|credits|points?))|(?!${BREAK_WS}${CROSS_LINE_ECTS_LABEL_TAIL}))`;
 
-const SAME_LINE_CREDIT_UNIT = `(?:[Ee][Cc][Tt][Ss]${ECTS_SUFFIX}?|${CREDIT_POINTS_INLINE}|[Cc]redits|[Ll]eistungspunkte?|[Cc][Pp]|[Ll][Pp])`;
-const CROSS_LINE_CREDIT_UNIT = String.raw`(?:(?:ECTS${ECTS_SUFFIX}?|${CREDIT_POINTS_LOWER}|credits|[Ll]eistungspunkte?|CP|LP)(?![ \t]*:))`;
+const SAME_LINE_CREDIT_UNIT = `(?:[Ee][Cc][Tt][Ss](?:${SAME_LINE_ECTS_SUFFIX})?|${CREDIT_POINTS_INLINE}|[Cc]redits|[Ll]eistungspunkte?|[Cc][Pp]|[Ll][Pp])`;
+const CROSS_LINE_CREDIT_UNIT = `(?:${CROSS_LINE_ECTS_UNIT}|${CREDIT_POINTS_LOWER}|credits|[Ll]eistungspunkte?|CP|LP)`;
 
 // Matches a credit figure directly bound to a credit unit, capturing any
 // attached range/choice/sum or sign/malformed decimal as one span so ambiguous
 // expressions fail closed instead of matching a trailing suffix (e.g. "6 CP"
-// inside "3-6 CP" or "-6 CP").
+// inside "3-6 CP", "3−6 CP", "-6 CP" or "–6 CP"). Cross-line matches are
+// restricted to standalone figure/unit continuations so unrelated numbers
+// cannot attach to a following label or prose sentence.
 const UNIT_BOUND_CREDIT_PATTERN = new RegExp(
-  String.raw`(?<![\w.,-])(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}|${BREAK_WS}${CROSS_LINE_CREDIT_UNIT})\b`,
+  String.raw`(?:(?<![\w.,\-−–—‑‒+~∼…])(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b|(?<=(?:^|\n)[ \t]*)(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?${BREAK_WS}${CROSS_LINE_CREDIT_UNIT}\b(?=[ \t]*[.,;)\]]?[ \t]*(?:\n|$)))`,
   "g",
+);
+
+const TRAILING_BARE_RANGE_PATTERN = new RegExp(
+  String.raw`^(?:[ \t]*(?:[-−–—‑‒/~∼…]|\b(?:to|bis|a|or|oder)\b)[ \t]*${CREDIT_NUM}(?=[ \t]*(?:[.,;)\]]|$|\n))|[-−–—‑‒]${CREDIT_NUM}(?:${INLINE_WS}${SAME_LINE_CREDIT_UNIT}\b)?)`,
+  "i",
+);
+
+const EXPLICIT_UNIT_TOKEN = String.raw`(?:CFU|ECTS|h[oö]gskolepo[aä]ng|hp|CATS|[Cc]redit[ \t]+[Pp]oints?|[Ll]eistungspunkte?|CP|LP)`;
+const TRAILING_SECOND_UNIT_PATTERN = new RegExp(
+  String.raw`^(?:[ \t]*(?:\/|=|\b(?:or|oder)\b)[ \t]*(${EXPLICIT_UNIT_TOKEN})\b|[ \t]*\([ \t]*(${EXPLICIT_UNIT_TOKEN})[ \t]*\)|[ \t]+(${EXPLICIT_UNIT_TOKEN})\b)`,
+  "i",
 );
 
 const BARE_CREDIT_PATTERN = new RegExp(
   String.raw`^(${CREDIT_NUM})((?:${CREDIT_CONNECTOR}${CREDIT_NUM})+)?\.?$`,
 );
 
-const RANGE_CONNECTOR_PATTERN = /(?:[-–—/]|\b(?:to|bis|a|or|oder)\b)/i;
+const RANGE_CONNECTOR_PATTERN = /(?:[-−–—‑‒/~∼…]|\b(?:to|bis|a|or|oder)\b)/i;
 
 function classifyCompoundCredit(
   compoundSuffix: string,
@@ -77,6 +94,28 @@ function classifyCompoundCredit(
   return RANGE_CONNECTOR_PATTERN.test(compoundSuffix)
     ? "credit_range"
     : "conflicting_values";
+}
+
+function parseUnitBoundSingleCredit(
+  raw: string,
+  numericToken: string,
+  defaultSystem?: string,
+): UnitBoundCreditParseResult {
+  const value = numericToken.replace(",", ".");
+  if (NEGATIVE_SIGN_PREFIX_PATTERN.test(value) || isZeroDecimal(value)) {
+    return { ok: false, reason: "non_positive_credits" };
+  }
+  if (!/^\d+(?:\.\d+)?$/.test(value)) {
+    return { ok: false, reason: "unparseable_credits" };
+  }
+  return {
+    ok: true,
+    credits: {
+      value,
+      system: detectCreditSystem(raw, defaultSystem),
+      raw,
+    },
+  };
 }
 
 /**
@@ -96,7 +135,35 @@ export function parseBareCreditValue(
   if (match[2]) {
     return { ok: false, reason: classifyCompoundCredit(match[2]) };
   }
-  return parseExactCredits(raw, defaultSystem);
+  return parseUnitBoundSingleCredit(raw, match[1] ?? "", defaultSystem);
+}
+
+function inspectTrailingCreditAmbiguity(
+  text: string,
+  rest: string,
+  defaultSystem?: string,
+): { extension: string; reason: "credit_range" | "conflicting_values" } | null {
+  const trailingRange = TRAILING_BARE_RANGE_PATTERN.exec(rest);
+  if (trailingRange) {
+    return { extension: trailingRange[0], reason: "credit_range" };
+  }
+  const trailingUnit = TRAILING_SECOND_UNIT_PATTERN.exec(rest);
+  if (!trailingUnit) return null;
+  const secondaryUnitText =
+    trailingUnit[1] ?? trailingUnit[2] ?? trailingUnit[3];
+  const secondarySystem = secondaryUnitText
+    ? detectExplicitCreditSystem(secondaryUnitText)
+    : null;
+  const effectivePrimarySystem =
+    detectExplicitCreditSystem(text) ?? defaultSystem ?? null;
+  if (
+    effectivePrimarySystem !== null &&
+    secondarySystem !== null &&
+    effectivePrimarySystem !== secondarySystem
+  ) {
+    return { extension: trailingUnit[0], reason: "conflicting_values" };
+  }
+  return null;
 }
 
 /**
@@ -114,12 +181,34 @@ export function findUnitBoundCreditMatches(
   UNIT_BOUND_CREDIT_PATTERN.lastIndex = 0;
   let match: RegExpExecArray | null = UNIT_BOUND_CREDIT_PATTERN.exec(rawInput);
   while (match !== null) {
-    const text = match[0];
+    let text = match[0];
     const startOffset = match.index;
-    const endOffset = startOffset + text.length;
-    const parsed: UnitBoundCreditParseResult = match[2]
-      ? { ok: false, reason: classifyCompoundCredit(match[2]) }
-      : parseExactCredits(text, defaultSystem);
+    let endOffset = startOffset + text.length;
+    const isSameLine = match[1] !== undefined;
+    const leadingNum = match[1] ?? match[3] ?? "";
+    const compoundSuffix = match[2] ?? match[4];
+
+    let parsed: UnitBoundCreditParseResult;
+    if (compoundSuffix) {
+      parsed = { ok: false, reason: classifyCompoundCredit(compoundSuffix) };
+    } else {
+      const trailing = isSameLine
+        ? inspectTrailingCreditAmbiguity(
+            text,
+            rawInput.slice(endOffset),
+            defaultSystem,
+          )
+        : null;
+      if (trailing) {
+        text += trailing.extension;
+        endOffset += trailing.extension.length;
+        UNIT_BOUND_CREDIT_PATTERN.lastIndex = endOffset;
+        parsed = { ok: false, reason: trailing.reason };
+      } else {
+        parsed = parseUnitBoundSingleCredit(text, leadingNum, defaultSystem);
+      }
+    }
+
     matches.push({ text, startOffset, endOffset, parsed });
     match = UNIT_BOUND_CREDIT_PATTERN.exec(rawInput);
   }

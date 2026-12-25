@@ -616,6 +616,51 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
       },
     ],
     [
+      "German singular Leistungspunkt unit after 90 min",
+      ["Credits and grades", "Klausur (90 Minuten). 1 Leistungspunkt."],
+      {
+        value: "1",
+        system: "CP",
+        raw: "1 Leistungspunkt",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "standalone ECTS label with German singular Leistungspunkt honors explicit CP",
+      ["ECTS: 1 Leistungspunkt"],
+      {
+        value: "1",
+        system: "CP",
+        raw: "1 Leistungspunkt",
+        section: "Content",
+      },
+    ],
+    [
+      "nested ECTS label with German singular Leistungspunkt inside Credits and grades",
+      ["Credits and grades", "ECTS: 1 Leistungspunkt"],
+      {
+        value: "1",
+        system: "CP",
+        raw: "1 Leistungspunkt",
+        section: "Credits and grades",
+      },
+    ],
+    [
+      "en-dash punctuation separator before 6 CP",
+      ["Credits and grades", "Written exam (90 min) – 6 CP."],
+      { value: "6", system: "CP", raw: "6 CP", section: "Credits and grades" },
+    ],
+    [
+      "bare exam duration on line 1 cannot attach to next-line ECTS credits label with explicit unit",
+      ["Credits and grades", "Exam duration: 90", "ECTS credits: 6 ECTS"],
+      {
+        value: "6",
+        system: "ECTS",
+        raw: "6 ECTS",
+        section: "Credits and grades",
+      },
+    ],
+    [
       "line break between figure and CP unit",
       ["Credits and grades", "Written exam (90 min).", "6", "CP"],
       {
@@ -782,6 +827,99 @@ describe("FU-08 · unit-bound credits vs exam duration", () => {
         "Credit points are earned by examination.",
       ],
       "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare exam duration on line 1 followed by ECTS credits label",
+      ["Credits and grades", "Exam duration: 90", "ECTS credits: 6"],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare exam duration on line 1 followed by ECTS credit points label",
+      ["Credits and grades", "Exam duration: 90", "ECTS credit points: 6"],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare exam duration on line 1 followed by ECTS points label",
+      ["Credits and grades", "Exam duration: 90", "ECTS points: 6"],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare exam duration on line 1 followed by split ECTS / credits label",
+      ["Credits and grades", "Exam duration: 90", "ECTS", "credits: 6"],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "bare exam duration on line 1 followed by ECTS prose sentence",
+      [
+        "Credits and grades",
+        "Exam duration: 90",
+        "ECTS are awarded upon passing.",
+      ],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "German bare exam duration on line 1 followed by Leistungspunkte prose sentence",
+      [
+        "Credits and grades",
+        "Klausurdauer: 90",
+        "Leistungspunkte werden vergeben.",
+      ],
+      "doubtful:credits:unparseable_credits",
+    ],
+    [
+      "tight credit range with en-dash U+2013 after 90 min",
+      ["Credits and grades", "Written exam (90 min). 3\u20136 CP."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "credit range with unit on first bound and en-dash",
+      ["Credits and grades", "Written exam (90 min). 3 CP \u2013 6."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "credit range with ellipsis after 90 min",
+      ["Credits and grades", "Written exam (90 min). 3\u20266 CP."],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "negative credits with en-dash after 90 min",
+      ["Credits and grades", "Written exam (90 min). \u20136 CP."],
+      "doubtful:credits:non_positive_credits",
+    ],
+    [
+      "negative credits with em-dash after 90 min",
+      ["Credits and grades", "Written exam (90 min). \u20146 CP."],
+      "doubtful:credits:non_positive_credits",
+    ],
+    [
+      "dedicated Credit points label with tight en-dash range",
+      ["Credit points: 3\u20136"],
+      "doubtful:credits:credit_range",
+    ],
+    [
+      "dedicated Credit points label with en-dash negative",
+      ["Credit points: \u20136"],
+      "doubtful:credits:non_positive_credits",
+    ],
+    [
+      "contradictory slash units CP / ECTS",
+      ["Credits and grades", "Written exam (90 min). 6 CP / ECTS."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "contradictory slash units Leistungspunkt / ECTS",
+      ["Credits and grades", "Klausur (90 min). 1 Leistungspunkt / ECTS."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "contradictory parenthetical units CP (ECTS)",
+      ["Credits and grades", "Written exam (90 min). 6 CP (ECTS)."],
+      "doubtful:credits:conflicting_values",
+    ],
+    [
+      "contradictory adjacent units ECTS Leistungspunkt",
+      ["Credits and grades", "Klausur (90 min). 1 ECTS Leistungspunkt."],
+      "doubtful:credits:conflicting_values",
     ],
     [
       "dedicated Credit points label with only 90 min",
