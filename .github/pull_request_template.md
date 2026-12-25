@@ -37,4 +37,4 @@
 - [ ] Ningún dato de una institución inventado; todo dato académico lleva fuente.
 - [ ] Sin secretos ni datos personales reales.
 - [ ] ESTADO.md al día; DECISIONES, ARQUITECTURA (apartados 12–14), DOMINIO y README, si cambió lo que describen.
-- [ ] Si hizo falta una decisión nueva, Fernán y Juan la tomaron antes de ejecutar el cambio.
+- [ ] Si hizo falta una decisión nueva, se ha registrado la autorización de Fernán o Juan (PR-22).
