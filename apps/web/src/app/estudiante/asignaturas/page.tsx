@@ -1,6 +1,7 @@
 import {
   listCourseSummariesByIds,
   listOriginCatalogCoursesForStudyPlans,
+  listPlanCourses,
 } from "@ea/catalog";
 import { getPublicDegree, listStudyPlanLabels } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
@@ -131,14 +132,27 @@ export default async function StudentOriginCoursesPage() {
     (id) => !availableIds.has(id),
   );
 
-  const unavailableSummaries =
+  // An institutional edition says nothing about membership in this plan.
+  // Keep the choice unclassified when its plan or identity is unknown.
+  const knownScope =
+    accreditedPlanIds.length > 0 &&
+    (context.studyPlanId === null || studyPlanCode !== null);
+  const [unavailableSummaries, memberships] =
     unavailableIds.length > 0
-      ? await listCourseSummariesByIds(
-          context.institutionId,
-          unavailableIds,
-          context.academicYear,
-        )
-      : [];
+      ? await Promise.all([
+          listCourseSummariesByIds(
+            context.institutionId,
+            unavailableIds,
+            context.academicYear,
+          ),
+          Promise.all(
+            knownScope
+              ? accreditedPlanIds.map((id) => listPlanCourses(id))
+              : [],
+          ),
+        ])
+      : [[], []];
+  const inPlan = new Set(memberships.flat().map((row) => row.course.id));
   const summaryById = new Map(
     unavailableSummaries.map((item) => [item.courseId, item]),
   );
@@ -150,9 +164,7 @@ export default async function StudentOriginCoursesPage() {
         courseId: id,
         code: found?.code ?? null,
         title: found?.title ?? null,
-        // An institution-wide summary identifies a retained choice, but
-        // only the accredited catalogue can contribute credits to this plan.
-        outsidePlan: found?.creditsValue != null,
+        outsidePlan: knownScope && found !== undefined && !inPlan.has(id),
         creditsValue: null,
         creditsSystem: null,
       };
