@@ -233,12 +233,17 @@ async function seedPublishedEdition(input: {
     (f) => f.field === "contents",
   );
   if (!contentsFragment) throw new Error("Expected contents fragment");
+  const sectionFragment = extracted.fragments.find(
+    (f) => f.field === "section",
+  );
 
   return {
     sourceId: srcId,
     courseId: courseRecord.id,
     edition: published.edition,
     contentsFragment,
+    sectionFragment,
+    fragments: extracted.fragments,
   };
 }
 
@@ -812,6 +817,537 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     } finally {
       await rm(tempFilesDir, { recursive: true, force: true });
     }
+  });
+
+  it("blocks duplicate editions per side and stale/non-literal catalog fragments while supporting N:M, substitution, idempotency and historical versions (#411)", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const originId = await requireSavedId(
+      saveEntry(
+        "institution",
+        null,
+        {
+          code: `EV-ORIG-${suffix}`,
+          name: "Universidad Origen Evidencia",
+          country: "España",
+          website: "https://ev-orig.example.test",
+          ...sourceMeta,
+        },
+        teamActor,
+      ),
+    );
+    const degreeId = await requireSavedId(
+      saveEntry(
+        "degree",
+        null,
+        {
+          institutionId: originId,
+          name: `Grado Evidencia ${suffix}`,
+          level: "Grado",
+          ...sourceMeta,
+        },
+        teamActor,
+      ),
+    );
+    const destId = await requireSavedId(
+      saveEntry(
+        "institution",
+        null,
+        {
+          code: `EV-DEST-${suffix}`,
+          name: "Universidad Destino Evidencia",
+          country: "Noruega",
+          website: "https://ev-dest.example.test",
+          ...sourceMeta,
+        },
+        teamActor,
+      ),
+    );
+
+    const dayMs = 86_400_000;
+    const orig1 = await seedPublishedEdition({
+      institutionId: originId,
+      code: `EVO1-${suffix}`,
+      title: "Algoritmos Origen Uno",
+      credits: "4.5 ECTS",
+      contents: "Grafos y programación dinámica en origen uno.",
+      sourceUrl: `https://ev-orig.example.test/o1-${suffix}`,
+      capturedAt: new Date(Date.now() - 3 * dayMs),
+    });
+    const orig2 = await seedPublishedEdition({
+      institutionId: originId,
+      code: `EVO2-${suffix}`,
+      title: "Estructuras Origen Dos",
+      credits: "4.5 ECTS",
+      contents: "Árboles balanceados y tablas hash en origen dos.",
+      sourceUrl: `https://ev-orig.example.test/o2-${suffix}`,
+      capturedAt: new Date(Date.now() - 3 * dayMs),
+    });
+    const dest1V1 = await seedPublishedEdition({
+      institutionId: destId,
+      code: `EVD1-${suffix}`,
+      title: "Host Algorithms v1",
+      credits: "6 ECTS",
+      contents: "Graph traversal and dynamic programming v1.",
+      sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+      capturedAt: new Date(Date.now() - 2 * dayMs),
+    });
+    const dest1V2 = await seedPublishedEdition({
+      institutionId: destId,
+      code: `EVD1-${suffix}`,
+      title: "Host Algorithms v2",
+      credits: "6 ECTS",
+      contents: "Network flows and amortized complexity v2.",
+      sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+      sourceId: dest1V1.sourceId,
+      capturedAt: new Date(Date.now() - dayMs),
+    });
+    const dest2 = await seedPublishedEdition({
+      institutionId: destId,
+      code: `EVD2-${suffix}`,
+      title: "Host Optimization",
+      credits: "3 ECTS",
+      contents: "Linear programming and duality.",
+      sourceUrl: `https://ev-dest.example.test/d2-${suffix}`,
+      capturedAt: new Date(Date.now() - dayMs),
+    });
+
+    const studyPlanId = await requireSavedId(
+      saveEntry(
+        "studyPlan",
+        null,
+        {
+          degreeId,
+          code: `EV-PLAN-${suffix}`,
+          validFrom: "2026-09-01",
+          ...sourceMeta,
+        },
+        teamActor,
+      ),
+    );
+    for (const { courseId } of [orig1, orig2]) {
+      await associatePlanCourse({ studyPlanId, courseId }, teamActor);
+    }
+
+    const userId = `synthetic-proposal-evidence-${suffix}`;
+    const actor = makeActor(userId, [globalStudentMembership()]);
+    const now = new Date("2026-10-20T10:00:00.000Z");
+
+    const ctx = await saveStudentContext(
+      actor,
+      {
+        institutionId: originId,
+        degreeId,
+        period: "S1",
+        languages: ["Inglés"],
+        originCourseIds: [orig1.courseId, orig2.courseId],
+      },
+      {},
+      now,
+    );
+    expect(ctx.ok).toBe(true);
+
+    // 1. Rejects repeated editions per side (within block and across blocks, mixed UUID casing).
+    expect(
+      await saveProposalDraft(
+        actor,
+        {
+          destinationInstitutionId: destId,
+          period: "S1",
+          title: "Borrador con edición repetida",
+          blocks: [
+            {
+              id: "b1",
+              status: "recomendada",
+              originItems: [
+                {
+                  editionId: orig1.edition.id,
+                  code: `EVO1-${suffix}`,
+                  title: "Algoritmos Origen Uno",
+                  creditsValue: "4.5",
+                  creditsSystem: "ECTS",
+                  period: "S1",
+                },
+                {
+                  editionId: orig1.edition.id.toUpperCase(),
+                  code: `EVO1-${suffix}`,
+                  title: "Algoritmos Origen Uno",
+                  creditsValue: "4.5",
+                  creditsSystem: "ECTS",
+                  period: "S1",
+                },
+              ],
+              destinationItems: [
+                {
+                  editionId: dest1V1.edition.id,
+                  code: `EVD1-${suffix}`,
+                  title: "Host Algorithms v1",
+                  creditsValue: "6",
+                  creditsSystem: "ECTS",
+                  period: "S1",
+                },
+              ],
+            },
+          ],
+        },
+        { now },
+      ),
+    ).toEqual({ ok: false, error: "invalid" });
+
+    // 2. Rejects non-literal quote, section fragment, and fragment from a substituted edition.
+    expect(
+      await saveProposalDraft(
+        actor,
+        {
+          destinationInstitutionId: destId,
+          period: "S1",
+          title: "Borrador con cita no literal",
+          blocks: [
+            {
+              id: "b1",
+              status: "recomendada",
+              originItems: [
+                {
+                  editionId: orig1.edition.id,
+                  code: `EVO1-${suffix}`,
+                  title: "Algoritmos Origen Uno",
+                  creditsValue: "4.5",
+                  creditsSystem: "ECTS",
+                  period: "S1",
+                },
+              ],
+              destinationItems: [
+                {
+                  editionId: dest1V1.edition.id,
+                  code: `EVD1-${suffix}`,
+                  title: "Host Algorithms v1",
+                  creditsValue: "6",
+                  creditsSystem: "ECTS",
+                  period: "S1",
+                },
+              ],
+              citations: [
+                {
+                  fragmentId: dest1V1.contentsFragment.id,
+                  quote: "Texto parafraseado inexistente en el fragmento.",
+                  sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+                },
+              ],
+            },
+          ],
+        },
+        { now },
+      ),
+    ).toEqual({ ok: false, error: "reference" });
+
+    if (dest1V1.sectionFragment) {
+      expect(
+        await saveProposalDraft(
+          actor,
+          {
+            destinationInstitutionId: destId,
+            period: "S1",
+            title: "Borrador con fragmento section",
+            blocks: [
+              {
+                id: "b1",
+                status: "recomendada",
+                originItems: [
+                  {
+                    editionId: orig1.edition.id,
+                    code: `EVO1-${suffix}`,
+                    title: "Algoritmos Origen Uno",
+                    creditsValue: "4.5",
+                    creditsSystem: "ECTS",
+                    period: "S1",
+                  },
+                ],
+                destinationItems: [
+                  {
+                    editionId: dest1V1.edition.id,
+                    code: `EVD1-${suffix}`,
+                    title: "Host Algorithms v1",
+                    creditsValue: "6",
+                    creditsSystem: "ECTS",
+                    period: "S1",
+                  },
+                ],
+                citations: [
+                  {
+                    fragmentId: dest1V1.sectionFragment.id,
+                    quote: dest1V1.sectionFragment.text,
+                    sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+                  },
+                ],
+              },
+            ],
+          },
+          { now },
+        ),
+      ).toEqual({ ok: false, error: "reference" });
+    }
+
+    // 3. Create valid N:M draft (2:2) using equivalent uppercase UUIDs + manual citation.
+    const validDraft = await saveProposalDraft(
+      actor,
+      {
+        destinationInstitutionId: destId.toUpperCase(),
+        academicYear: "2026-27",
+        period: "S1",
+        title: "Propuesta N:M válida",
+        blocks: [
+          {
+            id: "bloque-nm",
+            status: "recomendada",
+            originItems: [
+              {
+                editionId: orig1.edition.id.toUpperCase(),
+                code: `EVO1-${suffix}`,
+                title: "Algoritmos Origen Uno",
+                creditsValue: "4.5",
+                creditsSystem: "ECTS",
+                period: "S1",
+              },
+              {
+                editionId: orig2.edition.id,
+                code: `EVO2-${suffix}`,
+                title: "Estructuras Origen Dos",
+                creditsValue: "4.5",
+                creditsSystem: "ECTS",
+                period: "S1",
+              },
+            ],
+            destinationItems: [
+              {
+                editionId: dest1V1.edition.id,
+                code: `EVD1-${suffix}`,
+                title: "Host Algorithms v1",
+                creditsValue: "6",
+                creditsSystem: "ECTS",
+                period: "S1",
+              },
+              {
+                editionId: dest2.edition.id.toUpperCase(),
+                code: `EVD2-${suffix}`,
+                title: "Host Optimization",
+                creditsValue: "3",
+                creditsSystem: "ECTS",
+                period: "S1",
+              },
+            ],
+            citations: [
+              {
+                fragmentId: dest1V1.contentsFragment.id.toUpperCase(),
+                quote: "Graph traversal and dynamic programming v1.",
+                sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+              },
+              {
+                fragmentId: orig2.contentsFragment.id,
+                quote: "Árboles balanceados y tablas hash",
+                sourceUrl: `https://ev-orig.example.test/o2-${suffix}`,
+              },
+              {
+                quote: "Nota manual sin fragmento de catálogo.",
+                sourceUrl: `https://ev-dest.example.test/d2-${suffix}`,
+              },
+            ],
+          },
+        ],
+      },
+      { now },
+    );
+    expect(validDraft.ok).toBe(true);
+    if (!validDraft.ok) throw new Error(validDraft.error);
+
+    // Save v1 and verify idempotent replay with equivalent uppercase draftId.
+    const v1 = await saveProposalVersion(
+      actor,
+      validDraft.draft.id,
+      { idempotencyKey: `ev-v1-${suffix}` },
+      now,
+    );
+    expect(v1.ok).toBe(true);
+    if (!v1.ok) throw new Error(v1.error);
+    expect(v1.created).toBe(true);
+
+    const v1Replay = await saveProposalVersion(
+      actor,
+      validDraft.draft.id.toUpperCase(),
+      { idempotencyKey: `ev-v1-${suffix}` },
+      now,
+    );
+    expect(v1Replay.ok).toBe(true);
+    if (!v1Replay.ok) throw new Error(v1Replay.error);
+    expect(v1Replay.created).toBe(false);
+    expect(v1Replay.version.id).toBe(v1.version.id);
+
+    // 4. Substituting dest1V1 -> dest1V2 while leaving dest1V1's fragment is rejected.
+    const validBlock0 = validDraft.draft.blocks[0];
+    const validDestItem1 = validBlock0?.destinationItems[1];
+    if (!validBlock0 || !validDestItem1) {
+      throw new Error("Expected saved N:M block");
+    }
+    expect(
+      await saveProposalDraft(
+        actor,
+        {
+          academicYear: "2026-27",
+          period: "S1",
+          title: "Sustitución con cita obsoleta",
+          expectedRevision: validDraft.draft.revision,
+          blocks: [
+            {
+              ...validBlock0,
+              destinationItems: [
+                {
+                  editionId: dest1V2.edition.id,
+                  code: `EVD1-${suffix}`,
+                  title: "Host Algorithms v2",
+                  creditsValue: "6",
+                  creditsSystem: "ECTS",
+                  period: "S1",
+                },
+                validDestItem1,
+              ],
+            },
+          ],
+        },
+        { draftId: validDraft.draft.id, now },
+      ),
+    ).toEqual({ ok: false, error: "reference" });
+
+    // Updating the citation to dest1V2's fragment succeeds and creates v2.
+    const substituted = await saveProposalDraft(
+      actor,
+      {
+        academicYear: "2026-27",
+        period: "S1",
+        title: "Sustitución con cita actualizada",
+        expectedRevision: validDraft.draft.revision,
+        blocks: [
+          {
+            ...validBlock0,
+            destinationItems: [
+              {
+                editionId: dest1V2.edition.id,
+                code: `EVD1-${suffix}`,
+                title: "Host Algorithms v2",
+                creditsValue: "6",
+                creditsSystem: "ECTS",
+                period: "S1",
+              },
+              validDestItem1,
+            ],
+            citations: [
+              {
+                fragmentId: dest1V2.contentsFragment.id,
+                quote: "Network flows and amortized complexity v2.",
+                sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+              },
+            ],
+          },
+        ],
+      },
+      { draftId: validDraft.draft.id, now },
+    );
+    expect(substituted.ok).toBe(true);
+    if (!substituted.ok) throw new Error(substituted.error);
+
+    const v2 = await saveProposalVersion(
+      actor,
+      validDraft.draft.id,
+      { idempotencyKey: `ev-v2-${suffix}` },
+      now,
+    );
+    expect(v2.ok).toBe(true);
+    if (!v2.ok) throw new Error(v2.error);
+    expect(v2.version.versionNumber).toBe(2);
+
+    // 5. Simulate pre-#411 draft rows in DB: new version creation rejects them,
+    // while historical v1 replay and reads continue working untouched.
+    const substitutedBlock0 = substituted.draft.blocks[0];
+    const substitutedOrigin0 = substitutedBlock0?.originItems[0];
+    const substitutedDest0 = substitutedBlock0?.destinationItems[0];
+    if (!substitutedBlock0 || !substitutedOrigin0 || !substitutedDest0) {
+      throw new Error("Expected substituted N:M block");
+    }
+    const staleLegacyBlocks = [
+      {
+        ...substitutedBlock0,
+        citations: [
+          {
+            fragmentId: dest1V1.contentsFragment.id,
+            quote: "Graph traversal and dynamic programming v1.",
+            sourceUrl: `https://ev-dest.example.test/d1-${suffix}`,
+            capturedAt: null,
+            locator: null,
+            textFingerprint: null,
+          },
+        ],
+      },
+    ];
+    await sql().query(
+      `UPDATE mobility.proposal_draft SET blocks = $1::jsonb WHERE id = $2::uuid`,
+      [JSON.stringify(staleLegacyBlocks), validDraft.draft.id],
+    );
+    expect(
+      await saveProposalVersion(
+        actor,
+        validDraft.draft.id,
+        { idempotencyKey: `ev-v3-stale-${suffix}` },
+        now,
+      ),
+    ).toEqual({ ok: false, error: "reference" });
+
+    const duplicateLegacyBlocks = [
+      substitutedBlock0,
+      {
+        ...substitutedBlock0,
+        id: "bloque-dup",
+        originItems: [
+          {
+            ...substitutedOrigin0,
+            editionId: orig1.edition.id.toUpperCase(),
+          },
+        ],
+        destinationItems: [
+          {
+            ...substitutedDest0,
+            editionId: dest1V2.edition.id.toUpperCase(),
+          },
+        ],
+        citations: [],
+      },
+    ];
+    await sql().query(
+      `UPDATE mobility.proposal_draft SET blocks = $1::jsonb WHERE id = $2::uuid`,
+      [JSON.stringify(duplicateLegacyBlocks), validDraft.draft.id],
+    );
+    expect(
+      await saveProposalVersion(
+        actor,
+        validDraft.draft.id,
+        { idempotencyKey: `ev-v3-dup-${suffix}` },
+        now,
+      ),
+    ).toEqual({ ok: false, error: "invalid" });
+
+    // Idempotent replay of v1 still succeeds despite the corrupted legacy draft!
+    const replayAfterLegacy = await saveProposalVersion(
+      actor,
+      validDraft.draft.id,
+      { idempotencyKey: `ev-v1-${suffix}` },
+      now,
+    );
+    expect(replayAfterLegacy.ok).toBe(true);
+    if (!replayAfterLegacy.ok) throw new Error(replayAfterLegacy.error);
+    expect(replayAfterLegacy.created).toBe(false);
+    expect(replayAfterLegacy.version.id).toBe(v1.version.id);
+
+    // Historical versions v1 and v2 remain readable.
+    const readV1 = await getProposalVersion(actor, v1.version.id, now);
+    expect(readV1.ok).toBe(true);
+    const readV2 = await getProposalVersion(actor, v2.version.id, now);
+    expect(readV2.ok).toBe(true);
   });
 });
 

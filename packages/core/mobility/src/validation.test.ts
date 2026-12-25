@@ -466,6 +466,219 @@ describe("proposal draft and version validation (I2-10)", () => {
     ).toBe(false);
   });
 
+  it("canonicalizes equivalent UUID casings and rejects duplicate editions per side within or across blocks", () => {
+    const editionOrigin2 = "77777777-8888-4999-8aaa-bbbbbbbbbb02";
+    const editionDest2 = "88888888-9999-4aaa-8bbb-cccccccccc02";
+    const firstBlock = validDraft.blocks[0];
+    const firstOrigin = firstBlock?.originItems[0];
+    const secondOrigin = firstBlock?.originItems[1];
+    const firstDest = firstBlock?.destinationItems[0];
+    const firstCitation = firstBlock?.citations[0];
+    if (
+      !firstBlock ||
+      !firstOrigin ||
+      !secondOrigin ||
+      !firstDest ||
+      !firstCitation
+    ) {
+      throw new Error("Expected validDraft fixture block");
+    }
+
+    // Equivalent uppercase UUIDs are normalized to lowercase and deduplicated.
+    const upperParsed = proposalDraftSaveInput.parse({
+      ...validDraft,
+      destinationInstitutionId: destInstId.toUpperCase(),
+      blocks: [
+        {
+          ...firstBlock,
+          originItems: [
+            {
+              ...firstOrigin,
+              editionId: editionOriginId.toUpperCase(),
+            },
+            secondOrigin,
+          ],
+          destinationItems: [
+            {
+              ...firstDest,
+              editionId: editionDestId.toUpperCase(),
+            },
+          ],
+          analysisId: analysisId.toUpperCase(),
+          ruleIds: [ruleId, ruleId.toUpperCase()],
+          citations: [
+            {
+              ...firstCitation,
+              fragmentId: fragmentId.toUpperCase(),
+            },
+          ],
+        },
+      ],
+    });
+    expect(upperParsed.destinationInstitutionId).toBe(destInstId);
+    expect(upperParsed.blocks[0]?.originItems[0]?.editionId).toBe(
+      editionOriginId,
+    );
+    expect(upperParsed.blocks[0]?.destinationItems[0]?.editionId).toBe(
+      editionDestId,
+    );
+    expect(upperParsed.blocks[0]?.analysisId).toBe(analysisId);
+    expect(upperParsed.blocks[0]?.ruleIds).toEqual([ruleId]);
+    expect(upperParsed.blocks[0]?.citations[0]?.fragmentId).toBe(fragmentId);
+
+    // Valid N:M draft across multiple blocks with distinct editions per side + manual items.
+    const validNM = {
+      ...validDraft,
+      blocks: [
+        {
+          ...firstBlock,
+          id: "block-1",
+          originItems: [
+            firstOrigin,
+            {
+              ...secondOrigin,
+              editionId: editionOrigin2,
+            },
+          ],
+          destinationItems: [firstDest],
+        },
+        {
+          ...firstBlock,
+          id: "block-2",
+          originItems: [
+            {
+              code: "MAN-1",
+              title: "Asignatura manual 1",
+              creditsValue: "3",
+              creditsSystem: "ECTS",
+              period: "S1" as const,
+            },
+          ],
+          destinationItems: [
+            {
+              ...firstDest,
+              editionId: editionDest2,
+              code: "INF235",
+              title: "Advanced Algorithms",
+            },
+            {
+              code: "MAN-2",
+              title: "Asignatura manual destino",
+              creditsValue: "3",
+              creditsSystem: "ECTS",
+              period: "S1" as const,
+            },
+          ],
+          citations: [
+            {
+              quote: "Cita manual sin fragmento de catálogo.",
+              sourceUrl: "https://destino.example.test/inf235",
+            },
+          ],
+        },
+      ],
+    };
+    expect(proposalDraftSaveInput.safeParse(validNM).success).toBe(true);
+
+    // Repeated origin edition within the same block (mixed casing).
+    expect(
+      proposalDraftSaveInput.safeParse({
+        ...validDraft,
+        blocks: [
+          {
+            ...firstBlock,
+            originItems: [
+              firstOrigin,
+              {
+                ...firstOrigin,
+                editionId: editionOriginId.toUpperCase(),
+              },
+            ],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    // Repeated destination edition within the same block (mixed casing).
+    expect(
+      proposalDraftSaveInput.safeParse({
+        ...validDraft,
+        blocks: [
+          {
+            ...firstBlock,
+            destinationItems: [
+              firstDest,
+              {
+                ...firstDest,
+                editionId: editionDestId.toUpperCase(),
+              },
+            ],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    // Repeated origin edition across different blocks (save and update schemas).
+    const crossBlockDuplicateOrigin = {
+      ...validDraft,
+      blocks: [
+        firstBlock,
+        {
+          ...firstBlock,
+          id: "block-2",
+          originItems: [
+            {
+              ...firstOrigin,
+              editionId: editionOriginId.toUpperCase(),
+            },
+          ],
+          destinationItems: [
+            {
+              ...firstDest,
+              editionId: editionDest2,
+            },
+          ],
+        },
+      ],
+    };
+    expect(
+      proposalDraftSaveInput.safeParse(crossBlockDuplicateOrigin).success,
+    ).toBe(false);
+    expect(
+      proposalDraftUpdateInput.safeParse(crossBlockDuplicateOrigin).success,
+    ).toBe(false);
+
+    // Repeated destination edition across different blocks (save and update schemas).
+    const crossBlockDuplicateDest = {
+      ...validDraft,
+      blocks: [
+        firstBlock,
+        {
+          ...firstBlock,
+          id: "block-2",
+          originItems: [
+            {
+              ...firstOrigin,
+              editionId: editionOrigin2,
+            },
+          ],
+          destinationItems: [
+            {
+              ...firstDest,
+              editionId: editionDestId.toUpperCase(),
+            },
+          ],
+        },
+      ],
+    };
+    expect(
+      proposalDraftSaveInput.safeParse(crossBlockDuplicateDest).success,
+    ).toBe(false);
+    expect(
+      proposalDraftUpdateInput.safeParse(crossBlockDuplicateDest).success,
+    ).toBe(false);
+  });
+
   it("allows omitting destinationInstitutionId on draft updates while staying strict", () => {
     const { destinationInstitutionId: _ignored, ...updateBody } = validDraft;
     expect(proposalDraftUpdateInput.safeParse(updateBody).success).toBe(true);
