@@ -31,11 +31,13 @@ const labeled =
     guide(profile, values.map((value) => row(label, value)).join(""));
 
 const brno = labeled(brnoFitExtractionProfile, "Credits");
-const brnoAnnotation = (value: string) =>
+const brnoAnnotation = (...values: string[]) =>
   guide(
     brnoFitExtractionProfile,
     "",
-    `<span class="b-detail__annot-item">${value}</span>`,
+    values
+      .map((value) => `<span class="b-detail__annot-item">${value}</span>`)
+      .join(""),
   );
 const milanDual = labeled(polimiExtractionProfile, "Credits (CFU / ECTS)");
 const milanCfu = labeled(polimiExtractionProfile, "Cfu");
@@ -85,4 +87,44 @@ describe("I1-11 · HTML credit declarations", () => {
       false,
     );
   });
+});
+
+describe("I1-11 · ambiguous or unsupported credit declarations", () => {
+  it.each([
+    ["Brno label", ["5 / 6 credits"], brno],
+    ["Brno annotation", ["5 / 6 credits"], brnoAnnotation],
+    ["Brno signed annotation", ["−5 credits"], brnoAnnotation],
+    ["Milan alternatives", ["5.0 / 10.0"], milanDual],
+    ["Milan components", ["5.0 + 3.0"], milanDual],
+    ["Milan explicit unit under the dual label", ["5.0 ECTS"], milanDual],
+    ["Milan conflicting Cfu rows", ["5.00", "3.00"], milanCfu],
+    ["AGH components with units", ["3 ECTS + 2 ECTS"], agh],
+    ["AGH workload alone", ["150 hours"], agh],
+    ["AGH unit contradicting the ECTS label", ["4 CFU"], agh],
+    ["Łódź alternatives", ["4 / 6"], lodz],
+    ["Łódź components", ["4 + 2"], lodz],
+    ["Łódź conflicting totals", ["4", "6"], lodz],
+  ] as const)(
+    "%s sends %s for review without selecting a credit value",
+    async (_, declarations, extract) => {
+      const { fields, qualityReport, fragments } = await extract(
+        ...declarations,
+      );
+      expect({
+        credits: fields.credits,
+        needsReview: qualityReport.needsReview,
+      }).toEqual({
+        credits: null,
+        needsReview: true,
+      });
+      expect(qualityReport.doubtfulFields).toContainEqual(
+        expect.objectContaining({ field: "credits" }),
+      );
+      // If retained for review, evidence must not single out a suffix or one disputed row.
+      const quotes = fragments
+        .filter(({ field }) => field === "credits")
+        .map(({ text }) => text);
+      expect([[], declarations]).toContainEqual(quotes);
+    },
+  );
 });
