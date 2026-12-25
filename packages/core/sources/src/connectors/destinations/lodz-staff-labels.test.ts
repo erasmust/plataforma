@@ -185,6 +185,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       (marker: string) => `
         <div class="table-responsive">
           <span class="cc-table-header">Contents - detailed selection</span>
+          <p>Transactions and MVCC isolation.</p>
           <table>
             <tr><td>1.</td><td>Relational algebra and query plans.</td></tr>
             <tr><td>Chair of the Programme Board</td><td>${marker}</td></tr>
@@ -2233,6 +2234,9 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "<table><tr><th>Lecturer</th><td>1.</td></tr></table><p>MARKER</p>",
       "<dl><dt>Lecturer</dt><dd>1.</dd></dl><p>MARKER</p>",
       "<p>Lecturer-1.</p><p>MARKER</p>",
+      ...[",", ";", "/"].map(
+        (delimiter) => `<p>Lecturer${delimiter}1.</p><p>MARKER</p>`,
+      ),
       "<p>Lecturer: 1. MARKER A.</p><p>(2) MARKER B.</p>",
       "<table><tr><th>Lecturer</th><td>1. MARKER A.</td></tr><tr></tr></table><p>2. MARKER B.</p>",
       "<table><tr><th>Hours</th><td>30</td><th>Lecturer</th><td>1. MARKER A.</td></tr></table><p>2. MARKER B.</p>",
@@ -2252,6 +2256,18 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
         preserved: [],
       })),
     ),
+    ...[false, true].map((corroborated) => ({
+      name: `a numbered row after a staff field, corroborated: ${corroborated}`,
+      html: "<table><tr><td>1.</td><td>Graph theory</td></tr><tr><td>Lecturer</td><td>MARKER A.</td></tr><tr><td>2.</td><td>Distributed transaction processing.</td></tr></table>",
+      publicTopic: corroborated
+        ? "Distributed transaction processing."
+        : undefined,
+      requiresReview: corroborated ? undefined : (true as const),
+      preserved: ["Graph theory"],
+      forbidden: corroborated
+        ? ["MARKER"]
+        : ["MARKER", "Distributed transaction processing."],
+    })),
     {
       name: "a public numbered topic after an independent academic field",
       html: "<dl><dt>Lecturer</dt><dd>1. MARKER A.</dd><dt>Hours</dt><dd>30</dd></dl><p>2. Graph theory</p>",
@@ -2368,6 +2384,9 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       languages: ["English"],
     });
     const publicTopics = testCase.publicTopic ? [testCase.publicTopic] : [];
+    if (testCase.publicTopic === "Distributed transaction processing.") {
+      expect(normalized?.split(testCase.publicTopic)).toHaveLength(3);
+    }
     for (const text of [firstTopic, ...publicTopics, ...preserved, nextTopic]) {
       expect.soft(extraction.fields.contents).toContain(text);
       expect.soft(contentFragments).toContain(text);
