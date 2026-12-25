@@ -4,6 +4,7 @@ import {
   allocatePartialMode,
   type BaseLayerCandidate,
   type BaseLayerExcludedCourse,
+  type BuildDisjointBlocksInput,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
   explainOriginsWithoutCandidate,
@@ -12,6 +13,8 @@ import {
   selectBaseLayerCandidates,
   selectOneCurrentEditionPerCourse,
 } from "@ea/engine";
+import { evaluateRules } from "@ea/institutions";
+import { publicSourceLink } from "../../../equipo/source-link";
 import {
   evidenceKey,
   type Placement,
@@ -23,12 +26,16 @@ import { sumSideCredits, usableCredits } from "./semester-load";
 
 type PlacementLink = PlacementEvidence & { editionId: string };
 
-export type SemesterInput = SelectBaseLayerCandidatesInput & {
-  selectedOriginCourseIds: readonly string[];
-  placement: Placement;
-  mobilityPeriod: PlacementScope["period"];
-  links: readonly PlacementLink[];
-};
+export type SemesterInput = SelectBaseLayerCandidatesInput &
+  Pick<
+    BuildDisjointBlocksInput,
+    "referenceLoad" | "conditions" | "creditConversions"
+  > & {
+    selectedOriginCourseIds: readonly string[];
+    placement: Placement;
+    mobilityPeriod: PlacementScope["period"];
+    links: readonly PlacementLink[];
+  };
 
 type Credits = { total: string; system: string } | null;
 
@@ -143,6 +150,39 @@ function normalizedVectors(vectors: SemesterInput["vectorsByEditionId"]) {
 /** Synthetic placements only. The persisted analysis identifies a university,
  * not the offer and campus of each edition. Never infer those links here. */
 export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
+  return prepareSemester(input).rehearsal;
+}
+
+// Use the same rule history and evidence for the initial allocation and
+// every evaluation. A successor with no usable source still supersedes.
+export function prepareSemester(input: SemesterInput) {
+  const {
+    scope,
+    asOf,
+    mobilityPeriod,
+    studentLanguages,
+    accreditedLanguages,
+    referenceLoad,
+    conditions,
+  } = input;
+  const active = new Set(
+    evaluateRules(input.rules, { scope, asOf }).map((v) => v.ruleId),
+  );
+  const restrictions = {
+    scope,
+    asOf,
+    mobilityPeriod,
+    studentLanguages,
+    accreditedLanguages,
+    referenceLoad,
+    conditions,
+    rules: input.rules.filter(
+      (r) => active.has(r.id) && publicSourceLink(r.sourceUrl),
+    ),
+    creditConversions: input.creditConversions?.filter((c) =>
+      publicSourceLink(c.sourceUrl),
+    ),
+  };
   const selected = new Set(
     input.selectedOriginCourseIds.map(identity).filter(Boolean),
   );
@@ -164,7 +204,10 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
   const destinationEditions = scoped.destinationEditions.filter(admit);
   const { topCandidates, allCandidates, excludedByRule } =
     selectBaseLayerCandidates({
-      ...input,
+      ...restrictions,
+      topK: input.topK,
+      vectorWeight: input.vectorWeight,
+      lexicalWeight: input.lexicalWeight,
       vectorsByEditionId: normalizedVectors(input.vectorsByEditionId),
       originEditions,
       destinationEditions,
@@ -182,7 +225,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     const candidates = topCandidates.filter(retained);
     const { proposals } = allocatePartialMode(originEditions, candidates);
     const result = buildDisjointAnalysisBlocks({
-      ...input,
+      ...restrictions,
       originEditionsById,
       destinationEditionsById,
       proposedBlocks: proposals,
@@ -233,7 +276,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
         alternatives.push(alternative);
     }
   }
-  return {
+  const rehearsal: SemesterRehearsal = {
     placement: { ...input.placement, period: input.mobilityPeriod },
     initial,
     alternatives,
@@ -252,6 +295,7 @@ export function rehearseSemester(input: SemesterInput): SemesterRehearsal {
     candidates: topCandidates,
     disclaimer: ANALYSIS_DISCLAIMER,
   };
+  return { rehearsal, restrictions };
 }
 
 function pairKey(block: Combination["blocks"][number]) {

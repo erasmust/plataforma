@@ -3,6 +3,38 @@ import { edition, input, simulate } from "./semester-fixtures";
 import { rankSemesters } from "./semester-ranking";
 
 describe("M7-02 semester ranking", () => {
+  it("counts a semester-wide question once and checks its source against that option", () => {
+    const { fragments, assessments } = simulate();
+    const [first, second] = assessments;
+    if (!first || !second) throw new Error("Expected two options");
+    const question = {
+      code: "depth",
+      message: "Falta precisar la profundidad del temario.",
+      sourceUrl: edition(1).sourceUrl,
+    };
+    const result = rankSemesters(input, fragments, [
+      { ...first, doubts: [question] },
+      second,
+    ]);
+    expect(result.groups).toMatchObject([
+      [{ key: second.key, doubts: 1 }],
+      [{ key: first.key, doubts: 2 }],
+    ]);
+    expect(result.groups[1]?.[0]?.evaluation.analysisDoubts).toContainEqual({
+      ...question,
+      blockIndex: null,
+    });
+    const invalid = rankSemesters(input, fragments, [
+      {
+        ...first,
+        doubts: [{ ...question, sourceUrl: "https://example.org/unrelated" }],
+      },
+      second,
+    ]);
+    expect(invalid.outside).toMatchObject([
+      { key: first.key, reason: "sin_evaluar" },
+    ]);
+  });
   it("keeps a judgment scoped to the origin plan even for identical guides", () => {
     const { fragments, assessments } = simulate();
     const another = {

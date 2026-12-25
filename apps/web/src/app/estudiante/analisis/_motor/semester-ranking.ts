@@ -4,12 +4,15 @@ import {
   type AnalysisFragmentInput,
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
+  containsForbiddenAcademicTerm,
+  type LlmAnalysisOutput,
+  llmAnalysisOutputSchema,
   type ProposedBlockInput,
 } from "@ea/engine";
 import { publicSourceLink } from "../../../equipo/source-link";
 import { placementKey } from "../../placement";
 import {
-  rehearseSemester,
+  prepareSemester,
   type SemesterInput,
   type SemesterRehearsal,
 } from "./semester";
@@ -24,6 +27,7 @@ type Option = { key: string; combination: Combination };
 export type SemesterAssessment = {
   key: string;
   blocks: readonly ProposedBlockInput[];
+  doubts?: readonly LlmAnalysisOutput["doubts"][number][];
 };
 type Ranked = Option &
   SemesterScore & { system: string; evaluation: BuildDisjointBlocksResult };
@@ -112,6 +116,7 @@ function supportsEdition(
     !fragment ||
     fragment.extractionId !== edition.extractionId ||
     !claim.sourceUrl ||
+    !publicSourceLink(claim.sourceUrl) ||
     claim.sourceUrl !== edition.sourceUrl
   )
     return false;
@@ -139,15 +144,31 @@ function bilateralEvidence(
   return from && to;
 }
 
+function validDoubts(
+  doubts: LlmAnalysisOutput["doubts"],
+  sources: Set<string>,
+) {
+  return doubts.every(
+    ({ message, sourceUrl }) =>
+      !containsForbiddenAcademicTerm(message) &&
+      (!sourceUrl || sources.has(sourceUrl)),
+  );
+}
+
 function evaluate(
-  input: SemesterInput,
+  input: ReturnType<typeof prepareSemester>["restrictions"],
   combination: Combination,
   assessment: SemesterAssessment,
   fragmentsById: ReadonlyMap<string, AnalysisFragmentInput>,
 ) {
+  const parsed = llmAnalysisOutputSchema.safeParse({
+    blocks: assessment.blocks,
+    doubts: assessment.doubts,
+  });
+  if (!parsed.success) return null;
+  const { blocks, doubts } = parsed.data;
   if (
-    JSON.stringify(pairs(assessment.blocks)) !==
-    JSON.stringify(pairs(combination.blocks))
+    JSON.stringify(pairs(blocks)) !== JSON.stringify(pairs(combination.blocks))
   )
     return null;
   const origins = new Map(combination.origins.map((e) => [e.editionId, e]));
@@ -158,7 +179,7 @@ function evaluate(
     ...input,
     originEditionsById: origins,
     destinationEditionsById: destinations,
-    proposedBlocks: assessment.blocks,
+    proposedBlocks: blocks,
     fragmentsById,
     isPartial: false,
   });
@@ -167,6 +188,10 @@ function evaluate(
     evaluation.discardedClaims.length
   )
     return null;
+  const sources = new Set<string>();
+  for (const verdict of evaluation.analysisRuleVerdicts) {
+    if (verdict.sourceUrl) sources.add(verdict.sourceUrl);
+  }
   for (const block of evaluation.blocks) {
     const origin = origins.get(block.originCourseEditionIds[0] ?? "");
     const destination = destinations.get(
@@ -182,6 +207,23 @@ function evaluate(
       !bilateralEvidence(block, origin, destination, fragmentsById)
     )
       return null;
+    const blockSources = new Set<string>();
+    for (const { sourceUrl } of [...block.claims, ...block.ruleVerdicts]) {
+      if (sourceUrl) {
+        blockSources.add(sourceUrl);
+        sources.add(sourceUrl);
+      }
+    }
+    if (!validDoubts(blocks[block.blockIndex]?.doubts ?? [], blockSources))
+      return null;
+  }
+  if (!validDoubts(doubts, sources)) return null;
+  for (const doubt of doubts) {
+    evaluation.analysisDoubts.push({
+      ...doubt,
+      blockIndex: null,
+      sourceUrl: doubt.sourceUrl ?? null,
+    });
   }
   return evaluation;
 }
@@ -247,13 +289,7 @@ export function rankSemesters(
   fragments: readonly AnalysisFragmentInput[],
   assessments: readonly SemesterAssessment[],
 ) {
-  const input = {
-    ...selection,
-    rules: selection.rules.filter(
-      (r) => r.sourceQuote.trim() && publicSourceLink(r.sourceUrl),
-    ),
-  };
-  const rehearsal = rehearseSemester(input);
+  const { rehearsal, restrictions } = prepareSemester(selection);
   const selectedTotal = selectionTotal(rehearsal);
   const verified = indexFragments(fragments);
   const ranked: Ranked[] = [];
@@ -262,7 +298,7 @@ export function rankSemesters(
     ? [rehearsal.initial, ...rehearsal.alternatives]
     : [];
   for (const combination of choices) {
-    const key = optionKey(input.scope, rehearsal, combination);
+    const key = optionKey(selection.scope, rehearsal, combination);
     const option = { key, combination };
     const matches = assessments.filter((a) => a.key === key);
     if (matches.length > 1) {
@@ -270,7 +306,7 @@ export function rankSemesters(
       continue;
     }
     const evaluation = matches[0]
-      ? evaluate(input, combination, matches[0], verified)
+      ? evaluate(restrictions, combination, matches[0], verified)
       : null;
     if (!evaluation) {
       outside.push({ ...option, reason: "sin_evaluar" });
