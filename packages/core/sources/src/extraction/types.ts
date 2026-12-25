@@ -337,6 +337,8 @@ export type PiiProfileRules = {
    * and stop empty bare labels at container/cell boundaries.
    */
   htmlStructuredInlineFields?: boolean;
+  /** Treat consecutive list items after a staff field as private until verified. */
+  htmlStaffLists?: boolean;
   /** Personal directory or profile URL patterns to strip from text. */
   personalUrlPatterns?: RegExp[];
   /**

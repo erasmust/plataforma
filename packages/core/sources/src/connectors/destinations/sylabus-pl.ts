@@ -134,7 +134,7 @@ export function createSylabusPlExtractionProfile(
         ? { inlineLinePatterns: options.extraPiiInlineLinePatterns }
         : {}),
       ...(options.htmlStructuredInlineFields
-        ? { htmlStructuredInlineFields: true }
+        ? { htmlStructuredInlineFields: true, htmlStaffLists: true }
         : {}),
     },
     fields: {

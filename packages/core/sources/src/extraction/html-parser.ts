@@ -400,6 +400,7 @@ function structuredLines(text: string): string[] {
 function structuredFieldReader(
   academicLabels: RegExp[],
   contents: ConnectorExtractionProfile["fields"]["contents"],
+  protectStaffLists: boolean,
   inlineValues?: RegExp[],
 ) {
   const hours = /^hours$/i;
@@ -509,7 +510,13 @@ function structuredFieldReader(
       rule.sectionHeadingPattern?.test(normalizeLine(heading.text)),
     ) ?? false;
 
-  return { read, classify, isContentsHeading, ambiguousNameBoundary: false };
+  return {
+    read,
+    classify,
+    isContentsHeading,
+    protectStaffLists,
+    ambiguousNameBoundary: false,
+  };
 }
 
 // A numeric value may start a new academic field. Only a unique association
@@ -731,6 +738,7 @@ type InlineTextObserver = {
     nodes: Node[],
     block: HTMLElement,
     afterBreak: boolean,
+    inList: boolean,
   ) => void;
   heading: (element: HTMLElement) => void;
   groupFields?: boolean;
@@ -759,7 +767,8 @@ function extractInlineLinesFromElement(
     const cleaned = normalizeLine(buffer);
     buffer = "";
     if (cleaned && !shouldExcludeLine(cleaned, excludeLinePatterns)) {
-      if (observer) observer.line(cleaned, textNodes, block, afterBreak);
+      if (observer)
+        observer.line(cleaned, textNodes, block, afterBreak, list !== null);
       else {
         rawLines.push(cleaned);
         onLine?.(block, list);
@@ -916,9 +925,10 @@ function stripStructuredPiiInlineText(
   let inContents = false;
   const publicTopics = new Set<string>();
   const pendingTopics: { topic: string; nodes: Node[] }[] = [];
-  const numbering = /^\d+(?:\.\d+)*[.)]\s+/u;
+  const numbering = /^\d+(?:\.\d+)*[.)]\s*/u;
   let trailingBreak = false;
-  let inNumberedStaffList = false;
+  let afterStaffEntry = false;
+  let awaitingListValue = false;
   const privateNodes = new Set<Node>();
   const parents = new Set<HTMLElement>();
 
@@ -929,7 +939,8 @@ function stripStructuredPiiInlineText(
     bareLabelBlock = null;
     awaitingParent = null;
     trailingBreak = false;
-    inNumberedStaffList = false;
+    afterStaffEntry = false;
+    awaitingListValue = false;
   };
 
   const redactNodes = (nodes: Node[]) => {
@@ -958,6 +969,7 @@ function stripStructuredPiiInlineText(
     block: HTMLElement;
     subblock: HTMLElement | null;
     afterBreak: boolean;
+    inList: boolean;
   }[] = [];
 
   const processLine = (
@@ -967,6 +979,7 @@ function stripStructuredPiiInlineText(
     block: HTMLElement,
     hasMoreInBlock: boolean,
     standaloneTopic: boolean,
+    listEntry: boolean,
   ) => {
     if (kind === "academic") {
       clearState();
@@ -976,7 +989,7 @@ function stripStructuredPiiInlineText(
       redactNodes(nodes);
       dropped++;
       // A list may start on the label line or outside its layout wrapper.
-      inNumberedStaffList = inContents;
+      afterStaffEntry = structuredFields.protectStaffLists;
       pendingValueBlock = null;
       awaitingParent = null;
       bareLabelBlock = null;
@@ -998,14 +1011,20 @@ function stripStructuredPiiInlineText(
       }
       return;
     }
-    if (inContents && numbering.test(text)) {
+    afterStaffEntry = structuredFields.protectStaffLists;
+    if (listEntry) {
       // Keep consecutive numbered paragraphs in the same private list, even
       // when one entry can be independently verified as academic.
-      inNumberedStaffList = true;
+      awaitingListValue = text.replace(numbering, "") === "";
       // Only a short list index may be new. The complete phrase must
       // appear outside the private span in this contents section.
       const topic = /^\d{1,2}[.)]\s+(.+)$/u.exec(text)?.[1];
-      if (standaloneTopic && topic && /\p{L}\s+\p{L}/u.test(topic)) {
+      if (
+        inContents &&
+        standaloneTopic &&
+        topic &&
+        /\p{L}\s+\p{L}/u.test(topic)
+      ) {
         pendingTopics.push({ topic, nodes });
       } else {
         structuredFields.ambiguousNameBoundary = true;
@@ -1042,8 +1061,12 @@ function stripStructuredPiiInlineText(
       const first = entries[start];
       if (!first) continue;
       // Wrapping a list entry in a different container does not end the list.
-      const continuation = inNumberedStaffList && numbering.test(first.text);
-      inNumberedStaffList = false;
+      const listEntry =
+        structuredFields.protectStaffLists &&
+        (first.inList || numbering.test(first.text) || awaitingListValue);
+      const continuation = afterStaffEntry && listEntry;
+      afterStaffEntry = false;
+      awaitingListValue = false;
       if (continuation) pendingValueBlock = first.block;
       const separateParagraph =
         (trailingBreak || continuation) &&
@@ -1066,6 +1089,7 @@ function stripStructuredPiiInlineText(
         first.block,
         hasMoreInBlock(end - 1),
         separateParagraph || afterValue,
+        listEntry,
       );
       valueSubblock =
         kind === "staff" || (kind === "text" && privateBlock === first.block)
@@ -1117,13 +1141,20 @@ function stripStructuredPiiInlineText(
           awaitingParent = null;
         }
       },
-      line: (text, nodes, block, afterBreak) => {
+      line: (text, nodes, block, afterBreak, inList) => {
         if (buffered.length > 0 && buffered[0]?.block !== block) {
           flushBuffered();
         }
         const subblock = cellSubblock(block, nodes[0]);
         for (const part of structuredLines(text)) {
-          buffered.push({ text: part, nodes, block, subblock, afterBreak });
+          buffered.push({
+            text: part,
+            nodes,
+            block,
+            subblock,
+            afterBreak,
+            inList,
+          });
         }
       },
     },
@@ -2052,6 +2083,7 @@ export function parseHtmlDocument(
     ? structuredFieldReader(
         academicLabels,
         profile.fields.contents,
+        profile.pii.htmlStaffLists === true,
         profile.pii.inlineLinePatterns,
       )
     : undefined;
