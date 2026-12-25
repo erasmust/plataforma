@@ -6,12 +6,7 @@
  */
 
 export type CommandGroup =
-  | "acciones"
-  | "bloques"
-  | "destinos"
-  | "asignaturas"
-  | "celdas"
-  | "secciones";
+  "acciones" | "bloques" | "destinos" | "asignaturas" | "celdas" | "secciones";
 
 export type Command = {
   id: string;

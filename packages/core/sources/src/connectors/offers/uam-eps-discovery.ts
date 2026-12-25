@@ -27,9 +27,7 @@ export type UamEpsDiscoveredOfferWorkbook = OfferDiscoveryCandidate & {
 };
 
 export type UamEpsOfferDiscoveryStatus =
-  | "matched"
-  | "academic_year_not_found"
-  | "no_xlsx_link";
+  "matched" | "academic_year_not_found" | "no_xlsx_link";
 
 export type ParseUamEpsLandingResult = {
   readonly status: UamEpsOfferDiscoveryStatus;

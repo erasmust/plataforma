@@ -10,10 +10,7 @@ import type { MobilityPeriod } from "@ea/mobility";
 export type Decimal = string;
 
 export type HomeState =
-  | "sin_contexto"
-  | "sin_asignaturas"
-  | "sin_destinos"
-  | "en_marcha";
+  "sin_contexto" | "sin_asignaturas" | "sin_destinos" | "en_marcha";
 
 export type OriginCourse = {
   courseId: string;

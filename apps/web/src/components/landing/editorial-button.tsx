@@ -20,8 +20,7 @@ interface EditorialActionButtonProps extends EditorialButtonBaseProps {
 }
 
 export type EditorialButtonProps =
-  | EditorialLinkButtonProps
-  | EditorialActionButtonProps;
+  EditorialLinkButtonProps | EditorialActionButtonProps;
 
 function EditorialButtonInner({ label }: { label: string }) {
   return (

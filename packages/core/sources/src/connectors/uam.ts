@@ -737,9 +737,7 @@ function extractLanzarUrlCodes(row: HTMLElement): string[] {
 }
 
 type RowIdentityResult =
-  | { kind: "empty" }
-  | { kind: "conflict" }
-  | { kind: "ok"; code: string };
+  { kind: "empty" } | { kind: "conflict" } | { kind: "ok"; code: string };
 
 function resolveRowCourseIdentity(
   row: HTMLElement,

@@ -3,12 +3,7 @@
  * new ones are added here when their package in PLAN.md is done.
  */
 export type StudentNavKey =
-  | "home"
-  | "explorer"
-  | "engine"
-  | "proposals"
-  | "deadlines"
-  | "documents";
+  "home" | "explorer" | "engine" | "proposals" | "deadlines" | "documents";
 export type StudentNavGroup = "prepare" | "process";
 
 export type StudentNavItem = {

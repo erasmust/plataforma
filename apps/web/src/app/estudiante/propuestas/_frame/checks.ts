@@ -18,10 +18,7 @@ import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
 export type Verdict = "cumple" | "no_cumple" | "no_se_puede_comprobar";
 
 export type RuleCheckType =
-  | "block_credits"
-  | "period"
-  | "language"
-  | "minimum_load";
+  "block_credits" | "period" | "language" | "minimum_load";
 
 export type DraftCheck =
   | {

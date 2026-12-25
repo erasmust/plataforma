@@ -13,10 +13,7 @@ export const MAX_XLSX_SHEETS = 64;
 export const MAX_XLSX_ROWS_PER_SHEET = 20_000;
 
 export type XlsxReadErrorCode =
-  | "invalid_workbook"
-  | "unsafe_xml"
-  | "too_many_sheets"
-  | "too_many_rows";
+  "invalid_workbook" | "unsafe_xml" | "too_many_sheets" | "too_many_rows";
 
 export class XlsxReadError extends Error {
   override name = "XlsxReadError";
@@ -29,11 +26,7 @@ export class XlsxReadError extends Error {
 }
 
 export type XlsxCellValueType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "error"
-  | "empty";
+  "string" | "number" | "boolean" | "error" | "empty";
 
 export type XlsxCell = {
   /** Cell reference without sheet prefix, e.g. `"G26"`. */

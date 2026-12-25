@@ -33,8 +33,7 @@ export const EXPLORER_SORTS: readonly ExplorerSort[] = [
 ];
 
 export type ExplorerStatus =
-  | DestinationScreeningItem["screeningStatus"]
-  | "sin_oferta";
+  DestinationScreeningItem["screeningStatus"] | "sin_oferta";
 
 export type ExplorerAnalysis =
   | {
@@ -149,9 +148,7 @@ export type ExplorerInput = {
 };
 
 export type ExplorerEmptyKind =
-  | "sin_oferta"
-  | "sin_estudio"
-  | "sin_coincidencias";
+  "sin_oferta" | "sin_estudio" | "sin_coincidencias";
 
 export type ExplorerContextSummary = {
   degree: string | null;

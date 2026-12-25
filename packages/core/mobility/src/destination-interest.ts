@@ -17,9 +17,7 @@ export type DestinationInterestTarget = {
 };
 
 export type DestinationInterestAuthError =
-  | "unauthenticated"
-  | "forbidden"
-  | "mfa_required";
+  "unauthenticated" | "forbidden" | "mfa_required";
 
 export type ListDestinationInterestsResult =
   | { ok: true; interests: DestinationInterestRecord[] }

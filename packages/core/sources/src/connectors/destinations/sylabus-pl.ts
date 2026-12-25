@@ -27,8 +27,7 @@ const LODZ_PROFILE_VERSION = "1.2.0";
 export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
 
 export type SylabusPlConnectorId =
-  | typeof AGH_CONNECTOR_ID
-  | typeof LODZ_CONNECTOR_ID;
+  typeof AGH_CONNECTOR_ID | typeof LODZ_CONNECTOR_ID;
 
 export type SylabusPlProfileOptions = {
   profileId: SylabusPlConnectorId;
