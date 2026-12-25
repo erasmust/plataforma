@@ -1787,6 +1787,11 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       staffMarkup: (mark: string) =>
         `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>Arch. ${mark}</p><p>Algorithm analysis.</p>`,
     },
+    ...[", Ph.D.", " M.Sc.", ", Prof.", "; PhD."].map((suffix) => ({
+      name: `staff continuation with a trailing qualification ${suffix}`,
+      staffMarkup: (mark: string) =>
+        `<p>Lectu</p><p>rer(s)</p><p>UNO</p><p>${mark}${suffix}</p><p>Algorithm analysis.</p>`,
+    })),
   ])(
     "redacts $name in Topics without fingerprinting staff",
     async ({ staffMarkup }) => {
@@ -1861,6 +1866,7 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
 
   it.each([
     ["single-letter prefix", "L", "", "Graph theory"],
+    ["quantified subject", "Graph theory", "", "Lecturer presents two proofs."],
     ["near match", "Lec", "", "ture notes on graph theory"],
     [
       "near match across an empty paragraph",
