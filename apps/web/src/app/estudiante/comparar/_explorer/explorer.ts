@@ -36,6 +36,13 @@ export type ExplorerStatus =
   | DestinationScreeningItem["screeningStatus"]
   | "sin_oferta";
 
+/** Known factual state shown in the detail panel when a destination has no analysis. */
+export type ExplorerUnanalyzedReason =
+  | "sin_guias"
+  | "sin_candidatas_por_norma"
+  | "sin_oferta"
+  | "sin_registro";
+
 export type ExplorerAnalysis =
   | {
       kind: "resultado";
@@ -48,15 +55,41 @@ export type ExplorerAnalysis =
       kind: "a_revisar" | "sin_comparar" | "parcial" | "analizando" | "fallido";
       href: string;
     }
-  | { kind: "sin_analisis" };
+  | { kind: "sin_analisis"; reason: ExplorerUnanalyzedReason };
 
-/** A rule of the student's centre that backs a period or language verdict. */
+/** Dimension evaluated by a centre rule in the Explorer. */
+export type ExplorerRuleDimension = "periodo" | "idioma";
+
+/** Verdict produced by a centre rule in the Explorer. */
+export type ExplorerRuleVerdict =
+  | "cumple"
+  | "no_cumple"
+  | "no_se_puede_comprobar";
+
+/** Destination course edition backed by a rule verdict. */
+export type ExplorerRuleCourse = {
+  courseId: string;
+  editionId: string;
+  code: string;
+  title: string;
+  academicYear: string | null;
+};
+
+/**
+ * A rule of the student's centre that backs a period or language verdict,
+ * grouping identical per-course citations while preserving course/edition
+ * traceability and keeping genuine destination-level rules without a
+ * per-course counterpart.
+ */
 export type ExplorerRule = {
   key: string;
-  dimension: "periodo" | "idioma";
-  verdict: "cumple" | "no_cumple" | "no_se_puede_comprobar";
+  ruleId: string;
+  dimension: ExplorerRuleDimension;
+  verdict: ExplorerRuleVerdict;
+  reason: string | null;
   sourceUrl: string;
   sourceQuote: string;
+  courses: ExplorerRuleCourse[];
 };
 
 export type ExplorerOffer = {
@@ -103,6 +136,8 @@ export type ExplorerRow = {
     excluded: number;
   } | null;
   offers: ExplorerOffer[];
+  /** Total published offers for this destination institution before saved-offer scoping. */
+  offerCount: number;
   analysis: ExplorerAnalysis;
   deadlines: OfferDeadline[];
   missingOffer: boolean;
@@ -164,10 +199,26 @@ export type ExplorerContextSummary = {
   outsidePlan: number;
 };
 
+/**
+ * Latest-analysis coverage across unique offered destinations (M7-01, #415):
+ * stable under search/filters, excludes studied destinations outside the call,
+ * counts unique universities rather than offers, and separates completed
+ * analyses (even without a proven D20 total or recommended credits) from
+ * partial ones without counting queued/running/failed/needs_review attempts.
+ */
+export type ExplorerAnalysisCoverage = {
+  offered: number;
+  completed: number;
+  partial: number;
+  hasMultipleOffers: boolean;
+};
+
 export type ExplorerView = {
   rows: ExplorerRow[];
   /** All destinations of the offer, before filters. */
   offered: number;
+  /** Analysis coverage over unique offered destinations, stable under filters. */
+  analysisCoverage: ExplorerAnalysisCoverage;
   /** All destinations available before search and filters (offer + extra studied). */
   totalCount: number;
   /** Destinations marked as «en estudio», before search and filters. */
@@ -335,28 +386,281 @@ export function explorerHref(
   return search ? `${path}?${search}` : path;
 }
 
-function rulesOf(item: DestinationScreeningItem): ExplorerRule[] {
-  const out: ExplorerRule[] = [];
-  const seen = new Set<string>();
-  const dims = [
-    ["periodo", item.period.citations],
-    ["idioma", item.language.citations],
-  ] as const;
-  for (const [dimension, citations] of dims) {
-    for (const c of citations) {
-      const key = `${dimension}:${c.ruleId}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
+const DIMENSION_RANK: Record<ExplorerRuleDimension, number> = {
+  periodo: 0,
+  idioma: 1,
+};
+
+const VERDICT_RANK: Record<ExplorerRuleVerdict, number> = {
+  no_cumple: 0,
+  no_se_puede_comprobar: 1,
+  cumple: 2,
+};
+
+const cleanText = (value: string | null | undefined): string =>
+  typeof value === "string" ? value.trim() : "";
+
+const compareText = (left: string, right: string): number =>
+  left < right ? -1 : Number(left > right);
+
+const compareOptionalLocale = (left: string, right: string): number => {
+  if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
+  return (
+    left.localeCompare(right, "es", { numeric: true, sensitivity: "base" }) ||
+    compareText(left, right)
+  );
+};
+
+/** Stable deduplication and React key for a course edition under a rule. */
+export function ruleCourseKey(course: ExplorerRuleCourse): string {
+  if (course.editionId || course.courseId) {
+    return JSON.stringify(["id", course.editionId, course.courseId]);
+  }
+  return JSON.stringify([
+    "meta",
+    course.code,
+    course.title,
+    course.academicYear ?? "",
+  ]);
+}
+
+/** Human-readable course/edition label tolerant of incomplete metadata. */
+export function formatRuleCourse(
+  course: ExplorerRuleCourse,
+  unnamedFallback: string,
+): string {
+  const base =
+    course.code && course.title
+      ? `${course.code} · ${course.title}`
+      : course.code || course.title || unnamedFallback;
+  const year = course.academicYear
+    ? course.academicYear.replace("-", "/")
+    : null;
+  return year ? `${base} (${year})` : base;
+}
+
+function normalizeRuleCourse(
+  course: DestinationScreeningItem["courses"][number],
+): ExplorerRuleCourse {
+  const academicYear = cleanText(course.academicYear);
+  return {
+    courseId: cleanText(course.courseId),
+    editionId: cleanText(course.editionId),
+    code: cleanText(course.code),
+    title: cleanText(course.title),
+    academicYear: academicYear || null,
+  };
+}
+
+function ruleMatchKey(
+  dimension: ExplorerRuleDimension,
+  ruleId: string,
+  sourceUrl: string,
+  sourceQuote: string,
+): string {
+  return ruleId
+    ? JSON.stringify([dimension, "id", ruleId])
+    : JSON.stringify([dimension, "src", sourceUrl, sourceQuote]);
+}
+
+function resolveCitationReason(
+  citation: DestinationScreeningItem["period"]["citations"][number],
+  compat: DestinationScreeningItem["period"],
+): string | null {
+  const own = cleanText(citation.reason);
+  if (own) return own;
+  if (
+    citation.verdict === "no_se_puede_comprobar" &&
+    (compat.status === "desconocido" ||
+      compat.status === "no_se_puede_comprobar")
+  ) {
+    const fallback = cleanText(compat.reason);
+    return fallback || null;
+  }
+  return null;
+}
+
+function compareRuleCourses(
+  left: ExplorerRuleCourse,
+  right: ExplorerRuleCourse,
+): number {
+  return (
+    compareOptionalLocale(left.code, right.code) ||
+    compareOptionalLocale(left.title, right.title) ||
+    compareOptionalLocale(left.academicYear ?? "", right.academicYear ?? "") ||
+    compareText(left.editionId, right.editionId) ||
+    compareText(left.courseId, right.courseId)
+  );
+}
+
+function compareRules(left: ExplorerRule, right: ExplorerRule): number {
+  return (
+    DIMENSION_RANK[left.dimension] - DIMENSION_RANK[right.dimension] ||
+    VERDICT_RANK[left.verdict] - VERDICT_RANK[right.verdict] ||
+    compareText(left.ruleId, right.ruleId) ||
+    compareText(left.reason ?? "", right.reason ?? "") ||
+    compareText(left.sourceUrl, right.sourceUrl) ||
+    compareText(left.sourceQuote, right.sourceQuote) ||
+    (left.courses.length === 0 ? 1 : 0) - (right.courses.length === 0 ? 1 : 0)
+  );
+}
+
+type RuleAccumulator = {
+  rule: ExplorerRule;
+  courseKeys: Set<string>;
+};
+
+type RuleEntryParams = {
+  scope: "course" | "aggregate";
+  dimension: ExplorerRuleDimension;
+  citation: DestinationScreeningItem["period"]["citations"][number];
+  compat: DestinationScreeningItem["period"];
+  course: ExplorerRuleCourse | null;
+};
+
+function addRuleEntry(
+  groups: Map<string, RuleAccumulator>,
+  params: RuleEntryParams,
+): void {
+  const ruleId = cleanText(params.citation.ruleId);
+  const sourceUrl = cleanText(params.citation.sourceUrl);
+  const sourceQuote = cleanText(params.citation.sourceQuote);
+  const reason = resolveCitationReason(params.citation, params.compat);
+  const key = JSON.stringify([
+    params.scope,
+    params.dimension,
+    ruleId,
+    params.citation.verdict,
+    reason,
+    sourceUrl,
+    sourceQuote,
+  ]);
+
+  let acc = groups.get(key);
+  if (!acc) {
+    acc = {
+      rule: {
         key,
+        ruleId,
+        dimension: params.dimension,
+        verdict: params.citation.verdict,
+        reason,
+        sourceUrl,
+        sourceQuote,
+        courses: [],
+      },
+      courseKeys: new Set<string>(),
+    };
+    groups.set(key, acc);
+  }
+
+  if (!params.course) return;
+  const cKey = ruleCourseKey(params.course);
+  if (acc.courseKeys.has(cKey)) return;
+  acc.courseKeys.add(cKey);
+  acc.rule.courses.push(params.course);
+}
+
+function citationMatchKey(
+  dimension: ExplorerRuleDimension,
+  citation: DestinationScreeningItem["period"]["citations"][number],
+): string {
+  return ruleMatchKey(
+    dimension,
+    cleanText(citation.ruleId),
+    cleanText(citation.sourceUrl),
+    cleanText(citation.sourceQuote),
+  );
+}
+
+function rulesOf(item: DestinationScreeningItem): ExplorerRule[] {
+  const groups = new Map<string, RuleAccumulator>();
+  const courseRuleKeys = new Set<string>();
+
+  for (const rawCourse of item.courses) {
+    const course = normalizeRuleCourse(rawCourse);
+    const dims = [
+      ["periodo", rawCourse.period],
+      ["idioma", rawCourse.language],
+    ] as const;
+    for (const [dimension, compat] of dims) {
+      for (const citation of compat.citations) {
+        courseRuleKeys.add(citationMatchKey(dimension, citation));
+        addRuleEntry(groups, {
+          scope: "course",
+          dimension,
+          citation,
+          compat,
+          course,
+        });
+      }
+    }
+  }
+
+  const aggregateDims = [
+    ["periodo", item.period],
+    ["idioma", item.language],
+  ] as const;
+  for (const [dimension, compat] of aggregateDims) {
+    for (const citation of compat.citations) {
+      if (courseRuleKeys.has(citationMatchKey(dimension, citation))) continue;
+      addRuleEntry(groups, {
+        scope: "aggregate",
         dimension,
-        verdict: c.verdict,
-        sourceUrl: c.sourceUrl,
-        sourceQuote: c.sourceQuote,
+        citation,
+        compat,
+        course: null,
       });
     }
   }
-  return out;
+
+  return [...groups.values()]
+    .map(({ rule }) => ({
+      ...rule,
+      courses: [...rule.courses].sort(compareRuleCourses),
+    }))
+    .sort(compareRules);
+}
+
+function unanalyzedReasonOf(status: ExplorerStatus): ExplorerUnanalyzedReason {
+  if (
+    status === "sin_guias" ||
+    status === "sin_candidatas_por_norma" ||
+    status === "sin_oferta"
+  ) {
+    return status;
+  }
+  return "sin_registro";
+}
+
+function computeAnalysisCoverage(
+  screening: readonly DestinationScreeningItem[],
+  latest: ReadonlyMap<string, ExplorerInput["analyses"][number]>,
+): ExplorerAnalysisCoverage {
+  const offeredById = new Map<string, number>();
+  for (const item of screening) {
+    offeredById.set(
+      item.destinationInstitutionId,
+      (offeredById.get(item.destinationInstitutionId) ?? 0) +
+        item.offers.length,
+    );
+  }
+  let completed = 0;
+  let partial = 0;
+  let hasMultipleOffers = false;
+  for (const [id, offerCount] of offeredById) {
+    if (offerCount > 1) hasMultipleOffers = true;
+    const latestAnalysis = latest.get(id);
+    if (latestAnalysis?.status !== "completed") continue;
+    if (latestAnalysis.isPartial) partial += 1;
+    else completed += 1;
+  }
+  return {
+    offered: offeredById.size,
+    completed,
+    partial,
+    hasMultipleOffers,
+  };
 }
 
 export function explorerView(input: ExplorerInput): ExplorerView {
@@ -370,10 +674,11 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     if (!best || a.createdAt > best.createdAt)
       latest.set(a.destinationInstitutionId, a);
   }
+  const analysisCoverage = computeAnalysisCoverage(input.screening, latest);
 
-  const analysisOf = (id: string): ExplorerAnalysis => {
+  const analysisOf = (id: string, status: ExplorerStatus): ExplorerAnalysis => {
     const a = latest.get(id);
-    if (!a) return { kind: "sin_analisis" };
+    if (!a) return { kind: "sin_analisis", reason: unanalyzedReasonOf(status) };
     const href = `/estudiante/analisis/${a.id}`;
     if (a.status === "queued" || a.status === "running")
       return { kind: "analizando", href };
@@ -397,6 +702,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   const base = (
     id: string,
+    status: ExplorerStatus,
   ): Pick<
     ExplorerRow,
     | "inStudy"
@@ -414,13 +720,13 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       offerId: interest?.offerId ?? null,
       notes: interest?.notes?.trim() ? interest.notes : null,
       priority: interest?.priority ?? null,
-      analysis: analysisOf(id),
+      analysis: analysisOf(id, status),
       href: "",
     };
   };
 
   const screened: ExplorerRow[] = input.screening.map((item) => {
-    const b = base(item.destinationInstitutionId);
+    const b = base(item.destinationInstitutionId, item.screeningStatus);
     const { offer, scoped, missingOffer } = resolveOffer(
       item.offers,
       b.offerId,
@@ -468,6 +774,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
         languages: o.languages,
         languageRequirement: o.languageRequirement,
       })),
+      offerCount: item.offers.length,
       deadlines: offerDeadlines(scoped),
       selected: false,
     };
@@ -476,7 +783,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
   const extra: ExplorerRow[] = input.extraInstitutions
     .filter((i) => !screenedIds.has(i.id) && interestBy.has(i.id))
     .map((i) => ({
-      ...base(i.id),
+      ...base(i.id, "sin_oferta"),
       id: i.id,
       name: i.name,
       code: i.code,
@@ -494,6 +801,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       rules: [],
       candidates: null,
       offers: [],
+      offerCount: 0,
       missingOffer: Boolean(interestBy.get(i.id)?.offerId),
       deadlines: [],
       selected: false,
@@ -551,7 +859,8 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   return {
     rows: withLinks,
-    offered: screened.length,
+    offered: analysisCoverage.offered,
+    analysisCoverage,
     totalCount: all.length,
     studyCount,
     emptyKind,

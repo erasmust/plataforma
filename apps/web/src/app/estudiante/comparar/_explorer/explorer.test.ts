@@ -1,12 +1,27 @@
 import type { DestinationScreeningItem } from "@ea/engine";
-import { describe, expect, it } from "vitest";
+import { createTranslator } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import es from "../../../../../messages/es.json";
 import {
   type ExplorerInput,
   explorerContextSummary,
   explorerHref,
   explorerView,
+  formatRuleCourse,
   parseExplorerQuery,
+  ruleCourseKey,
 } from "./explorer";
+import {
+  AnalysisCoverageSummary,
+  DetailAnalysisValue,
+  DetailScopeNotes,
+} from "./explorer-view";
+
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: keyof typeof es) =>
+    createTranslator({ locale: "es", messages: es, namespace }),
+}));
 
 const offer = (
   over: Partial<DestinationScreeningItem["offers"][number]> = {},
@@ -37,6 +52,40 @@ const offer = (
     callSourceUrl: "https://convocatoria.example",
     ...over,
   }) as DestinationScreeningItem["offers"][number];
+
+const ruleCitation = (
+  ruleId: string,
+  over: Partial<DestinationScreeningItem["period"]["citations"][number]> = {},
+): DestinationScreeningItem["period"]["citations"][number] => ({
+  ruleId,
+  type: "period",
+  verdict: "cumple",
+  sourceUrl: `https://centro.example/${ruleId}`,
+  sourceQuote: "El periodo de la movilidad será el del curso.",
+  ...over,
+});
+
+const screenedCourse = (
+  id: string,
+  over: Partial<DestinationScreeningItem["courses"][number]> = {},
+): DestinationScreeningItem["courses"][number] => ({
+  courseId: `c-${id}`,
+  editionId: `ed-${id}`,
+  code: id.toUpperCase(),
+  title: `Asignatura ${id}`,
+  academicYear: "2026-27",
+  creditsValue: "6",
+  creditsSystem: "ECTS",
+  periodRaw: "S1",
+  periodNormalized: "S1",
+  languages: ["Inglés"],
+  hasContents: true,
+  hasLearningOutcomes: true,
+  status: "candidata",
+  period: { status: "compatible", citations: [] },
+  language: { status: "compatible", citations: [] },
+  ...over,
+});
 
 const item = (
   id: string,
@@ -300,6 +349,625 @@ describe("explorerView (M6-10)", () => {
     // A studied destination without offer claims nothing.
     const pz = explorerView(input()).rows.find((r) => r.id === "pz");
     expect(pz).toMatchObject({ rules: [], candidates: null, offers: [] });
+  });
+
+  describe("course-level rule evidence (M7-01, #415)", () => {
+    it("preserves no_cumple on one course when another course satisfies the same rule, in deterministic order", () => {
+      const okCourse = screenedCourse("alg", {
+        code: "INF101",
+        title: "Algoritmos",
+        period: {
+          status: "compatible",
+          citations: [ruleCitation("r-period", { verdict: "cumple" })],
+        },
+      });
+      const excludedCourse = screenedCourse("net", {
+        code: "INF202",
+        title: "Redes",
+        status: "excluida_por_norma",
+        period: {
+          status: "no_compatible",
+          citations: [ruleCitation("r-period", { verdict: "no_cumple" })],
+        },
+      });
+
+      for (const courses of [
+        [okCourse, excludedCourse],
+        [excludedCourse, okCourse],
+      ]) {
+        const view = explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Norte", "DE", {
+                // Aggregate compatibility as produced by @ea/engine: loses no_cumple.
+                period: {
+                  status: "compatible",
+                  citations: [ruleCitation("r-period", { verdict: "cumple" })],
+                },
+                courses,
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        );
+
+        const rules = view.detail?.rules ?? [];
+        expect(new Set(rules.map((r) => r.key)).size).toBe(rules.length);
+        expect(rules).toMatchObject([
+          {
+            ruleId: "r-period",
+            dimension: "periodo",
+            verdict: "no_cumple",
+            reason: null,
+            sourceUrl: "https://centro.example/r-period",
+            sourceQuote: "El periodo de la movilidad será el del curso.",
+            courses: [
+              {
+                courseId: "c-net",
+                editionId: "ed-net",
+                code: "INF202",
+                title: "Redes",
+                academicYear: "2026-27",
+              },
+            ],
+          },
+          {
+            ruleId: "r-period",
+            dimension: "periodo",
+            verdict: "cumple",
+            reason: null,
+            sourceUrl: "https://centro.example/r-period",
+            sourceQuote: "El periodo de la movilidad será el del curso.",
+            courses: [
+              {
+                courseId: "c-alg",
+                editionId: "ed-alg",
+                code: "INF101",
+                title: "Algoritmos",
+                academicYear: "2026-27",
+              },
+            ],
+          },
+        ]);
+      }
+    });
+
+    it("never inherits a contradictory aggregate verdict when courses already cite the rule", () => {
+      const course = screenedCourse("mat", {
+        code: "MAT101",
+        title: "Álgebra",
+        status: "excluida_por_norma",
+        period: {
+          status: "no_compatible",
+          citations: [ruleCitation("r-period", { verdict: "no_cumple" })],
+        },
+        language: {
+          status: "desconocido",
+          reason: "missing_data",
+          citations: [
+            ruleCitation("r-lang", {
+              type: "language",
+              verdict: "no_se_puede_comprobar",
+              reason: "missing_data",
+              sourceQuote: "Idioma de docencia acreditado.",
+            }),
+          ],
+        },
+      });
+
+      const rules =
+        explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Sur", "DE", {
+                period: {
+                  status: "compatible",
+                  citations: [ruleCitation("r-period", { verdict: "cumple" })],
+                },
+                language: {
+                  status: "compatible",
+                  citations: [
+                    ruleCitation("r-lang", {
+                      type: "language",
+                      verdict: "cumple",
+                      sourceQuote: "Idioma de docencia acreditado.",
+                    }),
+                  ],
+                },
+                courses: [course],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(rules).toMatchObject([
+        {
+          ruleId: "r-period",
+          dimension: "periodo",
+          verdict: "no_cumple",
+          reason: null,
+          courses: [{ courseId: "c-mat", editionId: "ed-mat" }],
+        },
+        {
+          ruleId: "r-lang",
+          dimension: "idioma",
+          verdict: "no_se_puede_comprobar",
+          reason: "missing_data",
+          courses: [{ courseId: "c-mat", editionId: "ed-mat" }],
+        },
+      ]);
+    });
+
+    it("groups identical course citations without losing course traceability and separates distinct reasons or quotes", () => {
+      const manyOk = Array.from({ length: 12 }, (_, idx) =>
+        screenedCourse(`ok-${idx + 1}`, {
+          code: `CS${101 + idx}`,
+          title: `Materia ${idx + 1}`,
+          period: {
+            status: "compatible",
+            citations: [ruleCitation("r-period", { verdict: "cumple" })],
+          },
+        }),
+      );
+      const missingDataCourse = screenedCourse("unk-1", {
+        code: "CS301",
+        title: "Seminario A",
+        status: "no_confirmado",
+        period: {
+          status: "desconocido",
+          reason: "missing_data",
+          citations: [
+            ruleCitation("r-period", {
+              verdict: "no_se_puede_comprobar",
+              reason: "missing_data",
+            }),
+          ],
+        },
+      });
+      const undefinedPeriodCourse = screenedCourse("unk-2", {
+        code: "CS302",
+        title: "Seminario B",
+        status: "no_confirmado",
+        period: {
+          status: "no_se_puede_comprobar",
+          reason: "period_not_defined",
+          citations: [
+            ruleCitation("r-period", {
+              verdict: "no_se_puede_comprobar",
+              reason: "period_not_defined",
+            }),
+          ],
+        },
+      });
+      const altQuoteCourse = screenedCourse("alt", {
+        code: "CS401",
+        title: "Taller",
+        period: {
+          status: "compatible",
+          citations: [
+            ruleCitation("r-period", {
+              verdict: "cumple",
+              sourceQuote: "Excepción semestral para talleres.",
+            }),
+          ],
+        },
+      });
+
+      const rules =
+        explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Este", "DE", {
+                period: {
+                  status: "compatible",
+                  citations: [ruleCitation("r-period", { verdict: "cumple" })],
+                },
+                courses: [
+                  ...manyOk.toReversed(),
+                  altQuoteCourse,
+                  undefinedPeriodCourse,
+                  missingDataCourse,
+                ],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(new Set(rules.map((r) => r.key)).size).toBe(rules.length);
+      expect(rules).toHaveLength(4);
+      expect(
+        rules.map((r) => [
+          r.verdict,
+          r.reason,
+          r.sourceQuote,
+          r.courses.length,
+        ]),
+      ).toEqual([
+        [
+          "no_se_puede_comprobar",
+          "missing_data",
+          "El periodo de la movilidad será el del curso.",
+          1,
+        ],
+        [
+          "no_se_puede_comprobar",
+          "period_not_defined",
+          "El periodo de la movilidad será el del curso.",
+          1,
+        ],
+        ["cumple", null, "El periodo de la movilidad será el del curso.", 12],
+        ["cumple", null, "Excepción semestral para talleres.", 1],
+      ]);
+      expect(rules[2]?.courses.map((c) => c.code)).toEqual(
+        manyOk.map((c) => c.code),
+      );
+    });
+
+    it("deduplicates real duplicates while preserving distinct editions of the same course", () => {
+      const citation = ruleCitation("r-period", { verdict: "no_cumple" });
+      const courseEd1 = screenedCourse("dup", {
+        courseId: "c-shared",
+        editionId: "ed-2025",
+        code: "INF105",
+        title: "Sistemas",
+        academicYear: "2025-26",
+        status: "excluida_por_norma",
+        period: { status: "no_compatible", citations: [citation, citation] },
+      });
+      const courseEd2 = screenedCourse("dup2", {
+        courseId: "c-shared",
+        editionId: "ed-2026",
+        code: "INF105",
+        title: "Sistemas",
+        academicYear: "2026-27",
+        status: "excluida_por_norma",
+        period: { status: "no_compatible", citations: [citation] },
+      });
+
+      const rules =
+        explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Oeste", "DE", {
+                courses: [courseEd2, courseEd1, courseEd1],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(rules).toHaveLength(1);
+      expect(rules[0]?.courses).toEqual([
+        {
+          courseId: "c-shared",
+          editionId: "ed-2025",
+          code: "INF105",
+          title: "Sistemas",
+          academicYear: "2025-26",
+        },
+        {
+          courseId: "c-shared",
+          editionId: "ed-2026",
+          code: "INF105",
+          title: "Sistemas",
+          academicYear: "2026-27",
+        },
+      ]);
+    });
+
+    it("keeps genuine destination-level aggregate rules without per-course counterparts", () => {
+      const course = screenedCourse("alg", {
+        code: "INF101",
+        title: "Algoritmos",
+        status: "excluida_por_norma",
+        period: {
+          status: "no_compatible",
+          citations: [ruleCitation("r-course", { verdict: "no_cumple" })],
+        },
+        language: { status: "no_se_puede_comprobar", citations: [] },
+      });
+
+      const withCourses =
+        explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Mixta", "DE", {
+                period: {
+                  status: "compatible",
+                  citations: [
+                    // Contradictory aggregate for r-course must be ignored.
+                    ruleCitation("r-course", { verdict: "cumple" }),
+                    // Genuine destination-level rule with no per-course counterpart.
+                    ruleCitation("r-dest-period", {
+                      verdict: "no_se_puede_comprobar",
+                      reason: "period_not_defined",
+                      sourceQuote: "Norma general del periodo del destino.",
+                    }),
+                  ],
+                },
+                language: {
+                  status: "desconocido",
+                  reason: "missing_data",
+                  citations: [
+                    // Genuine offer/destination-level language rule without per-course counterpart.
+                    ruleCitation("r-offer-lang", {
+                      type: "language",
+                      verdict: "no_se_puede_comprobar",
+                      sourceQuote: "Idioma general de la convocatoria.",
+                    }),
+                  ],
+                },
+                courses: [course],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(withCourses).toMatchObject([
+        {
+          ruleId: "r-course",
+          dimension: "periodo",
+          verdict: "no_cumple",
+          reason: null,
+          courses: [{ courseId: "c-alg", editionId: "ed-alg" }],
+        },
+        {
+          ruleId: "r-dest-period",
+          dimension: "periodo",
+          verdict: "no_se_puede_comprobar",
+          reason: "period_not_defined",
+          courses: [],
+        },
+        {
+          ruleId: "r-offer-lang",
+          dimension: "idioma",
+          verdict: "no_se_puede_comprobar",
+          reason: "missing_data",
+          courses: [],
+        },
+      ]);
+
+      // Destination without guides keeps aggregate rules and does not attach missing_data to cumple.
+      const withoutCourses =
+        explorerView(
+          input({
+            screening: [
+              item("ng", "Universidad Sin Guías", "DE", {
+                screeningStatus: "sin_guias",
+                period: {
+                  status: "desconocido",
+                  reason: "missing_data",
+                  citations: [
+                    ruleCitation("r-p", {
+                      verdict: "no_se_puede_comprobar",
+                      reason: "missing_data",
+                    }),
+                  ],
+                },
+                language: {
+                  status: "compatible",
+                  reason: "missing_data",
+                  citations: [
+                    ruleCitation("r-l", {
+                      type: "language",
+                      verdict: "cumple",
+                      sourceQuote: "Idioma admitido en oferta.",
+                    }),
+                  ],
+                },
+                courses: [],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "ng" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(withoutCourses).toMatchObject([
+        {
+          ruleId: "r-p",
+          dimension: "periodo",
+          verdict: "no_se_puede_comprobar",
+          reason: "missing_data",
+          courses: [],
+        },
+        {
+          ruleId: "r-l",
+          dimension: "idioma",
+          verdict: "cumple",
+          reason: null,
+          courses: [],
+        },
+      ]);
+    });
+
+    it("handles empty citations and incomplete course or citation fields without inventing rules", () => {
+      const noCitations =
+        explorerView(
+          input({
+            screening: [
+              item("nc", "Universidad Sin Normas", "DE", {
+                screeningStatus: "sin_normas_verificables",
+                period: {
+                  status: "no_se_puede_comprobar",
+                  reason: "no_applicable_sourced_rule",
+                  citations: [],
+                },
+                language: {
+                  status: "no_se_puede_comprobar",
+                  reason: "no_applicable_sourced_rule",
+                  citations: [],
+                },
+                courses: [
+                  screenedCourse("c1", {
+                    period: {
+                      status: "no_se_puede_comprobar",
+                      reason: "no_applicable_sourced_rule",
+                      citations: [],
+                    },
+                    language: {
+                      status: "no_se_puede_comprobar",
+                      reason: "no_applicable_sourced_rule",
+                      citations: [],
+                    },
+                  }),
+                ],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "nc" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(noCitations).toEqual([]);
+
+      const incompleteA = screenedCourse("inc-a", {
+        courseId: "c-inc-a",
+        editionId: "   ",
+        code: "  ",
+        title: "  Redes Avanzadas ",
+        academicYear: "  ",
+        status: "excluida_por_norma",
+        period: {
+          status: "no_compatible",
+          citations: [
+            ruleCitation(" r-inc ", {
+              verdict: "no_cumple",
+              reason: "   ",
+              sourceUrl: "   ",
+              sourceQuote: "   ",
+            }),
+          ],
+        },
+      });
+      const incompleteB = screenedCourse("inc-b", {
+        courseId: "c-inc-b",
+        editionId: "",
+        code: "INF900",
+        title: "",
+        academicYear: "2026-27",
+        status: "excluida_por_norma",
+        period: {
+          status: "no_compatible",
+          citations: [
+            ruleCitation("r-inc", {
+              verdict: "no_cumple",
+              sourceUrl: "",
+              sourceQuote: "",
+            }),
+          ],
+        },
+      });
+
+      const incompleteRules =
+        explorerView(
+          input({
+            screening: [
+              item("inc", "Universidad Datos Incompletos", "DE", {
+                courses: [incompleteA, incompleteB],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "inc" }),
+          }),
+        ).detail?.rules ?? [];
+
+      expect(incompleteRules).toMatchObject([
+        {
+          ruleId: "r-inc",
+          dimension: "periodo",
+          verdict: "no_cumple",
+          reason: null,
+          sourceUrl: "",
+          sourceQuote: "",
+          courses: [
+            {
+              courseId: "c-inc-b",
+              editionId: "",
+              code: "INF900",
+              title: "",
+              academicYear: "2026-27",
+            },
+            {
+              courseId: "c-inc-a",
+              editionId: "",
+              code: "",
+              title: "Redes Avanzadas",
+              academicYear: null,
+            },
+          ],
+        },
+      ]);
+    });
+
+    it("formats rule course labels and keys safely when fields are missing", () => {
+      expect(
+        formatRuleCourse(
+          {
+            courseId: "c1",
+            editionId: "ed1",
+            code: "INF101",
+            title: "Algoritmos",
+            academicYear: "2026-27",
+          },
+          "Asignatura sin título",
+        ),
+      ).toBe("INF101 · Algoritmos (2026/27)");
+      expect(
+        formatRuleCourse(
+          {
+            courseId: "c2",
+            editionId: "",
+            code: "",
+            title: "Redes Avanzadas",
+            academicYear: null,
+          },
+          "Asignatura sin título",
+        ),
+      ).toBe("Redes Avanzadas");
+      expect(
+        formatRuleCourse(
+          {
+            courseId: "c3",
+            editionId: "",
+            code: "INF900",
+            title: "",
+            academicYear: "2026-27",
+          },
+          "Asignatura sin título",
+        ),
+      ).toBe("INF900 (2026/27)");
+      expect(
+        formatRuleCourse(
+          {
+            courseId: "",
+            editionId: "",
+            code: "",
+            title: "",
+            academicYear: null,
+          },
+          "Asignatura sin título",
+        ),
+      ).toBe("Asignatura sin título");
+
+      expect(
+        ruleCourseKey({
+          courseId: "",
+          editionId: "",
+          code: "INF101",
+          title: "Algoritmos",
+          academicYear: "2026-27",
+        }),
+      ).not.toBe(
+        ruleCourseKey({
+          courseId: "",
+          editionId: "",
+          code: "INF202",
+          title: "Redes",
+          academicYear: "2026-27",
+        }),
+      );
+    });
   });
 
   describe("the offer behind a destination (#281)", () => {
@@ -661,8 +1329,338 @@ describe("explorerView (M6-10)", () => {
       inStudy: false,
       interestId: null,
       status: "disponible",
-      analysis: { kind: "sin_analisis" },
+      analysis: { kind: "sin_analisis", reason: "sin_registro" },
       places: 2,
+    });
+  });
+
+  describe("analysis coverage and unanalyzed reasons (M7-01, #415)", () => {
+    const double = item("u1", "Doble oferta", "DE", {
+      offers: [
+        offer({ offerId: "of-1" }),
+        offer({
+          offerId: "of-2",
+          months: "10",
+          languages: ["Francés"],
+          places: 1,
+        }),
+      ],
+      totalPlaces: 3,
+    });
+    const favorite = (id: string, offerId: string | null = null) => ({
+      id: `i-${id}`,
+      destinationInstitutionId: id,
+      offerId,
+      priority: null,
+      notes: null,
+    });
+    const outside = ["ext-ok", "ext-partial"];
+    const external = {
+      interests: outside.map((id) => favorite(id)),
+      extraInstitutions: outside.map((id) => ({
+        id,
+        code: id,
+        name: id,
+        country: "PL",
+      })),
+      analyses: [
+        analysis("out1", "ext-ok"),
+        analysis("out2", "ext-partial", { isPartial: true }),
+      ],
+    };
+    it("counts complete and partial results once per offered university, independently of totals and filters", () => {
+      const baseInput = input({
+        ...external,
+        screening: [
+          double,
+          ...Array.from({ length: 9 }, (_, i) =>
+            item(`u${i + 2}`, `Destino ${i + 2}`, "DE"),
+          ),
+        ],
+        analyses: [
+          analysis("a1", "u1"),
+          analysis("a2", "u2"),
+          analysis("a3", "u3", {
+            blocks: [{ status: "condicional", originCreditsTotal: "6" }],
+          }),
+          analysis("a4", "u4", {
+            isPartial: true,
+            blocks: [{ status: "sin_evaluar", originCreditsTotal: "6" }],
+          }),
+          analysis("a5", "u5", { status: "failed", blocks: [] }),
+          analysis("a6", "u6", { status: "queued", blocks: [] }),
+          analysis("a7", "u7", { status: "running", blocks: [] }),
+          analysis("a8", "u8", { status: "needs_review" }),
+          analysis("a9", "u9", { status: "needs_review", isPartial: true }),
+          ...external.analyses,
+        ],
+        totals: new Map([
+          ["a1", { credits: "18", system: "ECTS" }],
+          ["a3", { credits: "6", system: "ECTS" }],
+        ]),
+      });
+      const view = explorerView(baseInput);
+      expect(view.offered).toBe(10);
+      expect(view.analysisCoverage).toEqual({
+        offered: 10,
+        completed: 3,
+        partial: 1,
+        hasMultipleOffers: true,
+      });
+
+      // Confirm u2 (sin_comparar) and u3 (0 recommended) kept honest display kinds.
+      expect(view.rows.find((r) => r.id === "u2")?.analysis.kind).toBe(
+        "sin_comparar",
+      );
+      expect(view.rows.find((r) => r.id === "u3")?.analysis).toMatchObject({
+        kind: "resultado",
+        recommended: "0",
+      });
+      expect(view.rows.find((r) => r.id === "u1")?.offerCount).toBe(2);
+
+      // Stable under search, filters, sorting, and selection.
+      for (const query of [
+        parseExplorerQuery({ q: "inexistente" }),
+        parseExplorerQuery({ filtro: "estudio" }),
+        parseExplorerQuery({ filtro: "analizados" }),
+        parseExplorerQuery({ filtro: "ingles,guias", orden: "plazas" }),
+        parseExplorerQuery({ destino: "u10" }),
+      ]) {
+        expect(explorerView({ ...baseInput, query }).analysisCoverage).toEqual({
+          offered: 10,
+          completed: 3,
+          partial: 1,
+          hasMultipleOffers: true,
+        });
+      }
+
+      // Filter «analizados» preserves attempts (failed, queued, running, needs_review, partial, completed).
+      const analyzedIds = explorerView({
+        ...baseInput,
+        query: parseExplorerQuery({ filtro: "analizados" }),
+      }).rows.map((r) => r.id);
+      expect(new Set(analyzedIds)).toEqual(
+        new Set([
+          "u1",
+          "u2",
+          "u3",
+          "u4",
+          "u5",
+          "u6",
+          "u7",
+          "u8",
+          "u9",
+          "ext-ok",
+          "ext-partial",
+        ]),
+      );
+      expect(analyzedIds).not.toContain("u10");
+    });
+
+    it.each([
+      ["failed", false, 0, 0],
+      ["running", false, 0, 0],
+      ["needs_review", false, 0, 0],
+      ["completed", true, 0, 1],
+      ["completed", false, 1, 0],
+    ] as const)(
+      "uses the latest attempt (%s, partial %s) in either order",
+      (status, isPartial, completed, partial) => {
+        const old = analysis("old", "u1", {
+          status: status === "completed" ? "failed" : "completed",
+          createdAt: new Date("2026-12-01T10:00:00Z"),
+        });
+        const current = analysis("new", "u1", { status, isPartial });
+        for (const analyses of [
+          [old, current],
+          [current, old],
+        ]) {
+          const view = explorerView(input({ screening: [double], analyses }));
+          expect(view.analysisCoverage).toEqual({
+            offered: 1,
+            completed,
+            partial,
+            hasMultipleOffers: true,
+          });
+        }
+      },
+    );
+
+    it("retains institutional scope after saving one of two offers", () => {
+      const view = explorerView(
+        input({
+          screening: [double],
+          interests: [favorite("u1", "of-2")],
+          extraInstitutions: [],
+          analyses: [],
+        }),
+      );
+      expect(view.analysisCoverage).toEqual({
+        offered: 1,
+        completed: 0,
+        partial: 0,
+        hasMultipleOffers: true,
+      });
+      expect(view.detail).toMatchObject({ offerId: "of-2", offerCount: 2 });
+      expect(view.detail?.offers).toHaveLength(1);
+    });
+
+    it("excludes favorites without an offer and explains missing analysis", () => {
+      const view = explorerView(input({ ...external, screening: [] }));
+      expect(view.offered).toBe(0);
+      expect(view.analysisCoverage).toEqual({
+        offered: 0,
+        completed: 0,
+        partial: 0,
+        hasMultipleOffers: false,
+      });
+      const statuses = [
+        "sin_guias",
+        "sin_candidatas_por_norma",
+        "disponible",
+        "con_datos_por_confirmar",
+        "sin_normas_verificables",
+      ] as const;
+      const reasons = explorerView(
+        input({
+          ...external,
+          analyses: [],
+          screening: statuses.map((screeningStatus) =>
+            item(screeningStatus, screeningStatus, "FR", { screeningStatus }),
+          ),
+        }),
+      );
+      for (const id of [...statuses, ...outside]) {
+        const reason = outside.includes(id)
+          ? "sin_oferta"
+          : id === "sin_guias" || id === "sin_candidatas_por_norma"
+            ? id
+            : "sin_registro";
+        expect(reasons.rows.find((r) => r.id === id)?.analysis).toEqual({
+          kind: "sin_analisis",
+          reason,
+        });
+      }
+    });
+
+    it("renders coverage summary, institutional scope without inferring campus, honest filter label, and unanalyzed reasons via i18n", async () => {
+      const singleOfferHtml = renderToStaticMarkup(
+        await AnalysisCoverageSummary({
+          coverage: {
+            offered: 4,
+            completed: 1,
+            partial: 2,
+            hasMultipleOffers: false,
+          },
+        }),
+      );
+      expect(singleOfferHtml).toContain(
+        "1 destino con último análisis completo",
+      );
+      expect(singleOfferHtml).toContain("2 con análisis parcial");
+      expect(singleOfferHtml).toContain("4 destinos ofertados");
+      expect(singleOfferHtml).not.toContain("varias ofertas");
+      expect(singleOfferHtml.toLowerCase()).not.toContain("campus");
+
+      const multiOfferHtml = renderToStaticMarkup(
+        await AnalysisCoverageSummary({
+          coverage: {
+            offered: 2,
+            completed: 1,
+            partial: 0,
+            hasMultipleOffers: true,
+          },
+        }),
+      );
+      expect(multiOfferHtml).toContain(
+        "1 destino con último análisis completo",
+      );
+      expect(multiOfferHtml).toContain("0 con análisis parcial");
+      expect(multiOfferHtml).toContain("2 destinos ofertados");
+      expect(multiOfferHtml).toContain("universidad de destino");
+      expect(multiOfferHtml.toLowerCase()).not.toContain("campus");
+
+      const emptyHtml = renderToStaticMarkup(
+        await AnalysisCoverageSummary({
+          coverage: {
+            offered: 0,
+            completed: 0,
+            partial: 0,
+            hasMultipleOffers: false,
+          },
+        }),
+      );
+      expect(emptyHtml).toBe("");
+
+      for (const offerId of [null, "of-2"]) {
+        const { detail } = explorerView(
+          input({
+            screening: [double],
+            interests: [favorite("u1", offerId)],
+            extraInstitutions: [],
+          }),
+        );
+        if (!detail) throw new Error("Missing offer detail");
+        const html = renderToStaticMarkup(
+          await DetailScopeNotes({ row: detail }),
+        );
+        expect(html).toContain("universidad de destino");
+        expect(html.toLowerCase()).not.toContain("campus");
+        if (!offerId)
+          expect(html).toContain("Cada oferta tiene sus propias condiciones");
+      }
+      expect(
+        renderToStaticMarkup(
+          await DetailScopeNotes({
+            row: { missingOffer: false, offerCount: 1, offers: [] },
+          }),
+        ),
+      ).toBe("");
+
+      // Unanalyzed reasons in detail panel: factual known state, no invented causality.
+      const reasons = [
+        ["sin_guias", "no tiene guías publicadas"],
+        [
+          "sin_candidatas_por_norma",
+          "ninguna asignatura publicada queda como candidata",
+        ],
+        ["sin_oferta", "no hay oferta publicada para tu titulación"],
+        ["sin_registro", "ningún análisis registrado para este destino"],
+      ] as const;
+
+      for (const [reason, expectedText] of reasons) {
+        const html = renderToStaticMarkup(
+          await DetailAnalysisValue({
+            analysis: { kind: "sin_analisis", reason },
+          }),
+        );
+        expect(html).toContain("Sin analizar");
+        expect(html).toContain(expectedText);
+      }
+
+      const completedHtml = renderToStaticMarkup(
+        await DetailAnalysisValue({
+          analysis: {
+            kind: "resultado",
+            recommended: "12",
+            total: "30",
+            system: "ECTS",
+            href: "/estudiante/analisis/a-1",
+          },
+        }),
+      );
+      expect(completedHtml).toContain("12 de 30 ECTS");
+      expect(completedHtml).not.toContain("No consta ningún análisis");
+
+      // Honest filter label for «analizados» (which includes attempts).
+      const t = createTranslator({
+        locale: "es",
+        messages: es,
+        namespace: "StudentExplorer",
+      });
+      expect(t("filter", { value: "analizados" })).toBe(
+        "Con análisis o intento",
+      );
     });
   });
 });
