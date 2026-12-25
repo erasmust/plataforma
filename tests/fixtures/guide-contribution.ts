@@ -97,6 +97,9 @@ function user(
 
 export const actors = {
   owner: user(ownerResource.ownerUserId, {}),
+  ownerWithTeamRole: user(ownerResource.ownerUserId, { role: "team" }, true),
+  revokedOwner: user(ownerResource.ownerUserId, { revokedAt: now }),
+  revokedTeam: user("revoked-team-420", { role: "team", revokedAt: now }, true),
   peer: user("student-peer-420", {}),
   visitor: { kind: "visitor" },
   reviewer: user("reviewer-420", { role: "team" }, true),
@@ -124,8 +127,7 @@ type Submission = {
 };
 
 type Provenance =
-  | { kind: "official-link"; url: string }
-  | { kind: "pdf"; fixtureId: string };
+  { kind: "official-link"; url: string } | { kind: "pdf"; fixtureId: string };
 export type GuideAvailability = "missing" | "available" | "unknown";
 type State = "Sin verificar" | "Revisada" | "Rechazada";
 type Purpose = "private" | "academic" | "sharing";
@@ -193,6 +195,7 @@ export function createRehearsal(
     const entry = versions.get(version);
     if (
       !authorize(actor, "team.catalog.review", GLOBAL_RESOURCE, now).allowed ||
+      (actor.kind === "user" && actor.userId === ownerResource.ownerUserId) ||
       entry?.status !== "Sin verificar"
     ) {
       throw new Error("forbidden");
@@ -220,7 +223,8 @@ export function createRehearsal(
       return version;
     },
     reviewEvidence(actor: Actor, version: number) {
-      return structuredClone(pendingReview(actor, version).clean);
+      const { clean, provenance } = pendingReview(actor, version);
+      return structuredClone({ ...clean, version, provenance });
     },
     read(actor: Actor, version: number, purpose: Purpose) {
       const entry = versions.get(version);

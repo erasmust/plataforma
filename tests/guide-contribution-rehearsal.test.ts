@@ -31,6 +31,8 @@ it("prefers the fictional official link and keeps a PDF alternative with indepen
     status: "Sin verificar",
   });
   expect(rehearsal.reviewEvidence(actors.reviewer, linked)).toMatchObject({
+    version: linked,
+    provenance: first.provenance,
     fields: { code: "FIC-420", contents: firstTopic },
   });
   expect(originals.size).toBe(0);
@@ -48,6 +50,8 @@ it("prefers the fictional official link and keeps a PDF alternative with indepen
     fingerprints: { fileSha256: sha256Hex(pdf) },
   });
   expect(rehearsal.reviewEvidence(actors.reviewer, uploaded)).toMatchObject({
+    version: uploaded,
+    provenance: second.provenance,
     fields: { contents: secondTopic },
   });
   expect(rehearsal.read(actors.owner, linked, "private")).toEqual(first);
@@ -157,6 +161,14 @@ it("fails closed on a malformed PDF and a non-HTTP link without silently switchi
   await expect(
     rehearsal.submit(actors.owner, {
       documentKind: "guide",
+      link: "https://example.org/unknown",
+      pdf: makeGuidePdf(),
+    }),
+  ).rejects.toThrow("unknown-fixture-link");
+  expectNoRetention(scenario);
+  await expect(
+    rehearsal.submit(actors.owner, {
+      documentKind: "guide",
       link: "file:///synthetic-guide",
       pdf: makeGuidePdf(),
     }),
@@ -224,6 +236,9 @@ it.each([
   ["team without MFA", actors.teamWithoutMfa],
   ["institution-scoped team", actors.scopedTeam],
   ["expired team", actors.expiredTeam],
+  ["revoked team", actors.revokedTeam],
+  ["revoked owner", actors.revokedOwner],
+  ["owner with a team role only", actors.ownerWithTeamRole],
 ] as const)(
   "denies contribution access to %s for present and missing versions",
   async (_, actor) => {
