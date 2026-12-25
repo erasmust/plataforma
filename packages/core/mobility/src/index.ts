@@ -48,6 +48,7 @@ export {
   getProposalDraft,
   type ListProposalDraftsResult,
   listProposalDrafts,
+  type ProposalAttribution,
   type ProposalDraftRecord,
   type ProposalTarget,
   type SaveProposalDraftResult,

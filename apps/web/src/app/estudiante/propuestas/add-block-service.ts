@@ -12,6 +12,7 @@ import { listFragmentsByIds } from "@ea/sources";
 import { createTranslator } from "next-intl";
 import messages from "../../../../messages/es.json";
 import { planAddBlock } from "./add-block";
+import { attributeProposal } from "./honest-status-service";
 import { buildProposalSeed } from "./proposal-seed";
 
 /**
@@ -194,7 +195,7 @@ export async function addAnalysisBlockToDraft(
         blocks: plan.blocks,
         doubts: plan.doubts,
       },
-      { draftId: draft.id, now },
+      { draftId: draft.id, now, attribute: attributeProposal },
     );
   } else {
     const [destination] = await listInstitutionsByIds([
@@ -215,7 +216,7 @@ export async function addAnalysisBlockToDraft(
         blocks: plan.blocks,
         doubts: plan.doubts,
       },
-      { now },
+      { now, attribute: attributeProposal },
     );
   }
 
