@@ -1,10 +1,12 @@
 # Estado del proyecto
 
-**Actualizado:** 24/12/2026
+**Actualizado:** 25/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
+
+**Recorrido del estudiante (#408, D36).** Empezar comparación (#415), semestre con alternativas (#416) y navegación (#418). Preparar el mapa con casos ficticios (#419) para la primera versión pública y ensayar la aportación de guías (#420) antes de su activación. Conectar la propuesta (#417) tras #416 y #411, y los guardados (#421) tras definir la identidad de oferta. Ver PLAN §7.5.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -16,7 +18,7 @@
 
 **Puerto de IA ([#26](https://github.com/erasmust/plataforma/issues/26#issuecomment-7877705275)).** Con `FakeAiAdapter` se ha verificado la reserva previa y la conciliación de AR-18. Antes de conectar un proveedor, resolver Q-03 con el banco revisado de #27 y comprobar que el adaptador puede acotar el coste. En el [ensayo de #25](https://github.com/erasmust/plataforma/issues/25#issuecomment-7883812541), cinco y diez candidatas por asignatura recuperaron 15 y 18 de 18 pares ficticios. El ejercicio a 0 € no mide la cobertura real ni decide el proveedor.
 
-**Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Fernán consultará a Juan si conserva el [borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7374497373). Si se recupera, cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03.
+**Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03.
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. FU-01 `1.8.0` (#305) excluye el título de portada acreditado repetido en el margen superior de contenidos y resultados sobre PDF ficticios, con sus huellas y avisos comprobados; el [recuento sintético](https://github.com/erasmust/plataforma/issues/235#issuecomment-7896414414) está anotado en #235. Repetir después el cotejo privado de las 3.038 guías bajo D18. Mantener separadas las dudas de título de la URJC y las cuatro reservas de idioma de la UAM.
 
@@ -127,6 +129,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · M7 (#408). Planificado el recorrido del estudiante con semestre recomendado, mapa para la primera versión pública y aportación opcional de guías sujeta a revisión.
 - 24/12/2026 · PR-22. Unificada la capacidad de decisión e integración de Fernán y Juan en la guía, el plan y las plantillas. GitHub confirma el mismo rol para ambos y cero aprobaciones obligatorias en las PR ordinarias de `main`.
 - 21/12/2026 · Seguridad de dependencias. `next` pasa de 16.5.1 a 16.5.3 (ocho avisos oficiales corregidos en 16.5.2), sin otros cambios en el lockfile. Sin migraciones ni cambios de permisos. Al integrar en `main` se despliega en pruebas. El resto de la #401 sigue pendiente.
 - 21/12/2026 · M5-01 (#273) e I1-17 (#235). Prueba de mesa de las condiciones de cada oferta con casos ficticios, sin programar. Solo se excluye con una norma con fuente y el dato conocido, y la versión guardada es inmutable. El cribado y la propuesta trabajan por institución y, sin indicarlo, usan la guía del último curso publicado y mezclan centros y niveles. Anotado en #235 el recuento sintético de FU-01 `1.8.0` (26 de 26). El cotejo privado de las 3.038 guías sigue pendiente.
@@ -136,4 +139,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 20/12/2026 · I2-11 (D35, #35). ARQUITECTURA (apartado 14) define cómo comparar el análisis con y sin modelo sobre las mismas candidatas, y la hoja de resultados por materia: candidatas, acierto, errores críticos, citas, duda, tiempo y coste. La pertinencia de las citas requiere revisión humana a ciegas. Los umbrales para elegir proveedor siguen por acordar con Q-03.
 - 20/12/2026 · I1-17 (#305). FU-01 `1.8.0` excluye el título de portada acreditado cuando se repite aislado en el margen superior de contenidos y resultados, conservando el cuerpo, las posiciones de cita y las huellas AR-13. Comprobado en 26 casos sintéticos con `urjc-guias-pdf-norm@1.8.0` y reprocesamiento compatible con originales retenidos (`1.1.0`–`1.7.0`, D18).
 - 20/12/2026 · I2-05a (#338). Al recortar a K candidatas dentro del mismo catálogo, la capa base conserva las puntuaciones iniciales por par calculadas sobre el catálogo elegible completo para evitar inversiones en el modo parcial (D30). Se mantienen intactos el reparto por código, el desempate y la abstención (`sin_evaluar`), con pruebas sintéticas y control de I2-11 a 0 errores críticos.
-- 20/12/2026 · M1 (#58). Reserva del dominio verificada en privado. Actualizados los pasos de la evaluación, las pantallas, las sesiones con estudiantes y la comparación de costes.
