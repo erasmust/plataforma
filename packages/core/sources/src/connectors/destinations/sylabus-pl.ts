@@ -41,15 +41,17 @@ const LODZ_STAFF_ROLE_LABEL = new RegExp(
   `^${LODZ_STAFF_ROLE_ATOM}(?:${LODZ_NEXT_ROLE})*(?:\\s*[–—-])?(?:\\s*[:：])?$`,
   "iu",
 );
-// In a compound adjective the hyphen joins the role directly to "led".
-// Match the complete activity phrase, including modifiers and a topic.
-// Neither a personal suffix nor the reader's synthetic break before a colon
-// can terminate a method. Keep the case check local to words in the phrase.
-const LODZ_METHOD_WORD = String.raw`(?-i:\p{Lu}?\p{Ll}+(?:-\p{Ll}+)*)`;
-const LODZ_TOPIC_LINK = "(?:on|of|in|about|for|using|through)";
-const LODZ_MODIFIER = `(?!(?:by|with|${LODZ_TOPIC_LINK}) )${LODZ_METHOD_WORD} `;
-const LODZ_ACTIVITY = `(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?|debates?|labs?|projects?|stud(?:y|ies)|work|${LODZ_METHOD_WORD}(?:ing|tion|sion)s?)`;
-const LODZ_LED_METHOD = String.raw`led (?:${LODZ_MODIFIER})*${LODZ_ACTIVITY}(?: ${LODZ_TOPIC_LINK} (?-i:\p{Ll}+(?:[ -]\p{Ll}+)*))?\.?$(?!\n[:：])`;
+// A method heading releases the entire section. Accept only complete activity
+// phrases with known modifiers and complements. Free text even after a topic
+// can introduce staff, and the reader inserts a line break before a colon.
+const LODZ_METHOD_MODIFIERS =
+  "(?:(?:collaborative|interactive|practical|hands-on|problem-based|project-based) )?(?:(?:individual|(?:small[ -])?group) )?";
+const LODZ_ACTIVITY =
+  "(?:discussions?|seminars?|workshops?|tutorials?|lectures?|classes|exercises?|sessions?|debates?|labs?|projects?|(?:case )?stud(?:y|ies)|work|problem[ -]solving|exploration|learning|demonstrations?|simulations?|presentations?)";
+const LODZ_SUBJECT =
+  "(?:graphs?|networks?|databases?|algorithms?|(?:graph|network|database|data|system) (?:theory|traversal|algorithms?|structures?|analysis|design|models?|security))";
+const LODZ_METHOD_COMPLEMENT = `(?:in (?:small )?groups|(?:on|of|about) ${LODZ_SUBJECT})`;
+const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?$(?!\n[:：])`;
 const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
 const LODZ_GENERIC_STAFF_HEADING = new RegExp(
   `^(?:course\\s+coordinators?|lecturers?|course\\s+instructor(?:\\(s\\)|s)?|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,

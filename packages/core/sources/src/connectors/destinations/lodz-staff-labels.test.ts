@@ -2002,6 +2002,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   it.each([
     "Academic teacher-led discussions",
     "Lecturer-led discussions on graphs",
+    "Lecturer-led Discussions on Graph Theory",
+    "Course instructor-led Workshops on Data Structures",
+    "Lecturer-led interactive small group exercises",
+    "Lecturer-led problem-based learning",
     "Lecturer-led Group Discussions",
     "Lecturer-led collaborative problem solving in small groups",
   ])("keeps the teaching section under %s", async (heading) => {
@@ -2020,6 +2024,54 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "Graph traversal workshop.",
     );
     expect(normalized).toContain("Graph traversal workshop.");
+  });
+
+  it.each([
+    "Lecturer-led discussions on graphs with marker person",
+    "Academic teacher-led discussions on graphs by marker person",
+    "Course coordinator-led seminars on graph theory for marker person",
+    "Lecturer-led discussions on graphs<br>with marker person",
+    "Lecturer-led discussions on graphs: marker person",
+    "Lecturer-led Discussions on Graph Theory With Marker Person",
+    "Lecturer-led discussions on marker person",
+    "Lecturer-led discussions on graphs marker person",
+    "Teaching staff-led marker person workshops",
+    "Lecturer-led marker affiliation",
+    "Lecturer-led collaborative problem solving in small groups under marker person",
+  ])("excludes the entire ambiguous section under %s", async (heading) => {
+    const guide = (section: string) =>
+      lodzInput(`<html><body><main>
+        <div class="syllabus-name">Synthetic Relational Databases</div>
+        <dl>
+          <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
+          <dt>Total ECTS points</dt><dd>4</dd>
+        </dl>
+        ${section}
+        ${neighboringTopics}
+      </main></body></html>`);
+    const section = (value: string) => `<h2>${heading}</h2><p>${value}</p>`;
+    const sample = guide(section("STAFFMARK"));
+    const result = await extractDocument(sample, lodzExtractionProfile);
+    const normalized = await lodzConnector.normalizer.normalize(sample);
+    assertStaffExcluded(result, normalized, [
+      "marker",
+      "Marker",
+      "STAFFMARK",
+      "-led",
+    ]);
+    for (const topic of [firstTopic, nextTopic]) {
+      expect(result.fields.contents).toContain(topic);
+      expect(normalized).toContain(topic);
+    }
+    const actual = await computeFingerprints(sample, lodzConnector.normalizer);
+    for (const other of [section("REPLACEMENT"), ""]) {
+      const compared = await computeFingerprints(
+        guide(other),
+        lodzConnector.normalizer,
+      );
+      expect(actual.fileSha256).not.toBe(compared.fileSha256);
+      expect(actual.normalizedTextSha256).toBe(compared.normalizedTextSha256);
+    }
   });
 
   const splitIndices = [
@@ -2407,6 +2459,8 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "-led marker person",
       "-led marker person of faculty and department",
       "-led discussions by marker person",
+      "-led discussions on graphs with marker person",
+      "-led case studies on graph traversal by marker person",
     ].map((suffix) => ({
       name: `a personal value after a hyphen: ${suffix}`,
       html: `<p>Lecturer${suffix}</p>`,
