@@ -144,13 +144,21 @@ function bilateralEvidence(
   return from && to;
 }
 
+function validExplanation(text: string) {
+  const visible = text
+    .normalize("NFKC")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "");
+  return /\p{L}/u.test(visible) && !containsForbiddenAcademicTerm(visible);
+}
+
 function validDoubts(
   doubts: LlmAnalysisOutput["doubts"],
   sources: Set<string>,
 ) {
   return doubts.every(
-    ({ message, sourceUrl }) =>
-      !containsForbiddenAcademicTerm(message) &&
+    ({ code, message, sourceUrl }) =>
+      !containsForbiddenAcademicTerm(code.replaceAll("_", " ")) &&
+      validExplanation(message) &&
       (!sourceUrl || sources.has(sourceUrl)),
   );
 }
@@ -204,7 +212,8 @@ function evaluate(
       !destination ||
       block.status === "sin_evaluar" ||
       origin.extractionId === destination.extractionId ||
-      !bilateralEvidence(block, origin, destination, fragmentsById)
+      !bilateralEvidence(block, origin, destination, fragmentsById) ||
+      !block.claims.every((claim) => validExplanation(claim.rationale))
     )
       return null;
     const blockSources = new Set<string>();

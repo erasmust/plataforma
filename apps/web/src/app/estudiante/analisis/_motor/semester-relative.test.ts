@@ -322,15 +322,17 @@ describe("M7-02 relative constraints and credit conversions", () => {
     );
   });
 
-  it("ignores a private-URL credit conversion so constraints stay unverifiable", () => {
+  it.each([
+    "http://127.0.0.1/conversion",
+    "https://example.org/conversion?email=student%40example.org",
+    " https://example.org/conversion ",
+  ])("ignores a conversion without a safe public URL (%s)", (sourceUrl) => {
     const tooLight = { ...edition(2), creditsValue: "1", creditsSystem: "CP" };
     const exact = { ...edition(3), creditsValue: "3", creditsSystem: "CP" };
     const res = evaluate({
       destinationEditions: [tooLight, exact],
       rules: conversionRules,
-      creditConversions: [
-        { ...publicConversion, sourceUrl: "http://127.0.0.1/conversion" },
-      ],
+      creditConversions: [{ ...publicConversion, sourceUrl }],
     });
 
     expect(res.outside).toEqual([]);

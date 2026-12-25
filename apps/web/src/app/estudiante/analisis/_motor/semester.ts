@@ -8,6 +8,7 @@ import {
   type BuildDisjointBlocksResult,
   buildDisjointAnalysisBlocks,
   explainOriginsWithoutCandidate,
+  llmAnalysisDoubtSchema,
   type OriginExhaustion,
   type SelectBaseLayerCandidatesInput,
   selectBaseLayerCandidates,
@@ -66,6 +67,16 @@ export type SemesterRehearsal = {
 
 const identity = (value: string) => value.trim().toLowerCase();
 
+// Use the engine's URL privacy check, including encoded parameters, as well
+// as the public-host check. Reject whitespace before the schema trims it.
+function safeSource(url: string) {
+  return (
+    !/\s/.test(url) &&
+    llmAnalysisDoubtSchema.shape.sourceUrl.safeParse(url).success &&
+    publicSourceLink(url) !== null
+  );
+}
+
 function normalizeEdition(edition: AnalysisEditionInput) {
   return {
     ...edition,
@@ -79,7 +90,7 @@ function placementLinks({ placement, mobilityPeriod, links }: SemesterInput) {
   const key = placementKey({ ...placement, period: mobilityPeriod });
   if (!key) return verified;
   for (const link of links) {
-    if (evidenceKey(link) !== key) continue;
+    if (evidenceKey(link) !== key || !safeSource(link.sourceUrl)) continue;
     const editionId = identity(link.editionId);
     const sources = verified.get(editionId) ?? [];
     sources.push({ ...link, editionId });
@@ -177,10 +188,10 @@ export function prepareSemester(input: SemesterInput) {
     referenceLoad,
     conditions,
     rules: input.rules.filter(
-      (r) => active.has(r.id) && publicSourceLink(r.sourceUrl),
+      (r) => active.has(r.id) && safeSource(r.sourceUrl),
     ),
     creditConversions: input.creditConversions?.filter((c) =>
-      publicSourceLink(c.sourceUrl),
+      safeSource(c.sourceUrl),
     ),
   };
   const selected = new Set(
