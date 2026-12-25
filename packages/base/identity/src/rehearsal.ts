@@ -61,6 +61,16 @@ export function permitsCase(
     return actor.userId === resource.ownerId;
   }
   const segment = resource.assignment;
+  const conversation =
+    action === "rehearsal.history" || action === "rehearsal.send";
+  if (conversation && actor.role === "student") {
+    return (
+      actor.userId === resource.ownerId &&
+      !!segment &&
+      segment.coordinatorId !== actor.userId &&
+      active(segment, at)
+    );
+  }
   if (
     !segment ||
     actor.role !== "coordinator" ||
@@ -80,7 +90,9 @@ export function permitsCase(
     );
   }
   return (
-    (action === "rehearsal.read" || action === "rehearsal.inbox") &&
+    (action === "rehearsal.read" ||
+      action === "rehearsal.inbox" ||
+      conversation) &&
     actor.secondFactorVerified === true &&
     active(segment, at)
   );
