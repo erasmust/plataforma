@@ -185,7 +185,7 @@ export class Assignments {
     const resource = { ...candidate, assignment };
     if (!authorize(actor, "rehearsal.read", resource, new Date(at)).allowed)
       return;
-    return { actor, mobility: row.mobility, assignment, at };
+    return structuredClone({ actor, mobility: row.mobility, assignment, at });
   }
 
   current(id: string, code: string) {

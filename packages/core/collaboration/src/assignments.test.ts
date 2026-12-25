@@ -221,3 +221,24 @@ it("replays the ten fictitious cases of #309 with nine, ten and eight active ass
   expect(count()).toBe(8);
   expect(store.current("c2", "M2")?.revision).toBe(1);
 });
+
+it("never lends mutable directory, case or segment state to internal consumers", () => {
+  class Consumer extends Assignments {
+    inspect() {
+      return this.access("c1", "A");
+    }
+  }
+  const { resolve, now, clock } = directory();
+  const store = new Consumer([mobility("A")], resolve, now);
+  store.change("dispatch", order());
+  const view = store.inspect();
+  if (!view?.assignment) throw new Error("Missing assignment");
+  view.mobility.ownerId = "other";
+  view.assignment.validUntil = 79;
+  view.actor.revoked = true;
+  expect(store.current("other", "A")).toBeNull();
+  expect(store.current("owner", "A")?.coordinatorId).toBe("c1");
+  expect(store.current("c1", "A")?.revision).toBe(1);
+  clock.at = 70;
+  expect(store.current("c1", "A")).toBeNull();
+});
