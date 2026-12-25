@@ -2028,8 +2028,34 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       html: `<p>Chair of<br>the Programme<br>Board: MARKER</p>`,
       preserved: [],
     },
-  ])("handles $name in Course contents", async ({ html, preserved }) => {
-    const sample = lodzInput(`<html><body><main>
+    {
+      name: "the Hours header with a staff label split across divs",
+      html: `<table>
+        <tr><th>Topic</th><th>Hours<div>Chair of the</div><div>Programme Board: MARKER</div></th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      cleanHtml: `<table>
+        <tr><th>Topic</th><th>Hours</th></tr>
+        <tr><td>Indexes</td><td>15</td></tr>
+      </table>`,
+      preserved: ["Topic: Hours", "Indexes: 15"],
+    },
+    {
+      name: "course assessment after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>Course assessment: Exam</p>`,
+      cleanHtml: `<p>Course assessment: Exam</p>`,
+      preserved: ["Course assessment: Exam"],
+    },
+    {
+      name: "a numbered topic after a staff paragraph with a trailing br",
+      html: `<p>Chair of the Programme Board<br></p><p>1. Indexing and query optimization.</p>`,
+      cleanHtml: `<p>1. Indexing and query optimization.</p>`,
+      preserved: ["1. Indexing and query optimization."],
+    },
+  ])("handles $name in Course contents", async (testCase) => {
+    const { html, cleanHtml, preserved } = testCase;
+    const buildGuide = (body: string) =>
+      lodzInput(`<html><body><main>
       <div class="syllabus-name">Synthetic Relational Databases</div>
       <dl>
         <dt>Course code</dt><dd>W02-CSC-1SO-04032-00</dd>
@@ -2039,10 +2065,11 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       </dl>
       ${contentsHeading}
       <p>${firstTopic}</p>
-      ${html}
+      ${body}
       <p>${nextTopic}</p>
     </main></body></html>`);
 
+    const sample = buildGuide(html);
     const extraction = await extractDocument(sample, lodzExtractionProfile);
     const normalized = await lodzConnector.normalizer.normalize(sample);
     const contentFragments = extraction.fragments
@@ -2059,6 +2086,18 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     for (const staffText of ["MARKER", "Chair of"]) {
       expect.soft(extractedPayload).not.toContain(staffText);
       expect.soft(normalized).not.toContain(staffText);
+    }
+    if (cleanHtml !== undefined) {
+      const actual = await computeFingerprints(
+        sample,
+        lodzConnector.normalizer,
+      );
+      const clean = await computeFingerprints(
+        buildGuide(cleanHtml),
+        lodzConnector.normalizer,
+      );
+      expect.soft(actual.fileSha256).not.toBe(clean.fileSha256);
+      expect.soft(actual.normalizedTextSha256).toBe(clean.normalizedTextSha256);
     }
   });
 });
