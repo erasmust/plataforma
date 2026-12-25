@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  DestinationCoverageMismatch,
   listDestinationCoverage,
   parseDestinationCoverageInput,
   publishReviewedCapture,
@@ -447,9 +448,12 @@ it("requires the current reviewed capture and the exact offer scope before confi
       { ...registry, pilots: [{ ...offerPilot, ...mismatch }] },
       context.asOf,
     );
-    await expect(
-      listDestinationCoverage(parsedMismatch.scopes, parsedMismatch.context),
-    ).rejects.toThrow("destination_pilot_mismatch");
+    const query = listDestinationCoverage(
+      parsedMismatch.scopes,
+      parsedMismatch.context,
+    );
+    await expect(query).rejects.toThrow("destination_pilot_mismatch");
+    await expect(query).rejects.toBeInstanceOf(DestinationCoverageMismatch);
   }
 
   const [unprovenCode] = await listDestinationCoverage(
@@ -526,18 +530,20 @@ it("requires the current reviewed capture and the exact offer scope before confi
     published: true,
     applicability: "unverified",
   });
-  await expect(
-    listDestinationCoverage(
-      [
-        {
-          ...input,
-          institutionId: otherInstitution,
-          destinationCentreId: otherCentreId,
-        },
-      ],
-      context,
-    ),
-  ).rejects.toThrow("destination_scope_mismatch");
+  const mismatchedScope = listDestinationCoverage(
+    [
+      {
+        ...input,
+        institutionId: otherInstitution,
+        destinationCentreId: otherCentreId,
+      },
+    ],
+    context,
+  );
+  await expect(mismatchedScope).rejects.toThrow("destination_scope_mismatch");
+  await expect(mismatchedScope).rejects.toBeInstanceOf(
+    DestinationCoverageMismatch,
+  );
 
   await expect(fetchFixture(entry.sourceId, "", 503)).resolves.toMatchObject({
     outcome: "failed",
