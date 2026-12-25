@@ -51,7 +51,9 @@ const LODZ_ACTIVITY =
 const LODZ_SUBJECT =
   "(?:graphs?|networks?|databases?|algorithms?|(?:operating|distributed|embedded|information) systems?|(?:graph|network|database|data|system) (?:theory|traversal|algorithms?|structures?|analysis|design|models?|security))";
 const LODZ_METHOD_COMPLEMENT = `(?:in (?:small )?groups|(?:on|of|about) ${LODZ_SUBJECT})`;
-const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?$(?!\n[:：])`;
+// Inline matching uses multiline mode. Require the end of the entire field,
+// so a break cannot split a method from an attached staff attribution.
+const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?(?![\s\S])`;
 const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
 const LODZ_GENERIC_STAFF_HEADING = new RegExp(
   `^(?:course\\s+coordinators?|lecturers?|course\\s+instructor(?:\\(s\\)|s)?|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,

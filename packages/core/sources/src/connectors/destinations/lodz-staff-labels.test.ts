@@ -2462,6 +2462,9 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       "-led discussions by marker person",
       "-led discussions on graphs with marker person",
       "-led discussions on operating systems with marker person",
+      "-led discussions on operating systems<br>with MARKER",
+      "-led discussions on graphs<br>MARKER",
+      "-led group work<br>with MARKER",
       "-led case studies on graph traversal by marker person",
     ].map((suffix) => ({
       name: `a personal value after a hyphen: ${suffix}`,
