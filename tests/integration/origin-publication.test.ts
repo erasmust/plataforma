@@ -89,10 +89,11 @@ async function fixture(
     destination?: boolean;
     otherSubject?: boolean;
     duplicateYear?: boolean;
+    subjectCode?: string;
   } = {},
 ) {
   const { institutionId, degreeId } = await registerDegree();
-  const code = `MAT-${randomUUID()}`;
+  const code = options.subjectCode ?? `MAT-${randomUUID()}`;
   function plan(
     planCode: string,
     values: object = {},
@@ -180,7 +181,7 @@ async function snapshot({ institutionId, input }: Fixture) {
           join catalog.course c on c.id = p.course_id where c.institution_id = $1) memberships,
        (select jsonb_agg(l order by l.study_plan_id, l.edition_id) from catalog.plan_course_edition l
           join catalog.course c on c.id = l.course_id where c.institution_id = $1) links,
-       (select count(*)::int from audit.event where actor_user_id = $2) events`,
+       (select jsonb_agg(a order by id) from audit.event a where actor_user_id = $2) events`,
     [institutionId, reviewer],
   );
   return { reviews, catalog: result.rows[0] };
@@ -334,6 +335,67 @@ it("rejects an invalid additional citation or URL without consuming the review",
     { studyPlanIds: [a, misleading] },
     "plan_course_conflict",
   );
+});
+
+it("rejects exclusions disguised as teaching mode without closing the capture", async () => {
+  const f = await fixture({ subjectCode: "MAT-01" });
+  await sources.recordCaptureReview({
+    captureId: f.input.captureId,
+    decision: "in_review",
+    decidedBy: reviewer,
+  });
+  expect((await snapshot(f)).reviews.map((row) => row.decision)).toEqual([
+    "in_review",
+  ]);
+  const primary = await f.plan("P-A");
+  for (const exclusion of ["Sin", "Excepto"]) {
+    const additional = await f.plan("P-B", {
+      sourceQuote: `Plan P-B. Curso 2026/27. Tipo de enseñanza: ${exclusion} asignatura ${f.code}.`,
+    });
+    await rejectBatch(
+      f,
+      { studyPlanIds: [primary, additional] },
+      "plan_course_conflict",
+    );
+  }
+
+  const additional = await f.plan("P-B", {
+    sourceQuote: `Plan P-B. Tipo de enseñanza: Presencial Curso Académico: 2026/27. Asignatura ${f.code}.`,
+  });
+  const review = vi.spyOn(sources, "recordCaptureReview");
+  try {
+    const { edition, changed } = await publishReviewedCapture(
+      { ...f.input, studyPlanIds: [primary, additional] },
+      reviewer,
+    );
+    expect(changed).toBe(true);
+    expect(review).toHaveBeenCalledOnce();
+    const after = await snapshot(f);
+    expect(after.reviews.map((row) => row.decision)).toEqual([
+      "published",
+      "in_review",
+    ]);
+    expect(after.catalog.links).toEqual(
+      [primary, additional]
+        .sort()
+        .map((study_plan_id) =>
+          expect.objectContaining({ study_plan_id, edition_id: edition.id }),
+        ),
+    );
+    expect(after.catalog.events).toEqual(
+      expect.arrayContaining(
+        [primary, additional].map((studyPlanId) =>
+          expect.objectContaining({
+            action: "catalog.plan_course_edition_associated",
+            subject_id: edition.id,
+            metadata: expect.objectContaining({ studyPlanId }),
+          }),
+        ),
+      ),
+    );
+  } finally {
+    review.mockRestore();
+  }
 });
 
 it("distinguishes degree ordinal, expired validity, partial dates and the literal academic year", async () => {
