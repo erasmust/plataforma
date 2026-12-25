@@ -386,7 +386,7 @@ export async function buildUamVerificationManifest(input: {
   discoverySource: "live" | "manifest";
   droppedTeacherCells: number | null;
   guides: ManifestGuideRef[];
-  includeJobInfo: boolean;
+  includeJobInfo: boolean | "manifest";
   now: () => number;
 }): Promise<BatchVerificationManifest> {
   const result = await inspectBatchGuides({
@@ -566,7 +566,7 @@ export async function executeUamPilotBatch(
       discoverySource,
       droppedTeacherCells,
       guides,
-      includeJobInfo: Boolean(options.manifestPath),
+      includeJobInfo: options.manifestPath ? "manifest" : false,
       now,
     });
     writeOptionalBatchOutputs({

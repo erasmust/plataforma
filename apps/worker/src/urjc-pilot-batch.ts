@@ -488,7 +488,7 @@ export async function buildUrjcVerificationManifest(input: {
   finalizedCount: number | null;
   deduplicatedCodes: string[];
   guides: ManifestGuideRef[];
-  includeJobInfo: boolean;
+  includeJobInfo: boolean | "manifest";
   now: () => number;
 }): Promise<UrjcBatchVerificationManifest> {
   const result = await inspectBatchGuides({
@@ -705,7 +705,7 @@ export async function executeUrjcPilotBatch(
       finalizedCount,
       deduplicatedCodes,
       guides,
-      includeJobInfo: Boolean(options.manifestPath),
+      includeJobInfo: options.manifestPath ? "manifest" : false,
       now,
     });
     writeOptionalBatchOutputs({

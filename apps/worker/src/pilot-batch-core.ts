@@ -19,6 +19,8 @@ import {
   listFragmentsForExtraction,
   listReviewQueue,
   listSourceSummaries,
+  parseUamGuideUrl,
+  parseUrjcGuideUrl,
   RAW_BYTES_NORMALIZER_VERSION,
   type RobotsCache,
   registerSource,
@@ -1302,8 +1304,8 @@ export function summarizeEnqueueCounts(
 }
 
 const manifestText = z.string().nullish();
-const manifestId = z.string().trim().min(1);
-const manifestJob = z.object({ jobId: manifestId }).nullish();
+const manifestJobId = z.uuid().toLowerCase();
+const manifestJob = z.object({ jobId: manifestJobId }).nullish();
 const manifestGuide = z
   .object({
     code: z.string().trim().min(1),
@@ -1318,13 +1320,22 @@ const manifestGuide = z
     language: manifestText,
     status: manifestText,
     discoveredStatus: manifestText,
-    sourceId: manifestId.nullish(),
-    fetchJobId: manifestId.nullish(),
-    extractJobId: manifestId.nullish(),
+    sourceId: z.string().trim().min(1).nullish(),
+    fetchJobId: manifestJobId.nullish(),
+    extractJobId: manifestJobId.nullish(),
     jobs: z
       .object({ fetchJob: manifestJob, extractJob: manifestJob })
       .optional(),
   })
+  .refine(
+    (row) =>
+      (!row.fetchJobId ||
+        !row.jobs?.fetchJob ||
+        row.fetchJobId === row.jobs.fetchJob.jobId) &&
+      (!row.extractJobId ||
+        !row.jobs?.extractJob ||
+        row.extractJobId === row.jobs.extractJob.jobId),
+  )
   .transform(
     (row): ManifestGuideRef => ({
       code: row.code,
@@ -1342,10 +1353,15 @@ const manifestGuide = z
   );
 
 const manifestSection = z.object({
-  scope: z.object({ listingUrl: z.string().optional() }).optional(),
-  guides: z.array(manifestGuide).min(1).optional(),
+  scope: z
+    .object({
+      listingUrl: z.string().optional(),
+      planCode: z.string().optional(),
+    })
+    .optional(),
+  guides: z.array(manifestGuide).min(1),
 });
-const pilotManifest = manifestSection.extend({
+const pilotManifest = manifestSection.partial().extend({
   enqueue: manifestSection.optional(),
   verification: manifestSection.optional(),
 });
@@ -1365,14 +1381,34 @@ export function readManifestReferences(
   const parsed = pilotManifest.safeParse(raw);
   if (!parsed.success) failPilotBatch("Invalid pilot manifest or guide entry");
 
-  // Run manifests contain both sections. Prefer enqueue for job IDs, but
-  // validate each section independently, including its own listing.
   const manifest = parsed.data;
-  let guides: ManifestGuideRef[] | undefined;
+  const guides =
+    manifest.guides ??
+    manifest.enqueue?.guides ??
+    manifest.verification?.guides;
+  const first = guides?.[0];
+  if (!guides || !first) {
+    failPilotBatch("Manifest file contains no guide entries");
+  }
+  // Discovery diagnostics can contain untrusted values. Never forward them
+  // to the CLI. All other sections must repeat these canonical code/URL pairs.
+  try {
+    validateGuides(guides);
+  } catch {
+    failPilotBatch("Invalid guide identity in pilot manifest");
+  }
+  const urls = new Map(guides.map((guide) => [guide.code, guide.guideUrl]));
+  const jobOwners = new Map<string, string>();
+  const planCode =
+    parseUrjcGuideUrl(first.guideUrl)?.planCode ??
+    parseUamGuideUrl(first.guideUrl)?.formFields._codigoPlan;
   for (const section of [manifest, manifest.enqueue, manifest.verification]) {
-    const listed = section?.scope?.listingUrl;
-    if (listed !== undefined && listed !== listingUrl) {
-      failPilotBatch("Manifest listingUrl does not match the requested scope");
+    const scope = section?.scope;
+    if (
+      (scope?.listingUrl !== undefined && scope.listingUrl !== listingUrl) ||
+      (scope?.planCode !== undefined && scope.planCode !== planCode)
+    ) {
+      failPilotBatch("Manifest does not match the requested scope");
     }
     if (!section?.guides) continue;
     const rows = section.guides;
@@ -1382,11 +1418,33 @@ export function readManifestReferences(
     ) {
       failPilotBatch("Duplicate manifest guide code or guideUrl");
     }
-    validateGuides(rows);
-    guides ??= rows;
+    if (
+      rows.length !== guides.length ||
+      rows.some((row) => urls.get(row.code) !== row.guideUrl)
+    ) {
+      failPilotBatch("Manifest sections disagree on guide identities");
+    }
+    for (const row of rows) {
+      for (const id of [row.fetchJobId, row.extractJobId]) {
+        if (!id) continue;
+        const owner = jobOwners.get(id);
+        if (owner !== undefined && owner !== row.code) {
+          failPilotBatch("Manifest job refers to multiple guides");
+        }
+        jobOwners.set(id, row.code);
+      }
+    }
   }
-  if (!guides) failPilotBatch("Manifest file contains no guide entries");
-  return { guides, listingUrl };
+  // The verification section records the latest jobs after recovery passes.
+  return {
+    guides: attachManifestJobs(
+      guides,
+      manifest.verification?.guides.filter(
+        (row) => row.fetchJobId || row.extractJobId,
+      ),
+    ),
+    listingUrl,
+  };
 }
 
 export function attachManifestJobs(
@@ -1412,7 +1470,7 @@ export async function inspectBatchGuides(input: {
   guides: ManifestGuideRef[];
   expectedCount?: number;
   listingUrl: string;
-  includeJobInfo: boolean;
+  includeJobInfo: boolean | "manifest";
 }): Promise<{
   counts: BatchVerificationCounts;
   duplicates: BatchDuplicatesAudit;
@@ -1447,18 +1505,36 @@ export async function inspectBatchGuides(input: {
     if (input.includeJobInfo && (guide.fetchJobId || guide.extractJobId)) {
       let fetchJob: NonNullable<GuideInspection["jobs"]>["fetchJob"] = null;
       let extractJob: NonNullable<GuideInspection["jobs"]>["extractJob"] = null;
-      if (guide.fetchJobId) {
+      // Only a directed recovery records the job UUID on a successful attempt.
+      // Use the source resolved by canonical URL, not the shared POST endpoint.
+      // getJobInfo exposes no payload to link an extraction from a file.
+      const fromFile = input.includeJobInfo === "manifest";
+      const linkedFetch =
+        fromFile &&
+        state.sourceId &&
+        guide.fetchJobId &&
+        attemptsBySource
+          .get(state.sourceId)
+          ?.attempts.some(
+            (attempt) =>
+              attempt.id === guide.fetchJobId &&
+              attempt.sourceId === state.sourceId &&
+              attempt.outcome === "downloaded",
+          );
+      if (guide.fetchJobId && (!fromFile || linkedFetch)) {
         const info = await getJobInfo(sourceFetchJob, guide.fetchJobId);
-        fetchJob = {
-          jobId: guide.fetchJobId,
-          status: info?.status ?? "not_found",
-          retryCount: info?.retryCount ?? null,
-          completedOn: info?.completedOn
-            ? new Date(info.completedOn).toISOString()
-            : null,
-        };
+        if (!fromFile || info?.id === guide.fetchJobId) {
+          fetchJob = {
+            jobId: guide.fetchJobId,
+            status: info?.status ?? "not_found",
+            retryCount: info?.retryCount ?? null,
+            completedOn: info?.completedOn
+              ? new Date(info.completedOn).toISOString()
+              : null,
+          };
+        }
       }
-      if (guide.extractJobId) {
+      if (guide.extractJobId && !fromFile) {
         const info = await getJobInfo(sourceExtractJob, guide.extractJobId);
         extractJob = {
           jobId: guide.extractJobId,
