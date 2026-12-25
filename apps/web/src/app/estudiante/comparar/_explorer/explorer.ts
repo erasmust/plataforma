@@ -37,10 +37,7 @@ export type ExplorerStatus =
 
 /** Known factual state shown in the detail panel when a destination has no analysis. */
 export type ExplorerUnanalyzedReason =
-  | "sin_guias"
-  | "sin_candidatas_por_norma"
-  | "sin_oferta"
-  | "sin_registro";
+  "sin_guias" | "sin_candidatas_por_norma" | "sin_oferta" | "sin_registro";
 
 export type ExplorerAnalysis =
   | {
@@ -61,9 +58,7 @@ export type ExplorerRuleDimension = "periodo" | "idioma";
 
 /** Verdict produced by a centre rule in the Explorer. */
 export type ExplorerRuleVerdict =
-  | "cumple"
-  | "no_cumple"
-  | "no_se_puede_comprobar";
+  "cumple" | "no_cumple" | "no_se_puede_comprobar";
 
 /** Destination course edition backed by a rule verdict. */
 export type ExplorerRuleCourse = {
