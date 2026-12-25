@@ -355,38 +355,70 @@ function joinNameLabelParagraphs(first: HTMLElement, patterns: RegExp[]) {
   }
 }
 
+function isTeachingSentence(node: HTMLElement, role: string, rest: string) {
+  const first = node.firstChild;
+  if (
+    first?.nodeType !== NodeType.TEXT_NODE ||
+    /[\r\n]/u.test(node.text.trim()) ||
+    !/^\p{L}+$/u.test(role) ||
+    !/^ \p{Ll}{2,}(?: \p{Ll}+)* \p{Ll}{2,}[.!?]$/u.test(rest)
+  )
+    return false;
+
+  // A suffix alone is never evidence of a predicate.
+  const verb =
+    /^ (?:explains|presents|introduces|discusses|demonstrates|teaches|covers|describes|illustrates|shows|compares|evaluates)(?= )/u.exec(
+      rest,
+    )?.[0];
+  if (node.childNodes.length === 1)
+    return (
+      !!verb ||
+      / (?:a|an|the|and|or|of|for|in|with|to|on|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple) /u.test(
+        rest,
+      )
+    );
+
+  // Emphasis can format the object, but the role and predicate must still
+  // be contiguous plain text. Breaks and joined labels delimit staff fields.
+  return (
+    !!verb &&
+    nameParagraphText(first.text).startsWith(role + verb) &&
+    node.children.length > 0 &&
+    node.children.every(
+      (child) =>
+        /^(?:EM|STRONG|I|B)$/.test(child.tagName) &&
+        child.children.length === 0,
+    )
+  );
+}
+
 function startsNameParagraph(node: HTMLElement, text: string, roles: RegExp[]) {
   for (const pattern of roles) {
     const role = pattern.exec(text)?.[0];
-    if (!role) continue;
-    // Only continuous prose can turn a role into a grammatical subject.
-    // A joined label, a break or a separate element still delimits a field.
-    const rest = text.slice(role.length);
-    const prose =
-      node.childNodes.length === 1 &&
-      node.firstChild?.nodeType === NodeType.TEXT_NODE &&
-      !/[\r\n]/u.test(node.text.trim()) &&
-      /^\p{L}+$/u.test(role) &&
-      /^ \p{Ll}{2,}(?: \p{Ll}+)* \p{Ll}{2,}[.!?]$/u.test(rest) &&
-      // A name can also end in s. Require a teaching verb, a productive
-      // verb suffix, a gerund object or a grammatical link in the clause.
-      (/^ (?:explains|presents|introduces|discusses|demonstrates|teaches|covers|describes|illustrates|shows) /u.test(
-        rest,
-      ) ||
-        /^ \p{Ll}{2,}(?:ates|izes|ises|ifies|s \p{Ll}{2,}ing)(?= |[.!?])/u.test(
-          rest,
-        ) ||
-        / (?:a|an|the|and|or|of|for|in|with|to|on|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple) /u.test(
-          rest,
-        ));
-    if (!prose) return true;
+    if (role && !isTeachingSentence(node, role, text.slice(role.length)))
+      return true;
   }
   return false;
 }
 
+// A final qualification may lack a comma or full stop. Recognize degrees
+// written in capitals before considering an acronym in the next paragraph.
+function endsWithQualification(line: string) {
+  return /[\s,;(](?:ph\.?d|dphil|[mb]\.?sc|mba|md|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
+    line.replace(/\)[.,;:]$/u, ")"),
+  );
+}
+
 // Only inside an explicit staff field. A title can be abbreviated on
 // its own or after a qualifier, before the next part of the name.
-function hasTitle(line: string) {
+function hasTitle(line: string, afterQualification: boolean) {
+  // After a qualified entry, a sentence-case phrase with a bare acronym
+  // can resume the syllabus. A standalone or punctuated title cannot.
+  if (
+    afterQualification &&
+    /^\p{Lu}\p{Ll}+(?: \p{Ll}{2,})+ \(\p{Lu}{3,}\)\.?$/u.test(line)
+  )
+    return false;
   // Punctuation outside a parenthetical qualifier belongs to the entry.
   // Match its structure independently of the spelling of the degree.
   const qualifier = /[,;]?\s*\(([\p{L}\p{M}. -]+)\)[.,;:]?$/u.exec(line);
@@ -397,11 +429,6 @@ function hasTitle(line: string) {
   )
     return true;
   return (
-    // A final qualification may lack a comma or full stop. A comma
-    // followed by ordinary prose is not, on its own, a qualification.
-    /[\s,;(](?:ph\.?d|[mb]\.?sc|prof(?:\.?ssa)?|dott(?:\.?ssa)?|arch|dr|ing)\.?\)?$/iu.test(
-      line.replace(/\)[.,;:]$/u, ")"),
-    ) ||
     /[,;]\s*\p{Lu}\p{L}*(?:\.\p{L}+)*\.$/u.test(line) ||
     /^(?:[\p{L}\p{M}’'-]+ )*[\p{L}\p{M}’'-]+\.(?=.)/u.test(line) ||
     /^[\p{L}\p{M}’'-]+\.$/u.test(line)
@@ -441,20 +468,25 @@ function stripHtmlNames(
     dropped++;
     // A filled heading ends at the heading boundary. Paragraphs can wrap.
     if (!awaitingValue && label.tagName !== "P") continue;
+    let afterQualification = false;
     while (node?.tagName === "P" || node?.tagName === "DIV") {
       if (node.querySelector("h1,h2,h3,h4,h5,h6,table")) break;
       const line = read(node.text);
+      const qualified = !!roles && endsWithQualification(line);
       if (
         !awaitingValue &&
         !isWrappedNamePart(line) &&
-        !(roles && (!line || hasTitle(line)))
+        !(roles && (!line || qualified || hasTitle(line, afterQualification)))
       )
         break;
       if (!awaitingValue) ambiguous = true;
       const next = node.nextElementSibling;
       node.remove();
       node = next;
-      if (line) awaitingValue = false;
+      if (line) {
+        awaitingValue = false;
+        afterQualification = qualified;
+      }
     }
   }
   return { dropped, ambiguous };

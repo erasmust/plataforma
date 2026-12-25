@@ -1875,6 +1875,34 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       staffMarkup: (mark: string) =>
         `<p>Lecturer fictus ${mark.toLowerCase()}.</p><p>Algorithm analysis.</p>`,
     },
+    ...["fictus", "fictates", "fictizes", "fictises", "fictifies"].map(
+      (word) => ({
+        name: `${word} with verb-like endings in lowercase staff`,
+        staffMarkup: (mark: string) =>
+          `<p>Lecturer ${word} ${mark === "STAFFMARK" ? "markerling" : "otherling"}.</p><p>Algorithm analysis.</p>`,
+      }),
+    ),
+    {
+      name: "emphasized role before a teaching verb",
+      staffMarkup: (mark: string) =>
+        `<p><em>Lecturer</em> presents ${mark.toLowerCase()} proofs.</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "emphasized link without a teaching verb",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer fictus <em>and</em> ${mark.toLowerCase()}.</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "successive credentials in parentheses",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>STAFFMARK (PhD).</p><p>Fictus ${mark.toLowerCase()} (MBA).</p><p>Algorithm analysis.</p>`,
+    },
+    {
+      name: "qualified staff followed by an acronym in a topic",
+      staffMarkup: (mark: string) =>
+        `<p>Lecturer</p><p>STAFFMARK</p><p>${mark} (PhD)</p><p>Graph algorithms (FFT).</p><p>Algorithm analysis.</p>`,
+      afterStaff: "<p>Graph algorithms (FFT).</p>",
+    },
     {
       name: "qualified staff followed by a parenthetical topic",
       staffMarkup: (mark: string) =>
@@ -1895,6 +1923,8 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
       " (PhD).",
       " (M.Sc.).",
       " (DPhil).",
+      " (MBA).",
+      " (MD).",
       ", (PhD).",
       ", prof.ssa",
     ].map((suffix) => ({
@@ -1950,7 +1980,7 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
           expect
             .soft(surface, `${mark} in ${name}`)
             .not.toMatch(
-              /STAFFMARK|OTHERMARK|\bUNO\b|\bArch\.|Lectu|rer\(s\)|\bLab\b|Activity/i,
+              /STAFFMARK|OTHERMARK|markerling|otherling|\bPhD\b|\bUNO\b|\bArch\.|Lectu|rer\(s\)|\bLab\b|Activity/i,
             );
         }
 
@@ -1959,6 +1989,8 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
         )?.text;
         expect.soft(topicsText).toContain("Synthetic models.");
         expect.soft(topicsText).toContain(neighbor);
+        if ("afterStaff" in testCase)
+          expect.soft(topicsText).toContain(parse(testCase.afterStaff).text);
         expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
         const contents = result.fragments.find((f) => f.field === "contents");
         expect.soft(result.fields.contents).toBeNull();
@@ -1981,6 +2013,13 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
   it.each([
     ["single-letter prefix", "L", "", "Graph theory"],
     ["quantified subject", "Graph theory", "", "Lecturer presents two proofs."],
+    [
+      "quantifier in inline emphasis",
+      "Graph theory",
+      "",
+      "Lecturer presents two proofs.",
+      "Lecturer presents <em>two</em> proofs.",
+    ],
     ["short sentence", "Graph theory", "", "Lecturer explains sorting."],
     ["comparison", "Graph theory", "", "Lecturer compares sorting algorithms."],
     ["different verb", "Graph theory", "", "Lecturer evaluates graph models."],
@@ -2005,10 +2044,10 @@ describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
     ],
   ])(
     "preserves legitimate Topics text with a %s",
-    async (_, prefix, gap, topic) => {
+    async (_, prefix, gap, topic, markup = topic) => {
       const input = card(
         first,
-        `<h2>Topics</h2><p>${prefix}</p>${gap}<p>${topic}</p>${outcomes}`,
+        `<h2>Topics</h2><p>${prefix}</p>${gap}<p>${markup}</p>${outcomes}`,
       );
       const result = await extractDocument(input, {
         ...polimiExtractionProfile,
