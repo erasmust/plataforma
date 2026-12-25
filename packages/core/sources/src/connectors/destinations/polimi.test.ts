@@ -1729,8 +1729,99 @@ describe("FU-09 · manifesto header colspan and td header redaction", () => {
   });
 });
 
-describe("FU-09 · split and multi-paragraph staff labels in Topics", () => {
+describe("FU-09 · split and multi-paragraph staff labels", () => {
   const first = course("012345 - FIRST");
+  it.each<[string, string, string?]>([
+    ["Other", "<p>Alter</p>"],
+    ["Topics", "<div>Alter</div>"],
+    ["Goals", "<div><div>Alter</div></div>"],
+    ["Topics", "<div><p>Alter</p></div>"],
+    ["Other", "<div><p>Alter.</p></div>"],
+    ["Topics", "<div>Alter (PhD)</div>"],
+    ["Other", "<div><em>Alter</em></div>", "div"],
+  ])(
+    "keeps a staff list private across %s and %s",
+    async (heading, part, tag = "p") => {
+      const makeInput = (staff: string) =>
+        card(
+          first,
+          `${heading === "Topics" ? "" : topics}<h2>${heading}</h2><p>Graph theory.</p>${staff}<p>Algorithm analysis.</p><p>1. New subject.</p>${outcomes}`,
+        );
+      const control = makeInput("");
+      const clean = await polimiHtmlNormalizer.normalizeForCapture?.(control);
+      const baseline = await computeFingerprints(control, polimiHtmlNormalizer);
+      expect(clean?.partial).toBe(false);
+      expect(clean?.text).toContain("Algorithm analysis.");
+      expect(clean?.text).toContain("1. New subject.");
+      const hashes = [];
+      for (const mark of ["Alter", "Novus"]) {
+        const input = makeInput(
+          `<${tag}>Lecturer</${tag}><${tag}>1. Fictus</${tag}>${part.replace("Alter", mark)}<${tag}>2. Fictus Tertius.</${tag}>`,
+        );
+        const result = await extractDocument(input, {
+          ...polimiExtractionProfile,
+          includeSectionFragments: true,
+        });
+        const projection =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        const fingerprint = await computeFingerprints(
+          input,
+          polimiHtmlNormalizer,
+        );
+        hashes.push(fingerprint.fileSha256);
+        expect
+          .soft(
+            JSON.stringify([
+              result.document.sections,
+              result.fields,
+              result.fragments,
+            ]),
+          )
+          .not.toMatch(/Lecturer|Fictus|Alter|Novus|Tertius/);
+        expect.soft(result.fields.learningOutcomes).toBe("Build a model.");
+        expect.soft(result.qualityReport.needsReview).toBe(true);
+        expect
+          .soft(await polimiHtmlNormalizer.normalize(input))
+          .toBe(clean?.text);
+        expect.soft(projection).toEqual({ text: clean?.text, partial: true });
+        expect
+          .soft(fingerprint.normalizedTextSha256)
+          .toBe(baseline.normalizedTextSha256);
+        expect
+          .soft(fingerprint.normalizerVersion)
+          .toBe(`${polimiHtmlNormalizer.version}+partial`);
+      }
+      expect(hashes[0]).not.toBe(hashes[1]);
+    },
+  );
+
+  it.each([
+    ["<p>Introduction.<br>Graph theory.</p>", false],
+    ["<p>Graph theory.<br>Introduction.</p>", false],
+    ["<div><p>Graph <em>theory.</em></p></div>", true],
+  ] as const)(
+    "checks the whole prior Topics paragraph in %s",
+    async (prior, keep) => {
+      const input = card(
+        first,
+        `${topics}${prior}<p>Lecturer</p><p>1. Graph theory.</p><p>2. Fictus Alter.</p><p>Algorithm analysis.</p>${outcomes}`,
+      );
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const projection =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      for (const text of [
+        result.document.sections.find((s) => s.heading === "Topics")?.text,
+        projection?.text,
+      ]) {
+        expect.soft(text).toContain("Graph theory.");
+        expect.soft(text?.includes("1. Graph theory.")).toBe(keep);
+        expect.soft(text).not.toContain("Fictus");
+        expect.soft(text).toContain("Algorithm analysis.");
+      }
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
   it.each([
     ["Analysis of synthetic models.", true],
     ["Analysis of synthetic models and graphs.", false],
