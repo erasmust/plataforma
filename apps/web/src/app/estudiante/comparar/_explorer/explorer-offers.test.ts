@@ -11,7 +11,7 @@ import {
   explorerView,
   parseExplorerQuery,
 } from "./explorer";
-import { OffersSection } from "./explorer-view";
+import { DetailScopeNotes, OffersSection } from "./explorer-view";
 
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: keyof typeof es) =>
@@ -219,6 +219,27 @@ describe("Explorer offers presentation (M7-01, #415)", () => {
     expect(html.toLowerCase()).not.toContain("recomendada");
     expect(html.toLowerCase()).not.toContain("acredit");
     expect(containsForbiddenAcademicTerm(html)).toBe(false);
+  });
+
+  it("identifies the university scope even with a single named centre", async () => {
+    const row = explorerOffersFrom([offerA]);
+    const html = renderToStaticMarkup(await DetailScopeNotes({ row }));
+    expect(html).toContain("universidad de destino");
+    expect(html).not.toContain("Cada oferta");
+  });
+
+  it("distinguishes source links even for offers with identical display labels", async () => {
+    const row = explorerOffersFrom([
+      offerA,
+      { ...offerA, offerId: "another-offer" },
+    ]);
+    const html = await renderOffers(row.offers);
+    const links = Array.from(
+      html.matchAll(/<a [^>]+>(.*?)<\/a>/g),
+      (match) => match[1],
+    );
+    expect(links).toHaveLength(6);
+    expect(new Set(links).size).toBe(6);
   });
 
   it("scopes the rendered offers strictly to the saved offer without leaking the sibling offer", async () => {

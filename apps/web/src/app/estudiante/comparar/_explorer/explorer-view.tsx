@@ -354,7 +354,9 @@ export async function DetailScopeNotes({
   row: Pick<ExplorerRow, "missingOffer" | "offers" | "offerCount">;
 }) {
   const showOfferNote = row.missingOffer || row.offers.length > 1;
-  const showInstitutionalScope = row.offerCount > 1;
+  const showInstitutionalScope =
+    row.offerCount > 1 ||
+    row.offers.some((offer) => offer.destinationCentreName);
   if (!showOfferNote && !showInstitutionalScope) return null;
   const t = await getTranslations("StudentExplorer");
   return (
@@ -459,6 +461,7 @@ function offerSourceEntries(
 
 function OfferCard({
   offer: o,
+  position,
   showOfferConditions,
   t,
   externalHint,
@@ -466,6 +469,7 @@ function OfferCard({
   sourceMissing,
 }: {
   offer: ExplorerOffer;
+  position: number | null;
   showOfferConditions: boolean;
   t: ExplorerTranslator;
   externalHint: string;
@@ -494,9 +498,13 @@ function OfferCard({
   const centreName = agreementQuote
     ? o.destinationCentreName?.trim() || null
     : null;
-  const sourceContext = centreName
+  const sourceLabel = centreName
     ? t("offerSourceForCentre", { offer: offerLabel, centre: centreName })
     : t("offerSourceFor", { offer: offerLabel });
+  const sourceContext =
+    position === null
+      ? sourceLabel
+      : t("offerSourcePosition", { position, label: sourceLabel });
 
   return (
     <li className="flex flex-col gap-1 rounded-[10px] border bg-background px-3.5 py-3">
@@ -538,10 +546,11 @@ export async function OffersSection({
         {t("offersTitle")}
       </h3>
       <ul className="flex flex-col gap-2.5 text-[13px]">
-        {offers.map((offer) => (
+        {offers.map((offer, index) => (
           <OfferCard
             key={offer.offerId}
             offer={offer}
+            position={offers.length > 1 ? index + 1 : null}
             showOfferConditions={showOfferConditions}
             t={t}
             externalHint={externalHint}

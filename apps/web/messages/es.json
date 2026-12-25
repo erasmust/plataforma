@@ -971,6 +971,7 @@
     "offerSourceMissing": "Sin cita ni enlace público disponibles.",
     "offerSourceFor": "({offer})",
     "offerSourceForCentre": "({offer} · {centre})",
+    "offerSourcePosition": "Oferta {position} {label}",
     "deadlinesTitle": "Plazos con fuente",
     "notesTitle": "Tus notas",
     "openMotor": "Abrir en el motor",
