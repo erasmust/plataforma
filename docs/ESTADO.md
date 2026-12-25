@@ -38,7 +38,7 @@
 
 La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades) recoge cómo evaluar el acceso independiente y desde el campus, la gratuidad y el reparto de costes ([#278](https://github.com/erasmust/plataforma/issues/278)). Antes de plantear un piloto, identificar el canal de revisión, quién mantiene las fuentes y el límite de trabajo de cada parte. D01, D06 y el plan siguen vigentes.
 
-**Conversación privada (I5, D37).** Ya se prueban la conversación sin borrador y la ficha revocable por versión. Continuar con referencias a materias #435 y comprobar la retirada mientras se redacta una respuesta. Mantener el aislamiento de D37.
+**Conversación privada (I5, D37).** Los cinco paquetes se han ensayado en memoria con identidades ficticias. Mantener el aislamiento. Antes de abrir el canal, contrastar con coordinación quién lo atiende y resolver conservación, borrado (#56 y #129), garantías de la línea S y autorización expresa de apertura.
 
 **Movilidad compartida.** La [hoja de ruta](https://github.com/erasmust/plataforma/issues/306) se ensaya con expedientes ficticios. Medir el tiempo de revisión en #278 y comprobar qué ve cada actor al asignar el caso, compartir una versión, pedir un cambio, retirar el acceso o reasignar. Los ensayos M5-01 a M5-08 e I1-20 se detallan en [el plan](PLAN.md#74-ensayos-de-movilidad-y-cobertura). No se habilitan contactos, integraciones ni permisos. Las pruebas de mesa de #273, #316, #317, #318, #319 y #324 separan lo que el código ya cumple de los huecos, que son desarrollo nuevo y requieren decisión de Fernán o Juan e incorporación al plan (PR-14, PR-22). Antes de mostrar indicadores fuera del equipo, decidir qué agregados se publican: el recuento de suprimidos y la comparación entre ejecuciones permiten deducir datos de grupos ocultos (#324). En M5-01 queda por acordar si basta con explicar el alcance por institución o si la versión debe guardar la vía y sus fuentes ([#273](https://github.com/erasmust/plataforma/issues/273#issuecomment-7896414105)).
 
@@ -135,6 +135,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 25/12/2026 · I5-05 (#435). Retirar la ficha impide enviar respuestas sobre sus materias y oculta la rama completa a coordinación. Se conserva la conversación general autorizada.
 - 25/12/2026 · I5-04 (#432). El titular puede confirmar y retirar la ficha exacta que previsualizó. La lectura se limita al responsable vigente en el ensayo ficticio.
 - 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo cuenta por separado universidades y ofertas con alguna evaluación acreditada. Agrupa puntos ficticios según el zoom y conserva la selección exacta aunque falte la ubicación.
 - 25/12/2026 · I5-03 (#433). Preguntas y respuestas de texto por tramo en pruebas aisladas. Los reintentos concurrentes conservan un único mensaje.
@@ -144,4 +145,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I5 (#431). Fernán adelanta cinco paquetes internos de conversación de origen en paralelo a M7, solo con identidades y datos ficticios.
 - 25/12/2026 · M7-06 (#420). Ensayo en memoria con enlace y PDF ficticios, revisión de extractos limpios, rechazo y borrado por versión. Las aportaciones reales siguen desactivadas.
 - 25/12/2026 · M7-01 y M7-05 (#415, #419). El ensayo conserva la oferta y el campus aunque falte la combinación. Se comprueba la localización ficticia por curso y semestre con citas y sin perder las ofertas sin punto.
-- 25/12/2026 · M7-01 (#415). La ficha distingue el centro de destino y las fuentes de oferta, convenio y convocatoria. Los análisis siguen referidos a la universidad.
