@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 
 const VIEWPORTS = [
@@ -8,6 +8,31 @@ const VIEWPORTS = [
   { name: "mobile-390", width: 390, height: 844 },
   { name: "mobile-320", width: 320, height: 568 },
 ] as const;
+
+async function expectSceneImages(hero: Locator, scene: "01" | "02" | "03") {
+  // The outgoing photo can disappear while the next one is still loading.
+  await expect
+    .poll(() =>
+      hero.locator("img").evaluateAll((images: HTMLImageElement[]) => ({
+        photos: images
+          .filter((img) => img.closest(".landing-hero-entry-photo"))
+          .map((img) => img.getAttribute("src")),
+        thumbnails: images.filter((img) => img.closest("button")).length,
+        invalid: images
+          .filter((img) => !img.complete || img.naturalWidth < 1920)
+          .map(({ src, complete, naturalWidth }) => ({
+            src,
+            complete,
+            naturalWidth,
+          })),
+      })),
+    )
+    .toEqual({
+      photos: expect.arrayContaining([`/images/landing/hero-${scene}.webp`]),
+      thumbnails: 3,
+      invalid: [],
+    });
+}
 
 async function seriousViolations(page: Page) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -102,6 +127,7 @@ for (const vp of VIEWPORTS) {
     await expect(
       caption.getByRole("link", { name: "Guilhem Vellut" }),
     ).toBeVisible();
+    await expectSceneImages(hero, "01");
 
     // All three campus scenes switch cleanly and update counter + caption.
     const scene2Btn = hero.getByRole("button", {
@@ -119,6 +145,7 @@ for (const vp of VIEWPORTS) {
       "href",
       "https://www.eso.org/public/images/esopia00001sites/",
     );
+    await expectSceneImages(hero, "02");
 
     await scene3Btn.focus();
     await page.keyboard.press("Enter");
@@ -126,19 +153,7 @@ for (const vp of VIEWPORTS) {
     await expect(caption).toContainText("Lausana, Suiza");
     await expect(caption.getByRole("link", { name: "1904.CC" })).toBeVisible();
 
-    // All three campus photos loaded at full resolution.
-    const heroImages = await hero.locator("img").evaluateAll((imgs) =>
-      imgs.map((img) => ({
-        src: img.getAttribute("src"),
-        complete: (img as HTMLImageElement).complete,
-        naturalWidth: (img as HTMLImageElement).naturalWidth,
-      })),
-    );
-    expect(heroImages.length).toBeGreaterThanOrEqual(3);
-    for (const img of heroImages) {
-      expect(img.complete).toBe(true);
-      expect(img.naturalWidth).toBeGreaterThanOrEqual(1920);
-    }
+    await expectSceneImages(hero, "03");
 
     // Manual pause toggle works accessibly (WCAG 2.2.2).
     const pauseBtn = hero.getByRole("button", {
