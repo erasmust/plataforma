@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 25/12/2026
+**Actualizado:** 26/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -20,7 +20,7 @@
 
 **Segunda opinión ([#299](https://github.com/erasmust/plataforma/issues/299)).** Usar [la herramienta local](../scripts/agy-cross-review/README.md) solo ante una duda concreta sobre una PR amarilla o roja del repositorio. Antes de compartir contexto, comprobar que es público. Si falta cuota, dejar la opinión pendiente.
 
-**Puerto de IA ([#26](https://github.com/erasmust/plataforma/issues/26#issuecomment-7877705275)).** Con `FakeAiAdapter` se ha verificado la reserva previa y la conciliación de AR-18. Antes de conectar un proveedor, resolver Q-03 con el banco revisado de #27 y comprobar que el adaptador puede acotar el coste. En el [ensayo de #25](https://github.com/erasmust/plataforma/issues/25#issuecomment-7883812541), cinco y diez candidatas por asignatura recuperaron 15 y 18 de 18 pares ficticios. El ejercicio a 0 € no mide la cobertura real ni decide el proveedor.
+**Puerto de IA ([#26](https://github.com/erasmust/plataforma/issues/26#issuecomment-7877705275)).** Con `FakeAiAdapter` se ha verificado la reserva previa y la conciliación de AR-18. Al ampliar las pruebas de análisis, mantener separados los códigos ficticios y los casos de rechazo por posible teléfono (#485). Antes de conectar un proveedor, resolver Q-03 con el banco revisado de #27 y comprobar que el adaptador puede acotar el coste. En el [ensayo de #25](https://github.com/erasmust/plataforma/issues/25#issuecomment-7883812541), cinco y diez candidatas por asignatura recuperaron 15 y 18 de 18 pares ficticios. El ejercicio a 0 € no mide la cobertura real ni decide el proveedor.
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · I2-02a (#485). Los códigos ficticios de análisis usan sufijos de letras. Dos semillas reproducen el rechazo de los códigos originales antes de llamar al adaptador y comprueban que los nuevos llegan a él.
 - 25/12/2026 · M7-07 (#421). El guardado interno valida el curso canónico antes de consultar evidencia y amplía las pruebas de ofertas hermanas, cambios de evidencia y permisos en PostgreSQL.
 - 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
 - 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
-- 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
