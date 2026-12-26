@@ -30,6 +30,133 @@ function pending(reason: string) {
   return { status: "not_analyzed", reason };
 }
 
+describe("D39 independent deadlines within a call", () => {
+  const first = {
+    ...independent,
+    citation: { ...ref("item"), procedureId: "A" },
+  };
+  const next = {
+    ...independent,
+    key: other.key,
+    citation: { ...ref("other"), procedureId: "B" },
+  };
+
+  function check(
+    rows: OfferDetail["callDeadlines"],
+    deadlines: OfferConditionReview["deadlines"],
+  ) {
+    const row = { ...offer(), callDeadlines: rows };
+    const record = capture();
+    const keys = new Map([
+      ["item", item.key],
+      ["other", other.key],
+    ]);
+    for (const fragment of record.fragments) {
+      const source = rows.find((d) => d.key === keys.get(fragment.id));
+      if (source) fragment.text = source.sourceQuote;
+    }
+    return createOfferConditionsVerifier(
+      [review({ offer: row, deadlines })],
+      [record],
+    )(scope, { ...data, offers: [row] });
+  }
+
+  it("keeps distinct reviewed procedures with identical labels and different closing dates", () => {
+    expect(
+      check([item, { ...other, label: item.label }], [next, first]),
+    ).toMatchObject({
+      status: "accredited",
+      citations: {
+        deadlines: [
+          {
+            key: item.key,
+            procedureId: "A",
+            citation: { sourceQuote: quotes.item },
+          },
+          {
+            key: other.key,
+            procedureId: "B",
+            citation: { sourceQuote: quotes.other },
+          },
+        ],
+      },
+    });
+  });
+
+  it("rejects two different opening dates for the same procedure", () => {
+    const a = "Trámite A desde el 1 de septiembre.";
+    const b = "Trámite A desde el 2 de septiembre.";
+    expect(
+      check(
+        [
+          { ...item, startsAt: "2026-09-01", endsAt: null, sourceQuote: a },
+          { ...other, startsAt: "2026-09-02", endsAt: null, sourceQuote: b },
+        ],
+        [
+          { ...first, citation: { ...first.citation, sourceQuote: a } },
+          {
+            ...next,
+            citation: { ...next.citation, procedureId: "A", sourceQuote: b },
+          },
+        ],
+      ),
+    ).toEqual(pending("conflicting_deadline_dates"));
+  });
+
+  it.each([
+    ["2026-10-15", null, "Trámite A desde el 15 de octubre.", "invalid_date"],
+    [
+      null,
+      "2026-10-15",
+      "Trámite A hasta el 15 de octubre.",
+      "conflicting_deadline_dates",
+    ],
+    ["2026-09-10", null, "Trámite A desde el 10 de septiembre.", null],
+    [null, "2026-09-30", "Trámite A hasta el 30 de septiembre.", null],
+  ] as const)(
+    "combines reviewed bounds of A regardless of label or row order (%s, %s)",
+    (startsAt, endsAt, sourceQuote, reason) => {
+      const row = { ...other, startsAt, endsAt, sourceQuote };
+      const same = {
+        ...next,
+        citation: { ...next.citation, procedureId: "A", sourceQuote },
+      };
+      for (const rows of [
+        [item, row],
+        [row, item],
+      ]) {
+        const result = check(rows, [first, same]);
+        if (reason) expect(result).toEqual(pending(reason));
+        else expect(result.status).toBe("accredited");
+      }
+    },
+  );
+
+  it("cannot compare independent rows by key or label without reviewed identities", () => {
+    for (const label of [item.label, other.label]) {
+      const rows = [item, { ...other, label }];
+      expect(check(rows, [independent, next])).toEqual(
+        pending("missing_procedure_identity"),
+      );
+      expect(
+        check(rows, [first, { ...next, citation: first.citation }]),
+      ).toEqual(pending("citation_mismatch"));
+      expect(
+        check(rows, [
+          first,
+          { ...next, citation: { ...next.citation, reviewed: false } },
+        ]),
+      ).toEqual(pending("unreviewed_assertion"));
+      expect(
+        check(rows, [
+          first,
+          { ...next, citation: { ...next.citation, procedureId: "B\u200b" } },
+        ]),
+      ).toEqual(pending("invalid_procedure_identity"));
+    }
+  });
+});
+
 describe("D39 reviewed offer conditions", () => {
   it("uses the reviewed relation for the same September deadline regardless of its label", () => {
     const read = (deadlines: OfferConditionReview["deadlines"]) =>
