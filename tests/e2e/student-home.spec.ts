@@ -427,8 +427,12 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       "Condicional 6 ECTS: Redes I",
     );
 
-    await conditional.hover();
-    await expect(marked).toHaveCount(1);
+    // The pointer has to arrive again if it was there before hydration.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await conditional.hover();
+      await expect(marked).toHaveCount(1, { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await expect(marked).toContainText("Redes I");
     await expect(semester.locator("circle[data-hl]")).toHaveCount(1);
     await page.mouse.move(0, 0);
