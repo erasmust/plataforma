@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
 import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
@@ -14,10 +15,11 @@ import {
   type OfferScopeData,
   offerScopeKey,
   resolveOfferScope,
-  reviewOfferReference,
 } from "./offer-scope.ts";
 import {
-  createSavedOfferConditions,
+  compareSavedOffer,
+  createSavedOfferReview,
+  type DeadlineEvidence,
   type SavedOfferConditions,
 } from "./saved-offer-conditions.ts";
 import { savedOffer, studentContext } from "./schema.ts";
@@ -78,12 +80,36 @@ async function currentContext(tx: DbTransaction, userId: string) {
   return context ?? null;
 }
 
-type ConditionsVerifier = ReturnType<typeof createSavedOfferConditions>;
-type ReviewData =
-  | OfferScopeData
-  | { verify: (scope: OfferScope) => ReturnType<ConditionsVerifier> };
+// Synthetic trial only. Separate readers can share one trial, never a
+// process-wide history. Losing it is equivalent to reading historical rows.
+export function createSavedOfferTrial() {
+  const history = new Map<string, DeadlineEvidence>();
+  return (evidence: ReadClaims | SavedOfferConditions) =>
+    service(evidence, history);
+}
 
-function originalSelection(row: Row, data: ReviewData, saved?: OfferReference) {
+function evidenceKey(row: Row) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([row.userId, row.id, offerScopeKey(row), row.revision]),
+    )
+    .digest("hex");
+}
+
+type Review = ReturnType<ReturnType<typeof createSavedOfferReview>>;
+type Accredited = {
+  status: "accredited";
+  reference: OfferReference;
+  deadlines: DeadlineEvidence | undefined;
+};
+type Verify = (scope: OfferScope) => Review | Accredited;
+
+function originalSelection(
+  row: Row,
+  verify: Verify,
+  history: ReadonlyMap<string, DeadlineEvidence>,
+  saved?: Accredited,
+) {
   const {
     id,
     userId: _userId,
@@ -92,19 +118,17 @@ function originalSelection(row: Row, data: ReviewData, saved?: OfferReference) {
     ...scope
   } = row;
   const original = { scope, revision };
-  if ("claims" in data) return { id, ...reviewOfferReference(original, data) };
-
   // Only reuse the accreditation from this write for the exact saved key.
   const current =
-    saved && offerScopeKey(saved.scope) === offerScopeKey(scope)
-      ? ({ status: "accredited", reference: saved } as const)
-      : data.verify(scope);
+    saved && offerScopeKey(saved.reference.scope) === offerScopeKey(scope)
+      ? saved
+      : verify(scope);
   if (current.status === "not_analyzed")
     return { id, original, reason: current.reason };
   return {
     id,
     original,
-    reason: current.reference.revision === revision ? null : "changed",
+    reason: compareSavedOffer(original, current, history.get(evidenceKey(row))),
   } as const;
 }
 
@@ -127,27 +151,48 @@ function ownerScope(userId: string, s: OfferScope) {
 export function createSavedOfferService(
   evidence: ReadClaims | SavedOfferConditions,
 ) {
+  return createSavedOfferTrial()(evidence);
+}
+
+function service(
+  evidence: ReadClaims | SavedOfferConditions,
+  history: Map<string, DeadlineEvidence>,
+) {
   const reader =
     typeof evidence === "function"
       ? evidence
-      : { verify: createSavedOfferConditions(evidence) };
+      : { verify: createSavedOfferReview(evidence) };
 
   async function resolveData(
     tx: DbTransaction,
     offerIds: string[],
     context: OfferScopeData["context"],
     now: Date,
-  ): Promise<ReviewData> {
+  ): Promise<Verify> {
     const offers = await listOffers({ offerIds }, tx);
     const data = { offers, context, asOf: madrid.format(now) };
-    if (typeof reader === "function")
-      return { ...data, claims: await reader(offers) };
-    return { verify: (scope) => reader.verify(scope, data) };
+    if (typeof reader !== "function")
+      return (scope) => reader.verify(scope, data);
+    const claims = await reader(offers);
+    return (scope) => {
+      const current = resolveOfferScope(scope, { ...data, claims });
+      if (current.status !== "accredited") return current;
+      const hasDeadlines = offers.find((o) => o.id === scope.offerId)
+        ?.callDeadlines.length;
+      return {
+        status: current.status,
+        reference: current.reference,
+        deadlines: hasDeadlines
+          ? { baseRevision: current.reference.revision, assignments: null }
+          : undefined,
+      };
+    };
   }
 
   async function save(actor: Actor, input: unknown, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
-    return getDb().transaction(async (tx) => {
+    let inserted: [string, DeadlineEvidence] | undefined;
+    const result = await getDb().transaction(async (tx) => {
       if (!(await lockAccountForWrite(tx, actor.userId))) return denied;
       const context = await currentContext(tx, actor.userId);
       if (!context || !allowed(actor, actor.userId, context.institutionId, now))
@@ -157,9 +202,8 @@ export function createSavedOfferService(
       const s = parsed.data;
       if (s.originInstitutionId === s.destinationInstitutionId)
         return unavailable;
-      const data = await resolveData(tx, [s.offerId], context, now);
-      const resolved =
-        "claims" in data ? resolveOfferScope(s, data) : data.verify(s);
+      const verify = await resolveData(tx, [s.offerId], context, now);
+      const resolved = verify(s);
       if (resolved.status !== "accredited") return unavailable;
       const { scope, revision } = resolved.reference;
       const [created] = await tx
@@ -182,9 +226,17 @@ export function createSavedOfferService(
           },
           tx,
         );
+        inserted = [
+          evidenceKey(created),
+          resolved.deadlines ?? { baseRevision: revision, assignments: null },
+        ];
         return {
           ok: true,
-          selection: originalSelection(created, data, resolved.reference),
+          selection: {
+            id: created.id,
+            original: resolved.reference,
+            reason: null,
+          },
         } as const;
       }
       // A retry never refreshes the original revision, even if terms changed.
@@ -195,10 +247,13 @@ export function createSavedOfferService(
       return existing
         ? ({
             ok: true,
-            selection: originalSelection(existing, data, resolved.reference),
+            selection: originalSelection(existing, verify, history, resolved),
           } as const)
         : unavailable;
     });
+    // Nothing survives a rolled-back insertion or replaces a prior snapshot.
+    if (inserted) history.set(...inserted);
+    return result;
   }
 
   async function read(actor: Actor, now: Date, id?: string) {
@@ -229,7 +284,7 @@ export function createSavedOfferService(
         )
       )
         return denied;
-      const data = await resolveData(
+      const verify = await resolveData(
         tx,
         [...new Set(rows.map((r) => r.offerId))],
         context,
@@ -237,7 +292,7 @@ export function createSavedOfferService(
       );
       return {
         ok: true,
-        selections: rows.map((row) => originalSelection(row, data)),
+        selections: rows.map((row) => originalSelection(row, verify, history)),
       } as const;
     });
   }
@@ -254,7 +309,8 @@ export function createSavedOfferService(
   async function remove(actor: Actor, id: string, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
     if (!z.uuid().safeParse(id).success) return denied;
-    return getDb().transaction(async (tx) => {
+    let removedKey: string | undefined;
+    const result = await getDb().transaction(async (tx) => {
       const owned = and(
         eq(savedOffer.userId, actor.userId),
         eq(savedOffer.id, id),
@@ -281,8 +337,11 @@ export function createSavedOfferService(
         },
         tx,
       );
+      removedKey = evidenceKey(row);
       return { ok: true, id: removed.id } as const;
     });
+    if (removedKey) history.delete(removedKey);
+    return result;
   }
 
   return {
