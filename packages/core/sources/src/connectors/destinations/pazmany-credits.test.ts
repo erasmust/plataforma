@@ -275,16 +275,16 @@ describe("FU-06 · single-course PDF credits", () => {
   });
 
   it.each([
-    "- TBD (elective; LECTURER: FICTICIO)",
-    "— N/A [elective; LECTURER: FICTICIO]",
-    "or tba (LECTURER: FICTICIO)",
-    "+ unknown[COORDINATOR: FICTICIO]",
-    "pending (optional; LECTURERS: FICTICIO",
+    "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO)",
+    "ECTS CREDIT VALUE — N/A [elective; LECTURER: FICTICIO]",
+    "ECTS CREDIT VALUE or tba (LECTURER: FICTICIO)",
+    "ECTS CREDIT VALUE + unknown[COORDINATOR: FICTICIO]",
+    "ECTS CREDIT VALUE pending (optional; LECTURERS: FICTICIO",
+    "Credit points - (LECTURER: FICTICIO)",
+    "Credits value / - [optional; LECTURER: FICTICIO]",
   ])("records the declaration lost inside %s", async (value) => {
     const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
-    const pages = (suffix: string) => [
-      [...rows, `ECTS CREDIT VALUE ${suffix}`],
-    ];
+    const pages = (line: string) => [[...rows, line]];
     const result = await extractPages(pages(value));
     expect(result.fields.credits).toBeNull();
     expect(result.qualityReport.needsReview).toBe(true);
@@ -539,6 +539,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS CREDIT VALUE",
     "ECTS CREDIT VALUE:",
     "ECTS CREDITS",
+    "Credits value",
     "CREDITS:",
   ])(
     "requires review without quoting the empty label %s as a value",
@@ -551,6 +552,20 @@ describe("FU-06 · single-course PDF credits", () => {
       ).toMatchObject([{ text: "3", locator: { page: 1 } }]);
     },
   );
+
+  it("keeps a detached Credit points label separate across a heading", async () => {
+    const result = await extract(
+      credit,
+      "COURSE DESCRIPTION",
+      "Evidencia.",
+      "Credit points",
+    );
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
+      [{ text: "3", locator: { page: 1 } }],
+    );
+  });
 
   it("ends credit continuation at the excluded directory pages", async () => {
     const pages = [
@@ -717,6 +732,7 @@ describe("FU-06 · single-course PDF credits", () => {
     ["+ CATS", false, credit],
     ["= CP", true, credit],
     ["4 credit points", false, credit],
+    ["Credit points", false, credit],
     ["~ 4 ECTS", true, credit],
     ["± 1", false, credit],
     ["4 / 5 ECTS", true, credit],
@@ -881,9 +897,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.5");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.6");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.5",
+      "pazmany-itk-pdf-norm@1.3.6",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

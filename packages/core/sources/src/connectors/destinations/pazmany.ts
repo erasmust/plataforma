@@ -12,6 +12,7 @@ import {
   pazmanyCourseBreaks,
   pazmanyCreditContinuations,
   pazmanyCreditRule,
+  pazmanyStaffLine,
   readPazmanyCards,
 } from "./pazmany-cards.ts";
 
@@ -21,7 +22,7 @@ export const PAZMANY_MIN_INTERVAL_SECONDS = 5;
 export const PAZMANY_DEFAULT_BASE_URL =
   "https://itk.ppke.hu/en/courses-in-english";
 export const PAZMANY_LEGAL_NOTICE_URL = "https://itk.ppke.hu/en/impressum";
-const PAZMANY_VERSION = "1.3.5";
+const PAZMANY_VERSION = "1.3.6";
 export const PAZMANY_NORMALIZER_VERSION = `pazmany-itk-pdf-norm@${PAZMANY_VERSION}`;
 /** FU-06: pages 11–12 hold the coordinators directory ("COORDINATORS AND TUITION FEES"). */
 export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
@@ -62,7 +63,7 @@ export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
       /^COORDINATORS?\b/i,
     ],
     inlineLabelPatterns: [/^LECTURER(?:S)?$/i, /^COORDINATOR(?:S)?$/i],
-    inlineLinePatterns: [/\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/i],
+    inlineLinePatterns: [pazmanyStaffLine],
   },
   placeholderPatterns: [/^n\.?a\.?$/i, /^not\s+applicable\.?$/i],
   fields: {

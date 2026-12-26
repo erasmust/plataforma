@@ -26,6 +26,18 @@ const missingMarker =
   /(?:(?:n[./]?a|not (?:applicable|available)|none|null|tbd|tba|tbc|n\.? ?d|variable|pending|unknown)\.?|[?.…-]+)/
     .source;
 const missingValue = `${missingMarker}(?:$| ?${trailingNote})`;
+
+// pdfRowEvidence checks only the prefix before the staff match. If a
+// pending value's note contains that role, discard the note from its
+// opener so the prefix still ends at the marker. Never cross a closed note.
+const staff = /\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/.source;
+// Check the opener before looking back over a possible run of punctuation.
+const pendingNotePrefix = String.raw`(?=\(|\[)(?<=${missingMarker} ?)(?:\([^()]*?|\[[^[\]]*?)`;
+export const pazmanyStaffLine = new RegExp(
+  `(?:${pendingNotePrefix})?${staff}`,
+  "i",
+);
+
 function extensionAfter(operator: string, value: string) {
   return `${operator} ?(?:$|${value}|${missingValue})`;
 }
@@ -70,8 +82,9 @@ const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative})`
 // Without explicit ECTS, retain the label so the exact check rejects the
 // entire declaration, even if a different row supplies a valid number.
 export const pazmanyCreditRule = {
+  // Keep VALUE and POINTS in the label even if cleanup trimmed a trailing dash.
   labelPattern: new RegExp(
-    String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?=$|(?: (?:VALUE|POINTS?))? ?${valueStart}))`,
+    String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?: (?:VALUE|POINTS?))?(?=$| ?${valueStart}))`,
     "i",
   ),
   matchWholeLine: true,
