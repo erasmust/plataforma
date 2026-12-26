@@ -1536,6 +1536,31 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     expect(projection?.partial).toBe(true);
   });
 
+  it("preserves academic topics and practical work without trusting arbitrary nouns or names", async () => {
+    const topics = "Entwurfsmuster und Testverfahren.";
+    const practical = "Im Praktikum werden Datenmodelle geprüft.";
+    const { result, projection } = await checkPdfEvidence(
+      [
+        [
+          ...base,
+          `${topics} Dozent: Ficticio Uno`,
+          practical,
+          "Ficticio und Fabulado.",
+          "Im Praktikum werden Ficticio Dos geprüft.",
+          ...next,
+        ],
+      ],
+      "contents",
+      [
+        { page: 1, text: topics },
+        { page: 1, text: practical },
+      ],
+    );
+    expect(result.fields.contents).toBe(`${topics}\n${practical}`);
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(projection?.partial).toBe(true);
+  });
+
   it("withholds an ambiguous continuation but preserves a subsequent academic sentence", async () => {
     const more = "Studierende validieren die Modelle.";
     const input = {
@@ -1982,6 +2007,33 @@ describe("FU-08 · qualified teaching language", () => {
     const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
     expect(result.fields.languages).toEqual(["Deutsch"]);
   });
+
+  it.each([
+    ["Language of instruction", "Portuguese"],
+    ["Language", "French"],
+    ["Lehrsprache", "Portugiesisch"],
+  ])(
+    "recognizes a simple language only in a dedicated field %s / %s",
+    async (label, value) => {
+      const { result } = await checkPdfEvidence(
+        [[`${label}: ${value}`]],
+        "languages",
+        [{ page: 1, text: value }],
+      );
+      expect(result.fields.languages).toEqual([value]);
+    },
+  );
+
+  it.each(["Unknown", "Optional", "Portuguese if requested.", "French?"])(
+    "does not infer a language from a single arbitrary or qualified value %s",
+    async (value) => {
+      const text = `Language of instruction: ${value}`;
+      await checkConditionalLanguage(
+        [[englishMethods, text]],
+        [{ page: 1, text }],
+      );
+    },
+  );
 
   it.each([
     [
