@@ -1,5 +1,5 @@
 /**
- * Colour theme preference (MA-03). The tokens in globals.css use light-dark():
+ * Colour theme preference (MA-04). The tokens in globals.css use light-dark():
  * without `data-theme` the page follows the operating system; with it, the
  * chosen mode wins. The preference lives only in this browser (localStorage);
  * it is not personal data and is never sent to the server.
