@@ -316,6 +316,88 @@ describe("analysis-llm (FakeAiAdapter & partial fallback on AI off / budget / er
     expect(adapter.structuredCalls).toHaveLength(1);
   });
 
+  it("rejects a grouped phone in a destination fragment before estimation or storage with a populated cache", async () => {
+    const adapter = new FakeAiAdapter({
+      onGenerateStructured: () => ({ blocks: [], doubts: [] }),
+    });
+    const store = createTestStore();
+    const estimate = vi.spyOn(adapter, "estimateStructuredMaxCostMicroEur");
+    const prepare = vi.spyOn(store, "prepareOperation");
+    const settle = vi.spyOn(store, "settleReservation");
+    const [fragment] = makeFragments();
+    if (!fragment) throw new Error("Missing destination fragment");
+    const input = {
+      aiPort: createAiPort({
+        adapter,
+        store,
+        config: {
+          aiEnabled: true,
+          monthlyBudgetMicroEur: 1_000_000,
+          budgetWarningRatio: 0.8,
+        },
+      }),
+      originEditions: [{ ...makeOriginEdition(), code: "ORG-abcdfg" }],
+      destinationEditions: [
+        { ...makeDestinationEdition(), code: "DST-ghijkl" },
+      ],
+      fragments: [fragment],
+      rules: [],
+      asOf: "2026-10-01",
+      scope: {
+        institutionId: INST_ORIG,
+        centreId: null,
+        degreeId: DEGREE_ORIG,
+        studyPlanId: null,
+      },
+      mobilityPeriod: "S1" as const,
+      studentLanguages: ["Inglés"],
+    };
+    const expectOnlyCleanOperation = () => {
+      expect(estimate).toHaveBeenCalledOnce();
+      expect(prepare).toHaveBeenCalledOnce();
+      expect(adapter.callCount).toBe(1);
+      expect(settle).toHaveBeenCalledOnce();
+      expect(store.runs).toHaveLength(1);
+      expect(store.reservations).toHaveLength(1);
+      expect(store.settlements.size).toBe(1);
+      expect(store.reconciliations.size).toBe(0);
+      expect(store.cache.size).toBe(1);
+    };
+
+    const clean = await computeDestinationAnalysis(input);
+    expect(clean.isPartial).toBe(false);
+    const payload = adapter.structuredCalls[0]?.prompt.userPayload;
+    expect(payload).toContain("origin:ORG-abcdfg");
+    expect(payload).toContain("destination:DST-ghijkl");
+    expect(payload).toContain(fragment.text);
+    expectOnlyCleanOperation();
+
+    const contact = "00999 (000) 0";
+    await expect(
+      computeDestinationAnalysis({
+        ...input,
+        fragments: [
+          {
+            ...fragment,
+            text: `${fragment.text} Contacto ficticio: ${contact}`,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "AI_PII_DETECTED",
+      violations: [
+        { kind: "phone", path: "structured_generation.documents[1].content" },
+      ],
+      message: expect.not.stringContaining(contact),
+    });
+    expectOnlyCleanOperation();
+
+    await expect(computeDestinationAnalysis(input)).resolves.toEqual(clean);
+    expect(store.runs.map((run) => run.cacheHit)).toEqual([false, true]);
+    expect(adapter.callCount).toBe(1);
+    expect(store.reservations).toHaveLength(1);
+  });
+
   it("completes with verified literal citations and recommended status using FakeAiAdapter", async () => {
     const adapter = new FakeAiAdapter({
       onGenerateStructured: () => ({
