@@ -31,7 +31,7 @@ export type CellView = {
   /** Another origin course of the selected block (N:M). */
   sibling: boolean;
   status: CellStatus;
-  /** The latest analysis is older than the saved selection. */
+  /** It has a result, but older than the saved selection. */
   previous: boolean;
   /** Only for cells with a block. */
   block: {
@@ -140,7 +140,7 @@ export function matrixView(home: StudentHome): MatrixView {
             cell.destinationId === selectedDestination &&
             cell.blockId === selectedBlock,
           status: statusOf(cell),
-          previous: cell.kind === "anterior",
+          previous: cell.kind === "anterior" && cell.blockId !== null,
           block:
             cell.kind === "bloque"
               ? {
@@ -218,11 +218,18 @@ export type EvidenceView =
       engineHref: string;
     }
   | {
-      /** Without a block, and why; or a result of a previous selection. */
-      kind: "sin_cubrir" | "sin_evaluar" | "sin_leer" | "anterior";
+      /** Without a block, and why. */
+      kind: "sin_cubrir" | "sin_evaluar" | "sin_leer";
       destination: string;
       course: string;
       engineHref: string;
+    }
+  | {
+      kind: "anterior";
+      destination: string;
+      course: string;
+      engineHref: string;
+      attempt: "analizando" | "fallido" | "terminado";
     }
   | { kind: "analizando" | "fallido"; destination: string; course: string }
   | {
@@ -260,7 +267,17 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
     case "fallido":
       return { kind: ev.cell, ...base };
     case "anterior":
-      return { kind: ev.cell, ...base, engineHref: engineHref(ev.blockId) };
+      return {
+        kind: ev.cell,
+        ...base,
+        engineHref: engineHref(ev.blockId),
+        attempt:
+          dest.analysis?.status === "failed"
+            ? "fallido"
+            : dest.totals
+              ? "terminado"
+              : "analizando",
+      };
     case "sin_leer":
       return { kind: ev.cell, ...base, engineHref: engineHref(null) };
     case "sin_evaluar":

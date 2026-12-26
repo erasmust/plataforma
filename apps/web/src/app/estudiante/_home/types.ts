@@ -193,7 +193,8 @@ export type NextStep =
   | { rule: "crear_borrador"; destinationId: string; draftId: string | null }
   | { rule: "guardar_version"; destinationId: string; draftId: string }
   | { rule: "propuesta_al_dia"; destinationId: string; draftId: string }
-  | { rule: "esperar_analisis"; destinationId: string };
+  /** `outdated`: asked before the saved selection, so it will not show its fit. */
+  | { rule: "esperar_analisis"; destinationId: string; outdated?: true };
 
 export type StudentHome = {
   asOf: string;

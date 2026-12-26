@@ -220,7 +220,9 @@ async function OtherEvidence({
           destination: ev.destination,
           coverage: ev.coverage,
         })
-      : t(ev.kind, { destination: ev.destination });
+      : ev.kind === "anterior"
+        ? t("anterior", { destination: ev.destination, attempt: ev.attempt })
+        : t(ev.kind, { destination: ev.destination });
   const cta =
     ev.kind === "sin_analisis"
       ? t("analyzeCta", { destination: ev.destination })

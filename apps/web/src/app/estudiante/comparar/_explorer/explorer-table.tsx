@@ -163,7 +163,7 @@ export async function FitTable({
                   >
                     <span className="block md:max-w-[22rem]">
                       {outdated
-                        ? t("outdated")
+                        ? t("outdated", { kind: row.analysis.kind })
                         : t("waiting", { kind: row.analysis.kind })}
                     </span>
                     {outdated ? (

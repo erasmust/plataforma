@@ -382,9 +382,11 @@ describe("student home: only what the analysis really evaluated (M6-19)", () => 
           Array(5).fill("anterior"),
         );
         const cells = matrixView(home).rows.map((r) => r.cells[0]);
-        expect(cells.map((c) => [c?.status, c?.previous, c?.block])).toEqual(
-          Array(5).fill(["sin_analisis", true, null]),
+        expect(cells.map((c) => [c?.status, c?.block])).toEqual(
+          Array(5).fill(["sin_analisis", null]),
         );
+        // Only «is» had no result then either.
+        expect(cells.filter((c) => c?.previous)).toHaveLength(4);
         expect(home.destinations[0]?.totals?.sinBloque).toBe("0");
         // The old block stays one click away, with nothing to add from here.
         expect(evidenceView(home)).toMatchObject({
@@ -398,6 +400,41 @@ describe("student home: only what the analysis really evaluated (M6-19)", () => 
           analysisId: "a-bo",
         });
       }
+  });
+});
+
+describe("student home: a course added after asking for the analysis (M6-19)", () => {
+  it("is neither being analysed nor failed", () => {
+    const base = sources({ screening: [], query: { destinationId: "lo" } });
+    if (!base.context) throw new Error("unexpected");
+    // Asked with the other four; «is» was added afterwards.
+    const context = {
+      ...base.context,
+      updatedAt: new Date("2026-12-03T11:00:00Z"),
+    };
+    for (const [status, attempt, step] of [
+      ["queued", "analizando", { rule: "esperar_analisis", outdated: true }],
+      ["running", "analizando", { rule: "esperar_analisis", outdated: true }],
+      ["failed", "fallido", { rule: "reintentar_analisis" }],
+    ] as const) {
+      const home = buildStudentHome({
+        ...base,
+        context,
+        query: { destinationId: "lo", courseId: "is" },
+        interests: base.interests.filter(
+          (i) => i.destinationInstitutionId === "lo",
+        ),
+        analyses: [analysis("a-lo", "lo", status, [], "2026-12-03T10:00:00Z")],
+      });
+      expect(
+        matrixView(home).rows.map((r) => [
+          r.cells[0]?.status,
+          r.cells[0]?.previous,
+        ]),
+      ).toEqual(Array(5).fill(["sin_analisis", false]));
+      expect(evidenceView(home)).toMatchObject({ kind: "anterior", attempt });
+      expect(home.nextStep).toMatchObject(step);
+    }
   });
 });
 

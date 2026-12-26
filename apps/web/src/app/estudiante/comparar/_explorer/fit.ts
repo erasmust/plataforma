@@ -30,7 +30,7 @@ export type CourseFit = {
   courses: FitCourse[];
   /** Cells in the order of `courses`; no entry without an analysis. */
   byDestination: ReadonlyMap<string, FitCell[]>;
-  /** Results older than the current selection: destination to its analysis. */
+  /** Attempts and results older than the current selection: destination to its analysis. */
   outdated: ReadonlyMap<string, string>;
 };
 

@@ -727,7 +727,11 @@ export function decideNextStep(input: {
 
   const destinationId = input.focusDestination;
   if (!isReadable(input.focusAnalysis))
-    return { rule: "esperar_analisis", destinationId };
+    return {
+      rule: "esperar_analisis",
+      destinationId,
+      ...(input.focusOutdated ? { outdated: true } : {}),
+    };
   if (input.focusOutdated)
     return {
       rule: "repetir_analisis",

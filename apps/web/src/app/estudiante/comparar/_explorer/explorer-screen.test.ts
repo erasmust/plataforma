@@ -83,9 +83,11 @@ async function render(
   params: Parameters<typeof parseExplorerQuery>[0],
   {
     unread = {},
+    outdated = {},
     ...over
   }: Partial<ExplorerInput> & {
     unread?: { offer?: boolean; own?: boolean };
+    outdated?: Record<string, string>;
   } = {},
 ) {
   const path = "/estudiante/comparar";
@@ -102,7 +104,7 @@ async function render(
   const fit: CourseFit = {
     courses: [{ courseId: "net", title: "Redes I", code: "N1" }],
     byDestination: new Map(),
-    outdated: new Map(),
+    outdated: new Map(Object.entries(outdated)),
   };
   const stream = await renderToReadableStream(
     createElement(ExplorerViewSection as never, {
@@ -195,5 +197,31 @@ describe("destinations chosen to compare (M6-20)", () => {
       { label: "Renuncia" },
     ])
       expect(await changes(over)).toContain("Plazos con fuente");
+  });
+});
+
+describe("an attempt older than the selection (M6-20)", () => {
+  it("does not promise the fit when it ends, nor offers it as today's", async () => {
+    const attempt = (status: "running" | "failed") => ({
+      analyses: [
+        {
+          id: "a1",
+          destinationInstitutionId: "bo",
+          status,
+          isPartial: false,
+          createdAt: new Date("2026-12-01T10:00:00Z"),
+          blocks: [],
+        },
+      ],
+    });
+    const outdated = { bo: "/estudiante/analisis/a1" };
+    const promise = "El encaje aparecerá aquí al terminar";
+    expect(await render({}, attempt("running"))).toContain(promise);
+    const running = await render({}, { ...attempt("running"), outdated });
+    expect(running).not.toContain(promise);
+    expect(running).toContain("se pidió antes de tu selección actual");
+    expect(await render({}, { ...attempt("failed"), outdated })).toContain(
+      "no se pudo completar y es anterior a tu selección actual",
+    );
   });
 });
