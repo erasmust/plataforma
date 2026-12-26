@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   capture,
   context,
@@ -12,7 +12,10 @@ import {
   createOfferEditionVerifier,
   type OfferEditionData,
 } from "./offer-edition.ts";
-import { inventoryOfferEditions } from "./offer-inventory.ts";
+import {
+  compareOfferInventories,
+  inventoryOfferEditions,
+} from "./offer-inventory.ts";
 import type { AssertionEvidenceRef } from "./reviewed-assertion.ts";
 
 const current = { context, asOf: "2026-10-01", offers: [offer()] };
@@ -593,6 +596,139 @@ function twoSites() {
   });
   return { data, today, south, otherLink };
 }
+
+describe("D39 offer inventory comparison", () => {
+  it("matches individual inventories in either order, including unreviewed sites and gaps", () => {
+    const { data, today, south } = twoSites();
+    data.links.push({ ...link, editionId: "no-guide" });
+    const requests = [
+      { scope },
+      { scope: { ...scope, siteId: "NORTH" }, selection: [] },
+      { scope: south, selection: ["missing", "edition", "edition"] },
+      { scope: south, selection: [] },
+      { scope, selection: ["edition", "EDITION"] },
+    ];
+    const expected = requests.map(({ scope, selection }) =>
+      inventoryOfferEditions(data, scope, today, selection),
+    );
+    const results = compareOfferInventories(data, requests, today);
+    expect(results).toStrictEqual(expected);
+    expect(
+      compareOfferInventories(data, requests.toReversed(), today),
+    ).toStrictEqual(expected.toReversed());
+    expect(results).toMatchObject([
+      {
+        basis: "batch",
+        entries: [
+          {
+            result: pending("missing_link"),
+            otherOffers: [{ status: "accredited" }],
+          },
+          { result: pending("missing_edition") },
+        ],
+      },
+      pending("missing_review"),
+      {
+        basis: "selection",
+        entries: [
+          { result: pending("missing_edition") },
+          { result: { status: "accredited" } },
+        ],
+      },
+      { basis: "selection", entries: [] },
+      { entries: [{ editionId: null, result: pending("ambiguous_edition") }] },
+    ]);
+  });
+
+  it("distinguishes an empty batch from an empty selection for the same site", () => {
+    const data = { ...fixture(), editions: [], links: [] };
+    const requests = [{ scope }, { scope, selection: [] }];
+    expect(compareOfferInventories(data, requests, current)).toMatchObject([
+      { basis: "batch", entries: [] },
+      { basis: "selection", entries: [] },
+    ]);
+  });
+
+  it("prepares once per nonempty comparison and reads the next snapshot afresh", async () => {
+    const { data, today, south, otherLink } = twoSites();
+    const requests = [{ scope }, { scope: south }, { scope: south }];
+    const prepare = vi.spyOn(
+      await import("./offer-edition.ts"),
+      "createOfferEditionVerifier",
+    );
+    try {
+      expect(compareOfferInventories(data, [], today)).toEqual([]);
+      expect(prepare).not.toHaveBeenCalled();
+      const results = compareOfferInventories(data, requests, today);
+      expect(prepare).toHaveBeenCalledTimes(1);
+      data.links.push(otherLink);
+      expect(compareOfferInventories(data, requests, today)).toMatchObject([
+        { entries: [{ result: pending("missing_link"), otherOffers: [] }] },
+        { entries: [{ result: pending("ambiguous_link") }] },
+        { entries: [{ result: pending("ambiguous_link") }] },
+      ]);
+      expect(prepare).toHaveBeenCalledTimes(2);
+      expect(results[2]).toMatchObject({
+        entries: [{ result: { status: "accredited" } }],
+      });
+    } finally {
+      prepare.mockRestore();
+    }
+  });
+
+  it("isolates sibling evidence and repeated inventories from mutations", () => {
+    const { data, today, south } = twoSites();
+    const requests = [{ scope }, { scope: south }, { scope: south }];
+    const [north, first, repeated] = compareOfferInventories(
+      data,
+      requests,
+      today,
+    );
+    const expected = inventoryOfferEditions(data, south, today);
+    if (north?.status !== "ready" || first?.status !== "ready")
+      throw Error("Missing offers");
+    const sibling = north.entries[0]?.otherOffers[0];
+    const local = first.entries[0]?.result;
+    if (!sibling || local?.status !== "accredited")
+      throw Error("Missing evidence");
+    sibling.citation.reviewDecidedAt.setTime(0);
+    Object.assign(sibling.reference.scope, { siteId: "changed" });
+    expect(first).toStrictEqual(expected);
+    local.guideCitation.reviewDecidedAt.setTime(0);
+    first.citations.scope.reviewDecidedAt.setTime(0);
+    Object.assign(first.reference.scope, { siteId: "changed" });
+    first.entries.length = 0;
+    expect(repeated).toStrictEqual(expected);
+    expect(inventoryOfferEditions(data, south, today)).toStrictEqual(expected);
+  });
+
+  it("keeps a different guide year and its citations local, even with an empty sibling selection", () => {
+    const { data, today, south, otherLink } = twoSites();
+    for (const row of data.editions) row.academicYear = "2025-26";
+    for (const row of data.publications) row.version.academicYear = "2025-26";
+    const results = compareOfferInventories(
+      data,
+      [{ scope, selection: [] }, { scope: south }],
+      today,
+    );
+    expect(results).toStrictEqual([
+      inventoryOfferEditions(data, scope, today, []),
+      inventoryOfferEditions(data, south, today),
+    ]);
+    expect(results[1]).toMatchObject({
+      entries: [
+        {
+          result: {
+            ...pending("guide_year_mismatch"),
+            guideYear: "2025-26",
+            citation: { sourceQuote: otherLink.citation.sourceQuote },
+            guideCitation: { sourceQuote: "Código M1." },
+          },
+        },
+      ],
+    });
+  });
+});
 
 describe("D39 offer inventory from reviewed evidence", () => {
   it("keeps both citations with the right edition in a mixed selection", () => {
