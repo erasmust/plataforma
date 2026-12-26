@@ -3,6 +3,7 @@ import {
   capture,
   context,
   offer,
+  ref,
   review,
   scope,
 } from "../../../../tests/fixtures/offer-conditions.ts";
@@ -11,6 +12,7 @@ import {
   createOfferEditionVerifier,
   type OfferEditionData,
 } from "./offer-edition.ts";
+import { inventoryOfferEditions } from "./offer-inventory.ts";
 import type { AssertionEvidenceRef } from "./reviewed-assertion.ts";
 
 const current = { context, asOf: "2026-10-01", offers: [offer()] };
@@ -336,6 +338,10 @@ describe("D39 reviewed links for exact editions", () => {
     expect(resolve(previous)).toEqual({
       ...pending("guide_year_mismatch"),
       guideYear: "2025-26",
+      citation: expect.objectContaining({
+        sourceQuote: link.citation.sourceQuote,
+      }),
+      guideCitation: expect.objectContaining({ sourceQuote: "Código M1." }),
     });
     const otherScope = { ...scope, siteId: "NORTH" };
     for (const other of [
@@ -523,6 +529,8 @@ describe("D39 reviewed links for exact editions", () => {
     const result = verify(selector, current);
     if (result.status !== "ready") throw Error(result.reason);
     selector.siteId = "other";
+    Object.assign(result.reference.scope, { siteId: "other" });
+    result.citations.scope.reviewDecidedAt.setTime(0);
     const first = result.resolve("edition");
     expect(first.status).toBe("accredited");
     if (first.status !== "accredited") throw Error(first.reason);
@@ -532,5 +540,586 @@ describe("D39 reviewed links for exact editions", () => {
     expect(result.resolve("edition")).toEqual(resolve());
     expect(result.resolve("unknown")).toEqual(pending("missing_edition"));
     expect(result.resolve("edition")).toEqual(resolve());
+  });
+});
+
+function twoSites() {
+  const south = { ...scope, offerId: "second", siteId: "south" };
+  const southQuote = "Plazas 2026-27. Grado A, sede Sur, S1. Dos plazas.";
+  const other = {
+    ...offer(),
+    id: south.offerId,
+    destinationCentreId: south.siteId,
+    sourceQuote: southQuote,
+  };
+  const annex = capture();
+  annex.fragments.push({ id: "south", field: "section", text: southQuote });
+  const otherReview = review({
+    scope: south,
+    offer: other,
+    scopeCitation: {
+      ...ref("scope"),
+      fragmentId: "south",
+      sourceQuote: southQuote,
+    },
+  });
+  const today = { ...current, offers: [offer(), other] };
+  const conditions = [review(), otherReview];
+  const result = createOfferConditionsVerifier(conditions, [annex])(
+    south,
+    today,
+  );
+  if (result.status !== "accredited") throw Error(result.reason);
+  const otherLink = {
+    ...link,
+    reference: result.reference,
+    citation: {
+      ...link.citation,
+      fragmentId: "south-entry",
+      sourceQuote: "Oferta B, sede Sur, S1 de 2026-27. Incluye M1, edición A.",
+    },
+  };
+  const list = structuredClone(listing);
+  list.fragments.push({
+    id: "south-entry",
+    field: "section",
+    text: otherLink.citation.sourceQuote,
+  });
+  const data = structuredClone({
+    ...fixture(),
+    conditions,
+    captures: [annex, guide, list],
+    links: [otherLink],
+  });
+  return { data, today, south, otherLink };
+}
+
+describe("D39 offer inventory from reviewed evidence", () => {
+  it("keeps both citations with the right edition in a mixed selection", () => {
+    const second = {
+      ...edition,
+      editionId: "second-edition",
+      courseId: "second-course",
+      code: "M2",
+      title: "Segunda materia",
+      fieldFragmentRefs: { code: ["code-two"] },
+    };
+    const secondPublication = {
+      ...publication,
+      version: structuredClone(second),
+      citation: {
+        ...publication.citation,
+        fragmentId: "code-two",
+        sourceQuote: "Código M2.",
+      },
+    };
+    const secondLink = {
+      ...link,
+      editionId: second.editionId,
+      courseId: second.courseId,
+      citation: {
+        ...link.citation,
+        fragmentId: "entry-two",
+        sourceQuote:
+          "Oferta A, sede Norte, S1 de 2026-27. Incluye M2, edición B.",
+      },
+    };
+    const data = {
+      conditions: [review()],
+      links: [secondLink, link],
+      editions: [edition, second],
+      publications: [secondPublication, publication],
+      captures: [
+        capture(),
+        {
+          ...guide,
+          fragments: [
+            ...guide.fragments,
+            { id: "code-two", field: "code", text: "Código M2." },
+          ],
+        },
+        {
+          ...listing,
+          fragments: [
+            ...listing.fragments,
+            {
+              id: "entry-two",
+              field: "section",
+              text: secondLink.citation.sourceQuote,
+            },
+          ],
+        },
+      ],
+    };
+    const selection = [second.editionId, edition.editionId, second.editionId];
+    expect(
+      inventoryOfferEditions(data, scope, current, selection),
+    ).toMatchObject({
+      basis: "selection",
+      entries: [
+        {
+          editionId: second.editionId,
+          result: {
+            status: "accredited",
+            courseId: "second-course",
+            citation: {
+              fragmentId: "entry-two",
+              sourceQuote: secondLink.citation.sourceQuote,
+            },
+            guideCitation: {
+              fragmentId: "code-two",
+              sourceQuote: "Código M2.",
+            },
+          },
+        },
+        { editionId: edition.editionId, result: resolve() },
+      ],
+    });
+  });
+
+  it("does not repair case, expose rejected identifiers or transfer a link across periods", () => {
+    const data = fixture();
+    const wrongPeriod = {
+      ...link,
+      reference: {
+        ...link.reference,
+        scope: { ...scope, period: "S2" as const },
+      },
+    };
+    expect(
+      inventoryOfferEditions({ ...data, links: [wrongPeriod] }, scope, current),
+    ).toMatchObject({
+      entries: [{ result: pending("missing_link"), otherOffers: [] }],
+    });
+    expect(
+      inventoryOfferEditions(
+        { ...data, links: [{ ...link, editionId: "EDITION" }] },
+        scope,
+        current,
+      ),
+    ).toMatchObject({
+      entries: [
+        {
+          editionId: "edition",
+          result: pending("missing_link"),
+          otherOffers: [],
+        },
+      ],
+    });
+    expect(
+      inventoryOfferEditions(data, scope, current, ["EDITION"]),
+    ).toMatchObject({
+      entries: [{ editionId: "EDITION", result: pending("missing_edition") }],
+    });
+    for (const ids of [
+      ["edition", "EDITION"],
+      ["EDITION", "edition"],
+      ["Edition", "EDITION"],
+      ["EDITION", "Edition"],
+    ]) {
+      expect(inventoryOfferEditions(data, scope, current, ids)).toMatchObject({
+        entries: [{ editionId: null, result: pending("ambiguous_edition") }],
+      });
+    }
+    const unsafe = "test@example.invalid";
+    const result = inventoryOfferEditions(data, scope, current, [unsafe]);
+    expect(result).toMatchObject({
+      entries: [{ editionId: null, result: pending("missing_edition") }],
+    });
+    expect(JSON.stringify(result)).not.toContain(unsafe);
+  });
+
+  it.each([
+    ["edition", "EDITION"],
+    ["EDITION", "edition"],
+  ])("redacts batch edition collisions in order %s, %s", (first, second) => {
+    const editions = [first, second].map((editionId) => ({
+      ...edition,
+      editionId,
+    }));
+    const result = inventoryOfferEditions(
+      { ...fixture(), editions },
+      scope,
+      current,
+    );
+    expect(result).toMatchObject({
+      entries: [
+        {
+          editionId: null,
+          result: pending("ambiguous_edition"),
+          otherOffers: [],
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ["Missing", "MISSING"],
+    ["MISSING", "Missing"],
+  ])("redacts batch links without a guide in order %s, %s", (first, second) => {
+    const links = [first, second].map((editionId) => ({ ...link, editionId }));
+    const result = inventoryOfferEditions(
+      { ...fixture(), editions: [], links },
+      scope,
+      current,
+    );
+    expect(result).toMatchObject({
+      entries: [
+        {
+          editionId: null,
+          result: pending("missing_edition"),
+          otherOffers: [],
+        },
+      ],
+    });
+  });
+
+  it("keeps batch collisions separate from a verified sibling in every duplicate order", () => {
+    const { data, today, otherLink } = twoSites();
+    const repeated = [
+      ["item", "item", "ITEM"],
+      ["item", "ITEM", "item"],
+      ["ITEM", "item", "item"],
+    ];
+    for (const guides of repeated) {
+      for (const listings of repeated) {
+        const batch = {
+          ...data,
+          editions: [
+            ...guides.map((id) => ({ ...edition, editionId: `guide-${id}` })),
+            edition,
+          ],
+          links: [
+            ...listings.map((id) => ({ ...link, editionId: `link-${id}` })),
+            otherLink,
+          ],
+        };
+        expect(inventoryOfferEditions(batch, scope, today)).toMatchObject({
+          entries: [
+            {
+              editionId: null,
+              result: pending("ambiguous_edition"),
+              otherOffers: [],
+            },
+            {
+              editionId: "edition",
+              result: pending("missing_link"),
+              otherOffers: [
+                { status: "accredited", reference: otherLink.reference },
+              ],
+            },
+            {
+              editionId: null,
+              result: pending("missing_edition"),
+              otherOffers: [],
+            },
+          ],
+        });
+      }
+    }
+  });
+
+  it("preserves exact duplicates and gives a known edition priority over link spelling", () => {
+    const data = fixture();
+    const wrongCase = { ...link, editionId: "EDITION" };
+    for (const links of [
+      [link, wrongCase],
+      [wrongCase, link],
+      [link, link],
+    ]) {
+      expect(
+        inventoryOfferEditions({ ...data, links }, scope, current),
+      ).toMatchObject({
+        entries: [{ editionId: "edition", result: pending("ambiguous_link") }],
+      });
+    }
+    expect(
+      inventoryOfferEditions(
+        { ...data, editions: [edition, edition] },
+        scope,
+        current,
+      ),
+    ).toMatchObject({
+      entries: [{ editionId: "edition", result: pending("ambiguous_edition") }],
+    });
+    const outside = {
+      ...wrongCase,
+      reference: { ...link.reference, scope: { ...scope, siteId: "south" } },
+    };
+    expect(
+      inventoryOfferEditions(
+        { ...data, editions: [], links: [outside, link, link] },
+        scope,
+        current,
+      ),
+    ).toMatchObject({
+      entries: [{ editionId: "edition", result: pending("missing_edition") }],
+    });
+  });
+
+  it("distinguishes a missing link from evidence only for another site", () => {
+    const { data, today, south, otherLink } = twoSites();
+    const north = inventoryOfferEditions(data, scope, today);
+    expect(north).toMatchObject({
+      status: "ready",
+      basis: "batch",
+      reference: reviewed.reference,
+      citations: reviewed.citations,
+      entries: [
+        {
+          editionId: "edition",
+          result: pending("missing_link"),
+          otherOffers: [
+            {
+              status: "accredited",
+              reference: otherLink.reference,
+              citation: { sourceQuote: otherLink.citation.sourceQuote },
+              guideCitation: { sourceQuote: "Código M1." },
+            },
+          ],
+        },
+      ],
+    });
+    const target = inventoryOfferEditions(data, south, today);
+    expect(target).toMatchObject({
+      reference: otherLink.reference,
+      entries: [
+        {
+          result: { status: "accredited", reference: otherLink.reference },
+          otherOffers: [],
+        },
+      ],
+    });
+    data.links.push(structuredClone(link));
+    expect(inventoryOfferEditions(data, scope, today)).toMatchObject({
+      entries: [{ result: resolve(), otherOffers: [] }],
+    });
+    data.links.length = 0;
+    expect(inventoryOfferEditions(data, scope, today)).toMatchObject({
+      entries: [{ result: pending("missing_link"), otherOffers: [] }],
+    });
+  });
+
+  it.each([
+    ["missing_link", []],
+    [
+      "link_version_mismatch",
+      [{ ...link, reference: { scope, revision: "old" } }],
+    ],
+    ["ambiguous_link", [link, { ...link, editionId: "EDITION" }]],
+  ] as const)(
+    "isolates North and NORTH in the inventory when north has %s",
+    (reason, local) => {
+      const { data, today, otherLink } = twoSites();
+      const variants = ["North", "NORTH"].map((siteId) => ({
+        ...link,
+        reference: { ...link.reference, scope: { ...scope, siteId } },
+      }));
+      const south = {
+        status: "accredited",
+        reference: otherLink.reference,
+        citation: { sourceQuote: otherLink.citation.sourceQuote },
+        guideCitation: { sourceQuote: "Código M1." },
+      };
+      for (const order of [variants, variants.toReversed()]) {
+        for (let i = 0; i <= order.length; i++) {
+          const links = order.toSpliced(i, 0, otherLink);
+          for (const rows of [
+            [...local, ...links],
+            [...links, ...local.toReversed()],
+          ]) {
+            expect(
+              inventoryOfferEditions({ ...data, links: rows }, scope, today),
+            ).toMatchObject({
+              entries: [
+                {
+                  editionId: "edition",
+                  result: pending(reason),
+                  otherOffers: reason === "missing_link" ? [south] : [],
+                },
+              ],
+            });
+          }
+        }
+      }
+    },
+  );
+
+  it("keeps local failures and never treats an unchecked sibling as evidence", () => {
+    const { data, today, otherLink } = twoSites();
+    for (const changes of [
+      { links: [otherLink, otherLink] },
+      {
+        links: [
+          {
+            ...otherLink,
+            reference: { ...otherLink.reference, revision: "old" },
+          },
+        ],
+      },
+      { links: [{ ...otherLink, citation: null }] },
+      { conditions: [review()] },
+      { conditions: [...data.conditions, ...data.conditions.slice(1)] },
+      { publications: [{ ...publication, supersededByEditionId: "later" }] },
+    ]) {
+      expect(
+        inventoryOfferEditions({ ...data, ...changes }, scope, today),
+      ).toMatchObject({
+        entries: [{ result: pending("missing_link"), otherOffers: [] }],
+      });
+    }
+    expect(inventoryOfferEditions(data, scope, current)).toMatchObject({
+      entries: [{ result: pending("missing_link"), otherOffers: [] }],
+    });
+    expect(
+      inventoryOfferEditions(data, scope, {
+        ...today,
+        offers: [...today.offers, ...today.offers.slice(1)],
+      }),
+    ).toMatchObject({
+      entries: [{ result: pending("missing_link"), otherOffers: [] }],
+    });
+    const stale = { ...link, reference: { scope, revision: "old" } };
+    expect(
+      inventoryOfferEditions(
+        { ...data, links: [stale, otherLink] },
+        scope,
+        today,
+      ),
+    ).toMatchObject({
+      entries: [{ result: pending("link_version_mismatch"), otherOffers: [] }],
+    });
+  });
+
+  it("retains each target link without a guide, including a different version of the same course", () => {
+    const { data, today, otherLink } = twoSites();
+    const missing = {
+      ...link,
+      editionId: "new",
+      guideExtractionId: "new-guide",
+      citation: null,
+    };
+    const batch = {
+      ...data,
+      editions: [
+        edition,
+        { ...edition, editionId: "foreign", institutionId: "elsewhere" },
+      ],
+      links: [
+        link,
+        missing,
+        missing,
+        { ...otherLink, editionId: "other-only" },
+      ],
+    };
+    expect(inventoryOfferEditions(batch, scope, today)).toMatchObject({
+      basis: "batch",
+      entries: [
+        { editionId: "edition", result: resolve() },
+        { editionId: "new", result: pending("missing_edition") },
+      ],
+    });
+    expect(inventoryOfferEditions(batch, scope, today, [])).toMatchObject({
+      basis: "selection",
+      entries: [],
+    });
+    expect(
+      inventoryOfferEditions(batch, scope, today, [
+        "edition",
+        "edition",
+        "unknown",
+      ]),
+    ).toMatchObject({
+      basis: "selection",
+      entries: [
+        { editionId: "edition", result: resolve() },
+        { editionId: "unknown", result: pending("missing_edition") },
+      ],
+    });
+  });
+
+  it("preserves ambiguity, replacement and chronology without inferring incompatibility", () => {
+    const data = fixture();
+    for (const [changes, reason] of [
+      [
+        { editions: [edition, { ...edition, editionId: "EDITION" }] },
+        "ambiguous_edition",
+      ],
+      [{ links: [link, link] }, "ambiguous_link"],
+      [{ publications: [publication, publication] }, "ambiguous_publication"],
+      [
+        { publications: [{ ...publication, supersededByEditionId: "new" }] },
+        "superseded_edition",
+      ],
+      [
+        {
+          captures: [
+            capture(),
+            listing,
+            {
+              ...guide,
+              extractedAt: new Date("2026-08-08T00:00:00.001Z"),
+              reviewDecidedAt: new Date("2026-09-10"),
+            },
+          ],
+        },
+        "guide_source_mismatch",
+      ],
+      [
+        {
+          captures: [capture(), listing, { ...guide, institutionId: "origin" }],
+        },
+        "source_institution_mismatch",
+      ],
+    ] as const) {
+      expect(
+        inventoryOfferEditions({ ...data, ...changes }, scope, current),
+      ).toMatchObject({
+        entries: [{ result: pending(reason), otherOffers: [] }],
+      });
+    }
+    expect(
+      inventoryOfferEditions(
+        { ...data, conditions: [review(), review()] },
+        scope,
+        current,
+        [],
+      ),
+    ).toEqual(pending("ambiguous_review"));
+    expect(
+      inventoryOfferEditions(data, scope, {
+        ...current,
+        offers: [offer(), offer()],
+      }),
+    ).toEqual(pending("ambiguous_offer"));
+    expect(
+      inventoryOfferEditions(data, scope, { ...current, asOf: "2026-11-01" }),
+    ).toEqual(pending("expired"));
+  });
+
+  it("keeps verified year evidence and isolates dates, scopes and input snapshots", () => {
+    const data = fixture();
+    for (const e of data.editions) e.academicYear = "2025-26";
+    for (const p of data.publications) p.version.academicYear = "2025-26";
+    const read = () => inventoryOfferEditions(data, scope, current);
+    const first = read();
+    const original = structuredClone(first);
+    if (first.status !== "ready") throw Error(first.reason);
+    const result = first.entries[0]?.result;
+    expect(result).toMatchObject({
+      ...pending("guide_year_mismatch"),
+      guideYear: "2025-26",
+      citation: { sourceQuote: link.citation.sourceQuote },
+      guideCitation: { sourceQuote: "Código M1." },
+    });
+    if (!result || !("guideCitation" in result))
+      throw Error("Missing citation");
+    result.guideCitation.reviewDecidedAt.setTime(0);
+    first.citations.scope.reviewDecidedAt.setTime(0);
+    Object.assign(first.reference.scope, { siteId: "changed" });
+    const second = read();
+    expect(second).toEqual(original);
+    for (const row of data.captures) row.reviewDecidedAt.setTime(0);
+    expect(second).toEqual(original);
   });
 });
