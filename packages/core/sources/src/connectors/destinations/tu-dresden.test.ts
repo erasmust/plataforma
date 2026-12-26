@@ -3140,6 +3140,21 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 
+  it("keeps the original runs of an unfinished list under a reprinted language field", async () => {
+    const { result } = await checkPdfEvidence(
+      [["Unterrichtssprache: Deutsch und"], ["Unterrichtssprache: Englisch."]],
+      "languages",
+      [
+        { page: 1, text: "Deutsch und" },
+        { page: 2, text: "Englisch." },
+      ],
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+  });
+
   it("keeps the abbreviated example before a dedicated language heading", async () => {
     const example = "Beispiel, z. B.";
     await checkConditionalLanguage(

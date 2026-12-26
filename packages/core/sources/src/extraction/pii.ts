@@ -1165,13 +1165,16 @@ export function sanitizeDocumentPii(
       const grouped = !!rules?.pdfLanguageHeadingGroups?.some((group) =>
         group.test(section.heading ?? ""),
       );
+      // Reprinting the heading between two complete values starts a new
+      // declaration. An unfinished list still needs both original runs.
+      const separateValues =
+        dedicated &&
+        field.value.test(prior?.lines.at(-1) ?? "") &&
+        field.value.test(section.lines[0] ?? "");
       const continued =
         !!prior &&
-        // A reprinted field can carry a condition onto the next page,
-        // but a fresh complete value must be compared independently.
         (!section.headingOnPage ||
-          (section.page !== prior.page &&
-            !name?.guardedFieldValue?.test(section.lines[0] ?? "")) ||
+          (section.page !== prior.page && !separateValues) ||
           (grouped && !dedicated)) &&
         !!sameLanguageHeading(
           prior.heading,
