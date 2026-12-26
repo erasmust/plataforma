@@ -91,6 +91,8 @@ export function ResetPasswordForm({
   if (done) {
     return (
       <AuthPanel
+        key="done"
+        focusTitle
         title={t("ResetPassword.doneTitle")}
         description={t("ResetPassword.doneDescription")}
       >
