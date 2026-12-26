@@ -228,19 +228,38 @@ export function StudentSidebar(props: SidebarProps) {
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   const sidebar = useRef<HTMLElement>(null);
+  const manualScroll = useRef(false);
 
-  // CSS can hide a modal without releasing the rest of the page from inertness.
   useEffect(() => {
     const desktop = sidebar.current;
-    if (!desktop) return;
+    const panel = drawer.current;
+    if (!desktop || !panel) return;
     const observer = new ResizeObserver(() => {
-      if (!drawer.current?.open || !desktop.clientWidth) return;
-      drawer.current.close();
-      desktop
-        .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
-        ?.focus();
+      if (!panel.open) return;
+      // Hiding a modal with CSS alone leaves the rest of the page inert.
+      if (desktop.clientWidth) {
+        panel.close();
+        desktop
+          .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+          ?.focus();
+        return;
+      }
+
+      // Rotation can clip a keyboard target without firing another focus event.
+      // Scroll only the drawer and respect a gesture until focus moves again.
+      if (manualScroll.current) return;
+      const focused = panel.querySelector(":focus-visible");
+      if (!focused) return;
+      const box = focused.getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      if (box.height > bounds.height) return;
+      if (box.bottom > bounds.bottom)
+        panel.scrollTop += Math.ceil(box.bottom - bounds.bottom);
+      else if (box.top < bounds.top)
+        panel.scrollTop -= Math.ceil(bounds.top - box.top);
     });
     observer.observe(desktop);
+    observer.observe(panel);
     return () => observer.disconnect();
   }, []);
 
@@ -287,6 +306,15 @@ export function StudentSidebar(props: SidebarProps) {
       <dialog
         ref={drawer}
         aria-label={t("navLabel")}
+        onFocusCapture={() => {
+          manualScroll.current = false;
+        }}
+        onTouchMove={() => {
+          manualScroll.current = true;
+        }}
+        onWheel={() => {
+          manualScroll.current = true;
+        }}
         onClick={(event) => {
           // A click on the backdrop (the dialog itself) closes it.
           if (event.target === event.currentTarget) event.currentTarget.close();
