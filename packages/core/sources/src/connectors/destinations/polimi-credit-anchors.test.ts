@@ -49,6 +49,17 @@ describe.each(["", "<noscript></noscript>"])(
       ["a separate amount", "", "<h2>Cfu</h2><p>8.00</p>"],
       ["a different unit", "<caption>Cfu: 5.00 ECTS</caption>", ""],
       ["an operand", "", "<h2>Cfu: 5.00 + 3.00</h2>"],
+      ["a split operand", "<caption>Cfu: 5<br>0</caption>", ""],
+      [
+        "a redacted amount",
+        '<caption>Cfu: 5.00<span class="lecturers"> + 3 STAFFMARK</span></caption>',
+        "",
+      ],
+      [
+        "a split card heading above its amount",
+        "",
+        '<table><tr><td class="TitleInfoCard">Cre<br>dits (CFU)</td></tr></table><p>8.00</p>',
+      ],
       [
         "a different dual amount",
         "<caption>Credits (CFU / ECTS): 5.00 / 8.00</caption>",
@@ -78,6 +89,7 @@ describe.each(["", "<noscript></noscript>"])(
         await polimiHtmlNormalizer.normalizeForCapture?.(input);
       expect(normalized?.partial).toBe(true);
       expect(normalized?.text).not.toContain('"field":"credits"');
+      expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
       expect(
         (await computeFingerprints(input, polimiHtmlNormalizer))
           .normalizerVersion,
@@ -90,6 +102,11 @@ describe.each(["", "<noscript></noscript>"])(
       ["prose", "", "<h2>How to transfer credits: a checklist</h2>"],
       ["an equivalent amount", "", "<h2>Cfu: 5,0 CFU</h2>"],
       [
+        "a wrapped label",
+        "<caption><b>Cre</b>dits (CFU): <b>5.00</b></caption>",
+        "",
+      ],
+      [
         "an equivalent dual label",
         "<caption>Credits (CFU / ECTS): 5.00 / 5.0</caption>",
         "",
@@ -98,6 +115,11 @@ describe.each(["", "<noscript></noscript>"])(
         "a removed staff block",
         "",
         '<div class="lecturers"><h2>Cfu: 8.00 STAFFMARK</h2></div>',
+      ],
+      [
+        "an inert heading in a removed staff block",
+        "",
+        '<div class="lecturers"><noscript><h2>Cfu: 8.00 STAFFMARK</h2></noscript></div>',
       ],
       [
         "another programme",
@@ -140,6 +162,25 @@ describe.each(["", "<noscript></noscript>"])(
 );
 
 describe("FU-09 · original credit rows across noscript parsing modes", () => {
+  it("compares whole declarations under their own formats and retains both agreeing citations", async () => {
+    const input = guide({
+      before: "<noscript><p>Note: 8.00 CFU</p></noscript>",
+      identity: `<caption>Cfu: 5.0</caption>${course}`,
+      credits: credit + row("Credits (CFU / ECTS)", "5.0 / 5.00"),
+    });
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.fields.credits?.value).toBe("5.00");
+    expect(
+      result.fragments
+        .filter(({ field }) => field === "credits")
+        .map(({ text }) => text),
+    ).toEqual(["5.00", "5.0 / 5.00"]);
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(false);
+  });
+
   it.each([
     ["<noscript><h2>C<br>fu: 8.00</h2></noscript>", ""],
     ["", "<h2>Cfu: 5.00<noscript> + 3.00</noscript></h2>"],
