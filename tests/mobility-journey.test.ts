@@ -116,6 +116,25 @@ function pending(procedure: string) {
 
 type Reviews = ReturnType<typeof reviewSemester>;
 
+function hasText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isCalendarDate(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
+    return false;
+  const day = new Date(value + "T00:00:00Z");
+  return (
+    Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value
+  );
+}
+
+function isSourceUrl(value: string) {
+  if (!hasText(value) || /\s/.test(value)) return false;
+  const url = URL.parse(value);
+  return url?.protocol === "https:" || url?.protocol === "http:";
+}
+
 function journey(
   { links, instructions } = {
     links: sources,
@@ -132,14 +151,18 @@ function journey(
     const origin = instruction.origin;
     if (
       origin &&
+      hasText(origin.institution) &&
+      hasText(origin.campus) &&
+      hasText(instruction.quote) &&
+      isSourceUrl(instruction.sourceUrl) &&
       origin.institution === source.institution &&
       origin.campus === source.campus &&
       origin.stage === stage &&
       source.stage === stage &&
       instruction.sourceUrl === source.url &&
-      origin.instructionVersion?.trim() &&
+      hasText(origin.instructionVersion) &&
       origin.instructionVersion === source.instructionVersion &&
-      origin.instructionsVerifiedAt &&
+      isCalendarDate(origin.instructionsVerifiedAt) &&
       origin.instructionsVerifiedAt === source.instructionsVerifiedAt
     ) {
       verified[stage] = instruction;
@@ -1327,3 +1350,59 @@ it.each(["arrival", "return"] as const)(
     ).toBeNull();
   },
 );
+
+describe("M5-05 · calidad de la referencia inicial", () => {
+  for (const stage of ["arrival", "return"] as const) {
+    it.each([
+      ["fecha vacía", { instructionsVerifiedAt: "  " }, {}],
+      ["fecha imposible", { instructionsVerifiedAt: "2031-02-31" }, {}],
+      ["URL vacía", { url: "" }, {}],
+      ["campus vacío", { campus: " " }, {}],
+      ["institución vacía", { institution: " " }, {}],
+      ["literal vacío", {}, { quote: "  " }],
+    ] as const)(
+      stage + " descarta %s aunque los datos coincidan",
+      (_, change, text) => {
+        const link = { ...sources[stage], ...change };
+        const origin = guidance[stage].origin;
+        if (!origin) throw new Error("Falta la procedencia ficticia");
+        const instruction = {
+          ...guidance[stage],
+          ...text,
+          sourceUrl: link.url,
+          origin: { ...origin, ...change },
+        };
+        const target = journey({
+          links: { ...sources, [stage]: link },
+          instructions: { ...guidance, [stage]: instruction },
+        });
+        const reviews = reviewSemester(link, "2031-1", [link], () => 200);
+        expect(target.read(owner, stage, stay).evidence).toBeNull();
+        expect(
+          target.resume(owner, stage, stay, "2031-1", reviews),
+        ).toMatchObject({
+          evidence: null,
+          pending: { confirmedByCentre: null, officialDeadline: null },
+        });
+      },
+    );
+  }
+
+  it("distingue el día bisiesto y exige una fecha de calendario completa", () => {
+    for (const day of ["2000-02-29", "2032-02-29", "2031-04-30"])
+      expect(isCalendarDate(day)).toBe(true);
+    for (const day of [
+      "1900-02-29",
+      "2031-02-29",
+      "2031-04-31",
+      "2031-13-01",
+      "2031-00-10",
+      "2031-01-00",
+      "0000-01-01",
+      "31-01-01",
+      "2031-01-01T00:00:00Z",
+      "2031-01-01 ",
+    ])
+      expect(isCalendarDate(day)).toBe(false);
+  });
+});
