@@ -59,6 +59,11 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS CREDITS = 4 CFU",
     "CREDIT 4 CP",
     "CREDITS (ECTS): 4",
+    "ECTS CREDITS (4)",
+    "CREDIT VALUE: 4",
+    "CREDIT POINTS 4",
+    "CREDITS = TBD",
+    "ECTS CREDIT VALUE not available",
     "ECTS CREDIT VALUE TBD",
     "ECTS CREDITS",
   ])("does not dismiss a doubtful declaration as prose: %s", async (line) => {
@@ -164,6 +169,10 @@ describe("FU-06 · single-course PDF credits", () => {
     ["/ CFU", true, shortCredit],
     ["= 4 CFU", true, shortCredit],
     ["(CP)", false, credit],
+    ["( CP )", false, credit],
+    ["= (4 CFU)", true, shortCredit],
+    ["4 (CFU)", true, shortCredit],
+    ["CFU 4", false, shortCredit],
     ["or hp", false, credit],
     ["LP", true, credit],
     ["+ CATS", false, credit],
@@ -333,8 +342,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
+    expect(pazmanyExtractionProfile.version).toBe("1.3.1");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.0",
+      "pazmany-itk-pdf-norm@1.3.1",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({
