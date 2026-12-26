@@ -14,14 +14,15 @@ import {
   VerdictIcon,
 } from "../../_home/status-icon";
 import { BlockList, DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
-import type {
-  MotorBlocks,
-  MotorCitation,
-  MotorCourse,
-  MotorDetail,
-  MotorRow,
-  MotorRule,
-  MotorSide,
+import {
+  type MotorBlocks,
+  type MotorCitation,
+  type MotorCourse,
+  type MotorDetail,
+  type MotorRow,
+  type MotorRule,
+  type MotorSide,
+  shownStatus,
 } from "./blocks";
 import { BlockTimeline } from "./motor-review";
 
@@ -143,11 +144,7 @@ function CoverageBar({ rows }: { rows: MotorRow[] }) {
 async function Row({ row }: { row: MotorRow }) {
   const t = await getTranslations("StudentMotorBlocks");
   const bloque = row.kind === "bloque";
-  const status = bloque
-    ? row.status
-    : row.result === "sin_candidata"
-      ? "sin_cubrir"
-      : row.result;
+  const status = shownStatus(row);
   const style = status === "sin_leer" ? "sin_evaluar" : status;
   return (
     <li>
@@ -628,11 +625,7 @@ export async function MotorBlocksView({
           ) : (
             <div className="flex flex-col items-start gap-2">
               <div id={DETAIL_STATUS_ID}>
-                <StatusPill
-                  status={
-                    d.result === "sin_candidata" ? "sin_cubrir" : d.result
-                  }
-                />
+                <StatusPill status={shownStatus(d)} />
               </div>
               <h2
                 id={DETAIL_HEADING_ID}
