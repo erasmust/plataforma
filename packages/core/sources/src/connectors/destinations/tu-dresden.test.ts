@@ -2303,6 +2303,44 @@ describe("FU-08 · qualified teaching language", () => {
   });
 
   it.each([
+    [
+      "ExampleTwoAbbrEN",
+      englishMethods,
+      "Consider the following example, cf. fig.",
+      "Teaching and",
+      `${englishDeclaration}.`,
+    ],
+    [
+      "ExampleTwoAbbrDE",
+      methods,
+      "Beispiel, siehe Abb. Nr.",
+      methods,
+      `${declaration}.`,
+    ],
+    [
+      "ExampleChain",
+      englishMethods,
+      "Consider this example, cf.\nfig. no.",
+      methods,
+      `${englishDeclaration}.`,
+    ],
+  ])(
+    "%s keeps the whole chain of abbreviations with the example",
+    async (_, heading, lead, next, statement) => {
+      await checkConditionalLanguage(
+        [
+          [heading, ...lead.split("\n")],
+          [next, statement],
+        ],
+        [
+          { page: 1, text: lead },
+          { page: 2, text: statement },
+        ],
+      );
+    },
+  );
+
+  it.each([
     ["ExampleApprox", "Here is an example, approx."],
     ["ExampleAssignmentCf", "Consider the following illustration cf."],
     ["ExampleWrapped", "Consider the following illustration,\napprox."],
@@ -2642,6 +2680,25 @@ describe("FU-08 · qualified teaching language", () => {
           ],
         );
       }
+    },
+  );
+
+  it.each([
+    ["ExampleSeparateSentence", "The examples use a list."],
+    ["CompleteAcademicComma", "The lab uses sensors, processors."],
+    ["ExampleClosed", "Consider this example, cf. fig. The lab uses sensors."],
+  ])(
+    "%s closes before the next page's language declaration",
+    async (_, sentence) => {
+      const { result } = await checkPdfEvidence(
+        [
+          [englishMethods, sentence],
+          ["Teaching and", `${englishDeclaration}.`],
+        ],
+        "languages",
+        [{ page: 2, text: "English" }],
+      );
+      expect(result.fields.languages).toEqual(["English"]);
     },
   );
 

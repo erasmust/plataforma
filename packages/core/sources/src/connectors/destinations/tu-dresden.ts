@@ -183,15 +183,25 @@ const EXAMPLE_MARKER =
   /\b(?:examples?|illustrations?|the following|Beispiele?)\b/i;
 const EXAMPLE_ACTIVITY =
   /^(?:the )?(?:examples?|illustrations?) (?:uses?|shows?|includes?) (?:an?|the) \p{L}+$/iu;
+const ACTIVITY_LIST = new RegExp(
+  String.raw`^(?:the )?${ACTIVITY.source} (?:uses?|includes?) \p{L}+(?:, \p{L}+)+$`,
+  "iu",
+);
 function endsInAbbreviation(text: string) {
   if (
     /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$/iu.test(text)
   )
     return true;
   if (!text.endsWith(".")) return false;
-  const clause = text.slice(0, -1).split(/[.!?]/).at(-1)?.trim() ?? "";
+  // Walk back over successive dotted words to the clause introducing
+  // them. A complete intervening sentence breaks the chain.
+  const clauses = text.slice(0, -1).split(/[!?]/).at(-1)?.split(".") ?? [];
+  let clause = clauses.pop()?.trim() ?? "";
+  while (clauses.length && /^\p{L}+$/u.test(clause))
+    clause = clauses.pop()?.trim() ?? "";
   const word = /(?<!\p{L})\p{L}+$/u.exec(clause);
-  if (!word || EXAMPLE_ACTIVITY.test(clause)) return false;
+  if (!word || EXAMPLE_ACTIVITY.test(clause) || ACTIVITY_LIST.test(clause))
+    return false;
   const intro = clause.slice(0, word.index).trimEnd();
   return (
     /^\p{L}{1,5}\.$/u.test(text) ||
