@@ -850,6 +850,8 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** A scrubbed contact broke the continuous text of a retained PDF section. */
+  interruptedPdfContact?: true;
   /** Resolve continuations once, without changing headings used in locators. */
   pdfLanguageSections?: Map<string, { continued: boolean; guarded: boolean }>;
   /** Start offset of body text after an excluded repeated cover-title header. */
@@ -946,6 +948,7 @@ export function sanitizeDocumentPii(
 
   const cleanSections: StructuredSection[] = [];
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
+  let interruptedPdfContact = false;
   const runningHeaderCandidates = new Map<StructuredSection, number>();
   const cleanHtmlTextAnchors = htmlTextAnchors
     ? new Map<StructuredSection, HtmlSectionAnchors>()
@@ -1411,6 +1414,7 @@ export function sanitizeDocumentPii(
     const cleanLines: string[] = [];
     const origins: number[] = [];
     const ranges: TextRange[] = [];
+    let scrubbedContact = false;
     let previousEndLine = -2;
     let previousRow = -1;
     const cleanSourceLines = new Map<string, CleanLine>();
@@ -1420,6 +1424,8 @@ export function sanitizeDocumentPii(
       if (origin && withheld.has(origin.lineIndex)) continue;
       const scrubbed = scrubPiiText(line, rules);
       addPiiBreakdown(breakdown, scrubbed.breakdown);
+      if (rules?.pdfTrackContactSpans && sumPiiBreakdown(scrubbed.breakdown))
+        scrubbedContact = true;
       if (
         preserveSectionLines ||
         (origin &&
@@ -1599,6 +1605,15 @@ export function sanitizeDocumentPii(
       if (cleanHeading.text || text.length > 0)
         cleanSections.push(cleanSection);
       if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+      // Separate fields around a discarded role can remain intact. Only
+      // mark a contact gap in the rows that actually fed the projection.
+      if (
+        trackPdf &&
+        scrubbedContact &&
+        text &&
+        !ranges.some((r) => r.startOffset === 0 && r.endOffset === text.length)
+      )
+        interruptedPdfContact = true;
       if (pdfRunningHeaderRow0 && pdfRunningHeaderCandidate) {
         const row0 = intactRows.get(0);
         if (
@@ -1713,6 +1728,7 @@ export function sanitizeDocumentPii(
     ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
+    ...(interruptedPdfContact ? { interruptedPdfContact } : {}),
     ...(pdfLanguageSections ? { pdfLanguageSections } : {}),
     ...(pdfRunningHeaderOffsets ? { pdfRunningHeaderOffsets } : {}),
     document: {

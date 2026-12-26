@@ -1211,7 +1211,8 @@ export async function extractDocument(
   const fragments: ExtractedFragment[] = [];
   const doubtfulFields: QualityIssue[] = [];
   const canCite =
-    sanitized.pdfTitles && sanitized.pdfTextRanges
+    (sanitized.pdfTitles || profile.pii?.pdfTrackContactSpans) &&
+    sanitized.pdfTextRanges
       ? pdfLocatorCheck(sanitized.pdfTextRanges)
       : undefined;
   const declarations = sanitized.pdfDeclarations;

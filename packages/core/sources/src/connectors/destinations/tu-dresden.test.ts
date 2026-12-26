@@ -126,6 +126,7 @@ describe("FU-08 · independent review of sanitized evidence", () => {
 
   it.each([
     "Englisch ist optional.",
+    "Englisch ist auch möglich.",
     "Englisch ist eine Alternative.",
     "Deutsch entfällt im Wintersemester.",
     "No English in winter.",
@@ -203,12 +204,45 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   });
 
   it.each([
+    ["Modulname: Vorher alias@example.test Nachher.", "title"],
+    ["Module name: Vorher alias@example.test Nachher.", "title"],
+    ["Modulnummer: SYN42 alias@example.test X", "code"],
+    [
+      "Leistungspunkte und Noten: 6 alias@example.test Leistungspunkte",
+      "credits",
+    ],
+    ["Semester: Vorher alias@example.test Nachher.", "period"],
+  ] as const)(
+    "never constructs a scalar field through a contact in %s",
+    async (row, field) => {
+      const input = { ...source, bytes: buildSyntheticPdf({ pages: [[row]] }) };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields[field]).toBeNull();
+      expect(result.fragments.some((f) => f.field === field)).toBe(false);
+      expect(result.qualityReport.reasons).toContain(
+        `doubtful:${field}:unlocatable_evidence`,
+      );
+      expect(
+        (await computeFingerprints(input, normalizer)).normalizerVersion,
+      ).toBe(`${normalizer.version}+partial`);
+    },
+  );
+
+  it.each([
     "Vorher test@example.test Nachher.",
     "Vorher\ntest@example.test\nNachher.",
   ])("keeps literal spans on either side of %s", async (row) => {
     const input = guide(row.split("\n"));
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     const quotes = result.fragments.filter((f) => f.field === "contents");
+    const control = guide(
+      row.replace(/test@example\.test[ \n]/, "").split("\n"),
+    );
+    const clean = await computeFingerprints(control, normalizer);
+    const interrupted = await computeFingerprints(input, normalizer);
+    expect(clean.normalizedTextSha256).toBe(interrupted.normalizedTextSha256);
+    expect(clean.normalizerVersion).toBe(normalizer.version);
+    expect(interrupted.normalizerVersion).toBe(`${normalizer.version}+partial`);
     expect(quotes.map((f) => f.text)).toEqual([
       "Das Modul behandelt Algorithmen.\nVorher",
       "Nachher.",

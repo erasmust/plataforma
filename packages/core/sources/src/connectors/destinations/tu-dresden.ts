@@ -355,7 +355,7 @@ function teachingAlternative(rest: string) {
     /^(?:no|kein(?:e|en|er|es|em)?)\s+(\p{L}+)(?=\s+(?:in|im|during|for|this|on)\b|[.!?]?$)/iu.exec(
       rest,
     )?.[1] ??
-    /^(\p{L}+)\s+(?:entfällt|(?:ist|is)\s+(?:auch\s+|also\s+)?(?:optional|(?:eine|an)\s+Alternative))\b/iu.exec(
+    /^(\p{L}+)\s+(?:entfällt|(?:ist|is)\s+(?:auch\s+|also\s+)?(?:optional|möglich|possible|(?:eine|an)\s+Alternative))\b/iu.exec(
       rest,
     )?.[1];
   if (subject && mentionsLanguage(subject)) return true;
@@ -780,7 +780,8 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
     return {
       text,
       partial: Boolean(
-        document.ambiguousNameBoundary ||
+        sanitized.interruptedPdfContact ||
+          document.ambiguousNameBoundary ||
           checkPdfPeriodEvidence(parsed, document, profile)?.partial ||
           (profile.selectPdfLanguageDeclarations &&
             resolvePdfLanguages(
