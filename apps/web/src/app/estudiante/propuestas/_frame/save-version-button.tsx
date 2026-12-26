@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { STUDENT_DOCUMENTS_PATH } from "../../shell/navigation";
+import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
@@ -16,17 +19,21 @@ type Attempt = { revision: number; idempotencyKey: string } & (
  * «Guardar como versión» in the frame of «Mis propuestas» (M6-11, block 1):
  * freezes the saved draft as a new immutable version (I2-10), idempotently.
  * It waits for the editor's unsaved changes, and has nothing to do when the
- * draft has not changed since the last version.
+ * draft has not changed since the last version. Once saved, the confirmation
+ * gathers what the student can do with that version: download and open it.
  */
 export function SaveVersionButton({
   draftId,
   revision,
   unchangedSince,
+  lastVersion,
 }: {
   draftId: string;
   revision: number;
   /** The last version, when the draft has not changed since it. */
   unchangedSince: number | null;
+  /** The newest version, the one the PDF comes from; null without versions. */
+  lastVersion: { id: string; number: number; filename: string } | null;
 }) {
   const t = useTranslations("StudentProposalFrame");
   const router = useRouter();
@@ -84,31 +91,35 @@ export function SaveVersionButton({
     : unchangedSince !== null
       ? t("saveNothing", { number: unchangedSince })
       : null;
+  // Only once the page has read the version back, and until the draft changes.
+  const saved =
+    !dirty &&
+    current?.kind === "saved" &&
+    unchangedSince === current.number &&
+    lastVersion?.number === current.number
+      ? lastVersion
+      : null;
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col gap-2">
       <Button
         type="button"
         onClick={save}
         disabled={pending || current?.kind === "saved" || reason !== null}
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
-        className="min-h-11 px-4 md:min-h-10"
+        className="min-h-11 w-full px-4 md:min-h-10"
       >
         {pending ? t("saving") : t("saveVersion")}
       </Button>
-      <p role="status" className="text-sm text-pretty text-ink-2 empty:hidden">
-        {!dirty &&
-        current?.kind === "saved" &&
-        unchangedSince === current.number
-          ? t("saved", { number: current.number })
-          : !dirty && current?.kind === "error" && unchangedSince === null
-            ? t("saveError")
-            : null}
-      </p>
       {reason ? (
         <p
           id="save-version-reason"
-          className="flex flex-col items-start text-sm text-pretty text-muted-foreground"
+          // The confirmation below already says it to who can see it.
+          className={
+            saved
+              ? "sr-only"
+              : "flex flex-col items-start text-sm text-pretty text-muted-foreground"
+          }
         >
           {reason}
           {dirty ? (
@@ -118,6 +129,57 @@ export function SaveVersionButton({
           ) : null}
         </p>
       ) : null}
+      {/* The same elements in both states: the live region has to exist
+          before its text, and the PDF button must not lose its message. */}
+      <div
+        className={
+          saved
+            ? "mt-1 flex flex-col gap-3 rounded-md border border-border-strong bg-accent-soft p-4"
+            : "contents"
+        }
+      >
+        <div className={saved ? "flex items-center gap-3" : "contents"}>
+          {saved ? (
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-border-strong bg-surface font-data text-sm font-semibold text-accent-text motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:scale-75"
+            >
+              {t("savedSeal", { number: saved.number })}
+            </span>
+          ) : null}
+          <p
+            role="status"
+            className={`min-w-0 text-sm text-pretty empty:sr-only ${saved ? "font-semibold text-foreground" : "text-ink-2"}`}
+          >
+            {saved
+              ? t("saved", { number: saved.number })
+              : !dirty && current?.kind === "error" && unchangedSince === null
+                ? t("saveError")
+                : null}
+          </p>
+        </div>
+        {lastVersion ? (
+          <ProposalExportButton
+            key={lastVersion.id}
+            versionId={lastVersion.id}
+            versionNumber={lastVersion.number}
+            filename={lastVersion.filename}
+            appearance="card"
+          />
+        ) : (
+          <p className="text-sm text-pretty text-muted-foreground">
+            {t("pdfNeedsVersion")}
+          </p>
+        )}
+        {saved ? (
+          <Link
+            href={`${STUDENT_DOCUMENTS_PATH}?version=${saved.id}`}
+            className={`${TEXT_ACTION} self-start`}
+          >
+            {t("openInDocuments")}
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

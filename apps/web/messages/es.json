@@ -1379,6 +1379,8 @@
     "saveDirtyLink": "Ir a guardar"
   },
   "StudentProposalChecks": {
+    "savedSeal": "v{number}",
+    "openInDocuments": "Abrir en Documentos",
     "title": "Comprobaciones",
     "note": "Se calculan sobre el borrador guardado con las normas vigentes de tu centro. Sin una norma con fuente, la respuesta es «No se puede comprobar».",
     "verdictSr": "Resultado: {verdict, select, cumple {cumple} no_cumple {no cumple} other {no se puede comprobar}}.",

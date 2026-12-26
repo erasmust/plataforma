@@ -347,7 +347,9 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     bar
-      .getByRole("button", { name: "PDF NO OFICIAL de la versión v4" })
+      .getByRole("button", {
+        name: "Descargar PDF de la versión v4 (NO OFICIAL)",
+      })
       .click(),
   ]);
   const pdf = readFileSync(await download.path()).toString("latin1");

@@ -324,8 +324,11 @@ for (const edit of [false, true]) {
       `Guardada la versión ${number}. Ya no cambiará.`,
     );
     await expect(save).toBeDisabled();
+    const open = page.getByRole("link", { name: "Abrir en Documentos" });
+    await expect(open).toHaveAttribute("href", new RegExp(`${version.id}$`));
     await title.fill("Cambios aún sin guardar");
     await expect(status).toHaveCount(0);
+    await expect(open).toHaveCount(0);
     await expect(save).toBeDisabled();
 
     await page.reload();
@@ -602,6 +605,21 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     bar.getByRole("button", { name: "Guardar como versión" }),
   ).toBeDisabled();
   await expect(bar).toContainText("Sin cambios desde la v1.");
+  // The confirmation is announced and leads to that version in Documentos.
+  await expect(
+    bar
+      .getByRole("status")
+      .filter({ hasText: "Guardada la versión 1. Ya no cambiará." }),
+  ).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^Descargar PDF/ })).toHaveCount(
+    1,
+  );
+  const openSaved = bar.getByRole("link", { name: "Abrir en Documentos" });
+  await expect(openSaved).toHaveAttribute(
+    "href",
+    /^\/estudiante\/documentos\?version=[0-9a-f-]{36}$/,
+  );
+  await checkAxe(page);
   // The version is listed beside the blocks, with the draft unchanged since.
   const versionsPanel = page.getByRole("region", { name: "Versiones" });
   const versionRow = versionsPanel
@@ -612,8 +630,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     "Mismas asignaturas en cada bloque que en la última versión.",
   );
 
+  // It belongs to the moment of saving: it is not there on a later visit.
   await page.reload();
   await expect(versionRow).toHaveCount(1);
+  await expect(openSaved).toHaveCount(0);
   await expect(versionRow).toBeVisible();
   await expectRecommendationNotice(page, PROPOSAL_RECOMMENDATION_NOTICE);
 
@@ -651,14 +671,18 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   ).toBeVisible();
 
   await expectSamePdf(
-    bar.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
+    bar.getByRole("button", {
+      name: "Descargar PDF de la versión v1 (NO OFICIAL)",
+    }),
   );
 
   // On a phone both PDF buttons are a full touch target (M6-21).
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
   for (const button of [
-    bar.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
+    bar.getByRole("button", {
+      name: "Descargar PDF de la versión v1 (NO OFICIAL)",
+    }),
     versionRow.getByRole("button", { name: /^Descargar PDF/ }),
   ]) {
     const box = await button.boundingBox();
