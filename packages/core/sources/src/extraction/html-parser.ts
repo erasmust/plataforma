@@ -706,6 +706,7 @@ function structuredFieldReader(
   teaching?: NonNullable<
     ConnectorExtractionProfile["pii"]
   >["htmlTeachingMethod"],
+  requireAcademicPair = false,
 ) {
   const protectStaffLists = staffListEvidence !== undefined;
   const hours = /^hours$/i;
@@ -750,6 +751,7 @@ function structuredFieldReader(
     const parts = lines.map((line) => line.replace(/ ?([:：])/, "\n$1"));
     const text = parts.join("\n");
     let offset = 0;
+    let inStaff = false;
     for (let start = 0; start < lines.length; ) {
       const label = matchEnd(staff, text, offset);
       const matched = label > offset ? label : matchEnd(academic, text, offset);
@@ -784,8 +786,16 @@ function structuredFieldReader(
         end++;
       } while (end < lines.length && offset < limit);
       let kind: StructuredField["kind"] = "text";
-      if (isAcademic) kind = "academic";
-      else if (isStaff) {
+      if (isAcademic) {
+        if (
+          !inStaff ||
+          resumesAcademicText(lines[start] ?? "", academicLabels)
+        ) {
+          kind = "academic";
+          inStaff = false;
+        }
+      } else if (isStaff) {
+        inStaff = requireAcademicPair;
         // A complete compound label also matches an inline role prefix.
         // Only a label covering the entire field can claim the next value.
         const original = normalizePiiLabel(lines.slice(start, end).join(" "));
@@ -2731,6 +2741,24 @@ function extractInlineKeyValue(
   return { label, value, page: null, section, selector };
 }
 
+// FU-03. Only a complete, unambiguous inline pair ends a staff attribution.
+// Prefix matches used to find headings are not enough to resume extraction.
+function resumesAcademicText(line: string, academicLabels: RegExp[]) {
+  const pair = extractInlineKeyValue(line, null, null);
+  // Name, short name and title can describe the person. Outside a staff
+  // attribution they remain ordinary course labels.
+  if (
+    !pair ||
+    !/[\p{L}\p{N}]/u.test(pair.value) ||
+    /^(?:short\s+name|name|title)$/i.test(pair.label)
+  )
+    return false;
+  return academicLabels.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.exec(pair.label)?.[0] === pair.label;
+  });
+}
+
 // FU-03. Record the original boundaries without retaining private text.
 // Runs detect joins across a removed block. An inline removal can also
 // erase a leading or trailing condition without joining two surviving words.
@@ -2852,7 +2880,8 @@ function capturePrivateGaps(
       // an independent academic field or a block ends that attribution.
       if (
         continuation &&
-        matchesAny(literal.split(/[:：]/, 1)[0]?.trim() ?? "", academicLabels)
+        !cut &&
+        resumesAcademicText(literal, academicLabels)
       ) {
         continuation = undefined;
         finishParagraph(lineStart);
@@ -2874,6 +2903,8 @@ function capturePrivateGaps(
           (matchesAny(literal, inlinePatterns) ||
             matchesAny(normalizeLine(parts.join(" ")), inlinePatterns)))
       ) {
+        if (!continuation)
+          embedded.language ||= matchesAny(literal, languageHeadings);
         continuation ??= "embedded";
         for (const node of wrapped === undefined
           ? line
@@ -2883,8 +2914,7 @@ function capturePrivateGaps(
         }
         if (continuation === "embedded") {
           embedded.lines++;
-          embedded.language ||=
-            !!declaration || matchesAny(literal, languageHeadings);
+          embedded.language ||= !!declaration;
           cut = true;
           lostText = true;
         }
@@ -3448,6 +3478,7 @@ export function parseHtmlDocument(
             : undefined,
         profile.pii.inlineLinePatterns,
         profile.pii.htmlTeachingMethod,
+        !!profile.htmlLiteralCodeSelector,
       )
     : undefined;
   const droppedPiiTableColumnsCount = stripPiiTableColumns(
