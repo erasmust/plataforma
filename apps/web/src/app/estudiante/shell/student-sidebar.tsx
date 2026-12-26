@@ -159,7 +159,7 @@ function SidebarContent({
           </span>
           {context ? (
             <>
-              <span className="text-sm">
+              <span className="text-sm [overflow-wrap:anywhere]">
                 {[context.institution, context.degree]
                   .filter(Boolean)
                   .join(" · ")}
