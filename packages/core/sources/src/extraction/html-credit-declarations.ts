@@ -1,15 +1,16 @@
 import { detectExplicitCreditSystem } from "./credits.ts";
 import {
   agreeHtmlCreditValues,
-  type HtmlCreditFormat,
   isReviewableHtmlCredit,
   parseHtmlCreditValue,
 } from "./html-credit-values.ts";
 import type { ParsedHtmlResult, SelectorMatch } from "./html-parser.ts";
 import { normalizeLine } from "./text.ts";
 import type {
+  ConnectorExtractionProfile,
   FieldExtractionRule,
   FragmentLocator,
+  HtmlCreditOptions,
   KeyValuePair,
   StructuredDocument,
   StructuredSection,
@@ -18,19 +19,21 @@ import type {
 export type HtmlCreditRule = Pick<
   FieldExtractionRule,
   "labelPattern" | "sectionHeadingPattern" | "selector" | "defaultCreditSystem"
-> & {
-  htmlCreditFormat: HtmlCreditFormat;
-  /** Gate a mixed annotation or a "Title, amount" line. Never capture just a number. */
-  creditMarker?: RegExp;
-  /** For heading rules only. The first line must be the designated title
-   * node or match a separately labelled title in this course's subtree. */
-  titleEvidence?: {
-    selector?: string;
-    labelPattern?: RegExp;
-    /** Additional unit evidence for a differently named adjacent translation. */
-    translatedCreditMarker?: RegExp;
-  };
-};
+> &
+  HtmlCreditOptions;
+
+/** A profile must opt in with a complete format for every credit rule. */
+export function htmlCreditRules(profile: ConnectorExtractionProfile) {
+  const rules = profile.fields.credits;
+  if (
+    profile.format !== "html" ||
+    !rules?.some((rule) => rule.htmlCreditFormat)
+  )
+    return undefined;
+  if (!rules.every((rule): rule is HtmlCreditRule => !!rule.htmlCreditFormat))
+    throw new Error("Missing HTML credit format");
+  return rules;
+}
 
 type HtmlSource = Pick<ParsedHtmlResult, "document" | "querySelectorAll">;
 type TitleContext = {

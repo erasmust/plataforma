@@ -1,5 +1,10 @@
 import { HTMLElement, type Node, NodeType, parse } from "node-html-parser";
 import { originalHtmlSelectors } from "./html-anchors.ts";
+import { htmlCreditRules } from "./html-credit-declarations.ts";
+import {
+  captureHtmlCreditIntegrity,
+  type HtmlCreditObservations,
+} from "./html-credit-integrity.ts";
 import {
   isBoundedPeriodBody,
   isCitableLanguageSubdivision,
@@ -86,6 +91,7 @@ export type SelectorMatch = {
 };
 
 export type ParsedHtmlResult = {
+  creditEvidenceInterrupted?: boolean;
   document: StructuredDocument;
   /** FU-09 only. Include the plan in the general text, never in field decisions. */
   sectionsWithProgrammes?: StructuredSection[];
@@ -1088,7 +1094,11 @@ function extractInlineLinesFromElement(
   excludeLinePatterns?: RegExp[],
   observer?: InlineTextObserver,
   customHeadings?: ReadonlySet<HTMLElement>,
-  onLine?: (block: HTMLElement, list: HTMLElement | null) => void,
+  onLine?: (
+    block: HTMLElement,
+    list: HTMLElement | null,
+    nodes: readonly Node[],
+  ) => void,
 ): string[] {
   const rawLines: string[] = [];
   let buffer = "";
@@ -1106,7 +1116,7 @@ function extractInlineLinesFromElement(
         observer.line(cleaned, textNodes, block, afterBreak, list !== null);
       else {
         rawLines.push(cleaned);
-        onLine?.(block, list);
+        onLine?.(block, list, textNodes);
       }
     }
     textNodes = [];
@@ -1115,7 +1125,7 @@ function extractInlineLinesFromElement(
   const walk = (node: Node, block: HTMLElement, list: HTMLElement | null) => {
     if (node.nodeType === NodeType.TEXT_NODE) {
       buffer += node.text;
-      if (observer) textNodes.push(node);
+      if (observer || onLine) textNodes.push(node);
       return;
     }
     if (node.nodeType !== NodeType.ELEMENT_NODE) return;
@@ -1149,7 +1159,7 @@ function extractInlineLinesFromElement(
       const line = formatRow(values);
       if (!shouldExcludeLine(line, excludeLinePatterns)) {
         rawLines.push(line);
-        onLine?.(element, null);
+        onLine?.(element, null, [element]);
       }
       return;
     }
@@ -2581,8 +2591,9 @@ export function parseHtmlDocument(
     comment: false,
   });
   assertHtmlDepth(fullDom);
+  const creditRules = htmlCreditRules(profile);
   const collectDeclarations =
-    profile.periodEvidence || profile.collectLanguageEvidence;
+    profile.periodEvidence || profile.collectLanguageEvidence || creditRules;
   const originalSelector =
     originalAnchors?.selectorFor ??
     (collectDeclarations || collectLanguageAnchors
@@ -2712,6 +2723,17 @@ export function parseHtmlDocument(
           }
         : undefined,
   };
+  const checkCredits =
+    creditRules &&
+    captureHtmlCreditIntegrity(
+      walk,
+      creditRules,
+      (options) => readHtmlSections(walk, customHeadings(walk), options),
+      (node) =>
+        extractInlineLinesFromElement(node, profile.excludeLinePatterns)
+          .join("\n")
+          .trim(),
+    );
   const missingPeriod = capturePeriodAnchors(walk);
   const courseSections = courseRows ? captureCourseSections(walk) : undefined;
 
@@ -2855,6 +2877,7 @@ export function parseHtmlDocument(
   const ambiguousNameBoundary =
     droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
   return {
+    ...(checkCredits ? { creditEvidenceInterrupted: checkCredits() } : {}),
     ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),
     ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
@@ -2934,11 +2957,13 @@ function readHtmlSections(
     textAnchors,
     ids,
     observePair,
+    observeLine,
     omitProgrammes,
   }: {
     textAnchors?: Map<string, RawHtmlSectionAnchors>;
     ids?: Map<HTMLElement | null, string>;
     observePair?: ObservePair;
+    observeLine?: HtmlCreditObservations["observeLine"];
     omitProgrammes?: boolean;
   },
 ) {
@@ -2960,6 +2985,12 @@ function readHtmlSections(
         ...(profile.pii?.inlineLabelPatterns ?? []),
       ]
     : undefined;
+  const creditLabels = htmlCreditRules(profile)?.flatMap(
+    ({ labelPattern, titleEvidence }) =>
+      [labelPattern, titleEvidence?.labelPattern].filter(
+        (p): p is RegExp => !!p,
+      ),
+  );
   const collectDeclarations = (label: string) =>
     profile.periodEvidence ||
     profile.collectLanguageEvidence === true ||
@@ -3104,9 +3135,11 @@ function readHtmlSections(
     selector: string | null,
     source: HTMLElement,
     anchor?: HtmlTextAnchor,
+    nodes?: readonly Node[],
   ) => {
     if (shouldExcludeLine(line, profile.excludeLinePatterns)) return;
     sec.lines.push(line);
+    observeLine?.(sec, nodes ?? [source]);
     if (anchor) recordAnchor(sec, sec.lines.length - 1, 0, anchor);
     const kv = extractInlineKeyValue(line, sec.heading, selector);
     if (kv) {
@@ -3152,6 +3185,7 @@ function readHtmlSections(
           : selector;
     const anchorPair =
       collectDeclarations(label) ||
+      matchesAny(label, creditLabels) ||
       isLanguage ||
       matchesAny(label, profile.htmlCourseRows?.labels);
     const preservePairLine = matchesAny(
@@ -3281,6 +3315,7 @@ function readHtmlSections(
           sec.lines.push(
             split ? `${termText}\n${value}` : `${label}: ${value}`,
           );
+          observeLine?.(sec, [node]);
           addPair(sec, label, value, selector, column, termSelector, node);
           if (split) {
             recordLabeledPair(sec, [
@@ -3413,6 +3448,7 @@ function readHtmlSections(
             ));
         const line = split ? cellTexts.join("\n") : formatted;
         sec.lines.push(line);
+        observeLine?.(sec, [row], cells);
         // Plans contribute sanitized text to AR-13, never course evidence.
         if (programmeTables?.has(el)) continue;
         const pairStart = sec.pairs.length;
@@ -3437,7 +3473,10 @@ function readHtmlSections(
               cells.length === 2 ||
               (label.text.length <= 60 && !label.text.includes("\n"))
             ) {
-              const anchorCells = collectDeclarations(key);
+              // FU-09 compares the original row, including its credit label.
+              const anchorCells =
+                collectDeclarations(key) ||
+                (!profile.htmlCourseRows && matchesAny(key, creditLabels));
               addPair(
                 sec,
                 key,
@@ -3533,23 +3572,26 @@ function readHtmlSections(
       const sel = selectorFor(el);
       const anchors: HtmlTextAnchor[] = [];
       const blocks: HTMLElement[] = [];
+      const lineNodes: (readonly Node[])[] = [];
       const lines = extractInlineLinesFromElement(
         el,
         profile.excludeLinePatterns,
         undefined,
         undefined,
-        languageContainer && insideLanguageContainer(el)
-          ? (block, list) => anchors.push(nodeAnchor(block, list))
-          : declarationLabels
-            ? (block) => blocks.push(block)
-            : undefined,
+        observeLine
+          ? (_block, _list, nodes) => lineNodes.push(nodes)
+          : languageContainer && insideLanguageContainer(el)
+            ? (block, list) => anchors.push(nodeAnchor(block, list))
+            : declarationLabels
+              ? (block) => blocks.push(block)
+              : undefined,
       );
       if (lines.length > 0) {
         const sec = getOrCreateDefaultSection(sel);
         let languagePair: KeyValuePair | undefined;
         for (const [index, line] of lines.entries()) {
           const before = sec.pairs.length;
-          addLine(sec, line, sel, el, anchors[index]);
+          addLine(sec, line, sel, el, anchors[index], lineNodes[index]);
           if (!declarationLabels) continue;
           // A colon in a wrapped condition does not start a new field.
           // Keep the original lines intact for the subsequent redaction pass.
@@ -3586,6 +3628,7 @@ function readHtmlSections(
             languageContainer && insideLanguageContainer(el)
               ? nodeAnchor(el, null)
               : undefined,
+            observeLine ? [child] : undefined,
           );
         }
       }

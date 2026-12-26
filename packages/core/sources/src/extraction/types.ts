@@ -1,5 +1,6 @@
 import type { HTMLElement } from "node-html-parser";
 import type { StructuredTextItem } from "unpdf";
+import type { HtmlCreditFormat } from "./html-credit-values.ts";
 
 export type DocumentFormat = "html" | "pdf" | "xlsx";
 
@@ -208,7 +209,21 @@ export type GuardedHtmlSelector = {
   citePreviousHeading?: boolean;
 };
 
-export type FieldExtractionRule = {
+export type HtmlCreditOptions = {
+  htmlCreditFormat: HtmlCreditFormat;
+  /** Gate a mixed annotation or a "Title, amount" line. Never capture just a number. */
+  creditMarker?: RegExp;
+  /** For heading rules only. The first line must be the designated title
+   * node or match a separately labelled title in this course's subtree. */
+  titleEvidence?: {
+    selector?: string;
+    labelPattern?: RegExp;
+    /** Additional unit evidence for a differently named adjacent translation. */
+    translatedCreditMarker?: RegExp;
+  };
+};
+
+export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   /** CSS selector (HTML only) matched against the scoped document root. */
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */

@@ -8,6 +8,10 @@ import {
   type UnitBoundCreditParseResult,
 } from "./credits.ts";
 import {
+  htmlCreditRules,
+  resolveHtmlCreditDeclarations,
+} from "./html-credit-declarations.ts";
+import {
   isConditionalOrUnstructuredLanguage,
   parseLanguagesList,
   resolveHtmlDeclarations,
@@ -938,6 +942,25 @@ export async function extractDocument(
     const interrupted = courseSections?.fields.has(field);
     if (interrupted)
       doubtfulFields.push({ field, reason: "unlocatable_evidence" });
+
+    if (field === "credits" && htmlResult) {
+      const creditRules = htmlCreditRules(profile);
+      if (creditRules) {
+        if (interrupted) continue;
+        const resolved = resolveHtmlCreditDeclarations(
+          cleanDoc,
+          creditRules,
+          htmlResult,
+          (text) => isPlaceholder(text, profile.placeholderPatterns),
+        );
+        fields.credits = resolved.credits;
+        if (resolved.reason)
+          doubtfulFields.push({ field, reason: resolved.reason });
+        for (const citation of resolved.citations)
+          pushDeclaration(field, citation);
+        continue;
+      }
+    }
 
     if (
       field === "credits" &&
