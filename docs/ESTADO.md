@@ -157,6 +157,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-20 a M6-22 (#541). La comparación se desliza en el móvil y agrupa un plazo solo si coinciden convocatoria, fechas y cita. Asignaturas enseña los créditos sin guardar.
 - 26/12/2026 · M6-19 (#541). La primera visita se lee como un recorrido sobre el Lazo. El anillo de créditos cambia con el destino y su leyenda resalta las asignaturas de cada estado.
 - 26/12/2026 · M6-17 (#541). El estudiante conserva su menú en Fuentes y en Seguridad de la cuenta. Cada periodo y cada curso tienen un solo nombre, y «A revisar» estrena icono propio.
 - 26/12/2026 · M6-21 y M6-22 (#541). El motor distingue lo no leído y lo no evaluado de «Sin candidata». El catálogo público ofrece a estudiantes la vuelta a su área.
@@ -166,4 +167,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-22 (#541). El calendario enseña los plazos en una línea temporal con la cita de cada fecha. Documentos muestra cada versión como una hoja no oficial.
 - 26/12/2026 · M6-21 (#541, #61). La selección de asignaturas y el análisis se leen de principio a fin. El análisis abre con la pregunta, la recomendación y las dos guías citadas.
 - 26/12/2026 · M6-20 (#541, #63). Destinos muestra cómo encaja cada asignatura, separa lo que falta por analizar y compara dos o tres destinos. La comparación se guarda en la URL.
-- 26/12/2026 · M6-19 (#541). Inicio reúne el destino en foco, el próximo paso, las etapas con datos y las próximas fechas. El titular dice que los créditos son recomendados.
