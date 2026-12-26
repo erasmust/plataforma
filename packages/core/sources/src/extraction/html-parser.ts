@@ -3,6 +3,7 @@ import { originalHtmlSelectors } from "./html-anchors.ts";
 import {
   type CourseCreditRow,
   courseCreditHeadingsInterrupted,
+  courseCreditScope,
   proveCourseCreditAnchor,
 } from "./html-course-credit-anchor.ts";
 import { htmlCreditRules } from "./html-credit-declarations.ts";
@@ -1871,6 +1872,7 @@ function captureCourseRows(
   };
   return {
     checkCourseRows,
+    creditTable: tables.size === 1 ? [...tables][0] : undefined,
     creditRow:
       !incompleteCredits && creditRows.size === 1 && tables.size === 1
         ? creditRow
@@ -2654,6 +2656,8 @@ export function parseHtmlDocument(
   const courseRows = profile.htmlCourseRows
     ? captureCourseRows(fullDom, selectorFor, profile.htmlCourseRows)
     : undefined;
+  const creditScope =
+    courseRows && courseCreditScope(courseRows, profile, NOISE_TAGS);
   const textAnchors = collectLanguageAnchors
     ? new Map<string, RawHtmlSectionAnchors>()
     : undefined;
@@ -2949,7 +2953,7 @@ export function parseHtmlDocument(
   const creditEvidenceInterrupted =
     checkCredits?.() ||
     Boolean(
-      courseRows &&
+      creditScope &&
         originalAnchors &&
         creditRules &&
         courseCreditHeadingsInterrupted(
@@ -2958,10 +2962,12 @@ export function parseHtmlDocument(
           finalizedSections,
           creditRules,
           MAX_HTML_DEPTH,
+          creditScope,
         ),
     );
   const courseCreditAnchor =
     courseRows?.creditRow &&
+    creditScope &&
     originalAnchors &&
     creditRules &&
     !creditEvidenceInterrupted &&
@@ -2971,6 +2977,7 @@ export function parseHtmlDocument(
           courseRows.creditRow,
           creditRules,
           MAX_HTML_DEPTH,
+          creditScope,
         )
       : undefined;
   const ambiguousNameBoundary =

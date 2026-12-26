@@ -6,7 +6,11 @@ import {
   parseHtmlCreditValue,
 } from "./html-credit-values.ts";
 import { normalizePiiLabel } from "./pii.ts";
-import type { KeyValuePair, StructuredSection } from "./types.ts";
+import type {
+  ConnectorExtractionProfile,
+  KeyValuePair,
+  StructuredSection,
+} from "./types.ts";
 
 type Element = DefaultTreeAdapterTypes.Element;
 
@@ -110,11 +114,71 @@ function agreesWithRows(
   });
 }
 
-type LabelScope = {
+// Bind a header to the nearest enclosing course section before any
+// removals. A document-level header has no such owner.
+export function courseCreditScope(
+  course: {
+    creditTable: HTMLElement | undefined;
+    programmeTables: ReadonlySet<HTMLElement>;
+  },
+  profile: ConnectorExtractionProfile,
+  noise: readonly string[],
+) {
+  const owners = ["section", "article", "aside"];
+  const section = course.creditTable?.closest(owners.join(","))?.range[0];
+  const programmes = new Set(
+    [...course.programmeTables].map((table) => table.range[0]),
+  );
+  const excluded = [
+    ...noise.filter((tag) => tag !== "noscript"),
+    ...(profile.excludeSelectors ?? []).filter((css) => css !== "header"),
+    ...(profile.pii?.sectionSelectors ?? []),
+  ];
+  const selectors = excluded.join(",");
+  function ignores(element: Element, tag: string, extra?: Extra) {
+    // Neither raw text nor RCDATA is an academic declaration. The normal
+    // extraction tree masks literal controls before looking for labels.
+    if (
+      html.hasUnescapedText(tag, false) ||
+      tag === "textarea" ||
+      tag === "title"
+    )
+      return true;
+    const start = element.sourceCodeLocation?.startTag?.startOffset;
+    if (extra === "header" && start !== undefined && programmes.has(start))
+      return true;
+    if (tag === "header") {
+      let parent = element.parentNode;
+      while (parent && "tagName" in parent) {
+        if (owners.includes(parent.tagName)) break;
+        parent = parent.parentNode;
+      }
+      if (
+        section === undefined ||
+        parent?.sourceCodeLocation?.startOffset !== section
+      )
+        return true;
+    }
+    if (!element.attrs.length) return excluded.includes(tag);
+    // FU-09 uses element-local selectors. Apply them even inside noscript,
+    // where the extraction parser sees only a single raw text node.
+    const node = new HTMLElement(tag, {});
+    node.setAttributes(
+      Object.fromEntries(element.attrs.map(({ name, value }) => [name, value])),
+    );
+    return node.matches(selectors);
+  }
+  return { section, ignores };
+}
+
+type CourseCreditScope = ReturnType<typeof courseCreditScope>;
+type Extra = "inert" | "header";
+type Evidence = {
   parts: string[];
-  element: HTMLElement | Element;
-  tag: string;
-  alternate: boolean;
+  element?: HTMLElement;
+  tag?: string;
+  extra?: Extra;
+  interrupted?: boolean;
 };
 
 type CreditReading =
@@ -125,109 +189,135 @@ function includeElement(
   reading: CreditReading,
   element: Element | HTMLElement,
   tag: string,
-  alternate: boolean,
+  extra: Extra | undefined,
+  coverage: CourseCreditScope,
 ) {
-  if (tag === "script" || tag === "style") return false;
+  if (element instanceof HTMLElement) {
+    if ("original" in reading) return false;
+    reading.retained?.add(element.range[0]);
+    return true;
+  }
   if ("original" in reading) {
     // The fallback checks the original cell against its literal separately.
     return (
-      !(reading.scriptingEnabled && alternate) &&
-      !(element instanceof HTMLElement) &&
-      !sameElement(element, reading.original.label)
+      !(reading.scriptingEnabled && extra === "inert") &&
+      !sameElement(element, reading.original.label) &&
+      !coverage.ignores(element, tag, extra)
     );
   }
-  // A noscript below a removed ancestor is outside academic scope.
-  if (!reading.retained) return true;
-  if (element instanceof HTMLElement) {
-    reading.retained.add(element.range[0]);
-    return true;
-  }
+  // An extra reading below a removed ancestor is outside academic scope.
+  if (extra) return !coverage.ignores(element, tag, extra);
   const start = element.sourceCodeLocation?.startTag?.startOffset;
   return (
-    alternate ||
     tag === "html" ||
     tag === "body" ||
     start === undefined ||
-    reading.retained.has(start)
+    reading.retained?.has(start)
   );
 }
 
-// Both routes read the same semantic labels. Relative recovery additionally
-// needs a unique declaration across all lines, even for an equal amount.
+// Both original-tree readings check lines as well as semantic labels.
+// Relative recovery needs uniqueness even for an equal amount. For stable
+// rows the original tree can only veto evidence missing from the clean tree.
 function competingDeclaration(
   root: HTMLElement | DefaultTreeAdapterTypes.Document,
   rules: readonly HtmlCreditRule[],
   maxDepth: number,
   reading: CreditReading,
+  coverage: CourseCreditScope,
 ) {
   const suffixes = labelSuffixes(rules);
-  const line: string[] | undefined = "original" in reading ? [] : undefined;
-  function conflict(parts: string[], scope?: LabelScope) {
-    if (!scope || "original" in reading)
-      return hasCreditDeclaration(parts, suffixes);
-    const { element, tag, alternate } = scope;
-    if (!(element instanceof HTMLElement))
-      return alternate && hasCreditDeclaration(parts, suffixes);
+  const line: Evidence | undefined =
+    root instanceof HTMLElement ? undefined : { parts: [] };
+  function append(evidence: Evidence, text: string, extra?: Extra) {
+    evidence.parts.push(text);
+    if (extra && text.trim() && evidence.extra !== "inert")
+      evidence.extra = extra;
+  }
+  function conflict({ parts, element, tag, extra, interrupted }: Evidence) {
+    if (!parts.length) return false;
+    if ("original" in reading) return hasCreditDeclaration(parts, suffixes);
+    if (!element && !extra) return false;
     // Bare keys in a table or definition list belong to the pair resolver.
     const key =
+      element &&
       (tag === "dt" ||
-        (/^(?:td|th)$/.test(tag) && element.nextElementSibling)) &&
+        ((tag === "td" || tag === "th") && element.nextElementSibling)) &&
       rules.some((rule) =>
         rule.labelPattern?.test(normalizePiiLabel(parts.join(""))),
       );
     return (
       !key &&
       hasCreditDeclaration(parts, suffixes) &&
-      (reading.source.slice(...element.range) !== element.outerHTML ||
+      (extra === "inert" ||
+        interrupted ||
+        (element &&
+          reading.source.slice(...element.range) !== element.outerHTML) ||
         !agreesWithRows(parts, rules, reading.rows))
     );
   }
-  function finish(parts: string[], scope?: LabelScope) {
-    const interrupted = parts.length > 0 && conflict(parts, scope);
-    parts.length = 0;
+  function finish(evidence: Evidence) {
+    const interrupted = conflict(evidence);
+    evidence.parts.length = 0;
+    evidence.extra = undefined;
+    evidence.interrupted = false;
     return interrupted;
   }
 
   function visit(
     node: HTMLElement | Element | DefaultTreeAdapterTypes.Document,
     depth: number,
-    inNoscript: boolean,
-    scope?: LabelScope,
+    extra?: Extra,
+    scope?: Evidence,
   ): boolean {
     if (depth > maxDepth) return true;
     for (const child of node.childNodes) {
       if (child instanceof HTMLElement || "tagName" in child) {
         const tag = child.tagName.toLowerCase();
-        const alternate = inNoscript || tag === "noscript";
-        if (!includeElement(reading, child, tag, alternate)) continue;
+        const origin =
+          tag === "noscript"
+            ? "inert"
+            : (extra ?? (tag === "header" ? "header" : undefined));
+        if (!includeElement(reading, child, tag, origin, coverage)) {
+          if (extra && line) {
+            line.interrupted = true;
+            if (scope) scope.interrupted = true;
+          }
+          continue;
+        }
         const label = startsLabel(child, tag);
         const boundary = label || declarationBoundary.test(tag);
         const breakLine = boundary || layoutBreak.test(tag);
-        if (scope && alternate) scope.alternate = true;
         if (breakLine && line && finish(line)) return true;
-        if (boundary && scope && finish(scope.parts, scope)) return true;
+        if (boundary && scope && finish(scope)) return true;
         let inner = boundary ? undefined : scope;
         if (label || (!scope && tag === "label"))
-          inner = { parts: [], element: child, tag, alternate };
-        if (visit(child, depth + 1, alternate, inner)) return true;
+          inner = {
+            parts: [],
+            element: child instanceof HTMLElement ? child : undefined,
+            tag,
+          };
+        if (visit(child, depth + 1, origin, inner)) return true;
         if (breakLine && line && finish(line)) return true;
-        if (inner && inner !== scope && finish(inner.parts, inner)) return true;
-      } else if (scope || line) {
+        if (inner && inner !== scope && conflict(inner)) return true;
+      } else if (line || scope) {
         const text =
           "value" in child
             ? child.value
             : "nodeType" in child && child.nodeType === NodeType.TEXT_NODE
               ? child.text
               : undefined;
-        if (text !== undefined) {
-          line?.push(text);
-          scope?.parts.push(text);
-        }
+        if (text === undefined) continue;
+        if (scope) append(scope, text, extra);
+        // Inline labels can also be part of the surrounding line. A
+        // semantic heading owns its layout breaks for value comparison.
+        if (line && ("original" in reading || !scope || scope.tag === "label"))
+          append(line, text, extra);
       }
     }
     return false;
   }
-  return visit(root, 0, false) || !!(line && finish(line));
+  return visit(root, 0) || !!(line && conflict(line));
 }
 
 /** FU-09 only. Heading and caption text need not appear in section lines. */
@@ -237,6 +327,7 @@ export function courseCreditHeadingsInterrupted(
   sections: readonly StructuredSection[],
   rules: readonly HtmlCreditRule[],
   maxDepth: number,
+  coverage: CourseCreditScope,
 ) {
   const rows = sections.flatMap(({ pairs }) =>
     pairs.filter(
@@ -247,19 +338,20 @@ export function courseCreditHeadingsInterrupted(
     ),
   );
   if (!rows.length) return false;
-  // The surviving DOM excludes staff and programme tables. Only nonempty
-  // noscript has an alternative reading missing from this tree.
-  const retained = /<noscript\b[^>]*>\s*(?!<\/noscript\s*>)\S/i.test(source)
-    ? new Set<number>()
-    : undefined;
+  const retained =
+    (coverage.section !== undefined && /<header\b/i.test(source)) ||
+    /<noscript\b[^>]*>\s*(?!<\/noscript\s*>)\S/i.test(source)
+      ? new Set<number>()
+      : undefined;
   const reading = { rows, source, retained };
-  if (competingDeclaration(root, rules, maxDepth, reading)) return true;
+  if (competingDeclaration(root, rules, maxDepth, reading, coverage))
+    return true;
   if (!retained) return false;
   const inert = parse(source, {
     scriptingEnabled: false,
     sourceCodeLocationInfo: true,
   });
-  return competingDeclaration(inert, rules, maxDepth, reading);
+  return competingDeclaration(inert, rules, maxDepth, reading, coverage);
 }
 
 export type CourseCreditRow = {
@@ -318,6 +410,7 @@ function inspect(
   pair: KeyValuePair,
   rules: readonly HtmlCreditRule[],
   maxDepth: number,
+  coverage: CourseCreditScope,
 ) {
   const tree = parse(source, {
     scriptingEnabled,
@@ -435,7 +528,13 @@ function inspect(
   if (invalid || labels !== 1 || !candidate || counts.get(candidate) !== 1)
     return;
   if (
-    competingDeclaration(tree, rules, maxDepth, { original, scriptingEnabled })
+    competingDeclaration(
+      tree,
+      rules,
+      maxDepth,
+      { original, scriptingEnabled },
+      coverage,
+    )
   )
     return;
   return { selector: candidate, absolutePath, positions: literals };
@@ -447,6 +546,7 @@ export function proveCourseCreditAnchor(
   original: CourseCreditRow,
   rules: readonly HtmlCreditRule[],
   maxDepth: number,
+  coverage: CourseCreditScope,
 ) {
   const { pair } = original;
   if (
@@ -461,9 +561,25 @@ export function proveCourseCreditAnchor(
     )
   )
     return;
-  const active = inspect(source, true, original, pair, rules, maxDepth);
+  const active = inspect(
+    source,
+    true,
+    original,
+    pair,
+    rules,
+    maxDepth,
+    coverage,
+  );
   if (!active) return;
-  const inert = inspect(source, false, original, pair, rules, maxDepth);
+  const inert = inspect(
+    source,
+    false,
+    original,
+    pair,
+    rules,
+    maxDepth,
+    coverage,
+  );
   if (
     inert &&
     active.absolutePath !== inert.absolutePath &&
