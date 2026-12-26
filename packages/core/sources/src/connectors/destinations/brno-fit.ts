@@ -36,7 +36,12 @@ const summaryCode = {
   accepts: isSummaryAbbreviation,
 };
 const DEDICATED_CODE = "[data-field='code'], .course-abbr, .course-code";
-const PERSON_LINK = "a[href*='/person/' i]";
+const PERSON_LINK = [
+  "a[href*='/person/' i]",
+  "a[href*='/person%2f' i]",
+  "a[href*='mailto:' i]",
+  "a[href*='tel:' i]",
+].join(", ");
 const STAFF_LABELS = [
   /^(?:course\s+)?guarantor(?:s)?$/i,
   /^(?:course\s+)?coordinator(?:s)?$/i,
@@ -90,7 +95,7 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
  * Technology (FIT) course cards (`FU-03`, `DOMINIO.md` §5.2).
  *
  * - Discards `Course Guarantor`, `Course Coordinator`, `Lecturer`, `Instructor`, `Teacher`,
- *   personal `/person/<id>/.en` directory links and the entire `Schedule` table
+ *   contact and personal directory links and the entire `Schedule` table
  *   (whose `Info` column contains teacher surnames).
  * - Preserves exact credits (`5` ECTS), semester (`Winter`/`Summer`),
  *   `Language of instruction`, `Learning objectives` and `Syllabus`.

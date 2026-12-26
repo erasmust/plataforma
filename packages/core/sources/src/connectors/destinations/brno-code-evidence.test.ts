@@ -84,6 +84,9 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     "<table><tbody><tr><th>Lecturers</th><td>NAME</td></tr><tr><th>Instructor</th><td>NAME</td></tr></tbody></table>",
     '<p><a href="/person/12345/.en"><strong>NAME</strong></a></p>',
     '<p><a href="https://fixture.invalid/person/12345/.en">NAME</a></p>',
+    '<p><a href="/person%2F12345/.en">NAME</a></p>',
+    '<p><a href="MAILTO:hidden@example.invalid">NAME</a></p>',
+    '<p><a href="tel:+0000000000">NAME</a></p>',
   ])(
     "removes isolated staff evidence before projection #%#",
     async (markup) => {
