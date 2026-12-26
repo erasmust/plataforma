@@ -137,12 +137,17 @@ function dedicatedLanguage(value: string) {
   if (word && localizedLanguages().has(word.toLowerCase())) return word;
 }
 
+const MODAL = /(?:will|would|may|might|can|could)/;
+const PASSIVE_USE = String.raw`(?:is|${MODAL.source}\s+(?:also\s+)?be)\s+(?:also\s+)?used`;
+const GUARDED_SUBSTITUTION = new RegExp(
+  String.raw`^(\p{L}+)\s+${PASSIVE_USE}\s+(?:on|upon) request\.$`,
+  "iu",
+);
+
 // Inside a staff list, require the entire substitute clause to be accounted
 // for, including a known language as its subject.
 function guardedSubstitution(line: string) {
-  const subject = /^(\p{L}+)\s+is used (?:on|upon) request\.$/iu.exec(
-    line,
-  )?.[1];
+  const subject = GUARDED_SUBSTITUTION.exec(line)?.[1];
   return !!subject && !!dedicatedLanguage(subject);
 }
 
@@ -197,8 +202,22 @@ function startsStatement(
   );
 }
 
+// A switch referring back to the declaration or a substitute used in its
+// place casts doubt even when the target has no local language entry.
+const LANGUAGE_SWITCH = new RegExp(
+  String.raw`\b(?:it\s+(?:(?:${MODAL.source}|is)\s+)?(?:also\s+)?(?:be\s+)?(?:switch(?:es|ed)?|change[sd]?)\s+to|sie\s+(?:wechselt\s+(?:zu|auf)|wird\s+auf\s+[^.!?]+\s+umgestellt))\b`,
+  "i",
+);
+// A multiword subject must itself look like a name. An activity such as
+// "The lab will be used ..." is independent of the language declaration.
+const SUBSTITUTE_USE = new RegExp(
+  String.raw`(?:^|[.!?]\s+)[\p{L}\p{M}’'-]+\s+(?:\p{Lu}[\p{L}\p{M}’'-]*\s+){0,2}(?:${PASSIVE_USE}|(?:wird|kann)\s+[^.!?]*?verwendet)\b`,
+  "u",
+);
+
 function continuesStatement(rest: string) {
   if (!rest) return false;
+  if (LANGUAGE_SWITCH.test(rest) || SUBSTITUTE_USE.test(rest)) return true;
   // Resolve an explicit alternative even in a sentence of its own.
   const alternative =
     /\b(?:it|sie)\s+(?:switches|changes|wechselt|(?:may|can)\s+(?:also\s+)?be|is|ist)\b/i;
@@ -214,14 +233,6 @@ function continuesStatement(rest: string) {
       mentionsLanguage(rest.replace(/\p{L}+(?=\s+materials\b)/giu, ""))
     );
   }
-  // A conditional substitute may not occur in the local language catalogue.
-  if (
-    qualified &&
-    /^(?:\p{Lu}\p{L}*\s+){1,3}(?:is (?:also )?used|wird (?:auch )?verwendet)\b/u.test(
-      rest,
-    )
-  )
-    return true;
   return (
     mentionsLanguage(rest) &&
     (alternative.test(rest) ||

@@ -2028,10 +2028,14 @@ describe("FU-08 · qualified teaching language", () => {
     "Scots is used on request.",
     "Scots will be used on request.",
     "Scots may also be used.",
+    "Scots can be used instead.",
+    "Scots will be\nused upon request.",
     "Scots is used instead.",
     "It switches to Scots.",
     "It may change to Scots.",
+    "It will be switched to Scots.",
     "Sie wechselt zu Scots.",
+    "Sie wird auf Scots umgestellt.",
     "Scots wird auf Anfrage verwendet.",
     "Spanish on request.",
     "Portuguese is also used.",
@@ -2046,7 +2050,7 @@ describe("FU-08 · qualified teaching language", () => {
     await checkConditionalLanguage(
       [
         [englishMethods, opening],
-        [englishMethods, tail],
+        [englishMethods, ...tail.split("\n")],
       ],
       [
         { page: 1, text: opening },
@@ -2224,6 +2228,14 @@ describe("FU-08 · qualified teaching language", () => {
     [
       [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
       [[englishMethods, "The lab lasts 30 min.", `${englishDeclaration}.`]],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["The laboratory is used for exercises."],
+      ],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["The lab will be used if registration closes."],
+      ],
       [
         [
           englishMethods,
