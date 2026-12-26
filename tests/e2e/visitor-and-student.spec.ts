@@ -107,6 +107,7 @@ test("the password can be shown and hidden without losing it", async ({
   await expect(password).toHaveValue(PASSWORD);
   await page.getByRole("button", { name: "Ocultar la clave" }).click();
   await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue(PASSWORD);
   await expectPath(page, "/entrar");
 });
 
@@ -192,7 +193,7 @@ test("password recovery via email resets the password and rejects the old one (S
   await page.getByRole("button", { name: "Enviar enlace" }).click();
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo", level: 1 }),
-  ).toBeVisible();
+  ).toBeFocused();
 
   await page.goto("/recuperar-contrasena");
   await page.getByLabel("Correo electrónico").fill(email);
