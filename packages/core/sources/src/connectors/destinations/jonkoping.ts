@@ -2,6 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { MAX_FILE_BYTES } from "@ea/files";
 import { type HTMLElement, parse } from "node-html-parser";
 import {
+  hasMultipleHtmlCourseCodes,
   isPlaceholder,
   projectHtmlEvidence,
 } from "../../extraction/extractor.ts";
@@ -34,7 +35,7 @@ export const JONKOPING_PORTAL_BASE_URL = "https://ju.se";
 export const JONKOPING_LEGAL_NOTICE_URL =
   "https://ju.se/en/about-us/about-the-website";
 export const JONKOPING_NORMALIZER_VERSION =
-  "jonkoping-syllabus-html-norm@1.1.5";
+  "jonkoping-syllabus-html-norm@1.1.6";
 /** FU-04: Jönköping publishes exact credits in Swedish higher education credits (`hp`). */
 export const JONKOPING_CREDIT_SYSTEM = "hp" as const;
 
@@ -216,7 +217,7 @@ const titleSelector = { css: TITLE_NODES, accepts: acceptsCourseTitle };
  */
 export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
   profileId: JONKOPING_CONNECTOR_ID,
-  version: "1.3.6",
+  version: "1.3.7",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer"],
@@ -319,6 +320,14 @@ function projectSyllabus({ bytes, contentType }: NormalizeInput) {
       .map(normalizeLine)
       .filter(Boolean)
       .join("\n");
+    if (hasMultipleHtmlCourseCodes(document, profile, parsed)) {
+      const withheld = JSON.stringify({
+        field: "title",
+        value: null,
+        reason: "multiple_course_codes",
+      });
+      return { text: `${withheld}\n${text}`, partial: true };
+    }
     const [hit] = parsed.querySelectorAll(titleSelector);
     const lines = stripInlinePiiLines(
       hit?.text.split("\n") ?? [],

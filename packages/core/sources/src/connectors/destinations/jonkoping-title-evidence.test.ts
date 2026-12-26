@@ -64,6 +64,42 @@ describe("FU-04 · course title evidence", () => {
   const inline = `<span class="huvudBenamning">${subject}</span>`;
 
   it.each([
+    '<p data-field="course-code">SYN402</p>',
+    "<dl><dt>Course code</dt><dd>SYN402</dd></dl>",
+  ])(
+    "withholds projected evidence for conflicting codes in %s",
+    async (extra) => {
+      const observed = await inspect(marked() + extra);
+      expect(observed.result.qualityReport.reasons).toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(observed.result.fragments).toEqual([]);
+      const projection = await normalizer.normalizeForCapture?.(observed.input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toContain('"field":"credits"');
+      expect(projection?.text).not.toContain(JSON.stringify(subject));
+      const fp = await computeFingerprints(observed.input, normalizer);
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      const plain = await inspect(marked() + "<p>SYN402</p>");
+      const original = await computeFingerprints(plain.input, normalizer);
+      expect(fp.normalizedTextSha256).not.toBe(original.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    '<p class="course-code">syn401</p>',
+    '<p class="course-code">N/A</p>',
+    '<p class="course-code examiner">SYN402</p>',
+  ])("keeps a single valid identity alongside %s", async (extra) => {
+    const observed = await inspect(marked() + extra);
+    expectLocated(observed, ".huvudBenamning");
+    const projection = await normalizer.normalizeForCapture?.(observed.input);
+    expect(projection?.partial).toBe(false);
+    expect(projection?.text).toContain(JSON.stringify(subject));
+    expect(projection?.text).not.toContain("SYN402");
+  });
+
+  it.each([
     literature + code + labelled(),
     `${literature}<h3>Identity</h3>${labelled()}`,
     `${literature}<p>Course title: ${subject}</p>`,

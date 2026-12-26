@@ -383,6 +383,30 @@ function findRuleMatches(
   return candidates;
 }
 
+function multipleCourseCodes(
+  matches: readonly CandidateMatch[],
+  profile: ConnectorExtractionProfile,
+) {
+  const valid = matches.filter(
+    (m) => !isPlaceholder(m.text, profile.placeholderPatterns),
+  );
+  return (
+    new Set(valid.map((m) => normalizeLine(m.text).toUpperCase())).size > 1
+  );
+}
+
+/** Reuse the extractor's document matches for HTML identity projections. */
+export function hasMultipleHtmlCourseCodes(
+  document: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+  parsed: ParsedHtmlResult,
+) {
+  const matches = profile.fields.code?.flatMap((rule) =>
+    findRuleMatches(rule, document, parsed, profile, null),
+  );
+  return multipleCourseCodes(matches ?? [], profile);
+}
+
 function normalizedCreditNumber(value: string): string {
   const [whole, fraction = ""] = value.split(".");
   return [whole?.replace(/^0+(?=\d)/, ""), fraction.replace(/0+$/, "")].join(
@@ -1087,13 +1111,7 @@ export async function extractDocument(
       // Fail closed when a single capture contains multiple distinct course
       // codes (e.g. a multi-course catalogue PDF): never expose mixed fields or
       // mixed field fragments as if the capture were a single course guide.
-      const validCodeMatches = matches.filter(
-        (m) => !isPlaceholder(m.text, profile.placeholderPatterns),
-      );
-      const distinctCodes = new Set(
-        validCodeMatches.map((m) => normalizeLine(m.text).toUpperCase()),
-      );
-      if (distinctCodes.size > 1) {
+      if (multipleCourseCodes(matches, profile)) {
         hasMultipleCourseCodes = true;
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
