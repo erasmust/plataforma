@@ -11,8 +11,13 @@ const shortMonth = new Intl.DateTimeFormat("es", {
   timeZone: "UTC",
 });
 
+/** NaN for impossible days too: `Date.parse` turns 29 Feb 2027 into 1 Mar. */
 function dayTime(iso: string): number {
-  return Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  const day = iso.slice(0, 10);
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(day)
+    ? time
+    : Number.NaN;
 }
 
 /** «12 feb 2027»; anything that is not a date is shown as stored. */
