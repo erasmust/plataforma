@@ -437,6 +437,17 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["The lectures take place in winter in German."],
     ["The lectures take place entirely in German."],
     ["The lectures are in German."],
+    ["The lectures take place on 1. Dec. in German."],
+    [
+      "The lectures take place in English and the materials are in English but the labs are in German.",
+    ],
+    [
+      "The lectures are in English and books are in English but tutorials are in German.",
+    ],
+    ["The books are in English but the lab is in German."],
+    ["Die Vorlesung findet am 2. Dez. auf Englisch statt."],
+    ["Die Vorlesung findet am 2.12. auf Englisch statt."],
+    ["Die Vorlesung findet am 2. Dez. um 10:30 Uhr auf Englisch statt."],
     ...[
       "um 10 Uhr",
       "um 10:30 Uhr",
@@ -520,6 +531,10 @@ describe("FU-08 · independent review of sanitized evidence", () => {
 
   it.each([
     "The lectures are in English and the materials are in German.",
+    "The lectures take place in English with materials in German.",
+    "The lectures take place in English using books in German.",
+    "The lectures are in English, the books are in German.",
+    "The lectures take place on 1. Dec. in English.",
     "The lectures take place in English only.",
     "The lectures take place every week in English.",
   ])("keeps an unopposed medium in %s", async (clause) => {
@@ -532,6 +547,47 @@ describe("FU-08 · independent review of sanitized evidence", () => {
         .map((f) => f.text),
     ).toEqual(["English"]);
   });
+
+  it.each(["auf Englisch statt.", "auf Englisch"])(
+    "keeps both literal ranges when a teaching clause follows resources and ends in %s",
+    async (ending) => {
+      const rows = [
+        "Die Vorlesung findet auf Deutsch und die Unterlagen sind auf Deutsch,",
+        `aber die Seminare finden ${ending}`,
+      ];
+      const result = await extractDocument(
+        guide([dedicated, teaching, ...rows]),
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual(["Deutsch", rows.join("\n")]);
+    },
+  );
+
+  it.each([
+    "Die Vorlesung findet auf Deutsch mit Unterlagen auf Englisch statt.",
+    "Die Vorlesung findet am 2. Dez. um 10:30 Uhr auf Deutsch statt.",
+    "Die Vorlesung findet am 2.12. auf Deutsch statt.",
+  ])(
+    "separates time and resources from the German medium in %s",
+    async (clause) => {
+      const input = guide([dedicated, teaching, clause]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual(["Deutsch"]);
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual(["Deutsch"]);
+    },
+  );
 
   it.each(["in English", "in March", "in room 301", "in the lab"])(
     "keeps the language when lectures take place %s",
