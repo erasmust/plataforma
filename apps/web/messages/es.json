@@ -995,7 +995,7 @@
     "unanalyzed": "{count, plural, one {Falta analizar #.} other {Faltan # por analizar.}}",
     "status": "{status, select, encaja {Recomendada} aclarar {Algo por aclarar} sin_candidata {Sin candidata} other {Sin analizar}}",
     "legend": "Qué significa cada color",
-    "countryNote": "El mapa marca países: sabemos en cuál está cada universidad, no en qué ciudad.",
+    "countryNote": "El mapa marca países: sabemos en cuál está cada universidad, no en qué ciudad. Fronteras: Natural Earth.",
     "offMap": "Fuera del mapa: {names}.",
     "mapLabel": "Mapa de destinos",
     "origin": "Sales de aquí",
