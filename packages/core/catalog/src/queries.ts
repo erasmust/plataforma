@@ -142,6 +142,7 @@ export async function listPublicEditions(filter: EditionFilter) {
   const rows = await db
     .select({
       code: course.code,
+      academicYear: courseEdition.academicYear,
       creditsValue: courseEdition.creditsValue,
       creditsSystem: courseEdition.creditsSystem,
       periodRaw: courseEdition.periodRaw,

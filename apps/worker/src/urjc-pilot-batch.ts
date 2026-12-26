@@ -51,6 +51,7 @@ import {
   summarizeEnqueueCounts,
   type ValidatedDatabaseEnv,
   validateBatchDatabaseUrl,
+  validateEnqueueOutputs,
   writeOptionalBatchOutputs,
 } from "./pilot-batch-core.ts";
 import { runBatchDrainWithRecovery } from "./pilot-batch-drain.ts";
@@ -596,6 +597,7 @@ export async function executeUrjcPilotBatch(
     process.env.DATABASE_URL,
     options.allowLocalTest,
   );
+  validateEnqueueOutputs(options);
   const now = deps.now ?? (() => Date.now());
   const sleep = deps.sleep ?? defaultSleep;
   const allowPrivateAddresses =
@@ -824,7 +826,7 @@ export async function executeUrjcPilotBatch(
       manifestPath: options.manifestPath,
       summaryMarkdownPath: options.summaryMarkdownPath,
       payload,
-      summaryMarkdown: null,
+      summaryMarkdown: renderUrjcEnqueueSummaryMarkdown(payload),
     });
     return {
       exitCode: enqueueCounts.blockedByPolicy > 0 ? 2 : 0,

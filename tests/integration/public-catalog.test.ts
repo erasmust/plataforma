@@ -16,9 +16,15 @@ it("projects only current public editions and original capture metadata using th
   const publicEditions = await listPublicEditions({
     studyPlanId: fixture.studyPlanId,
   });
-  expect(publicEditions).toEqual(fixture.editions);
+  expect(publicEditions).toStrictEqual(
+    fixture.editions.map((edition) => ({
+      ...edition,
+      academicYear: "2026-27",
+    })),
+  );
   for (const edition of publicEditions) {
     for (const field of [
+      "extractionId",
       "contents",
       "learningOutcomes",
       "publishedBy",

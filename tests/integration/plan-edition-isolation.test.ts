@@ -19,6 +19,7 @@ import {
   AGH_CONNECTOR_ID,
   buildUrjcGuideUrl,
   extractCapture,
+  getReviewDetail,
   recordCaptureReview,
   recordSyntheticCapture,
   registerSource,
@@ -156,8 +157,15 @@ async function fixture() {
       academicYear,
       periodNormalized: "desconocido",
     } as const;
+    const capture = await getReviewDetail(captureId);
+    if (!capture) throw new Error("Missing synthetic capture");
     return {
-      guideUrl,
+      publicFields: {
+        code,
+        academicYear,
+        sourceUrl: guideUrl,
+        capturedAt: capture.capturedAt,
+      },
       input,
       publish: (studyPlanId?: string) =>
         publishReviewedCapture({ ...input, studyPlanId }, actor),
@@ -172,12 +180,21 @@ it("isolates years and metadata, permits explicit reuse and keeps replaced editi
   const a = await plan("P-A", year, 2);
   const b = await plan("P-B", year, 3);
   const c = await plan("P-C", year, 4);
-  const { edition: older } = await (await guide("P-A", previous)).publish(
-    prior,
-  );
+  const earlier = await guide("P-A", previous);
+  const { edition: older } = await earlier.publish(prior);
   const first = await guide("P-A", year);
   const { edition } = await first.publish(a);
   const scope = { institutionId, studyPlanIds: [prior, a, b] };
+  expect(await listPublicEditions({ courseId })).toMatchObject([
+    first.publicFields,
+    earlier.publicFields,
+  ]);
+  expect(await listPublicEditions({ studyPlanId: a })).toMatchObject([
+    first.publicFields,
+  ]);
+  expect(
+    await listPublicEditions({ studyPlanId: prior, academicYear: year }),
+  ).toEqual([]);
   expect(
     await listCurrentEditions({ studyPlanId: prior, academicYear: year }),
   ).toEqual([]);
@@ -210,7 +227,7 @@ it("isolates years and metadata, permits explicit reuse and keeps replaced editi
   expect(alias.input.extractionId).not.toBe(first.input.extractionId);
   expect(await alias.publish(b)).toEqual({ edition, changed: false });
   expect(await listPublicEditions({ studyPlanId: b })).toMatchObject([
-    { sourceUrl: first.guideUrl },
+    first.publicFields,
   ]);
   expect(await listCurrentAnalysisEditions(scope)).toMatchObject([
     { editionId: edition.id },
@@ -235,9 +252,20 @@ it("isolates years and metadata, permits explicit reuse and keeps replaced editi
   const { edition: successor } = await changed.publish(c);
   expect(successor.supersedesEditionId).toBe(edition.id);
   for (const studyPlanId of [a, b]) {
+    expect(await listPublicEditions({ studyPlanId })).toEqual([]);
     expect(await listCurrentEditions({ studyPlanId })).toEqual([]);
     expect(await listEditionHistory({ studyPlanId })).toEqual([edition]);
   }
+  expect(await listPublicEditions({ studyPlanId: c })).toMatchObject([
+    changed.publicFields,
+  ]);
+  expect(await listPublicEditions({ studyPlanId: prior })).toMatchObject([
+    earlier.publicFields,
+  ]);
+  expect(await listPublicEditions({ courseId })).toMatchObject([
+    changed.publicFields,
+    earlier.publicFields,
+  ]);
   expect(await listEditionHistory({ studyPlanId: c })).toEqual([successor]);
   expect(
     await verifyCoursesAccreditedForStudyPlans(
@@ -283,7 +311,7 @@ it("keeps an unlinked legacy origin visible institutionally and falls back only 
   );
   expect(
     await listPublicEditions({ institutionId, academicYear: year }),
-  ).toMatchObject([{ sourceUrl: legacy.guideUrl }]);
+  ).toMatchObject([legacy.publicFields]);
   expect(await listCurrentEditions({ courseId })).toMatchObject([
     { id: legacyId },
     { id: edition.id },
@@ -306,7 +334,7 @@ it("keeps an unlinked legacy origin visible institutionally and falls back only 
     planCode: "P-A",
     academicYear: year,
     expectedCount: 1,
-    guides: [{ code, guideUrl: legacy.guideUrl }],
+    guides: [{ code, guideUrl: legacy.publicFields.sourceUrl }],
     incidents: [],
   });
   expect(report.rows).toMatchObject([
@@ -343,7 +371,7 @@ it("preserves generic membership and unscoped reads for destinations published w
   const studyPlanId = await plan("P-D", year, 1);
   const scope = { institutionId, studyPlanIds: [studyPlanId] };
   expect(await listPublicEditions({ studyPlanId })).toMatchObject([
-    { sourceUrl: destination.guideUrl },
+    destination.publicFields,
   ]);
   expect(await listCurrentAnalysisEditions(scope)).toMatchObject([
     { editionId: edition.id },

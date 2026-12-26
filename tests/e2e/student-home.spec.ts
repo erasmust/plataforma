@@ -103,6 +103,170 @@ test.describe("student home, first visit (M6-04, M6-12)", () => {
   });
 });
 
+// A visible element can still paint part of a long code outside its panel.
+async function clippedLines(element: Element) {
+  await document.fonts.ready;
+  const box = element.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return [...range.getClientRects()].filter((line) => {
+    const y = line.top + line.height / 2;
+    return (
+      line.left < box.left ||
+      line.right > box.right ||
+      line.top < box.top ||
+      line.bottom > box.bottom ||
+      !element.contains(document.elementFromPoint(line.left + 1, y)) ||
+      !element.contains(document.elementFromPoint(line.right - 1, y))
+    );
+  });
+}
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? "student drawer" : "student sidebar", () => {
+    test.use({
+      viewport: mobile
+        ? { width: 320, height: 640 }
+        : { width: 1440, height: 900 },
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+
+    test("the full demo institution code fits in the profile link", async ({
+      page,
+    }) => {
+      const email = newEmail();
+      await signUpAndVerify(page, email);
+      const { run } = await seedDemo(email);
+      // Keep the loading placeholder behind the drawer until Tab reaches
+      // the profile, even when the streamed home is already available.
+      if (mobile) await page.clock.pauseAt(Date.now());
+      await page.goto("/estudiante");
+
+      const open = page.getByRole("button", { name: "Abrir menú" });
+      const loading = page.getByText("Cargando tu inicio…");
+      const panel = mobile
+        ? page.getByRole("dialog", { name: "Principal" })
+        : page.locator("aside:has(nav)");
+      if (mobile) {
+        await expect(loading).toBeVisible();
+        await open.press("Enter");
+        await expect(panel).toBeVisible();
+      }
+      const profile = panel.getByRole("link", { name: /Tu perfil/i });
+      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await expect(profile).toBeFocused();
+      if (mobile) {
+        await page.clock.resume();
+        await expect(loading).toHaveCount(0);
+      }
+      await expect(profile).toHaveAttribute("href", "/estudiante/contexto");
+      const summary = profile.getByText(
+        `DEMO-ORIG-${run} · Grado en Ingeniería Informática (demostración)`,
+        { exact: true },
+      );
+      await expect(summary).toBeVisible();
+
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(profile).toBeFocused();
+        await expect(profile).toBeInViewport({ ratio: 1 });
+        expect(await summary.evaluate(clippedLines)).toEqual([]);
+        expect(
+          await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0);
+        await expectNoAxeViolations(page);
+      }
+      if (mobile) {
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+        await expect(open).toBeFocused();
+      }
+    });
+  });
+}
+
+test.describe("student drawer resizing", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  for (const loading of [true, false]) {
+    test(`the focused profile stays visible on resize and rotation ${loading ? "during loading" : "after loading"}`, async ({
+      page,
+    }) => {
+      const email = newEmail();
+      await signUpAndVerify(page, email);
+      const { run } = await seedDemo(email);
+      if (loading) await page.clock.pauseAt(Date.now());
+      await page.goto("/estudiante");
+      const placeholder = page.getByText("Cargando tu inicio…");
+      if (loading) await expect(placeholder).toBeVisible();
+      else await expect(page.locator("main h1")).toBeVisible();
+
+      const open = page.getByRole("button", { name: "Abrir menú" });
+      await open.press("Enter");
+      const panel = page.getByRole("dialog", { name: "Principal" });
+      const profile = panel.getByRole("link", { name: /Tu perfil/i });
+      await expect(profile).toContainText(`DEMO-ORIG-${run}`);
+      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      async function expectProfileInView() {
+        await expect(profile).toBeFocused();
+        await expect(profile).toBeInViewport({ ratio: 1 });
+        // Rotation can zoom the page while the loading placeholder is wide.
+        // IntersectionObserver alone only checks the layout viewport.
+        await expect
+          .poll(() =>
+            profile.evaluate((link) => {
+              const { top, bottom } = link.getBoundingClientRect();
+              const view = window.visualViewport;
+              if (!view) return false;
+              return (
+                top >= view.offsetTop && bottom <= view.offsetTop + view.height
+              );
+            }),
+          )
+          .toBe(true);
+        expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+      }
+      await expectProfileInView();
+
+      // A wheel event at the top edge does not move the drawer.
+      if (!loading) await panel.dispatchEvent("wheel", { deltaY: -1 });
+      for (const viewport of [
+        { width: 390, height: 520 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await expectProfileInView();
+      }
+      if (loading) {
+        await expect(placeholder).toBeVisible();
+        await page.clock.resume();
+        await expect(placeholder).toHaveCount(0);
+        await expectProfileInView();
+      } else {
+        // Scrolling away deliberately takes precedence until focus changes.
+        await page.mouse.move(100, 100);
+        await page.mouse.wheel(0, -844);
+        await expect(panel).toHaveJSProperty("scrollTop", 0);
+        await page.setViewportSize({ width: 844, height: 360 });
+        await expect(profile).not.toBeInViewport();
+        await expect(profile).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        await expect(profile).toBeFocused();
+        await page.setViewportSize({ width: 844, height: 320 });
+        await expectProfileInView();
+      }
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+    });
+  }
+});
+
 test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () => {
   test("destinations, balance, matrix, evidence, deadlines and proposal work with the keyboard, in light and dark", async ({
     page,

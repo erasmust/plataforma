@@ -190,7 +190,13 @@ export function createOfferConditionsVerifier(
   reviews: readonly OfferConditionReview[],
   captures: readonly PublicSourceCaptureRecord[],
 ) {
-  const index = indexCaptures(captures);
+  return createIndexedOfferConditionsVerifier(reviews, indexCaptures(captures));
+}
+
+export function createIndexedOfferConditionsVerifier(
+  reviews: readonly OfferConditionReview[],
+  index: CaptureIndex,
+) {
   const byScope = new Map<string, OfferConditionReview | null>();
   for (const review of structuredClone(reviews)) {
     const key = offerScopeKey(review.scope);

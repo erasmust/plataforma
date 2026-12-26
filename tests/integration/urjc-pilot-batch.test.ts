@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -7,7 +15,7 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { closeDb } from "@ea/db";
 import { localFileStore } from "@ea/files";
 import { closeJobs, drain } from "@ea/jobs";
@@ -30,6 +38,7 @@ import {
   URJC_NORMALIZER_VERSION,
 } from "@ea/sources";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parseUamPilotBatchArgs } from "../../apps/worker/src/commands/uam-pilot-batch-args.ts";
 import { parseUrjcPilotBatchArgs } from "../../apps/worker/src/commands/urjc-pilot-batch-args.ts";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
 import type { LogFields } from "../../apps/worker/src/log.ts";
@@ -40,7 +49,12 @@ import {
   verifyConfiguredSourceTargets,
 } from "../../apps/worker/src/source-sync.ts";
 import {
+  executeUamPilotBatch,
+  renderEnqueueSummaryMarkdown,
+} from "../../apps/worker/src/uam-pilot-batch.ts";
+import {
   executeUrjcPilotBatch,
+  renderUrjcEnqueueSummaryMarkdown,
   type UrjcBatchEnqueueManifest,
   type UrjcBatchRunResult,
   type UrjcBatchVerificationManifest,
@@ -473,6 +487,160 @@ afterAll(async () => {
   await closeJobs();
   await closeDb();
   await closeSql();
+});
+
+describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
+  async function execute(mode: string, ...outputs: string[]) {
+    const args = [mode, "--allow-local-test", "--institution-id"];
+    const deps = createVirtualDeps();
+    if (pilot === "uam") {
+      activeUamSpecs = [{ code: "20981", title: "GUÍA FICTICIA" }];
+      const options = parseUamPilotBatchArgs([
+        ...args,
+        uamInstitutionId,
+        "--uam-base-url",
+        uamServerUrl,
+        ...outputs,
+      ]);
+      const { payload, exitCode } = await executeUamPilotBatch(options, deps);
+      return {
+        payload,
+        exitCode,
+        markdown:
+          payload.command === "enqueue"
+            ? renderEnqueueSummaryMarkdown(payload)
+            : null,
+      };
+    }
+    activeUrjcSpecs = [
+      {
+        code: "9999981",
+        title: "GUÍA FICTICIA",
+        period: "1 curso, 1Q semestre",
+        credits: "6",
+      },
+    ];
+    const options = parseUrjcPilotBatchArgs([
+      ...args,
+      urjcInstitutionId,
+      "--plan",
+      "9999",
+      "--urjc-base-url",
+      urjcServerUrl,
+      ...outputs,
+    ]);
+    const { payload, exitCode } = await executeUrjcPilotBatch(options, deps);
+    return {
+      payload,
+      exitCode,
+      markdown:
+        payload.command === "enqueue"
+          ? renderUrjcEnqueueSummaryMarkdown(payload)
+          : null,
+    };
+  }
+
+  it("writes the current enqueue summary and keeps the JSON manifest separate", async () => {
+    const reports = await mkdtemp(join(tempDir, `${pilot}-reports-`));
+    const summary = join(reports, "summary.md");
+    const manifest = join(reports, "manifest.json");
+    const outputs = ["--manifest", manifest, "--summary-markdown", summary];
+    const preflight = await execute("preflight", "--summary-markdown", summary);
+    expect(preflight.exitCode).toBe(0);
+    expect(await readFile(summary, "utf8")).toContain("### Lote");
+    await rm(summary);
+
+    const initial = await execute("enqueue", ...outputs);
+    expect((await execute("run")).exitCode).toBe(0);
+    expect(initial.exitCode).toBe(0);
+    expect(initial.markdown).toContain("Encoladas fetch: **1**");
+    await expect
+      .soft(readFile(summary, "utf8"))
+      .resolves.toBe(initial.markdown);
+    const original = await readFile(manifest, "utf8");
+    expect(JSON.parse(original)).toEqual(initial.payload);
+    const requests = pilot === "uam" ? uamRequestLog : urjcRequestLog;
+    const before = requests.length;
+    const verified = await execute(
+      "verify",
+      "--offline",
+      "--manifest",
+      manifest,
+    );
+    expect(verified.exitCode).toBe(0);
+    expect(verified.payload).toMatchObject({
+      scope: { discoverySource: "manifest" },
+      counts: { discovered: 1 },
+    });
+    expect(requests).toHaveLength(before);
+    expect(await readFile(manifest, "utf8")).toBe(original);
+    if (process.platform !== "win32") {
+      await expect
+        .soft(stat(summary).then((file) => file.mode & 0o777))
+        .resolves.toBe(0o600);
+    }
+
+    await writeFile(summary, "recuento anterior");
+    if (process.platform !== "win32") await chmod(summary, 0o644);
+    const resumed = await execute(
+      "enqueue",
+      ...outputs,
+      "--format",
+      "markdown",
+    );
+    expect(resumed.markdown).toContain("Encoladas fetch: **0**");
+    expect(resumed.markdown).not.toMatch(
+      /GUÍA FICTICIA|Docente|JSESSIONID|URJC_BATCH_TEST_SESSION/,
+    );
+    expect(await readFile(summary, "utf8")).toBe(resumed.markdown);
+    if (process.platform !== "win32") {
+      expect((await stat(summary)).mode & 0o777).toBe(0o600);
+    }
+    expect(JSON.parse(await readFile(manifest, "utf8"))).toEqual(
+      resumed.payload,
+    );
+
+    await writeFile(summary, "sin cambios");
+    const jsonOnly = await execute("enqueue", "--manifest", manifest);
+    expect(JSON.parse(await readFile(manifest, "utf8"))).toEqual(
+      jsonOnly.payload,
+    );
+    expect(await readFile(summary, "utf8")).toBe("sin cambios");
+    const markdownOnly = await execute(
+      "enqueue",
+      "--summary-markdown",
+      summary,
+    );
+    expect(await readFile(summary, "utf8")).toBe(markdownOnly.markdown);
+    expect(JSON.parse(await readFile(manifest, "utf8"))).toEqual(
+      jsonOnly.payload,
+    );
+    expect((await readdir(reports)).sort()).toEqual([
+      "manifest.json",
+      "summary.md",
+    ]);
+  });
+
+  it("rejects colliding enqueue reports before discovery and preserves the manifest", async () => {
+    const manifest = join(tempDir, `${pilot}-existing.json`);
+    const previous = '{"previous":true}\n';
+    await writeFile(manifest, previous);
+    const requests = pilot === "uam" ? uamRequestLog : urjcRequestLog;
+    const before = requests.length;
+    await expect
+      .soft(
+        execute(
+          "enqueue",
+          "--manifest",
+          manifest,
+          "--summary-markdown",
+          relative(process.cwd(), manifest),
+        ),
+      )
+      .rejects.toThrow(PilotBatchError);
+    expect.soft(requests).toHaveLength(before);
+    expect(await readFile(manifest, "utf8")).toBe(previous);
+  });
 });
 
 describe("URJC plan 2034 pilot batch automation and UAM+URJC coexistence (I1-09, FU-01)", () => {

@@ -1,4 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeDb } from "@ea/db";
@@ -20,6 +28,7 @@ import {
   attachManifestJobs,
   PilotBatchError,
   readManifestReferences,
+  writeOptionalBatchOutputs,
 } from "./pilot-batch-core.ts";
 import {
   executeUamPilotBatch,
@@ -89,6 +98,32 @@ function writeManifest(payload: unknown) {
   writeFileSync(path, JSON.stringify(payload));
   return path;
 }
+
+it("keeps enqueue outputs separate even when paths alias at write time", () => {
+  const manifestPath = join(directory, "enqueue.json");
+  function write(summaryMarkdownPath: string) {
+    writeOptionalBatchOutputs({
+      mode: "enqueue",
+      manifestPath,
+      summaryMarkdownPath,
+      payload: { command: "enqueue" },
+      summaryMarkdown: "### Encolado\n",
+    });
+  }
+  expect(() => write(manifestPath)).toThrow(PilotBatchError);
+  expect(() => write(join(directory, "ENQUEUE.json"))).toThrow(PilotBatchError);
+  expect(existsSync(manifestPath)).toBe(false);
+  const alias = join(directory, "alias");
+  symlinkSync(directory, alias, "junction");
+  expect(() => write(join(alias, "enqueue.json"))).toThrow(PilotBatchError);
+  expect(existsSync(manifestPath)).toBe(false);
+
+  writeFileSync(manifestPath, "{}\n");
+  const linked = join(directory, "linked.md");
+  linkSync(manifestPath, linked);
+  expect(() => write(linked)).toThrow(PilotBatchError);
+  expect(readFileSync(manifestPath, "utf8")).toBe("{}\n");
+});
 
 function read(payload: unknown) {
   return readManifestReferences(
