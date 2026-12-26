@@ -75,7 +75,7 @@ export function DestinationInterestToggle({
               destination: destination ?? "",
             },
           )}
-          className="flex size-10 items-center justify-center rounded-md text-accent-text hover:bg-background disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex size-11 items-center justify-center rounded-md text-accent-text hover:bg-stone md:size-10 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <svg width="16" height="21" viewBox="0 0 30 40" aria-hidden="true">
             <path
@@ -103,7 +103,8 @@ export function DestinationInterestToggle({
       <Button
         type="button"
         size="sm"
-        variant={interestId ? "outline" : "default"}
+        variant="outline"
+        className="min-h-11 bg-surface px-4 md:min-h-10"
         onClick={handleClick}
         disabled={busy}
       >
