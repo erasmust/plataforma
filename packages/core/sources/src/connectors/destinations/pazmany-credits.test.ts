@@ -274,6 +274,38 @@ describe("FU-06 · single-course PDF credits", () => {
     }
   });
 
+  it("recognizes the same pending operators with and without a final note", () => {
+    const rules = pazmanyExtractionProfile.pdfCreditRows;
+    expect.assert(rules);
+    for (const operator of [
+      ..."-‐‑‒–—−/=~∼…±≥≤≈×÷*<>+&",
+      "<=",
+      ">=",
+      "or",
+      "and",
+      "to",
+      "bis",
+      "oder",
+      "und",
+    ]) {
+      for (const suffix of [
+        "",
+        " [optional]",
+        " (elective).",
+        " 4 CFU",
+        " (4 CP)",
+      ]) {
+        const value = operator + suffix;
+        const row = `ECTS CREDIT VALUE (elective) ${value}`;
+        expect(rules.declaration.test(row), row).toBe(true);
+        expect(
+          rules.continuations.some((pattern) => pattern.test(value)),
+          value,
+        ).toBe(true);
+      }
+    }
+  });
+
   it.each([
     "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO)",
     "ECTS CREDIT VALUE — N/A [elective; LECTURER: FICTICIO]",
@@ -288,6 +320,14 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS CREDIT VALUE (elective) - [LECTURER: FICTICIO_A]",
     "ECTS CREDIT VALUE (elective) - LECTURER: FICTICIO_A",
     "ECTS CREDIT VALUE (elective) - TBD [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO_A (FICTICIO_ALIAS))",
+    "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO_A (FICTICIO_ALIAS)",
+    "ECTS CREDIT VALUE - TBD [elective; LECTURER: FICTICIO_A [FICTICIO_ALIAS]]",
+    "Credits and pending (see COORDINATOR: FICTICIO_A [FICTICIO_ALIAS (FICTICIO_B)]).",
+    "ECTS CREDIT VALUE (elective) — [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE (elective) / – (LECTURER: FICTICIO_A)",
+    "ECTS CREDIT VALUE (elective) — (4 CFU; LECTURER: FICTICIO_A) for another track",
+    "Credits (4 CFU; LECTURER: FICTICIO_A)",
   ])("records the declaration lost inside %s", async (value) => {
     const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
     const pages = (line: string) => [[...rows, line]];
@@ -301,6 +341,7 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
     const text = await normalize(pages(value));
     expect(text).toContain('{"declarations":[[true,false]]}');
+    expect(text).toBe(await normalize(pages(hidden)));
     expect(text).not.toBe(await normalize([rows]));
     expect(text).toBe(
       await normalize(pages(value.replace("FICTICIO", "OTRO"))),
@@ -315,6 +356,9 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS credit value or TBD [elective] is printed (LECTURER: FICTICIO)",
     "Credits and 40 study hours [LECTURER: FICTICIO]",
     "Credits and pending (see LECTURER: FICTICIO_A) applications are listed in the annex.",
+    "Credits and pending (see LECTURER: FICTICIO_A (FICTICIO_ALIAS)) applications are listed.",
+    "Credits or unknown [COORDINATOR: FICTICIO_A [FICTICIO_ALIAS]] requirements are listed.",
+    "ECTS CREDIT VALUE (elective) — [LECTURER: FICTICIO_A (FICTICIO_ALIAS)] in the annex.",
     "Credits or unknown [COORDINATOR: FICTICIO_A] requirements are listed.",
     "ECTS CREDIT VALUE (elective) LECTURER: FICTICIO_A / -",
     "Credits (LECTURER: FICTICIO or TBD)",
@@ -341,6 +385,10 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([
     "/ TBD (elective; LECTURER: FICTICIO)",
     "or N/A [LECTURER: FICTICIO]",
+    "or N/A [LECTURER: FICTICIO [FICTICIO_ALIAS]]",
+    "— [LECTURER: FICTICIO]",
+    "and 40 CFU LECTURER: FICTICIO",
+    "and 40 CFU for the optional track LECTURER: FICTICIO",
   ])(
     "records a removed continuation as a physical break for %s",
     async (line) => {
@@ -363,6 +411,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "- TBD (elective)",
     "– pending [optional].",
     "— N/A [elective]",
+    "— [optional]",
     "/ TBA (optional)",
     "+ tbc [alternative]",
     "or unknown (elective)",
@@ -521,6 +570,42 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.qualityReport.doubtfulFields).toContainEqual(
       expect.objectContaining({ field: "credits" }),
     );
+  });
+
+  it.each([
+    "and 40 study hours are listed in the annex.",
+    "or 3.5 hours of training count.",
+    "and 4-6 study hours",
+    "+ 40 study hours",
+  ])("keeps the original credit span immediately before %s", async (row) => {
+    const pages = (...lines: string[]) => [
+      [...course, credit, ...lines, description],
+    ];
+    const clean = await normalize(pages());
+    const startOffset = [...course, credit].join("\n").lastIndexOf("3");
+    for (const staff of ["", " LECTURER: FICTICIO (FICTICIO_ALIAS)"]) {
+      const input = pages(row + staff);
+      const result = await extractPages(input);
+      expect(result.fields.credits?.value).toBe("3");
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(
+        result.fragments.filter((f) => f.field === "credits"),
+      ).toMatchObject([
+        {
+          text: "3",
+          locator: {
+            page: 1,
+            section: null,
+            startOffset,
+            endOffset: startOffset + 1,
+          },
+        },
+      ]);
+      if (staff) {
+        expect(await normalize(input)).toBe(clean);
+        expect(JSON.stringify(result)).not.toContain("FICTICIO");
+      }
+    }
   });
 
   it.each([
@@ -722,6 +807,10 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([
     ["/ 4", false, credit],
     ["+ 4", false, credit],
+    ["and 40 CFU", false, credit],
+    ["or 4 CP for another track", false, credit],
+    ["and (4 ECTS)", true, credit],
+    ["and 4 / 6 CFU for another track", false, credit],
     ["/ -4", false, credit],
     ["or +4", true, credit],
     [",5 / 4", false, credit],

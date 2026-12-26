@@ -137,6 +137,8 @@ describe("private FU-06 course boundaries", () => {
     "ECTS CREDIT VALUE - TBD (elective)",
     "ects credit value — n/a [optional]",
     "ECTS CREDIT VALUE or TBA (elective)",
+    "ECTS CREDIT VALUE (elective) — [optional]",
+    "ECTS CREDIT VALUE (elective) — (4 CFU)",
   ])("blocks a second visible declaration of %s in card A", async (row) => {
     const result = await extract([
       [...first.slice(0, -1), "COURSE DESCRIPTION", "Evidencia.", row],
@@ -229,6 +231,14 @@ describe("private FU-06 course boundaries", () => {
     "ECTS CREDIT VALUE (elective) - [LECTURER: FICTICIO_A]",
     "ECTS CREDIT VALUE (elective) - LECTURER: FICTICIO_A",
     "ECTS CREDIT VALUE (elective) - TBD [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO_A (FICTICIO_ALIAS))",
+    "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO_A (FICTICIO_ALIAS)",
+    "ECTS CREDIT VALUE - TBD [elective; LECTURER: FICTICIO_A [FICTICIO_ALIAS]]",
+    "Credits and pending (see COORDINATOR: FICTICIO_A [FICTICIO_ALIAS (FICTICIO_B)]).",
+    "ECTS CREDIT VALUE (elective) — [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE (elective) / – (LECTURER: FICTICIO_A)",
+    "ECTS CREDIT VALUE (elective) — (4 CFU; LECTURER: FICTICIO_A) for another track",
+    "Credits (4 CFU; LECTURER: FICTICIO_A)",
   ])("keeps the loss of %s within card A in AR-13", async (row) => {
     const a = [...first.slice(0, -1), "COURSE DESCRIPTION", "Evidencia."];
     const b = [
@@ -261,6 +271,7 @@ describe("private FU-06 course boundaries", () => {
     ]);
     const text = await normalize(row);
     expect(text).toContain('{"declarations":[[true,false],[true]]}');
+    expect(text).toBe(await normalize(hidden));
     expect(text).not.toBe(await normalize());
     expect(text).toBe(await normalize(row.replace("FICTICIO", "OTRO")));
     expect(JSON.stringify(result) + text).not.toMatch(/FICTICIO|LECTURER/);
@@ -268,6 +279,9 @@ describe("private FU-06 course boundaries", () => {
 
   it.each([
     "Credits and pending (see LECTURER: FICTICIO_A) applications are listed in the annex.",
+    "Credits and pending (see LECTURER: FICTICIO_A (FICTICIO_ALIAS)) applications are listed.",
+    "Credits or unknown [COORDINATOR: FICTICIO_A [FICTICIO_ALIAS]] requirements are listed.",
+    "ECTS CREDIT VALUE (elective) — [LECTURER: FICTICIO_A (FICTICIO_ALIAS)] in the annex.",
     "Credits or unknown [COORDINATOR: FICTICIO_A] requirements are listed.",
     "ECTS CREDIT VALUE (elective) LECTURER: FICTICIO_A / -",
   ])(
@@ -303,6 +317,60 @@ describe("private FU-06 course boundaries", () => {
         });
       expect(await normalize(pages)).toBe(await normalize([a, b]));
       expect(JSON.stringify(result)).not.toContain("FICTICIO");
+    },
+  );
+
+  it.each([
+    ["and 40 study hours are listed in the annex.", false],
+    ["and 40 CFU", true],
+    ["and 40 CFU for the optional track", true],
+  ] as const)(
+    "checks the operand in the row after A's credit: %s",
+    async (row, review) => {
+      const b = [
+        ...second.slice(0, 3),
+        "ECTS CREDIT VALUE: 6",
+        ...second.slice(4),
+      ];
+      const pages = (...lines: string[]) => [
+        [...first.slice(0, -1), ...lines, ...first.slice(-1)],
+        b,
+      ];
+      const normalize = (...lines: string[]) =>
+        pazmanyConnector.normalizer.normalize({
+          bytes: buildSyntheticPdf({ pages: pages(...lines) }),
+          contentType: "application/pdf",
+          url: "https://example.test/catalogue.pdf",
+        });
+      const clean = await normalize();
+      for (const staff of ["", " LECTURER: FICTICIO (FICTICIO_ALIAS)"]) {
+        const result = await extract(pages(row + staff));
+        expect(result.fields.credits).toBeNull();
+        expect(result.fragments).toEqual([]);
+        expect(
+          result.privateCourseCards?.map((card) => [
+            card.quality.needsReview,
+            card.quotes.filter((q) => q.field === "credits"),
+          ]),
+        ).toEqual([
+          [
+            review,
+            review
+              ? []
+              : [{ field: "credits", page: 1, text: "ECTS CREDIT VALUE: 3" }],
+          ],
+          [
+            false,
+            [{ field: "credits", page: 2, text: "ECTS CREDIT VALUE: 6" }],
+          ],
+        ]);
+        if (staff) {
+          const text = await normalize(row + staff);
+          expect(JSON.stringify(result) + text).not.toContain("FICTICIO");
+          expect(text === clean).toBe(!review);
+          expect(text).toBe(await normalize(row + " LECTURER: OTRO"));
+        }
+      }
     },
   );
 
