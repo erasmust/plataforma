@@ -2198,6 +2198,11 @@ describe("FU-08 · qualified teaching language", () => {
     ],
     ["DedicatedOr", "Lehrsprache", "Englisch oder Deutsch."],
     ["DedicatedMixed", "Unterrichtssprache", "GER / ENG oder Deutsch"],
+    [
+      "ConjunctionWithChoice",
+      "Unterrichtssprache",
+      "Deutsch und Englisch oder GER",
+    ],
   ])(
     "%s quotes a disjunction without choosing either language",
     async (_, label, text) => {
@@ -2264,6 +2269,7 @@ describe("FU-08 · qualified teaching language", () => {
   it.each([
     [englishMethods, "English and German", ["English", "German"]],
     [methods, "Deutsch / Englisch", ["Deutsch", "Englisch"]],
+    [methods, "Deutsch und Englisch", ["Deutsch", "Englisch"]],
   ] as const)(
     "keeps an unequivocal bilingual list in %s",
     async (label, value, languages) => {
@@ -2284,6 +2290,51 @@ describe("FU-08 · qualified teaching language", () => {
       expect(result.fields.languages).toEqual(languages);
       expect(result.fields.credits).toMatchObject({ value: "6", system: "CP" });
       expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
+  it.each([
+    [
+      "ExplicitGermanBilingual",
+      "Deutsch und Englisch",
+      ["Deutsch", "Englisch"],
+    ],
+    [
+      "MixedConjunction",
+      "Englisch UND Deutsch / Englisch",
+      ["Englisch", "Deutsch"],
+    ],
+  ] as const)(
+    "%s projects both values from one literal German field",
+    async (_, value, expected) => {
+      const { result } = await checkPdfEvidence(
+        [
+          [
+            "Modulnummer: SYN42",
+            "Modulname: Synthetisches Modul",
+            "Leistungspunkte und Noten: 6 Leistungspunkte",
+            "Inhalte: Studierende testen Modelle.",
+            `Unterrichtssprache: ${value}`,
+          ],
+        ],
+        "languages",
+        [{ page: 1, text: value }],
+      );
+      expect(result.fields.languages).toEqual(expected);
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(
+        result.fragments.filter((f) => f.field === "languages"),
+      ).toMatchObject([
+        {
+          text: value,
+          locator: {
+            page: 1,
+            section: "Unterrichtssprache",
+            startOffset: 0,
+            endOffset: value.length,
+          },
+        },
+      ]);
     },
   );
 

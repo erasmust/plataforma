@@ -106,8 +106,9 @@ export function resolvePdfLanguages(
           parsed.sections[sourceIndex]?.text.endsWith(declaration) &&
           (!next || (next.headingOnPage && retained.has(next.id))));
       if (value && intact && closed && !interrupted) {
+        const literal = text.slice(value.startOffset, value.endOffset);
         const languages = parseLanguagesList(
-          text.slice(value.startOffset, value.endOffset),
+          value.conjunction ? literal.replace(value.conjunction, ",") : literal,
         );
         values.set(JSON.stringify(languages).toLowerCase(), languages);
         cite(

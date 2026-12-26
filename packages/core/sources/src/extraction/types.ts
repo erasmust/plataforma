@@ -443,7 +443,12 @@ export type ConnectorExtractionProfile = {
   ) => {
     startOffset: number;
     endOffset: number;
-    value?: { startOffset: number; endOffset: number };
+    value?: {
+      startOffset: number;
+      endOffset: number;
+      /** Profile-specific conjunction in a confirmed list, for projection only. */
+      conjunction?: RegExp;
+    };
   }[];
   /** Quote a literal period only within an intact, single-page PDF section.
    * Keep the full value when the pattern cannot isolate a narrower span. */

@@ -403,7 +403,11 @@ function selectLanguages(
         return {
           startOffset,
           endOffset: end + (stop?.[0].length ?? 0),
-          value: { startOffset: start, endOffset: end },
+          value: {
+            startOffset: start,
+            endOffset: end,
+            conjunction: /\bund\b/gi,
+          },
         };
       }
     }
