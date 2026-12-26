@@ -1069,7 +1069,9 @@ export function sanitizeDocumentPii(
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
   const noticeHeadings = new Set<string>();
   const repeatedFields = new Map<StructuredSection, StructuredSection[]>();
-  let priorField: { index: number; first: StructuredSection } | undefined;
+  let priorField:
+    | { index: number; first: StructuredSection; anchored: boolean }
+    | undefined;
   const appendPublicNotices = (
     section: StructuredSection,
     noticeRows: ReadonlyMap<number, number>,
@@ -1831,7 +1833,6 @@ export function sanitizeDocumentPii(
           firstLine &&
           firstLine === section.lines[0] &&
           field.value.test(firstLine) &&
-          noticeRows.size > 0 &&
           section.lines.length === 1 + noticeRows.size &&
           ranges.some(
             (r) => r.startOffset === 0 && r.endOffset === firstLine.length,
@@ -1841,6 +1842,7 @@ export function sanitizeDocumentPii(
           if (
             first &&
             priorField?.index === sectionIndex - 1 &&
+            priorField.anchored &&
             first.page === cleanSection.page &&
             first.heading === cleanSection.heading &&
             first.lines[0] === firstLine
@@ -1848,8 +1850,17 @@ export function sanitizeDocumentPii(
             const group = repeatedFields.get(first) ?? [first];
             group.push(cleanSection);
             repeatedFields.set(first, group);
-            priorField = { index: sectionIndex, first };
-          } else priorField = { index: sectionIndex, first: cleanSection };
+            priorField = {
+              index: sectionIndex,
+              first,
+              anchored: noticeRows.size > 0,
+            };
+          } else
+            priorField = {
+              index: sectionIndex,
+              first: cleanSection,
+              anchored: noticeRows.size > 0,
+            };
         }
         // A public page header can already contain the very same notice
         // that will recur in staff text. Anonymous locators have no section

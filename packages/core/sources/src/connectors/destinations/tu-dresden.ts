@@ -75,7 +75,7 @@ const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE}${ROLE_SCOPE}(?:\s+(?:is|are)\b|
 // Clocks, dates and abbreviations can precede an agent, even when they
 // include punctuation. Do not treat arbitrary field separators as adjuncts.
 const SCHEDULE_DOT =
-  /(?<=\b(?:am|on)\s(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}\.\s?(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}\s\p{L}{3,4}|\b[ap]\.m)\./iu;
+  /(?<=\b(?:am|on)\s(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}\.\s?(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}(?:st|nd|rd|th)?\s\p{L}{3,4}|\b(?:[ap]\.m|[sc]\.t|ca))\.|(?<=\b\d{1,2})\.(?=\s+\p{L})|(?<=\b\p{L}{3,4})\.(?=\s+\d)/iu;
 const INTERNAL_PUNCTUATION =
   /(?<=\d):(?=\s*\d{2}(?:[ap]m)?\b)|(?<=\d|(?<!\p{L})\p{L}|(?<!\p{L})[bcdfghjklmnpqrstvwxyz]{2,5}|\d\.\s\p{L}{2,4})\.|(?<=(?<!\p{L})\p{L}{2,4})\.(?=\s+(?:\d|by\b|von\b|durch\b))/iu;
 const ADJUNCT = String.raw`(?:(?:[^.!?;:]|${SCHEDULE_DOT.source}|(?!${SCHEDULE_DOT.source})(?:${INTERNAL_PUNCTUATION.source}))*?\s)?`;
@@ -83,7 +83,7 @@ const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|gibt|geben|betreut|leitet|koordiniert|unterrichtet)/;
 const RESOURCES =
-  /(?:materials?|books?|readings?|Unterlagen|Lehrmaterialien|Lehrbücher(?:n)?)/;
+  /(?:materials?|(?:text)?books?|readings?|Unterlagen|Lehrmaterialien|Lehrbücher(?:n)?)/;
 // A companion in a scheduled teaching activity can identify its teacher.
 // A clause introducing course resources has a different object.
 const ACADEMIC_TITLES = /(?:(?:Prof|Dr|Dipl|Ing)\.\s+)*/;
@@ -101,7 +101,9 @@ const ACTIVE_MEDIUM = String.raw`(?:^|(?<=[.!?]\s))[^.!?:]+?\s(?:teaches|unterri
 const SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
 // Either side of a role assignment can contain the person. Redact from
 // the subject boundary even when the subject itself wraps across rows.
-const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${ACADEMIC_TITLES.source}[^.!?;:]+?\s+(?:(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+// Internal initials belong to the subject even at the end of a row.
+const STAFF_SUBJECT = String.raw`(?:[^.!?;:]|(?<!\p{L})\p{L}\.(?=\s))+?`;
+const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${ACADEMIC_TITLES.source}${STAFF_SUBJECT}\s+(?:${GERMAN_TEACHING_VERB.source}\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
 // Apply the same role and predicate grammar to intact rows and to the
 // attribution scan across columns, headings and physical page breaks.
 const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
@@ -554,8 +556,12 @@ const CLOSED_ALTERNATIVE = new RegExp(
 const SCHEDULED_ACTIVITY_VERB = /\b(?:finde[tn]|takes?\s+place|is|are)\b/i;
 // Bind each medium to its own activity or resource. A new activity
 // (including a resumed teaching verb) ends the scope of the resource.
+const JOINT_SUBJECT = new RegExp(
+  String.raw`${DELIVERY_SUBJECT.source}\s+(?:and|und)\s+$`,
+  "iu",
+);
 const MEDIUM_CONTEXT = new RegExp(
-  String.raw`(?<!\p{L})(${RESOURCES.source})(?!\p{L})|${DELIVERY_SUBJECT.source}|\b(?:finde[tn]|takes?\s+place|taught|conducted|delivered|held|unterrichtet|gelehrt)\b`,
+  String.raw`(?<!\p{L})(${RESOURCES.source})(?!\p{L})(?:\s+(?:for|für|zum)\s+(?:(?:the|die|den|das)\s+)?${DELIVERY_SUBJECT.source})?|${DELIVERY_SUBJECT.source}|\b(?:finde[tn]|takes?\s+place|taught|conducted|delivered|held|unterrichtet|gelehrt)\b`,
   "giu",
 );
 // Inspect every prepositional phrase and every member of its list. Time
@@ -575,12 +581,35 @@ function teachingAlternative(rest: string, declared?: string) {
     const subjects = clause.matchAll(MEDIUM_CONTEXT);
     let next = subjects.next();
     let resource = false;
+    let adjunct = false;
     for (const phrase of clause.matchAll(SCHEDULED_MEDIUM)) {
       while (!next.done && next.value.index < phrase.index) {
-        resource = !!next.value[1];
+        const prefix = clause.slice(0, next.value.index);
+        // A joint subject shares its medium. A prepositional resource
+        // adjunct owns only its immediate complement, never a later one.
+        resource = !!next.value[1] && !JOINT_SUBJECT.test(prefix);
+        adjunct =
+          resource &&
+          /\b(?:with|using|mit|trotz)\s+(?:\p{L}+\s+){0,2}$/iu.test(prefix);
+        if (
+          adjunct &&
+          (/\b(?:deutsch|englisch|französisch)(?:en|er|em|e)?\s+$/iu.test(
+            prefix,
+          ) ||
+            !/^\s*$/.test(
+              clause.slice(
+                next.value.index + next.value[0].length,
+                phrase.index,
+              ),
+            ))
+        )
+          resource = false;
         next = subjects.next();
       }
-      if (resource) continue;
+      if (resource) {
+        if (adjunct) resource = false;
+        continue;
+      }
       const [, list, adjective] = phrase;
       for (const item of list?.split(LANGUAGE_SEPARATOR) ?? []) {
         const medium = adjective
@@ -807,6 +836,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   // sentence and the isolated label tail, with no trailing continuation.
   pdfPeriodEvidence: {
     heading: PERIOD_HEADING,
+    continuation:
+      /^(?:except|unless|but only|außer|ausgenommen|jedoch nur)\b/iu,
     splitHeading: /^Frequency of the$/,
     valuePattern:
       /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,

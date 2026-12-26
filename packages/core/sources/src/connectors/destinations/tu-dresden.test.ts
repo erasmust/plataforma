@@ -94,6 +94,22 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   ] as const;
   const legend = wrappedNotice.join("\n");
 
+  it("keeps notices while a following qualification interrupts a period", async () => {
+    const input = guide([
+      "Semester: Winter",
+      ...wrappedNotice,
+      "Lehr- und Lernformen",
+      ...wrappedNotice,
+      "except in 2032.",
+    ]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+    expect(result.fragments.filter((f) => f.text === legend)).toHaveLength(2);
+  });
+
   it.each([
     "Teaching and learning methods",
     "Lehr- und Lernformen",
@@ -527,6 +543,12 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["Die Vorlesung findet auf Deutsch oder auf Englisch statt."],
     ["The lectures take place in German or English."],
     ["The lectures take place in winter in German."],
+    ["The lectures take place on 2nd Dec. at 10:30 in German."],
+    ["The lectures with English materials are in German."],
+    ["The lectures and books are in German."],
+    ["Die Vorlesung findet am Di., 2. Dez. um 10 Uhr auf Englisch statt."],
+    ["Die Vorlesung findet mit Unterlagen auf Deutsch auf Englisch statt."],
+    ["Die Vorlesung findet mit deutschen Unterlagen auf Englisch statt."],
     ["The lectures take place entirely in German."],
     ["The lectures are in German."],
     ["The lectures take place on 1. Dec. in German."],
@@ -625,6 +647,8 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     "The lectures are in English and the materials are in German.",
     "The lectures take place in English with materials in German.",
     "The lectures take place in English using books in German.",
+    "The readings for the course are in German.",
+    "The lectures are in English but the materials for the labs are in German.",
     "The lectures are in English, the books are in German.",
     "The lectures take place on 1. Dec. in English.",
     "The lectures take place in English only.",
@@ -5589,6 +5613,9 @@ describe("FU-08 · staff protection after independent evidence", () => {
     ["Teaching", "staff for this module: MarkerX"],
     ["MarkerX", "is the responsible lecturer."],
     ["MarkerX is the", "guest lecturer."],
+    ["MarkerX A.", "PrivateX is the responsible lecturer."],
+    ["MarkerX", "A. PrivateX hält die Vorlesung."],
+    ["The lecture is taught on 2nd Dec.", "at 10:30 by MarkerX."],
     ["MarkerX", "PrivateX is the responsible course instructor."],
     ["Dr. MarkerX", "PrivateX lectures in German."],
     ["MarkerX", "PrivateX ist der verantwortliche Dozent."],

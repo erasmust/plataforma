@@ -582,6 +582,8 @@ export type ConnectorExtractionProfile = {
   /** Quote a literal period only within an intact, single-page PDF section.
    * Keep the full value when the pattern cannot isolate a narrower span. */
   pdfPeriodEvidence?: {
+    /** Opening qualifier that can refer back across a heading and public notices. */
+    continuation?: RegExp;
     heading: RegExp;
     /** Only this layout can leave a second half of the label in the value. */
     splitHeading: RegExp;

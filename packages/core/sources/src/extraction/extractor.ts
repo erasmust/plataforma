@@ -997,8 +997,20 @@ export function checkPdfPeriodEvidence(
         if (labels.has(label)) open = periodLabels.has(label);
         else if (open && !notices.has(row)) continued = true;
       }
-      if (open && next && (!next.headingOnPage || !retained.has(next.id)))
-        continued = true;
+      if (open && next) {
+        if (!next.headingOnPage || !retained.has(next.id)) continued = true;
+        const qualifier = profile.pdfPeriodEvidence?.continuation;
+        if (qualifier) {
+          const publicRows = pdfNoticeRows(
+            next.lines,
+            profile.pii?.pdfStaffNotice,
+            next.pdfLineBreaks,
+          );
+          const firstValue = next.lines.find((_, i) => !publicRows.has(i));
+          if (firstValue && matchesRegex(firstValue, qualifier))
+            continued = true;
+        }
+      }
     }
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
     const section = retained.get(original.id);
