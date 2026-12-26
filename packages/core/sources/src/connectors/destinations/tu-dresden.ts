@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.24";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.25";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -88,7 +88,7 @@ const TITLE_ABBREVIATION = /(?:Prof|Dr|Dipl|Ing)/;
 // Each dot in an initial, title or dotted compound belongs to the
 // name, including the last dot before a row or page boundary. Keep
 // sentence punctuation outside the span so completed topics survive.
-const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|\.(?=\p{Dash}?\p{L})`;
+const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|(?<=(?<![\p{L}\p{M}])\p{L}{2,4})\.(?=\s+\p{L}{1,4}\.)|\.(?=\p{Dash}?\p{L})`;
 const PERSON_SPAN = String.raw`(?:[^.!?;:]|${PERSON_DOT})+?`;
 // A companion in a scheduled teaching activity can identify its teacher.
 // A clause introducing course resources has a different object.
@@ -1097,11 +1097,16 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
     const { document } = sanitized;
     // Hash the same sanitized projection used for extraction.
     const text = document.pages.flatMap((page) => page.lines).join("\n");
-    if (!text) return null;
+    // If sanitization withheld every row, hashing the raw bytes instead
+    // would turn a staff or metadata change into a new academic fingerprint.
+    // A genuinely empty or unreadable file still has no text projection.
+    if (!text && !parsed.sections.some((section) => section.lines.length))
+      return null;
     return {
       text,
       partial: Boolean(
-        sanitized.interruptedPdfContact ||
+        !text ||
+          sanitized.interruptedPdfContact ||
           document.ambiguousNameBoundary ||
           checkPdfPeriodEvidence(parsed, document, profile)?.partial ||
           (profile.selectPdfLanguageDeclarations &&

@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.24");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.25");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.24");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.25");
   });
 
   it.each([
@@ -5623,6 +5623,38 @@ describe("FU-08 · staff protection after independent evidence", () => {
     joint,
     syllabus,
   ];
+
+  it.each([
+    ["Ph.", "D."],
+    ["M.", "Sc."],
+    ["Dipl.", "Ing."],
+    ["Dr.", "rer. nat."],
+  ])("guards a wrapped qualification %s %s", async (start, end) => {
+    for (const tail of [
+      "PrivateX hält die Vorlesung.",
+      "is the responsible lecturer.",
+    ]) {
+      const row = `MarkerX, ${start}`;
+      await checkProjection([[...germanHeader, row, `${end} ${tail}`]]);
+      await checkProjection([
+        [...germanHeader, row, notice],
+        ["Inhalte", end, tail],
+      ]);
+    }
+  });
+
+  it("uses a partial empty projection after redacting every staff row", async () => {
+    const { text, before, result } = await check([
+      [],
+      ["Module name", "MarkerX is the lecturer."],
+    ]);
+    expect(text).toBe("");
+    expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    expect(result.qualityReport.reasons).toContain("empty_document");
+    expect(result.fragments).toEqual([]);
+    const blank = { ...source, bytes: buildSyntheticPdf({ pages: [[]] }) };
+    expect(await normalizer.normalize(blank)).toBeNull();
+  });
 
   it.each([
     "A.B.",
