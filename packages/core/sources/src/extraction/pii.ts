@@ -1151,6 +1151,31 @@ export function sanitizeDocumentPii(
     if (unknownHeading && name) name.ambiguous = true;
     if (unknownHeading || isPiiSection(section)) {
       omitSection();
+      // Retain only complete public notices. Never copy a staff heading,
+      // pair, path or neighbouring row into the supplementary evidence.
+      if (
+        !unknownHeading &&
+        document.format === "pdf" &&
+        rules?.pdfStaffNotice
+      ) {
+        for (const [row, line] of section.lines.entries()) {
+          if (!rules.pdfStaffNotice.test(line)) continue;
+          const notice: StructuredSection = {
+            id: `${section.id}:notice:${row}`,
+            page: section.page,
+            selector: null,
+            heading: null,
+            path: [],
+            lines: [line],
+            text: line,
+            pairs: [],
+          };
+          cleanSections.push(notice);
+          pdfTextRanges.set(notice, [
+            { startOffset: 0, endOffset: line.length },
+          ]);
+        }
+      }
       // A standalone staff label opens the same guard as an inline one.
       // Neither it nor a nested language field replaces the outer heading.
       if (name && field) name.active = true;

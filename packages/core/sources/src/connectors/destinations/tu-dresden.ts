@@ -18,13 +18,13 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.17";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.18";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
-const SLASH_SUFFIX = String.raw`\s*[/⁄∕／]\s*(?:[\p{Dash}\u00ad]\s*)?`;
-const FEMININE_SUFFIX = String.raw`(?:(?:${SLASH_SUFFIX})?in(?:nen)?|\(in\))?`;
-const RESPONSIBLE_SUFFIX = String.raw`(?:er(?:${SLASH_SUFFIX}e)?|e(?:\(r\)|${SLASH_SUFFIX}r)?)`;
+const STAFF_SEPARATOR = String.raw`\s*[/⁄∕／*∗_:]\s*(?:[\p{Dash}\u00ad]\s*)?`;
+const FEMININE_SUFFIX = String.raw`(?:(?:${STAFF_SEPARATOR})?in(?:nen)?|\(in\))?`;
+const RESPONSIBLE_SUFFIX = String.raw`(?:er(?:${STAFF_SEPARATOR}e)?|e(?:\(r\)|${STAFF_SEPARATOR}r)?)`;
 const GERMAN_LECTURER_LABEL = `Dozent(?:en|${FEMININE_SUFFIX})`;
 const GERMAN_STAFF_LABEL = new RegExp(
   String.raw`(?:Verantwortlich${RESPONSIBLE_SUFFIX}(?:\s+${GERMAN_LECTURER_LABEL})?|Modulverantwortlich${RESPONSIBLE_SUFFIX}|Ansprechpartner${FEMININE_SUFFIX})`,
@@ -34,9 +34,9 @@ const GERMAN_STAFF_HEADING = new RegExp(
   String.raw`^${GERMAN_STAFF_LABEL.source}(?=$|[\s:])\s*:?\s*`,
   "iu",
 );
-// A row ending at the slash (or its dash) is a bare label awaiting
+// A row ending at the separator (or its dash) is a bare label awaiting
 // continuation. Keep the two source rows separate for literal citations.
-const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})(?:${SLASH_SUFFIX}$)?`;
+const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})(?:${STAFF_SEPARATOR}$)?`;
 // Both "Responsible" and "Lecturer" guard their own rows. Do not consume
 // the tail of a different field (e.g. "module") on the preceding row.
 const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|Lecturers?|Module[ \t]+responsible)`;
@@ -61,7 +61,9 @@ const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:�
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|betreut|leitet|koordiniert|unterrichtet)/;
-const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|(?:wird|werden)\s+von)\b`;
+const GERMAN_PASSIVE =
+  /(?:wird|werden)\s+(?:(?:(?:auch|ebenfalls|zusätzlich|gemeinsam|teilweise|unter\s+anderem)\s+)*von|[^.!?;:]*?\bvon(?=\s+[^!?;:]*?\b(?:gehalten|geleitet|betreut|unterrichtet|koordiniert)\b))/;
+const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE.source})\b`;
 // In subject-first order the private span starts before the verb. Anchor it
 // at the sentence boundary and require a teaching activity as its object.
 const GERMAN_SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s${GERMAN_TEACHING_VERB.source}\s+(?:das|die|den)\s+(?=${DELIVERY_SUBJECT.source}\b)`;
@@ -609,6 +611,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // Staff lists can continue under a reprinted heading. Within the list
     // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
+    pdfStaffNotice: GERMAN_NOTICE,
     pdfLanguageHeadingGroups: [TEACHING_HEADING, GERMAN_LANGUAGE_HEADING],
     pdfGuardedLanguageField: {
       heading: GERMAN_LANGUAGE_HEADING,

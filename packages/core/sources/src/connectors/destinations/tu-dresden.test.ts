@@ -66,16 +66,19 @@ describe("FU-08 · independent review of sanitized evidence", () => {
 
   it.each([
     "Dozent*innen: MarkerX",
+    "Dozent*\ninnen: MarkerX",
+    "Modulverantwortliche*r: MarkerX",
     "Dozent:innen: MarkerX",
     "Dozent_innen: MarkerX",
     "Ansprechpartner*innen: MarkerX",
     "Die Vorlesung wird auch von MarkerX gehalten.",
+    "Die Vorlesung wird im Winter von MarkerX gehalten.",
     "Die Übungen werden unter anderem von MarkerX betreut.",
   ])(
     "removes %s from every projection and keeps a stable hash",
     async (row) => {
-      const input = guide([row]);
-      const changed = guide([row.replace("MarkerX", "MarkerY")]);
+      const input = guide(row.split("\n"));
+      const changed = guide(row.replace("MarkerX", "MarkerY").split("\n"));
       const result = await extractDocument(input, tuDresdenExtractionProfile);
       expect(
         JSON.stringify([result, await normalizer.normalize(input)]),
@@ -423,7 +426,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.17");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.18");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -449,7 +452,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.17");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.18");
   });
 
   it.each([
