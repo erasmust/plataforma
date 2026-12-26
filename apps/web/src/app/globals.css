@@ -922,43 +922,10 @@ html:has(.home-sheet[open]) {
 }
 
 /*
- * Student origin course selector (M6-13, #221): bounded-height catalog panel
- * with independent vertical scrolling, high-visibility search box, MA-04 tokens
- * in both light and dark modes, and sticky mobile summary bar.
+ * Student origin course selector (M6-13, #221): catalog list with its
+ * own vertical scrolling, period filter and selection dialog, with MA-04 tokens
+ * in both light and dark modes.
  */
-.courses-panel {
-  min-width: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: clamp(440px, calc(100dvh - 300px), 540px);
-  overflow: hidden;
-}
-
-.courses-panel--empty {
-  display: block;
-  height: auto;
-  overflow: visible;
-}
-
-.courses-summary {
-  max-height: clamp(440px, calc(100dvh - 300px), 540px);
-}
-
-.courses-searchbox {
-  border: 1.5px solid var(--accent-text);
-  background: var(--surface);
-}
-
-.courses-searchbox:focus-within {
-  box-shadow: 0 0 0 4px var(--accent-soft);
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-.courses-searchbox input::-webkit-search-cancel-button {
-  display: none;
-}
-
 .courses-scroller {
   flex: 1;
   min-height: 0;
@@ -989,10 +956,6 @@ html:has(.home-sheet[open]) {
 
 .courses-row:has(input:focus-visible) {
   box-shadow: inset 0 0 0 2px var(--ring);
-}
-
-.courses-row:has(input:checked) .courses-credits-pill {
-  background: var(--surface);
 }
 
 .courses-seg {
@@ -1038,12 +1001,6 @@ html:has(.home-sheet[open]) {
 
 .courses-dialog::backdrop {
   background: rgb(22 22 24 / 0.55);
-}
-
-@media (max-width: 767px) {
-  .courses-panel:not(.courses-panel--empty) {
-    height: clamp(325px, calc(100dvh - 300px), 440px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
