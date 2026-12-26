@@ -211,7 +211,8 @@ function checkLink(
       evidence: { ...link.citation, public: true, excerpt: assertion.excerpt },
     },
   ]);
-  return linked.status === "accredited"
+  return linked.status === "accredited" ||
+    linked.reason === "guide_year_mismatch"
     ? { ...linked, citation: assertion.citation }
     : linked;
 }
@@ -245,7 +246,8 @@ function resolveEdition(
     return pending("ambiguous_publication");
   const guide = checkGuide(edition, publication, index);
   if (guide.status !== "accredited") return guide;
-  if (linked.status !== "accredited") return linked;
+  if (linked.status !== "accredited")
+    return { ...linked, guideCitation: guide.citation };
   return {
     ...linked,
     reference: structuredClone(linked.reference),
@@ -263,6 +265,8 @@ export function createOfferEditionVerifier(data: OfferEditionData) {
     if (offer.status !== "accredited") return offer;
     return {
       status: "ready",
+      reference: structuredClone(offer.reference),
+      citations: offer.citations,
       resolve: (editionId: string) =>
         resolveEdition(offer, editionId, rows, index),
     } as const;

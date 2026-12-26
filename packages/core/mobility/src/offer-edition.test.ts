@@ -290,6 +290,10 @@ describe("D39 reviewed links for exact editions", () => {
     expect(resolve(previous)).toEqual({
       ...pending("guide_year_mismatch"),
       guideYear: "2025-26",
+      citation: expect.objectContaining({
+        sourceQuote: link.citation.sourceQuote,
+      }),
+      guideCitation: expect.objectContaining({ sourceQuote: "Código M1." }),
     });
     const otherScope = { ...scope, siteId: "NORTH" };
     for (const other of [
@@ -477,6 +481,8 @@ describe("D39 reviewed links for exact editions", () => {
     const result = verify(selector, current);
     if (result.status !== "ready") throw Error(result.reason);
     selector.siteId = "other";
+    Object.assign(result.reference.scope, { siteId: "other" });
+    result.citations.scope.reviewDecidedAt.setTime(0);
     const first = result.resolve("edition");
     expect(first.status).toBe("accredited");
     if (first.status !== "accredited") throw Error(first.reason);
