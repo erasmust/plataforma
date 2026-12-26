@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
+import { parsePdfDocument } from "../../extraction/pdf-parser.ts";
 import { buildSyntheticPdf } from "../../extraction/test-pdf.ts";
-import { computeFingerprints } from "../../normalizer.ts";
+import { computeFingerprints, sha256Hex } from "../../normalizer.ts";
 import { createSafeProfileNormalizer } from "../configurable.ts";
 import {
   tuDresdenConnector,
@@ -1237,6 +1238,78 @@ describe("FU-08 · binding German module descriptions", () => {
   );
 });
 
+async function checkPdfEvidence(
+  pages: string[][],
+  field: "contents" | "languages",
+  expected: { page: number; text: string }[],
+) {
+  const input = {
+    ...source,
+    bytes: buildSyntheticPdf({ pages, author: "Ficticio Metadata" }),
+  };
+  const profile = tuDresdenExtractionProfile;
+  const original = await parsePdfDocument(input.bytes, profile);
+  const result = await extractDocument(input, profile);
+  const projection = await normalizer.normalizeForCapture?.(input);
+  const fingerprint = await computeFingerprints(input, normalizer);
+  const text = result.document.pages.flatMap((p) => p.lines).join("\n");
+  expect(projection?.text).toBe(text);
+  expect(await normalizer.normalize(input)).toBe(text);
+  expect(fingerprint.normalizedTextSha256).toBe(sha256Hex(text));
+  const pairs = result.document.sections.flatMap((s) => s.pairs);
+  for (const surface of [
+    result.fields,
+    result.fragments,
+    pairs,
+    result.document,
+    projection,
+  ]) {
+    expect(JSON.stringify(surface)).not.toMatch(
+      /Ficticio|Fabulado|Vertretung|Dozent|Lecturer|example\.test/i,
+    );
+  }
+
+  const quotes = result.fragments.filter((f) => f.field === field);
+  for (const { locator, text } of quotes) {
+    const { page, section, startOffset, endOffset } = locator;
+    const matches = (s: (typeof original.sections)[number]) =>
+      s.page === page && s.heading === section;
+    // Clean offsets alone cannot detect a join across a redacted row.
+    expect(
+      original.sections.some((s) => matches(s) && s.text.includes(text)),
+    ).toBe(true);
+    expect(
+      result.document.sections.some(
+        (s) => matches(s) && s.text.slice(startOffset, endOffset) === text,
+      ),
+    ).toBe(true);
+  }
+  // Require coverage, allowing any split into literal, page-local quotes.
+  for (const part of expected) {
+    expect(
+      result.document.sections.some((s) => {
+        const start = s.text.indexOf(part.text);
+        if (s.page !== part.page || start < 0) return false;
+        return part.text
+          .split("")
+          .every(
+            (char, index) =>
+              !char.trim() ||
+              quotes.some(
+                ({ locator }) =>
+                  locator.page === part.page &&
+                  locator.section === s.heading &&
+                  locator.startOffset <= start + index &&
+                  start + index < locator.endOffset,
+              ),
+          );
+      }),
+      part.text,
+    ).toBe(true);
+  }
+  return { result, projection, fingerprint };
+}
+
 describe("FU-08 · boundaries of staff fields in academic text", () => {
   const topic = "Studierende testen Modelle.";
   const outcome = "Datenmodelle prüfen.";
@@ -1250,6 +1323,80 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     `Qualifikationsziele: ${outcome}`,
     "Arbeitsaufwand: 90 Stunden",
   ];
+
+  it.each([
+    {
+      id: "Pparens",
+      first: ["Dozent/in", "Ficticio Uno"],
+      second: ["Ficticio Dos (Vertretung)"],
+    },
+    {
+      id: "Prole",
+      first: ["Studierende prüfen Ergebnisse. Dozent/in", "Ficticio Uno"],
+      prefix: "Studierende prüfen Ergebnisse.",
+    },
+    {
+      id: "Preprinted",
+      first: ["Dozent/in", "Ficticio Uno"],
+      second: ["Inhalte", "Ficticio Dos"],
+    },
+    {
+      id: "pending value under a reprinted heading",
+      first: ["Thema: Datenmodelle. Lecturer"],
+      prefix: "Thema: Datenmodelle.",
+      second: ["Inhalte:", "Ficticio Uno", "Team: Ficticio Dos (Vertretung)."],
+    },
+    {
+      id: "punctuated staff list after a mixed pair",
+      first: ["Thema: Datenmodelle. Dozent: Ficticio Uno", "Ficticio Dos."],
+      prefix: "Thema: Datenmodelle.",
+      second: ["Ficticio Tres / Ficticio Vier", "Ficticio Fünf [Team]"],
+    },
+  ])(
+    "removes staff up to the next academic section in $id",
+    async ({ first, second, prefix }) => {
+      const start = [...base, topic, ...first];
+      const pages = second
+        ? [start, [...second, ...next]]
+        : [[...start, ...next]];
+      const contents = prefix ? `${topic}\n${prefix}` : topic;
+      const { result, projection, fingerprint } = await checkPdfEvidence(
+        pages,
+        "contents",
+        [{ page: 1, text: contents }],
+      );
+      expect(result.fields.contents).toBe(contents);
+      expect(result.fields.learningOutcomes).toBe(outcome);
+      expect(
+        result.document.sections
+          .filter((s) => s.heading?.startsWith("Inhalte"))
+          .flatMap((s) => s.pairs),
+      ).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(projection?.partial).toBe(true);
+      expect(fingerprint.normalizerVersion).toBe(
+        `${normalizer.version}+partial`,
+      );
+      const renamed = await computeFingerprints(
+        {
+          ...source,
+          bytes: buildSyntheticPdf({
+            author: "Ficticio Metadata",
+            pages: pages.map((rows) =>
+              rows.map((row) => row.replaceAll("Ficticio", "Fabulado")),
+            ),
+          }),
+        },
+        normalizer,
+      );
+      expect(renamed.fileSha256).not.toBe(fingerprint.fileSha256);
+      expect(renamed.normalizedTextSha256).toBe(
+        fingerprint.normalizedTextSha256,
+      );
+      expect(renamed.normalizerVersion).toBe(fingerprint.normalizerVersion);
+    },
+  );
 
   it.each([
     [[`${topic} Dozent: Prof. Ficticio Uno`], []],
