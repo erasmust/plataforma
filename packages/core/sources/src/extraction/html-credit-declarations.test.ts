@@ -36,6 +36,7 @@ const titles: HtmlCreditRule[] = [
     titleEvidence: {
       selector: ".primary-title",
       labelPattern: /^course title$/i,
+      translatedCreditMarker: /\bh[oö]gskolepo[aä]ng\b/i,
     },
   },
 ];
@@ -270,25 +271,64 @@ describe("independent title evidence", () => {
     expect(result.citations[0]?.locator.startOffset).toBe(
       "Synthetic Subject, ".length,
     );
+    expect(result.citations[0]?.locator.selector).toBe(
+      fixture(body).parsed.querySelectorAll(".primary-title")[0]?.selector,
+    );
   });
+  it.each(["", "<p>Valid From: Jan 18, 2027</p>"])(
+    "keeps a dedicated field even when metadata contains commas: %s",
+    (metadata) => {
+      const body = heading + metadata + pair("7,50 hp") + details;
+      expect(select(body, titles)).toMatchObject({
+        credits: { value: "7.50", system: "hp", raw: "7,50 hp" },
+        quotes: ["7,50 hp"],
+      });
+    },
+  );
   it("takes the complete suffix after an explicit title containing a comma", () => {
     const body = `${heading}<p>Topics, II, 7,50 / 10 credits</p>
       <h2>Details</h2>${pair("Topics, II", "Course title")}`;
     expect(select(body, titles)).toMatchObject({
       credits: null,
-      reason: "unparseable_credits",
+      reason: "credit_range",
       quotes: ["7,50 / 10 credits"],
     });
   });
+  it("keeps a continuation within the marked title node", () => {
+    const body = heading + primary("Synthetic Subject, 7.5 hp<br>+ 5 hp");
+    expect(select(body, titles)).toMatchObject({
+      credits: null,
+      quotes: ["7.5 hp\n+ 5 hp"],
+    });
+  });
+  it("withholds uncorroborated adjacent text with the same shape as a translation", () => {
+    const body = `${title("7.5 hp")}<p>Some example, 8 hp</p>${details}`;
+    expect(select(body, titles)).toMatchObject({
+      credits: null,
+      reason: "unlocatable_evidence",
+      quotes: [],
+    });
+  });
+  it("retains a contradiction for the same explicit title", () => {
+    const body = `${title("7.5 hp")}<p>Synthetic Web, 8 hp</p>${details}`;
+    expect(select(body, titles)).toMatchObject({
+      credits: null,
+      reason: "conflicting_values",
+      quotes: ["7.5 hp", "8 hp"],
+    });
+  });
   it.each([
-    title("7.5 hp") + "<h1>Another course</h1>" + details,
+    heading + primary("N/A, 7.5 hp"),
+    `${heading}<p>N/A, 7.5 hp</p>${pair("N/A", "Course title")}`,
+    `${title("7.5 hp")}<h1>Another course</h1>${details}`,
     title("7.5 hp") + details + pair("Different", "Course title"),
     title("7.5 hp") +
       "<h2>Details</h2>" +
       pair("Synthetic Web test@example.invalid", "Course title"),
-    title("7.5 hp") + "<h2>Example</h2>" + primary("Synthetic Web, 7.5 hp"),
-    title("7.5 hp") + "<p>Example</p>" + primary("Synthetic Web, 7.5 hp"),
-    heading + "<p>Introduction</p><p>Synthetic Web, 7.5 hp</p>" + details,
+    `${title("7.5 hp")}<h2>Example</h2>${primary("Synthetic Web, 7.5 hp")}`,
+    `${title("7.5 hp")}<h2 class="primary-title">Synthetic Web, 7.5 hp</h2>`,
+    `${title("7.5 hp")}<p>Example</p>${primary("Synthetic Web, 7.5 hp")}`,
+    `${heading}<p>Introduction</p><p>Synthetic Web, 7.5 hp</p>${details}`,
   ])("cannot borrow a title for %s", (body) => {
     expect(select(body, titles)).toMatchObject({ credits: null, quotes: [] });
   });
