@@ -2394,6 +2394,15 @@ describe("FU-08 · qualified teaching language", () => {
   );
 
   it.each([
+    ["MediumGivenEN", "The lectures are given in Scots on request."],
+    ["MediumTakePlaceEN", "The lectures take place in Scots on request."],
+    ["MediumFrontedEN", "In Scots the seminars run on request."],
+    ["MediumWrappedEN", "The tutorials run in Scots\non request."],
+    [
+      "MediumTakePlaceDE",
+      "Bei Bedarf finden die Lehrveranstaltungen auf Scots statt.",
+    ],
+    ["MediumFrontedDE", "Auf Scots laufen die Vorlesungen bei Bedarf."],
     ["SwitchInstructionEN", "Instruction switches to Scots on request."],
     ["SwitchInstructionDE", "Bei Bedarf wird in Scots unterrichtet."],
     [
@@ -2425,7 +2434,7 @@ describe("FU-08 · qualified teaching language", () => {
     await checkConditionalLanguage(
       [
         [german ? methods : englishMethods, opening],
-        [german ? methods : "Teaching and", tail],
+        [german ? methods : "Teaching and", ...tail.split("\n")],
       ],
       [
         { page: 1, text: opening },
@@ -2675,6 +2684,14 @@ describe("FU-08 · qualified teaching language", () => {
       [
         [englishMethods, `${englishDeclaration}.`],
         ["If enrollment is low, seminars are online."],
+      ],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["The lectures take place in the laboratory."],
+      ],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["Bei Bedarf finden die Lehrveranstaltungen online statt."],
       ],
       [
         [englishMethods, `${englishDeclaration}.`],

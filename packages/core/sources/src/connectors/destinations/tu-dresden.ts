@@ -245,10 +245,27 @@ const LANGUAGE_SWITCH =
   /\b(?:(?:replac|substitut)(?:e[sd]?|ing)|umgestellt|ersetzt)\b/i;
 const TEACHING_MEDIUM =
   /\b(?:language|medium)\s+of\s+(?:teaching|instruction|delivery)\b/i;
+const DELIVERY_SUBJECT = new RegExp(
+  String.raw`\b(?:${TEACHING_ACTIVITY.source}|${GERMAN_TEACHING_ACTIVITY.source}|classes|instruction|teaching)\b`,
+  "i",
+);
+const DELIVERY_CONDITION = new RegExp(
+  String.raw`${LANGUAGE_QUALIFIER.source}|\bbei\s+Bedarf\b`,
+  "i",
+);
 function specifiesTeachingMedium(text: string) {
   // Word order varies, particularly with fronted conditions and passives.
   return text.split(/[.!?]/).some((sentence) => {
     if (LANGUAGE_SWITCH.test(sentence) || TEACHING_MEDIUM.test(sentence))
+      return true;
+    // A qualified activity with a possible medium is enough to withhold
+    // the claim, even with an unfamiliar verb or language. The condition
+    // itself (e.g. "auf Anfrage") cannot also supply the medium.
+    if (
+      DELIVERY_SUBJECT.test(sentence) &&
+      DELIVERY_CONDITION.test(sentence) &&
+      /\b(?:in|auf)\s+\p{L}/iu.test(sentence.replace(DELIVERY_CONDITION, ""))
+    )
       return true;
     return (
       (/\b(?:switch(?:es|ed|ing)?|chang(?:e[sd]?|ing))\b/i.test(sentence) &&
