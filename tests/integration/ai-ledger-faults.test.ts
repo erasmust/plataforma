@@ -452,6 +452,7 @@ describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
       // case there must be no reusable response without a matching charge.
       expect.soft([0, 1], diag).toContain(beforeRetry.adapterCalls);
       expect.soft(beforeRetry, diag).toMatchObject({
+        adapterCalls: 1,
         cacheRowsCount: 0,
         runHistory: [],
         dbTotalCostMicroEur: 0,
