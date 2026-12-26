@@ -99,14 +99,27 @@ const BEFORE = /(?:[\p{Sm}\p{Pd}…·*/&]|\b(?:or|and|to|bis|oder|und|a|x))$/iu;
 const AFTER =
   /^(?:[\d.,\p{Sm}\p{Pd}…·*/&(]|(?:or|and|to|bis|oder|und|a|x|credits?|points?|hours?|units?)\b)/iu;
 
-function continuation(line: Line) {
-  const word = /^\p{L}+/u.exec(line.text)?.[0];
+// A discarded copy can stand alone. A leading operator or a detached unit
+// still needs the neighbouring-line check, even inside a marked field.
+function possibleCreditCut(text: string) {
   return (
-    (AFTER.test(line.text) ||
-      (!!word &&
-        ((!line.metadata && word === line.text) ||
-          !!detectExplicitCreditSystem(word)))) &&
-    !independentContact(line)
+    !isReviewableHtmlCredit(text) &&
+    (BEFORE.test(text) || startsContinuation(text, false))
+  );
+}
+
+function startsContinuation(text: string, allowBareWord: boolean) {
+  const word = /^\p{L}+/u.exec(text)?.[0];
+  return (
+    AFTER.test(text) ||
+    (!!word &&
+      ((allowBareWord && word === text) || !!detectExplicitCreditSystem(word)))
+  );
+}
+
+function continuation(line: Line) {
+  return (
+    startsContinuation(line.text, !line.metadata) && !independentContact(line)
   );
 }
 
@@ -195,9 +208,11 @@ function selectorInventory(
       : [],
   );
   const privateSelectors = new Set<Node>();
-  const discarded = (node: HTMLElement) => {
+  const privateCredits = new Set<Node>();
+  const discarded = (node: HTMLElement, credit = false) => {
     if (!staffBlocks.size || !hasAncestor(node, staffBlocks)) return false;
     privateSelectors.add(node);
+    if (credit) privateCredits.add(node);
     return true;
   };
   const tokens: Token[] = [];
@@ -225,7 +240,7 @@ function selectorInventory(
       if (ownership && !ownership.includes(node)) continue;
       if (programmeTables && hasAncestor(node, programmeTables)) continue;
       if (typeof selector !== "string" && !selector.accepts(node)) continue;
-      if (discarded(node)) continue;
+      if (discarded(node, true)) continue;
       const text = selectorText(node);
       if (!text) continue;
       if (rule.creditMarker && !matches(rule.creditMarker, text)) {
@@ -251,6 +266,7 @@ function selectorInventory(
     ownership,
     staffBlocks,
     privateSelectors,
+    privateCredits,
   };
 }
 
@@ -309,6 +325,7 @@ function inventory(
     ownership,
     staffBlocks,
     privateSelectors,
+    privateCredits,
   } = selectorInventory(scope, rules, selectorText);
   const ids = new Map<HTMLElement | null, string>();
   const observed: Line[] = [];
@@ -366,7 +383,9 @@ function inventory(
         text,
         nodes,
         privateField:
-          whollyInside(contributors, privateSelectors) ||
+          (whollyInside(contributors, privateSelectors) &&
+            (!whollyInside(contributors, privateCredits) ||
+              !possibleCreditCut(text))) ||
           (staffLabel && whollyInside(contributors, staffBlocks)),
         ownership: ownership?.classify(contributors),
         contributors,
@@ -394,7 +413,10 @@ function inventory(
             matches(rule.titleEvidence?.labelPattern, label),
           ))
       ) {
-        line.privateField = true;
+        // Compare a possible fragment as loose text. Its label must neither
+        // hide the operator nor make the private pair an academic source.
+        line.privateField = !creditLabel(label) || !possibleCreditCut(value);
+        if (!line.privateField) line.text = value;
         return;
       }
       if (line.ownership === "outside") {

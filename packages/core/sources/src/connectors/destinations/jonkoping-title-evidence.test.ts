@@ -219,6 +219,8 @@ describe("FU-04 · course title evidence", () => {
     '<p class="examiner">Credits: 6 hp</p>',
     `<div class="course-responsible">${credits}</div>`,
     `<div class="examiner">${labelled("Fictional Marker")}</div>`,
+    `<div class="examiner">${labelled("A Fictional Marker")}</div>`,
+    '<p class="examiner"><span class="huvudBenamning">Fictional Marker X</span></p>',
     '<p class="examiner"><span class="huvudBenamning">Fictional Marker, 9 hp</span></p>',
   ])(
     "cites only the independent public declaration around %s",
