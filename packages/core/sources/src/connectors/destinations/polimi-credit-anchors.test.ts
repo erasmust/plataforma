@@ -469,7 +469,8 @@ describe("FU-09 · physical credit pairs and course identity", () => {
           languages: ["English"],
         });
         expect(qualityReport.needsReview).toBe(true);
-        expect(qualityReport.reasons).toContain("missing:title");
+        expect(qualityReport.reasons).toEqual(["missing:title"]);
+        expect(qualityReport.doubtfulFields).toEqual([]);
         expect(fragments.some((f) => f.field === "title")).toBe(false);
         const quotes = fragments.filter((f) => f.field === "credits");
         expect(quotes.map((f) => f.text)).toEqual([raw]);
@@ -487,6 +488,24 @@ describe("FU-09 · physical credit pairs and course identity", () => {
         ).toBe(true);
       },
     );
+
+    it.each([
+      [row("Course", "054443 - ---"), "code:unlocatable_evidence"],
+      [row("Course", "054443 - ..."), "title:unlocatable_evidence"],
+      [identity + row("Title", "FIRST…"), "title:truncated_value"],
+      [identity + matchingTitle + datedTitle, "title:conflicting_values"],
+      [
+        identity + row("Title", '<span class="lecturers">Removed</span>'),
+        "code:unlocatable_evidence",
+      ],
+    ])("keeps the identity warning for %s", async (identity, issue) => {
+      const { fields, fragments, qualityReport } = await withheld(
+        guide({ before, identity, credits: amount }),
+      );
+      expect(fields.title).toBeNull();
+      expect(fragments.some((f) => f.field === "title")).toBe(false);
+      expect(qualityReport.reasons).toContain(`doubtful:${issue}`);
+    });
 
     it.each([
       [identity + identity, amount],
@@ -558,6 +577,61 @@ describe("FU-09 · physical credit pairs and course identity", () => {
       const opaque = row("ID Code", "SYN-A") + matchingTitle;
       const selector = (id: string) => `<span ${attribute}>${id}</span>`;
       const paired = [dual, "5.00 / 5.00"];
+      it("keeps a withheld language qualifier under an identity veto", async () => {
+        const sample = (marker: string) =>
+          guide({
+            before: "",
+            identity: opaque,
+            after: `<h2>Information in English to support internationalization</h2>
+              <p>Course offered in English.</p>
+              <h3>Unverified</h3><p>${selector(marker)}</p>`,
+          });
+        const input = sample("StaffMarkerA");
+        const result = await withheld(input);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.fragments).toEqual([]);
+        expect(result.qualityReport.doubtfulFields).toEqual([
+          { field: "code", reason: "multiple_course_codes" },
+          { field: "languages", reason: "unlocatable_evidence" },
+        ]);
+        const text = await polimiHtmlNormalizer.normalize(input);
+        expect(text).toContain("unlocatable_evidence");
+        expect(JSON.stringify([result, text])).not.toContain("StaffMarker");
+        const a = await computeFingerprints(input, polimiHtmlNormalizer);
+        const b = await computeFingerprints(
+          sample("StaffMarkerB"),
+          polimiHtmlNormalizer,
+        );
+        expect(a.fileSha256).not.toBe(b.fileSha256);
+        expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+      });
+
+      it("reports only independent evidence losses with a conflicting code", async () => {
+        const staff = '<span class="lecturers">StaffMarker</span>';
+        const sample = (gap: string) =>
+          guide({
+            before: selector("SYN-B"),
+            identity: opaque,
+            credits: credit + row("Period", `1st ${gap}semester`),
+            after: `<h2>Expected learning outcomes</h2><p>Apply ${gap}models.</p>`,
+          });
+        const intact = await withheld(sample(""));
+        expect(intact.qualityReport.doubtfulFields).toEqual([
+          { field: "code", reason: "multiple_course_codes" },
+        ]);
+        const interrupted = await withheld(sample(staff));
+        expect(interrupted.fragments).toEqual([]);
+        expect(interrupted.qualityReport.doubtfulFields).toHaveLength(3);
+        expect(interrupted.qualityReport.reasons).toEqual(
+          expect.arrayContaining([
+            "doubtful:code:multiple_course_codes",
+            "doubtful:period:unlocatable_evidence",
+            "doubtful:learningOutcomes:unlocatable_evidence",
+          ]),
+        );
+        expect(JSON.stringify(interrupted)).not.toContain("StaffMarker");
+      });
+
       it.each([
         [credit, false],
         [credit, true],
