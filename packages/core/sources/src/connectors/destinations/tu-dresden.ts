@@ -67,6 +67,16 @@ const GUARDED_LANGUAGE_FIELD = new RegExp(
   "i",
 );
 
+// Capitalised German nouns inside staff lists are indistinguishable from
+// names by shape alone. Require a complete phrase of known academic terms.
+const TOPIC = /(?:Entwurfsmuster|Testverfahren|Datenmodelle|Algorithmen|Datenstrukturen)/;
+const ACADEMIC_TOPICS = new RegExp(
+  String.raw`^${TOPIC.source}(?:, ${TOPIC.source})* und ${TOPIC.source}\.$`,
+);
+const PRACTICAL_WORK = new RegExp(
+  String.raw`^Im Praktikum werden ${TOPIC.source} (?:geprüft|getestet|analysiert|entwickelt)\.$`,
+);
+
 // Only a dedicated field can introduce a further language. Match its literal
 // name against local language data, without treating any single word as proof.
 let languageNames: Set<string> | undefined;
@@ -258,6 +268,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       "i",
     ),
     pdfAcademicPrefix: (line) =>
+      ACADEMIC_TOPICS.test(line) ||
+      PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||
       /^(?:Only )?if requested\.$/i.test(line) ||
       (/[.!?]$/.test(line) &&
