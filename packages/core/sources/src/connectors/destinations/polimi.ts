@@ -806,9 +806,12 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
         ["title", titles],
       ] as const) {
         if (!values.length) {
-          // A combined Course row always needs its own intact title above.
-          if (field === "title" && allowCodeOnly && pairs.length === 1)
-            return null;
+          // A damaged Course row already failed above. An absent title still
+          // limits credit attribution and AR-13, but has no citation to lose.
+          if (field === "title") {
+            if (allowCodeOnly && pairs.length === 1) return null;
+            return { field, reason: "missing" };
+          }
           return { field, reason: "unlocatable_evidence" };
         }
         for (const value of values) {

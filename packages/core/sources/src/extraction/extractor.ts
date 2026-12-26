@@ -998,7 +998,8 @@ export async function extractDocument(
     !!(declarations?.damaged.has("code") && declarations.codeRows > 1);
   if (hasMultipleCourseCodes) {
     doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
-  } else if (courseIssue) {
+  } else if (courseIssue && courseIssue.reason !== "missing") {
+    // Absent declarations already enter the report through missingFields.
     doubtfulFields.push(courseIssue);
   }
 
