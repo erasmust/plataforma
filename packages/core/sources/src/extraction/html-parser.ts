@@ -2749,6 +2749,9 @@ function capturePrivateGaps(
       privateNodes.add(node);
   const inlinePatterns = profile.pii?.inlineLinePatterns;
   if (!privateNodes.size && !excluded.size && !inlinePatterns?.length) return;
+  const academicLabels = Object.values(profile.fields).flatMap((rules) =>
+    rules.flatMap((rule) => (rule.labelPattern ? [rule.labelPattern] : [])),
+  );
   const runs = new WeakMap<Node, number>();
   const damaged = new WeakSet<Node>();
   const interruptedParagraph = new WeakSet<Node>();
@@ -2758,13 +2761,33 @@ function capturePrivateGaps(
     ({ sectionHeadingPattern }) =>
       sectionHeadingPattern ? [sectionHeadingPattern] : [],
   );
+  const proseHeadings = [
+    ...(profile.fields.learningOutcomes ?? []),
+    ...(profile.fields.contents ?? []),
+  ].flatMap(({ sectionHeadingPattern }) =>
+    sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
+  let prose:
+    | { heading: HTMLElement; intactLine: boolean; lostLine: boolean }
+    | undefined;
   const declarations = new WeakMap<Node, { lostText: boolean }>();
   let declaration: { lostText: boolean } | undefined;
   let lostText = false;
   const paragraph: Node[] = [];
+  const starts: number[] = [];
   let lineStart = 0;
   let paragraphCut = false;
   let cut = false;
+  let continuation: "embedded" | "standalone" | undefined;
+  let hiddenRole = false;
+  function finishParagraph(end: number) {
+    const finished = paragraph.splice(0, end);
+    if (paragraphCut)
+      for (const node of finished) interruptedParagraph.add(node);
+    starts.length = 0;
+    paragraphCut = false;
+    lineStart = 0;
+  }
   function damageAncestors(node: Node) {
     for (
       let parent = node.parentNode;
@@ -2773,33 +2796,108 @@ function capturePrivateGaps(
     )
       damaged.add(parent);
   }
+  // A node boundary or BR can split the role or precede its colon.
+  // Look back through the label only (same bound as isInlinePiiLine).
+  function wrappedRoleStart(index: number, part: string, independent: boolean) {
+    const colon = part.search(/[:：]/);
+    if (colon < 0 || colon > 80) return;
+    let tail = part.slice(0, colon + 1);
+    let previous = starts.length - 1;
+    let start = lineStart;
+    for (let i = index - 1; i >= 0 && tail.length <= 81; i--) {
+      if (i < start) start = starts[previous--] ?? 0;
+      const node = paragraph[i];
+      if (!node) break;
+      const prefix = normalizeLine(node.text);
+      for (const candidate of [prefix + tail, `${prefix} ${tail}`]) {
+        if (
+          inlinePatterns?.some((pattern) => {
+            const match = pattern.exec(candidate);
+            return (
+              match &&
+              match.index < prefix.length &&
+              match.index + match[0].length === candidate.length
+            );
+          })
+        ) {
+          // A compound label standing on its own belongs to the structured pass.
+          if (
+            independent &&
+            (start === lineStart ||
+              (i === start &&
+                isBarePiiLabel(candidate, profile.pii?.inlineLabelPatterns)))
+          )
+            return;
+          return start;
+        }
+      }
+      if (/[:：]/.test(prefix)) break;
+      tail = prefix + tail;
+    }
+  }
   function flush(softBreak = false) {
     const line = paragraph.slice(lineStart);
     // Test both literal text and inline boundaries. Markup can split a role
     // or insert it in the middle of a word. A standalone role is handled by
     // the structured pass, including its continuation on the following line.
-    if (
-      inlinePatterns?.length &&
-      line.some((node) => /[:：]/.test(node.text))
-    ) {
+    if (hiddenRole && !line.length && !continuation) {
+      // The label occupied its own line. Keep the preceding declaration
+      // intact even if the private element itself will be removed.
+      continuation = "standalone";
+      cut = false;
+    } else if (inlinePatterns?.length && line.length) {
       const parts = line.map((node) => node.text);
       const literal = normalizeLine(parts.join(""));
+      // BR can wrap both the first value and any subsequent names. Only
+      // an independent academic field or a block ends that attribution.
       if (
-        !isInlinePiiLine(literal, profile.pii?.inlineLabelPatterns) &&
-        (matchesAny(literal, inlinePatterns) ||
-          matchesAny(normalizeLine(parts.join(" ")), inlinePatterns))
+        continuation &&
+        matchesAny(literal.split(/[:：]/, 1)[0]?.trim() ?? "", academicLabels)
       ) {
-        embedded.lines++;
-        embedded.language ||=
-          !!declaration || matchesAny(literal, languageHeadings);
-        for (const node of line) {
+        continuation = undefined;
+        finishParagraph(lineStart);
+      }
+      const independent = isInlinePiiLine(
+        literal,
+        profile.pii?.inlineLabelPatterns,
+      );
+      let wrapped: number | undefined;
+      for (const [index, part] of parts.entries()) {
+        wrapped = wrappedRoleStart(lineStart + index, part, independent);
+        if (wrapped !== undefined) break;
+      }
+      if (
+        continuation ||
+        hiddenRole ||
+        wrapped !== undefined ||
+        (!independent &&
+          (matchesAny(literal, inlinePatterns) ||
+            matchesAny(normalizeLine(parts.join(" ")), inlinePatterns)))
+      ) {
+        continuation ??= "embedded";
+        for (const node of wrapped === undefined
+          ? line
+          : paragraph.slice(wrapped)) {
           embedded.nodes.add(node);
           damageAncestors(node);
         }
-        cut = true;
-        lostText = true;
+        if (continuation === "embedded") {
+          embedded.lines++;
+          embedded.language ||=
+            !!declaration || matchesAny(literal, languageHeadings);
+          cut = true;
+          lostText = true;
+        }
+      }
+      // The extractor cites a headed objective or syllabus as a whole.
+      // Withhold its heading if other lines would become a partial quote.
+      if (prose && continuation !== "standalone") {
+        if (continuation) prose.lostLine = true;
+        else prose.intactLine = true;
+        if (prose.lostLine && prose.intactLine) damaged.add(prose.heading);
       }
     }
+    hiddenRole = false;
     if (cut) {
       for (const node of line) damaged.add(node);
       // A qualifier can wrap at BR. An explicit role on its own line
@@ -2812,11 +2910,9 @@ function capturePrivateGaps(
       if (declaration && lostText && !independent) declaration.lostText = true;
     }
     if (!softBreak) {
-      if (paragraphCut)
-        for (const node of paragraph) interruptedParagraph.add(node);
-      paragraph.length = 0;
-      paragraphCut = false;
-    }
+      continuation = undefined;
+      finishParagraph(paragraph.length);
+    } else if (line.length) starts.push(lineStart);
     lineStart = paragraph.length;
     cut = false;
     lostText = false;
@@ -2837,10 +2933,17 @@ function capturePrivateGaps(
     const heading = HEADING_TAGS.has(tag) || headings.has(element);
     const boundary = BLOCK_TAGS.has(tag) || heading;
     if (boundary) flush();
-    if (heading) declaration = undefined;
+    if (heading) {
+      declaration = undefined;
+      prose = undefined;
+    }
     if (privateNodes.has(element) || excluded.has(element)) {
       run++;
       cut = !boundary;
+      // The private element pass may remove the role itself before the
+      // structured reader sees the remaining lines.
+      if (!boundary && privateNodes.has(element))
+        hiddenRole ||= matchesAny(normalizeLine(node.text), inlinePatterns);
       if (declaration && privateNodes.has(element)) {
         const text = normalizeLine(node.text);
         if (text && !isInlinePiiLine(text, profile.pii?.inlineLabelPatterns)) {
@@ -2853,6 +2956,8 @@ function capturePrivateGaps(
     if (boundary) flush();
     if (heading && matchesAny(normalizeLine(node.text), languageHeadings))
       declaration = { lostText: false };
+    if (heading && matchesAny(normalizeLine(node.text), proseHeadings))
+      prose = { heading: element, intactLine: false, lostLine: false };
   }
   visit(scopedRoot);
   flush();
