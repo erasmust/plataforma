@@ -75,10 +75,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.11");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.11");
+    expect(lodzExtractionProfile.version).toBe("1.3.12");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.12");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.11",
+      "lodz-sylabus-html-norm@1.3.12",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,7 +95,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.11",
+      "rules@1.0.0+lodz-sylabus-html@1.3.12",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -2830,15 +2830,15 @@ describe("FU-10 · staff heading boundaries", () => {
   });
 
   const wrap = (tag: string, body: string) =>
-    tag ? `<${tag}>${body}</${tag}>` : body;
+    tag !== "flat" ? `<${tag}>${body}</${tag}>` : body;
   const staffTitle = "<h2>Course Lecturer(s)</h2>";
-  const chapters = ["section", "article", "aside", "div", ""];
+  const chapters = ["section", "article", "aside", "div", "flat"];
   it.each(
     chapters.flatMap((staff) =>
       chapters.map((continuation, index) => ({ staff, continuation, index })),
     ),
   )(
-    "keeps a $staff staff range through $continuation until the academic blocks",
+    "keeps staff private from $staff through $continuation until the academic blocks",
     async ({ staff, continuation, index }) => {
       const rank = index % 2 ? "h1" : "h4";
       const privateBlock =
@@ -2865,6 +2865,41 @@ describe("FU-10 · staff heading boundaries", () => {
       }
     },
   );
+
+  it.each([
+    `<section>${staffTitle}<article><h1>Course contents</h1>${period}</article></section>`,
+    `<div>${staffTitle}<h4>Teaching language</h4>${period}</div>`,
+    `${staffTitle}<div><h4>Teaching language</h4>${period}</div>`,
+    `<div class="table-responsive">
+      <span class="cc-table-header">Course Lecturer(s)</span>
+      <table><tr><td>MARKER</td></tr></table></div>
+      <div class="table-responsive"><span class="cc-table-header">Schedule</span>
+      <table><tr><th>Period</th><td>MARKER</td></tr></table></div>`,
+    `<aside>${staffTitle}</aside><div class="table-responsive">
+      <span class="cc-table-header">Schedule</span>
+      <table><tr><th>Period</th><td>MARKER</td></tr></table></div>`,
+  ])("rejects a subordinate or unverified boundary in %s", async (staff) => {
+    const { result } = await checkLayout(
+      `${staff}<div>${offer}</div><div>${contents.replaceAll("h3", "h6")}</div>`,
+      true,
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+  });
+
+  it("keeps a deeper academic chapter after an unverified language subdivision", async () => {
+    const { result } = await checkLayout(
+      `${offer}<div><h4>Unknown</h4></div>
+       <section><h5>Course Lecturer(s)</h5><p>MARKER</p></section>
+       <aside><div>${contents.replaceAll("h3", "h6")}</div></aside>`,
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:languages:unlocatable_evidence",
+    ]);
+  });
 
   it.each(["section", "article", "aside", "div"])(
     "retains the enclosing language uncertainty through an editorial title in %s",
