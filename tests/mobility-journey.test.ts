@@ -43,19 +43,21 @@ const back: Link = {
   instructionsVerifiedAt: "2031-01-12",
 };
 const sources = { arrival: guide, return: back };
+type SourceReference = Pick<
+  Link,
+  | "institution"
+  | "campus"
+  | "stage"
+  | "instructionsVerifiedAt"
+  | "instructionVersion"
+>;
 type Instruction = {
   sourceUrl: string;
   quote: string;
   officialDeadline: null;
-  origin?: Pick<
-    Link,
-    | "institution"
-    | "campus"
-    | "stage"
-    | "instructionsVerifiedAt"
-    | "instructionVersion"
-  >;
+  origin?: SourceReference;
 };
+type Excerpt = Readonly<SourceReference & { url: string; quote: string }>;
 
 const welcome: Instruction = {
   origin: {
@@ -123,16 +125,48 @@ function hasText(value: unknown): value is string {
 function isCalendarDate(value: string | null) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
     return false;
-  const day = new Date(value + "T00:00:00Z");
+  const day = new Date(`${value}T00:00:00Z`);
   return (
     Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value
   );
 }
 
 function isSourceUrl(value: string) {
-  if (!hasText(value) || /\s/.test(value)) return false;
-  const url = URL.parse(value);
-  return url?.protocol === "https:" || url?.protocol === "http:";
+  return (
+    hasText(value) &&
+    /^https?:\/\/[^/\s]/i.test(value) &&
+    !/\s/.test(value) &&
+    URL.canParse(value)
+  );
+}
+
+// Fragmentos ficticios guardados aparte de la instrucción y de la revisión del enlace.
+const northExcerpts = {
+  arrival: { ...guide, quote: "Oficina general" },
+  return: { ...back, quote: "Consultas sobre el certificado final" },
+};
+const archivedExcerpts: readonly Excerpt[] = [
+  northExcerpts.arrival,
+  northExcerpts.return,
+  { ...southLinks.arrival, quote: "Acogida del campus sur" },
+  { ...southLinks.return, quote: "Consultas de regreso del campus sur" },
+];
+
+function matchesExcerpt(
+  source: Link,
+  quote: string,
+  excerpts: readonly Excerpt[],
+) {
+  const matches = excerpts.filter(
+    (entry) =>
+      entry.institution === source.institution &&
+      entry.campus === source.campus &&
+      entry.stage === source.stage &&
+      entry.url === source.url &&
+      entry.instructionVersion === source.instructionVersion &&
+      entry.instructionsVerifiedAt === source.instructionsVerifiedAt,
+  );
+  return matches.length > 0 && matches.every((entry) => entry.quote === quote);
 }
 
 function journey(
@@ -140,6 +174,7 @@ function journey(
     links: sources,
     instructions: guidance,
   },
+  excerpts: readonly Excerpt[] = archivedExcerpts,
 ) {
   // La fecha y el ámbito se fijan al copiar la cita, antes de revisar la disponibilidad.
   const boundLinks = structuredClone(links);
@@ -163,7 +198,8 @@ function journey(
       hasText(origin.instructionVersion) &&
       origin.instructionVersion === source.instructionVersion &&
       isCalendarDate(origin.instructionsVerifiedAt) &&
-      origin.instructionsVerifiedAt === source.instructionsVerifiedAt
+      origin.instructionsVerifiedAt === source.instructionsVerifiedAt &&
+      matchesExcerpt(source, instruction.quote, excerpts)
     ) {
       verified[stage] = instruction;
     }
@@ -929,10 +965,13 @@ describe("M5-05 · procedencia de la versión", () => {
             origin: { ...origin, instructionVersion },
           },
         };
-        const target = journey({
-          links: { ...sources, [stage]: link },
-          instructions,
-        });
+        const target = journey(
+          {
+            links: { ...sources, [stage]: link },
+            instructions,
+          },
+          [{ ...northExcerpts[stage], instructionVersion }],
+        );
         const reviews = reviewSemester(link, "2031-1", [link], () => 200);
         expect(target.read(owner, stage, stay).evidence).toBeNull();
         expect(
@@ -958,10 +997,14 @@ describe("M5-05 · procedencia de la versión", () => {
         ...guidance[stage],
         origin: { ...origin, instructionVersion },
       };
-      const target = journey({
-        links,
-        instructions: { ...guidance, [stage]: instruction },
-      });
+      const excerpts = [{ ...northExcerpts[stage], instructionVersion }];
+      const target = journey(
+        {
+          links,
+          instructions: { ...guidance, [stage]: instruction },
+        },
+        excerpts,
+      );
       const reviews = reviewSemester(link, "2031-1", [link], () => 200);
       const historical = reviews.map(
         ({ instructionVersion: _, ...review }) => review,
@@ -979,16 +1022,19 @@ describe("M5-05 · procedencia de la versión", () => {
         expect(
           target.resume(owner, stage, stay, "2031-1", changed).evidence,
         ).toBeNull();
-        const mismatched = journey({
-          links,
-          instructions: {
-            ...guidance,
-            [stage]: {
-              ...instruction,
-              origin: { ...origin, instructionVersion: reference },
+        const mismatched = journey(
+          {
+            links,
+            instructions: {
+              ...guidance,
+              [stage]: {
+                ...instruction,
+                origin: { ...origin, instructionVersion: reference },
+              },
             },
           },
-        });
+          excerpts,
+        );
         expect(mismatched.read(owner, stage, stay).evidence).toBeNull();
       }
       expect(
@@ -1330,17 +1376,20 @@ it.each(["arrival", "return"] as const)(
     });
     const origin = southGuidance[stage].origin;
     if (!origin) throw new Error("Falta la procedencia ficticia del sur");
-    const corrected = journey({
-      links,
-      instructions: {
-        ...southGuidance,
-        [stage]: {
-          ...southGuidance[stage],
-          quote: "Consulta actualizada",
-          origin: { ...origin, instructionVersion: "next" },
+    const corrected = journey(
+      {
+        links,
+        instructions: {
+          ...southGuidance,
+          [stage]: {
+            ...southGuidance[stage],
+            quote: "Consulta actualizada",
+            origin: { ...origin, instructionVersion: "next" },
+          },
         },
       },
-    });
+      [{ ...next, quote: "Consulta actualizada" }],
+    );
     expect(
       corrected.resume(owner, stage, followUp, "2031-2", history).evidence
         ?.quote,
@@ -1357,11 +1406,13 @@ describe("M5-05 · calidad de la referencia inicial", () => {
       ["fecha vacía", { instructionsVerifiedAt: "  " }, {}],
       ["fecha imposible", { instructionsVerifiedAt: "2031-02-31" }, {}],
       ["URL vacía", { url: "" }, {}],
+      ["URL sin servidor", { url: "https:///" }, {}],
+      ["URL relativa", { url: "/movilidad" }, {}],
       ["campus vacío", { campus: " " }, {}],
       ["institución vacía", { institution: " " }, {}],
       ["literal vacío", {}, { quote: "  " }],
     ] as const)(
-      stage + " descarta %s aunque los datos coincidan",
+      `${stage} descarta %s aunque los datos coincidan`,
       (_, change, text) => {
         const link = { ...sources[stage], ...change };
         const origin = guidance[stage].origin;
@@ -1372,10 +1423,13 @@ describe("M5-05 · calidad de la referencia inicial", () => {
           sourceUrl: link.url,
           origin: { ...origin, ...change },
         };
-        const target = journey({
-          links: { ...sources, [stage]: link },
-          instructions: { ...guidance, [stage]: instruction },
-        });
+        const target = journey(
+          {
+            links: { ...sources, [stage]: link },
+            instructions: { ...guidance, [stage]: instruction },
+          },
+          [{ ...northExcerpts[stage], ...change, ...text }],
+        );
         const reviews = reviewSemester(link, "2031-1", [link], () => 200);
         expect(target.read(owner, stage, stay).evidence).toBeNull();
         expect(
@@ -1405,4 +1459,68 @@ describe("M5-05 · calidad de la referencia inicial", () => {
     ])
       expect(isCalendarDate(day)).toBe(false);
   });
+});
+
+describe("M5-05 · cotejo literal con el fragmento guardado", () => {
+  for (const stage of ["arrival", "return"] as const) {
+    const link = sources[stage];
+    const reviews = reviewSemester(link, "2031-1", [link], () => 200);
+    const excerpt = northExcerpts[stage];
+    const replaced = { ...guidance[stage], quote: "Canal alternativo" };
+    const changed = { ...excerpt, quote: "Canal alternativo" };
+
+    it(`${stage} retira un texto sustituido aunque coincidan versión y fecha`, () => {
+      const target = journey({
+        links: sources,
+        instructions: { ...guidance, [stage]: replaced },
+      });
+      expect(target.read(owner, stage, stay).evidence).toBeNull();
+      expect(
+        target.resume(owner, stage, stay, "2031-1", reviews),
+      ).toMatchObject({
+        evidence: null,
+        review: {
+          status: "reachable",
+          instructionVersion: link.instructionVersion,
+        },
+        pending: { confirmedByCentre: null, officialDeadline: null },
+      });
+    });
+
+    it(`${stage} distingue la disponibilidad del enlace de una cita cotejada`, () => {
+      const config = { links: sources, instructions: guidance };
+      for (const refs of [
+        [],
+        [excerpt, changed],
+        [changed, excerpt],
+        [{ ...excerpt, quote: `${excerpt.quote} ` }],
+        [{ ...excerpt, instructionVersion: "v2" }],
+        [{ ...excerpt, instructionsVerifiedAt: "2031-02-01" }],
+        [{ ...excerpt, campus: "south" }],
+        [{ ...excerpt, institution: "beta" }],
+        [{ ...excerpt, url: "https://alpha.invalid/otro" }],
+        [{ ...excerpt, stage: stage === "arrival" ? "return" : "arrival" }],
+      ] as const) {
+        const target = journey(config, refs);
+        expect(
+          target.resume(owner, stage, stay, "2031-1", reviews),
+        ).toMatchObject({
+          review: { status: "reachable" },
+          evidence: null,
+        });
+      }
+      const original = structuredClone(excerpt);
+      const target = journey(config, [original, excerpt]);
+      original.quote = changed.quote;
+      expect(
+        target.resume(owner, stage, stay, "2031-1", reviews).evidence,
+      ).toStrictEqual(guidance[stage]);
+      expect(
+        target.resume(owner, stage, followUp, "2031-2", reviews).evidence,
+      ).toBeNull();
+      expect(target.read(owner, stage, followUp).evidence).toStrictEqual(
+        guidance[stage],
+      );
+    });
+  }
 });
