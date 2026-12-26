@@ -19,12 +19,12 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.18";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.19";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
 const STAFF_SEPARATOR = String.raw`\s*[/⁄∕／*∗_:]\s*(?:[\p{Dash}\u00ad]\s*)?`;
-const FEMININE_SUFFIX = String.raw`(?:(?:${STAFF_SEPARATOR})?in(?:nen)?|\(in\))?`;
+const FEMININE_SUFFIX = String.raw`(?:(?:${STAFF_SEPARATOR})?in(?:nen)?|\(\s*in(?:nen)?\s*\))?`;
 const RESPONSIBLE_SUFFIX = String.raw`(?:er(?:${STAFF_SEPARATOR}e)?|e(?:\(r\)|${STAFF_SEPARATOR}r)?)`;
 const GERMAN_LECTURER_LABEL = `Dozent(?:en|${FEMININE_SUFFIX})`;
 const GERMAN_STAFF_LABEL = new RegExp(
@@ -37,7 +37,8 @@ const GERMAN_STAFF_HEADING = new RegExp(
 );
 // A row ending at the separator (or its dash) is a bare label awaiting
 // continuation. Keep the two source rows separate for literal citations.
-const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})(?:${STAFF_SEPARATOR}$)?`;
+const TEACHING_ROLE = String.raw`(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end(?:en|${RESPONSIBLE_SUFFIX})`;
+const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL}|${TEACHING_ROLE})(?:${STAFF_SEPARATOR}$)?`;
 // Both "Responsible" and "Lecturer" guard their own rows. Do not consume
 // the tail of a different field (e.g. "module") on the preceding row.
 const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|Lecturers?|Module[ \t]+responsible)`;
@@ -62,8 +63,9 @@ const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:�
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|betreut|leitet|koordiniert|unterrichtet)/;
-const GERMAN_PASSIVE =
-  /(?:wird|werden)\s+(?:(?:(?:auch|ebenfalls|zusätzlich|gemeinsam|teilweise|unter\s+anderem)\s+)*von|[^.!?;:]*?\bvon(?=\s+[^!?;:]*?\b(?:gehalten|geleitet|betreut|unterrichtet|koordiniert)\b))/;
+// In a teaching assignment the agent precedes the final participle. It
+// may be on another row, beyond an adverbial or missing from the PDF.
+const GERMAN_PASSIVE = /(?:wird|werden)\s+(?:[^.!?;:]*?\s+)?von/;
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE.source})\b`;
 // In subject-first order the private span starts before the verb. Anchor it
 // at the sentence boundary and require a teaching activity as its object.
@@ -150,6 +152,67 @@ const MODULE_TOPIC = new RegExp(
 );
 const GERMAN_NOTICE =
   /^(?:Only )?the German (?:text|version)(?: of (?:this|the) (?:module )?description(?: as part of the study regulations)?)?(?: alone)? (?:takes precedence|is legally binding)\.$/i;
+
+const OUTCOME = new RegExp(
+  `^(?:${STUDY_OBJECT} ${STUDY_ACTION.source}|Analyse von ${STUDY_OBJECT})\\.$`,
+  "i",
+);
+const OFFERING =
+  /^The module is offered (?:every|each) (?:(?:winter|summer) )?(?:semester|term)\.$/i;
+const STUDENT_OUTCOME =
+  /^Students (?:(?:can|are able to) (?:compare|design|evaluate|implement|test)|acquire) (?:[a-z]+ )+[a-z]+\.(?:\nobjectives They can (?:justify|evaluate|explain) (?:[a-z]+ )+[a-z]+\.)?$/;
+// The parser also recognizes headings nested in staff lists. A structural
+// reset requires a complete, independently verifiable academic field. In
+// particular, neither teaching nor frequency labels prove a boundary.
+function endsStaffSection(heading: string, lines: readonly string[]) {
+  const [value] = lines;
+  if (/^Frequency of the$/i.test(heading))
+    return (
+      !!value &&
+      OFFERING.test(value) &&
+      lines.length === 2 &&
+      lines[1] === "module"
+    );
+  if (/^Qualification(?: (?:goals|objectives|objec-))?$/i.test(heading)) {
+    const text = lines.join("\n").replace(/\ntives and /, " and ");
+    return (
+      STUDENT_OUTCOME.test(text) && !/\b(?:by|from|with|von)\b/i.test(text)
+    );
+  }
+  if (!value || lines.length !== 1) return false;
+  if (
+    /^Contents?$/i.test(heading) &&
+    /^An? (?:[a-z]+ ){0,3}(?:experiment|project|exercise|seminar|laboratory)\.$/.test(
+      value,
+    )
+  )
+    return true;
+  if (/^Modulnummer$/i.test(heading))
+    return /^(?=.*\d)[A-Z0-9][A-Z0-9.-]*$/i.test(value);
+  if (
+    /^(?:Leistungspunkte(?: und Noten)?|Credit(?:s| points) and grades)$/i.test(
+      heading,
+    )
+  )
+    return /^\d+(?:[.,]\d+)? (?:Leistungspunkte|credit points|ECTS|CP)\.?$/i.test(
+      value,
+    );
+  if (/^(?:Arbeitsaufwand|Workload)$/i.test(heading))
+    return /^\d+ (?:Stunden|hours)\.?$/i.test(value);
+  return (
+    /^(?:Inhalte(?: und Qualifikationsziele)?|Qualifikationsziele|Contents?)$/i.test(
+      heading,
+    ) &&
+    (STUDENT_WORK.test(value) ||
+      MODULE_TOPIC.test(value) ||
+      OUTCOME.test(value))
+  );
+}
+
+const LANGUAGE_REQUEST = new RegExp(
+  String.raw`^${LANGUAGE_TOKEN.source} (?:auf (?:Anfrage|Wunsch)|(?:on|upon) request)\.$`,
+  "i",
+);
 
 // The same local vocabulary can raise a doubt in prose. Only a dedicated
 // field can use it to establish a further language.
@@ -625,6 +688,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
     pdfStaffNotice: GERMAN_NOTICE,
+    pdfStaffBoundary: endsStaffSection,
     pdfTrackContactSpans: true,
     pdfLanguageHeadingGroups: [TEACHING_HEADING, GERMAN_LANGUAGE_HEADING],
     pdfGuardedLanguageField: {
@@ -642,6 +706,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       ACADEMIC_TOPICS.test(line) ||
       PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||
+      LANGUAGE_REQUEST.test(line) ||
       GUARDED_CONDITION.test(line) ||
       guardedSubstitution(line) ||
       STUDENT_WORK.test(line) ||

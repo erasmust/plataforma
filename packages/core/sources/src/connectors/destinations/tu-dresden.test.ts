@@ -65,6 +65,13 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   }
 
   it.each([
+    "Dozent(innen): MarkerX",
+    "Lehrende: MarkerX",
+    "Dozierende: MarkerX",
+    "Die Vorlesung wird im Winter von MarkerX durchgeführt.",
+    "Die Vorlesung wird test@example.test von MarkerX gehalten.",
+    "Die Vorlesung wird test@example.test von\nMarkerX gehalten.",
+    "Studierende testen Modelle. Dozent(innen): MarkerX",
     "Dozent*innen: MarkerX",
     "Dozent*\ninnen: MarkerX",
     "Modulverantwortliche*r: MarkerX",
@@ -91,6 +98,79 @@ describe("FU-08 · independent review of sanitized evidence", () => {
       expect(before.fileSha256).not.toBe(after.fileSha256);
       expect(before.normalizedTextSha256).toBe(after.normalizedTextSha256);
       expect(before.normalizerVersion).toBe(after.normalizerVersion);
+    },
+  );
+
+  it.each([0, 2])(
+    "rejects a private row at index %i even before contents",
+    async (index) => {
+      const input = (marker: string) => {
+        const rows = [
+          "Modulnummer: SYN42",
+          "Modulname: Testmodul",
+          "Leistungspunkte: 6 Leistungspunkte",
+          "Inhalte",
+          "Das Modul behandelt Datenmodelle.",
+        ];
+        rows.splice(index, 0, `Dozent(innen): ${marker}`);
+        return { ...source, bytes: buildSyntheticPdf({ pages: [rows] }) };
+      };
+      const original = input("MarkerX");
+      const result = await extractDocument(
+        original,
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.title).toBe("Testmodul");
+      expect(
+        JSON.stringify([result, await normalizer.normalize(original)]),
+      ).not.toContain("MarkerX");
+      const before = await computeFingerprints(original, normalizer);
+      const after = await computeFingerprints(input("MarkerY"), normalizer);
+      expect(before.fileSha256).not.toBe(after.fileSha256);
+      expect(before.normalizedTextSha256).toBe(after.normalizedTextSha256);
+      expect(before.normalizerVersion).toBe(after.normalizerVersion);
+    },
+  );
+
+  it.each([
+    "Lehr- und Lernformen",
+    "Häufigkeit des Moduls: Im Winter",
+    "Modulname",
+    "Inhalte und Qualifikationsziele",
+  ])(
+    "does not end a private block on the strength of %s alone",
+    async (heading) => {
+      for (const row of [
+        "MarkerX",
+        "Unknown role: MarkerX",
+        "Dozent(innen): MarkerX",
+        "Lehrende: MarkerX",
+        "Die Vorlesung wird im Winter von MarkerX durchgeführt.",
+      ]) {
+        const input = (value: string) =>
+          guide(["Responsible lecturer", heading, value]);
+        const original = input(row);
+        const result = await extractDocument(
+          original,
+          tuDresdenExtractionProfile,
+        );
+        expect(
+          JSON.stringify([result, await normalizer.normalize(original)]),
+        ).not.toContain("MarkerX");
+        expect(result.fields.period).toBeNull();
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+        const before = await computeFingerprints(original, normalizer);
+        const after = await computeFingerprints(
+          input(row.replace("MarkerX", "MarkerY")),
+          normalizer,
+        );
+        expect(before.fileSha256).not.toBe(after.fileSha256);
+        expect(before.normalizedTextSha256).toBe(after.normalizedTextSha256);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(after.normalizerVersion).toBe(before.normalizerVersion);
+      }
     },
   );
 
@@ -470,7 +550,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.18");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.19");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -496,7 +576,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.18");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.19");
   });
 
   it.each([

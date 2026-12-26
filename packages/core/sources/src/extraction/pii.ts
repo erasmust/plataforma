@@ -444,7 +444,10 @@ export function stripInlinePiiLines(
       const wrapped = name?.wrappedSuffixes?.get(lineIndex);
       if (matchesAny(line, linePatterns)) {
         awaitingValue = false;
-        if (name) name.active = isInlinePiiLine(line, name.labels);
+        if (name)
+          name.active =
+            (name.active && !!name.academicPrefix) ||
+            isInlinePiiLine(line, name.labels);
         removed.add(line);
         count++;
       } else if (isInlinePiiLine(line, patterns)) {
@@ -489,7 +492,9 @@ export function stripInlinePiiLines(
         }
         awaitingValue = isBarePiiLabel(line, patterns);
         if (name) {
-          name.active = isInlinePiiLine(line, name.labels);
+          name.active =
+            (name.active && !!name.academicPrefix) ||
+            isInlinePiiLine(line, name.labels);
           // A bare role can also end a wrapped sentence. Keep the possible
           // name private and surface the loss even for a single removed line.
           if (name.active && awaitingValue && !/[:：]\s*$/.test(line)) {
@@ -599,9 +604,8 @@ function wrappedNameSuffixes(
       i++;
     }
     const original = block.flatMap(({ id, lines }) =>
-      lines.map((line, index) => ({ id, index, line })),
+      lines.map((line, index) => ({ id, index, line, source: line })),
     );
-    if (original.length < 2) continue;
     const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
     const scan = (rows: typeof original, unwrap: boolean) => {
       let text = "";
@@ -621,36 +625,50 @@ function wrappedNameSuffixes(
         while ((starts[row + 1] ?? Infinity) <= match.index) row++;
         // A match ending at the next row's start consumed the separator
         // and can depend on a lookahead into that row.
-        if ((starts[row + 1] ?? Infinity) > end) continue;
+        const firstRow = rows[row];
+        if (
+          (starts[row + 1] ?? Infinity) > end &&
+          firstRow?.line === firstRow?.source
+        )
+          continue;
         for (let j = row; (starts[j] ?? Infinity) < end; j++) {
           const current = rows[j];
           const start = starts[j];
           if (!current || start === undefined) break;
           const spans = found.get(current.id) ?? new Map<number, TextRange>();
           const previous = spans.get(current.index);
-          spans.set(current.index, {
-            startOffset: Math.min(
-              previous?.startOffset ?? Infinity,
-              Math.max(0, match.index - start),
-            ),
-            endOffset: Math.max(
-              previous?.endOffset ?? 0,
-              Math.min(current.line.length, end - start),
-            ),
-          });
+          // Scrubbing can expose a match even inside one row. Offsets in
+          // that projection cannot be used to release any original prefix.
+          spans.set(
+            current.index,
+            current.line !== current.source
+              ? { startOffset: 0, endOffset: current.source.length }
+              : {
+                  startOffset: Math.min(
+                    previous?.startOffset ?? Infinity,
+                    Math.max(0, match.index - start),
+                  ),
+                  endOffset: Math.max(
+                    previous?.endOffset ?? 0,
+                    Math.min(current.line.length, end - start),
+                  ),
+                },
+          );
           found.set(current.id, spans);
         }
       }
     };
     // A standalone contact can disappear between a verb and its agent.
     // Keep both readings and the original row indices even after a gap.
-    const visible = original.filter(({ line }) => {
-      const clean = scrubPiiText(line, rules);
-      return clean.text || !sumPiiBreakdown(clean.breakdown);
+    let changed = false;
+    const visible = original.flatMap((row) => {
+      const clean = scrubPiiText(row.line, rules);
+      if (!sumPiiBreakdown(clean.breakdown)) return [row];
+      changed = true;
+      return clean.text ? [{ ...row, line: clean.text }] : [];
     });
-    for (const rows of visible.length === original.length
-      ? [original]
-      : [original, visible]) {
+    for (const rows of changed ? [original, visible] : [original]) {
+      if (rows === original && rows.length < 2) continue;
       scan(rows, false);
       if (rows.some(({ line }) => wrap.test(line))) scan(rows, true);
     }
@@ -1115,6 +1133,10 @@ export function sanitizeDocumentPii(
       section.headingOnPage &&
       !reprinted &&
       !name.guardedFieldValue &&
+      (!name.active ||
+        !rules?.pdfStaffBoundary ||
+        (section.heading &&
+          rules.pdfStaffBoundary(section.heading, section.lines))) &&
       !repeatedAssignment &&
       !unknownHeading
     ) {
@@ -1359,6 +1381,12 @@ export function sanitizeDocumentPii(
       name.cells = personal;
       name.wrappedSuffixes = wrapped?.get(section.id);
     }
+    const guardedHeading =
+      name?.active &&
+      rules?.pdfStaffBoundary &&
+      section.headingOnPage &&
+      !reprinted &&
+      !dedicated;
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
       rules?.inlineLabelPatterns,
@@ -1381,6 +1409,7 @@ export function sanitizeDocumentPii(
       !literalRules && !section.headingOnPage ? repeatedTitle : undefined,
     );
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
+    if (guardedHeading && name && removed.size) name.ambiguous = true;
     // Staff may interrupt an otherwise continuous academic section. Do not
     // cite across an omitted row or the missing end of a mixed row.
     // A language condition may continue on a page with no label or staff
