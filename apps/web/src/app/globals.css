@@ -715,13 +715,18 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   }
 }
 
-.home-fade {
-  animation: home-fade 0.22s ease-out;
+/*
+ * New evidence settles into place. It only moves: text stays opaque, so it can
+ * be read from the first frame.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .home-settle {
+    animation: home-settle 0.22s ease-out;
+  }
 }
 
-@keyframes home-fade {
+@keyframes home-settle {
   from {
-    opacity: 0;
     transform: translateY(4px);
   }
 }
@@ -750,10 +755,9 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-bottom: 0;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--surface);
   color: var(--foreground);
-  box-shadow: 0 -12px 40px rgb(22 22 24 / 0.18);
   transform: translateY(100%);
   transition:
     transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -837,12 +841,10 @@ html:has(.home-sheet[open]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-progress,
-  .home-fade {
+  .home-progress {
     animation: none;
   }
-  .home-evidence,
-  .home-course {
+  .home-evidence {
     transition: none;
   }
 }

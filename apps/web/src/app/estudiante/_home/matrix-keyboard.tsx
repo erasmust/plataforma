@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useEffect,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { REVEAL_EVIDENCE_EVENT, takeEvidenceReveal } from "./reveal";
@@ -121,7 +122,7 @@ export function EvidenceRegion({
   /** Changes whenever another cell is selected. */
   selection: string;
   className?: string;
-  /** Layout of the content, which fades in again for every selection. */
+  /** Layout of the content, which settles in again for every new selection. */
   innerClassName?: string;
   /** Heading that names the region and takes the focus (the Motor reuses it). */
   headingId?: string;
@@ -134,6 +135,10 @@ export function EvidenceRegion({
   const phone = usePhone();
   const search = useSearchParams().toString();
   const sheet = useRef<HTMLDialogElement>(null);
+  // The content moves when the selection changes, never on the first paint.
+  const [shown, setShown] = useState({ selection, changed: false });
+  if (shown.selection !== selection) setShown({ selection, changed: true });
+  const settle = shown.changed ? "home-settle" : "";
 
   // Shows the evidence asked for from elsewhere (matrix Enter, palette):
   // the sheet on a phone, the focus on the heading beside the matrix.
@@ -242,7 +247,7 @@ export function EvidenceRegion({
           <button
             type="button"
             onClick={() => sheet.current?.close()}
-            className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <svg
               aria-hidden="true"
@@ -269,7 +274,7 @@ export function EvidenceRegion({
         </div>
         <div
           key={selection}
-          className={`home-fade home-sheet-body px-[22px] pb-8 ${innerClassName ?? ""}`}
+          className={`${settle} home-sheet-body px-[22px] pb-8 ${innerClassName ?? ""}`}
         >
           {children}
         </div>
@@ -283,7 +288,7 @@ export function EvidenceRegion({
       className={`home-evidence-inline ${className ?? ""}`}
       onKeyDown={onKeyDown}
     >
-      <div key={selection} className={`home-fade ${innerClassName ?? ""}`}>
+      <div key={selection} className={`${settle} ${innerClassName ?? ""}`}>
         {children}
       </div>
     </Landmark>

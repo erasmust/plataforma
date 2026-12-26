@@ -83,7 +83,7 @@ export function HomeAnalysisWatcher({
       role="status"
       className={
         outcome
-          ? "home-fade fixed right-4 bottom-20 z-40 lg:right-6 lg:bottom-6 max-w-sm rounded-md border bg-surface px-4 py-3 text-sm text-foreground shadow-[0_12px_32px_rgb(22_22_24/0.12)]"
+          ? "home-settle fixed right-4 bottom-20 z-40 lg:right-6 lg:bottom-6 max-w-sm rounded-md border border-border-strong bg-surface px-4 py-3 text-sm text-foreground"
           : "sr-only"
       }
     >
