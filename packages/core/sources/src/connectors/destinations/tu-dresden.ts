@@ -336,10 +336,10 @@ const LANGUAGE_REQUEST = new RegExp(
 
 // The same local vocabulary can raise a doubt in prose. Only a dedicated
 // field can use it to establish a further language.
-let languageNames: Set<string> | undefined;
+let languageNames: Map<string, string> | undefined;
 function localizedLanguages() {
   if (!languageNames) {
-    languageNames = new Set<string>();
+    languageNames = new Map<string, string>();
     const letters = "abcdefghijklmnopqrstuvwxyz";
     for (const locale of ["en", "de"]) {
       const names = new Intl.DisplayNames(locale, {
@@ -349,7 +349,7 @@ function localizedLanguages() {
       for (const first of letters) {
         for (const last of letters) {
           const name = names.of(first + last);
-          if (name) languageNames.add(name.toLowerCase());
+          if (name) languageNames.set(name.toLowerCase(), first + last);
         }
       }
     }
@@ -561,13 +561,13 @@ const SCHEDULED_ACTIVITY_VERB =
 // A determiner or modifier can introduce the second noun of a shared
 // subject. A previous activity with its own predicate cannot do so.
 const JOINT_SUBJECT = new RegExp(
-  String.raw`${DELIVERY_SUBJECT.source},?\s+(?:and|und|sowie|as\s+well\s+as|together\s+with|zusammen\s+mit)\s+(?:(?!${SCHEDULED_ACTIVITY_VERB.source})[\p{L}\p{M}-]+\s+){0,3}$`,
+  String.raw`^(?:,\s*|\s+(?:and|und|sowie|as\s+well\s+as|together\s+with|zusammen\s+mit)\s+)(?:(?!${SCHEDULED_ACTIVITY_VERB.source})[\p{L}\p{M}-]+\s+){0,3}$`,
   "iu",
 );
 // Bind each medium to its own activity or resource. A new activity
 // (including a resumed teaching verb) ends the scope of the resource.
 const MEDIUM_CONTEXT = new RegExp(
-  String.raw`(?<!\p{L})(${RESOURCES.source})(?!\p{L})(?:\s+(?:for|für|zum)\s+(?:(?:the|die|den|das)\s+)?${DELIVERY_SUBJECT.source})?|${DELIVERY_SUBJECT.source}|\b(?:finde[tn]|takes?\s+place|taught|conducted|delivered|held|unterrichtet|gelehrt)\b`,
+  String.raw`(?<!\p{L})((?:${DELIVERY_SUBJECT.source}\s+)?${RESOURCES.source})(?!\p{L})(?:\s+(?:for|für|zum)\s+(?:(?:the|die|den|das)\s+)?${DELIVERY_SUBJECT.source})?|${DELIVERY_SUBJECT.source}|\b(?:finde[tn]|takes?\s+place|taught|conducted|delivered|held|unterrichtet|gelehrt)\b`,
   "giu",
 );
 // Inspect every prepositional phrase and every member of its list. Time
@@ -576,6 +576,15 @@ const SCHEDULED_MEDIUM = new RegExp(
   String.raw`\b(?:auf|in)\s+(\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*(?!(?:auf|in)\b)\p{L}+)*)(?:\s+(Sprache))?(?![\p{L}\p{M}-]|\s+${RESOURCES.source}\b)`,
   "giu",
 );
+
+function sameMedium(medium: string, declared?: string) {
+  if (!declared) return false;
+  const left = medium.toLowerCase(),
+    right = declared.toLowerCase();
+  if (left === right) return true;
+  const names = localizedLanguages();
+  return names.has(left) && names.get(left) === names.get(right);
+}
 
 function teachingAlternative(rest: string, declared?: string) {
   if (DELIVERY_CHANGE.test(rest)) return false;
@@ -588,12 +597,21 @@ function teachingAlternative(rest: string, declared?: string) {
     let next = subjects.next();
     let resource = false;
     let adjunct = false;
+    let teachingList = false;
+    let previousEnd = 0;
     for (const phrase of clause.matchAll(SCHEDULED_MEDIUM)) {
       while (!next.done && next.value.index < phrase.index) {
         const prefix = clause.slice(0, next.value.index);
         // A joint subject shares its medium. A prepositional resource
         // adjunct owns only its immediate complement, never a later one.
-        resource = !!next.value[1] && !JOINT_SUBJECT.test(prefix);
+        // Carry the shared subject from noun to noun. A separate
+        // predicate breaks the enumeration, however many resources follow.
+        const material = !!next.value[1];
+        teachingList =
+          !material ||
+          (teachingList && JOINT_SUBJECT.test(prefix.slice(previousEnd)));
+        previousEnd = next.value.index + next.value[0].length;
+        resource = material && !teachingList;
         adjunct =
           resource &&
           /\b(?:with|using|mit|trotz)\s+(?:\p{L}+\s+){0,2}$/iu.test(prefix);
@@ -621,10 +639,7 @@ function teachingAlternative(rest: string, declared?: string) {
         const medium = adjective
           ? item.trim().replace(/er$/i, "")
           : item.trim();
-        if (
-          mentionsLanguage(medium) &&
-          medium.toLowerCase() !== declared?.toLowerCase()
-        )
+        if (mentionsLanguage(medium) && !sameMedium(medium, declared))
           return true;
       }
     }
@@ -843,7 +858,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   pdfPeriodEvidence: {
     heading: PERIOD_HEADING,
     continuation:
-      /^(?:except|unless|but only|außer|ausgenommen|jedoch nur)\b/iu,
+      /^(?:except|unless|but\s+only|außer|ausgenommen|jedoch\s+nur)\b/iu,
     splitHeading: /^Frequency of the$/,
     valuePattern:
       /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,

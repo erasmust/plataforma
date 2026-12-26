@@ -5894,6 +5894,106 @@ describe("FU-08 · staff protection after independent evidence", () => {
     },
   );
 
+  it.each([
+    ["Die Vorlesungen, Bücher und Unterlagen sind auf Englisch.", true],
+    [
+      "Die Vorlesungen, die Bücher sowie die Unterlagen sind auf Englisch.",
+      true,
+    ],
+    [
+      "Die Vorlesungen sind auf Deutsch. Bücher und Unterlagen sind auf Englisch.",
+      false,
+    ],
+    ["The lectures, books and materials are in English.", true],
+    ["The lectures, the books, and the course materials are in English.", true],
+    [
+      "The lectures are in German. The books and materials are in English.",
+      false,
+    ],
+  ] as const)(
+    "checks enumerated teaching subjects in %s",
+    async (sentence, review) => {
+      const rows = [
+        "Unterrichtssprache: Deutsch.",
+        "Lehr- und Lernformen",
+        sentence,
+      ];
+      const input = { ...source, bytes: buildSyntheticPdf({ pages: [rows] }) };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual(review ? [] : ["Deutsch"]);
+      const fragments = result.fragments.filter((f) => f.field === "languages");
+      if (review) {
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:languages:conditional_language",
+        );
+        expect(fragments.map((f) => f.text)).toEqual(["Deutsch", sentence]);
+      } else expect(fragments.map((f) => f.text)).toEqual(["Deutsch"]);
+    },
+  );
+
+  it.each([
+    {
+      period: ["Semester: Winter"],
+      value: "Winter",
+      qualifier: ["but", "only in 2032."],
+    },
+    {
+      period: ["Module frequency", "The module is offered every semester."],
+      value: "The module is offered every semester.",
+      qualifier: ["but", "only in 2032."],
+    },
+    {
+      period: frequency,
+      value: "Im Wintersemester",
+      qualifier: ["jedoch", "nur im Jahr 2032."],
+    },
+  ])(
+    "tracks a split period qualifier after $value",
+    async ({ period, value, qualifier }) => {
+      const lead = [...header, ...period, "Teaching and learning methods"];
+      for (const [gap, tail, qualified] of [
+        [[], qualifier, true],
+        [["Email: masked@example.test"], ["except in 2032."], true],
+        [
+          [notice, "E-Mail: masked@example.test"],
+          ["ausgenommen im Jahr 2032."],
+          true,
+        ],
+        [
+          ["Email: masked@example.test"],
+          ["The labs cover data models."],
+          false,
+        ],
+        [[], ["but", "the exercises are optional."], false],
+      ] as const) {
+        const input = {
+          ...source,
+          bytes: buildSyntheticPdf({ pages: [[...lead, ...gap, ...tail]] }),
+        };
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields.period).toBe(qualified ? null : value);
+        const text = await normalizer.normalize(input);
+        expect(text).toContain(tail.join("\n"));
+        expect(text).not.toContain("masked");
+        if (gap.length === 2)
+          expect(
+            result.fragments.filter((f) => f.text === notice),
+          ).toHaveLength(1);
+        if (qualified) {
+          expect(result.qualityReport.reasons).toContain(
+            "doubtful:period:unlocatable_evidence",
+          );
+          expect(
+            (await computeFingerprints(input, normalizer)).normalizerVersion,
+          ).toBe(`${normalizer.version}+partial`);
+        } else
+          expect(result.fragments.find((f) => f.field === "period")?.text).toBe(
+            value,
+          );
+      }
+    },
+  );
+
   const activitySentence = "Studierende testen Modelle.";
   const titleCases = [
     "MarkerX is the lecturer.",

@@ -958,25 +958,34 @@ export function checkPdfPeriodEvidence(
   const interrupted = new Set<StructuredSection>();
   const qualifier = profile.pdfPeriodEvidence?.continuation;
   let continued = false;
-  let awaitingClause = false;
+  // Only the opening of the next substantive clause can qualify
+  // a period. A two-word qualifier can occupy two physical rows.
+  let awaitingClause: string | null = null;
   for (const [index, original] of parsed.sections.entries()) {
     const section = retained.get(original.id);
     // Both labelled pairs and whole frequency sections can be qualified
     // across a heading. Wait for the first substantive sanitized row,
     // skipping empty page continuations, removed contacts and notices.
-    // Never concatenate that evidence or use it to assert a period.
-    if (awaitingClause && qualifier && section) {
+    // Lookahead is for withholding only. Never join these rows in a quote.
+    if (awaitingClause !== null && qualifier && section) {
       const publicRows = pdfNoticeRows(
         section.lines,
         profile.pii?.pdfStaffNotice,
         section.pdfLineBreaks,
       );
-      const firstValue = section.lines.find(
-        (line, i) => line.trim() && !publicRows.has(i),
-      );
-      if (firstValue) {
-        if (matchesRegex(firstValue, qualifier)) continued = true;
-        awaitingClause = false;
+      for (const [i, line] of section.lines.entries()) {
+        if (!line.trim() || publicRows.has(i)) continue;
+        // A label left without a value after scrubbing a contact is
+        // not an intervening statement. An exception label still counts.
+        if (/^[^:：]+[:：]$/u.test(line) && !matchesRegex(line, qualifier))
+          continue;
+        const opening = awaitingClause ? `${awaitingClause}\n${line}` : line;
+        if (matchesRegex(opening, qualifier)) continued = true;
+        if (continued || awaitingClause) {
+          awaitingClause = null;
+          break;
+        }
+        awaitingClause = line;
       }
     }
     const next = parsed.sections[index + 1];
@@ -1020,12 +1029,12 @@ export function checkPdfPeriodEvidence(
       }
       if (open && next) {
         if (!next.headingOnPage || !retained.has(next.id)) continued = true;
-        awaitingClause = true;
+        awaitingClause = "";
       }
     }
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
     if (!section) continue;
-    awaitingClause = true;
+    awaitingClause = "";
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
     const firstNotice = notices.keys().next().value;
