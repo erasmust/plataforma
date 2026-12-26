@@ -48,6 +48,187 @@ async function readInterruptedGuide(lines: string[], nextPage?: string[]) {
   return result;
 }
 
+describe("FU-08 · independent review of sanitized evidence", () => {
+  function guide(rows: string[], next?: string[]) {
+    const first = [
+      "Modulnummer: SYN42",
+      "Modulname: Synthetisches Modul",
+      "Leistungspunkte und Noten: 6 Leistungspunkte",
+      "Inhalte",
+      "Das Modul behandelt Algorithmen.",
+      ...rows,
+    ];
+    return {
+      ...source,
+      bytes: buildSyntheticPdf({ pages: next ? [first, next] : [first] }),
+    };
+  }
+
+  it.each([
+    "Dozent*innen: MarkerX",
+    "Dozent:innen: MarkerX",
+    "Dozent_innen: MarkerX",
+    "Ansprechpartner*innen: MarkerX",
+    "Die Vorlesung wird auch von MarkerX gehalten.",
+    "Die Übungen werden unter anderem von MarkerX betreut.",
+  ])(
+    "removes %s from every projection and keeps a stable hash",
+    async (row) => {
+      const input = guide([row]);
+      const changed = guide([row.replace("MarkerX", "MarkerY")]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(input)]),
+      ).not.toContain("MarkerX");
+      expect(result.fields.contents).toContain(
+        "Das Modul behandelt Algorithmen.",
+      );
+      const before = await computeFingerprints(input, normalizer);
+      const after = await computeFingerprints(changed, normalizer);
+      expect(before.fileSha256).not.toBe(after.fileSha256);
+      expect(before.normalizedTextSha256).toBe(after.normalizedTextSha256);
+      expect(before.normalizerVersion).toBe(after.normalizerVersion);
+    },
+  );
+
+  it.each([
+    [
+      "The teaching language is English.",
+      "The teaching language is alias@example.test English.",
+    ],
+    [
+      "The teaching language is English",
+      "The teaching language is English\nDozent: MarkerX",
+    ],
+  ])("marks a broken declaration as partial for %s", async (plain, broken) => {
+    const input = (line: string) =>
+      guide(["Teaching and learning methods", ...line.split("\n")]);
+    const clean = await computeFingerprints(input(plain), normalizer);
+    const cut = await computeFingerprints(input(broken), normalizer);
+    const result = await extractDocument(
+      input(broken),
+      tuDresdenExtractionProfile,
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    expect(clean.normalizedTextSha256).toBe(cut.normalizedTextSha256);
+    expect(clean.normalizerVersion).toBe(normalizer.version);
+    expect(cut.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(input(broken))]),
+    ).not.toMatch(/MarkerX|alias@example/);
+  });
+
+  it.each([
+    "Englisch ist optional.",
+    "Englisch ist eine Alternative.",
+    "Deutsch entfällt im Wintersemester.",
+    "No English in winter.",
+  ])(
+    "quotes and withholds a language qualified by %s",
+    async (qualification) => {
+      const english = qualification.startsWith("No ");
+      const claim = english ? "The teaching language is English." : "Deutsch.";
+      const result = await extractDocument(
+        guide([
+          ...(english
+            ? ["Teaching and learning methods", claim]
+            : ["Unterrichtssprache: Deutsch."]),
+          qualification,
+        ]),
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual([claim, qualification]);
+    },
+  );
+
+  it.each([
+    "Häufigkeit des Moduls: Im Wintersemester",
+    "Module frequency In winter",
+  ])("withholds a split period after %s", async (row) => {
+    const input = guide([row], ["nur bei Bedarf."]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(`${normalizer.version}+partial`);
+  });
+
+  it.each([
+    "Häufigkeit des Moduls: Im Sommersemester",
+    "Module frequency In summer",
+  ])("reports conflicting periods across headings with %s", async (second) => {
+    const input = guide(["Häufigkeit des Moduls: Im Wintersemester"], [second]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:conflicting_values",
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+    ).toEqual([
+      "Im Wintersemester",
+      second.replace(/^.*?: |^Module frequency /, ""),
+    ]);
+  });
+
+  it.each([
+    "Vorher test@example.test Nachher.",
+    "Vorher\ntest@example.test\nNachher.",
+  ])("keeps literal spans on either side of %s", async (row) => {
+    const input = guide(row.split("\n"));
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    const quotes = result.fragments.filter((f) => f.field === "contents");
+    expect(quotes.map((f) => f.text)).toEqual([
+      "Das Modul behandelt Algorithmen.\nVorher",
+      "Nachher.",
+    ]);
+    expect(result.fragments.some((f) => /Vorher\s+Nachher/.test(f.text))).toBe(
+      false,
+    );
+    const section = result.document.sections.find(
+      (s) => s.heading === "Inhalte",
+    );
+    for (const { text, locator } of quotes) {
+      expect(section?.text.slice(locator.startOffset, locator.endOffset)).toBe(
+        text,
+      );
+      expect(("Das Modul behandelt Algorithmen.\n" + row).includes(text)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("keeps only an intact binding notice in a German staff section", async () => {
+    const input = guide([
+      "Verantwortlicher: MarkerX",
+      notice,
+      "MarkerY",
+      notice + " MarkerZ",
+    ]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    const normalized = await normalizer.normalize(input);
+    expect(result.fragments.filter((f) => f.text === notice)).toHaveLength(1);
+    expect(normalized).toContain(notice);
+    expect(JSON.stringify([result, normalized])).not.toMatch(/Marker[XYZ]/);
+  });
+});
+
 describe("FU-08 · interrupted sections", () => {
   it.each([
     ["every", "Responsible lecturer", "winter semester."],
