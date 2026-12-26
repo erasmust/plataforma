@@ -45,6 +45,23 @@ const logs = join(root, ".tmp", "e2e-parallel");
 mkdirSync(logs, { recursive: true });
 const args = [...positionals, ...(values.grep ? ["--grep", values.grep] : [])];
 
+const children = new Set();
+/** Playwright and its web server share the group of the shard. */
+function stopChildren() {
+  for (const child of children) {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+  children.clear();
+}
+process.on("exit", stopChildren);
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => process.exit(1));
+}
+
 function runShard(index) {
   const slot = first + index;
   const log = join(logs, `shard-${index + 1}.log`);
@@ -63,9 +80,11 @@ function runShard(index) {
       ],
       {
         cwd: root,
+        detached: true,
         env: { ...process.env, E2E_SLOT: String(slot), E2E_SKIP_BUILD: "1" },
       },
     );
+    children.add(child);
     for (const stream of [child.stdout, child.stderr]) {
       stream.on("data", (chunk) => {
         file.write(chunk);
@@ -73,6 +92,7 @@ function runShard(index) {
       });
     }
     child.on("close", (code) => {
+      children.delete(child);
       file.end();
       resolve({ index, code, log, output });
     });
@@ -96,4 +116,6 @@ for (const { index, code, log, output } of results) {
   }
 }
 console.log(`${Math.round((Date.now() - started) / 1000)} s after the build`);
-process.exit(results.every(({ code }) => code === 0) ? 0 : 1);
+const ran = results.some(({ output }) => /\bpassed\b/.test(output));
+if (!ran) console.error("No test ran: check the filters.");
+process.exit(ran && results.every(({ code }) => code === 0) ? 0 : 1);

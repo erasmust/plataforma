@@ -12,22 +12,20 @@ const TEST_DATABASE = /^ea_(test|e2e(_\d+)?)$/;
 const SETUP_LOCK = 7_310_001;
 
 /**
- * Slot of this end-to-end run. Each slot has its own port, database, outbox
- * and files, so several runs (or worktrees) can share one PostgreSQL.
+ * Slot of this end-to-end run. Each slot has its own port, database and files, so several runs (or worktrees) can share one PostgreSQL.
  */
 export function e2eSlot(value = process.env.E2E_SLOT): {
   id: number;
   port: number;
   database: TestDatabase;
-  suffix: string;
 } {
   const id = value === undefined || value === "" ? 0 : Number(value);
   if (!Number.isInteger(id) || id < 0 || id > 99) {
     throw new Error("E2E_SLOT must be an integer between 0 and 99");
   }
   return id === 0
-    ? { id, port: 3100, database: "ea_e2e", suffix: "" }
-    : { id, port: 3100 + id, database: `ea_e2e_${id}`, suffix: `-${id}` };
+    ? { id, port: 3100, database: "ea_e2e" }
+    : { id, port: 3100 + id, database: `ea_e2e_${id}` };
 }
 
 export function testDatabaseEnv(database: TestDatabase) {

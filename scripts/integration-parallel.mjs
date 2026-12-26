@@ -27,14 +27,33 @@ if (!Number.isInteger(shards) || shards < 1) {
 
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
+const children = new Set();
+/** Vitest and its workers share the group of the shard. */
+function stopChildren() {
+  for (const child of children) {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+  children.clear();
+}
 const containers = new Set();
 function removeContainers() {
   // Only the containers this run started.
-  if (containers.size)
-    spawnSync("docker", ["rm", "-f", ...containers], { stdio: "ignore" });
-  containers.clear();
+  if (!containers.size) return;
+  const { status } = spawnSync("docker", ["rm", "-f", ...containers], {
+    stdio: "ignore",
+  });
+  if (status !== 0) {
+    console.error(`Remove these containers: ${[...containers].join(" ")}`);
+  }
 }
-process.on("exit", removeContainers);
+process.on("exit", () => {
+  stopChildren();
+  removeContainers();
+});
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => process.exit(1));
 }
@@ -84,6 +103,7 @@ async function runShard(index) {
       ],
       {
         cwd: root,
+        detached: true,
         env: {
           ...process.env,
           DATABASE_URL: `postgres://ea_app:throwaway-app@${address}/ea`,
@@ -92,6 +112,7 @@ async function runShard(index) {
         },
       },
     );
+    children.add(child);
     for (const stream of [child.stdout, child.stderr]) {
       stream.on("data", (chunk) => {
         file.write(chunk);
@@ -99,6 +120,7 @@ async function runShard(index) {
       });
     }
     child.on("close", (code) => {
+      children.delete(child);
       file.end();
       resolve({ index, code, log, output: stripVTControlCharacters(output) });
     });
@@ -122,4 +144,6 @@ for (const { index, code, log, output } of results) {
   }
 }
 console.log(`${Math.round((Date.now() - started) / 1000)} s`);
-process.exit(results.every(({ code }) => code === 0) ? 0 : 1);
+const ran = results.some(({ output }) => /\bpassed\b/.test(output));
+if (!ran) console.error("No test ran: check the filters.");
+process.exit(ran && results.every(({ code }) => code === 0) ? 0 : 1);
