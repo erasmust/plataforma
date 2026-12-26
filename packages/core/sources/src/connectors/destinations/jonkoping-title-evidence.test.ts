@@ -117,6 +117,10 @@ describe("FU-04 · course title evidence", () => {
     ],
     [
       publicTitle + credits,
+      '<div class="course-credits examiner"><p class="course-code">6</p><p>hp</p></div>',
+    ],
+    [
+      publicTitle + credits,
       '<div class="course-credits examiner"><p>6</p><p class="course-credits">hp</p></div>',
     ],
     [
@@ -317,6 +321,7 @@ describe("FU-04 · course title evidence", () => {
   );
 
   it.each([
+    `${splitCopy}<p>+</p>${selectedCredit}`,
     `${credits}<p>+</p>${splitCopy}`,
     `${credits}<p>+</p><p class="examiner">2</p>`,
     `${credits}<p class="course-credits">6 <span class="examiner">2</span> hp</p>`,

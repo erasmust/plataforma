@@ -1,7 +1,10 @@
 import { type HTMLElement, type Node, NodeType } from "node-html-parser";
 import { detectExplicitCreditSystem } from "./credits.ts";
 import type { HtmlCreditRule } from "./html-credit-declarations.ts";
-import { isReviewableHtmlCredit } from "./html-credit-values.ts";
+import {
+  isReviewableHtmlCredit,
+  parseHtmlCreditValue,
+} from "./html-credit-values.ts";
 import {
   isBarePiiLabel,
   normalizePiiLabel,
@@ -13,7 +16,7 @@ import type { ConnectorExtractionProfile, StructuredSection } from "./types.ts";
 type Scope = {
   scopedRoot: HTMLElement;
   programmeTables?: ReadonlySet<HTMLElement>;
-  profile?: Pick<ConnectorExtractionProfile, "pii">;
+  profile?: Partial<Pick<ConnectorExtractionProfile, "pii" | "fields">>;
 };
 
 type Section = Pick<StructuredSection, "id" | "heading" | "path" | "lines">;
@@ -108,6 +111,45 @@ function possibleCreditCut(text: string) {
   );
 }
 
+// A detached unit can be discarded with its amount only if both lines
+// exhaust one private field. A shared staff container is not a field.
+function splitPrivateCopy(
+  lines: readonly Line[],
+  index: number,
+  copies: ReadonlyMap<Node, string>,
+) {
+  const amount = lines[index - 1];
+  const unit = lines[index];
+  if (
+    !amount?.privateField ||
+    !unit ||
+    amount.section !== unit.section ||
+    amount.ownership !== "local" ||
+    unit.ownership !== "local"
+  )
+    return false;
+  // An operator just outside the field may bind the amount to a public line.
+  const before = lines[index - 2];
+  const after = lines[index + 1];
+  if (
+    (before?.section === unit.section &&
+      !before.privateField &&
+      BEFORE.test(before.text)) ||
+    (after?.section === unit.section &&
+      !after.privateField &&
+      BEFORE.test(/^(?:\p{L}+|.)/u.exec(after.text)?.[0] ?? ""))
+  )
+    return false;
+  const nodes = [...amount.contributors, ...unit.contributors];
+  let field = nodes.find((node) => node.text.trim())?.parentNode;
+  while (field && !copies.has(field)) field = field.parentNode;
+  return (
+    !!field &&
+    copies.get(field) === `${amount.text}\n${unit.text}` &&
+    whollyInside(nodes, new Set([field]))
+  );
+}
+
 function startsContinuation(text: string, allowBareWord: boolean) {
   const word = /^\p{L}+/u.exec(text)?.[0];
   return (
@@ -139,7 +181,11 @@ type Token = string | Node | HtmlCreditRule | null;
 
 // A heading inside an illustration does not reset the academic scope.
 // Inline runs have text nodes, definitions and rows have element anchors.
-function syllabusScope(root: HTMLElement, rules: readonly HtmlCreditRule[]) {
+function syllabusScope(
+  root: HTMLElement,
+  rules: readonly HtmlCreditRule[],
+  profile: Scope["profile"],
+) {
   const title = rules.find((rule) => rule.titleEvidence?.blocks);
   const blocks = title?.titleEvidence?.blocks;
   if (!title || !blocks) return;
@@ -174,7 +220,17 @@ function syllabusScope(root: HTMLElement, rules: readonly HtmlCreditRule[]) {
     }
     return outside ? (local ? "mixed" : "outside") : "local";
   };
-  return { includes, classify };
+  const fieldBoundaries = [
+    "[data-field], [role], a, dl, table, fieldset",
+    title.titleEvidence?.selector,
+    ...(profile?.pii?.sectionSelectors ?? []),
+    ...(profile?.fields?.code ?? []).map(({ selector }) =>
+      typeof selector === "string" ? selector : selector?.css,
+    ),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return { includes, classify, fieldBoundaries };
 }
 
 function numericLink(node: Node) {
@@ -193,7 +249,7 @@ function selectorInventory(
   rules: readonly HtmlCreditRule[],
   selectorText: (node: HTMLElement) => string,
 ) {
-  const ownership = syllabusScope(scopedRoot, rules);
+  const ownership = syllabusScope(scopedRoot, rules, profile);
   // Only a whole, independently declared field inside a discarded block
   // is outside the inventory. Inline cuts and loose operands remain guarded.
   const staffBlocks = new Set(
@@ -209,6 +265,7 @@ function selectorInventory(
   );
   const privateSelectors = new Set<Node>();
   const privateCredits = new Set<Node>();
+  const splitCopies = new Map<Node, string>();
   const discarded = (node: HTMLElement, credit = false) => {
     if (!staffBlocks.size || !hasAncestor(node, staffBlocks)) return false;
     privateSelectors.add(node);
@@ -240,8 +297,19 @@ function selectorInventory(
       if (ownership && !ownership.includes(node)) continue;
       if (programmeTables && hasAncestor(node, programmeTables)) continue;
       if (typeof selector !== "string" && !selector.accepts(node)) continue;
-      if (discarded(node, true)) continue;
       const text = selectorText(node);
+      if (ownership && discarded(node, true)) {
+        // Validate the entire selector before treating the unit as loose text.
+        // Nested fields cannot supply either half of an independent copy.
+        if (
+          text.includes("\n") &&
+          parseHtmlCreditValue(text, rule.defaultCreditSystem, "unit_required")
+            .ok &&
+          !node.querySelector(`${css}, ${ownership.fieldBoundaries}`)
+        )
+          splitCopies.set(node, text);
+        continue;
+      }
       if (!text) continue;
       if (rule.creditMarker && !matches(rule.creditMarker, text)) {
         other.add(node);
@@ -267,6 +335,7 @@ function selectorInventory(
     staffBlocks,
     privateSelectors,
     privateCredits,
+    splitCopies,
   };
 }
 
@@ -326,6 +395,7 @@ function inventory(
     staffBlocks,
     privateSelectors,
     privateCredits,
+    splitCopies,
   } = selectorInventory(scope, rules, selectorText);
   const ids = new Map<HTMLElement | null, string>();
   const observed: Line[] = [];
@@ -448,7 +518,11 @@ function inventory(
       tokens.push(source, label, value);
     },
   });
-  const lines = observed.filter((line) => !line.privateField);
+  const lines = observed.filter(
+    (line, index) =>
+      !line.privateField &&
+      !(splitCopies.size && splitPrivateCopy(observed, index, splitCopies)),
+  );
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
   if (!protectLines(lines, rules, titles, labelledTitles, headings, ownership))
     return null;
