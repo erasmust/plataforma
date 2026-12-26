@@ -48,7 +48,7 @@ Si no tienes acceso al proyecto, consulta [mis issues abiertas](https://github.c
 - **Lo que no está en el plan no se programa.** Se abre una issue «Propuesta: …» con el problema, la recomendación y su porqué. Si Fernán o Juan la aprueba, primero se añade al plan y después se programa.
 - **Si algo es ambiguo, no inventes:** pregunta en la issue. Nunca inventes datos de una institución: sin fuente con cita, la respuesta es «no se puede comprobar».
 - **Analizar, revisar o proponer** (sin cambiar código) se puede hacer siempre. El resultado va a una issue o a una PR de documentación.
-- **Marca y diseño:** los agentes no deciden ni inventan nombre, logo, colores ni tipografías. La identidad aprobada está en `brand/` (MA-03): la interfaz usa sus tokens (`brand/tokens.json`, aplicados en `apps/web/src/app/globals.css`) y no añade valores visuales fuera de ellos.
+- **Marca y diseño:** los agentes no deciden ni inventan nombre, logo, colores ni tipografías. La identidad aprobada está en `brand/` (MA-04): la interfaz usa sus tokens (`brand/tokens.json`, aplicados en `apps/web/src/app/globals.css`) y no añade valores visuales fuera de ellos.
 - **Recursos:** coordina el uso local del PC cuando trabajes con varios worktrees o agentes en paralelo: evita lanzar a la vez compilaciones pesadas o contenedores Docker que compitan por el puerto 5432, y no tengas dos PR generando el mismo número de migración a la vez. Cierra los servidores y limpia los worktrees al terminar.
 
 ## Reglas del producto (no negociables)
