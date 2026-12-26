@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import es from "../../../../../messages/es.json";
 import {
+  compareHref,
   type ExplorerInput,
   explorerContextSummary,
   explorerHref,
@@ -188,6 +189,74 @@ function input(over: Partial<ExplorerInput> = {}): ExplorerInput {
     ...over,
   };
 }
+
+describe("comparison and destinations left out (M6-20)", () => {
+  const view = (params: Parameters<typeof parseExplorerQuery>[0]) =>
+    explorerView(input({ query: parseExplorerQuery(params) }));
+
+  it("keeps up to three known destinations, whatever the filters", () => {
+    const picked = view({ elegidos: "dr,gone,bo,dr", q: "brno" });
+    expect(picked.rows.map((r) => r.id)).toEqual(["br"]);
+    expect(picked.compared.map((r) => r.id)).toEqual(["dr", "bo"]);
+    expect(picked.query.compare).toEqual(["dr", "bo"]);
+    expect(
+      parseExplorerQuery({ elegidos: "a,b,c,d", vista: "comparar" }).compare,
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  it("needs two destinations to put them side by side", () => {
+    expect(view({ elegidos: "bo", vista: "comparar" }).query.faceToFace).toBe(
+      false,
+    );
+    const two = view({ elegidos: "bo,dr", vista: "comparar", cambios: "1" });
+    expect(two.query.faceToFace).toBe(true);
+    expect(explorerHref("/x", two.query, { selected: null })).toBe(
+      "/x?elegidos=bo%2Cdr&vista=comparar&cambios=1",
+    );
+    // A row always opens the detail, and keeps what was chosen.
+    expect(two.rows[0]?.href).toBe(
+      "/estudiante/comparar?destino=bo&elegidos=bo%2Cdr",
+    );
+  });
+
+  it("adds and takes out a destination without touching the search", () => {
+    const query = parseExplorerQuery({ q: "b", elegidos: "bo" });
+    expect(compareHref("/x", query, "dr")).toBe("/x?q=b&elegidos=bo%2Cdr");
+    expect(compareHref("/x", query, "bo")).toBe("/x?q=b");
+    const full = parseExplorerQuery({ elegidos: "a,b,c" });
+    expect(compareHref("/x", full, "d")).toBe("/x?elegidos=a%2Cb%2Cc");
+  });
+
+  it("gives the reason of every destination left out, and unknown is not a mismatch", () => {
+    expect(view({}).outside).toEqual([]);
+    const reasons = Object.fromEntries(
+      explorerView(
+        input({
+          query: parseExplorerQuery({ q: "bologna", filtro: "ingles,guias" }),
+          screening: [
+            ...input().screening,
+            item("de", "Delft", "Países Bajos", {
+              courses: [screenedCourse("de", { languages: ["Alemán"] })],
+            }),
+          ],
+        }),
+      ).outside.map((r) => [r.id, r.reasons]),
+    );
+    expect(reasons).toEqual({
+      br: ["busqueda"],
+      de: ["busqueda", "sin_ingles"],
+      dr: ["busqueda", "ingles_sin_confirmar", "guias_incompletas"],
+      pz: ["busqueda", "ingles_sin_confirmar", "sin_oferta"],
+    });
+  });
+
+  it("does not call out what was never saved in «Solo en estudio»", () => {
+    expect(view({ filtro: "estudio" }).outside).toEqual([]);
+    expect(
+      view({ filtro: "estudio,analizados" }).outside.map((r) => r.id),
+    ).toEqual(["pz", "dr"]);
+  });
+});
 
 describe("explorerView (M6-10)", () => {
   it("lists the offer and the studied destinations without one", () => {

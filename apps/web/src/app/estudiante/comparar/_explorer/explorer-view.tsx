@@ -4,17 +4,8 @@ import { publicSourceLink } from "../../../equipo/source-link";
 import { formatCredits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
 import { EvidenceRegion } from "../../_home/matrix-keyboard";
-import {
-  STATUS_TEXT,
-  StatusIcon,
-  VERDICT_TEXT,
-  VerdictIcon,
-} from "../../_home/status-icon";
-import {
-  BlockList,
-  DETAIL_HEADING_ID,
-  DetailFocus,
-} from "../../analisis/_motor/block-list-keys";
+import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
+import { DETAIL_HEADING_ID } from "../../analisis/_motor/block-list-keys";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
 import { DestinationInterestToggle } from "../destination-interest-toggle";
 import {
@@ -26,162 +17,33 @@ import {
   type ExplorerOffer,
   type ExplorerRow,
   type ExplorerRule,
-  type ExplorerStatus,
   type ExplorerView,
   explorerHref,
   formatRuleCourse,
+  MIN_COMPARED,
   ruleCourseKey,
 } from "./explorer";
+import { ExplorerComparison } from "./explorer-comparison";
+import { DestinationRows, ViewLink, ViewTitle } from "./explorer-keys";
+import {
+  buttonClass,
+  chip,
+  DeadlineList,
+  primaryButton,
+  quietButton,
+  Status,
+  targetLink,
+} from "./explorer-parts";
 import { ExplorerSearchForm } from "./explorer-search";
+import { FitTable, OutsideList, UnanalyzedList } from "./explorer-table";
+import type { CourseFit } from "./fit";
 
 /**
- * The Explorer (M6-10, blocks 1–2; canvas Explorador): search, filters and
- * order as links (the URL holds the state, so it works without JavaScript),
- * one card per destination and the selected destination in detail.
+ * The Explorer (M6-10, M6-20): search, filters, order and the destinations to
+ * compare as links (the URL holds the state, so it works without
+ * JavaScript), a table with one row per destination and one column per
+ * chosen course, and the selected destination in detail.
  */
-
-const STATUS: Record<
-  ExplorerStatus,
-  { icon: Parameters<typeof StatusIcon>[0]["status"]; text: string }
-> = {
-  disponible: { icon: "recomendada", text: STATUS_TEXT.recomendada },
-  con_datos_por_confirmar: {
-    icon: "condicional",
-    text: STATUS_TEXT.condicional,
-  },
-  sin_normas_verificables: {
-    icon: "sin_evaluar",
-    text: STATUS_TEXT.sin_evaluar,
-  },
-  sin_guias: { icon: "sin_cubrir", text: STATUS_TEXT.sin_cubrir },
-  sin_candidatas_por_norma: { icon: "fallido", text: STATUS_TEXT.fallido },
-  sin_oferta: { icon: "sin_analisis", text: STATUS_TEXT.sin_analisis },
-};
-
-const chip =
-  "inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-const linkClass =
-  "rounded-sm font-medium text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-async function Status({ status }: { status: ExplorerStatus }) {
-  const t = await getTranslations("StudentExplorer");
-  const s = STATUS[status];
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium ${s.text}`}
-    >
-      <StatusIcon status={s.icon} size={12} />
-      {t("status", { value: status })}
-    </span>
-  );
-}
-
-async function Figure({ row }: { row: ExplorerRow }) {
-  const t = await getTranslations("StudentExplorer");
-  const a = row.analysis;
-  if (a.kind === "resultado") {
-    const ratio = Math.min(
-      1,
-      Math.max(0, Number(a.recommended) / Math.max(Number(a.total), 1)),
-    );
-    return (
-      <span className="flex min-w-[9rem] flex-col gap-1">
-        <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-          {t("recommended")}
-          <span className="font-data text-[13px] text-foreground [font-variant-numeric:tabular-nums]">
-            {t("figure", {
-              recommended: formatCredits(a.recommended),
-              total: formatCredits(a.total),
-              system: a.system,
-            })}
-          </span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="h-1.5 overflow-hidden rounded-full bg-stone"
-        >
-          <span
-            className="block h-full rounded-full bg-action"
-            style={{ width: `${Math.round(ratio * 100)}%` }}
-          />
-        </span>
-      </span>
-    );
-  }
-  return (
-    <span className="text-xs text-muted-foreground">
-      {t("analysis", { kind: a.kind })}
-    </span>
-  );
-}
-
-async function Card({ row }: { row: ExplorerRow }) {
-  const t = await getTranslations("StudentExplorer");
-  const meta = [
-    t("places", { count: row.places }),
-    row.months ? t("months", { months: row.months }) : null,
-    row.languages.length ? row.languages.join(" / ") : null,
-  ].filter(Boolean);
-  return (
-    <li
-      className={`scroll-my-2 flex items-start gap-1 rounded-[12px] border py-3 pr-4 pl-1.5 ${row.selected ? "border-action bg-background shadow-[inset_3px_0_0_var(--color-action)]" : "bg-surface"}`}
-    >
-      <DestinationInterestToggle
-        destinationInstitutionId={row.id}
-        offerId={row.offerId}
-        interestId={row.interestId}
-        appearance="bookmark"
-        destination={row.name}
-      />
-      <Link
-        href={row.href}
-        scroll={false}
-        data-destination-row=""
-        data-block-row=""
-        data-select=""
-        data-sheet=""
-        aria-current={row.selected ? "true" : undefined}
-        className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-md py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-          <span className="text-[15px] leading-[1.3] font-semibold text-foreground">
-            {row.name}
-          </span>
-          <span className="font-data text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-            {row.country} · {row.code}
-          </span>
-          {meta.length ? (
-            <span className="text-[12.5px] text-ink-2">{meta.join(" · ")}</span>
-          ) : null}
-        </span>
-        <span className="flex flex-[0_1_180px] flex-col gap-1">
-          <Figure row={row} />
-          {row.coverage ? (
-            <span className="text-xs text-muted-foreground">
-              {t("guides", {
-                withContents: row.coverage.withContents,
-                total: row.coverage.total,
-              })}
-            </span>
-          ) : null}
-        </span>
-        <Status status={row.status} />
-      </Link>
-    </li>
-  );
-}
-
-const fullDate = new Intl.DateTimeFormat("es-ES", {
-  timeZone: "Europe/Madrid",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-const day = (iso: string) => {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? iso : fullDate.format(d);
-};
 
 const KNOWN_RULE_REASONS = new Set([
   "no_applicable_sourced_rule",
@@ -226,7 +88,7 @@ function RuleCourses({
   }
   return (
     <details className="group text-xs text-ink-2">
-      <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6 [&::-webkit-details-marker]:hidden">
         <svg
           width="10"
           height="10"
@@ -266,10 +128,10 @@ export async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
+      <h3 className="font-display text-md font-semibold text-foreground">
         {t("rulesTitle")}
       </h3>
-      <ul className="flex flex-col gap-2.5 text-[13px]">
+      <ul className="flex flex-col gap-2.5 text-sm">
         {rules.map((r) => {
           const href = publicSourceLink(r.sourceUrl);
           return (
@@ -301,7 +163,7 @@ export async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${linkClass} self-start text-xs`}
+                  className={`${targetLink} self-start text-xs`}
                 >
                   {t("ruleLink")}
                   <span className="sr-only">
@@ -330,7 +192,7 @@ export async function AnalysisCoverageSummary({
   if (coverage.offered === 0) return null;
   const t = await getTranslations("StudentExplorer");
   return (
-    <p className="text-[13px] text-pretty text-ink-2">
+    <p className="text-sm text-pretty text-muted-foreground">
       <span>
         {t("analysisCoverage", {
           completed: coverage.completed,
@@ -360,7 +222,7 @@ export async function DetailScopeNotes({
   if (!showOfferNote && !showInstitutionalScope) return null;
   const t = await getTranslations("StudentExplorer");
   return (
-    <div className="flex flex-col gap-1 text-[13px] text-pretty text-ink-2">
+    <div className="flex flex-col gap-1 text-sm text-pretty text-ink-2">
       {showOfferNote ? (
         <p>{row.missingOffer ? t("missingOffer") : t("separateOffers")}</p>
       ) : null}
@@ -391,7 +253,7 @@ function OfferSourceList({
   sourceMissing: string;
 }) {
   return (
-    <dl className="mt-1 flex flex-col gap-2 border-t pt-2 text-xs">
+    <dl className="mt-1 flex flex-col gap-2 text-xs">
       {sources.map((source) => (
         <div key={source.kind} className="flex flex-col gap-0.5">
           <dt className="font-medium text-foreground">{source.label}</dt>
@@ -410,7 +272,7 @@ function OfferSourceList({
                 href={source.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${linkClass} self-start text-xs`}
+                className={`${targetLink} self-start text-xs`}
               >
                 {source.linkLabel}
                 <span className="sr-only">
@@ -507,7 +369,7 @@ function OfferCard({
       : t("offerSourcePosition", { position, label: sourceLabel });
 
   return (
-    <li className="flex flex-col gap-1 rounded-[10px] border bg-background px-3.5 py-3">
+    <li className="flex flex-col gap-1 border-t pt-3 first:border-t-0 first:pt-0">
       <p className="font-medium text-foreground">{offerLabel}</p>
       {conditions ? <p className="text-ink-2">{conditions}</p> : null}
       <p className="text-ink-2">
@@ -542,10 +404,10 @@ export async function OffersSection({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
+      <h3 className="font-display text-md font-semibold text-foreground">
         {t("offersTitle")}
       </h3>
-      <ul className="flex flex-col gap-2.5 text-[13px]">
+      <ul className="flex flex-col gap-2.5 text-sm">
         {offers.map((offer, index) => (
           <OfferCard
             key={offer.offerId}
@@ -589,204 +451,436 @@ export async function DetailAnalysisValue({
   );
 }
 
-async function Detail({ row }: { row: ExplorerRow }) {
+async function Detail({
+  row,
+  primary,
+}: {
+  row: ExplorerRow;
+  /** False while «Comparar» is the main action of the page. */
+  primary: boolean;
+}) {
   const t = await getTranslations("StudentExplorer");
   const tc = await getTranslations("StudentComparison");
-  const td = await getTranslations("StudentHomeDeadlines");
-  const agenda = await getTranslations("StudentDeadlines");
-  const te = await getTranslations("StudentHomeEvidence");
   const a = row.analysis;
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
-          {t("selected")}
-        </span>
-        <h2
-          id={DETAIL_HEADING_ID}
-          tabIndex={-1}
-          className="scroll-mt-6 font-display text-[22px] leading-[1.2] font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {row.name}
-        </h2>
-        <span className="text-[13px] text-muted-foreground">{row.country}</span>
-        <Status status={row.status} />
-        {row.notice ? (
-          <p className="text-[12.5px] text-pretty text-ink-2">{row.notice}</p>
-        ) : null}
-      </div>
-      <DetailScopeNotes row={row} />
-      <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
-        <dt className="text-muted-foreground">{t("placesLabel")}</dt>
-        <dd>
-          {row.status === "sin_oferta"
-            ? t("noOffer")
-            : t("places", { count: row.places })}
-        </dd>
-        {row.months ? (
-          <>
-            <dt className="text-muted-foreground">{t("monthsLabel")}</dt>
-            <dd>{t("months", { months: row.months })}</dd>
-          </>
-        ) : null}
-        {row.languages.length || row.languageRequirement ? (
-          <>
-            <dt className="text-muted-foreground">{t("languageLabel")}</dt>
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
+          <h2
+            id={DETAIL_HEADING_ID}
+            tabIndex={-1}
+            className="scroll-mt-20 font-display text-[26px] leading-[1.2] font-semibold [overflow-wrap:anywhere] text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:scroll-mt-6"
+          >
+            {row.name}
+          </h2>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {row.country}
+            <Status status={row.status} />
+          </p>
+          {row.notice ? (
+            <p className="max-w-[62ch] text-sm text-pretty text-ink-2">
+              {row.notice}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-start gap-2">
+          {a.kind === "sin_analisis" ? (
+            row.status !== "sin_oferta" ? (
+              <ReanalyzeButton
+                destinationId={row.id}
+                currentId={null}
+                destination={row.name}
+              />
+            ) : null
+          ) : (
+            <Link
+              href={a.href}
+              className={`${buttonClass} ${primary ? primaryButton : quietButton}`}
+            >
+              {t("openMotor")}
+            </Link>
+          )}
+          <DestinationInterestToggle
+            destinationInstitutionId={row.id}
+            offerId={row.offerId}
+            interestId={row.interestId}
+          />
+        </div>
+      </header>
+      <div className="grid items-start gap-x-12 gap-y-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          <DetailScopeNotes row={row} />
+          <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">{t("placesLabel")}</dt>
             <dd>
-              {[row.languages.join(" / "), row.languageRequirement]
-                .filter(Boolean)
-                .join(" · ")}
+              {row.status === "sin_oferta"
+                ? t("noOffer")
+                : t("places", { count: row.places })}
             </dd>
-          </>
-        ) : null}
-        {row.period ? (
-          <>
-            <dt className="text-muted-foreground">{t("periodLabel")}</dt>
-            <dd>{tc("compatibilityStatus", { value: row.period })}</dd>
-          </>
-        ) : null}
-        {row.languageFit ? (
-          <>
-            <dt className="text-muted-foreground">{t("languageFitLabel")}</dt>
-            <dd>{tc("compatibilityStatus", { value: row.languageFit })}</dd>
-          </>
-        ) : null}
-        {row.coverage ? (
-          <>
-            <dt className="text-muted-foreground">{t("guidesLabel")}</dt>
-            <dd>
-              {t("guides", {
-                withContents: row.coverage.withContents,
-                total: row.coverage.total,
-              })}
-            </dd>
-          </>
-        ) : null}
-        <dt className="text-muted-foreground">{t("recommendedLabel")}</dt>
-        <DetailAnalysisValue analysis={a} />
-        {row.candidates ? (
-          <>
-            <dt className="text-muted-foreground">{t("candidatesLabel")}</dt>
-            <dd className="flex flex-col gap-0.5">
-              <span>
-                {t("candidates", { total: row.candidates.total })}
-                {row.candidates.total > 0
-                  ? ` (${t("candidatesSplit", {
-                      total: row.candidates.total,
-                      confirmed: row.candidates.confirmed,
-                      unconfirmed: row.candidates.unconfirmed,
-                    })})`
-                  : null}
-              </span>
-              {row.candidates.excluded > 0 ? (
-                <span className="text-muted-foreground">
-                  {t("excluded", { count: row.candidates.excluded })}
-                </span>
-              ) : null}
-            </dd>
-          </>
-        ) : null}
-        {row.priority !== null ? (
-          <>
-            <dt className="text-muted-foreground">{t("priorityLabel")}</dt>
-            <dd>{row.priority}</dd>
-          </>
-        ) : null}
-      </dl>
-
-      {row.rules.length ? <RulesSection rules={row.rules} /> : null}
-
-      {row.offers.length ? (
-        <OffersSection offers={row.offers} showOfferConditions={!row.offerId} />
-      ) : null}
-
-      {row.deadlines.length ? (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
-            {t("deadlinesTitle")}
-          </h3>
-          <ul className="flex flex-col gap-2 text-[13px]">
-            {row.deadlines.map((d) => {
-              const href = publicSourceLink(d.sourceUrl);
-              const dates =
-                d.startsAt && d.endsAt
-                  ? tc("deadlineRange", {
-                      start: day(d.startsAt),
-                      end: day(d.endsAt),
-                    })
-                  : d.startsAt
-                    ? tc("deadlineFrom", { start: day(d.startsAt) })
-                    : d.endsAt
-                      ? tc("deadlineUntil", { end: day(d.endsAt) })
-                      : null;
-              return (
-                <li key={d.key} className="flex flex-col gap-0.5">
-                  <span className="font-medium text-foreground">
-                    {d.applicationWindow ? td("application") : d.label}
+            {row.months ? (
+              <>
+                <dt className="text-muted-foreground">{t("monthsLabel")}</dt>
+                <dd>{t("months", { months: row.months })}</dd>
+              </>
+            ) : null}
+            {row.languages.length || row.languageRequirement ? (
+              <>
+                <dt className="text-muted-foreground">{t("languageLabel")}</dt>
+                <dd>
+                  {[row.languages.join(" / "), row.languageRequirement]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </dd>
+              </>
+            ) : null}
+            {row.period ? (
+              <>
+                <dt className="text-muted-foreground">{t("periodLabel")}</dt>
+                <dd>{tc("compatibilityStatus", { value: row.period })}</dd>
+              </>
+            ) : null}
+            {row.languageFit ? (
+              <>
+                <dt className="text-muted-foreground">
+                  {t("languageFitLabel")}
+                </dt>
+                <dd>{tc("compatibilityStatus", { value: row.languageFit })}</dd>
+              </>
+            ) : null}
+            {row.coverage ? (
+              <>
+                <dt className="text-muted-foreground">{t("guidesLabel")}</dt>
+                <dd>
+                  {t("guides", {
+                    withContents: row.coverage.withContents,
+                    total: row.coverage.total,
+                  })}
+                </dd>
+              </>
+            ) : null}
+            <dt className="text-muted-foreground">{t("recommendedLabel")}</dt>
+            <DetailAnalysisValue analysis={a} />
+            {row.candidates ? (
+              <>
+                <dt className="text-muted-foreground">
+                  {t("candidatesLabel")}
+                </dt>
+                <dd className="flex flex-col gap-0.5">
+                  <span>
+                    {t("candidates", { total: row.candidates.total })}
+                    {row.candidates.total > 0
+                      ? ` (${t("candidatesSplit", {
+                          total: row.candidates.total,
+                          confirmed: row.candidates.confirmed,
+                          unconfirmed: row.candidates.unconfirmed,
+                        })})`
+                      : null}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {d.callTitle}
-                  </span>
-                  {d.conflict ? (
-                    <span className="text-status-conditional">
-                      {agenda("conflict")}
+                  {row.candidates.excluded > 0 ? (
+                    <span className="text-muted-foreground">
+                      {t("excluded", { count: row.candidates.excluded })}
                     </span>
                   ) : null}
-                  {dates ? <span className="text-ink-2">{dates}</span> : null}
-                  <q className="text-pretty text-ink-2 [overflow-wrap:anywhere] [quotes:'«'_'»']">
-                    {d.sourceQuote}
-                  </q>
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${linkClass} text-xs`}
-                    >
-                      {tc("deadlineSourceLink")}
-                      <span className="sr-only"> {te("externalHint")}</span>
-                    </a>
-                  ) : null}
+                </dd>
+              </>
+            ) : null}
+            {row.priority !== null ? (
+              <>
+                <dt className="text-muted-foreground">{t("priorityLabel")}</dt>
+                <dd>{row.priority}</dd>
+              </>
+            ) : null}
+          </dl>
+
+          {row.deadlines.length ? (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="font-display text-md font-semibold text-foreground">
+                {t("deadlinesTitle")}
+              </h3>
+              <DeadlineList deadlines={row.deadlines} />
+            </div>
+          ) : null}
+
+          {row.notes ? (
+            <div className="flex flex-col gap-1 rounded-md bg-stone px-4 py-3">
+              <h3 className="font-display text-md font-semibold text-foreground">
+                {t("notesTitle")}
+              </h3>
+              <p className="text-sm text-pretty text-foreground">{row.notes}</p>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          {row.rules.length ? <RulesSection rules={row.rules} /> : null}
+
+          {row.offers.length ? (
+            <OffersSection
+              offers={row.offers}
+              showOfferConditions={!row.offerId}
+            />
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The student's real context: degree, period and selection (#223, D20). */
+async function ContextSummary({
+  summary,
+}: {
+  summary: ExplorerContextSummary;
+}) {
+  const t = await getTranslations("StudentExplorer");
+  const parts = [
+    summary.degree ? (
+      <span key="degree" className="font-medium text-foreground">
+        {summary.degree}
+      </span>
+    ) : null,
+    <span key="period">{t("period", { value: summary.period })}</span>,
+    <span key="courses">
+      {summary.courseCount === 0
+        ? t("selectionEmpty")
+        : summary.credits
+          ? t("selectionWithCredits", {
+              count: summary.courseCount,
+              credits: formatCredits(summary.credits.total),
+              system: summary.credits.system,
+            })
+          : t("selectionCountOnly", { count: summary.courseCount })}
+    </span>,
+    summary.outsidePlan > 0 ? (
+      <span key="outside" className="text-status-conditional">
+        {t("selectionOutsidePlan", { count: summary.outsidePlan })}
+      </span>
+    ) : null,
+    summary.missingGuides > 0 ? (
+      <span key="guides" className="text-status-conditional">
+        {t("selectionMissingGuides", { count: summary.missingGuides })}
+      </span>
+    ) : null,
+  ].filter((part) => part !== null);
+  return (
+    <section
+      aria-label={t("contextSummaryLabel")}
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2"
+    >
+      {parts}
+      <Link href="/estudiante/asignaturas" className={targetLink}>
+        {summary.courseCount === 0
+          ? t("chooseSelectionLink")
+          : t("editSelectionLink")}
+      </Link>
+    </section>
+  );
+}
+
+async function Toolbar({ view, path }: { view: ExplorerView; path: string }) {
+  const t = await getTranslations("StudentExplorer");
+  const q = view.query;
+  const inStudy = q.filters.includes("estudio");
+  const others = q.filters.filter((f) => f !== "estudio");
+  const studyLabel = t("filter", { value: "estudio" });
+  const tab =
+    "inline-flex min-h-11 items-center border-b-2 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-10";
+  const tabOn = "border-action font-semibold text-foreground";
+  const tabOff =
+    "border-transparent text-muted-foreground hover:text-foreground";
+  return (
+    <div className="flex flex-col gap-4">
+      <nav aria-label={t("viewsLabel")} className="border-b">
+        <ul className="-mb-px flex gap-6">
+          <li>
+            <Link
+              href={explorerHref(path, q, { filters: others, selected: null })}
+              scroll={false}
+              aria-current={inStudy ? undefined : "true"}
+              className={`${tab} ${inStudy ? tabOff : tabOn}`}
+            >
+              {t("allOffer")}
+            </Link>
+          </li>
+          <li>
+            <Link
+              href={explorerHref(path, q, {
+                filters: [...others, "estudio"],
+                selected: null,
+              })}
+              scroll={false}
+              aria-current={inStudy ? "true" : undefined}
+              className={`${tab} ${inStudy ? tabOn : tabOff}`}
+            >
+              {view.studyCount > 0
+                ? t("filterStudyCount", {
+                    label: studyLabel,
+                    count: view.studyCount,
+                  })
+                : studyLabel}
+            </Link>
+          </li>
+        </ul>
+      </nav>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_20rem]">
+          <ExplorerSearchForm
+            path={path}
+            q={q.q}
+            filters={q.filters}
+            sort={q.sort}
+            compare={q.compare}
+            clearHref={explorerHref(path, q, { q: "", selected: null })}
+            label={t("searchLabel")}
+            placeholder={t("searchPlaceholder")}
+            submitLabel={t("searchSubmit")}
+            clearLabel={t("searchClear")}
+            shortcutHint={t("searchShortcut")}
+          />
+        </div>
+        <nav aria-label={t("filtersLabel")} className="min-w-0">
+          <ul className="flex flex-wrap gap-2">
+            {EXPLORER_FILTERS.filter((f) => f !== "estudio").map((f) => {
+              const on = q.filters.includes(f);
+              return (
+                <li key={f}>
+                  <Link
+                    href={explorerHref(path, q, {
+                      filters: on
+                        ? q.filters.filter((x) => x !== f)
+                        : [...q.filters, f],
+                      selected: null,
+                    })}
+                    scroll={false}
+                    className={`${chip} ${on ? "border-action bg-accent-soft font-medium text-accent-text" : "bg-surface text-ink-2 hover:bg-stone"}`}
+                  >
+                    {on ? (
+                      <span className="sr-only">{t("filterOn")} </span>
+                    ) : null}
+                    {t("filter", { value: f })}
+                  </Link>
                 </li>
               );
             })}
           </ul>
-        </div>
-      ) : null}
+        </nav>
+      </div>
+    </div>
+  );
+}
 
-      {row.notes ? (
-        <div className="flex flex-col gap-1 rounded-[10px] bg-background px-3.5 py-3">
-          <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
-            {t("notesTitle")}
-          </h3>
-          <p className="text-[13px] text-pretty text-foreground">{row.notes}</p>
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-start gap-2">
-        {a.kind === "sin_analisis" ? (
-          row.status !== "sin_oferta" ? (
-            <ReanalyzeButton
-              destinationId={row.id}
-              currentId={null}
-              destination={row.name}
-            />
-          ) : null
+/** Which of the empty states applies, each with its way out. */
+async function EmptyResults({
+  view,
+  path,
+  unread,
+}: {
+  view: ExplorerView;
+  path: string;
+  unread: boolean;
+}) {
+  const t = await getTranslations("StudentExplorer");
+  const q = view.query;
+  const kind = unread ? "sin_leer" : view.emptyKind;
+  const [title, body] =
+    kind === "sin_leer"
+      ? [t("unreadOfferTitle"), t("unreadOfferBody")]
+      : kind === "sin_oferta"
+        ? [t("emptyNoOfferTitle"), t("emptyNoOfferBody")]
+        : kind === "sin_estudio"
+          ? [t("emptyNoStudyTitle"), t("emptyNoStudyBody")]
+          : [t("empty"), t("emptyNoMatchesBody")];
+  return (
+    <div className="flex flex-col items-start gap-2 py-8 text-sm text-ink-2">
+      <p className="font-display text-lg font-semibold text-foreground">
+        {title}
+      </p>
+      <p className="max-w-[58ch] text-pretty">{body}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
+        {kind === "sin_leer" ? (
+          <Link href={explorerHref(path, q)} className={targetLink}>
+            {t("unreadRetry")}
+          </Link>
+        ) : kind === "sin_oferta" ? (
+          <>
+            <Link href="/estudiante" className={targetLink}>
+              {t("emptyNoOfferHomeLink")}
+            </Link>
+            <Link href="/estudiante/asignaturas" className={targetLink}>
+              {t("emptyNoOfferCoursesLink")}
+            </Link>
+          </>
+        ) : kind === "sin_estudio" ? (
+          <Link
+            href={explorerHref(path, q, {
+              filters: q.filters.filter((f) => f !== "estudio"),
+              selected: null,
+            })}
+            scroll={false}
+            className={targetLink}
+          >
+            {t("emptyNoStudyShowAll")}
+          </Link>
         ) : (
           <Link
-            href={a.href}
-            className="inline-flex min-h-10 items-center rounded-[9px] bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            href={explorerHref(path, q, {
+              q: "",
+              filters: [],
+              sort: "recomendados",
+              selected: null,
+            })}
+            scroll={false}
+            className={targetLink}
           >
-            {t("openMotor")}
+            {t("clearFilters")}
           </Link>
         )}
-        <DestinationInterestToggle
-          destinationInstitutionId={row.id}
-          offerId={row.offerId}
-          interestId={row.interestId}
-        />
       </div>
-    </>
+    </div>
+  );
+}
+
+/** What is ticked and the way to put it side by side. */
+async function CompareAction({
+  view,
+  path,
+}: {
+  view: ExplorerView;
+  path: string;
+}) {
+  const t = await getTranslations("StudentExplorer");
+  const q = view.query;
+  const count = q.compare.length;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto">
+      <p
+        role="status"
+        className={
+          count >= MIN_COMPARED ? "sr-only" : "text-sm text-muted-foreground"
+        }
+      >
+        {count >= MIN_COMPARED
+          ? t("compareReady", { count })
+          : t("compareHint", { count })}
+      </p>
+      {count > 0 ? (
+        <Link
+          href={explorerHref(path, q, { compare: [] })}
+          replace
+          scroll={false}
+          className={`${targetLink} text-sm`}
+        >
+          {t("compareClear")}
+        </Link>
+      ) : null}
+      {count >= MIN_COMPARED ? (
+        <ViewLink
+          href={explorerHref(path, q, { faceToFace: true })}
+          className={`${buttonClass} ${primaryButton} w-full sm:w-auto`}
+        >
+          {t("compareOpen", { count })}
+        </ViewLink>
+      ) : null}
+    </div>
   );
 }
 
@@ -794,247 +888,110 @@ export async function ExplorerViewSection({
   view,
   path,
   summary,
+  fit,
+  unread,
 }: {
   view: ExplorerView;
   path: string;
   summary: ExplorerContextSummary;
+  fit: CourseFit;
+  /** What could not be read: never shown as if there were nothing. */
+  unread: { offer: boolean; own: boolean };
 }) {
   const t = await getTranslations("StudentExplorer");
   const q = view.query;
-  const toggle = (f: (typeof EXPLORER_FILTERS)[number]) =>
-    explorerHref(path, q, {
-      filters: q.filters.includes(f)
-        ? q.filters.filter((x) => x !== f)
-        : [...q.filters, f],
-      selected: null,
-    });
-  const clearSearchHref = explorerHref(path, q, { q: "", selected: null });
-  const showAllFromStudyHref = explorerHref(path, q, {
-    filters: q.filters.filter((f) => f !== "estudio"),
-    selected: null,
-  });
+  if (q.faceToFace)
+    return <ExplorerComparison view={view} path={path} fit={fit} />;
+
+  const analyzed = view.rows.filter((r) => r.analysis.kind !== "sin_analisis");
+  const pending = view.rows.filter((r) => r.analysis.kind === "sin_analisis");
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3">
-        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
-          {t("route", {
-            hasYear: view.academicYear ? "yes" : "no",
-            year: view.academicYear?.replace("-", "/") ?? "",
-            count: view.offered,
-            degree: summary.degree ?? "",
-            hasDegree: summary.degree ? "yes" : "no",
-          })}
-        </p>
-        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
-          {t("title")}
-        </h1>
-        <p className="max-w-[62ch] text-[15px] text-pretty text-ink-2">
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <ViewTitle key="table">{t("title")}</ViewTitle>
+        <p className="max-w-[62ch] text-base text-pretty text-ink-2">
           {t("lede")}
         </p>
-        <section
-          aria-label={t("contextSummaryLabel")}
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-[10px] border bg-surface px-3.5 py-2.5 text-[13.5px] text-ink-2"
-        >
-          {summary.degree ? (
-            <>
-              <span className="font-medium text-foreground">
-                {summary.degree}
-              </span>
-              <span aria-hidden="true" className="text-muted-foreground">
-                ·
-              </span>
-            </>
-          ) : null}
-          <span>{t("period", { value: summary.period })}</span>
-          <span aria-hidden="true" className="text-muted-foreground">
-            ·
-          </span>
-          <span>
-            {summary.courseCount === 0
-              ? t("selectionEmpty")
-              : summary.credits
-                ? t("selectionWithCredits", {
-                    count: summary.courseCount,
-                    credits: formatCredits(summary.credits.total),
-                    system: summary.credits.system,
-                  })
-                : t("selectionCountOnly", { count: summary.courseCount })}
-          </span>
-          {summary.outsidePlan > 0 ? (
-            <span className="text-status-conditional">
-              {t("selectionOutsidePlan", { count: summary.outsidePlan })}
-            </span>
-          ) : null}
-          {summary.missingGuides > 0 ? (
-            <>
-              <span aria-hidden="true" className="text-muted-foreground">
-                ·
-              </span>
-              <span className="text-status-conditional">
-                {t("selectionMissingGuides", { count: summary.missingGuides })}
-              </span>
-            </>
-          ) : null}
-          <Link
-            href="/estudiante/asignaturas"
-            className={`${linkClass} ml-auto py-0.5`}
-          >
-            {summary.courseCount === 0
-              ? t("chooseSelectionLink")
-              : t("editSelectionLink")}
-          </Link>
-        </section>
-        <AnalysisCoverageSummary coverage={view.analysisCoverage} />
+        <ContextSummary summary={summary} />
       </header>
 
-      <HomeInteractions className="flex flex-wrap items-start gap-7">
-        <section
-          aria-labelledby="resultados"
-          className="flex min-w-0 flex-[999_1_520px] flex-col overflow-hidden rounded-[14px] border bg-surface"
+      {unread.own ? (
+        <p
+          role="alert"
+          className="rounded-md border border-status-conditional-border bg-status-conditional-bg px-4 py-3 text-sm text-status-conditional"
         >
-          <div className="flex flex-col gap-3 border-b bg-surface p-4 sm:p-5">
-            <ExplorerSearchForm
-              path={path}
-              q={q.q}
-              filters={q.filters}
-              sort={q.sort}
-              clearHref={clearSearchHref}
-              label={t("searchLabel")}
-              placeholder={t("searchPlaceholder")}
-              submitLabel={t("searchSubmit")}
-              clearLabel={t("searchClear")}
-              shortcutHint={t("searchShortcut")}
-            />
-            <nav aria-label={t("filtersLabel")}>
-              <ul className="flex gap-2 overflow-x-auto pb-0.5">
-                {EXPLORER_FILTERS.map((f) => {
-                  const on = q.filters.includes(f);
-                  const baseLabel = t("filter", { value: f });
-                  const label =
-                    f === "estudio" && view.studyCount > 0
-                      ? t("filterStudyCount", {
-                          label: baseLabel,
-                          count: view.studyCount,
-                        })
-                      : baseLabel;
-                  return (
-                    <li key={f} className="shrink-0">
-                      <Link
-                        href={toggle(f)}
-                        scroll={false}
-                        className={`${chip} ${on ? "border-action bg-action text-on-action" : "bg-background text-ink-2 hover:text-foreground"}`}
-                      >
-                        {on ? (
-                          <span className="sr-only">{t("filterOn")} </span>
-                        ) : null}
-                        {label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          </div>
+          {t("unreadOwn")}
+        </p>
+      ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-stone px-4 py-2.5 sm:px-5">
+      <HomeInteractions className="flex flex-col gap-8">
+        <Toolbar view={view} path={path} />
+
+        <section aria-labelledby="resultados" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <h2
               id="resultados"
-              className="font-display text-[18px] font-semibold text-foreground"
+              className="font-display text-lg font-semibold text-foreground"
             >
               {t("count", { count: view.rows.length })}
             </h2>
-            <nav
-              aria-label={t("sortLabel")}
-              className="flex flex-wrap items-center gap-1 text-[13px]"
-            >
-              <span className="text-muted-foreground">{t("sortPrefix")}</span>
-              {EXPLORER_SORTS.map((s) => (
-                <Link
-                  key={s}
-                  href={explorerHref(path, q, { sort: s, selected: null })}
-                  scroll={false}
-                  aria-current={q.sort === s ? "true" : undefined}
-                  className="rounded-md px-2 py-1 text-ink-2 hover:text-foreground aria-[current=true]:bg-surface aria-[current=true]:font-medium aria-[current=true]:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {t("sort", { value: s })}
-                </Link>
-              ))}
-            </nav>
+            {view.rows.length ? (
+              <CompareAction view={view} path={path} />
+            ) : null}
           </div>
-
           {view.rows.length ? (
-            <div
-              data-explorer-list=""
-              className="max-h-[min(58dvh,27rem)] overflow-y-auto p-3 sm:p-3.5 lg:max-h-[clamp(24rem,calc(100dvh-21rem),42rem)] lg:overscroll-contain lg:[scrollbar-gutter:stable]"
-            >
-              <BlockList
-                label={t("listLabel")}
-                className="flex flex-col gap-2.5"
+            <>
+              <nav
+                aria-label={t("sortLabel")}
+                className="flex flex-wrap items-center gap-x-1 text-sm"
               >
-                {view.rows.map((row) => (
-                  <Card key={row.id} row={row} />
+                <span className="text-muted-foreground">{t("sortPrefix")}</span>
+                {EXPLORER_SORTS.map((s) => (
+                  <Link
+                    key={s}
+                    href={explorerHref(path, q, { sort: s, selected: null })}
+                    scroll={false}
+                    aria-current={q.sort === s ? "true" : undefined}
+                    className="inline-flex min-h-11 items-center rounded-md px-2 text-ink-2 hover:text-foreground aria-[current=true]:font-semibold aria-[current=true]:text-foreground aria-[current=true]:underline aria-[current=true]:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-8"
+                  >
+                    {t("sort", { value: s })}
+                  </Link>
                 ))}
-              </BlockList>
-            </div>
-          ) : view.emptyKind === "sin_oferta" ? (
-            <div className="flex flex-col items-start gap-2.5 p-5 text-sm text-ink-2 sm:p-6">
-              <p className="font-display text-[18px] font-semibold text-foreground">
-                {t("emptyNoOfferTitle")}
-              </p>
-              <p className="max-w-[58ch] text-pretty">
-                {t("emptyNoOfferBody")}
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-4">
-                <Link href="/estudiante" className={linkClass}>
-                  {t("emptyNoOfferHomeLink")}
-                </Link>
-                <Link href="/estudiante/asignaturas" className={linkClass}>
-                  {t("emptyNoOfferCoursesLink")}
-                </Link>
-              </div>
-            </div>
-          ) : view.emptyKind === "sin_estudio" ? (
-            <div className="flex flex-col items-start gap-2.5 p-5 text-sm text-ink-2 sm:p-6">
-              <p className="font-display text-[18px] font-semibold text-foreground">
-                {t("emptyNoStudyTitle")}
-              </p>
-              <p className="max-w-[58ch] text-pretty">
-                {t("emptyNoStudyBody")}
-              </p>
-              <Link
-                href={showAllFromStudyHref}
-                scroll={false}
-                className={linkClass}
+              </nav>
+              <DestinationRows
+                selection={view.detail?.id ?? null}
+                className="flex flex-col gap-8"
               >
-                {t("emptyNoStudyShowAll")}
-              </Link>
-            </div>
+                {analyzed.length ? (
+                  <FitTable rows={analyzed} view={view} path={path} fit={fit} />
+                ) : null}
+                {pending.length ? (
+                  <UnanalyzedList rows={pending} view={view} path={path} />
+                ) : null}
+              </DestinationRows>
+              <AnalysisCoverageSummary coverage={view.analysisCoverage} />
+            </>
           ) : (
-            <div className="flex flex-col items-start gap-2.5 p-5 text-sm text-ink-2 sm:p-6">
-              <p className="font-display text-[18px] font-semibold text-foreground">
-                {t("empty")}
-              </p>
-              <p className="max-w-[58ch] text-pretty">
-                {t("emptyNoMatchesBody")}
-              </p>
-              <Link href={path} scroll={false} className={linkClass}>
-                {t("clearFilters")}
-              </Link>
-            </div>
+            <EmptyResults view={view} path={path} unread={unread.offer} />
           )}
         </section>
+
+        {view.outside.length ? <OutsideList outside={view.outside} /> : null}
+
         {view.detail ? (
           <EvidenceRegion
             selection={view.detail.id}
             headingId={DETAIL_HEADING_ID}
             landmark="section"
-            escapeTo="[data-block-row][aria-current='true']"
-            className="home-evidence box-border min-w-0 flex-[1_1_320px] rounded-[14px] border bg-surface p-5 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
-            innerClassName="flex flex-col gap-4"
+            escapeTo="[data-destination-row][aria-current='true']"
+            className="home-evidence box-border min-w-0 rounded-lg border bg-surface p-5 lg:p-7"
+            innerClassName="flex flex-col gap-6"
           >
-            <DetailFocus selection={view.detail.id} />
-            <Detail row={view.detail} />
+            <Detail
+              row={view.detail}
+              primary={q.compare.length < MIN_COMPARED}
+            />
           </EvidenceRegion>
         ) : null}
       </HomeInteractions>

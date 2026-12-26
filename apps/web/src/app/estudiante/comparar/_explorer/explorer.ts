@@ -11,7 +11,7 @@ import {
 } from "../../offer-deadlines";
 
 /**
- * View model of the Explorer (M6-10, blocks 1–2; ficha approved, D24): the
+ * View model of the Explorer (M6-10 and M6-20; ficha approved, D24): the
  * whole offer of the student's call, searchable, filterable and sortable
  * through the URL, with the selected destination in detail. There is no
  * Atlas, city or precedent: no data supports them. The recommended figure
@@ -146,11 +146,43 @@ export type ExplorerRow = {
   selected: boolean;
 };
 
+/** Three destinations still fit side by side on a phone. */
+export const MAX_COMPARED = 3;
+export const MIN_COMPARED = 2;
+
 export type ExplorerQuery = {
   q: string;
   filters: ExplorerFilter[];
   sort: ExplorerSort;
   selected: string | null;
+  /** Destinations ticked to compare, in the order they were chosen. */
+  compare: string[];
+  /** The side-by-side view instead of the table. */
+  faceToFace: boolean;
+  /** Side by side, only the rows that differ. */
+  onlyChanges: boolean;
+};
+
+/**
+ * Why a destination is outside the current search. Missing data has its own
+ * reason, so what is unknown never reads as a mismatch.
+ */
+export type ExplorerOutsideReason =
+  | "busqueda"
+  | "sin_ingles"
+  | "ingles_sin_confirmar"
+  | "guias_incompletas"
+  | "sin_guias"
+  | "sin_oferta"
+  | "sin_analisis";
+
+export type ExplorerOutside = {
+  id: string;
+  name: string;
+  country: string;
+  reasons: ExplorerOutsideReason[];
+  /** Its detail, without the search that hides it. */
+  href: string;
 };
 
 export type ExplorerInput = {
@@ -214,6 +246,10 @@ export type ExplorerAnalysisCoverage = {
 
 export type ExplorerView = {
   rows: ExplorerRow[];
+  /** Destinations the search or the filters leave out, with the reason. */
+  outside: ExplorerOutside[];
+  /** Destinations ticked to compare, whatever the filters. */
+  compared: ExplorerRow[];
   /** One destination can be missing evidence for both filters. */
   hiddenForMissingData: { total: number; ingles: number; guias: number };
   /** All destinations of the offer, before filters. */
@@ -352,6 +388,9 @@ export function parseExplorerQuery(params: {
   filtro?: string | string[];
   orden?: string | string[];
   destino?: string | string[];
+  elegidos?: string | string[];
+  vista?: string | string[];
+  cambios?: string | string[];
 }): ExplorerQuery {
   const one = (v: string | string[] | undefined) =>
     typeof v === "string" ? v : Array.isArray(v) ? (v[0] ?? "") : "";
@@ -368,6 +407,11 @@ export function parseExplorerQuery(params: {
       ? (sort as ExplorerSort)
       : "recomendados",
     selected: one(params.destino) || null,
+    compare: [
+      ...new Set(one(params.elegidos).split(",").filter(Boolean)),
+    ].slice(0, MAX_COMPARED),
+    faceToFace: one(params.vista) === "comparar",
+    onlyChanges: one(params.cambios) === "1",
   };
 }
 
@@ -383,8 +427,26 @@ export function explorerHref(
   if (next.filters.length) params.set("filtro", next.filters.join(","));
   if (next.sort !== "recomendados") params.set("orden", next.sort);
   if (next.selected) params.set("destino", next.selected);
+  if (next.compare.length) params.set("elegidos", next.compare.join(","));
+  if (next.faceToFace && next.compare.length >= MIN_COMPARED) {
+    params.set("vista", "comparar");
+    if (next.onlyChanges) params.set("cambios", "1");
+  }
   const search = params.toString();
   return search ? `${path}?${search}` : path;
+}
+
+/** The URL that adds a destination to the comparison or takes it out. */
+export function compareHref(
+  path: string,
+  query: ExplorerQuery,
+  id: string,
+): string {
+  return explorerHref(path, query, {
+    compare: query.compare.includes(id)
+      ? query.compare.filter((other) => other !== id)
+      : [...query.compare, id].slice(0, MAX_COMPARED),
+  });
 }
 
 const DIMENSION_RANK: Record<ExplorerRuleDimension, number> = {
@@ -730,8 +792,31 @@ function missingCounts(
   };
 }
 
+function outsideReasons(
+  row: ExplorerRow,
+  matchesSearch: boolean,
+  filters: readonly ExplorerFilter[],
+): ExplorerOutsideReason[] {
+  const reasons: ExplorerOutsideReason[] = [];
+  if (!matchesSearch) reasons.push("busqueda");
+  if (filters.includes("ingles") && !row.english)
+    reasons.push(
+      row.missingTeachingLanguage ? "ingles_sin_confirmar" : "sin_ingles",
+    );
+  if (filters.includes("guias") && row.coverage?.status !== "disponible")
+    reasons.push(
+      row.coverage === null
+        ? "sin_oferta"
+        : row.coverage.status === "parcial"
+          ? "guias_incompletas"
+          : "sin_guias",
+    );
+  if (filters.includes("analizados") && row.analysis.kind === "sin_analisis")
+    reasons.push("sin_analisis");
+  return reasons;
+}
+
 export function explorerView(input: ExplorerInput): ExplorerView {
-  const { query } = input;
   const interestBy = new Map(
     input.interests.map((i) => [i.destinationInstitutionId, i]),
   );
@@ -873,7 +958,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       selected: false,
     }));
 
-  const needle = normalize(query.q);
+  const needle = normalize(input.query.q);
   const test: Record<ExplorerFilter, (r: ExplorerRow) => boolean> = {
     ingles: (r) => r.english,
     guias: (r) => r.coverage?.status === "disponible",
@@ -894,11 +979,18 @@ export function explorerView(input: ExplorerInput): ExplorerView {
   };
 
   const all = [...screened, ...extra];
-  const matches = all.filter(
-    (r) =>
-      !needle ||
-      [r.name, r.code, r.country].some((f) => normalize(f).includes(needle)),
-  );
+  const byId = new Map(all.map((r) => [r.id, r]));
+  const compared = input.query.compare.flatMap((id) => byId.get(id) ?? []);
+  // Ids that are not in the offer any more leave the comparison.
+  const query: ExplorerQuery = {
+    ...input.query,
+    compare: compared.map((r) => r.id),
+    faceToFace: input.query.faceToFace && compared.length >= MIN_COMPARED,
+  };
+  const inSearch = (r: ExplorerRow) =>
+    !needle ||
+    [r.name, r.code, r.country].some((f) => normalize(f).includes(needle));
+  const matches = all.filter(inSearch);
   const rows = matches
     .filter((r) => query.filters.every((f) => test[f](r)))
     .sort(sorter[query.sort]);
@@ -907,11 +999,32 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     query.selected && rows.some((r) => r.id === query.selected)
       ? query.selected
       : (rows[0]?.id ?? null);
+  const detailHref = (id: string, change: Partial<ExplorerQuery> = {}) =>
+    explorerHref(input.path, query, {
+      ...change,
+      selected: id,
+      faceToFace: false,
+    });
   const withLinks = rows.map((r) => ({
     ...r,
-    href: explorerHref(input.path, query, { selected: r.id }),
+    href: detailHref(r.id),
     selected: r.id === selectedId,
   }));
+  // «Solo en estudio» is a view of its own: what was never saved is not
+  // something the search left out.
+  const universe = query.filters.includes("estudio")
+    ? all.filter((r) => r.inStudy)
+    : all;
+  const outside = universe
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      country: r.country,
+      reasons: outsideReasons(r, inSearch(r), query.filters),
+      href: detailHref(r.id, { q: "", filters: [] }),
+    }))
+    .filter((r) => r.reasons.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   const studyCount = all.filter((r) => r.inStudy).length;
   const emptyKind: ExplorerEmptyKind | null =
@@ -925,6 +1038,11 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   return {
     rows: withLinks,
+    outside,
+    compared: compared.map((r) => ({
+      ...r,
+      href: detailHref(r.id, { q: "", filters: [] }),
+    })),
     hiddenForMissingData: missingCounts(matches, rows, query.filters),
     offered: analysisCoverage.offered,
     analysisCoverage,

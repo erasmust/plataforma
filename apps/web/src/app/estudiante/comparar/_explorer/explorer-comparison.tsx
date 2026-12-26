@@ -1,0 +1,292 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Fragment, type ReactNode } from "react";
+import {
+  type ExplorerRow,
+  type ExplorerView,
+  explorerHref,
+  MIN_COMPARED,
+} from "./explorer";
+import { ViewLink, ViewTitle } from "./explorer-keys";
+import {
+  chip,
+  DeadlineList,
+  Figure,
+  FitStatus,
+  Status,
+  targetLink,
+} from "./explorer-parts";
+import type { CourseFit } from "./fit";
+
+/**
+ * Two or three destinations side by side (M6-20). One native table: every
+ * destination is a column and every fact a row. On a phone the name of the
+ * fact goes above its values, so the columns still fit at 320 px. It never
+ * says which one is better: it shows the same facts of each.
+ */
+
+type Fact = {
+  key: string;
+  label: string;
+  /** Same text in every column means the row does not change. */
+  values: string[];
+  cells: ReactNode[];
+};
+
+const COLUMNS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3 max-sm:gap-x-2",
+};
+
+export async function ExplorerComparison({
+  view,
+  path,
+  fit,
+}: {
+  view: ExplorerView;
+  path: string;
+  fit: CourseFit;
+}) {
+  const t = await getTranslations("StudentExplorer");
+  const tc = await getTranslations("StudentComparison");
+  const rows = view.compared;
+  const q = view.query;
+  const columns = COLUMNS[rows.length] ?? "grid-cols-2";
+  const unknown = t("unknown");
+
+  const text = (
+    key: string,
+    label: string,
+    value: (row: ExplorerRow) => string | null,
+  ): Fact => {
+    const values = rows.map((row) => value(row) ?? unknown);
+    return { key, label, values, cells: values };
+  };
+  const fitness = (key: "period" | "languageFit", label: string) =>
+    text(key, label, (row) =>
+      row[key] ? tc("compatibilityStatus", { value: row[key] }) : null,
+    );
+
+  const facts: Fact[] = [
+    {
+      key: "credits",
+      label: t("columnCredits"),
+      values: rows.map((row) => {
+        const a = row.analysis;
+        return a.kind === "resultado"
+          ? `${a.recommended}/${a.total} ${a.system}`
+          : a.kind;
+      }),
+      cells: rows.map((row) => <Figure key={row.id} row={row} size="large" />),
+    },
+    {
+      key: "status",
+      label: t("columnStatus"),
+      values: rows.map((row) => row.status),
+      cells: rows.map((row) => <Status key={row.id} status={row.status} />),
+    },
+    text("places", t("placesLabel"), (row) =>
+      row.status === "sin_oferta"
+        ? t("noOfferShort")
+        : t("places", { count: row.places }),
+    ),
+    text("months", t("monthsLabel"), (row) =>
+      row.months ? t("months", { months: row.months }) : null,
+    ),
+    text(
+      "language",
+      t("languageLabel"),
+      (row) =>
+        [row.languages.join(" / "), row.languageRequirement]
+          .filter(Boolean)
+          .join(" · ") || null,
+    ),
+    fitness("period", t("periodLabel")),
+    fitness("languageFit", t("languageFitLabel")),
+    text("guides", t("guidesLabel"), (row) =>
+      row.coverage
+        ? t("guidesShort", {
+            withContents: row.coverage.withContents,
+            total: row.coverage.total,
+          })
+        : null,
+    ),
+  ];
+
+  const courses: Fact[] = fit.courses.map((course, i) => {
+    const title = course.title || course.code || t("ruleCourseUnnamed");
+    const cells = rows.map(
+      (row) =>
+        fit.byDestination.get(row.id)?.[i] ?? {
+          courseId: course.courseId,
+          status: "sin_analisis" as const,
+          href: null,
+          titles: [],
+          doubts: 0,
+          needsReview: false,
+        },
+    );
+    return {
+      key: course.courseId,
+      label: title,
+      values: cells.map((c) =>
+        JSON.stringify([c.status, c.titles, c.doubts, c.needsReview]),
+      ),
+      cells: cells.map((c, column) => {
+        const row = rows[column];
+        return (
+          <Fragment key={row?.id}>
+            <FitStatus
+              cell={c}
+              course={title}
+              destination={row?.name ?? ""}
+              narrow={rows.length > 2}
+            />
+            {c.titles.length ? (
+              <span className="block text-sm text-pretty text-ink-2">
+                {c.titles.join(" + ")}
+              </span>
+            ) : null}
+          </Fragment>
+        );
+      }),
+    };
+  });
+
+  const own: Fact[] = [
+    {
+      key: "deadlines",
+      label: t("deadlinesTitle"),
+      values: rows.map((row) => JSON.stringify(row.deadlines)),
+      cells: rows.map((row) =>
+        row.deadlines.length ? (
+          <DeadlineList key={row.id} deadlines={row.deadlines} />
+        ) : (
+          t("noDeadlines")
+        ),
+      ),
+    },
+    ...(rows.some((row) => row.notes)
+      ? [text("notes", t("notesTitle"), (row) => row.notes ?? t("noNotes"))]
+      : []),
+  ];
+
+  const visible = (group: Fact[]) =>
+    q.onlyChanges
+      ? group.filter((fact) => new Set(fact.values).size > 1)
+      : group;
+  const groups = [
+    { key: "facts", title: null, facts: visible(facts) },
+    { key: "courses", title: t("coursesTitle"), facts: visible(courses) },
+    { key: "own", title: null, facts: visible(own) },
+  ].filter((group) => group.facts.length > 0);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <ViewLink
+          href={explorerHref(path, q, { faceToFace: false })}
+          className={`${targetLink} self-start text-sm`}
+        >
+          {t("comparisonBack")}
+        </ViewLink>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <ViewTitle key="comparison">{t("comparisonTitle")}</ViewTitle>
+          <Link
+            href={explorerHref(path, q, { onlyChanges: !q.onlyChanges })}
+            replace
+            scroll={false}
+            className={`${chip} ${q.onlyChanges ? "border-action bg-accent-soft font-medium text-accent-text" : "bg-surface text-ink-2 hover:bg-stone"}`}
+          >
+            {q.onlyChanges ? (
+              <span className="sr-only">{t("filterOn")} </span>
+            ) : null}
+            {t("onlyChanges")}
+          </Link>
+        </div>
+      </header>
+
+      <table
+        aria-label={t("comparisonTitle")}
+        className="block w-full md:table md:table-fixed"
+      >
+        <thead className="block md:table-header-group">
+          <tr className={`grid ${columns} gap-x-4 border-b md:table-row`}>
+            <td className="hidden w-44 md:table-cell" />
+            {rows.map((row) => (
+              <th
+                key={row.id}
+                scope="col"
+                className="min-w-0 pb-4 text-left align-top font-normal md:pr-6"
+              >
+                <span className="flex flex-col items-start gap-0.5">
+                  <Link
+                    href={row.href}
+                    className="font-display text-md leading-snug font-semibold [overflow-wrap:anywhere] hyphens-auto text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-[24px]"
+                  >
+                    {row.name}
+                  </Link>
+                  <span className="text-sm text-muted-foreground">
+                    {row.country}
+                  </span>
+                  <Link
+                    href={explorerHref(path, q, {
+                      compare: q.compare.filter((id) => id !== row.id),
+                      faceToFace: rows.length > MIN_COMPARED,
+                    })}
+                    aria-label={t("compareRemove", { destination: row.name })}
+                    className={`${targetLink} text-sm`}
+                  >
+                    {t("compareRemoveShort")}
+                  </Link>
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {groups.map((group) => (
+          <tbody key={group.key} className="block md:table-row-group">
+            {group.title ? (
+              <tr className="block md:table-row">
+                <th
+                  scope="rowgroup"
+                  colSpan={rows.length + 1}
+                  className="block pt-8 pb-2 text-left font-display text-lg font-semibold text-foreground md:table-cell"
+                >
+                  {group.title}
+                </th>
+              </tr>
+            ) : null}
+            {group.facts.map((fact) => (
+              <tr
+                key={fact.key}
+                className={`grid ${columns} gap-x-4 border-b py-3 md:table-row md:py-0`}
+              >
+                <th
+                  scope="row"
+                  className="col-span-full pb-1 text-left align-top text-sm font-normal text-pretty text-muted-foreground md:py-4 md:pr-6"
+                >
+                  {fact.label}
+                </th>
+                {fact.cells.map((content, i) => (
+                  <td
+                    key={rows[i]?.id}
+                    className="min-w-0 align-top text-sm [overflow-wrap:anywhere] hyphens-auto text-foreground md:py-4 md:pr-6"
+                  >
+                    {content}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+      {groups.length === 0 ? (
+        <p className="text-sm text-ink-2">{t("nothingChanges")}</p>
+      ) : null}
+      <p className="max-w-[62ch] text-sm text-pretty text-muted-foreground">
+        {t("comparisonNote")}
+      </p>
+    </div>
+  );
+}

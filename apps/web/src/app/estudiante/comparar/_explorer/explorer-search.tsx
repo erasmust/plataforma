@@ -9,11 +9,13 @@ function buildSearchHref(
   q: string,
   filters: readonly string[],
   sort: string,
+  compare: readonly string[],
 ): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (filters.length) params.set("filtro", filters.join(","));
   if (sort !== "recomendados") params.set("orden", sort);
+  if (compare.length) params.set("elegidos", compare.join(","));
   const search = params.toString();
   return search ? `${path}?${search}` : path;
 }
@@ -28,6 +30,7 @@ export function ExplorerSearchForm({
   q,
   filters,
   sort,
+  compare,
   clearHref,
   label,
   placeholder,
@@ -39,6 +42,8 @@ export function ExplorerSearchForm({
   q: string;
   filters: readonly string[];
   sort: string;
+  /** Destinations ticked to compare: a search keeps them. */
+  compare: readonly string[];
   clearHref: string;
   label: string;
   placeholder: string;
@@ -94,6 +99,7 @@ export function ExplorerSearchForm({
       value.trim().slice(0, 100),
       filters,
       sort,
+      compare,
     );
     router.push(next, { scroll: false });
   }
@@ -106,7 +112,7 @@ export function ExplorerSearchForm({
       onSubmit={handleSubmit}
       className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap"
     >
-      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] border border-border-strong bg-background px-3.5 focus-within:border-action focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-ring">
+      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-border-strong bg-surface px-3.5 focus-within:border-action focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-ring">
         <svg
           width="17"
           height="17"
@@ -142,7 +148,7 @@ export function ExplorerSearchForm({
             href={clearHref}
             scroll={false}
             aria-label={clearLabel}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           >
             <svg
               width="14"
@@ -169,9 +175,12 @@ export function ExplorerSearchForm({
       {sort !== "recomendados" ? (
         <input type="hidden" name="orden" value={sort} />
       ) : null}
+      {compare.length ? (
+        <input type="hidden" name="elegidos" value={compare.join(",")} />
+      ) : null}
       <button
         type="submit"
-        className="min-h-11 shrink-0 rounded-[10px] border border-border-strong bg-surface px-4 text-sm font-medium text-foreground hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="min-h-11 shrink-0 rounded-md border border-border-strong bg-surface px-4 text-sm font-medium text-foreground hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {submitLabel}
       </button>
