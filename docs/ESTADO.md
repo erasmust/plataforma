@@ -38,7 +38,7 @@
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
-**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.14 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
+**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.15 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
 **Fichas de destinos (#393, D41).** Contrastar las [fichas de Amberes y Sapienza](DOMINIO.md) con las condiciones de cada ruta y las restricciones de intercambio antes de plantear un conector. Ninguna fuente está activada. La aportación manual sigue limitada al ensayo ficticio de #420.
 
@@ -151,7 +151,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. Los rótulos breves y completos distinguen una tasa de sesiones por crédito entre paréntesis de una cifra pendiente. También detecta valores pendientes si se retira una nota con paréntesis anidados. Contrasta los créditos de cada ficha entre secciones y páginas.
+- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. Si otra fila de créditos indica una cantidad por periodo, el lector pide revisar la cifra anterior. Distingue esa cantidad de las horas o sesiones por crédito. También detecta valores pendientes si se retira una nota con paréntesis anidados. Contrasta los créditos de cada ficha entre secciones y páginas.
 - 26/12/2026 · I1-01 (#495). La cola cuenta cada intento una sola vez. Si falla el aviso síncrono, el error llega a quien ejecutó la cola y se conserva el resultado del trabajo.
 - 26/12/2026 · M7-01 (#415). En pruebas ficticias, movilidad distingue localizar un texto de acreditar la cita completa de una afirmación revisada. Si el fragmento es ambiguo, devuelve el motivo.
 - 26/12/2026 · S-21 (#493). El resumen del perfil se prueba por separado con el catálogo de mensajes vigente. Se comprueban los pasos de edición y la diferencia entre una opción sin elegir y una que ya no está disponible.
