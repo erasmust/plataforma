@@ -221,12 +221,12 @@ function readCard(
   };
 }
 
-/** null preserves the single-guide contract. An empty array keeps an ambiguous
- * catalogue blocked and exposes no potentially mixed evidence. */
-export function readPazmanyCards(
+/** Only repeated, delimited records can split a guide. A semester acts as
+ * the boundary only when the catalogue has no labelled titles at all. */
+function cardLayout(
   document: StructuredDocument,
   rows: PdfRows,
-): PrivateCourseCard[] | null {
+): Line[][] | null {
   const lines = document.sections.flatMap((section) => {
     const page = section.page;
     if (page === null) return [];
@@ -263,10 +263,33 @@ export function readPazmanyCards(
     lines.slice(0, first).some((line) => line.field !== null)
   )
     return [];
+  return starts.map((start, i) => lines.slice(start, starts[i + 1]));
+}
+
+export function pazmanyCourseBreaks(
+  document: StructuredDocument,
+  rows: PdfRows,
+) {
+  const breaks = new Set<PdfRowEvidence>();
+  for (const lines of cardLayout(document, rows)?.slice(1) ?? []) {
+    const row = lines[0]?.row;
+    if (row) breaks.add(row);
+  }
+  return breaks;
+}
+
+/** null preserves the single-guide contract. An empty array keeps an ambiguous
+ * catalogue blocked and exposes no potentially mixed evidence. */
+export function readPazmanyCards(
+  document: StructuredDocument,
+  rows: PdfRows,
+): PrivateCourseCard[] | null {
+  const layout = cardLayout(document, rows);
+  if (!layout) return null;
   const cards = new Map<string, PrivateCourseCard | null>();
   const truncatedPrefixes = new Set<string>();
-  for (const [i, start] of starts.entries()) {
-    const card = readCard(lines.slice(start, starts[i + 1]), titles > 0);
+  for (const lines of layout) {
+    const card = readCard(lines, lines[0]?.field === "title");
     if (!card) return [];
     const key = card.code.toUpperCase();
     const truncated =

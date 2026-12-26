@@ -9,6 +9,7 @@ import {
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
 import {
+  pazmanyCourseBreaks,
   pazmanyCreditContinuations,
   pazmanyCreditRule,
   readPazmanyCards,
@@ -20,7 +21,7 @@ export const PAZMANY_MIN_INTERVAL_SECONDS = 5;
 export const PAZMANY_DEFAULT_BASE_URL =
   "https://itk.ppke.hu/en/courses-in-english";
 export const PAZMANY_LEGAL_NOTICE_URL = "https://itk.ppke.hu/en/impressum";
-const PAZMANY_VERSION = "1.3.2";
+const PAZMANY_VERSION = "1.3.3";
 export const PAZMANY_NORMALIZER_VERSION = `pazmany-itk-pdf-norm@${PAZMANY_VERSION}`;
 /** FU-06: pages 11–12 hold the coordinators directory ("COORDINATORS AND TUITION FEES"). */
 export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
@@ -46,6 +47,7 @@ export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
   pdfCreditRows: {
     declaration: pazmanyCreditRule.labelPattern,
     continuations: pazmanyCreditContinuations,
+    courseBreaks: pazmanyCourseBreaks,
   },
   piiPages: [...PAZMANY_PII_DIRECTORY_PAGES],
   sectionHeadingPatterns: [

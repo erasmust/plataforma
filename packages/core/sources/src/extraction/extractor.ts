@@ -837,6 +837,53 @@ export function checkPdfPeriodEvidence(
   return { interrupted, partial: continued || interrupted.size > 0 };
 }
 
+// A null event records a removed declaration, never its text or row number.
+// Physical continuations have already been checked when this pass starts.
+type PdfCreditEvent = { row: PdfRowEvidence; declaration: boolean } | null;
+
+type PdfEvidence = {
+  rows: PdfRows;
+  courses?: (PdfRowEvidence | null)[][];
+};
+
+function groupPdfDeclarations(
+  events: PdfCreditEvent[],
+  breaks: ReadonlySet<PdfRowEvidence>,
+) {
+  let course: (PdfRowEvidence | null)[] = [];
+  const courses = [course];
+  for (const event of events) {
+    if (!event) {
+      course.push(null);
+      continue;
+    }
+    if (breaks.has(event.row)) {
+      course = [];
+      courses.push(course);
+    }
+    if (event.declaration) course.push(event.row);
+  }
+  return courses;
+}
+
+// Both readers require intact evidence. If a declaration was lost, none of
+// the course's remaining figures can stand alone. Keep the physical flags
+// untouched for normalization and withhold only the affected credit rows.
+function creditRowsForExtraction(evidence: PdfEvidence | undefined) {
+  if (!evidence?.courses) return evidence?.rows;
+  const withheld = new Set(
+    evidence.courses.filter((course) => course.includes(null)).flat(),
+  );
+  const rows = new Map<StructuredSection, PdfRowEvidence[]>();
+  for (const [section, lines] of evidence.rows) {
+    rows.set(
+      section,
+      lines.map((row) => (withheld.has(row) ? { ...row, intact: false } : row)),
+    );
+  }
+  return rows;
+}
+
 /** Replay only the simple inline PDF filters used by this opt-in profile.
  * Match the complete ordered projection before trusting any occurrence.
  * Neither removed text nor its positions leave this function. */
@@ -844,22 +891,12 @@ function pdfRowEvidence(
   parsed: StructuredDocument,
   clean: StructuredDocument,
   profile: ConnectorExtractionProfile,
-): PdfRows | undefined {
+): PdfEvidence | undefined {
   const rules = profile.pdfCreditRows;
   if (!rules || parsed.format !== "pdf") return;
   const rows = new Map<StructuredSection, PdfRowEvidence[]>();
   const sections = new Map(clean.sections.map((s) => [s.id, s]));
-  const identity = [
-    ...(profile.fields.title ?? []),
-    ...(profile.fields.code ?? []),
-    ...(profile.fields.period ?? []),
-  ];
-  const startsCourse = (text: string) => {
-    const label = text.split(":", 1)[0]?.trim() ?? "";
-    return identity.some(
-      ({ labelPattern }) => labelPattern && matchesRegex(label, labelPattern),
-    );
-  };
+  const events: PdfCreditEvent[] = [];
   // A staff row can start in a later column. Only the part preceding
   // the first role can signal lost evidence, never the role's value.
   const beforeRole = (line: string) => {
@@ -871,12 +908,7 @@ function pdfRowEvidence(
     return line.slice(0, end).trimEnd();
   };
   let pending = false;
-  // A null row records a lost declaration within the current course.
-  // Only an adjacent row can extend a number, but a second declaration
-  // can contradict it across intervening fields in either order.
-  let credit:
-    | { row: PdfRowEvidence | null; page: number; adjacent: boolean }
-    | undefined;
+  let adjacent: { row: PdfRowEvidence; page: number } | undefined;
   for (const section of parsed.sections) {
     const target = sections.get(section.id);
     // The parser omits private pages. Only the declaration's own page
@@ -884,9 +916,9 @@ function pdfRowEvidence(
     const page = section.page;
     if (
       section.headingOnPage ||
-      (credit && page !== credit.page && page !== credit.page + 1)
+      (adjacent && page !== adjacent.page && page !== adjacent.page + 1)
     )
-      credit = undefined;
+      adjacent = undefined;
     const heading = section.heading;
     if (
       heading &&
@@ -915,12 +947,12 @@ function pdfRowEvidence(
       // Wrapped staff names or initials may themselves spell a unit.
       if (removed && !count && /^[\p{L}\p{M}. ]+$/u.test(text)) continue;
       const declaration = matchesRegex(text, rules.declaration);
-      if (removed && declaration && page !== null) {
-        if (credit?.row) credit.row.continued = true;
-        credit = { row: null, page, adjacent: false };
+      if (removed && declaration) {
+        events.push(null);
+        adjacent = undefined;
         continue;
       }
-      if (credit?.row && credit.adjacent) {
+      if (adjacent) {
         const redacted = sumPiiBreakdown(breakdown) > 0;
         // Shield operators at both edges from trimming during the contact
         // scrub. The alternate view is only used to invalidate a prefix.
@@ -935,27 +967,25 @@ function pdfRowEvidence(
               (text !== untrimmed && matchesRegex(untrimmed, pattern)),
           )
         )
-          credit.row.continued = true;
+          adjacent.row.continued = true;
       }
       if (removed || !text) continue;
-      if (!target || target.lines[evidence.length] !== text) return new Map();
-      const row = {
-        intact: text === line,
-        continued: declaration && credit?.row === null,
-      };
+      if (!target || target.lines[evidence.length] !== text)
+        return { rows: new Map() };
+      const row = { intact: text === line, continued: false };
       evidence.push(row);
-      if (page !== null && declaration) {
-        credit = { row, page, adjacent: true };
-      } else if (credit && !startsCourse(text)) credit.adjacent = false;
-      else credit = undefined;
+      events.push({ row, declaration });
+      adjacent = declaration && page !== null ? { row, page } : undefined;
     }
     pending = !!profile.pii?.continueInlineAcrossPages && pending;
     if (target) {
-      if (target.lines.length !== evidence.length) return new Map();
+      if (target.lines.length !== evidence.length) return { rows: new Map() };
       rows.set(target, evidence);
     }
   }
-  return rows;
+  if (!events.includes(null)) return { rows };
+  const courses = groupPdfDeclarations(events, rules.courseBreaks(clean, rows));
+  return { rows, courses };
 }
 
 /**
@@ -1056,7 +1086,9 @@ export async function extractDocument(
     pushFragment(field, text, locator);
   };
 
-  const pdfRows = pdfRowEvidence(parsedDoc, cleanDoc, profile);
+  const pdfRows = creditRowsForExtraction(
+    pdfRowEvidence(parsedDoc, cleanDoc, profile),
+  );
   const cards =
     profile.privateCourseCards?.(cleanDoc, pdfRows ?? new Map()) ?? null;
   const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
@@ -1558,23 +1590,30 @@ export function createExtractionNormalizer(
         undefined,
         profile.pdfRunningTitle,
       );
-      const rows = pdfRowEvidence(parsed, document, profile);
-      if (rows) {
+      const evidence = pdfRowEvidence(parsed, document, profile);
+      if (evidence) {
         // AR-13 must distinguish equal clean strings with different citable
         // occurrences. Frame page/section boundaries and clean row flags only.
-        return document.sections
+        const sections = document.sections
           .map((section) =>
             JSON.stringify([
               section.page,
               section.headingOnPage,
               section.heading,
               section.lines,
-              rows
+              evidence.rows
                 .get(section)
                 ?.map(({ intact, continued }) => [intact, continued]),
             ]),
           )
           .join("\n");
+        if (!evidence.courses) return sections;
+        // A presence bit per declaration, in course order. No removed text,
+        // original positions or staff-only lines enter the fingerprint.
+        const declarations = evidence.courses.map((course) =>
+          course.map((row) => row !== null),
+        );
+        return `${sections}\n${JSON.stringify({ declarations })}`;
       }
       return document.sections
         .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))

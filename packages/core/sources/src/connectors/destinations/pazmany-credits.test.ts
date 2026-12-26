@@ -36,6 +36,7 @@ describe("FU-06 · single-course PDF credits", () => {
 
   type Layout = (a: string, b: string) => string[][];
   const layouts: [string, Layout][] = [
+    ["single title", (a, b) => [[a, ...course, b, description]]],
     [
       "heading",
       (a, b) => [[...course, a, "COURSE DESCRIPTION", "Evidencia.", b]],
@@ -64,6 +65,16 @@ describe("FU-06 · single-course PDF credits", () => {
       (a, b) => [[...course, a], ["ASSESSMENT TYPE EXAM"], [b, description]],
     ],
     ["blank page", (a, b) => [[...course, a], [], [b, description]]],
+    [
+      "directory gap",
+      (a, b) => [
+        ...Array.from({ length: 9 }, () => []),
+        [...course, a],
+        ["DIRECTORIO FICTICIO"],
+        ["DIRECTORIO FICTICIO"],
+        [b, description],
+      ],
+    ],
   ];
   it.each(layouts)(
     "compares declarations in both orders across a %s",
@@ -109,6 +120,27 @@ describe("FU-06 · single-course PDF credits", () => {
       expect(result.qualityReport.needsReview).toBe(true);
       expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
     }
+  });
+
+  it("keeps physical continuation flags independent of a lost declaration in AR-13", async () => {
+    const pages = (...rows: string[]) => [
+      [...course, credit, ...rows, description],
+    ];
+    const flags = async (...rows: string[]) => {
+      const text = await normalize(pages(...rows));
+      expect.assert(text);
+      const section = JSON.parse(text.split("\n")[0] ?? "[]");
+      return section[4][course.length];
+    };
+    expect(await flags(hidden)).toEqual([true, false]);
+    expect(await flags("/ 4 CFU LECTURER: FICTICIO", hidden)).toEqual([
+      true,
+      true,
+    ]);
+    expect(await normalize(pages(hidden))).toBe(
+      await normalize(pages(hidden.replace("4", "8"))),
+    );
+    expect(await normalize(pages(hidden))).not.toBe(await normalize(pages()));
   });
 
   it.each([
@@ -587,9 +619,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.2");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.3");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.2",
+      "pazmany-itk-pdf-norm@1.3.3",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

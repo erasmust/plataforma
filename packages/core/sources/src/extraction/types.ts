@@ -455,6 +455,11 @@ export type ConnectorExtractionProfile = {
   pdfCreditRows?: {
     declaration: RegExp;
     continuations: RegExp[];
+    /** First sanitized row of each subsequent course in a delimited catalogue. */
+    courseBreaks: (
+      document: StructuredDocument,
+      rows: PdfRows,
+    ) => ReadonlySet<PdfRowEvidence>;
   };
   /** Multi-course consultation only. null means a normal single-document extraction. */
   privateCourseCards?: (
