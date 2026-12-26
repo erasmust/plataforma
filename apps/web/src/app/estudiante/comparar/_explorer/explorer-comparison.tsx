@@ -124,13 +124,20 @@ export async function ExplorerComparison({
           titles: [],
           doubts: 0,
           needsReview: false,
+          previous: false,
         },
     );
     return {
       key: course.courseId,
       label: title,
       values: cells.map((c) =>
-        JSON.stringify([c.status, c.titles, c.doubts, c.needsReview]),
+        JSON.stringify([
+          c.status,
+          c.titles,
+          c.doubts,
+          c.needsReview,
+          c.previous,
+        ]),
       ),
       cells: cells.map((c, column) => {
         const row = rows[column];

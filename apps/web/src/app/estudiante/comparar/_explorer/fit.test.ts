@@ -28,6 +28,7 @@ const analysis = (
   isPartial: false,
   createdAt: new Date("2026-12-08T10:00:00Z"),
   blocks: [block()],
+  inputEditionIds: ["o-net", "o-os", "d-reti"],
   ...over,
 });
 
@@ -46,9 +47,11 @@ const run = (over: Partial<CourseFitInput> = {}) =>
     analyses: [analysis()],
     editions: [
       { editionId: "o-net", courseId: "net", code: "N1", title: "Redes I" },
+      { editionId: "o-os", courseId: "os", code: "O1", title: "Sistemas" },
       { editionId: "d-reti", courseId: "x", code: "R", title: "Reti" },
       { editionId: "d-lab", courseId: "y", code: "L", title: "Laboratorio" },
     ],
+    evidence: new Map([["a1", new Set(["os"])]]),
     ...over,
   });
 const statuses = (over: Partial<CourseFitInput> = {}) =>
@@ -79,20 +82,58 @@ describe("courseFit (M6-20)", () => {
     ]);
   });
 
-  it("does not say «sin candidata» when the selection changed afterwards", () => {
-    const unknown = ["recomendada", "sin_analisis", "sin_analisis"];
-    expect(
-      statuses({
-        context: {
-          id: "ctx",
-          originCourseIds: ["net", "os", "old"],
-          updatedAt: new Date("2026-12-09T10:00:00Z"),
+  it("never presents a result of another selection as the current fit", () => {
+    const saved = {
+      id: "ctx",
+      originCourseIds: ["net", "os", "old"],
+      updatedAt: new Date("2026-12-09T10:00:00Z"),
+    };
+    for (const over of [
+      { context: saved },
+      // Saved at the very same moment: the order cannot be proven.
+      { context: { ...saved, updatedAt: analysis().createdAt } },
+      { analyses: [analysis({ contextId: "another" })] },
+      {
+        analyses: [analysis({ contextId: "another", status: "needs_review" })],
+      },
+    ] satisfies Partial<CourseFitInput>[]) {
+      const fit = run(over);
+      expect(fit.byDestination.get("bo")).toMatchObject([
+        {
+          status: "sin_analisis",
+          previous: true,
+          titles: [],
+          doubts: 0,
+          href: "/estudiante/analisis/a1?bloque=b1",
         },
-      }),
-    ).toEqual(unknown);
+        { status: "sin_analisis", previous: false, href: null },
+        { status: "sin_analisis", previous: false, href: null },
+      ]);
+      expect(fit.outdated.get("bo")).toBe("/estudiante/analisis/a1");
+    }
+    expect(run().outdated.size).toBe(0);
+  });
+
+  it("does not say «sin candidata» for a guide published after the analysis", () => {
+    // «os» has a guide today, but the analysis did not read it.
+    for (const inputEditionIds of [["o-net", "d-reti"], undefined])
+      expect(
+        run({ analyses: [analysis({ inputEditionIds })] }).byDestination.get(
+          "bo",
+        )?.[1],
+      ).toMatchObject({ status: "sin_analisis", href: null });
+  });
+
+  it("does not say «sin candidata» when the AI evaluated nothing", () => {
     expect(
-      statuses({ analyses: [analysis({ contextId: "another" })] }),
-    ).toEqual(unknown);
+      statuses({ analyses: [analysis({ isPartial: true, blocks: [] })] }),
+    ).toEqual(["sin_evaluar", "sin_evaluar", "sin_analisis"]);
+  });
+
+  it("links a course without candidate only to its own row in the Motor", () => {
+    expect(
+      run({ evidence: new Map() }).byDestination.get("bo")?.[1],
+    ).toMatchObject({ status: "sin_cubrir", href: null });
   });
 
   it("shows no result while an analysis runs, fails or has no evaluation", () => {

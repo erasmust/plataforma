@@ -1020,6 +1020,9 @@
     "noOfferShort": "Sin oferta publicada",
     "fitContext": "{course} en {destination}:",
     "fitStatus": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_evaluar {Sin evaluar} sin_cubrir {Sin candidata} analizando {Analizando…} fallido {No se pudo analizar} other {Sin analizar}}",
+    "fitPrevious": "Resultado anterior",
+    "outdated": "Este análisis es anterior a tu selección actual. Repítelo para ver el encaje.",
+    "outdatedLink": "Ver el análisis anterior",
     "fitReview": "A revisar",
     "fitDoubts": "{count, plural, one {# duda} other {# dudas}}",
     "waiting": "{kind, select, analizando {Estamos analizando este destino. El encaje aparecerá aquí al terminar.} other {El último análisis no se pudo completar. Ábrelo para repetirlo.}}",
@@ -1053,6 +1056,7 @@
     "unreadOfferTitle": "No hemos podido leer la oferta",
     "unreadOfferBody": "No significa que no haya destinos. Inténtalo de nuevo en un momento.",
     "unreadRetry": "Volver a intentarlo",
+    "unreadOffer": "No hemos podido leer la oferta. Los datos de plazas, plazos y oferta que faltan aquí no significan que no existan.",
     "unreadOwn": "No hemos podido leer tus destinos guardados o tus análisis. Lo que ves puede estar incompleto."
   },
   "StudentAnalysis": {

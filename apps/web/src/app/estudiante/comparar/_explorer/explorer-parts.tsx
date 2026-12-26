@@ -64,6 +64,27 @@ export async function Status({ status }: { status: ExplorerStatus }) {
   );
 }
 
+/** What could not be read, so its absence never reads as a fact. */
+export async function UnreadNotice({
+  offer,
+  own,
+}: {
+  offer: boolean;
+  own: boolean;
+}) {
+  if (!offer && !own) return null;
+  const t = await getTranslations("StudentExplorer");
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-1 rounded-md border border-status-conditional-border bg-status-conditional-bg px-4 py-3 text-sm text-status-conditional"
+    >
+      {offer ? <p>{t("unreadOffer")}</p> : null}
+      {own ? <p>{t("unreadOwn")}</p> : null}
+    </div>
+  );
+}
+
 /** Recommended credits of the proven total, or why there is no figure. */
 export async function Figure({
   row,
@@ -142,6 +163,11 @@ export async function FitStatus({
         </span>
         {t("fitStatus", { value: cell.status })}
       </span>
+      {cell.previous ? (
+        <span className="text-xs text-muted-foreground">
+          {t("fitPrevious")}
+        </span>
+      ) : null}
       {cell.needsReview ? (
         <span className="text-xs font-medium text-status-needs-review">
           {t("fitReview")}
