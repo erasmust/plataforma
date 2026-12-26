@@ -1344,6 +1344,20 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       second: ["Ficticio Dos (Vertretung)"],
     },
     ...[
+      ["Dozent/", "–in"],
+      ["Dozent ⁄‑", "in"],
+      ["Ansprechpartner／", "in"],
+      ["Verantwortliche /", "–r Dozent/in"],
+    ].map(([head, tail]) => ({
+      id: `RoleSplitSlash ${head}`,
+      first: [
+        `Studierende prüfen Ergebnisse. ${head}`,
+        `${tail}: Ficticio Uno`,
+      ],
+      prefix: "Studierende prüfen Ergebnisse.",
+      second: ["Inhalte", "Ficticio Dos (Vertretung)"],
+    })),
+    ...[
       "Dozent/–in",
       "Dozent / — in",
       "Verantwortliche/–r Dozent/–in",
@@ -1551,6 +1565,21 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     expect(projection?.partial).toBe(true);
   });
 
+  it("keeps separate literal citations on both sides of a RoleSplitSlash", async () => {
+    const more = "Im Praktikum werden Datenmodelle geprüft.";
+    const { result } = await checkPdfEvidence(
+      [[...base, `${topic} Dozent/`, "–in: Ficticio Uno", more, ...next]],
+      "contents",
+      [
+        { page: 1, text: topic },
+        { page: 1, text: more },
+      ],
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "contents").map((f) => f.text),
+    ).toEqual([topic, more]);
+  });
+
   it("preserves academic topics and practical work without trusting arbitrary nouns or names", async () => {
     const topics = "Entwurfsmuster und Testverfahren.";
     const practical = "Im Praktikum werden Datenmodelle geprüft.";
@@ -1714,6 +1743,97 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     },
   );
 
+  const staffSection = [
+    ...start.slice(0, -1),
+    "Teaching and learning methods",
+    "Responsible lecturer:",
+    "Ficticio Uno",
+  ];
+  it.each([
+    ["StandaloneReprint", "Teaching and", ""],
+    ["StandaloneDedicatedReprint", "Teaching and", "Lehrsprache: Englisch"],
+    [
+      "StandaloneDedicatedReprint",
+      "Forms of teaching",
+      "Unterrichtssprache: Englisch.",
+    ],
+  ])("%s protects staff under %s after %s", async (_, heading, field) => {
+    const pages = [
+      [...staffSection, ...(field ? [field] : [])],
+      [heading, "Ficticio Dos (Vertretung)", ...end],
+    ];
+    const { result, fingerprint } = await checkPdfEvidence(
+      pages,
+      "languages",
+      field ? [{ page: 1, text: "Englisch" }] : [],
+    );
+    expect(result.fields.title).toBe("Software Technology");
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(fingerprint.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    const renamed = await computeFingerprints(
+      {
+        ...source,
+        bytes: buildSyntheticPdf({
+          pages: pages.map((lines) =>
+            lines.map((line) => line.replaceAll("Ficticio", "Fabulado")),
+          ),
+          author: "Ficticio Metadata",
+        }),
+      },
+      normalizer,
+    );
+    expect(renamed.fileSha256).not.toBe(fingerprint.fileSha256);
+    expect(renamed.normalizedTextSha256).toBe(fingerprint.normalizedTextSha256);
+  });
+
+  it("retains a genuine new section after the guarded language field", async () => {
+    const outcome = "Analyse von Datenstrukturen.";
+    const { result } = await checkPdfEvidence(
+      [
+        [...staffSection, "Lehrsprache: Deutsch / Englisch"],
+        ["Qualifikationsziele", outcome, ...end],
+      ],
+      "languages",
+      [{ page: 1, text: "Deutsch / Englisch" }],
+    );
+    expect(result.fields.learningOutcomes).toBe(outcome);
+    expect(result.fields.languages).toEqual(["Deutsch", "Englisch"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+  });
+
+  it.each([
+    "The module is taught by Ficticio Dos.",
+    "The module is led by Ficticio Dos.",
+    "Das Modul wird von Ficticio Dos unterrichtet.",
+    "Students are supervised by Ficticio Dos.",
+  ])(
+    "StandaloneDedicatedNameMimicsProse removes attribution in %s",
+    async (row) => {
+      const practice = "Im Praktikum werden Datenmodelle geprüft.";
+      const lecture = "The module covers data structures.";
+      const { result, projection } = await checkPdfEvidence(
+        [
+          [
+            ...staffSection,
+            "Lehrsprache: Englisch",
+            row,
+            practice,
+            lecture,
+            ...end,
+          ],
+        ],
+        "languages",
+        [{ page: 1, text: "Englisch" }],
+      );
+      expect(projection?.text).toContain(practice);
+      expect(projection?.text).toContain(lecture);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
   it.each([[], ["Lehrsprache: Englisch"]])(
     "keeps the staff boundary under an abbreviated teaching heading after %j",
     async (...field) => {
@@ -1832,12 +1952,40 @@ describe("FU-08 · qualified teaching language", () => {
   const englishDeclaration = "The language of instruction is English";
   const englishCondition = "if enough participants speak English.";
 
+  it("preserves a self-contained alternative across an omitted staff section", async () => {
+    const opening = "The teaching language is English.";
+    const tail = "French is used on request.";
+    await checkConditionalLanguage(
+      [
+        [englishMethods, opening, "Responsible lecturer:", "Ficticio Uno"],
+        ["Teaching and", tail],
+      ],
+      [
+        { page: 1, text: opening },
+        { page: 2, text: tail },
+      ],
+    );
+  });
+
   it.each([
     [
       englishMethods,
       "Discuss the example, e.g. the teaching language is English.",
     ],
     [englishMethods, "Consider, i. e.\nthe teaching language is English."],
+    [
+      englishMethods,
+      "Consider the example, viz. the teaching language is English.",
+    ],
+    [
+      englishMethods,
+      "Here is an example, cf. the teaching language is English.",
+    ],
+    [
+      englishMethods,
+      "Consider this example viz.\nThe teaching language is English.",
+    ],
+    [methods, "Beispiel: vgl.\ndie Unterrichtssprache ist Englisch."],
     [methods, "Beispiel, z. B. die Unterrichtssprache ist Englisch."],
     [methods, "Beispiel, bspw. die Lehrsprache ist Englisch."],
   ])("AbbrExample retains the introduction in %s / %s", async (label, text) => {
@@ -1873,6 +2021,13 @@ describe("FU-08 · qualified teaching language", () => {
   it.each([
     "French is used on request.",
     "Scots is used on request.",
+    "Scots will be used on request.",
+    "Scots may also be used.",
+    "Scots is used instead.",
+    "It switches to Scots.",
+    "It may change to Scots.",
+    "Sie wechselt zu Scots.",
+    "Scots wird auf Anfrage verwendet.",
     "Spanish on request.",
     "Portuguese is also used.",
     "Scottish Gaelic is used instead.",
