@@ -2,6 +2,7 @@ import { parse } from "node-html-parser";
 import { parse as parseHtml, serialize } from "parse5";
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
+import { computeFingerprints, sha256Hex } from "../../normalizer.ts";
 import { jonkopingConnector } from "./jonkoping.ts";
 
 const { extractionProfile, normalizer } = jonkopingConnector;
@@ -14,9 +15,9 @@ const labelled = (name = subject) =>
   `<dl><dt>Course title</dt><dd>${name}</dd></dl>`;
 const credits = "<dl><dt>Credits</dt><dd>6 hp</dd></dl>";
 
-async function inspect(body: string, title = heading) {
+async function inspect(body: string, title = heading, creditField = credits) {
   const html = `<!doctype html><html><body><main>
-    <h1>${title}</h1>${body}${credits}
+    <h1>${title}</h1>${body}${creditField}
     <h2>Details</h2><p>Course code: SYN401</p>
     <h2>Content</h2><p>Directed graphs.</p></main></body></html>`;
   const input = {
@@ -57,6 +58,135 @@ function expectLocated(
 }
 
 describe("FU-04 · course title evidence", () => {
+  const firstLine = `<p>${subject}, 9 hp</p>`;
+  const code = "<p>Course code: SYN401</p>";
+  const literature = "<h2>Course literature</h2>";
+  const inline = `<span class="huvudBenamning">${subject}</span>`;
+
+  it.each([
+    literature + code + labelled(),
+    `${literature}<h3>Identity</h3>${labelled()}`,
+    `${literature}<p>Course title: ${subject}</p>`,
+    `<h2>Reading list</h2>${labelled()}`,
+    `<h2>Metadata</h2><h3>Course literature</h3>${code}${labelled()}`,
+  ])("does not corroborate a first-line amount from %s", async (section) => {
+    const observed = await inspect(firstLine + section, heading, "");
+    expectMissing(observed);
+    expect(observed.result.fields.credits).toBeNull();
+    expect(
+      observed.result.fragments.filter((f) => f.field === "credits"),
+    ).toEqual([]);
+  });
+
+  it("does not take a book title from a section repeating the course code", async () => {
+    const observed = await inspect(literature + code + labelled());
+    expectMissing(observed);
+    expect(observed.result.fields.credits?.raw).toBe("6 hp");
+  });
+
+  it("keeps the independent credit and ignores the matching bibliographic label", async () => {
+    const observed = await inspect(
+      firstLine + credits + literature + labelled(),
+    );
+    expectMissing(observed);
+    expect(
+      observed.result.fragments
+        .filter((f) => f.field === "credits")
+        .map((f) => f.text),
+    ).toEqual(["6 hp"]);
+    expect(observed.result.fields.credits?.raw).toBe("6 hp");
+  });
+
+  it("resolves the actual title and compares its amount with a separate declaration", async () => {
+    const observed = await inspect(
+      marked() +
+        credits.replace("6 hp", "9 hp") +
+        literature +
+        code +
+        labelled("A book"),
+      heading,
+      "",
+    );
+    expectLocated(observed, ".huvudBenamning");
+    expect(observed.result.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+    expect(
+      observed.result.fragments
+        .filter((f) => f.field === "credits")
+        .map((f) => f.text),
+    ).toEqual(["6 hp", "9 hp"]);
+  });
+
+  it.each(["Details", "Identity", "Metadata"])(
+    "corroborates the first line from %s",
+    async (section) => {
+      const observed = await inspect(
+        `${firstLine}<h2>${section}</h2>${labelled()}`,
+        heading,
+        "",
+      );
+      expectLocated(observed, "dd");
+      expect(observed.result.fields.credits?.raw).toBe("9 hp");
+      expect(observed.result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
+  it.each([
+    `<div>${inline} as a reading suggestion.</div>`,
+    `<div>See <em>${inline}</em></div>`,
+    `<div><em>${inline} in the list</em></div>`,
+    `See ${inline}`,
+    `<strong>${inline}</strong> is a book.`,
+  ])("rejects a marker embedded in prose in %s", async (body) => {
+    expectMissing(await inspect(body));
+  });
+
+  it.each([inline, `<div><strong>${inline}</strong></div>`])(
+    "accepts a full inline title in %s",
+    async (body) => {
+      expectLocated(await inspect(body), "span");
+    },
+  );
+
+  it("fingerprints the cited title independently of explicit credits, DOM positions and removed staff", async () => {
+    const plain = `<p>${subject}</p>`;
+    const title = `<p class="huvudBenamning">${subject}</p>`;
+    const fingerprint = async (body: string, valid: boolean) => {
+      const observed = await inspect(body);
+      if (valid) expectLocated(observed, ".huvudBenamning");
+      else expectMissing(observed);
+      expect(observed.result.fields.credits?.raw).toBe("6 hp");
+      const projection = await normalizer.normalize(observed.input);
+      const fp = await computeFingerprints(observed.input, normalizer);
+      expect(fp.normalizerVersion).toBe(normalizer.version);
+      expect(fp.normalizedTextSha256).toBe(sha256Hex(projection ?? ""));
+      expect(projection).not.toMatch(
+        /huvudBenamning|nth-|Fictional marker|example\.invalid/,
+      );
+      return fp.normalizedTextSha256;
+    };
+    const actual = await fingerprint(title, true);
+    expect(await fingerprint(plain, false)).not.toBe(actual);
+    expect(await fingerprint(`<p></p><div>${title}</div>`, true)).toBe(actual);
+    for (const id of ["one", "two"]) {
+      const staff = `<p class="examiner">Fictional marker ${id}@example.invalid</p>`;
+      expect(await fingerprint(staff + title, true)).toBe(actual);
+    }
+  });
+
+  it("distinguishes different credited titles in otherwise identical text", async () => {
+    const project = async (first: boolean) => {
+      const marker = ' class="huvudBenamning"';
+      const observed = await inspect(
+        `<p${first ? marker : ""}>Graphs</p><p${first ? "" : marker}>Models</p>`,
+      );
+      expect(observed.result.fields.title).toBe(first ? "Graphs" : "Models");
+      return normalizer.normalize(observed.input);
+    };
+    expect(await project(true)).not.toBe(await project(false));
+  });
+
   it.each([
     "",
     example,
