@@ -105,7 +105,7 @@ export async function MotorHeaderView({
       </nav>
 
       <header className="flex flex-col gap-4">
-        <h1 className="max-w-[26em] font-display text-display font-semibold text-pretty wrap-break-word text-foreground">
+        <h1 className="max-w-[26em] font-display text-display font-bold text-pretty wrap-break-word text-foreground">
           {title}
         </h1>
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">

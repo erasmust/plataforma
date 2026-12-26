@@ -1,7 +1,7 @@
 import type { SVGProps } from "react";
 
 /**
- * erasmust logotipo (MA-04): signature 58 with the Lazo symbol (37).
+ * erasmust logotipo (MA-06): signature 58 with the Lazo symbol (37).
  * Same drawing as brand/logo/logotipo.svg; colours follow the theme tokens.
  * Generated from the SVG in brand/: regenerate it if the logo changes.
  */

@@ -155,7 +155,7 @@ export default async function StudentProposalsPage({
   return (
     <div className="flex flex-col gap-9">
       <header className="flex flex-col gap-2">
-        <h1 className="font-display text-display font-semibold text-pretty text-foreground">
+        <h1 className="font-display text-display font-bold text-pretty text-foreground">
           {showDeleted
             ? t("orphanVersionsHeading")
             : drafts.length > 0
@@ -184,7 +184,7 @@ export default async function StudentProposalsPage({
             className={
               drafts.length > 0
                 ? "sr-only"
-                : "font-display text-lg font-semibold text-foreground"
+                : "font-display text-lg font-bold text-foreground"
             }
           >
             {t("createHeading")}
@@ -255,7 +255,7 @@ export default async function StudentProposalsPage({
         >
           <h2
             id="tus-propuestas"
-            className="font-display text-lg font-semibold text-foreground"
+            className="font-display text-lg font-bold text-foreground"
           >
             {t("draftsHeading")}
           </h2>
@@ -270,7 +270,7 @@ export default async function StudentProposalsPage({
                     href={`/estudiante/propuestas/${draft.id}`}
                     aria-label={t("openDraftNamed", { title: draft.title })}
                     // The whole row is the target of the link.
-                    className="font-display text-md leading-snug font-semibold wrap-anywhere text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+                    className="font-display text-md leading-snug font-bold wrap-anywhere text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
                   >
                     {draft.title}
                   </Link>

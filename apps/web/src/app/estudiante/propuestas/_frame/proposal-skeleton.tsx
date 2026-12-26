@@ -8,7 +8,7 @@ export function ProposalSkeleton({ title }: { title: string }) {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-5">
         <div aria-hidden="true" className={`h-10 w-52 ${bone}`} />
-        <h1 className="max-w-[26em] font-display text-display font-semibold text-pretty wrap-anywhere text-foreground">
+        <h1 className="max-w-[26em] font-display text-display font-bold text-pretty wrap-anywhere text-foreground">
           {title}
         </h1>
       </div>

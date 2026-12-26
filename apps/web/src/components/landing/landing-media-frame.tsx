@@ -15,7 +15,7 @@ interface LandingMediaFrameProps {
 
 /**
  * Renders real photography when `src` is provided in `landing-media.ts`, or a
- * clean architectural SVG plate built exclusively with MA-04 CSS variables
+ * clean architectural SVG plate built exclusively with MA-06 CSS variables
  * (zero gradients, zero shadows, zero hardcoded hex colours, zero text).
  */
 export function LandingMediaFrame({

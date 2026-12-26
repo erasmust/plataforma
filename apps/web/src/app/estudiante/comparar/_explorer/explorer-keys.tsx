@@ -172,7 +172,7 @@ export function ViewTitle({
     <h1
       ref={title}
       tabIndex={-1}
-      className="font-display text-display font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      className="font-display text-display font-bold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
       {children}
     </h1>

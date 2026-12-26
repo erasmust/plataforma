@@ -265,7 +265,7 @@ export async function ExplorerComparison({
                   <span className="flex flex-col items-start gap-0.5">
                     <Link
                       href={row.href}
-                      className="min-h-11 min-w-11 font-display text-md leading-snug font-semibold [overflow-wrap:anywhere] text-accent-text underline decoration-border-strong underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-[24px]"
+                      className="min-h-11 min-w-11 font-display text-md leading-snug font-bold [overflow-wrap:anywhere] text-accent-text underline decoration-border-strong underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-[24px]"
                     >
                       {row.name}
                     </Link>
@@ -294,7 +294,7 @@ export async function ExplorerComparison({
                   <th
                     scope="rowgroup"
                     colSpan={rows.length + 1}
-                    className="block max-md:sticky max-md:left-0 max-md:w-fit pt-8 pb-2 text-left font-display text-lg font-semibold text-foreground md:table-cell"
+                    className="block max-md:sticky max-md:left-0 max-md:w-fit pt-8 pb-2 text-left font-display text-lg font-bold text-foreground md:table-cell"
                   >
                     {group.title}
                   </th>

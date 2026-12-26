@@ -45,7 +45,7 @@ export type EditableDraft = {
 };
 
 const FORM_ID = "proposal-draft-form";
-const HEADING = "font-display text-lg font-semibold text-foreground";
+const HEADING = "font-display text-lg font-bold text-foreground";
 const OUTLINE = "min-h-11 self-start bg-surface md:min-h-10";
 
 function CourseSelect({

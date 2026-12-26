@@ -9,9 +9,10 @@ import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
-// Brand typeface (MA-05), variable and self-hosted by next/font at build time.
+// Brand typeface (MA-06), variable and self-hosted by next/font at build time.
 const geist = Geist({
   subsets: ["latin", "latin-ext"],
+  style: ["normal", "italic"],
   variable: "--font-geist",
   display: "swap",
 });

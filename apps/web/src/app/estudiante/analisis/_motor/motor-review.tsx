@@ -99,7 +99,7 @@ export async function BlockTimeline({
     <section aria-labelledby="cambios" className="flex flex-col gap-3">
       <h3
         id="cambios"
-        className="font-display text-lg font-semibold text-foreground"
+        className="font-display text-lg font-bold text-foreground"
       >
         {t("timelineTitle")}
       </h3>

@@ -100,7 +100,7 @@ export async function Figure({
       <span
         className={
           size === "large"
-            ? "font-display text-md font-semibold text-foreground"
+            ? "font-display text-md font-bold text-foreground"
             : "text-xs text-muted-foreground"
         }
       >

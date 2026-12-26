@@ -60,12 +60,12 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
           <Link
             href={row.href}
             // The whole row is the target of the link.
-            className="font-display text-md leading-snug font-semibold wrap-break-word text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+            className="font-display text-md leading-snug font-bold wrap-break-word text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
           >
             {row.name}
           </Link>
         ) : (
-          <span className="font-display text-md leading-snug font-semibold wrap-break-word text-foreground">
+          <span className="font-display text-md leading-snug font-bold wrap-break-word text-foreground">
             {row.name}
           </span>
         )}
@@ -167,7 +167,7 @@ export default async function StudentAnalysisListPage() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
-        <h1 className="font-display text-display font-semibold text-foreground">
+        <h1 className="font-display text-display font-bold text-foreground">
           {t("title")}
         </h1>
         <p className="max-w-[60ch] text-pretty text-muted-foreground">
@@ -263,7 +263,7 @@ async function AnalysisList({
       <section aria-labelledby="analizar-otro" className="flex flex-col gap-3">
         <h2
           id="analizar-otro"
-          className="font-display text-lg font-semibold text-foreground"
+          className="font-display text-lg font-bold text-foreground"
         >
           {t("requestHeading")}
         </h2>

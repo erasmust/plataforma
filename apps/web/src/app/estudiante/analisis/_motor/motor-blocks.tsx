@@ -47,7 +47,7 @@ const linkClass =
 /** A link on its own line: a full touch target on a phone. */
 const lineLinkClass = `inline-flex min-h-11 items-center text-sm md:min-h-6 ${linkClass}`;
 
-const sectionTitle = "font-display text-lg font-semibold text-foreground";
+const sectionTitle = "font-display text-lg font-bold text-foreground";
 
 const captured = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
@@ -271,7 +271,7 @@ async function Guide({
           {side.courses.map((course) => (
             <li key={course.editionId} className="flex flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 font-display text-md leading-snug font-semibold wrap-break-word text-foreground">
+                <span className="min-w-0 font-display text-md leading-snug font-bold wrap-break-word text-foreground">
                   {course.title}
                 </span>
                 <span className="shrink-0 font-data text-sm font-medium text-foreground">
@@ -348,7 +348,7 @@ async function FaceToFace({
       </div>
       <div className="flex flex-col gap-3 px-1 pt-5 pb-1">
         <div className="flex flex-col gap-0.5">
-          <h3 className="font-display text-base font-semibold text-foreground">
+          <h3 className="font-display text-base font-bold text-foreground">
             {t("readingLayer")}
           </h3>
           {/* Without a verified quote there is nothing to vouch for. */}
@@ -455,7 +455,7 @@ export async function DoubtList({
 const DETAIL_STATUS_ID = "detalle-estado";
 
 const detailTitle =
-  "scroll-mt-6 rounded-sm font-display text-[28px] leading-tight font-semibold text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "scroll-mt-6 rounded-sm font-display text-[28px] leading-tight font-bold text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 async function BlockDetail({
   detail,

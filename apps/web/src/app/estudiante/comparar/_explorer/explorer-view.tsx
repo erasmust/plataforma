@@ -129,7 +129,7 @@ export async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-display text-md font-semibold text-foreground">
+      <h3 className="font-display text-md font-bold text-foreground">
         {t("rulesTitle")}
       </h3>
       <ul className="flex flex-col gap-2.5 text-sm">
@@ -405,7 +405,7 @@ export async function OffersSection({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-display text-md font-semibold text-foreground">
+      <h3 className="font-display text-md font-bold text-foreground">
         {t("offersTitle")}
       </h3>
       <ul className="flex flex-col gap-2.5 text-sm">
@@ -470,7 +470,7 @@ async function Detail({
           <h2
             id={DETAIL_HEADING_ID}
             tabIndex={-1}
-            className="scroll-mt-20 font-display text-[26px] leading-[1.2] font-semibold [overflow-wrap:anywhere] text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:scroll-mt-6"
+            className="scroll-mt-20 font-display text-[26px] leading-[1.2] font-bold [overflow-wrap:anywhere] text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:scroll-mt-6"
           >
             {row.name}
           </h2>
@@ -595,7 +595,7 @@ async function Detail({
 
           {row.deadlines.length ? (
             <div className="flex flex-col gap-1.5">
-              <h3 className="font-display text-md font-semibold text-foreground">
+              <h3 className="font-display text-md font-bold text-foreground">
                 {t("deadlinesTitle")}
               </h3>
               <DeadlineList deadlines={row.deadlines} />
@@ -604,7 +604,7 @@ async function Detail({
 
           {row.notes ? (
             <div className="flex flex-col gap-1 rounded-md bg-stone px-4 py-3">
-              <h3 className="font-display text-md font-semibold text-foreground">
+              <h3 className="font-display text-md font-bold text-foreground">
                 {t("notesTitle")}
               </h3>
               <p className="text-sm text-pretty text-foreground">{row.notes}</p>
@@ -792,9 +792,7 @@ async function EmptyResults({
           : [t("empty"), t("emptyNoMatchesBody")];
   return (
     <div className="flex flex-col items-start gap-2 py-8 text-sm text-ink-2">
-      <p className="font-display text-lg font-semibold text-foreground">
-        {title}
-      </p>
+      <p className="font-display text-lg font-bold text-foreground">{title}</p>
       <p className="max-w-[58ch] text-pretty">{body}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
         {kind === "sin_leer" ? (
@@ -937,7 +935,7 @@ export async function ExplorerViewSection({
               <h2
                 id="resultados"
                 tabIndex={-1}
-                className="font-display text-lg font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                className="font-display text-lg font-bold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
                 {t("count", { count: view.rows.length })}
               </h2>

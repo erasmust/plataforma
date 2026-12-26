@@ -29,7 +29,7 @@ export default function StudentError({
       role="alert"
       className="flex max-w-[60ch] flex-col gap-3 rounded-[14px] border bg-surface px-6 py-5"
     >
-      <h1 className="font-display text-[26px] leading-[1.2] font-semibold text-foreground">
+      <h1 className="font-display text-[26px] leading-[1.2] font-bold text-foreground">
         {t("title")}
       </h1>
       <p className="text-sm text-pretty text-ink-2">{t("body")}</p>

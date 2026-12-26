@@ -242,7 +242,7 @@ export async function UnanalyzedList({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <h3 className="font-display text-md font-semibold text-foreground">
+        <h3 className="font-display text-md font-bold text-foreground">
           {t("unanalyzedTitle", { count: rows.length })}
         </h3>
         <p className="text-sm text-pretty text-muted-foreground">

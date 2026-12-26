@@ -47,7 +47,7 @@ function Guide({ edition }: { edition: Edition }) {
   ];
   return (
     <li className="py-5 wrap-anywhere">
-      <h4 className="font-display text-md font-semibold">
+      <h4 className="font-display text-md font-bold">
         <span className="block font-data text-sm font-normal text-muted-foreground">
           {code}
           <span className="sr-only"> · </span>

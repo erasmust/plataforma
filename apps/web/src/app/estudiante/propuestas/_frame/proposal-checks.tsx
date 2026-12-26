@@ -126,7 +126,7 @@ export async function ProposalChecks({ checks }: { checks: DraftCheck[] }) {
     <section aria-labelledby="comprobaciones" className="flex flex-col gap-3">
       <h2
         id="comprobaciones"
-        className="font-display text-lg font-semibold text-foreground"
+        className="font-display text-lg font-bold text-foreground"
       >
         {t("title")}
       </h2>

@@ -2,7 +2,7 @@
 
 Esta carpeta es la **única fuente de verdad** de marca e identidad visual del proyecto ([PR-15](../docs/DECISIONES.md), [MA-01](../docs/DECISIONES.md)).
 
-> **Estado actual (26/12/2026):** la identidad **Albaricoque 1.0** ([MA-04](../docs/DECISIONES.md)) sustituye a MA-03 en modo claro y oscuro. El nombre público es **Erasmust** (MA-02). En el logotipo se escribe «erasmust».
+> **Estado actual (26/12/2026):** la identidad vigente es [MA-06](../docs/DECISIONES.md), que sustituye a Albaricoque 1.0 (MA-04) en modo claro y oscuro. El nombre público es **Erasmust** (MA-02). En el logotipo se escribe «erasmust».
 
 ## Reglas de gobierno
 
@@ -36,7 +36,7 @@ El propósito sin ánimo de lucro y la aspiración de acompañar hasta el regres
 
 Los SVG están **trazados** (las letras son curvas), así que no dependen de tener la fuente instalada.
 
-## Identidad visual (MA-04, Albaricoque 1.0)
+## Identidad visual (MA-06)
 
 ### Logo
 
@@ -50,35 +50,41 @@ Cada token tiene un valor en claro y otro en oscuro (`brand/tokens.json`).
 
 | Token | Claro | Oscuro | Uso |
 | --- | --- | --- | --- |
-| `background` | `#FFF9F2` | `#211612` | Fondo de la aplicación |
-| `surface` | `#FFFFFF` | `#30211A` | Tarjetas, paneles y campos |
-| `stone` | `#F8EDE3` | `#402B20` | Superficie secundaria |
-| `border` | `#E8D3C4` | `#5B4233` | Bordes decorativos |
-| `border-control` | `#927260` | `#BD987F` | Borde de campos y controles |
-| `foreground` | `#391E14` | `#FFF3DF` | Texto principal |
-| `ink-muted` | `#704F41` | `#DDBFA7` | Texto secundario |
-| `action` | `#B33F10` | `#FFAC6D` | Acción principal y foco |
-| `action-hover` | `#9A3309` | `#FFC592` | Acción principal al pasar el ratón |
-| `action-active` | `#802803` | `#F89A55` | Acción principal al pulsar |
-| `on-action` | `#FFFFFF` | `#2B140C` | Texto sobre la acción principal |
-| `accent-soft` | `#FFEBDA` | `#4B2D1E` | Selección y fondos de énfasis |
-| `tint` | `#FFE1C6` | `#59301E` | Fondos de ilustración |
-| `accent-text` | `#883916` | `#FFD0A0` | Enlaces y texto de acento |
-| `art` | `#FFB16B` | `#D17A41` | **Solo decorativo** |
-| `sun` | `#FF7437` | `#FF8448` | **Solo decorativo** |
-| `coral` | `#F57C53` | `#F57C53` | Segundo tono del símbolo, decorativo |
-| `logo` | `#A82E1B` | `#FFF7ED` | Palabra y primer tono del símbolo |
+| `background` | `#F5F6F7` | `#0F1214` | Fondo de la aplicación |
+| `surface` | `#FFFFFF` | `#15191C` | Tarjetas, paneles y campos |
+| `soft` | `#F3F5F6` | `#1D2327` | Bloques destacados y filas al pasar el ratón |
+| `stone` | `#E9ECEE` | `#1C2226` | Menú al pasar el ratón y esqueletos de carga |
+| `selected` | `#E2E7EA` | `#262E33` | Sección abierta del menú |
+| `border` | `#E3E6E9` | `#283036` | Bordes decorativos |
+| `border-strong` | `#CBD1D6` | `#3A444B` | Contorno de botones y fichas. No sirve para campos |
+| `border-control` | `#69737C` | `#8D979F` | Borde de campos (3:1) |
+| `foreground` | `#14181D` | `#E9ECEE` | Texto principal |
+| `ink-muted` | `#59636E` | `#9EA8B1` | Texto secundario |
+| `action` | `#0D4C5E` | `#BFE0EA` | Acción principal |
+| `action-hover` | `#0A3D4C` | `#D8EDF3` | Acción principal al pasar el ratón |
+| `action-active` | `#0A3D4C` | `#D8EDF3` | Acción principal al pulsar |
+| `on-action` | `#FFFFFF` | `#0E1C21` | Texto sobre la acción principal |
+| `accent-soft` | `#E9F2F5` | `#17303A` | Selección y fondos de énfasis |
+| `tint` | `#DCEAEF` | `#1D3A45` | Énfasis al pasar el ratón |
+| `accent-text` | `#0E5E75` | `#7FC6DA` | Enlaces, foco y datos |
+| `fit-partial` | `#7FB2C2` | `#467D8D` | Parte por aclarar en barras y anillos, siempre con su cifra |
+| `fit-rest` | `#E3E8EB` | `#2C363C` | Resto de barras y anillos |
+| `art` | `#F2A65A` | `#C98242` | **Solo decorativo** |
+| `sun` | `#C04A24` | `#E27B55` | El día de hoy en el calendario |
+| `on-sun` | `#FFFFFF` | `#0E1C21` | Texto sobre `sun` |
+| `coral` | `#C5502B` | `#E27B55` | Acento terracota: marcas y filetes, nunca texto |
+| `logo` | `#A82E1B` | `#FFFFFF` | Logotipo e isotipo |
 
 Los colores de las ilustraciones no se usan en controles ni en textos.
 
 ### Estados académicos
 
-Siempre **icono + texto + color**. El color nunca va solo.
+Siempre **icono + texto + color**. El color nunca va solo. «Recomendada» comparte el petróleo de la acción, así que se distingue por su icono y su palabra.
 
 | Estado | Texto (claro / oscuro) | Fondo (claro / oscuro) | Barra (claro / oscuro) |
 | --- | --- | --- | --- |
-| Recomendada | `#17593F` / `#99E9C0` | `#E0F3E9` / `#123C30` | `#448369` / `#58B688` |
-| Condicional | `#704100` / `#FFDA89` | `#FFF0CB` / `#43321C` | `#A96A16` / `#DBA84C` |
+| Recomendada | `#0D4C5E` / `#BFE0EA` | `#E9F2F5` / `#17303A` | `#0E5E75` / `#7FC6DA` |
+| Condicional | `#704100` / `#FFDA89` | `#FFF0CB` / `#43321C` | `#B4761A` / `#DDA44C` |
 | Sin evaluar | `#4D4D54` / `#D8D6DE` | `#F0EFF2` / `#33323A` | `#757581` / `#9E9DAA` |
 | A revisar | `#194577` / `#AED4FF` | `#E6F0FF` / `#182F50` | `#3F71A9` / `#6DA1E0` |
 | No confirmado | `#703567` / `#EBC0E5` | `#F8E7F5` / `#46263F` | `#A15D95` / `#C88DBD` |
@@ -87,20 +93,17 @@ Siempre **icono + texto + color**. El color nunca va solo.
 
 ### Tipografía
 
-Las dos con licencia abierta (OFL), cargadas con `next/font`.
+**Geist**, con licencia abierta (OFL) y cargada con `next/font`, en titulares, interfaz y texto. Cifras tabulares en códigos, créditos y fechas.
 
-| Familia | Uso |
-| --- | --- |
-| Bricolage Grotesque | Titulares y títulos de bloque |
-| Nunito Sans | Interfaz y texto. Cifras tabulares en códigos, créditos y fechas |
+**Pesos:** 400 en texto, 550 en etiquetas y botones, 600 en títulos.
 
-**Escala:** 13, 14, 16, 18 y 20 px, más el titular de página (`clamp(30px, 3.4vw, 40px)`). Nada por debajo de 13 px.
+**Escala:** 13, 14, 15 (texto normal), 16 y 17 px (título de bloque), más el título de página (24 a 26 px) y el titular de Inicio (27 a 32 px). Nada por debajo de 13 px.
 
 ### Forma
 
-- **Radios:** 6 px (insignias), 10 px (botones, campos y celdas) y 14 px (tarjetas y paneles).
+- **Radios:** 6 px (insignias), 7 px (botones, campos y celdas) y 10 px (tarjetas y paneles).
 - **Espaciado:** base de 4 px.
-- **Bordes en lugar de sombras.** El foco es un contorno de 2 px con el color de acción.
+- **Bordes en lugar de sombras.** El foco es un contorno de 2 px con el color de los enlaces.
 
 ### Lo que no se hace
 
@@ -128,7 +131,7 @@ El trabajo de diseño se realiza en un equipo compartido de **Figma Education** 
 
 1. **Nombre** (M1 · `#58`): Erasmust, ratificado por Fernán y Juan (MA-02).
 2. **Estrategia y voz** (M2 · `#59`): [base narrativa](#cómo-explicar-el-proyecto) disponible, voz final pendiente. Palabras prohibidas ya vigentes: «aprobado», «convalidado», «reconocido» y «garantizado». Aviso fijo: «Esto es una recomendación. Decide tu universidad.»
-3. **Identidad visual** (M3 · `#60`): logo, color y tipografía aprobados (MA-04).
-4. **Sistema de diseño** (M4 · `#61`): tokens en `brand/tokens.json` y estados académicos (MA-04).
+3. **Identidad visual** (M3 · `#60`): logo, color y tipografía aprobados (MA-06).
+4. **Sistema de diseño** (M4 · `#61`): tokens en `brand/tokens.json` y estados académicos (MA-06).
 5. **Experiencia de usuario** (M5 · `#62`): recorrido de cinco secciones (M6-17 a M6-22).
 6. **Acabado visual** (M6 · `#63`): en curso, sección a sección (PLAN.md, apartado 7.3).

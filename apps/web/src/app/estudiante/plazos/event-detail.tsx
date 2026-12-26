@@ -52,9 +52,7 @@ function DateBlock({ event: e, today }: { event: AgendaEvent; today: string }) {
   if (!e.date)
     return (
       <div className="rounded-md border border-status-conditional-border bg-status-conditional-bg px-4 py-3 text-status-conditional">
-        <p className="font-display text-lg font-semibold">
-          {timing(t, e, today)}
-        </p>
+        <p className="font-display text-lg font-bold">{timing(t, e, today)}</p>
         <p className="mt-1 text-sm">
           {t(e.conflict ? "conflictHelp" : e.start ? "openOnly" : "noDateHelp")}
         </p>
@@ -66,7 +64,7 @@ function DateBlock({ event: e, today }: { event: AgendaEvent; today: string }) {
       <div
         className={`rounded-md px-4 py-3 ${past ? "bg-stone" : "bg-accent-soft"}`}
       >
-        <p className="font-display text-[24px] leading-tight font-semibold tracking-tight">
+        <p className="font-display text-[24px] leading-tight font-bold tracking-tight">
           <time dateTime={e.date}>{dayMonth(e.date, today)}</time>
         </p>
         <p className="mt-0.5 text-sm">

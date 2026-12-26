@@ -75,11 +75,11 @@ export default async function StudentExplorerPage({
   if (!context)
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="font-display text-display font-semibold text-foreground">
+        <h1 className="font-display text-display font-bold text-foreground">
           {t("title")}
         </h1>
         <div className="flex max-w-[60ch] flex-col items-start gap-3">
-          <p className="font-display text-md font-semibold text-foreground">
+          <p className="font-display text-md font-bold text-foreground">
             {t("noContextTitle")}
           </p>
           <p className="text-pretty text-ink-2">{t("noContextBody")}</p>

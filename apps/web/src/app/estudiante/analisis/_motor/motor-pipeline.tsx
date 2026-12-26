@@ -55,7 +55,7 @@ export async function MotorStepsView() {
       <div className="flex flex-col gap-0.5">
         <h2
           id="pasos"
-          className="font-display text-lg font-semibold text-foreground"
+          className="font-display text-lg font-bold text-foreground"
         >
           {t("stepsTitle")}
         </h2>
@@ -100,7 +100,7 @@ export async function MotorPipelineView({
     <section aria-labelledby="pipeline" className="flex flex-col gap-3">
       <h2
         id="pipeline"
-        className="font-display text-lg font-semibold text-foreground"
+        className="font-display text-lg font-bold text-foreground"
       >
         {t("title")}
       </h2>

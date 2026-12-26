@@ -70,7 +70,7 @@ export async function ProposalHeader({
         </ul>
       </nav>
       <div className="flex flex-col gap-2">
-        <h1 className="max-w-[26em] font-display text-display font-semibold text-pretty wrap-anywhere text-foreground">
+        <h1 className="max-w-[26em] font-display text-display font-bold text-pretty wrap-anywhere text-foreground">
           {frame.title}
         </h1>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
@@ -100,7 +100,7 @@ async function Progress({
   return (
     <div className="flex flex-col gap-2">
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-display text-[26px] leading-tight font-semibold text-foreground">
+        <span className="font-display text-[26px] leading-tight font-bold text-foreground">
           {t("progress", {
             inBlocks: formatCredits(check.inBlocks),
             total: formatCredits(check.total),

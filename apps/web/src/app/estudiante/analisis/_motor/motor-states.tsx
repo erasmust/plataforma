@@ -79,7 +79,7 @@ export async function MotorProposalChecks({
     >
       <h2
         id="propuesta-completa"
-        className="font-display text-lg font-semibold text-foreground"
+        className="font-display text-lg font-bold text-foreground"
       >
         {t("proposalTitle")}
       </h2>

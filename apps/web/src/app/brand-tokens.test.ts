@@ -56,7 +56,7 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-describe("brand tokens (MA-05)", () => {
+describe("brand tokens (MA-06)", () => {
   it("globals.css uses the values in brand/tokens.json", () => {
     const dark = new Map(tokens("dark"));
     for (const [name, light] of tokens("light")) {
@@ -71,11 +71,20 @@ describe("brand tokens (MA-05)", () => {
     const pairs = [
       ["on-action", "action"],
       ["on-action", "action-hover"],
+      ["on-action", "action-active"],
+      ["on-action", "accent-text"],
+      ["on-sun", "sun"],
+      ["error", "error-bg"],
       ...["brand-foreground", "ink-muted", "accent-text", "error"].flatMap(
         (text) =>
-          ["brand-background", "surface", "stone", "accent-soft"].map(
-            (background) => [text, background],
-          ),
+          [
+            "brand-background",
+            "surface",
+            "soft",
+            "stone",
+            "accent-soft",
+            "tint",
+          ].map((background) => [text, background]),
       ),
       ...[
         "recommended",
@@ -92,4 +101,15 @@ describe("brand tokens (MA-05)", () => {
       ).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it.each(["light", "dark"] as const)(
+    "form fields reach 3:1 in %s mode",
+    (mode) => {
+      const t = Object.fromEntries(tokens(mode)) as Record<string, string>;
+      for (const background of ["brand-background", "surface", "soft"])
+        expect(
+          contrast(t["border-control"] as string, t[background] as string),
+          background,
+        ).toBeGreaterThanOrEqual(3);
+    },
+  );
 });

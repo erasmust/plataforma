@@ -28,7 +28,7 @@ export async function ProposalVersions({
     <section aria-labelledby="versiones" className="flex flex-col gap-3">
       <h2
         id="versiones"
-        className="font-display text-lg font-semibold text-foreground"
+        className="font-display text-lg font-bold text-foreground"
       >
         {t("title")}
       </h2>
