@@ -13,6 +13,12 @@ const data = (...values: string[]) =>
 const spanning = (value: string) => `<tr><td colspan="2">${value}</td></tr>`;
 const header = heading("Programme", "Course");
 const reversed = heading("Course", "Programme");
+const wrappedSeparators = [
+  ["an empty span", spanning("<span>&nbsp;</span>")],
+  ["an empty paragraph", spanning("<p>&nbsp;</p>")],
+  ["an empty icon", spanning('<span aria-hidden="true"></span>')],
+  ["nested formatting", spanning("<div><p><em>&nbsp;</em></p></div>")],
+];
 const offer =
   "<h2>Information in English to support internationalization</h2><p>Course offered in English.</p>";
 const card =
@@ -40,7 +46,7 @@ async function probe(rows: string, before = "", after = "") {
     period: null,
   });
   expect(JSON.stringify(result)).not.toMatch(
-    /StaffMarker|045678|Programme A|Alpha plan|Beta plan|Semester [34]/,
+    /StaffMarker|87543[12]|04567[89]|Programme A|Faculty of Science|Alpha plan|Beta plan|Semester [34]/,
   );
   expect(projection).toBeTruthy();
   expect(fingerprint.normalizedTextSha256).toBeTruthy();
@@ -129,6 +135,33 @@ describe("FU-09 programme boundaries", () => {
       spanning("<h3>Course staff</h3>") + spanning("MARKER Fictitious"),
     ],
     [
+      "a second note under a lecturer heading",
+      header,
+      spanning("<h3>Lecturer(s)</h3>") +
+        row("Note", "Synthetic group") +
+        row("Note", "MARKER"),
+    ],
+    [
+      "notes separated by a rule under a staff heading",
+      header,
+      spanning("<h3>Course staff</h3>") +
+        row("Note", "Synthetic group") +
+        spanning("<hr>") +
+        row("Note", "MARKER"),
+    ],
+    [
+      "a note after a staff continuation",
+      header,
+      spanning("Course staff") +
+        spanning("Synthetic group") +
+        row("Note", "MARKER"),
+    ],
+    [
+      "a faculty contact beside a course-like identifier",
+      header,
+      data("Faculty contact", "045678 - MARKER") + row("Note", "MARKER"),
+    ],
+    [
       "inline heading",
       header,
       spanning("<span>Faculty contacts</span>") + spanning("MARKER Fictitious"),
@@ -151,7 +184,7 @@ describe("FU-09 programme boundaries", () => {
     "keeps the clean note but excludes %s from AR-13",
     async (_, columns, block) => {
       const sample = (note: string, marker: string) =>
-        probe(columns + row("Note", note) + block.replace("MARKER", marker));
+        probe(columns + row("Note", note) + block.replaceAll("MARKER", marker));
       const a = await sample("Alpha plan", "StaffMarkerB");
       const b = await sample("Alpha plan", "StaffMarkerC");
       const c = await sample("Beta plan", "StaffMarkerB");
@@ -166,6 +199,56 @@ describe("FU-09 programme boundaries", () => {
       expect(c.projection).toContain("Beta plan");
       expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
       expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    ["first", spanning("<h3>Lecturer(s)</h3>")],
+    [
+      "after a note",
+      row("Note", "Alpha plan") + spanning("<span>Faculty contacts</span>"),
+    ],
+    [
+      "after a course",
+      data("Programme A", "045678 - Synthetic alpha") +
+        spanning("<h3>Course staff</h3>"),
+    ],
+  ])(
+    "resumes only at a new academic header with staff %s",
+    async (_, start) => {
+      const sample = (name: string, id: string, semester: number) =>
+        probe(
+          header +
+            start +
+            row("Note", "Synthetic group") +
+            row("Note", id) +
+            spanning("<span>&nbsp;</span>") +
+            row("Course title", name) +
+            data(name, `${id} - Synthetic group`) +
+            heading("Semester", "Programme", "Course") +
+            data(
+              `Semester ${semester}`,
+              "Programme A",
+              "045679 - Synthetic beta",
+            ),
+        );
+      const a = await sample("StaffMarkerB", "875431", 3);
+      const b = await sample("StaffMarkerC", "875431", 3);
+      const c = await sample("StaffMarkerB", "875432", 3);
+      const d = await sample("StaffMarkerB", "875431", 4);
+      for (const { projection, normalizerVersion, result } of [a, b, c, d]) {
+        expect(projection).not.toMatch(/StaffMarker|87543[12]|Synthetic group/);
+        expect(projection).toContain("045679 - Synthetic beta");
+        expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(result.fields.languages).toEqual(["English"]);
+      }
+      for (const changed of [b, c]) {
+        expect(changed.fileSha256).not.toBe(a.fileSha256);
+        expect(changed.normalizedTextSha256).toBe(a.normalizedTextSha256);
+      }
+      expect(a.projection).toContain("Semester 3");
+      expect(d.projection).toContain("Semester 4");
+      expect(a.normalizedTextSha256).not.toBe(d.normalizedTextSha256);
     },
   );
 
@@ -236,6 +319,92 @@ describe("FU-09 programme boundaries", () => {
     expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
   });
 
+  it.each([0, 1, 2, 3])(
+    "marks a discarded semester grid partial with a lecturer in column %i",
+    async (position) => {
+      const sample = (semester: number, marker: string) => {
+        const columns = ["Programme", "Course", "Semester"];
+        const values = [
+          "Programme A",
+          "045678 - Synthetic module",
+          `Semester ${semester}`,
+        ];
+        columns.splice(position, 0, "Lecturer(s)");
+        values.splice(position, 0, marker);
+        const labels = position % 2 === 0 ? data : heading;
+        return probe(labels(...columns) + data(...values));
+      };
+      const a = await sample(3, "StaffMarkerB");
+      const b = await sample(4, "StaffMarkerB");
+      const c = await sample(3, "StaffMarkerC");
+      for (const changed of [b, c]) {
+        expect(changed.fileSha256).not.toBe(a.fileSha256);
+        expect(changed.normalizedTextSha256).toBe(a.normalizedTextSha256);
+      }
+      for (const { result, projection, normalizerVersion } of [a, b, c]) {
+        expect(result.fields.languages).toEqual(["English"]);
+        expect(projection).not.toMatch(
+          /StaffMarker|045678|Programme A|Semester [34]/,
+        );
+        expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+
+  it("preserves course coverage when the omitted teaching grid has no semester", async () => {
+    const sample = await probe(
+      data("Programme", "Lecturer(s)", "Course") +
+        data("A", "StaffMarkerB", "045678 - Synthetic module") +
+        row("Private group", "StaffMarkerC"),
+    );
+    expect(sample.projection).not.toMatch(/StaffMarker|045678|Private group/);
+    expect(sample.normalizerVersion).toBe(normalizer.version);
+    expect(sample.result.fields.languages).toEqual(["English"]);
+  });
+
+  it.each([false, true])(
+    "keeps both courses when a programme starts with Faculty (semester: %s)",
+    async (withSemester) => {
+      const sample = (changed: boolean) => {
+        const course = (programme: string, title: string, semester: number) =>
+          withSemester
+            ? data(programme, title, `Semester ${semester}`)
+            : data(programme, title);
+        return probe(
+          (withSemester ? heading("Programme", "Course", "Semester") : header) +
+            course(
+              "Faculty of Science - Synthetic degree",
+              "045678 - Synthetic alpha",
+              2,
+            ) +
+            course(
+              "Programme B",
+              changed && !withSemester
+                ? "045679 - Synthetic gamma"
+                : "045679 - Synthetic beta",
+              changed ? 4 : 3,
+            ),
+        );
+      };
+      const a = await sample(false);
+      const b = await sample(true);
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      for (const { projection, normalizerVersion } of [a, b]) {
+        expect(projection).toContain("Faculty of Science - Synthetic degree");
+        expect(projection).toContain("045678 - Synthetic alpha");
+        expect(projection).toContain("045679 - Synthetic");
+        expect(normalizerVersion).toBe(normalizer.version);
+      }
+      expect(a.projection).toContain(
+        withSemester ? "Semester 3" : "Synthetic beta",
+      );
+      expect(b.projection).toContain(
+        withSemester ? "Semester 4" : "Synthetic gamma",
+      );
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+    },
+  );
+
   it.each([
     { columns: ["Programme", "Course"] },
     { columns: ["Course", "Programme"] },
@@ -273,6 +442,7 @@ describe("FU-09 programme boundaries", () => {
     ["empty cells", data("", "")],
     ["a horizontal rule", spanning("<hr>")],
     ["an empty row", "<tr></tr>"],
+    ...wrappedSeparators,
   ])("cites both possible reservations after %s", async (_, separator) => {
     const sample = (condition: string, gap = separator) =>
       probe(
@@ -323,23 +493,26 @@ describe("FU-09 programme boundaries", () => {
     expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
   });
 
-  it("does not release a private continuation across a separator", async () => {
-    const sample = (marker: string) =>
-      probe(
-        header +
-          row("Note", "Alpha plan") +
-          spanning("<h3>Unverified</h3>") +
-          spanning("<hr>"),
-        offer,
-        `<p>${marker} Fictitious</p>`,
-      );
-    const a = await sample("StaffMarkerB");
-    const b = await sample("StaffMarkerC");
-    expect(a.result.fields.languages).toEqual([]);
-    expect(a.result.qualityReport.needsReview).toBe(true);
-    expect(a.projection).toContain("Alpha plan");
-    expect([a.projection, b.projection].join()).not.toContain("StaffMarker");
-    expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
-    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
-  });
+  it.each([["a horizontal rule", spanning("<hr>")], ...wrappedSeparators])(
+    "does not release a private continuation across %s",
+    async (_, separator) => {
+      const sample = (marker: string) =>
+        probe(
+          header +
+            row("Note", "Alpha plan") +
+            spanning("<h3>Unverified</h3>") +
+            separator,
+          offer,
+          `<p>${marker} Fictitious</p>`,
+        );
+      const a = await sample("StaffMarkerB");
+      const b = await sample("StaffMarkerC");
+      expect(a.result.fields.languages).toEqual([]);
+      expect(a.result.qualityReport.needsReview).toBe(true);
+      expect(a.projection).toContain("Alpha plan");
+      expect([a.projection, b.projection].join()).not.toContain("StaffMarker");
+      expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    },
+  );
 });
