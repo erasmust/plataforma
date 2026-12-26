@@ -60,7 +60,7 @@ export function ProposalExportButton({
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfHomeNamed", { number: versionNumber })}
-          className="min-h-10 gap-2 rounded-[9px] px-3.5"
+          className="min-h-11 gap-2 bg-surface px-3.5 md:min-h-10"
         >
           {working ? (
             t("exportPdfWorking")
@@ -81,6 +81,7 @@ export function ProposalExportButton({
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfNamed", { number: versionNumber })}
+          className="min-h-11 bg-surface md:min-h-9"
         >
           {working ? t("exportPdfWorking") : t("exportPdf")}
         </Button>
