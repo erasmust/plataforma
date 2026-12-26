@@ -227,6 +227,22 @@ export function StudentSidebar(props: SidebarProps) {
   const t = useTranslations("StudentShell");
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+
+  // CSS can hide a modal without releasing the rest of the page from inertness.
+  useEffect(() => {
+    const desktop = sidebar.current;
+    if (!desktop) return;
+    const observer = new ResizeObserver(() => {
+      if (!drawer.current?.open || !desktop.clientWidth) return;
+      drawer.current.close();
+      desktop
+        .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+        ?.focus();
+    });
+    observer.observe(desktop);
+    return () => observer.disconnect();
+  }, []);
 
   // Close the drawer after navigating.
   useEffect(() => {
@@ -305,7 +321,10 @@ export function StudentSidebar(props: SidebarProps) {
         />
       </dialog>
 
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block">
+      <aside
+        ref={sidebar}
+        className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block"
+      >
         <SidebarContent {...props} pathname={pathname} />
       </aside>
     </>

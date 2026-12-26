@@ -133,6 +133,16 @@ test.describe("student frame (M6-02)", () => {
     await menu.getByRole("link", { name: "Mis propuestas" }).click();
     await expectPath(page, "/estudiante/propuestas");
     await expect(menu).toBeHidden();
+
+    await open.click();
+    await expect(menu).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("navigation", { name: "Principal" })
+        .getByRole("link", { name: "Mis propuestas" }),
+    ).toBeFocused();
   });
 
   test("the command palette finds sections with the keyboard and gives the focus back (M6-07)", async ({
