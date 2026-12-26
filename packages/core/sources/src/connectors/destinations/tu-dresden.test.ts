@@ -5862,6 +5862,142 @@ describe("FU-08 · staff protection after independent evidence", () => {
     },
   );
 
+  const activitySentence = "Studierende testen Modelle.";
+  const titleCases = [
+    "MarkerX is the lecturer.",
+    "MarkerX ist der Dozent.",
+  ].flatMap((role) =>
+    [false, true].flatMap((page) =>
+      [false, true].map((withFrequency) => ({ role, page, withFrequency })),
+    ),
+  );
+
+  it.each(titleCases)(
+    "anchors a repeated title before $role (page $page, frequency $withFrequency)",
+    async ({ role, page, withFrequency }) => {
+      const prefix = [
+        ...header,
+        ...staff,
+        ...topic,
+        ...(withFrequency
+          ? ["Module frequency", "The module is offered every semester."]
+          : []),
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+      ];
+      const next = [page ? "Module name" : "Modulname", role, activitySentence];
+      const { result, text } = await check(
+        page ? [prefix, next] : [[...prefix, ...next]],
+      );
+      expect(result.fields.title).toBe("Testmodul");
+      expect(result.fragments.filter((f) => f.field === "title")).toMatchObject(
+        [
+          {
+            text: "Testmodul",
+            locator: {
+              page: 1,
+              section: "Modulname",
+              startOffset: 0,
+              endOffset: 9,
+            },
+          },
+        ],
+      );
+      expect(result.fields.contents).toContain(
+        "Das Modul behandelt Algorithmen.",
+      );
+      expect(text).toContain(activitySentence);
+    },
+  );
+
+  it.each(["MarkerX is the lecturer.", "MarkerX ist der Dozent."])(
+    "does not promote prose after a detached title and %s",
+    async (role) => {
+      const { result, text, before } = await check([
+        ["Modulnummer: SYN42", "Modulname", role, activitySentence],
+      ]);
+      expect(result.fields.title).toBeNull();
+      expect(result.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:title:unlocatable_evidence",
+      );
+      expect(text).toContain(activitySentence);
+      expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    },
+  );
+
+  it.each([
+    ["Modulname: Testmodul", "Modulname", "Testmodul"],
+    ["Modulname", "Testmodul"],
+    ["Modulname: Testmodul"],
+  ])("anchors a complete title under its own heading %s", async (...rows) => {
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [["Modulnummer: SYN42", ...rows, ...topic]],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.title).toBe("Testmodul");
+    const quote = result.fragments.find((f) => f.field === "title");
+    expect(quote).toMatchObject({
+      text: "Testmodul",
+      locator: { page: 1, section: "Modulname", startOffset: 0, endOffset: 9 },
+    });
+    expect(
+      result.document.sections.filter(
+        (s) =>
+          s.page === 1 &&
+          s.heading === "Modulname" &&
+          s.text.slice(0, 9) === "Testmodul",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("anchors a complete title across an empty page boundary", async () => {
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          ["Modulnummer: SYN42", "Modulname"],
+          ["Testmodul", ...topic],
+        ],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.title).toBe("Testmodul");
+    expect(result.fragments.find((f) => f.field === "title")).toMatchObject({
+      text: "Testmodul",
+      locator: { page: 2, section: "Modulname", startOffset: 0, endOffset: 9 },
+    });
+  });
+
+  it("anchors a literal multiline title and retains an independent topic", async () => {
+    const lines = ["Modelle und", "Algorithmen"];
+    const { result } = await check([
+      [
+        "Modulnummer: SYN42",
+        "Modulname",
+        ...lines,
+        ...topic,
+        "MarkerX ist der Dozent.",
+      ],
+    ]);
+    expect(result.fields.title).toBe(lines.join("\n"));
+    expect(result.fragments.filter((f) => f.field === "title")).toMatchObject([
+      {
+        text: lines.join("\n"),
+        locator: {
+          page: 1,
+          section: "Modulname",
+          startOffset: 0,
+          endOffset: lines.join("\n").length,
+        },
+      },
+    ]);
+    expect(result.fields.contents).toBe("Das Modul behandelt Algorithmen.");
+  });
+
   it("keeps academic text without an agent or a teaching predicate", async () => {
     const topic = "The module teaches algorithms.";
     const outcome = "By the end of the course, students can test models.";

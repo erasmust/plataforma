@@ -355,6 +355,8 @@ export type PiiProfileRules = {
   pdfInlineNameSuffix?: RegExp;
   /** Teaching predicates whose agent may appear beyond a different header. */
   pdfStaffAttribution?: RegExp;
+  /** A section title must still start at its original first row. */
+  pdfTitleHeading?: RegExp;
   /** Full, standalone public notice allowed inside an otherwise private PDF section. */
   pdfStaffNotice?: RegExp;
   /** A heading alone need not end a staff list. Require a proven field. */

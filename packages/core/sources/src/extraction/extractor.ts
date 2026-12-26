@@ -1512,6 +1512,7 @@ export async function extractDocument(
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
     let hadRunningHeaderOnly = false;
+    let detachedTitle = false;
     for (const rule of rules) {
       // Only a separate, intact heading can still supply direct evidence.
       if (interrupted && !rule.sectionHeadingPattern) continue;
@@ -1520,11 +1521,27 @@ export async function extractDocument(
       );
       if (!isDocumentRule && (matchedRule || declarations?.damaged.has(field)))
         continue;
-      const found = findRuleMatches(
-        rule,
+      let evidence =
         field === "code" || field === "title" || field === "credits"
           ? cleanDoc
-          : (courseSections?.evidence ?? cleanDoc),
+          : (courseSections?.evidence ?? cleanDoc);
+      const titles = sanitized.pdfTitleStarts;
+      if (field === "title" && rule.sectionHeadingPattern && titles) {
+        // Read a repeated title once, against its first literal interval.
+        // A later intact title can still supply an independent declaration.
+        evidence = {
+          ...cleanDoc,
+          sections: cleanDoc.sections.flatMap((section) => {
+            const start = titles.get(section);
+            if (start !== null) return [start ?? section];
+            detachedTitle = true;
+            return [];
+          }),
+        };
+      }
+      const found = findRuleMatches(
+        rule,
+        evidence,
         htmlResult,
         profile,
         input.sourceUrl ?? null,
@@ -1550,6 +1567,7 @@ export async function extractDocument(
     }
 
     if (matches.length === 0 || !matchedRule) {
+      if (detachedTitle) unlocatable.add("title");
       if (hadRunningHeaderOnly) {
         doubtfulFields.push({ field, reason: "repeated_header_only" });
       }

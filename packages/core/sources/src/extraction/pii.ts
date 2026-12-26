@@ -624,6 +624,7 @@ function wrappedNameSuffixes(
     [...new Set(`${suffix.flags}gm`)].join(""),
   );
   for (let i = 0; i < sections.length; ) {
+    const blockStart = i;
     const first = sections[i++];
     if (!first) break;
     const block = [first];
@@ -653,8 +654,10 @@ function wrappedNameSuffixes(
       const { id, lines, pdfLineBreaks, heading } = section;
       // A complete academic cell can precede an independent predicate.
       // It cannot release an unverified subject or any following row.
+      // Equivalent headings are scanned separately before the wider pass.
+      // Both passes need the real preceding heading to certify a cell.
       const independent =
-        acrossHeadings &&
+        rules.pdfStaffAttribution &&
         section.headingOnPage &&
         heading &&
         lines.length === 1 &&
@@ -662,7 +665,7 @@ function wrappedNameSuffixes(
           rules.pdfStaffFollowUp?.(
             heading,
             lines,
-            block[index - 1]?.heading ?? null,
+            sections[blockStart + index - 1]?.heading ?? null,
           ));
       // Only a predicate plus its agent can span different headers. Public
       // notices remain independent evidence, never part of a redaction.
@@ -711,7 +714,7 @@ function wrappedNameSuffixes(
           if (current.independent && next !== undefined && next < end) {
             // Some predicates require a following object by lookahead.
             // Retain that context, but insist on the original end offset.
-            const nested = suffix.exec(text.slice(next));
+            const nested = rules.pdfStaffAttribution?.exec(text.slice(next));
             if (nested?.index === 0 && next + nested[0].length === end)
               continue;
           }
@@ -956,6 +959,8 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** A detached title has no value. Repeated intact titles share a locator space. */
+  pdfTitleStarts?: Map<StructuredSection, StructuredSection | null>;
   /** A scrubbed contact broke the continuous text of a retained PDF section. */
   interruptedPdfContact?: true;
   /** A possible qualification was withheld with private text. */
@@ -1070,6 +1075,8 @@ export function sanitizeDocumentPii(
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
   const noticeHeadings = new Set<string>();
   const repeatedFields = new Map<StructuredSection, StructuredSection[]>();
+  const pdfTitleStarts = new Map<StructuredSection, StructuredSection | null>();
+  let priorTitle: { index: number; first: StructuredSection } | undefined;
   let priorField:
     | { index: number; first: StructuredSection; anchored: boolean }
     | undefined;
@@ -1627,6 +1634,7 @@ export function sanitizeDocumentPii(
     const cleanLines: string[] = [];
     const origins: number[] = [];
     const ranges: TextRange[] = [];
+    let detachedStart = false;
     let scrubbedContact = false;
     let previousEndLine = -2;
     let previousRow = -1;
@@ -1653,6 +1661,12 @@ export function sanitizeDocumentPii(
         if (trackPdf && origin) {
           const row = origin.lineIndex;
           const sourceLine = section.lines[row];
+          if (!cleanLines.length) {
+            detachedStart =
+              row !== 0 ||
+              origin.column !== 0 ||
+              !sourceLine?.startsWith(scrubbed.text);
+          }
           // A terminal comma or hyphen in a wrapped title is lexical.
           // Preserve only that punctuation on otherwise unmodified rows.
           if (
@@ -1822,6 +1836,37 @@ export function sanitizeDocumentPii(
       }
       if (trackPdf) {
         pdfTextRanges.set(cleanSection, ranges);
+        if (
+          section.heading &&
+          rules?.pdfTitleHeading?.test(section.heading) &&
+          text
+        ) {
+          // A removed subject separates the heading from the remaining
+          // prose. Retain the prose, but never classify it as a title.
+          if (detachedStart) pdfTitleStarts.set(cleanSection, null);
+          else if (
+            section.headingOnPage &&
+            !cleanPairs.length &&
+            text === section.text &&
+            ranges.length === 1 &&
+            ranges[0]?.startOffset === 0 &&
+            ranges[0].endOffset === text.length
+          ) {
+            const first = priorTitle?.first;
+            if (
+              first &&
+              priorTitle?.index === sectionIndex - 1 &&
+              first.page === cleanSection.page &&
+              first.heading === cleanSection.heading &&
+              first.text === text
+            ) {
+              const group = repeatedFields.get(first) ?? [first];
+              group.push(cleanSection);
+              repeatedFields.set(first, group);
+              priorTitle = { index: sectionIndex, first };
+            } else priorTitle = { index: sectionIndex, first: cleanSection };
+          }
+        }
         // Each trailing notice independently delimits a complete declaration.
         // Repeated bare values have no such anchor and remain ambiguous.
         // A gap, different value or page breaks the run.
@@ -2020,6 +2065,8 @@ export function sanitizeDocumentPii(
           offset += entry.text.length + 1;
         }
         pdfTextRanges.set(projection, projected);
+        if (section.heading && rules?.pdfTitleHeading?.test(section.heading))
+          pdfTitleStarts.set(projection, section);
         return [projection];
       });
 
@@ -2031,6 +2078,7 @@ export function sanitizeDocumentPii(
     ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
+    ...(pdfTitleStarts.size ? { pdfTitleStarts } : {}),
     ...(interruptedPdfContact ? { interruptedPdfContact } : {}),
     ...(interruptedPdfLanguage ? { interruptedPdfLanguage } : {}),
     ...(pdfLanguageSections ? { pdfLanguageSections } : {}),
