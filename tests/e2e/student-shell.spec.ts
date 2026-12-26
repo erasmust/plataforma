@@ -32,14 +32,21 @@ test.describe("student frame (M6-02)", () => {
       "aria-current",
       "page",
     );
-    for (const name of [
-      "Explorador de destinos",
-      "Motor de equivalencias",
-      "Mis propuestas",
-      "Plazos",
-      "Documentos",
-    ]) {
-      await expect(nav.getByRole("link", { name })).toBeVisible();
+    const links = [
+      ["Inicio", "/estudiante"],
+      ["Destinos", "/estudiante/comparar"],
+      ["Plan de estudios", "/estudiante/asignaturas"],
+      ["Calendario", "/estudiante/plazos"],
+      ["Fuentes", "/catalogo"],
+      ["Motor de equivalencias", "/estudiante/analisis"],
+      ["Mis propuestas", "/estudiante/propuestas"],
+      ["Documentos", "/estudiante/documentos"],
+    ] as const;
+    await expect(nav.getByRole("link")).toHaveText(links.map(([name]) => name));
+    for (const [name, path] of links) {
+      const link = nav.getByRole("link", { name, exact: true });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute("href", path);
     }
     for (const name of ["Mensajes", "Histórico", "Becas y costes", "Erasmo"]) {
       await expect(page.getByRole("link", { name })).toHaveCount(0);
@@ -100,11 +107,27 @@ test.describe("student frame (M6-02)", () => {
 
     const menu = page.getByRole("dialog", { name: "Principal" });
     await expect(menu).toBeHidden();
-    await page.getByRole("button", { name: "Abrir menú" }).click();
+    const open = page.getByRole("button", { name: "Abrir menú" });
+    await open.click();
     await expect(menu).toBeVisible();
+    await expect(
+      menu.getByRole("button", { name: "Cerrar menú" }),
+    ).toBeFocused();
     await expectNoAxeViolations(page);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
+    await expect(open).toBeFocused();
+
+    // Choosing the current route does not change the pathname.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(
+      menu.getByRole("link", { name: "Inicio", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeHidden();
+    await expect(open).toBeFocused();
 
     await page.getByRole("button", { name: "Abrir menú" }).click();
     await menu.getByRole("link", { name: "Mis propuestas" }).click();
@@ -130,9 +153,26 @@ test.describe("student frame (M6-02)", () => {
     await expect(input).toBeFocused();
     // Without anything typed, the sections are there.
     await expect(
-      palette.getByRole("option", { name: "Explorador de destinos" }),
+      palette.getByRole("option", { name: "Destinos" }),
     ).toBeVisible();
+    await expect(palette.getByRole("option")).toHaveCount(10);
+    // An opacity transition made the section heading fail contrast mid-entry.
+    await expect(palette).not.toHaveCSS("transition-property", /opacity|all/);
     await expectNoAxeViolations(page);
+
+    for (const [query, name] of [
+      ["Explorador de destinos", "Destinos"],
+      ["Asignaturas de origen", "Plan de estudios"],
+      ["seleccion", "Plan de estudios"],
+      ["plazos", "Calendario"],
+      ["catalogo", "Fuentes"],
+      ["analisis", "Motor de equivalencias"],
+    ] as const) {
+      await input.fill(query);
+      await expect(
+        palette.getByRole("option", { name, exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+    }
 
     // Accents do not matter; both «contexto academico» and «perfil» find it.
     await input.fill("contexto academico");
@@ -160,5 +200,75 @@ test.describe("student frame (M6-02)", () => {
     ).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expectPath(page, "/estudiante/analisis");
+  });
+
+  test("the five sections work by keyboard from the sidebar and the palette", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signUpAndVerify(page, newEmail());
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    for (const [current, next, path] of [
+      ["Inicio", "Destinos", "/estudiante/comparar"],
+      ["Destinos", "Plan de estudios", "/estudiante/asignaturas"],
+      ["Plan de estudios", "Calendario", "/estudiante/plazos"],
+    ] as const) {
+      await nav.getByRole("link", { name: current, exact: true }).focus();
+      await page.keyboard.press("Tab");
+      const link = nav.getByRole("link", { name: next, exact: true });
+      await expect(link).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expectPath(page, path);
+      await expect(link).toHaveAttribute("aria-current", "page");
+    }
+    await page.keyboard.press("ControlOrMeta+k");
+    const input = page.getByRole("combobox", {
+      name: "Buscar asignatura, destino o sección",
+    });
+    await expect(input).toBeFocused();
+    await input.fill("fuentes");
+    await page.keyboard.press("Enter");
+    await expectPath(page, "/catalogo");
+  });
+});
+
+test.describe("student navigation on a small touch screen", () => {
+  test.use({
+    viewport: { width: 320, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+  });
+
+  test("the drawer and palette reach the same routes in dark mode with reduced motion", async ({
+    page,
+  }) => {
+    await signUpAndVerify(page, newEmail());
+    const search = page.getByRole("button", { name: "Buscar en tu área" });
+    await search.tap();
+    const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
+    await expect(palette.getByRole("combobox")).toBeFocused();
+    await expect(palette).toHaveCSS("transition-duration", "0s");
+    expect(
+      await palette.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await expectNoAxeViolations(page);
+    await palette.getByRole("option", { name: "Plan de estudios" }).tap();
+    await expectPath(page, "/estudiante/asignaturas");
+    const menu = page.getByRole("dialog", { name: "Principal" });
+    for (const [name, path] of [
+      ["Inicio", "/estudiante"],
+      ["Destinos", "/estudiante/comparar"],
+      ["Calendario", "/estudiante/plazos"],
+      ["Fuentes", "/catalogo"],
+    ] as const) {
+      await page.getByRole("button", { name: "Abrir menú" }).tap();
+      const link = menu.getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", path);
+      await link.tap();
+      await expectPath(page, path);
+      await expect(menu).toBeHidden();
+    }
   });
 });
