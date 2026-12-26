@@ -9,16 +9,16 @@ import { summarizeStudentContext } from "./context-summary";
 import {
   isNavItemActive,
   isWideStudentPage,
+  STUDENT_BAR_KEYS,
+  sectionCurrent,
   studentNavigation,
 } from "./navigation";
 
 describe("student navigation", () => {
-  it("groups the five mobility links before the existing tools", () => {
+  it("lists five sections and keeps the study plan tools below theirs", () => {
     const navigation = studentNavigation();
     expect(
-      navigation
-        .filter((item) => item.group === "mobility")
-        .map((item) => item.href),
+      navigation.filter((item) => !item.parent).map((item) => item.href),
     ).toEqual([
       "/estudiante",
       "/estudiante/comparar",
@@ -28,12 +28,40 @@ describe("student navigation", () => {
     ]);
     expect(
       navigation
-        .filter((item) => item.group === "tools")
+        .filter((item) => item.parent === "courses")
         .map((item) => item.href),
     ).toEqual([
       "/estudiante/analisis",
       "/estudiante/propuestas",
       "/estudiante/documentos",
+    ]);
+  });
+
+  it("tells the open page from the section that contains it", () => {
+    const navigation = studentNavigation();
+    const current = (pathname: string) =>
+      STUDENT_BAR_KEYS.map((key) => {
+        const section = navigation.find((item) => item.key === key);
+        return section && sectionCurrent(pathname, section, navigation);
+      });
+    expect(current("/estudiante")).toEqual([
+      "page",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(current("/estudiante/asignaturas")[2]).toBe("page");
+    expect(current("/estudiante/propuestas/abc")).toEqual([
+      undefined,
+      undefined,
+      "true",
+      undefined,
+    ]);
+    expect(current("/estudiante/contexto")).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
     ]);
   });
 

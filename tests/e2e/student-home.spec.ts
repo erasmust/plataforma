@@ -154,7 +154,7 @@ for (const mobile of [false, true]) {
         await expect(panel).toBeVisible();
       }
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
-      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
       await expect(profile).toBeFocused();
       if (mobile) {
         await page.clock.resume();
@@ -211,7 +211,7 @@ test.describe("student drawer resizing", () => {
       const panel = page.getByRole("dialog", { name: "Principal" });
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
       await expect(profile).toContainText(`DEMO-ORIG-${run}`);
-      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
       async function expectProfileInView() {
         await expect(profile).toBeFocused();
         await expect(profile).toBeInViewport({ ratio: 1 });

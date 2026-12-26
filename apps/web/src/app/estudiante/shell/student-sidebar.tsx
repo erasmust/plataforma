@@ -12,11 +12,12 @@ import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
 import {
   isNavItemActive,
+  STUDENT_BAR_KEYS,
   STUDENT_CONTEXT_PATH,
   STUDENT_HOME_PATH,
-  STUDENT_NAV_GROUPS,
   type StudentNavItem,
   type StudentNavKey,
+  sectionCurrent,
 } from "./navigation";
 
 const ICON_PROPS = {
@@ -76,10 +77,8 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
   ),
 };
 
-const GROUP_LABEL = {
-  mobility: "groupMobility",
-  tools: "groupTools",
-} as const;
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type SidebarProps = {
   context: StudentContextSummary | null;
@@ -97,69 +96,84 @@ function SidebarContent({
 }) {
   const t = useTranslations("StudentShell");
   const contextActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
+  const sections = navigation.filter((item) => !item.parent);
+
+  function link(item: StudentNavItem) {
+    const active = isNavItemActive(pathname, item.href);
+    const open = sectionCurrent(pathname, item, navigation) !== undefined;
+    return (
+      <Link
+        href={item.href}
+        onNavigate={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
+          FOCUS,
+          item.parent ? "min-h-11 lg:min-h-9" : "min-h-11 lg:min-h-10",
+          active
+            ? "bg-surface font-bold text-accent-text shadow-[inset_0_0_0_1px_var(--brand-border)]"
+            : "font-semibold text-muted-foreground hover:bg-surface hover:text-foreground",
+          !active && open && "text-foreground",
+        )}
+      >
+        {item.parent ? null : ICONS[item.key]}
+        <span>{t(item.key)}</span>
+      </Link>
+    );
+  }
+
   return (
-    <div className="flex min-h-full flex-col gap-6 px-4 pt-7 pb-6">
+    <div className="flex min-h-full flex-col gap-5 px-3 pt-5 pb-5">
       <Link
         href={STUDENT_HOME_PATH}
         onNavigate={onNavigate}
-        className="self-start rounded-md px-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className={cn("self-start rounded-md px-2", FOCUS)}
       >
-        <Logotipo label={t("logoLabel")} />
+        <Logotipo label={t("logoLabel")} width={136} height={34} />
       </Link>
 
-      <nav aria-label={t("navLabel")} className="flex flex-col gap-6">
-        {STUDENT_NAV_GROUPS.map((group) => (
-          <div key={group} className="flex flex-col gap-0.5">
-            <p className="px-2.5 pb-1.5 font-data text-xs uppercase tracking-[0.1em] text-label">
-              {t(GROUP_LABEL[group])}
-            </p>
-            <ul className="flex flex-col gap-0.5">
-              {navigation
-                .filter((item) => item.group === group)
-                .map((item) => {
-                  const active = isNavItemActive(pathname, item.href);
-                  return (
-                    <li key={item.key}>
-                      <Link
-                        href={item.href}
-                        onNavigate={onNavigate}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "flex min-h-10 items-center gap-3 rounded-md border px-2.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                          active
-                            ? "border-border bg-surface font-medium text-accent-text"
-                            : "border-transparent text-ink-2 hover:bg-stone hover:text-foreground",
-                        )}
-                      >
-                        {ICONS[item.key]}
-                        <span>{t(item.key)}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-            </ul>
-          </div>
-        ))}
+      {onNavigate ? null : <CommandTrigger rail />}
+
+      <nav aria-label={t("navLabel")}>
+        <ul className="flex flex-col gap-0.5">
+          {sections.map((section) => {
+            const children = navigation.filter(
+              (item) => item.parent === section.key,
+            );
+            return (
+              <li key={section.key}>
+                {link(section)}
+                {children.length > 0 ? (
+                  <ul className="mt-0.5 mb-1.5 ml-[18px] flex flex-col gap-0.5 border-l border-border-strong/40 pl-2.5">
+                    {children.map((item) => (
+                      <li key={item.key}>{link(item)}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
-      <div className="mt-auto flex flex-col gap-4 border-t pt-4">
+      <div className="mt-auto flex flex-col gap-4">
         <Link
           href={STUDENT_CONTEXT_PATH}
           onNavigate={onNavigate}
           aria-current={contextActive ? "page" : undefined}
           className={cn(
-            "flex flex-col gap-0.5 rounded-md border px-3 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            contextActive
-              ? "border-solid border-accent-text bg-surface"
-              : "border-dashed border-border-strong hover:bg-stone",
+            "flex flex-col gap-0.5 rounded-lg border bg-surface px-3 py-2.5 text-foreground transition-colors hover:border-border-strong",
+            FOCUS,
+            contextActive && "border-accent-text",
+            !context && "border-dashed border-border-strong",
           )}
         >
-          <span className="font-data text-xs uppercase tracking-[0.08em] text-label">
+          <span className="text-xs font-semibold text-label">
             {context ? t("contextTitle") : t("contextMissingTitle")}
           </span>
           {context ? (
             <>
-              <span className="text-sm [overflow-wrap:anywhere]">
+              <span className="text-sm font-semibold [overflow-wrap:anywhere]">
                 {[context.institution, context.degree]
                   .filter(Boolean)
                   .join(" · ")}
@@ -175,53 +189,91 @@ function SidebarContent({
               </span>
             </>
           ) : (
-            <span className="text-sm">{t("contextMissing")}</span>
+            <span className="text-sm font-semibold">{t("contextMissing")}</span>
           )}
         </Link>
-
-        <div className="flex items-center gap-2.5 px-1">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-action text-on-action"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="8" cy="5.5" r="2.8" />
-              <path d="M2.8 14c.8-2.6 2.8-4 5.2-4s4.4 1.4 5.2 4" />
-            </svg>
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="font-medium">{t("accountTitle")}</span>
-            <span className="text-xs text-muted-foreground">
-              {t("accountRole")}
-            </span>
-          </span>
-        </div>
-        <Link
-          href="/cuenta/seguridad"
-          onNavigate={onNavigate}
-          className="px-1 text-sm text-accent-text underline underline-offset-2 hover:text-accent-hover"
-        >
-          {t("accountSecurity")}
-        </Link>
         <ThemeToggle />
-        <SignOutButton />
+        <div className="flex flex-col gap-2">
+          <Link
+            href="/cuenta/seguridad"
+            onNavigate={onNavigate}
+            className={cn(
+              "flex min-h-11 items-center rounded-md px-2.5 text-sm font-semibold text-muted-foreground hover:bg-surface hover:text-foreground lg:min-h-9",
+              FOCUS,
+            )}
+          >
+            {t("accountSecurity")}
+          </Link>
+          <SignOutButton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Phone bar with the main sections and the button that opens the drawer. */
+function BottomBar({
+  navigation,
+  pathname,
+  onOpenMenu,
+}: {
+  navigation: readonly StudentNavItem[];
+  pathname: string;
+  onOpenMenu: () => void;
+}) {
+  const t = useTranslations("StudentShell");
+  const itemClass = cn(
+    "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 text-[13px] leading-[18px] font-semibold text-muted-foreground",
+    "aria-[current]:text-accent-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+  );
+  return (
+    <div
+      data-student-bar=""
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      <nav aria-label={t("barLabel")} className="grow-[4] basis-0">
+        <ul className="grid grid-cols-4">
+          {STUDENT_BAR_KEYS.map((key) => {
+            const item = navigation.find((entry) => entry.key === key);
+            if (!item) return null;
+            return (
+              <li key={key}>
+                <Link
+                  href={item.href}
+                  aria-current={sectionCurrent(pathname, item, navigation)}
+                  aria-label={t(key)}
+                  className={itemClass}
+                >
+                  {ICONS[key]}
+                  <span>{t(key === "courses" ? "coursesShort" : key)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="grow basis-0">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t("openMenu")}
+          onClick={onOpenMenu}
+          className={itemClass}
+        >
+          <svg {...ICON_PROPS} aria-hidden="true">
+            <path d="M3 5.5h14M3 10h14M3 14.5h14" />
+          </svg>
+          <span>{t("menuShort")}</span>
+        </button>
       </div>
     </div>
   );
 }
 
 /**
- * Student frame navigation: a fixed sidebar from 1024 px and a top bar with a
- * modal drawer below it. Both render the same content.
+ * Student frame navigation: a sidebar from 1024 px. Below it, a top bar with the
+ * search, a bottom bar with the main sections and a modal drawer with the
+ * same content as the sidebar.
  */
 export function StudentSidebar(props: SidebarProps) {
   const t = useTranslations("StudentShell");
@@ -279,37 +331,22 @@ export function StudentSidebar(props: SidebarProps) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background px-4 py-2 lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background px-4 py-1.5 lg:hidden">
         <Link
           href={STUDENT_HOME_PATH}
           className="rounded-md text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <Logotipo label={t("logoLabel")} width={104} height={32} />
+          <Logotipo label={t("logoLabel")} width={128} height={32} />
         </Link>
         <div className="flex items-center gap-1">
           <CommandTrigger compact />
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => drawer.current?.showModal()}
-            className="flex size-11 items-center justify-center rounded-md text-foreground hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <span className="sr-only">{t("openMenu")}</span>
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M3 5.5h14M3 10h14M3 14.5h14" />
-            </svg>
-          </button>
         </div>
       </div>
+      <BottomBar
+        navigation={props.navigation}
+        pathname={pathname}
+        onOpenMenu={() => drawer.current?.showModal()}
+      />
 
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: only the backdrop click; keyboard users close it with Escape (native dialog) or the close button. */}
       <dialog
@@ -322,13 +359,13 @@ export function StudentSidebar(props: SidebarProps) {
           // A click on the backdrop (the dialog itself) closes it.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
+        className="m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-stone p-0 text-foreground backdrop:bg-black/40 lg:hidden"
       >
         <div className="flex justify-end px-3 pt-3">
           <button
             type="button"
             onClick={() => drawer.current?.close()}
-            className="flex size-11 items-center justify-center rounded-md hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex size-11 items-center justify-center rounded-md hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span className="sr-only">{t("closeMenu")}</span>
             <svg
@@ -354,7 +391,7 @@ export function StudentSidebar(props: SidebarProps) {
 
       <aside
         ref={sidebar}
-        className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block"
+        className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r bg-stone lg:block"
       >
         <SidebarContent {...props} pathname={pathname} />
       </aside>
