@@ -149,7 +149,11 @@ export default async function StudentProposalDraftPage({
 
   return (
     <div className="flex flex-col gap-7">
-      <ProposalFrameView frame={frame} draftId={draft.id} />
+      <ProposalFrameView
+        frame={frame}
+        draftId={draft.id}
+        revision={draft.revision}
+      />
 
       <div className="flex flex-wrap items-start gap-7">
         <div className="min-w-0 flex-[999_1_560px]">
