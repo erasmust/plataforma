@@ -44,12 +44,14 @@ function extensionAfter(operator: string, value: string) {
   return `${operator}(?:${pendingEnd}| ?(?:${value}|${missingValue}))`;
 }
 const symbolExtension = extensionAfter(symbol, operand);
-const joinedExtension = extensionAfter(conjunction, joinedValue);
 // A terminal group after a conjunction might be the whole rate, not just
 // a note on a pending value. Keep the pending veto unless the scan finds
 // a rate without a credit numerator or a separate credit alternative.
 const pendingOperand = `${conjunction} ?(?<pendingOperand>(?=${signedAmount})${trailingNote})`;
-const checkedJoin = `(?:${pendingOperand}|${joinedExtension}|${annotatedAlternative})`;
+// Short labels share the pending check but cannot introduce free-form
+// annotated alternatives, which can also be ordinary description prose.
+const joinedExtension = `(?:${pendingOperand}|${extensionAfter(conjunction, joinedValue)})`;
+const checkedJoin = `(?:${joinedExtension}|${annotatedAlternative})`;
 const extension = `(?:${symbolExtension}|${checkedJoin})`;
 const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
 const quantity = String.raw`\d+(?:[.,]\d+)?`;

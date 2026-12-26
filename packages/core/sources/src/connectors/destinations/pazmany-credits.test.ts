@@ -353,6 +353,10 @@ describe("FU-06 · single-course PDF credits", () => {
       ["4 days for (local credit or 2 LP)", false],
       ["[4 sessions for (local credit or 2 LP)]", false],
       ["(4 sessions for [local credit or 2 LP])", false],
+      ["[4 sessions for ((local credit) or 2 LP)]", false],
+      ["[4 sessions for ((local credit) or 2 LP) or 3 CFU]", true],
+      ["4 sessions (for (local credit) or 2 LP)", false],
+      ["4 sessions (for (exchange; optional) or 2 LP)", true],
       ["[4 sessions for (local credit or 2 LP) or 3 CFU]", true],
       ["[4 sessions for (local credit or 2 LP)] or 3 CFU", true],
       ["4 days (for local credit or 2 LP)", false],
@@ -429,12 +433,15 @@ describe("FU-06 · single-course PDF credits", () => {
       for (const [phrase, expected] of [
         ["and (4 sessions per 1 CP)", false],
         ["and [4 sessions for (local credit or 2 LP)]", false],
+        ["and [4 sessions for ((local credit) or 2 LP)]", false],
+        ["and [4 sessions for ((local credit) or 2 LP) or 3 CFU]", true],
         ["or [4 sessions (for local credit or 2 LP)]", false],
         ["and (4 sessions per 1 CP or 2 LP)", true],
         ["and [4 sessions for (local credit or 2 LP) or 3 CFU]", true],
         ["and (4)", true],
         ["and (4 for exchange)", true],
         ["and [4 for (exchange)]", true],
+        ["and [4 for (exchange or 2 LP)]", true],
         ["and (4 ECTS per term)", true],
         ["and 4 ECTS are mentioned in the summary.", false],
       ] as const) {
@@ -1304,9 +1311,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.13");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.14");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.13",
+      "pazmany-itk-pdf-norm@1.3.14",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

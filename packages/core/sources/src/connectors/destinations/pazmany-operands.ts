@@ -19,6 +19,7 @@ const unit = new RegExp(`^${creditUnit}$`, "iu");
 const distributive = /for (?:each|every)/.source;
 const rateWord = new RegExp(`^(?:per|for|${distributive})$`, "i");
 const separator = new RegExp(`^(?:${conjunction}|${operatorChar}|[,:])$`, "iu");
+const punctuation = /^[.;!?]$/;
 // Consume both ends of a range together. Its dash cannot start an alternative.
 const range = `${number}(?: ?(?:[-−‐‑‒–—]|to|bis) ?${number})*`;
 const tokens = new RegExp(
@@ -53,6 +54,16 @@ type Group = {
   awaitingUnit: boolean;
 };
 
+// A bare "for" can introduce a qualifier. A unit in a later alternative
+// cannot confirm the rate on behalf of the first operand.
+function firstOperandHasUnit(denominator: string): boolean {
+  for (const [token] of denominator.matchAll(tokens)) {
+    if (unit.test(token)) return true;
+    if (separator.test(token) || punctuation.test(token)) break;
+  }
+  return false;
+}
+
 function vetoesCredit(phrase: string, pending: boolean): boolean {
   const nextAmount = new RegExp(` ?${signedAmount}`, "iy");
   const ends = groupEnds(phrase);
@@ -68,9 +79,19 @@ function vetoesCredit(phrase: string, pending: boolean): boolean {
     const end = ends.get(index);
     if (end !== undefined) {
       const first = index + (phrase[index + 1] === " " ? 2 : 1);
-      // The completed rate is workload. A following group can introduce
-      // a separate alternative, as in "per [1 CP or 2 LP] (or 3 CFU)".
       if (operand === "denominator") {
+        // Resolve the unit before skipping the denominator. A leading
+        // marker owns its enclosing group, otherwise stop at this close.
+        if (
+          (pending || note?.awaitingUnit) &&
+          firstOperandHasUnit(phrase.slice(first, end))
+        ) {
+          pending = false;
+          if (note?.awaitingUnit) {
+            skipUntil = note.end;
+            continue;
+          }
+        }
         skipUntil = end;
         operand = "workload";
       }
@@ -78,7 +99,7 @@ function vetoesCredit(phrase: string, pending: boolean): boolean {
     } else if (index === note?.end) {
       operand = note.operand;
       notes.pop();
-    } else if (/^[.;!?]$/.test(token)) {
+    } else if (punctuation.test(token)) {
       // Punctuation ends only the current phrase. A unit outside a closed
       // qualifier still belongs to the amount before it.
       if (!note) break;
