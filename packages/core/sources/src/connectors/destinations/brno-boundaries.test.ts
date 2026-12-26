@@ -56,10 +56,13 @@ async function check(body: string, name = title) {
 }
 
 describe.each([
-  "Instructor: FictitiousMarker",
-  "<strong>Instructor: FictitiousMarker</strong>",
-  "Study maps. <small>Lecturer: FictitiousMarker</small>",
-])("FU-03 · language after %s", (staff) => {
+  { staff: "Instructor: FictitiousMarker", partial: false },
+  { staff: "<strong>Instructor: FictitiousMarker</strong>", partial: false },
+  {
+    staff: "Study maps. <small>Lecturer: FictitiousMarker</small>",
+    partial: true,
+  },
+])("FU-03 · language after $staff", ({ staff, partial }) => {
   const clean = "<p>Teaching language: English</p>";
   const qualified = "Teaching language (only upon request)";
   const contact = '<a href="/person/42">FictitiousContact</a>';
@@ -69,6 +72,9 @@ describe.each([
   };
   const citations = (result: Awaited<ReturnType<typeof readCard>>) => {
     expect(result.fields).toMatchObject({ title, period: "Winter" });
+    expect(result.fragments.filter((f) => f.field === "period")).toHaveLength(
+      1,
+    );
     const texts: string[] = [];
     for (const { field, text, locator } of result.fragments) {
       if (field !== "languages" && field !== "period") continue;
@@ -96,7 +102,7 @@ describe.each([
       );
       expect(citations(result)).toEqual(["English", "English", qualified]);
       expect(result.projection?.text).toContain(line);
-      expect(result.projection?.partial).toBe(staff.startsWith("Study"));
+      expect(result.projection?.partial).toBe(partial);
       const absent = await readCard(card("", first));
       expect(result.fp.normalizedTextSha256).not.toBe(
         absent.fp.normalizedTextSha256,
@@ -104,8 +110,28 @@ describe.each([
     },
   );
 
+  it.each([true, false])(
+    "keeps both offers in source order with a conflicting condition (first=%s)",
+    async (first) => {
+      const label = "Language of instruction (if approved)";
+      const result = await readCard(card(`${label}: Czech`, first));
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toEqual(
+        expect.arrayContaining([
+          "doubtful:languages:conditional_language",
+          "doubtful:languages:conflicting_values",
+        ]),
+      );
+      expect(citations(result)).toEqual(
+        first ? ["Czech", "English", label] : ["English", "Czech", label],
+      );
+    },
+  );
+
   it.each([
     `Teaching language: English ${contact}`,
+    `Teaching language: English ${contact}<br>FictitiousTail`,
+    `${qualified}: English ${contact}<br>FictitiousTail`,
     `Language of instr${contact}uction: Czech`,
     `${qualified}: ${contact}`,
     "Teaching language (FictitiousCondition): English",
