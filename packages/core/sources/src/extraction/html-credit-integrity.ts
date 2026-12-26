@@ -188,8 +188,9 @@ function academicRow(
         value &&
         cell.node.nextElementSibling === value.node &&
         !value.node.querySelector(".row_header") &&
-        !AFTER.test(value.text) &&
-        !detectExplicitCreditSystem(value.text)
+        !value.text
+          .split("\n")
+          .some((line) => AFTER.test(line) || detectExplicitCreditSystem(line))
       )
         i++;
       continue;

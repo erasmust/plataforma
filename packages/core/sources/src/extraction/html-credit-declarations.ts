@@ -632,8 +632,7 @@ function sectionSpans(
 // neighbouring pair and its verified value position. An operator or a unit
 // serialized as a label must never delimit an academic field.
 function independentPeers(section: StructuredSection) {
-  const starts = new Set<number>();
-  const ends = new Set<number>();
+  const fields: { start: number; end: number }[] = [];
   for (const { label, value, valueOffset, selector } of section.pairs) {
     if (
       !selector ||
@@ -652,10 +651,32 @@ function independentPeers(section: StructuredSection) {
         start >= 0 &&
         section.text.startsWith(label + separator + value, start)
       ) {
-        starts.add(start);
-        ends.add(valueOffset + value.length);
+        fields.push({ start, end: valueOffset + value.length });
+        break;
       }
     }
+  }
+  // Accept a chain only if verified pairs cover the entire remainder of
+  // the row. A further operand after a metadata field is still ambiguous.
+  const starts = new Set<number>();
+  const ends = new Set<number>();
+  const { text } = section;
+  fields.sort((a, b) => a.start - b.start);
+  for (const { start, end } of fields) {
+    if (
+      !start ||
+      text[start - 1] === "\n" ||
+      (ends.has(start - 3) && text.startsWith(" | ", start - 3))
+    )
+      ends.add(end);
+  }
+  for (const { start, end } of fields.reverse()) {
+    if (
+      end === text.length ||
+      text[end] === "\n" ||
+      (starts.has(end + 3) && text.startsWith(" | ", end))
+    )
+      starts.add(start);
   }
   return { starts, ends };
 }
@@ -666,10 +687,9 @@ function sectionCitations(
   locate: ReturnType<typeof expansionLocator>,
 ) {
   const declarations = [];
-  const peers =
-    spans.length && section.text.includes(" | ")
-      ? independentPeers(section)
-      : undefined;
+  const peers = spans.some(({ pair }) => pair)
+    ? independentPeers(section)
+    : undefined;
   for (const [index, span] of spans.entries()) {
     const next = spans[index + 1];
     const limit = next?.start ?? section.text.length;
@@ -685,24 +705,33 @@ function sectionCitations(
         return null;
     }
     if (span.pair) {
-      const separator = ` | ${span.pair.label} | `;
-      const before = span.start - separator.length;
-      if (
-        before >= 0 &&
-        section.text.startsWith(separator, before) &&
-        !peers?.ends.has(before) &&
-        spans[index - 1]?.end !== before
-      )
-        return null;
+      // A self-labelled cell uses a newline inside the cell. The parser
+      // separates cells with a colon in two-cell rows and pipes otherwise.
+      for (const gap of [" | ", ": "]) {
+        for (const separator of [" | ", "\n"]) {
+          const prefix = gap + span.pair.label + separator;
+          const before = span.start - prefix.length;
+          if (
+            before >= 0 &&
+            section.text.startsWith(prefix, before) &&
+            !peers?.ends.has(before) &&
+            spans[index - 1]?.end !== before
+          )
+            return null;
+        }
+        if (
+          section.text.startsWith(gap, span.end) &&
+          !peers?.starts.has(span.end + gap.length) &&
+          (!next?.pair ||
+            ![" | ", "\n"].some(
+              (separator) =>
+                section.text.slice(span.end, limit) ===
+                gap + next.pair?.label + separator,
+            ))
+        )
+          return null;
+      }
     }
-    if (
-      span.pair &&
-      section.text.startsWith(" | ", span.end) &&
-      !peers?.starts.has(span.end + 3) &&
-      (!next?.pair ||
-        section.text.slice(span.end, limit) !== ` | ${next.pair.label} | `)
-    )
-      return null;
     const end = extend(section.text, span.end, limit);
     const citation = cite(section, span, end, locate);
     if (!citation) return null;
