@@ -1654,6 +1654,9 @@ describe("FU-08 · language field inside a guarded staff block", () => {
 
   it.each([
     ["Language: Ficticio Uno"],
+    ["Language of instruction: Ficticio Dos."],
+    ["Language: GER / ENG.", "If requested by Ficticio Dos."],
+    ["Language: GER / ENG.", "Only if ten participants agree."],
     ["Language: GER / ENG Ficticio Dos"],
     ["Language: GER / ENG", "Ficticio Dos (Vertretung)"],
     ["GER / ENG"],
@@ -1728,6 +1731,35 @@ describe("FU-08 · qualified teaching language", () => {
   const englishDeclaration = "The language of instruction is English";
   const englishCondition = "if enough participants speak English.";
 
+  it("cites the whole condition through multiple reprinted headings", async () => {
+    const opening = `${englishDeclaration}.`;
+    const lead = "If demand is high,";
+    const tail = "it changes to German.";
+    await checkConditionalLanguage(
+      [
+        [englishMethods, opening],
+        [englishMethods, lead],
+        [englishMethods, tail],
+      ],
+      [
+        { page: 1, text: opening },
+        { page: 2, text: lead },
+        { page: 3, text: tail },
+      ],
+    );
+  });
+
+  it("keeps an open condition before a dedicated language heading", async () => {
+    const lead = "Nur auf Anfrage,";
+    await checkConditionalLanguage(
+      [[methods, lead], ["Lehrsprache: Englisch"]],
+      [
+        { page: 1, text: lead },
+        { page: 2, text: "Englisch" },
+      ],
+    );
+  });
+
   it.each([
     [
       "Content",
@@ -1739,6 +1771,7 @@ describe("FU-08 · qualified teaching language", () => {
       "The guide does not state whether the teaching language is English.",
     ],
     [englishMethods, "The teaching language is English?"],
+    [englishMethods, "The teaching language may be English."],
     [englishMethods, "Is the teaching language English?"],
     [englishMethods, "Language of instruction: English?"],
     [methods, "Die Unterrichtssprache ist Englisch?"],
@@ -1754,6 +1787,7 @@ describe("FU-08 · qualified teaching language", () => {
 
   it.each([
     [englishMethods, "If requested,", `${englishDeclaration}.`],
+    [englishMethods, "If requested, e.g.", `${englishDeclaration}.`],
     [
       englishMethods,
       "Only if min. ten students enroll,",
@@ -1782,6 +1816,8 @@ describe("FU-08 · qualified teaching language", () => {
 
   it.each([
     [englishMethods, englishDeclaration, englishCondition],
+    [englishMethods, `${englishDeclaration}.`, "It may also be German."],
+    [englishMethods, `${englishDeclaration}.`, "German is used on request."],
     [methods, declaration, condition],
     ["Lehrsprache", "Englisch", condition],
     [
@@ -1816,6 +1852,14 @@ describe("FU-08 · qualified teaching language", () => {
   it.each(
     [
       [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["If enrollment is low, seminars are online."],
+      ],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["The lab switches to distance learning if enrollment is low."],
+      ],
       [
         [englishMethods, `${englishDeclaration}.`],
         ["If enrollment is low, the lab runs online."],
