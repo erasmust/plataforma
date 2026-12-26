@@ -10,7 +10,7 @@
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
 
-**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Contrastar las tareas privadas y la revisión semestral de enlaces con los recorridos de llegada y regreso (#320 a #322). Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Tras el ensayo de dos estancias en memoria (#320 a #322), comprobar si al retomar una incidencia o el regreso se distingue la tarea personal de lo que debe confirmar el centro. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Mostrar el curso académico de cada edición en el catálogo. Verificar como visitante el curso, la fecha de captura, la fuente y el plan de la edición, y su ausencia en planes ajenos. La investigación de cohortes de #19 sigue separada.
 
@@ -151,6 +151,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M5-05 (#320 a #322). El ensayo ficticio separa los recordatorios de dos estancias del mismo titular. Al retomar una tarea se retira la cita si cambia su fecha o si discrepan las revisiones de la misma URL para la misma institución, campus, etapa y semestre.
 - 26/12/2026 · I1-14 (#24). La consulta pública del catálogo devuelve el curso académico de cada edición junto a la fecha y el enlace de su captura. Queda mostrar el curso y comprobar el recorrido como visitante.
 - 26/12/2026 · M7-01 (#415). La comparación interna de inventarios ficticios prepara el verificador una vez por llamada. Cada oferta conserva su posición, sus citas y los motivos de las carencias, también al repetir una sede.
 - 26/12/2026 · M6-02 y M7-04 (#521). El menú móvil mantiene visible el enlace con foco de teclado al cargar Inicio, reducir la altura o girar la pantalla. Si se desplaza a mano, respeta la posición hasta que cambia el foco.
@@ -160,4 +161,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · I1-09 (#501). En UAM y URJC, `enqueue --summary-markdown` crea o actualiza el resumen y rechaza las rutas que coinciden con el manifiesto antes de consultar el listado. Comprobado con datos ficticios.
 - 26/12/2026 · M6-02 y M7-04 (#517). Los códigos largos del perfil pasan a la línea siguiente en la barra lateral y en el menú móvil. La prueba comprueba que se leen completos en ambos temas.
 - 26/12/2026 · M6-12 (#498). La prueba del aviso de privacidad exige la prohibición de subir expedientes y notas, la finalidad de la selección académica y la posibilidad de borrarla.
-- 26/12/2026 · M6-10 (#500). En el Explorador móvil, Entrar abre también la ficha del destino activo sin añadir pasos al historial. Escape devuelve el foco a la fila. En escritorio, Entrar sigue llevando al encabezado del detalle.
