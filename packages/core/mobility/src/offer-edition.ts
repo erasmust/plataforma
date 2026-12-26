@@ -15,6 +15,7 @@ import {
   type AssertionEvidenceRef,
   type CaptureIndex,
   indexCaptures,
+  lookupUniqueCapture,
   type PublicSourceCaptureRecord,
   safeIdentifier,
   verifyIndexedAssertion,
@@ -132,6 +133,10 @@ function checkGuide(
     version.institutionId,
   ]);
   if (result.status !== "accredited") return pending(result.reason);
+  // The latest review can postdate publication, the extraction cannot.
+  const capture = lookupUniqueCapture(version.extractionId, index);
+  if (!capture.ok || capture.record.extractedAt > version.publishedAt)
+    return pending("guide_source_mismatch");
   const field = result.citation.fragmentField;
   if (
     (field !== "code" && field !== "title") ||
@@ -217,7 +222,16 @@ function resolveEdition(
   if (!edition || edition.editionId !== editionId || !safeIdentifier(editionId))
     return pending("missing_edition");
   const linked = checkLink(offer, edition, rows, index);
-  if (linked.status !== "accredited") return linked;
+  if (linked.status !== "accredited" && linked.reason !== "guide_year_mismatch")
+    return linked;
+  if (
+    !offerScopeKey({
+      ...offer.reference.scope,
+      academicYear: edition.academicYear,
+    }) ||
+    edition.institutionId !== offer.reference.scope.destinationInstitutionId
+  )
+    return pending("guide_edition_mismatch");
   const publication = rows.published.get(id);
   if (publication === null) return pending("ambiguous_publication");
   if (!publication) return pending("missing_publication");
@@ -225,6 +239,7 @@ function resolveEdition(
     return pending("ambiguous_publication");
   const guide = checkGuide(edition, publication, index);
   if (guide.status !== "accredited") return guide;
+  if (linked.status !== "accredited") return linked;
   return {
     ...linked,
     reference: structuredClone(linked.reference),

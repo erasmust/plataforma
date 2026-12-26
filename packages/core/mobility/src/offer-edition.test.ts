@@ -260,9 +260,6 @@ describe("D39 reviewed links for exact editions", () => {
         ],
       }),
     ).toEqual(pending("guide_edition_mismatch"));
-    expect(
-      resolve({ editions: [{ ...edition, academicYear: "2025-26" }] }),
-    ).toEqual({ ...pending("guide_year_mismatch"), guideYear: "2025-26" });
     for (const change of [
       { status: "draft" },
       { periodNormalized: "S2" },
@@ -273,6 +270,46 @@ describe("D39 reviewed links for exact editions", () => {
         pending("edition_mismatch"),
       );
     }
+  });
+
+  it("only reports the year of a verified publication", () => {
+    const older = { ...edition, academicYear: "2025-26" };
+    expect(resolve({ editions: [older] })).toEqual(
+      pending("guide_edition_mismatch"),
+    );
+    expect(
+      resolve({
+        editions: [older],
+        publications: [
+          {
+            ...publication,
+            version: { ...publication.version, academicYear: "2025-26" },
+          },
+        ],
+      }),
+    ).toEqual({ ...pending("guide_year_mismatch"), guideYear: "2025-26" });
+    const invalid = { ...edition, academicYear: "curso desconocido" };
+    expect(
+      resolve({
+        editions: [invalid],
+        publications: [{ ...publication, version: invalid }],
+      }),
+    ).toEqual(pending("guide_edition_mismatch"));
+  });
+
+  it("requires the extraction to exist at publication even when reviewed again later", () => {
+    const read = (extractedAt: Date) =>
+      resolve({
+        captures: [
+          capture(),
+          listing,
+          { ...guide, extractedAt, reviewDecidedAt: new Date("2026-09-11") },
+        ],
+      });
+    expect(read(new Date("2026-09-10"))).toEqual(
+      pending("guide_source_mismatch"),
+    );
+    expect(read(new Date("2026-08-08")).status).toBe("accredited");
   });
 
   it("checks the independent publication when a coherent replacement is passed under the old id", () => {
@@ -429,6 +466,7 @@ describe("D39 reviewed links for exact editions", () => {
     if (result.status !== "ready") throw Error(result.reason);
     selector.siteId = "other";
     const first = result.resolve("edition");
+    expect(first.status).toBe("accredited");
     if (first.status !== "accredited") throw Error(first.reason);
     first.citation.reviewDecidedAt.setTime(0);
     first.guideCitation.reviewDecidedAt.setTime(0);
