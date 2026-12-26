@@ -215,6 +215,8 @@ test.describe("student drawer resizing", () => {
       await expect(profile).toBeFocused();
       await expect(profile).toBeInViewport({ ratio: 1 });
 
+      // A wheel event at the top edge does not move the drawer.
+      if (!loading) await panel.dispatchEvent("wheel", { deltaY: -1 });
       for (const viewport of [
         { width: 390, height: 520 },
         { width: 844, height: 390 },
@@ -230,6 +232,19 @@ test.describe("student drawer resizing", () => {
         await expect(placeholder).toHaveCount(0);
         await expect(profile).toBeInViewport({ ratio: 1 });
         await expect(profile).toBeFocused();
+      } else {
+        // Scrolling away deliberately takes precedence until focus changes.
+        await page.mouse.move(100, 100);
+        await page.mouse.wheel(0, -844);
+        await expect(panel).toHaveJSProperty("scrollTop", 0);
+        await page.setViewportSize({ width: 844, height: 360 });
+        await expect(profile).not.toBeInViewport();
+        await expect(profile).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        await expect(profile).toBeFocused();
+        await page.setViewportSize({ width: 844, height: 320 });
+        await expect(profile).toBeInViewport({ ratio: 1 });
       }
       await page.keyboard.press("Escape");
       await expect(open).toBeFocused();
