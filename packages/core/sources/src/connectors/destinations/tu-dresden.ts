@@ -75,7 +75,7 @@ const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE}${ROLE_SCOPE}(?:\s+(?:is|are)\b|
 // Clocks, dates and abbreviations can precede an agent, even when they
 // include punctuation. Do not treat arbitrary field separators as adjuncts.
 const SCHEDULE_DOT =
-  /(?<=\b(?:am|on)\s(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}\.\s?(?:\d{1,2}|\p{L}{2,5})|\b[ap]\.m)\./iu;
+  /(?<=\b(?:am|on)\s(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}\.\s?(?:\d{1,2}|\p{L}{2,5})|\b\d{1,2}\s\p{L}{3,4}|\b[ap]\.m)\./iu;
 const INTERNAL_PUNCTUATION =
   /(?<=\d):(?=\s*\d{2}(?:[ap]m)?\b)|(?<=\d|(?<!\p{L})\p{L}|(?<!\p{L})[bcdfghjklmnpqrstvwxyz]{2,5}|\d\.\s\p{L}{2,4})\.|(?<=(?<!\p{L})\p{L}{2,4})\.(?=\s+(?:\d|by\b|von\b|durch\b))/iu;
 const ADJUNCT = String.raw`(?:(?:[^.!?;:]|${SCHEDULE_DOT.source}|(?!${SCHEDULE_DOT.source})(?:${INTERNAL_PUNCTUATION.source}))*?\s)?`;
@@ -100,8 +100,8 @@ const ACTIVE_MEDIUM = String.raw`(?:^|(?<=[.!?]\s))[^.!?:]+?\s(?:teaches|unterri
 // at the sentence boundary and require a teaching activity as its object.
 const SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
 // Either side of a role assignment can contain the person. Redact from
-// the subject boundary even when the predicate starts on the next line.
-const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${ACADEMIC_TITLES.source}[^.!?;:\n]+?\s+(?:(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+// the subject boundary even when the subject itself wraps across rows.
+const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${ACADEMIC_TITLES.source}[^.!?;:]+?\s+(?:(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
 // Apply the same role and predicate grammar to intact rows and to the
 // attribution scan across columns, headings and physical page breaks.
 const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
