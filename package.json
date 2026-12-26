@@ -27,6 +27,7 @@
     "admin:repair-memberships": "pnpm --filter @ea/worker run admin:repair-memberships",
     "admin:prune-identity": "pnpm --filter @ea/worker run admin:prune-identity",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:integration:parallel": "node scripts/integration-parallel.mjs",
     "test:e2e": "playwright test",
     "test:e2e:parallel": "node scripts/e2e-parallel.mjs",
     "jobs:smoke": "pnpm --filter @ea/worker run jobs:smoke",
