@@ -732,7 +732,7 @@ test("a bookmark never selects one of two offers by position and the saved offer
   const detail = page.getByRole("region", { name: scenario.destReadyName });
   // The alternative offer is not an additional destination or analysis.
   const coverage = page.getByText(
-    "En tu historial visible hay 0 destinos con último análisis completo y 0 con análisis parcial, sobre 2 destinos ofertados.",
+    "2 destinos ofertados · 0 con análisis completo · 0 con análisis parcial",
     { exact: true },
   );
   await expect(coverage).toBeVisible();

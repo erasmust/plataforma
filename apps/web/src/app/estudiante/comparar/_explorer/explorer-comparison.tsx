@@ -159,12 +159,7 @@ export async function ExplorerComparison({
         const row = rows[column];
         return (
           <Fragment key={row?.id}>
-            <FitStatus
-              cell={c}
-              course={title}
-              destination={row?.name ?? ""}
-              narrow={rows.length > 2}
-            />
+            <FitStatus cell={c} course={title} destination={row?.name ?? ""} />
             {c.titles.length ? (
               <span className="block text-sm text-pretty text-ink-2">
                 {c.titles.join(" + ")}
@@ -253,7 +248,7 @@ export async function ExplorerComparison({
           {t("swipe")}
         </p>
       ) : null}
-      <div className="relative min-w-0 snap-x snap-proximity overflow-x-auto p-1">
+      <div className="relative min-w-0 snap-x snap-proximity scroll-px-1 overflow-x-auto p-1">
         <table
           aria-label={t("comparisonTitle")}
           className={`block w-full md:table md:table-fixed ${rows.length === 3 ? "min-w-[524px]" : "min-w-[344px]"}`}

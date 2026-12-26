@@ -144,13 +144,10 @@ export async function FitStatus({
   cell,
   course,
   destination,
-  narrow = false,
 }: {
   cell: FitCell;
   course: string;
   destination: string;
-  /** Three columns on a phone: the icon goes above its word. */
-  narrow?: boolean;
 }) {
   const t = await getTranslations("StudentExplorer");
   const body = (
@@ -159,7 +156,7 @@ export async function FitStatus({
         {t("fitContext", { course, destination })}{" "}
       </span>
       <span
-        className={`flex items-start gap-x-1.5 text-xs font-semibold ${narrow ? "max-sm:flex-col" : ""} ${STATUS_TEXT[cell.status]}`}
+        className={`flex items-start gap-x-1.5 text-xs font-semibold ${STATUS_TEXT[cell.status]}`}
       >
         <span className="mt-[3px]">
           <StatusIcon status={cell.status} size={12} />

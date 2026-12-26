@@ -193,7 +193,7 @@ describe("destinations chosen to compare (M6-20)", () => {
     );
     expect(html).toContain(es.StudentExplorer.swipe);
     expect(html).toContain(
-      "relative min-w-0 snap-x snap-proximity overflow-x-auto",
+      "relative min-w-0 snap-x snap-proximity scroll-px-1 overflow-x-auto",
     );
     expect(html.match(/scope="col"/g)).toHaveLength(3);
     expect(html.match(/Hasta el 20 de diciembre/g)).toHaveLength(1);
