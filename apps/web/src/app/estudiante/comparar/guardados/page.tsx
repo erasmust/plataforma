@@ -19,7 +19,6 @@ import { ViewTitle } from "../_explorer/explorer-keys";
 import {
   buttonClass,
   primaryButton,
-  targetLink,
   UnreadNotice,
 } from "../_explorer/explorer-parts";
 import { type Pending, pendingOf } from "../_explorer/fit";
@@ -105,11 +104,11 @@ async function FinalistCard({
         <Link
           href={row.href}
           draggable={false}
-          className="relative block h-[170px] overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring lg:h-[230px]"
+          className="relative block h-[156px] overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring lg:h-[196px]"
         >
-          <DestinationArt name={row.name} />
+          <DestinationArt name={row.name} className={drawn ? "" : "pb-16"} />
           <span
-            className={`absolute inset-x-0 bottom-0 flex flex-col px-[18px] pt-10 pb-3.5 ${drawn ? "bg-linear-to-t from-black/75 via-black/60 via-65% to-transparent text-white" : "text-foreground"}`}
+            className={`absolute inset-x-0 bottom-0 flex flex-col px-[18px] pt-10 pb-3.5 ${drawn ? "bg-linear-to-t from-black/70 via-black/50 via-55% to-transparent text-white" : "text-foreground"}`}
           >
             <span className="text-[23px] leading-[1.2] font-semibold tracking-[-0.03em] [overflow-wrap:anywhere] lg:text-[27px]">
               {row.name}
@@ -147,12 +146,18 @@ async function FinalistCard({
       <DestinationNote item={item} className="mx-[18px] border-t" />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 px-[18px] pt-1 pb-3.5">
         {a.kind === "sin_analisis" ? (
-          <Link href={row.href} className={`${targetLink} text-sm`}>
+          <Link
+            href={row.href}
+            className={`inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-4 hover:text-accent-text md:min-h-8 ${FOCUS}`}
+          >
             {t("open")}
             <span className="sr-only">: {row.name}</span>
           </Link>
         ) : (
-          <Link href={a.href} className={`${targetLink} text-sm`}>
+          <Link
+            href={a.href}
+            className={`inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-4 hover:text-accent-text md:min-h-8 ${FOCUS}`}
+          >
             {t("openAnalysis")}
             <span className="sr-only">: {row.name}</span>
           </Link>

@@ -176,7 +176,16 @@ export function MapPane({
     const watch = new ResizeObserver(settle);
     watch.observe(el);
     if (card.current) watch.observe(card.current);
-    return () => watch.disconnect();
+    if (layer.current) watch.observe(layer.current);
+    // The names change width with their typeface.
+    let gone = false;
+    document.fonts.ready.then(() => {
+      if (!gone) settle();
+    });
+    return () => {
+      gone = true;
+      watch.disconnect();
+    };
   }, [view, pins, origin, selected]);
 
   // The card takes the focus when it opens, and its country gets it back.

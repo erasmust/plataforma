@@ -271,7 +271,7 @@ export default async function MapPage({
     <div className="flex flex-col bg-surface lg:grid lg:h-dvh lg:grid-cols-[minmax(360px,0.72fr)_minmax(0,1fr)]">
       <div className="contents lg:block lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
         <header className="order-0 px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
-          <h1 className="text-[24px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground lg:text-[20px]">
+          <h1 className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground ">
             {course ? t("title") : t("titleEmpty")}
           </h1>
           <div className="mt-3.5 flex flex-wrap gap-2">
@@ -439,7 +439,7 @@ export default async function MapPage({
         legend={
           <ul
             aria-label={t("legend")}
-            className="flex flex-wrap gap-x-4 gap-y-1 rounded-[8px] bg-surface/95 px-3 py-2 text-[13px] text-muted-foreground"
+            className="flex flex-wrap gap-x-3 gap-y-0.5 rounded-[8px] bg-surface/95 px-2.5 py-1.5 text-xs lg:gap-x-4 lg:px-3 lg:py-2 lg:text-[13px] text-muted-foreground"
           >
             {MAP_STATUSES.map((status) => (
               <li key={status} className="flex items-center gap-1.5">

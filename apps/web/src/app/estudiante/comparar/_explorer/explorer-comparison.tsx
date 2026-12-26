@@ -625,9 +625,11 @@ export async function ExplorerComparison({
                       })}
                       aria-label={t("compareRemove", { destination: row.name })}
                       title={t("compareRemoveShort")}
-                      className={`absolute top-1.5 right-1.5 flex size-11 items-center justify-center rounded-[8px] bg-surface/95 text-foreground hover:bg-surface md:top-2.5 md:right-2.5 md:size-8 ${FOCUS}`}
+                      className={`group/x absolute top-0 right-0 flex size-11 items-center justify-center rounded-[8px] text-foreground md:top-1 md:right-1 ${FOCUS}`}
                     >
-                      <Icon name="close" size={16} strokeWidth={1.8} />
+                      <span className="flex size-7 items-center justify-center rounded-[7px] bg-surface/95 group-hover/x:bg-surface md:size-8">
+                        <Icon name="close" size={16} strokeWidth={1.8} />
+                      </span>
                     </ViewLink>
                   </span>
                 </td>
