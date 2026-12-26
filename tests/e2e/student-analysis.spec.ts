@@ -783,6 +783,8 @@ test("the partial reading keeps its evidence when the student deletes the select
     .getByRole("heading", { level: 1 })
     .getByRole("button")
     .nth(1);
+  // Before the list: a press outside closes it.
+  await openPipeline(page);
   await coursePart.click();
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
@@ -791,7 +793,6 @@ test("the partial reading keeps its evidence when the student deletes the select
     "No hubo lectura automática de las guías",
   );
   // Without a reading the page says so, and vouches for no quote.
-  await openPipeline(page);
   const main = page.getByRole("main");
   await expect(main).toContainText(
     "Sin lectura automática: parecido de temario, sin evaluar",

@@ -4,7 +4,7 @@ import type { ProposalSnapshot } from "@ea/mobility";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { TEXT_ACTION } from "../proposal-ui";
-import { setDraftLocked, useDraftDirty } from "./draft-dirty";
+import { setDraftLocked, useDraftDirty, useDraftLocked } from "./draft-dirty";
 
 /**
  * «Recuperar esta versión»: copies a saved version into the draft. The
@@ -23,12 +23,14 @@ export function RestoreVersion({
 }) {
   const t = useTranslations("StudentProposalVersions");
   const dirty = useDraftDirty();
+  // Only one version at a time.
+  const locked = useDraftLocked();
   const [state, setState] = useState<"idle" | "asking" | "working" | "error">(
     "idle",
   );
 
   async function restore() {
-    if (dirty) return;
+    if (dirty || locked) return;
     setState("working");
     setDraftLocked(true);
     try {
@@ -72,7 +74,7 @@ export function RestoreVersion({
           <button
             type="button"
             onClick={restore}
-            disabled={dirty || state === "working"}
+            disabled={dirty || locked || state === "working"}
             className={TEXT_ACTION}
           >
             {t(state === "working" ? "restoring" : "restoreConfirm")}
@@ -93,7 +95,7 @@ export function RestoreVersion({
       <button
         type="button"
         onClick={() => setState("asking")}
-        disabled={dirty}
+        disabled={dirty || locked}
         aria-label={t("restoreNamed", { number })}
         className={TEXT_ACTION}
       >

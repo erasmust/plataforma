@@ -388,6 +388,9 @@ async function otherDestinations({
           ?.find((c) => c.courseId === courseId),
       );
       const cell = cells[0];
+      // A block says what its weakest course says.
+      const weakest = cells.findIndex((c) => c?.status !== "recomendada");
+      const status = (weakest < 0 ? cell : cells[weakest])?.status;
       return {
         id,
         name,
@@ -395,9 +398,9 @@ async function otherDestinations({
         href:
           cell?.href ??
           `/estudiante/analisis/${explorer.latest.get(id)}${courseIds[0] ? `?bloque=curso-${courseIds[0]}` : ""}`,
-        status: cell?.status ?? ("sin_analisis" as const),
-        review: cell?.needsReview ?? false,
-        previous: cell?.previous ?? false,
+        status: status ?? ("sin_analisis" as const),
+        review: cells.some((c) => c?.needsReview),
+        previous: cells.some((c) => c?.previous),
         titles: [...new Set(cells.flatMap((c) => c?.titles ?? []))],
         // Every course of the block, not just the first one.
         recommended:

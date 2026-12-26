@@ -243,7 +243,11 @@ export function planView(input: PlanInput): PlanView {
         // Two courses may be offered the same one: it answers both.
         if (!shared.blockId && !shared.suggestedBy.includes(offer.id)) {
           shared.suggestedBy.push(offer.id);
-          shared.selected ||= offer.id === selectedOffer?.id;
+          if (offer.id === selectedOffer?.id) {
+            shared.selected = true;
+            // Opening it keeps the course in view.
+            shared.href = origin.href;
+          }
         }
         continue;
       }

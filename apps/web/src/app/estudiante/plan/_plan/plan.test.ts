@@ -151,12 +151,18 @@ describe("planView", () => {
             analysisBlock("2", ["b"], ["x"]),
           ],
         },
+        selected: "b",
       }),
     );
     expect(view.completion).toEqual(["1"]);
     // Both keep the evaluation of the analysis when joined to it.
     expect(view.destinations).toMatchObject([
-      { key: "x", suggestedBy: ["1", "2"] },
+      {
+        key: "x",
+        suggestedBy: ["1", "2"],
+        selected: true,
+        href: "?asignatura=b",
+      },
     ]);
   });
 
