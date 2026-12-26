@@ -974,3 +974,356 @@ describe("M5-05 · procedencia de la versión", () => {
     },
   );
 });
+
+describe("M5-05 · seguimiento de dos estancias del titular", () => {
+  const links = southLinks;
+  const instructions = southGuidance;
+  const all = [guide, back, links.arrival, links.return];
+  const first = all.flatMap((link) =>
+    reviewSemester(link, "2031-1", all, () => 200),
+  );
+  const history = [
+    ...first,
+    ...reviewSemester(
+      guide,
+      "2031-2",
+      [{ ...guide, instructionsVerifiedAt: "2031-08-20" }],
+      () => 200,
+    ),
+    ...reviewSemester(back, "2031-2", all, () => 404),
+    ...reviewSemester(links.arrival, "2031-2", all, () => 200),
+    ...reviewSemester(links.return, "2031-2", all, () => 200),
+  ];
+  const later = Date.parse("2031-09-01T10:00:00Z");
+  const postponed = { kind: "schedule", remindAt: later } as const;
+
+  it("alterna A/B/A sin perder la incidencia, el canal ni el pendiente", () => {
+    const a = journey();
+    const b = journey({ links, instructions });
+    expect(
+      a.update(
+        owner,
+        "choice",
+        choice,
+        a.prepare(a.read(owner, "choice", choice), complete),
+      ),
+    ).toBe("updated");
+    expect(b.read(owner, "choice", choice).completedAt).toBeNull();
+    expect(
+      a.update(
+        owner,
+        "arrival",
+        arrival,
+        a.prepare(a.read(owner, "arrival", arrival), {
+          kind: "schedule",
+          remindAt: stay.getTime(),
+        }),
+      ),
+    ).toBe("updated");
+    expect(
+      a.update(
+        owner,
+        "incident",
+        arrival,
+        a.prepare(a.read(owner, "incident", arrival), complete),
+      ),
+    ).toBe("updated");
+    expect(
+      b.update(
+        owner,
+        "arrival",
+        arrival,
+        b.prepare(b.read(owner, "arrival", arrival), postponed),
+      ),
+    ).toBe("updated");
+    const untouched = b.resume(owner, "arrival", stay, "2031-1", first);
+    expect(untouched).toMatchObject({
+      evidence: instructions.arrival,
+      reminderDue: false,
+      review: { campus: "south" },
+    });
+    expect(b.read(owner, "incident", stay).completedAt).toBeNull();
+    expect(a.read(owner, "incident", stay)).toMatchObject({
+      action: "collect-evidence",
+      completedAt: arrival.getTime(),
+      responsible: owner.userId,
+      pending: pending("resolution"),
+    });
+    const recovered = a.resume(owner, "arrival", stay, "2031-1", first);
+    expect(recovered).toMatchObject({
+      evidence: welcome,
+      reminderDue: true,
+      pending: pending("registration"),
+      responsible: owner.userId,
+      review: {
+        campus: "north",
+        reviewer: "team",
+        instructionsVerifiedAt: "2031-01-10",
+      },
+    });
+    const postpone = a.prepare(recovered, postponed);
+    expect(a.update(owner, "arrival", stay, postpone)).toBe("updated");
+    expect(a.update(owner, "arrival", stay, postpone)).toBe("stale");
+    expect(
+      a.update(owner, "arrival", stay, a.prepare(recovered, complete)),
+    ).toBe("stale");
+    expect(b.resume(owner, "arrival", stay, "2031-1", first)).toEqual(
+      untouched,
+    );
+    expect(
+      a.update(
+        owner,
+        "return",
+        departure,
+        a.prepare(a.read(owner, "return", departure), complete),
+      ),
+    ).toBe("updated");
+    expect(a.resume(owner, "return", departure, "2031-1", first)).toMatchObject(
+      {
+        evidence: certificate,
+        completedAt: departure.getTime(),
+        pending: pending("closure"),
+      },
+    );
+    for (const reviews of [history, history.toReversed()]) {
+      const current = a.resume(
+        owner,
+        "arrival",
+        new Date(later - 1),
+        "2031-2",
+        reviews,
+      );
+      expect(current).toMatchObject({
+        evidence: null,
+        reminderDue: false,
+        remindAt: later,
+        revision: 2,
+        pending: pending("registration"),
+        review: {
+          status: "reachable",
+          campus: "north",
+          instructionsVerifiedAt: "2031-08-20",
+        },
+      });
+      expect(
+        a.resume(owner, "arrival", new Date(later), "2031-2", reviews),
+      ).toEqual({ ...current, reminderDue: true });
+      expect(
+        b.resume(owner, "arrival", followUp, "2031-2", reviews),
+      ).toMatchObject({
+        evidence: instructions.arrival,
+        revision: 1,
+        review: { campus: "south" },
+      });
+      expect(
+        a.resume(owner, "return", followUp, "2031-2", reviews),
+      ).toMatchObject({
+        completedAt: departure.getTime(),
+        responsible: owner.userId,
+        evidence: null,
+        review: {
+          campus: "north",
+          status: "broken",
+          instructionsVerifiedAt: "2031-01-12",
+        },
+        pending: pending("closure"),
+      });
+      expect(
+        b.resume(owner, "return", followUp, "2031-2", reviews),
+      ).toMatchObject({
+        evidence: instructions.return,
+        revision: 0,
+        completedAt: null,
+        review: { campus: "south" },
+        pending: pending("closure"),
+      });
+    }
+    expect(
+      a.update(
+        owner,
+        "return",
+        followUp,
+        a.prepare(a.read(owner, "return", followUp), {
+          kind: "reopen",
+          remindAt: later,
+        }),
+      ),
+    ).toBe("updated");
+    expect(
+      a.resume(owner, "return", new Date(later), "2031-2", history),
+    ).toMatchObject({
+      completedAt: null,
+      revision: 2,
+      reminderDue: true,
+      evidence: null,
+      pending: pending("closure"),
+    });
+    expect(b.read(owner, "return", new Date(later)).revision).toBe(0);
+  });
+
+  it("revalida pertenencia antes de reintentar en A o B y antes de consultar el historial", () => {
+    const formerStudent: Actor = { ...owner, memberships: [] };
+    const revoked: Actor = {
+      ...owner,
+      memberships: owner.memberships.map((m) => ({
+        ...m,
+        revokedAt: followUp,
+      })),
+    };
+    const filter = vi.fn(() => {
+      throw new Error("historial consultado");
+    });
+    const guarded = Object.assign([...history], { filter });
+    for (const target of [journey(), journey({ links, instructions })]) {
+      for (const stage of ["arrival", "return"] as const) {
+        const finish = target.prepare(
+          target.read(owner, stage, departure),
+          complete,
+        );
+        expect(target.update(owner, stage, departure, finish)).toBe("updated");
+        const before = new Date(expires.getTime() - 1);
+        const snapshot = target.resume(owner, stage, before, "2031-2", history);
+        const retry = {
+          kind: "reopen",
+          remindAt: expires.getTime() + 1000,
+        } as const;
+        const reopen = target.prepare(snapshot, retry);
+        for (const [actor, now] of [
+          [revoked, followUp],
+          [formerStudent, followUp],
+          [owner, expires],
+          [{ ...owner, userId: "peer" }, before],
+        ] as const) {
+          expect(() =>
+            target.resume(actor, stage, now, "2031-2", guarded),
+          ).toThrow("forbidden");
+          expect(() => target.update(actor, stage, now, finish)).toThrow(
+            "forbidden",
+          );
+          expect(() => target.update(actor, stage, now, reopen)).toThrow(
+            "forbidden",
+          );
+        }
+        expect(target.resume(owner, stage, before, "2031-2", history)).toEqual(
+          snapshot,
+        );
+      }
+    }
+    expect(filter).not.toHaveBeenCalled();
+  });
+});
+
+it("dos estancias de idéntico ámbito admiten recordatorios distintos aun con la misma revisión", () => {
+  const x = journey();
+  const y = journey();
+  const due = departure.getTime() + 1000;
+  for (const [target, remindAt] of [
+    [x, due],
+    [y, due + 1000],
+  ] as const) {
+    expect(
+      target.update(
+        owner,
+        "return",
+        departure,
+        target.prepare(target.read(owner, "return", departure), {
+          kind: "schedule",
+          remindAt,
+        }),
+      ),
+    ).toBe("updated");
+  }
+  expect(x.read(owner, "return", new Date(due))).toMatchObject({
+    revision: 1,
+    reminderDue: true,
+  });
+  expect(y.read(owner, "return", new Date(due))).toMatchObject({
+    revision: 1,
+    reminderDue: false,
+  });
+  const fromX = x.prepare(x.read(owner, "return", new Date(due)), complete);
+  expect(y.update(owner, "return", new Date(due), fromX)).toBe("stale");
+  expect(() =>
+    y.update({ ...owner, userId: "peer" }, "return", new Date(due), fromX),
+  ).toThrow("forbidden");
+  expect(() => y.update(owner, "return", expires, fromX)).toThrow("forbidden");
+  expect(
+    y.update(
+      owner,
+      "return",
+      new Date(due),
+      y.prepare(y.read(owner, "return", new Date(due)), complete),
+    ),
+  ).toBe("updated");
+  expect(x.read(owner, "return", new Date(due + 1000))).toMatchObject({
+    remindAt: due,
+    revision: 1,
+    completedAt: null,
+    pending: pending("closure"),
+  });
+  expect(y.read(owner, "return", new Date(due + 1000))).toMatchObject({
+    remindAt: null,
+    revision: 2,
+    completedAt: due,
+    pending: pending("closure"),
+  });
+});
+
+it.each(["arrival", "return"] as const)(
+  "en %s ni una revisión del ámbito anterior ni una mezcla inversa cambian la procedencia",
+  (stage) => {
+    const original = structuredClone(southGuidance);
+    const links = structuredClone(southLinks);
+    const first = reviewSemester(
+      links[stage],
+      "2031-1",
+      [links[stage]],
+      () => 200,
+    );
+    const target = journey({ links, instructions: original });
+    const crossed = journey({ links, instructions: guidance });
+    const next = { ...links[stage], instructionVersion: "next" };
+    const reviewed = reviewSemester(links[stage], "2031-2", [next], () => 200);
+    const other = reviewSemester(
+      sources[stage],
+      "2031-2",
+      [sources[stage]],
+      () => 200,
+    );
+    original[stage].origin = guidance[stage].origin;
+    links[stage].instructionVersion = "next";
+    expect(target.resume(owner, stage, stay, "2031-1", first).evidence).toEqual(
+      southGuidance[stage],
+    );
+    expect(
+      crossed.resume(owner, stage, stay, "2031-1", first).evidence,
+    ).toBeNull();
+    const history = [...first, ...reviewed, ...other];
+    expect(
+      target.resume(owner, stage, followUp, "2031-2", history),
+    ).toMatchObject({
+      evidence: null,
+      review: { campus: "south", instructionVersion: "next" },
+    });
+    const origin = southGuidance[stage].origin;
+    if (!origin) throw new Error("Falta la procedencia ficticia del sur");
+    const corrected = journey({
+      links,
+      instructions: {
+        ...southGuidance,
+        [stage]: {
+          ...southGuidance[stage],
+          quote: "Consulta actualizada",
+          origin: { ...origin, instructionVersion: "next" },
+        },
+      },
+    });
+    expect(
+      corrected.resume(owner, stage, followUp, "2031-2", history).evidence
+        ?.quote,
+    ).toBe("Consulta actualizada");
+    expect(
+      corrected.resume(owner, stage, stay, "2031-1", history).evidence,
+    ).toBeNull();
+  },
+);
