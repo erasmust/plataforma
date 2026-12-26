@@ -51,6 +51,7 @@ type Line = {
   nodes: readonly Node[];
   text: string;
   evidence: boolean;
+  field?: "credit" | "independent";
   privateField?: "amount" | "other";
   labelled: boolean;
   metadata: boolean;
@@ -166,8 +167,14 @@ function followsOperand(text: string) {
   );
 }
 
-// Inspect the public edges of each discarded run after protectLines has
-// identified evidence. Only the presence of an amount can veto a capture.
+// Inventory protection also covers names and metadata. Only a credit field
+// or a loose fragment at a protected boundary can supply an operand. The
+// right edge may begin with a closing parenthesis outside the inventory.
+function operandEdge(line: Line, previous?: Line) {
+  if (line.field) return line.field === "credit";
+  return line.evidence || !!previous?.evidence;
+}
+
 function lostOperand(lines: readonly Line[]) {
   let before: Line | undefined;
   let section: Section | undefined;
@@ -181,16 +188,13 @@ function lostOperand(lines: readonly Line[]) {
     }
     if (line.privateField) {
       if (line.privateField === "amount") {
-        if (before?.evidence && opensOperand(before.text)) return true;
+        if (before && operandEdge(before) && opensOperand(before.text))
+          return true;
         removed = true;
       }
       continue;
     }
-    if (
-      removed &&
-      (before?.evidence || line.evidence) &&
-      followsOperand(line.text)
-    )
+    if (removed && operandEdge(line, before) && followsOperand(line.text))
       return true;
     removed = false;
     before = line;
@@ -447,7 +451,7 @@ function inventory(
   } = selectorInventory(scope, rules, selectorText);
   const ids = new Map<HTMLElement | null, string>();
   const observed: Line[] = [];
-  const labelledTitles = new Set<Section>();
+  const labelledTitles = new Map<Section, string | null>();
   const ancestors: Section[] = [];
   const creditLabel = (label: string) =>
     rules.some((rule) => matches(rule.labelPattern, label));
@@ -503,6 +507,9 @@ function inventory(
         privateField = whollyInside(contributors, privateCredits)
           ? discardedCredit(text)
           : "other";
+      const selectedCredit =
+        selected.size > 0 &&
+        contributors.some((node) => hasAncestor(node, selected));
       observed.push({
         section,
         text,
@@ -512,9 +519,8 @@ function inventory(
         contributors,
         uncovered,
         academic: cells && academicRow(cells, scope.profile?.pii),
-        evidence:
-          selected.size > 0 &&
-          contributors.some((node) => hasAncestor(node, selected)),
+        evidence: selectedCredit,
+        field: selectedCredit ? "credit" : undefined,
         labelled: false,
         metadata:
           staffLabel ||
@@ -549,8 +555,10 @@ function inventory(
       }
       line.labelled = true;
       if (creditLabel(label)) {
+        line.field = "credit";
         line.uncovered?.delete(source);
       } else {
+        line.field ??= "independent";
         // Empty headings still scope their child labels but emit no lines.
         const depth = line.section.path.findLastIndex((parent, index) =>
           rules.some(
@@ -564,8 +572,13 @@ function inventory(
         );
         if (depth < 0) return;
         const title = ancestors[depth + 1];
-        if (title && title.heading === line.section.path[depth])
-          labelledTitles.add(title);
+        if (title && title.heading === line.section.path[depth]) {
+          const known = labelledTitles.get(title);
+          labelledTitles.set(
+            title,
+            known === undefined || known === value ? value : null,
+          );
+        }
       }
       line.evidence = true;
       tokens.push(source, label, value);
@@ -620,7 +633,7 @@ function protectLines(
   lines: Line[],
   rules: readonly HtmlCreditRule[],
   titles: ReadonlyMap<HtmlCreditRule, Set<Node>>,
-  labelledTitles: ReadonlySet<Section>,
+  labelledTitles: ReadonlyMap<Section, string | null>,
   headings: ReadonlyMap<string, HTMLElement | null>,
   ownership: ReturnType<typeof syllabusScope>,
 ) {
@@ -709,6 +722,26 @@ function protectLines(
               (!numericProse && continuation(line)));
         }
         if (title) line.evidence = true;
+        // A corroborated name is a field boundary. A marked continuation
+        // after a protected line can still belong to an open declaration.
+        if (
+          (!sameSection && labelledTitles.get(section) === text) ||
+          ((!sameSection || !previous?.evidence) &&
+            marked &&
+            whollyInside(line.nodes, marked))
+        )
+          line.field ??= "independent";
+        // Titles may themselves declare credits after a comma, even if a
+        // colon in the title produced an inline pair.
+        if (line.evidence && (title || line.labelled)) {
+          const comma = text.indexOf(",");
+          if (
+            subtitle ||
+            /,\s*\(/.test(text) ||
+            (comma >= 0 && matches(heading.creditMarker, text.slice(comma + 1)))
+          )
+            line.field = "credit";
+        }
       } else if (
         !line.labelled &&
         !line.metadata &&
