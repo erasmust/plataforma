@@ -75,33 +75,69 @@ describe("D39 reviewed offer conditions", () => {
   });
 
   it("fills open bounds only from explicit application rows", () => {
+    const call = "Convocatoria de movilidad. Plazos en el anexo.";
+    const procedure = "Trámite A del 10 al 30 de septiembre.";
+    const record = capture();
+    for (const fragment of record.fragments) {
+      if (fragment.id === "call") fragment.text = call;
+      if (fragment.id === "item") fragment.text = procedure;
+    }
     const row = {
       ...offer(),
-      agreementValidUntil: null,
+      callSourceQuote: call,
       applicationOpensAt: null,
       applicationClosesAt: null,
-      callDeadlines: [{ ...item, startsAt: "2026-09-10" }],
+      callDeadlines: [
+        { ...item, startsAt: "2026-09-10", sourceQuote: procedure },
+      ],
     };
-    const read = createOfferConditionsVerifier(
-      [review({ offer: row, deadlines: [application] })],
-      [capture()],
-    );
+    const reader = (relation: "application" | "independent") =>
+      createOfferConditionsVerifier(
+        [
+          review({
+            offer: row,
+            callCitation: { ...ref("call"), sourceQuote: call },
+            deadlines: [
+              {
+                key: item.key,
+                relation,
+                citation: { ...ref("item"), sourceQuote: procedure },
+              },
+            ],
+          }),
+        ],
+        [record],
+      );
+    const read = reader("application");
     const on = (asOf: string) => read(scope, { ...data, asOf, offers: [row] });
     expect(on("2026-09-09")).toEqual(pending("not_yet_valid"));
     expect(on("2026-09-10").status).toBe("accredited");
     expect(on("2026-09-30").status).toBe("accredited");
     expect(on("2026-10-01")).toEqual(pending("expired"));
-    expect(
-      createOfferConditionsVerifier([review({ offer: row })], [capture()])(
-        scope,
-        { ...data, offers: [row] },
-      ),
-    ).toEqual(pending("missing_application_dates"));
+    expect(reader("independent")(scope, { ...data, offers: [row] })).toEqual(
+      pending("missing_application_dates"),
+    );
   });
 
   it.each([
-    [{ applicationOpensAt: null }, null],
-    [{ applicationClosesAt: null }, null],
+    [{ applicationOpensAt: null }, "Solicitud hasta el 31 de octubre."],
+    [{ applicationClosesAt: null }, "Solicitud desde el 1 de septiembre."],
+  ] as const)(
+    "accepts a single reviewed application bound %o",
+    (patch, sourceQuote) => {
+      const record = capture();
+      for (const fragment of record.fragments)
+        if (fragment.id === "call") fragment.text = sourceQuote;
+      const row = { ...offer(), ...patch, callSourceQuote: sourceQuote };
+      const read = createOfferConditionsVerifier(
+        [review({ offer: row, callCitation: { ...ref("call"), sourceQuote } })],
+        [record],
+      );
+      expect(read(scope, { ...data, offers: [row] }).status).toBe("accredited");
+    },
+  );
+
+  it.each([
     [{ callId: "" }, "invalid_condition_identity"],
     [{ programmeId: " " }, "invalid_condition_identity"],
     [{ agreementId: "invalid\u200b" }, "invalid_condition_identity"],
@@ -111,7 +147,7 @@ describe("D39 reviewed offer conditions", () => {
     [{ agreementValidUntil: "2026-08-31" }, "invalid_date"],
     [{ agreementValidUntil: "2026-09-30" }, "expired"],
     [{ applicationClosesAt: "2026-08-31" }, "invalid_date"],
-  ] satisfies [Partial<OfferDetail>, string | null][])(
+  ] satisfies [Partial<OfferDetail>, string][])(
     "checks reviewed conditions %o",
     (patch, reason) => {
       const row = { ...offer(), ...patch };
@@ -119,9 +155,7 @@ describe("D39 reviewed offer conditions", () => {
         [review({ offer: row })],
         [capture()],
       );
-      expect(read(scope, { ...data, offers: [row] })).toMatchObject(
-        reason ? pending(reason) : { status: "accredited" },
-      );
+      expect(read(scope, { ...data, offers: [row] })).toEqual(pending(reason));
     },
   );
 
@@ -269,6 +303,43 @@ describe("D39 reviewed offer conditions", () => {
     }
   });
 
+  it("requires the origin for the call and each deadline independently", () => {
+    const snapshot = review({
+      scopeCitation: { ...ref("scope"), extractionId: "partner" },
+      agreementCitation: { ...ref("agreement"), extractionId: "partner" },
+    });
+    const check = (move?: "call" | "item") => {
+      const partner = new Set(["scope", "agreement", move]);
+      const origin = capture();
+      const destination = {
+        ...capture(),
+        institutionId: "destination",
+        sourceId: "partner-source",
+        captureId: "partner-capture",
+        extractionId: "partner",
+        fragments: origin.fragments.filter((f) => partner.has(f.id)),
+      };
+      origin.fragments = origin.fragments.filter((f) => !partner.has(f.id));
+      const row = { ...snapshot };
+      if (move === "call")
+        row.callCitation = { ...ref(move), extractionId: "partner" };
+      if (move === "item")
+        row.deadlines = [
+          {
+            ...independent,
+            citation: { ...ref(move), extractionId: "partner" },
+          },
+        ];
+      return createOfferConditionsVerifier([row], [origin, destination])(
+        scope,
+        data,
+      );
+    };
+    expect(check().status).toBe("accredited");
+    expect(check("call")).toEqual(pending("source_institution_mismatch"));
+    expect(check("item")).toEqual(pending("source_institution_mismatch"));
+  });
+
   it("keeps sibling sites, periods and profiles separate", () => {
     for (const change of [
       { siteType: "centre" },
@@ -316,6 +387,7 @@ describe("D39 reviewed offer conditions", () => {
     record.fragments.length = 0;
     record.reviewDecidedAt.setTime(0);
     const first = check(scope, data);
+    expect(first).toEqual(verify(scope, data));
     if (first.status !== "accredited") throw new Error(first.reason);
     first.citations.scope.reviewDecidedAt.setTime(0);
     first.citations.deadlines.length = 0;
