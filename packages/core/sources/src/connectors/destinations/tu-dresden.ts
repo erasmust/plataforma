@@ -44,11 +44,11 @@ const LANGUAGE_QUALIFIER =
 const LANGUAGE_DECLARATION =
   /\b(?:(?:the|die)\s+)?(?:language\s+of\s+instruction|teaching\s+language|Unterrichtssprache|Lehrsprache)\b/i;
 const LANGUAGE_START = new RegExp(
-  LANGUAGE_DECLARATION.source + String.raw`|^Language(?=\s*:)`,
+  String.raw`${LANGUAGE_DECLARATION.source}|^Language(?=\s*:)`,
   "gim",
 );
 const LEADING_CONDITION = new RegExp(
-  "(?:^|[.!?])\\s*(" + LANGUAGE_QUALIFIER.source + ")",
+  String.raw`(?:^|[.!?])\s*(${LANGUAGE_QUALIFIER.source})`,
   "id",
 );
 // In a two-column row the second half of the heading can precede the
