@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { calendarMonths, daysBetween, timeline } from "./timeline";
+import {
+  type CalendarTarget,
+  calendarMonths,
+  calendarTargets,
+  daysBetween,
+  legendReach,
+  timeline,
+} from "./timeline";
 
 const today = "2026-12-20";
 const span = (
@@ -48,6 +55,37 @@ describe("M6-22 · timeline", () => {
     expect(
       timeline(today, [span("2028-12-20")]).ticks.length,
     ).toBeLessThanOrEqual(6);
+  });
+  it("explains only the marks on screen, including a past day of this month", () => {
+    const on = (date: string, opens = false): [string, CalendarTarget[]] => [
+      date,
+      [{ date, id: date, label: date, opens }],
+    ];
+    const days = new Map([
+      on("2026-12-15"),
+      on("2027-03-01"),
+      on("2027-06-01", true),
+    ]);
+    const reach = (month: string) =>
+      month === "2026-12" ? "always" : month === "2027-03" ? "wide" : "never";
+    expect(legendReach(days, today, reach)).toEqual({
+      past: "always",
+      closing: "wide",
+      opening: "never",
+    });
+    expect(legendReach(days, today, () => "always").opening).toBe("always");
+  });
+  it("leaves out of the calendar an event without a checkable date", () => {
+    const event = { id: "a", label: "Solicitud" };
+    expect(
+      calendarTargets([{ ...event, date: null, end: "2026-12-22" }]),
+    ).toEqual([]);
+    expect(
+      calendarTargets([{ ...event, date: "2026-12-21", end: "2026-12-22" }]),
+    ).toMatchObject([
+      { date: "2026-12-21", opens: true },
+      { date: "2026-12-22", opens: false },
+    ]);
   });
   it("lists the current month and only months with a date", () => {
     expect(
