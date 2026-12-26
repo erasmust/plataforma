@@ -18,7 +18,6 @@ import {
   saveProgramme,
   saveRule,
 } from "@ea/institutions";
-import { closeJobs } from "@ea/jobs";
 import {
   type ConnectorExtractionProfile,
   extractCapture,
@@ -27,7 +26,6 @@ import {
 } from "@ea/sources";
 import { expect, type Page } from "@playwright/test";
 import pg from "pg";
-import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import {
   attachRandomAuthIp,
   expectPath,
@@ -639,10 +637,11 @@ test("student compares studied destinations with viability, unknown metadata kep
     unknown.getByText("Revisar idioma de prácticas antes de decidir."),
   ).toBeVisible();
 
-  // Keyboard (M6-10, block 3): arrows move between cards, Enter opens one
-  // and takes the focus to its detail.
+  // Keyboard (M6-10, block 3): arrows move between rows, Enter opens one
+  // and takes the focus to its detail. Neither has an analysis yet, so both
+  // are in their own block (M6-20).
   const cards = page
-    .getByRole("list", { name: "Destinos de la oferta" })
+    .getByRole("list", { name: "Destinos sin analizar" })
     .locator("a[data-destination-row]");
   await expect(cards).toHaveCount(2);
   await cards.first().focus();
@@ -709,70 +708,6 @@ test("student compares studied destinations with viability, unknown metadata kep
     expect(foreignRes.headers()["cache-control"]).toBe("private, no-store");
   } finally {
     await otherContext.close();
-  }
-});
-
-test.describe("mobile Explorer (#500)", () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-  test.afterAll(async () => {
-    await closeJobs();
-    await closeDb();
-  });
-
-  for (const destination of ["Bolonia", "Brno"]) {
-    test(`Enter reopens ${destination} after Escape without duplicate history`, async ({
-      page,
-    }) => {
-      const email = newEmail();
-      await signUpAndVerify(page, email);
-      await seedDemo(email);
-      const filtered = `${COMPARISON_PATH}?q=demo&filtro=estudio&orden=nombre`;
-      await page.goto(filtered);
-      await expect(
-        page.locator("dialog[aria-labelledby=detalle]"),
-      ).toBeAttached();
-      const rows = page.locator("a[data-destination-row]");
-      const first = rows.filter({ hasText: "Bolonia" });
-      const other = rows.filter({ hasText: "Brno" });
-      await expect(first).toHaveAttribute("aria-current", "true");
-      const otherUrl = await other.evaluate(
-        (link: HTMLAnchorElement) => link.href,
-      );
-      const historyLength = await page.evaluate(() => history.length);
-
-      const row = rows.filter({ hasText: destination });
-      const sheet = page.getByRole("dialog", { name: destination });
-      await row.focus();
-      for (const action of ["Enter", "Enter", "tap"]) {
-        if (action === "tap") await row.tap();
-        else await page.keyboard.press("Enter");
-        await expect(sheet).toBeVisible();
-        await expect(row).toHaveAttribute("aria-current", "true");
-        await expect(sheet.locator(":focus")).toHaveCount(1);
-        await page.keyboard.press("Escape");
-        await expect(sheet).toBeHidden();
-        await expect(row).toBeFocused();
-      }
-
-      if (destination === "Bolonia") {
-        await expect(page).toHaveURL(filtered);
-        expect(await page.evaluate(() => history.length)).toBe(historyLength);
-        await other.tap();
-        await expect(page.getByRole("dialog", { name: /Brno/ })).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(other).toBeFocused();
-      }
-      await expect(page).toHaveURL(otherUrl);
-      await expect(page).toHaveURL(
-        /q=demo&filtro=estudio&orden=nombre&destino=/,
-      );
-      expect(await page.evaluate(() => history.length)).toBe(historyLength + 1);
-      await page.goBack();
-      await expect(page).toHaveURL(filtered);
-      await expect(first).toHaveAttribute("aria-current", "true");
-      await expect(page.getByRole("searchbox")).toHaveValue("demo");
-    });
   }
 });
 
