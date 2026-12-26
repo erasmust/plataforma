@@ -33,7 +33,7 @@ const STATUS: Record<
   { icon: Parameters<typeof StatusIcon>[0]["status"]; text: string }
 > = {
   completado: { icon: "recomendada", text: STATUS_TEXT.recomendada },
-  a_revisar: { icon: "condicional", text: "text-status-needs-review" },
+  a_revisar: { icon: "a_revisar", text: "text-status-needs-review" },
   parcial: { icon: "sin_evaluar", text: STATUS_TEXT.sin_evaluar },
   analizando: { icon: "analizando", text: STATUS_TEXT.analizando },
   fallido: { icon: "fallido", text: STATUS_TEXT.fallido },
