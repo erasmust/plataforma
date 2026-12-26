@@ -103,6 +103,8 @@ function patchOptionalNullable<T extends z.ZodType>(schema: T) {
 }
 
 const destinationPriority = z.number().int().min(1).max(1000);
+/** The first three priorities are the finalists a student can compare. */
+export const MAX_FINALISTS = 3;
 const destinationNotes = z.string().trim().min(1).max(1000);
 
 /**
@@ -117,9 +119,14 @@ export const destinationInterestAddInput = z
     destinationInstitutionId: uuid,
     offerId: optional(uuid),
     priority: destinationPriority.nullable().default(null),
+    /** Takes the first free place among the finalists. */
+    finalist: z.literal(true).optional(),
     notes: optional(destinationNotes),
   })
-  .strict();
+  .strict()
+  .refine((data) => !data.finalist || data.priority === null, {
+    message: "Send either finalist or priority",
+  });
 
 /**
  * Strict partial update schema for a destination interest entry (I3-03).
@@ -129,6 +136,8 @@ export const destinationInterestUpdateInput = z
   .object({
     offerId: patchOptionalNullable(uuid),
     priority: destinationPriority.nullable().optional(),
+    /** In or out of the finalists; the service gives the place. */
+    finalist: z.boolean().optional(),
     notes: patchOptionalNullable(destinationNotes),
   })
   .strict()
@@ -136,8 +145,13 @@ export const destinationInterestUpdateInput = z
     (data) =>
       data.offerId !== undefined ||
       data.priority !== undefined ||
+      data.finalist !== undefined ||
       data.notes !== undefined,
     { message: "At least one updatable field must be provided" },
+  )
+  .refine(
+    (data) => data.finalist === undefined || data.priority === undefined,
+    { message: "Send either finalist or priority" },
   );
 
 export type DestinationInterestAddInput = z.input<
