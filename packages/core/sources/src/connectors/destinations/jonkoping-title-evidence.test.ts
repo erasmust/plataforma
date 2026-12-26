@@ -89,6 +89,92 @@ describe("FU-04 · course title evidence", () => {
   const code = "<p>Course code: SYN401</p>";
   const literature = "<h2>Course literature</h2>";
   const inline = `<span class="huvudBenamning">${subject}</span>`;
+  const publicTitle = `<p class="huvudBenamning">${subject}</p>`;
+  const bareAmount = '<p class="course-credits">6</p>';
+  const removedOperand = '<p class="course-credits examiner">+ 2 hp</p>';
+
+  it.each([
+    [publicTitle + credits, removedOperand],
+    [
+      publicTitle + credits,
+      '<p class="examiner"><span class="course-credits">+ 2 hp</span></p>',
+    ],
+    [
+      publicTitle + credits,
+      '<dl class="examiner"><dt>Credits</dt><dd>+ 2 hp</dd></dl>',
+    ],
+    [marked().replace("6 hp", "7,25 hp"), removedOperand],
+    [publicTitle + bareAmount, '<p class="examiner course-credits">hp</p>'],
+    [publicTitle + bareAmount, '<p class="examiner course-credits">CFU</p>'],
+  ])(
+    "withholds a cut credit in %s even when the removed part is marked as %s",
+    async (body, removed) => {
+      const observed = await inspect(body + removed, heading, "");
+      expectLocated(observed, ".huvudBenamning");
+      const { result, input } = observed;
+      expect(result.fields.code).toBe("SYN401");
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments.filter((f) => f.field === "credits")).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      const clean = await inspect(body, heading, "");
+      expect(clean.result.fields.credits).not.toBeNull();
+      expect(result.document.sections.map((s) => s.text)).toEqual(
+        clean.result.document.sections.map((s) => s.text),
+      );
+      const projection = await normalizer.normalizeForCapture?.(input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toMatch(/\+ 2 hp|CFU|"field":"credits"/);
+      if (body.endsWith(bareAmount))
+        expect(projection?.text).not.toContain("hp");
+      const fp = await computeFingerprints(input, normalizer);
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(fp.normalizedTextSha256).toBe(sha256Hex(projection?.text ?? ""));
+    },
+  );
+
+  const selectedCredit = '<p class="course-credits">6 hp</p>';
+  const creditTable = (caption: string, value: string) =>
+    `<table><caption>${caption}</caption><tr><th>Credits</th><td>${value}</td></tr></table>`;
+
+  it.each([
+    [credits, "dd", "6 hp"],
+    [credits, "dd", "8 hp"],
+    [selectedCredit, "main > .course-credits", selectedCredit],
+  ])(
+    "ends %s at its public node %s before a bibliographic credit of %s",
+    async (field, selector, copy) => {
+      const observed = await inspect(
+        publicTitle + field + creditTable("Reading list", copy),
+        heading,
+        "",
+      );
+      expectLocated(observed, ".huvudBenamning");
+      await expectPublicCredit(observed, selector);
+      expect(observed.result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it("compares public declarations on both sides of an excluded table", async () => {
+    const observed = await inspect(
+      publicTitle +
+        credits +
+        creditTable("Reading list", "6 hp") +
+        creditTable("Metadata", "8 hp"),
+      heading,
+      "",
+    );
+    expect(observed.result.fields.credits).toBeNull();
+    expect(observed.result.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+    expect(
+      observed.result.fragments
+        .filter((f) => f.field === "credits")
+        .map((f) => f.text),
+    ).toEqual(["6 hp", "8 hp"]);
+  });
 
   it("does not borrow a flattened label from a wrapper around a reading list", async () => {
     const observed = await inspect(
