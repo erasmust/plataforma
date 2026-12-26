@@ -101,6 +101,7 @@ type SoleCredit = { text: string; locator: FragmentLocator };
 
 export type ParsedHtmlResult = {
   creditEvidenceInterrupted?: boolean;
+  codeEvidenceInterrupted?: boolean;
   /** FU-09 only. Internal proof for one retained pair, never a public path. */
   courseCreditAnchor?: { pair: KeyValuePair; selector: string };
   document: StructuredDocument;
@@ -705,6 +706,7 @@ function structuredFieldReader(
   teaching?: NonNullable<
     ConnectorExtractionProfile["pii"]
   >["htmlTeachingMethod"],
+  resumeAfterStaff?: (line: string, nodes?: readonly Node[]) => boolean,
 ) {
   const protectStaffLists = staffListEvidence !== undefined;
   const hours = /^hours$/i;
@@ -743,12 +745,14 @@ function structuredFieldReader(
   function* read(
     lines: string[],
     staff?: RegExp[],
+    entries?: readonly { nodes: Node[] }[],
   ): Generator<StructuredField> {
     // Let an anchored label end before an inline value. Keep the colon in
     // the matching copy so a label cannot extend through it into the value.
     const parts = lines.map((line) => line.replace(/ ?([:：])/, "\n$1"));
     const text = parts.join("\n");
     let offset = 0;
+    let inStaff = false;
     for (let start = 0; start < lines.length; ) {
       const label = matchEnd(staff, text, offset);
       const matched = label > offset ? label : matchEnd(academic, text, offset);
@@ -783,8 +787,16 @@ function structuredFieldReader(
         end++;
       } while (end < lines.length && offset < limit);
       let kind: StructuredField["kind"] = "text";
-      if (isAcademic) kind = "academic";
-      else if (isStaff) {
+      if (isAcademic) {
+        if (
+          !inStaff ||
+          resumeAfterStaff?.(lines[start] ?? "", entries?.[start]?.nodes)
+        ) {
+          kind = "academic";
+          inStaff = false;
+        }
+      } else if (isStaff) {
+        inStaff = !!resumeAfterStaff;
         // A complete compound label also matches an inline role prefix.
         // Only a label covering the entire field can claim the next value.
         const original = normalizePiiLabel(lines.slice(start, end).join(" "));
@@ -1474,7 +1486,11 @@ function stripStructuredPiiInlineText(
     };
     const lines = entries.map((entry) => entry.text);
     let valueSubblock: HTMLElement | null = null;
-    for (const { start, end, kind } of structuredFields.read(lines, patterns)) {
+    for (const { start, end, kind } of structuredFields.read(
+      lines,
+      patterns,
+      entries,
+    )) {
       const first = entries[start];
       if (!first) continue;
       // Wrapping a list entry in a different container does not end the list.
@@ -2013,6 +2029,7 @@ function captureCourseRows(
 
 type HtmlWalk = {
   scopedRoot: HTMLElement;
+  privateElements?: ReadonlySet<HTMLElement>;
   profile: ConnectorExtractionProfile;
   originalSelector: ((node: HTMLElement) => string | null | undefined) | null;
   selectorFor: (node: HTMLElement) => string | null;
@@ -2025,12 +2042,15 @@ type HtmlWalk = {
   ) => HTMLElement | undefined;
 };
 
-type ObservePair = (
+type InspectPair<T> = (
   selector: string | null,
   node: HTMLElement,
   label: string,
   value: string,
-) => void;
+  labelSelector: string | null,
+  nodes?: readonly Node[],
+) => T;
+type ObservePair = InspectPair<void>;
 
 function customHeadings({ scopedRoot, profile }: HtmlWalk) {
   return new Set(
@@ -2726,6 +2746,516 @@ function extractInlineKeyValue(
   return { label, value, page: null, section, selector };
 }
 
+// FU-03. Recognize the label independently of the presence or safety of
+// its value. An empty suffix is an unqualified declaration.
+function fitLanguageSuffix(line: string, patterns: RegExp[] | undefined) {
+  for (const pattern of patterns ?? []) {
+    pattern.lastIndex = 0;
+    const prefix = pattern.exec(line)?.[0];
+    if (!prefix) continue;
+    const suffix = line.slice(prefix.length).split(/[:：]/, 1)[0]?.trim() ?? "";
+    if (!/^contacts?\b/i.test(suffix)) return suffix;
+  }
+}
+
+function fitStaffBoundary(
+  line: string,
+  cut: boolean,
+  academicLabels: RegExp[],
+  languageLabels: RegExp[] | undefined,
+): "academic" | "staff" | "uncertainLanguage" {
+  const pair = cut ? null : extractInlineKeyValue(line, null, null);
+  const complete = pair && /[\p{L}\p{N}]/u.test(pair.value);
+  const suffix = fitLanguageSuffix(line, languageLabels);
+  if (suffix !== undefined) {
+    if (!complete) return "uncertainLanguage";
+    if (!suffix) return "academic";
+    const qualifier = /^\((.+)\)$/.exec(suffix)?.[1] ?? suffix;
+    return isCitableLanguageSubdivision(qualifier, pair.value)
+      ? "academic"
+      : "uncertainLanguage";
+  }
+  // Name, short name and title can describe the person.
+  if (!complete || /^(?:short\s+name|name|title)$/i.test(pair.label))
+    return "staff";
+  return academicLabels.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.exec(pair.label)?.[0] === pair.label;
+  })
+    ? "academic"
+    : "staff";
+}
+
+// FU-03. Record the original boundaries without retaining private text.
+// Runs detect joins across a removed block. An inline removal can also
+// erase a leading or trailing condition without joining two surviving words.
+function capturePrivateGaps(
+  walk: HtmlWalk,
+  headings: ReadonlySet<HTMLElement>,
+  embedded: { nodes: Set<Node>; lines: number; language: boolean },
+  languageLabels: RegExp[] | undefined,
+  resumeAfterStaff: (line: string, cut: boolean) => boolean,
+) {
+  const { scopedRoot, profile, privateElements } = walk;
+  const noise = [...NOISE_TAGS, ...(profile.excludeSelectors ?? [])];
+  const excluded = new Set(scopedRoot.querySelectorAll(noise.join(", ")));
+  const privateNodes = new Set(privateElements);
+  const sections = profile.pii?.sectionSelectors;
+  if (sections?.length)
+    for (const node of scopedRoot.querySelectorAll(sections.join(", ")))
+      privateNodes.add(node);
+  const inlinePatterns = profile.pii?.inlineLinePatterns;
+  if (!privateNodes.size && !excluded.size && !inlinePatterns?.length) return;
+  const runs = new WeakMap<Node, number>();
+  const damaged = new WeakSet<Node>();
+  const interruptedParagraph = new WeakSet<Node>();
+  // A language heading governs all its paragraphs up to the next heading.
+  // A removed paragraph may qualify a value on either side of it.
+  const languageHeadings = profile.fields.languages?.flatMap(
+    ({ sectionHeadingPattern }) =>
+      sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
+  const proseHeadings = [
+    ...(profile.fields.learningOutcomes ?? []),
+    ...(profile.fields.contents ?? []),
+  ].flatMap(({ sectionHeadingPattern }) =>
+    sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
+  let prose:
+    | { heading: HTMLElement; intactLine: boolean; lostLine: boolean }
+    | undefined;
+  const declarations = new WeakMap<Node, { lostText: boolean }>();
+  let declaration: { lostText: boolean } | undefined;
+  let lostText = false;
+  const originalLine: Node[] = [];
+  const paragraph: Node[] = [];
+  const starts: number[] = [];
+  let lineStart = 0;
+  let paragraphCut = false;
+  let cut = false;
+  let continuation: "embedded" | "standalone" | undefined;
+  let hiddenRole = false;
+  function finishParagraph(end: number) {
+    const finished = paragraph.splice(0, end);
+    if (paragraphCut)
+      for (const node of finished) interruptedParagraph.add(node);
+    starts.length = 0;
+    paragraphCut = false;
+    lineStart = 0;
+  }
+  function damageAncestors(node: Node) {
+    for (
+      let parent = node.parentNode;
+      parent && !damaged.has(parent);
+      parent = parent.parentNode
+    )
+      damaged.add(parent);
+  }
+  // A node boundary or BR can split the role or precede its colon.
+  // Look back through the label only (same bound as isInlinePiiLine).
+  function wrappedRoleStart(index: number, part: string, independent: boolean) {
+    const colon = part.search(/[:：]/);
+    if (colon < 0 || colon > 80) return;
+    let tail = part.slice(0, colon + 1);
+    let previous = starts.length - 1;
+    let start = lineStart;
+    for (let i = index - 1; i >= 0 && tail.length <= 81; i--) {
+      if (i < start) start = starts[previous--] ?? 0;
+      const node = paragraph[i];
+      if (!node) break;
+      const prefix = normalizeLine(node.text);
+      for (const candidate of [prefix + tail, `${prefix} ${tail}`]) {
+        if (
+          inlinePatterns?.some((pattern) => {
+            const match = pattern.exec(candidate);
+            return (
+              match &&
+              match.index < prefix.length &&
+              match.index + match[0].length === candidate.length
+            );
+          })
+        ) {
+          // A compound label standing on its own belongs to the structured pass.
+          if (
+            independent &&
+            (start === lineStart ||
+              (i === start &&
+                isBarePiiLabel(candidate, profile.pii?.inlineLabelPatterns)))
+          )
+            return;
+          return start;
+        }
+      }
+      if (/[:：]/.test(prefix)) break;
+      tail = prefix + tail;
+    }
+  }
+  function flush(softBreak = false) {
+    const line = paragraph.slice(lineStart);
+    // A removal can erase any part of the label. Inspect up to the original
+    // colon and keep only a veto. Only surviving nodes below can end a
+    // staff attribution or supply a value.
+    if (cut && !embedded.language) {
+      let label = "";
+      for (const node of originalLine) {
+        const text = node.text;
+        const end = text.search(/[:：]/);
+        label += end < 0 ? text : text.slice(0, end);
+        if (end >= 0) break;
+      }
+      embedded.language =
+        fitLanguageSuffix(normalizeLine(label), languageLabels) !== undefined;
+    }
+    originalLine.length = 0;
+    // Test both literal text and inline boundaries. Markup can split a role
+    // or insert it in the middle of a word. A standalone role is handled by
+    // the structured pass, including its continuation on the following line.
+    if (hiddenRole && !line.length && !continuation) {
+      // The label occupied its own line. Keep the preceding declaration
+      // intact even if the private element itself will be removed.
+      continuation = "standalone";
+      cut = false;
+    } else if (inlinePatterns?.length && line.length) {
+      const parts = line.map((node) => node.text);
+      const literal = normalizeLine(parts.join(""));
+      // BR can wrap both the first value and any subsequent names. Only
+      // an independent academic field or a block ends that attribution.
+      if (continuation && resumeAfterStaff(literal, cut)) {
+        continuation = undefined;
+        finishParagraph(lineStart);
+      }
+      const independent = isInlinePiiLine(
+        literal,
+        profile.pii?.inlineLabelPatterns,
+      );
+      let wrapped: number | undefined;
+      for (const [index, part] of parts.entries()) {
+        wrapped = wrappedRoleStart(lineStart + index, part, independent);
+        if (wrapped !== undefined) break;
+      }
+      if (
+        continuation ||
+        hiddenRole ||
+        wrapped !== undefined ||
+        (!independent &&
+          (matchesAny(literal, inlinePatterns) ||
+            matchesAny(normalizeLine(parts.join(" ")), inlinePatterns)))
+      ) {
+        if (!continuation)
+          embedded.language ||= matchesAny(literal, languageHeadings);
+        continuation ??= "embedded";
+        for (const node of wrapped === undefined
+          ? line
+          : paragraph.slice(wrapped)) {
+          embedded.nodes.add(node);
+          damageAncestors(node);
+        }
+        if (continuation === "embedded") {
+          embedded.lines++;
+          embedded.language ||= !!declaration;
+          cut = true;
+          lostText = true;
+        }
+      }
+      // The extractor cites a headed objective or syllabus as a whole.
+      // Withhold its heading if other lines would become a partial quote.
+      if (prose && continuation !== "standalone") {
+        if (continuation) prose.lostLine = true;
+        else prose.intactLine = true;
+        if (prose.lostLine && prose.intactLine) damaged.add(prose.heading);
+      }
+    }
+    hiddenRole = false;
+    if (cut) {
+      for (const node of line) damaged.add(node);
+      // A qualifier can wrap at BR. An explicit role on its own line
+      // identifies an independent contact instead of an offer condition.
+      const independent = isBarePiiLabel(
+        normalizeLine(line.map((node) => node.text).join("")),
+        profile.pii?.inlineLabelPatterns,
+      );
+      paragraphCut ||= !independent;
+      if (declaration && lostText && !independent) declaration.lostText = true;
+    }
+    if (!softBreak) {
+      continuation = undefined;
+      finishParagraph(paragraph.length);
+    } else if (line.length) starts.push(lineStart);
+    lineStart = paragraph.length;
+    cut = false;
+    lostText = false;
+  }
+  let run = 0;
+  function visit(node: Node) {
+    if (node.nodeType === NodeType.TEXT_NODE) {
+      originalLine.push(node);
+      runs.set(node, run);
+      if (node.text.trim()) {
+        paragraph.push(node);
+        if (declaration) declarations.set(node, declaration);
+      }
+      return;
+    }
+    const element = node as HTMLElement;
+    const tag = element.tagName;
+    if (tag === "BR") return flush(true);
+    const heading = HEADING_TAGS.has(tag) || headings.has(element);
+    const boundary = BLOCK_TAGS.has(tag) || heading;
+    if (boundary) flush();
+    if (heading) {
+      declaration = undefined;
+      prose = undefined;
+    }
+    if (privateNodes.has(element) || excluded.has(element)) {
+      run++;
+      cut = !boundary;
+      if (cut) originalLine.push(node);
+      // The private element pass may remove the role itself before the
+      // structured reader sees the remaining lines.
+      if (!boundary && privateNodes.has(element))
+        hiddenRole ||= matchesAny(normalizeLine(node.text), inlinePatterns);
+      if (declaration && privateNodes.has(element)) {
+        const text = normalizeLine(node.text);
+        if (text && !isInlinePiiLine(text, profile.pii?.inlineLabelPatterns)) {
+          if (boundary) declaration.lostText = true;
+          else lostText = true;
+        }
+      }
+      damageAncestors(node);
+    } else for (const child of node.childNodes) visit(child);
+    if (boundary) flush();
+    if (heading && matchesAny(normalizeLine(node.text), languageHeadings))
+      declaration = { lostText: false };
+    if (heading && matchesAny(normalizeLine(node.text), proseHeadings))
+      prose = { heading: element, intactLine: false, lostLine: false };
+  }
+  visit(scopedRoot);
+  flush();
+  return (nodes: readonly Node[], scope: "language" | "line" | "join") => {
+    let first: number | undefined;
+    for (const node of nodes) {
+      if (scope !== "join" && damaged.has(node)) return true;
+      if (
+        scope === "language" &&
+        (interruptedParagraph.has(node) || declarations.get(node)?.lostText)
+      )
+        return true;
+      if (!node.text.trim()) continue;
+      const current = runs.get(node);
+      first ??= current;
+      if (current !== first) return true;
+    }
+    return false;
+  };
+}
+
+// FU-03. The enclosing label is a separate declaration from a nested
+// dedicated selector. Check the original value cell (or the text nodes of
+// this particular line) even when a different occurrence has the same text.
+function captureCodePairs(walk: HtmlWalk) {
+  const { profile } = walk;
+  const academicLabels = Object.values(profile.fields).flatMap((rules) =>
+    rules.flatMap((rule) => (rule.labelPattern ? [rule.labelPattern] : [])),
+  );
+  const languageLabels = profile.fields.languages?.flatMap(
+    ({ labelPattern }) => (labelPattern ? [labelPattern] : []),
+  );
+  const creditLabels = profile.fields.credits?.flatMap(({ labelPattern }) =>
+    labelPattern ? [labelPattern] : [],
+  );
+  const labels = profile.fields.code?.flatMap(({ labelPattern }) =>
+    labelPattern ? [labelPattern] : [],
+  );
+  const headings = customHeadings(walk);
+  const embedded = { nodes: new Set<Node>(), lines: 0, language: false };
+  let interrupted = false;
+  let languageInterrupted = false;
+  // Both the original inline walk and the structured staff pass can discard
+  // a declaration. Losing a possible qualifier vetoes even a separate offer.
+  function resumeAfterStaff(line: string, cut: boolean) {
+    const boundary = fitStaffBoundary(
+      line,
+      cut,
+      academicLabels,
+      languageLabels,
+    );
+    if (boundary === "uncertainLanguage") {
+      languageInterrupted = true;
+      interrupted = true;
+    }
+    return boundary === "academic";
+  }
+  const crossesGap = capturePrivateGaps(
+    walk,
+    headings,
+    embedded,
+    languageLabels,
+    resumeAfterStaff,
+  );
+  const originals = new Map<
+    Node,
+    {
+      label: string;
+      value: string;
+      labelSelector: string;
+      selector: string;
+      markup?: string;
+      nodes?: readonly Node[];
+    }
+  >();
+  readHtmlSections(walk, headings, {
+    observePair(selector, source, label, value, labelSelector, nodes) {
+      if (!matchesAny(label, labels)) return;
+      const literal = nodes
+        ? nodes.map((node) => node.text).join("")
+        : source.text;
+      if (!selector || !labelSelector || !literal.trimEnd().endsWith(value)) {
+        interrupted = true;
+        return;
+      }
+      originals.set(nodes?.[0] ?? source, {
+        label,
+        value,
+        selector,
+        labelSelector,
+        ...(nodes ? { nodes } : { markup: source.innerHTML }),
+      });
+    },
+  });
+  const acceptLine = (nodes: readonly Node[], language = false) => {
+    if (!crossesGap?.(nodes, language ? "language" : "line")) return true;
+    interrupted = true;
+    languageInterrupted ||= language;
+    return false;
+  };
+  const acceptElement = (source: HTMLElement, credit = false) => {
+    if (!crossesGap || source.childNodes.length === 0) return true;
+    if (!credit) return acceptLine([source]);
+    // The credit inventory independently vetoes lost suffixes while keeping
+    // the surviving amount in the partial text fingerprint.
+    let intact = true;
+    extractInlineLinesFromElement(
+      source,
+      profile.excludeLinePatterns,
+      undefined,
+      undefined,
+      (_block, _list, parts) => {
+        if (crossesGap(parts, "join")) intact = false;
+      },
+    );
+    interrupted ||= !intact;
+    return intact;
+  };
+  const accept: InspectPair<boolean> = (
+    selector,
+    source,
+    label,
+    value,
+    labelSelector,
+    nodes,
+  ) => {
+    if (
+      !matchesAny(
+        normalizePiiLabel(scrubPiiText(label, profile.pii).text),
+        labels,
+      )
+    ) {
+      if (nodes || acceptElement(source, matchesAny(label, creditLabels)))
+        return true;
+      languageInterrupted ||= matchesAny(label, languageLabels);
+      return false;
+    }
+    const key = nodes?.[0] ?? source;
+    const before = originals.get(key);
+    if (
+      before &&
+      before.selector === selector &&
+      before.labelSelector === labelSelector &&
+      before.label === label &&
+      before.value === value &&
+      scrubPiiText(value, profile.pii).text === value &&
+      !value.includes("\n") &&
+      !isInlinePiiLine(value, profile.pii?.inlineLabelPatterns) &&
+      (nodes
+        ? before.nodes?.length === nodes.length &&
+          nodes.every((node, i) => node === before.nodes?.[i])
+        : before.markup === source.innerHTML)
+    ) {
+      originals.delete(key);
+      return true;
+    }
+    interrupted = true;
+    return false;
+  };
+  return {
+    accept,
+    acceptLine,
+    acceptElement,
+    // A redacted line must not expose the rest of the staff attribution.
+    resumeAfterStaff(line: string, nodes?: readonly Node[]) {
+      return resumeAfterStaff(line, !!nodes && !!crossesGap?.(nodes, "line"));
+    },
+    redactEmbedded() {
+      const parents = new Set<HTMLElement>();
+      for (const node of embedded.nodes)
+        if (node.parentNode) parents.add(node.parentNode);
+      for (const parent of parents)
+        parent.childNodes = parent.childNodes.filter(
+          (node) => !embedded.nodes.has(node),
+        );
+      return embedded.lines;
+    },
+    languageInterrupted: () => languageInterrupted || embedded.language,
+    interrupted: () =>
+      interrupted ||
+      embedded.language ||
+      embedded.lines > 0 ||
+      originals.size > 0,
+  };
+}
+
+// FU-03. Record node identity before even technical removals. A surviving
+// element may have lost a descendant, including one with no visible text.
+function captureLiteralCodes(
+  root: HTMLElement,
+  css: string,
+  profile: ConnectorExtractionProfile,
+  selectorFor: (node: HTMLElement) => string | null,
+) {
+  const original = new Map<HTMLElement, string>();
+  for (const node of root.querySelectorAll(css)) {
+    original.set(node, node.innerHTML);
+  }
+  return (scope: HTMLElement) => {
+    const remaining = scope.querySelectorAll(css);
+    let interrupted = original.size !== remaining.length;
+    for (const node of remaining) {
+      const lines = extractInlineLinesFromElement(
+        node,
+        profile.excludeLinePatterns,
+      );
+      const [text] = lines;
+      // The direct code rule cites [0, text.length) on the original node.
+      // Neither trimming a prefix nor joining lines preserves that interval.
+      if (
+        original.get(node) === node.innerHTML &&
+        selectorFor(node) &&
+        lines.length === 1 &&
+        text &&
+        node.text.slice(0, text.length) === text &&
+        scrubPiiText(text, profile.pii).text === text &&
+        !isInlinePiiLine(text, profile.pii?.inlineLabelPatterns)
+      )
+        continue;
+      interrupted = true;
+      // A labelled parent must not recover a recomposed value either.
+      node.set_content("");
+    }
+    original.clear();
+    return interrupted;
+  };
+}
+
 /**
  * Deterministically parses HTML into structured sections while stripping
  * technical noise, `<meta name="author">`, declared PII selectors, and
@@ -2783,6 +3313,32 @@ export function parseHtmlDocument(
       : null);
   const locateElement = originalSelector ?? buildElementSelector;
   const selectorFor = (node: HTMLElement) => locateElement(node) ?? null;
+  const guard = profile.pii?.htmlPrivateElements;
+  const privateElements = guard
+    ? new Set(fullDom.querySelectorAll(guard.css).filter(guard.accepts))
+    : undefined;
+  const codeRoot = profile.htmlLiteralCodeSelector
+    ? (fullDom.querySelector("body") ?? fullDom)
+    : undefined;
+  const codePairs = codeRoot
+    ? captureCodePairs({
+        scopedRoot: codeRoot,
+        privateElements,
+        profile,
+        selectorFor,
+        originalSelector,
+        independentHeadings: new Set(),
+      })
+    : undefined;
+  const checkCodes =
+    codeRoot && profile.htmlLiteralCodeSelector
+      ? captureLiteralCodes(
+          codeRoot,
+          profile.htmlLiteralCodeSelector,
+          profile,
+          selectorFor,
+        )
+      : undefined;
   const courseRows = profile.htmlCourseRows
     ? captureCourseRows(
         fullDom,
@@ -2890,6 +3446,7 @@ export function parseHtmlDocument(
   );
   const walk: HtmlWalk = {
     scopedRoot,
+    privateElements,
     profile,
     originalSelector,
     selectorFor,
@@ -2951,6 +3508,11 @@ export function parseHtmlDocument(
       courseRows.privateTables.delete(table);
     }
   }
+  const embeddedZones = codePairs?.redactEmbedded() ?? 0;
+  for (const el of privateElements ?? []) {
+    el.remove();
+    droppedPiiSectionsCount++;
+  }
   for (const selector of profile.pii?.sectionSelectors ?? []) {
     for (const el of scopedRoot.querySelectorAll(selector)) {
       el.remove();
@@ -2988,6 +3550,7 @@ export function parseHtmlDocument(
             : undefined,
         profile.pii.inlineLinePatterns,
         profile.pii.htmlTeachingMethod,
+        codePairs?.resumeAfterStaff,
       )
     : undefined;
   const droppedPiiTableColumnsCount = stripPiiTableColumns(
@@ -3028,6 +3591,7 @@ export function parseHtmlDocument(
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =
+    embeddedZones +
     droppedNames.dropped +
     stripPiiLabeledGroups(
       scopedRoot,
@@ -3084,11 +3648,16 @@ export function parseHtmlDocument(
 
   // A surviving selector can itself have lost part of its original code.
   courseRows?.recordSelectors(scopedRoot, profile.excludeLinePatterns);
+  const selectorInterrupted = checkCodes?.(scopedRoot);
   const finalizedSections = readHtmlSections(walk, customHeadingSet, {
+    acceptPair: codePairs?.accept,
+    acceptLine: codePairs?.acceptLine,
     textAnchors,
     ids: courseSections?.ids,
     courseCredit: courseRows?.creditRow,
   });
+  const codeEvidenceInterrupted =
+    selectorInterrupted || codePairs?.interrupted();
   const creditEvidenceInterrupted =
     checkCredits?.() ||
     courseRows?.interruptedCredits ||
@@ -3124,6 +3693,7 @@ export function parseHtmlDocument(
     droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
   return {
     ...(checkCredits ? { creditEvidenceInterrupted } : {}),
+    ...(checkCodes ? { codeEvidenceInterrupted } : {}),
     ...(courseCreditAnchor ? { courseCreditAnchor } : {}),
     ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),
@@ -3167,7 +3737,9 @@ export function parseHtmlDocument(
       droppedPiiSectionsCount,
       droppedPiiTableColumnsCount,
       droppedPiiInlineZonesCount,
-      ...(withheld.language ? { withheldLanguageSubdivision: true } : {}),
+      ...(withheld.language || codePairs?.languageInterrupted()
+        ? { withheldLanguageSubdivision: true }
+        : {}),
       ...(missingPeriod?.(finalizedSections)
         ? { withheldPeriodDeclaration: true }
         : {}),
@@ -3194,6 +3766,7 @@ export function parseHtmlDocument(
               ? null
               : original.path;
         }
+        if (codePairs && !codePairs.acceptElement(node)) continue;
         // A missing CSS path must not demote a validated course title to
         // an unrelated heading when the profile preserves text evidence.
         if (!anchor && !profile.originalHtmlAnchors) continue;
@@ -3217,6 +3790,7 @@ export function parseHtmlDocument(
 function readHtmlSections(
   {
     scopedRoot,
+    privateElements,
     profile,
     originalSelector,
     selectorFor,
@@ -3229,6 +3803,8 @@ function readHtmlSections(
     textAnchors,
     ids,
     observePair,
+    acceptPair,
+    acceptLine,
     observeLine,
     omitProgrammes,
     courseCredit,
@@ -3236,6 +3812,8 @@ function readHtmlSections(
     textAnchors?: Map<string, RawHtmlSectionAnchors>;
     ids?: Map<HTMLElement | null, string>;
     observePair?: ObservePair;
+    acceptPair?: InspectPair<boolean>;
+    acceptLine?: (nodes: readonly Node[], language?: boolean) => boolean;
     observeLine?: HtmlCreditObservations["observeLine"];
     omitProgrammes?: boolean;
     courseCredit?: CourseCreditRow;
@@ -3269,6 +3847,9 @@ function readHtmlSections(
     profile.periodEvidence ||
     profile.collectLanguageEvidence === true ||
     matchesAny(label, declarationLabels);
+  const isCodeLabel = (label: string) =>
+    profile.htmlLiteralCodeSelector &&
+    profile.fields.code?.some(({ labelPattern }) => labelPattern?.test(label));
   const languageRules = textAnchors ? (profile.fields.languages ?? []) : [];
   const languageLabels = languageRules.flatMap(({ labelPattern }) =>
     labelPattern ? [labelPattern] : [],
@@ -3403,6 +3984,10 @@ function readHtmlSections(
     }
   };
 
+  // Only the credit inventory examines neighbouring lines for continuations.
+  // Keep the boundary, nodes and all label/value observations, but do not
+  // interpret a separate name or code as part of the neighbouring amount.
+  const boundaries = observeLine && profile.htmlCreditBoundaries;
   const addLine = (
     sec: StructuredSection,
     line: string,
@@ -3410,23 +3995,48 @@ function readHtmlSections(
     source: HTMLElement,
     anchor?: HtmlTextAnchor,
     nodes?: readonly Node[],
+    block?: HTMLElement,
   ) => {
     if (shouldExcludeLine(line, profile.excludeLinePatterns)) return;
-    sec.lines.push(line);
+    if (
+      nodes &&
+      acceptLine &&
+      !acceptLine(
+        nodes,
+        sec.path.some((title) => matchesAny(title, declarationLabels)) ||
+          matchesAny(line, declarationLabels),
+      )
+    )
+      return;
+    const independent =
+      boundaries &&
+      nodes?.every((node) => {
+        if (!node.text.trim() || node.parentNode?.closest(boundaries.selector))
+          return true;
+        for (
+          let parent = node.parentNode;
+          privateElements && parent;
+          parent = parent.parentNode
+        )
+          if (privateElements.has(parent)) return true;
+        return false;
+      });
+    sec.lines.push(independent ? "" : line);
     observeLine?.(sec, nodes ?? [source]);
     if (anchor) recordAnchor(sec, sec.lines.length - 1, 0, anchor);
     const kv = extractInlineKeyValue(line, sec.heading, selector);
     if (kv) {
       const valueStart = line.indexOf(kv.value, line.indexOf(":") + 1);
+      const owner = block && isCodeLabel(kv.label) ? block : source;
       addPair(
         sec,
         kv.label,
         kv.value,
-        selector,
+        owner === source ? selector : selectorFor(owner),
         valueStart,
         undefined,
-        source,
-        { anchor },
+        owner,
+        { anchor, nodes },
       );
     }
   };
@@ -3440,17 +4050,47 @@ function readHtmlSections(
     column: number,
     labelSelector: string | null = selector,
     source: HTMLElement,
-    inline?: { anchor?: HtmlTextAnchor },
+    inline?: { anchor?: HtmlTextAnchor; nodes?: readonly Node[] },
     creditPeer = false,
+    labelNode?: HTMLElement,
   ) => {
     if (observePair) {
-      observePair(selector, source, label, value);
+      observePair(selector, source, label, value, labelSelector, inline?.nodes);
       return;
     }
     const valueNode = inline ? undefined : source;
     const lineAnchor = inline?.anchor;
     const isLanguage = matchesAny(label, languageLabels);
     const lineIndex = sec.lines.length - 1;
+    const damagedLabel =
+      labelNode &&
+      acceptLine &&
+      !acceptLine([labelNode], matchesAny(label, declarationLabels));
+    if (
+      damagedLabel ||
+      (acceptPair &&
+        !acceptPair(
+          selector,
+          source,
+          label,
+          value,
+          labelSelector,
+          inline?.nodes,
+        ))
+    ) {
+      // Keep neighbouring columns at their original offsets until the normal
+      // redaction pass remaps them. Never project a newly joined code.
+      const line = sec.lines[lineIndex];
+      if (line && column >= 0 && line.startsWith(value, column)) {
+        const start = damagedLabel ? line.lastIndexOf(label, column - 1) : -1;
+        const from = start < 0 ? column : start;
+        sec.lines[lineIndex] =
+          line.slice(0, from) +
+          " ".repeat(column + value.length - from) +
+          line.slice(column + value.length);
+      }
+      return;
+    }
     const valueSelector = !isLanguage
       ? selector
       : lineAnchor
@@ -3459,6 +4099,7 @@ function readHtmlSections(
           ? selectorFor(valueNode)
           : selector;
     const anchorPair =
+      isCodeLabel(label) ||
       collectDeclarations(label) ||
       matchesAny(label, creditLabels) ||
       isLanguage ||
@@ -3539,6 +4180,15 @@ function readHtmlSections(
       ) {
         headingStack.pop();
       }
+      if (
+        acceptLine &&
+        !acceptLine([el], matchesAny(title, declarationLabels))
+      ) {
+        // Keep the boundary. Its body must not extend the preceding section.
+        currentSection = null;
+        languageContainer = null;
+        return;
+      }
       if (matchesAny(title, languageHeadings)) {
         languageContainer = el.parentNode;
         // A wrapper used solely for the heading leaves the value in its siblings.
@@ -3575,6 +4225,7 @@ function readHtmlSections(
         let pendingTerm: string | null = null;
         let termText = "";
         let termSelector: string | null = null;
+        let termNode: HTMLElement | undefined;
         let sawDd = false;
         const looseLines: string[] = [];
 
@@ -3591,7 +4242,18 @@ function readHtmlSections(
             split ? `${termText}\n${value}` : `${label}: ${value}`,
           );
           observeLine?.(sec, [node]);
-          addPair(sec, label, value, selector, column, termSelector, node);
+          addPair(
+            sec,
+            label,
+            value,
+            selector,
+            column,
+            termSelector,
+            node,
+            undefined,
+            false,
+            termNode,
+          );
           if (split) {
             recordLabeledPair(sec, [
               { text: termText, selector: termSelector, column: 0 },
@@ -3637,6 +4299,7 @@ function readHtmlSections(
               if (saved) saved.hasSectionLabel = true;
             }
             termSelector = originalSelector?.(childEl) ?? null;
+            termNode = childEl;
             sawDd = false;
           } else if (childTag === "DD") {
             sawDd = true;
@@ -3722,7 +4385,12 @@ function readHtmlSections(
                 !matchesAny(normalizePiiLabel(text), languageLabels),
             ));
         const line = split ? cellTexts.join("\n") : formatted;
-        sec.lines.push(line);
+        const independent =
+          boundaries &&
+          cells.length === 2 &&
+          cells[0] &&
+          isBarePiiLabel(cells[0].text, boundaries.rowLabels);
+        sec.lines.push(independent ? "" : line);
         observeLine?.(sec, [row], cells);
         // Plans contribute sanitized text to AR-13, never course evidence.
         if (programmeTables?.has(el)) continue;
@@ -3762,6 +4430,7 @@ function readHtmlSections(
             ) {
               // FU-09 compares the original row, including its credit label.
               const anchorCells =
+                isCodeLabel(key) ||
                 collectDeclarations(key) ||
                 (!profile.htmlCourseRows && matchesAny(key, creditLabels));
               addPair(
@@ -3774,6 +4443,7 @@ function readHtmlSections(
                 value.node,
                 undefined,
                 creditRow,
+                label.node,
               );
               if (
                 courseCredit?.row === row &&
@@ -3843,6 +4513,9 @@ function readHtmlSections(
               column,
               selectorFor(headerEl),
               cellNode,
+              undefined,
+              false,
+              headerEl,
             );
           }
         }
@@ -3870,26 +4543,44 @@ function readHtmlSections(
       const anchors: HtmlTextAnchor[] = [];
       const blocks: HTMLElement[] = [];
       const lineNodes: (readonly Node[])[] = [];
+      const inspectCode =
+        profile.htmlLiteralCodeSelector && (observePair || acceptPair);
+      const inLanguage = languageContainer && insideLanguageContainer(el);
       const lines = extractInlineLinesFromElement(
         el,
         profile.excludeLinePatterns,
         undefined,
         undefined,
-        observeLine
-          ? (_block, _list, nodes) => lineNodes.push(nodes)
-          : languageContainer && insideLanguageContainer(el)
-            ? (block, list) => anchors.push(nodeAnchor(block, list))
-            : declarationLabels
-              ? (block) => blocks.push(block)
-              : undefined,
+        observeLine || inspectCode || inLanguage || declarationLabels
+          ? (block, list, nodes) => {
+              if (observeLine || inspectCode) lineNodes.push(nodes);
+              if (observeLine) return;
+              if (inLanguage) anchors.push(nodeAnchor(block, list));
+              if (inspectCode || (!inLanguage && declarationLabels))
+                blocks.push(block);
+            }
+          : undefined,
       );
       if (lines.length > 0) {
         const sec = getOrCreateDefaultSection(sel);
         let languagePair: KeyValuePair | undefined;
         for (const [index, line] of lines.entries()) {
           const before = sec.pairs.length;
-          addLine(sec, line, sel, el, anchors[index], lineNodes[index]);
+          const previousLines = sec.lines.length;
+          addLine(
+            sec,
+            line,
+            sel,
+            el,
+            anchors[index],
+            lineNodes[index],
+            blocks[index],
+          );
           if (!declarationLabels) continue;
+          if (previousLines === sec.lines.length) {
+            languagePair = undefined;
+            continue;
+          }
           // A colon in a wrapped condition does not start a new field.
           // Keep the original lines intact for the subsequent redaction pass.
           const pair = sec.pairs.length > before ? sec.pairs.at(-1) : undefined;
@@ -3925,7 +4616,9 @@ function readHtmlSections(
             languageContainer && insideLanguageContainer(el)
               ? nodeAnchor(el, null)
               : undefined,
-            observeLine ? [child] : undefined,
+            observeLine || profile.htmlLiteralCodeSelector
+              ? [child]
+              : undefined,
           );
         }
       }
