@@ -260,26 +260,54 @@ const LANGUAGE_SWITCH =
 const TEACHING_MEDIUM =
   /\b(?:language|medium)\s+of\s+(?:teaching|instruction|delivery)\b/i;
 const DELIVERY_SUBJECT = new RegExp(
-  String.raw`\b(?:${TEACHING_ACTIVITY.source}|${GERMAN_TEACHING_ACTIVITY.source}|classes|instruction|teaching)\b`,
-  "i",
+  String.raw`(?<!\p{L})(?:${TEACHING_ACTIVITY.source}|${GERMAN_TEACHING_ACTIVITY.source}|${ACTIVITY.source}|class(?:es)?|sessions?|workshops?|laboratories|instruction|teaching|Praktika|Tutorien|Übung|Veranstaltung(?:en)?)(?!\p{L})`,
+  "iu",
 );
 const DELIVERY_CONDITION = new RegExp(
-  String.raw`${LANGUAGE_QUALIFIER.source}|\bbei\s+Bedarf\b`,
+  String.raw`${LANGUAGE_QUALIFIER.source}|\b(?:bei\s+Bedarf|as\s+(?:needed|required|necessary))\b`,
   "i",
 );
+
+// Exclude only the scheduling phrase. Another prepositional phrase in
+// the same sentence may still introduce a medium outside the vocabulary.
+const ROOM =
+  /\b(?:in|im)\s+(?:the\s+(?:lab|laboratory|lecture hall)|(?:the\s+)?(?:room|hall|lecture hall|Raum|Hörsaal)\s+[A-Z]*\d+[A-Z]*)\b/gi;
+const SCHEDULED_ACTIVITY = new RegExp(
+  String.raw`^[^.!?]+,\s+(?:the\s+)?${DELIVERY_SUBJECT.source}(?:\s+sessions?)?\s+(?:takes?\s+place|(?:is|are)\s+held)\s+(?:in|on)\s+[^.!?]+\.?$`,
+  "iu",
+);
+const months = new Set<string>();
+for (const locale of ["en", "de"]) {
+  const format = new Intl.DateTimeFormat(locale, {
+    month: "long",
+    timeZone: "UTC",
+  });
+  for (let month = 0; month < 12; month++)
+    months.add(format.format(Date.UTC(2000, month)).toLowerCase());
+}
+
+function possibleMedium(sentence: string) {
+  const text = sentence
+    .replace(ROOM, "")
+    .replace(/\bauf\s+(?:Anfrage|Wunsch)\b/gi, "");
+  for (const [, word] of text.matchAll(/\b(?:in|im|auf)\s+(\p{L}+)/giu)) {
+    if (word && !months.has(word.toLowerCase())) return true;
+  }
+  return false;
+}
+
+function conditionalMedium(sentence: string) {
+  return (
+    DELIVERY_SUBJECT.test(sentence) &&
+    DELIVERY_CONDITION.test(sentence) &&
+    possibleMedium(sentence)
+  );
+}
+
 function specifiesTeachingMedium(text: string) {
   // Word order varies, particularly with fronted conditions and passives.
   return text.split(/[.!?]/).some((sentence) => {
     if (LANGUAGE_SWITCH.test(sentence) || TEACHING_MEDIUM.test(sentence))
-      return true;
-    // A qualified activity with a possible medium is enough to withhold
-    // the claim, even with an unfamiliar verb or language. The condition
-    // itself (e.g. "auf Anfrage") cannot also supply the medium.
-    if (
-      DELIVERY_SUBJECT.test(sentence) &&
-      DELIVERY_CONDITION.test(sentence) &&
-      /\b(?:in|auf)\s+\p{L}/iu.test(sentence.replace(DELIVERY_CONDITION, ""))
-    )
       return true;
     return (
       (/\b(?:switch(?:es|ed|ing)?|chang(?:e[sd]?|ing))\b/i.test(sentence) &&
@@ -287,11 +315,11 @@ function specifiesTeachingMedium(text: string) {
       (/\b(?:teach(?:es|ing)?|taught|conducted|delivered|held|offered)\b/i.test(
         sentence,
       ) &&
-        /\bin\b/i.test(sentence)) ||
+        possibleMedium(sentence)) ||
       (/\b(?:wechsel[tn]?|Unterricht|unterrichtet|gelehrt|gehalten|angeboten)\b/i.test(
         sentence,
       ) &&
-        /\b(?:zu|in|auf)\b/i.test(sentence))
+        (/\bzu\b/i.test(sentence) || possibleMedium(sentence)))
     );
   });
 }
@@ -318,8 +346,10 @@ function continuesStatement(rest: string) {
     // Both clauses matter. A language modifying "materials" alone does
     // not make an independent lab condition a teaching alternative.
     return (
-      !ACTIVITY_CONDITION.test(rest) ||
-      mentionsLanguage(rest.replace(/\p{L}+(?=\s+materials\b)/giu, ""))
+      !(
+        ACTIVITY_CONDITION.test(rest) ||
+        (SCHEDULED_ACTIVITY.test(rest) && !possibleMedium(rest))
+      ) || mentionsLanguage(rest.replace(/\p{L}+(?=\s+materials\b)/giu, ""))
     );
   }
   return (
@@ -330,6 +360,38 @@ function continuesStatement(rest: string) {
         rest,
       ))
   );
+}
+
+// A complete conditional activity can precede the field as well as follow
+// it. Keep each relevant sentence at its own offsets, even on one page.
+function teachingAlternatives(
+  before: string,
+  after: string,
+  startOffset: number,
+  endOffset: number,
+) {
+  const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;
+  const leading = Array.from(before.matchAll(sentences));
+  const trailing = Array.from(after.matchAll(sentences));
+  if (
+    ![...leading, ...trailing].some(([sentence]) => conditionalMedium(sentence))
+  )
+    return;
+  const ranges = (matches: RegExpExecArray[], base: number) =>
+    matches
+      .filter(
+        ([sentence]) =>
+          conditionalMedium(sentence) || continuesStatement(sentence),
+      )
+      .map((match) => ({
+        startOffset: base + match.index,
+        endOffset: base + match.index + match[0].length,
+      }));
+  return [
+    ...ranges(leading, 0),
+    { startOffset, endOffset },
+    ...ranges(trailing, endOffset),
+  ];
 }
 
 function selectLanguages(
@@ -370,7 +432,7 @@ function selectLanguages(
       return [{ startOffset: lead, endOffset: text.length }];
   }
 
-  return starts.map(({ startOffset, afterLabel, qualified }, index) => {
+  return starts.flatMap(({ startOffset, afterLabel, qualified }, index) => {
     const body = text
       .slice(afterLabel, starts[index + 1]?.startOffset)
       .trimEnd();
@@ -400,13 +462,21 @@ function selectLanguages(
       const end = start + token.length;
       const suffix = body.slice(prefix.length + token.length);
       const stop = /^\s*\.(?=\s|$)/.exec(suffix);
-      if (
-        !suffix ||
-        (stop && !continuesStatement(suffix.slice(stop[0].length).trimStart()))
-      ) {
+      if (!suffix || stop) {
+        const endOffset = end + (stop?.[0].length ?? 0);
+        const rest = suffix.slice(endOffset - end);
+        const alternatives = teachingAlternatives(
+          index === 0 ? text.slice(0, startOffset) : "",
+          rest,
+          startOffset,
+          endOffset,
+        );
+        if (alternatives) return alternatives;
+        if (continuesStatement(rest.trimStart()))
+          return { startOffset, endOffset: afterLabel + body.length };
         return {
           startOffset,
-          endOffset: end + (stop?.[0].length ?? 0),
+          endOffset,
           value: {
             startOffset: start,
             endOffset: end,
@@ -531,6 +601,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line, inLanguageSection) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
+      (heading !== null &&
+        TEACHING_HEADING.test(heading) &&
+        DELIVERY_SUBJECT.test(line)) ||
       /^Language\s*:/im.test(line) ||
       ((LANGUAGE_CONDITION.test(line) ||
         endsInAbbreviation(line) ||

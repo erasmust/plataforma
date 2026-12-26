@@ -2208,20 +2208,19 @@ describe("FU-08 · qualified teaching language", () => {
   const methods = "Lehr- und Lernformen";
   const declaration = "Die Unterrichtssprache ist Englisch";
   const condition = "wenn genügend Teilnehmende Englisch sprechen.";
+  const moduleFields = [
+    "Modulnummer: SYN42",
+    "Modulname: Synthetisches Modul",
+    "Leistungspunkte und Noten: 6 Leistungspunkte",
+    "Inhalte: Studierende testen Modelle.",
+  ];
 
   async function checkConditionalLanguage(
     rows: string[][],
     evidence: { page: number; text: string }[],
   ) {
     const pages = rows.map((lines, index) => [
-      ...(index === 0
-        ? [
-            "Modulnummer: SYN42",
-            "Modulname: Synthetisches Modul",
-            "Leistungspunkte und Noten: 6 Leistungspunkte",
-            "Inhalte: Studierende testen Modelle.",
-          ]
-        : []),
+      ...(index === 0 ? moduleFields : []),
       ...lines,
       ...(index === rows.length - 1 ? ["Arbeitsaufwand: 90 Stunden"] : []),
     ]);
@@ -2578,6 +2577,134 @@ describe("FU-08 · qualified teaching language", () => {
       );
     },
   );
+
+  it.each([
+    ["ConditionalIfNecessary", "The lectures take place in Scots as needed."],
+    [
+      "ConditionalDifferentActivity",
+      "Laboratory sessions take place in Scots on request.",
+    ],
+    ["ConditionalGermanIm", "Die Vorlesung findet bei Bedarf im Scots statt."],
+    [
+      "ConditionalWrapped",
+      "Laboratory sessions take place in Scots\nas needed.",
+    ],
+    [
+      "ConditionalVenue",
+      "The lectures take place in room 4 in Scots as needed.",
+    ],
+    [
+      "ConditionalVenueDE",
+      "Die Vorlesung findet bei Bedarf im Raum 4 auf Scots statt.",
+    ],
+  ])(
+    "%s checks a conditional medium on either side of the declaration",
+    async (id, medium) => {
+      const german = id.endsWith("DE") || id === "ConditionalGermanIm";
+      const opening = german
+        ? `${declaration}.`
+        : "The teaching language is English.";
+      const heading = german ? methods : englishMethods;
+      const next = german ? methods : "Teaching and";
+      for (const [first, second] of [
+        [opening, medium],
+        [medium, opening],
+      ] as const) {
+        await checkConditionalLanguage(
+          [
+            [heading, ...first.split("\n")],
+            [next, ...second.split("\n")],
+          ],
+          [
+            { page: 1, text: first },
+            { page: 2, text: second },
+          ],
+        );
+      }
+    },
+  );
+
+  it.each([true, false])(
+    "checks the entire teaching section without citing unrelated work (condition first %s)",
+    async (before) => {
+      const opening = "The teaching language is English.";
+      const alternative = "Laboratory sessions take place in Scots on request.";
+      const [first, last] = before
+        ? [alternative, opening]
+        : [opening, alternative];
+      const result = await checkConditionalLanguage(
+        [[englishMethods, first, "Students study models.", last]],
+        [
+          { page: 1, text: first },
+          { page: 1, text: last },
+        ],
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual([first, last]);
+    },
+  );
+
+  it.each([
+    "The lectures take place in room 4 on request.",
+    "Laboratory sessions are held in room B12 as needed.",
+    "The lectures take place on Friday on request.",
+    "The lectures take place in May on request.",
+    "Die Vorlesung findet bei Bedarf im Raum 4 statt.",
+    "Die Vorlesung findet bei Bedarf im Mai statt.",
+    "If requested, the lectures take place in room 4.",
+    "On request, the lectures take place in May.",
+    "If requested, laboratory sessions take place on Friday.",
+    "The laboratory sessions take place online as needed.",
+  ])(
+    "keeps a room, date or independent activity separate from the language in %s",
+    async (sentence) => {
+      const { result } = await checkPdfEvidence(
+        [
+          [...moduleFields, englishMethods, `${englishDeclaration}.`],
+          ["Teaching and", sentence],
+        ],
+        "languages",
+        [{ page: 1, text: "English" }],
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
+  it("does not use a later classroom to dismiss a language condition", async () => {
+    const opening = "The teaching language is English.";
+    const qualifier = "Only if requested.";
+    await checkConditionalLanguage(
+      [
+        [englishMethods, opening],
+        ["Teaching and", qualifier, "The lectures take place in room 4."],
+      ],
+      [
+        { page: 1, text: opening },
+        { page: 2, text: qualifier },
+      ],
+    );
+  });
+
+  it("retains a disjunction after a conditional medium preceding the declaration", async () => {
+    const medium = "The lectures take place in Scots as needed.";
+    const opening = "The teaching language is English.";
+    const alternative = "Or German.";
+    await checkConditionalLanguage(
+      [
+        [englishMethods, medium],
+        ["Teaching and", opening, alternative],
+      ],
+      [
+        { page: 1, text: medium },
+        { page: 2, text: opening },
+        { page: 2, text: alternative },
+      ],
+    );
+  });
 
   it.each([
     ["MediumGivenEN", "The lectures are given in Scots on request."],
