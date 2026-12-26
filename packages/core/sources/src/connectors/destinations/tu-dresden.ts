@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.12";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.13";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -48,6 +48,8 @@ const GERMAN_TEACHING_ACTIVITY =
 // introduction, never the shape or number of names that follow it.
 const STAFF_ROLE =
   /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b/;
+// In a compound key the separator belongs to the enclosing field.
+const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source})\s*\)(?:\s*[:：\p{Dash}]|$)`;
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
@@ -586,7 +588,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`${PARENTHESIZED_ROLE}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>
