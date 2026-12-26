@@ -229,6 +229,12 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         [planAfterForeign("0 <br> 12345 - FIRST MODULE", true), "</section>"],
         [planAfterForeign("01<br>23<br>45 - FIRST MODULE"), "</section>"],
         [planAfterForeign("06789<br>0 - THIRD MODULE", true), "</section>"],
+        [planAfterForeign("<div>045</div>678 - OTHER MODULE"), "</section>"],
+        [planAfterForeign("045678 - OTHER 012 <br> 345"), "</section>"],
+        [
+          planPairs(foreignId + row("Language", "012345 - FIRST MODULE")),
+          "</section>",
+        ],
         [planAfterForeign("012345 - FIRST MODULE", true), "</section>"],
         [planAfterForeign("FIRST MODULE"), "</section>"],
         [planAfterForeign("012 - FIRST MODULE"), "</section>"],
@@ -242,6 +248,12 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
           "</section>",
         ],
         [planPairs(foreignId + row("Course", "FIRST MODULE")), "</section>"],
+        [planPairs(foreignId + row("Course", "045678 - ")), "</section>"],
+        [planPairs(foreignId + row("Code", "<p>045</p>678")), "</section>"],
+        [
+          planPairs(foreignId + row("Title", "FIRST 012 <br> 345")),
+          "</section>",
+        ],
         [planPairs(foreignId + row("ID Code", "0 <br> 12345")), "</section>"],
         [planPairs(row("ID Code", "012345") + datedTitle), "</section>"],
         [planPairs(foreignId + row("Code", "2026")), "</section>"],
@@ -453,6 +465,10 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     [planPairs(foreignId + datedTitle), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2")), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2 2026")), "</section>"],
+    [
+      planPairs(foreignId + row("Title", "OTHER MODULE <br>2026")),
+      "</section>",
+    ],
   ])("keeps only the absolute citation beside %s", async (before, after) => {
     for (const relative of [false, true]) {
       const input = guide({
