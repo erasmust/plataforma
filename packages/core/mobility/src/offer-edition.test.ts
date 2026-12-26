@@ -11,6 +11,7 @@ import {
   createOfferEditionVerifier,
   type OfferEditionData,
 } from "./offer-edition.ts";
+import type { AssertionEvidenceRef } from "./reviewed-assertion.ts";
 
 const current = { context, asOf: "2026-10-01", offers: [offer()] };
 const reviewed = createOfferConditionsVerifier([review()], [capture()])(
@@ -399,7 +400,7 @@ describe("D39 reviewed links for exact editions", () => {
         publications: [{ ...publication, version: duplicated }],
       }),
     ).toEqual(pending("guide_fragment_mismatch"));
-    const read = (change: Partial<typeof publication.citation>) =>
+    const read = (change: Partial<AssertionEvidenceRef>) =>
       resolve({
         publications: [
           { ...publication, citation: { ...publication.citation, ...change } },
