@@ -141,9 +141,56 @@ describe("FU-04 · course title evidence", () => {
     },
   );
 
+  const beforeCut = publicTitle + credits;
+  it.each([
+    [beforeCut, "<p>) + 2 hp: extra component</p>", true],
+    [beforeCut, "<p>+ 2 hp: extra component</p>", false],
+    [beforeCut, "<p>and 2 hp: extra component</p>", false],
+    [beforeCut, "<p>.5 hp: extra component</p>", false],
+    ['<p class="huvudBenamning">+</p>', credits, true],
+    ['<p class="huvudBenamning">(</p>', "<p>)</p>" + credits, true],
+  ] as const)(
+    "detects the removed operand between %s and %s even with field markup",
+    async (before, after, acceptsClean) => {
+      const clean = await inspect(before + after, heading, "");
+      if (acceptsClean) await expectPublicCredit(clean, "dd");
+      else {
+        expect(clean.result.fields.credits).toBeNull();
+        expect(clean.result.qualityReport.reasons).toContain(
+          "doubtful:credits:unparseable_credits",
+        );
+      }
+      const baseline = await computeFingerprints(clean.input, normalizer);
+      expect(baseline.normalizerVersion).toBe(normalizer.version);
+      const operand = '<p class="course-credits examiner">8<br>hp</p>';
+      const { result, input } = await inspect(
+        before + operand + after,
+        heading,
+        "",
+      );
+      expect(result.pii.totalRemoved).toBeGreaterThan(0);
+      expect(result.document.sections.map((s) => s.text)).toEqual(
+        clean.result.document.sections.map((s) => s.text),
+      );
+      expect(result.fields.title).toBe(clean.result.fields.title);
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments.filter((f) => f.field === "credits")).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      const projection = await normalizer.normalizeForCapture?.(input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toMatch(/8|"field":"credits"/);
+      const fp = await computeFingerprints(input, normalizer);
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+    },
+  );
+
   it.each([
     "<p>(+ 2 hp)</p>",
     "<aside><p>+</p></aside>",
+    "<aside><p>+ 2 hp: extra component</p></aside>",
     "<p>Other information</p><p>+</p>",
     "<p>A separate note</p>",
   ])(
@@ -187,6 +234,7 @@ describe("FU-04 · course title evidence", () => {
       "",
     ],
     [subject, publicTitle, "<dl><dt>A 2027 cohort</dt><dd>Graphs</dd></dl>"],
+    [subject, publicTitle, "<p>A 2027 cohort: Graphs</p>"],
   ] as const;
 
   it.each(
