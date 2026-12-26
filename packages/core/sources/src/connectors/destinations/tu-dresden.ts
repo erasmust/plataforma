@@ -421,6 +421,20 @@ const NEGATED_MEDIUM = new RegExp(
   String.raw`^(?:no|kein(?:e|en|er|es|em)?)\s+(\p{L}+)(?:\s+${DELIVERY_SUBJECT.source})?(?=\s+(?:in|im|during|for|this|on)\b|[.!?]?$)`,
   "iu",
 );
+// A closed alternative can survive inside a guarded teaching section.
+// Only this anchored form may release a full row, never its continuation.
+const MEDIUM_STATUS =
+  /(?:optional|möglich|possible|ausgeschlossen|excluded|unavailable|(?:eine|an) Alternative)/;
+const MEDIUM_ADVERB = /(?:auch|ebenfalls|also|alternativ)/;
+const MEDIUM_PREDICATE = String.raw`(?:entfällt|(?:(?:ist|is)\s+)?(?:${MEDIUM_ADVERB.source}\s+)?${MEDIUM_STATUS.source}|(?:als|as an) Alternative)`;
+const ALTERNATIVE_MEDIUM = new RegExp(
+  String.raw`^(?:${MEDIUM_ADVERB.source}\s+)?(\p{L}+)\s+${MEDIUM_PREDICATE}\b`,
+  "iu",
+);
+const CLOSED_ALTERNATIVE = new RegExp(
+  String.raw`^${LANGUAGE_TOKEN.source} ${MEDIUM_PREDICATE}\.$`,
+  "iu",
+);
 function teachingAlternative(rest: string) {
   if (DELIVERY_CHANGE.test(rest)) return false;
   if (/^(?:or|oder)\b/i.test(rest)) return true;
@@ -430,9 +444,10 @@ function teachingAlternative(rest: string) {
   const subject =
     NEGATED_MEDIUM.exec(clause)?.[1] ??
     /^entfällt\s+(\p{L}+)[.!?]?$/iu.exec(clause)?.[1] ??
-    /^(\p{L}+)\s+(?:entfällt|(?:ist|is)\s+(?:(?:auch|ebenfalls|also)\s+)?(?:optional|möglich|possible|(?:eine|an)\s+Alternative))\b/iu.exec(
+    /^(?:optional|bei Bedarf)(?: auch)?\s+(\p{L}+)[.!?]?$/iu.exec(
       clause,
-    )?.[1];
+    )?.[1] ??
+    ALTERNATIVE_MEDIUM.exec(clause)?.[1];
   if (subject && mentionsLanguage(subject)) return true;
   if (conditionalMedium(rest) || specifiesTeachingMedium(rest)) return true;
   // Only the subject needs a case check. A multiword activity such as
@@ -724,6 +739,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||
       LANGUAGE_REQUEST.test(line) ||
+      CLOSED_ALTERNATIVE.test(line) ||
       GUARDED_CONDITION.test(line) ||
       guardedSubstitution(line) ||
       STUDENT_WORK.test(line) ||

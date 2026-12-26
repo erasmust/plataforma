@@ -137,6 +137,9 @@ export function resolvePdfLanguages(
         continue;
       }
       reasons.add(value ? "unlocatable_evidence" : "conditional_language");
+      // Separate page-local citations cannot prove that the entire
+      // alternative was captured in one continuous source run.
+      if (!intact) reasons.add("unlocatable_evidence");
       let cursor = startOffset;
       for (const run of runs) {
         const start = Math.max(run.start, startOffset);

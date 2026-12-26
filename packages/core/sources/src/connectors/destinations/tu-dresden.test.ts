@@ -279,6 +279,15 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   it.each([
     "Englisch ist optional.",
     "Englisch ist ebenfalls möglich.",
+    "Englisch ist alternativ möglich.",
+    "Auch Englisch ist möglich.",
+    "Optional auch Englisch.",
+    "Englisch optional.",
+    "Deutsch ist ausgeschlossen.",
+    "Bei Bedarf auch Englisch.",
+    "Englisch als Alternative.",
+    "English is excluded.",
+    "English is unavailable in summer.",
     "Im Sommer entfällt Deutsch.",
     "In winter, no English.",
     "No English lectures in winter.",
@@ -330,6 +339,24 @@ describe("FU-08 · independent review of sanitized evidence", () => {
       expect(result.qualityReport.needsReview).toBe(false);
     },
   );
+
+  it("keeps both literal parts of a page-split alternative and marks the capture partial", async () => {
+    const first = "The teaching language is German or";
+    const input = guide(["Teaching and learning methods", first], ["English."]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map((f) => f.text),
+    ).toEqual([first, "English."]);
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(`${normalizer.version}+partial`);
+  });
 
   it.each([
     "Häufigkeit des Moduls: Im Wintersemester",
