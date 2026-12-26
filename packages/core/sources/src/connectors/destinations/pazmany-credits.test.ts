@@ -32,6 +32,119 @@ function normalize(pages: string[][]) {
 describe("FU-06 · single-course PDF credits", () => {
   const credit = "ECTS CREDIT VALUE: 3";
   const shortCredit = "ECTS CREDITS 3";
+  const hidden = "ECTS CREDIT VALUE: 4 LECTURER: FICTICIO";
+
+  type Layout = (a: string, b: string) => string[][];
+  const layouts: [string, Layout][] = [
+    [
+      "heading",
+      (a, b) => [[...course, a, "COURSE DESCRIPTION", "Evidencia.", b]],
+    ],
+    [
+      "semester",
+      (a, b) => [
+        [...course.slice(0, 2), a, ...course.slice(2), b, description],
+      ],
+    ],
+    [
+      "code",
+      (a, b) => [
+        [
+          ...course.slice(0, 1),
+          a,
+          ...course.slice(1, 2),
+          b,
+          ...course.slice(2),
+          description,
+        ],
+      ],
+    ],
+    [
+      "third page",
+      (a, b) => [[...course, a], ["ASSESSMENT TYPE EXAM"], [b, description]],
+    ],
+    ["blank page", (a, b) => [[...course, a], [], [b, description]]],
+  ];
+  it.each(layouts)(
+    "compares declarations in both orders across a %s",
+    async (_label, render) => {
+      for (const hiddenFirst of [true, false]) {
+        const input = (row: string) =>
+          hiddenFirst ? render(row, shortCredit) : render(shortCredit, row);
+        const result = await extractPages(input(hidden));
+        const text = await normalize(input(hidden));
+        expect(result.fields.credits).toBeNull();
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.doubtfulFields).toContainEqual({
+          field: "credits",
+          reason: "unparseable_credits",
+        });
+        expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+        expect(JSON.stringify(result) + text).not.toMatch(
+          /FICTICIO|LECTURER|CREDIT VALUE: 4/,
+        );
+        expect(text).not.toBe(
+          await normalize(input("").map((page) => page.filter(Boolean))),
+        );
+        expect(text).toBe(
+          await normalize(input(hidden.replace("FICTICIO", "OTRO"))),
+        );
+      }
+    },
+  );
+
+  it("preserves the order of lost and intact declarations without recording the removed row", async () => {
+    const pages = (...rows: string[]) => [[...course, ...rows, description]];
+    const before = await normalize(pages(hidden, credit, credit));
+    const between = await normalize(pages(credit, hidden, credit));
+    const after = await normalize(pages(credit, credit, hidden));
+    expect(new Set([before, between, after]).size).toBe(3);
+    for (const rows of [
+      [hidden, credit, credit],
+      [credit, hidden, credit],
+      [credit, credit, hidden],
+    ]) {
+      const result = await extract(...rows);
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+    }
+  });
+
+  it.each([
+    "+ 4 ECTS (ELECTIVE)",
+    "+ 4 / 3 ECTS (ELECTIVE)",
+    "or 4 ECTS (ELECTIVE)",
+    "and 4 ECTS (optional track)",
+  ])(
+    "retains annotated explicit declarations in either order: %s",
+    async (value) => {
+      const line = `ECTS CREDIT VALUE ${value}`;
+      for (const annotatedFirst of [true, false]) {
+        const result = await extractPages([
+          [...course, annotatedFirst ? line : credit],
+          [annotatedFirst ? credit : line, description],
+        ]);
+        expect(result.fields.credits).toBeNull();
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(
+          result.fragments
+            .filter((f) => f.field === "credits")
+            .map((f) => [f.text, f.locator.page]),
+        ).toEqual(
+          annotatedFirst
+            ? [
+                [value, 1],
+                ["3", 2],
+              ]
+            : [
+                ["3", 1],
+                [value, 2],
+              ],
+        );
+      }
+    },
+  );
 
   it.each([
     "Credits are awarded after submitting the project.",

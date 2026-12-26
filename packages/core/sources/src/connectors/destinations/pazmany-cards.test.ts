@@ -24,10 +24,120 @@ function extract(pages: string[][]) {
   );
 }
 describe("private FU-06 course boundaries", () => {
+  const hidden = "ECTS CREDIT VALUE: 4 LECTURER: FICTICIO";
+
+  it.each([
+    "TITLE Taller II",
+    "TITLE: Taller II",
+    "COURSE TITLE Taller II",
+    "COURSE NAME: Taller II",
+    "SUBJECT NAME Taller II",
+  ])(
+    "starts a fresh comparison at %s before the code and semester",
+    async (title) => {
+      const sibling = [
+        title,
+        "ECTS CREDIT VALUE: 6",
+        ...second.slice(1, 3),
+        ...second.slice(4),
+      ];
+      const damaged = [
+        ...first.slice(0, 3),
+        "ECTS CREDITS 3",
+        hidden,
+        ...first.slice(4),
+      ];
+      const result = await extract([[...damaged, ...sibling]]);
+      const cards = result.privateCourseCards;
+      expect(cards?.map((card) => card.code)).toEqual(["X-SYN-A", "X-SYN-B"]);
+      expect(cards?.[0]?.quality.needsReview).toBe(true);
+      expect(cards?.[0]?.quotes.some((q) => q.field === "credits")).toBe(false);
+      expect(cards?.[1]?.quality.needsReview).toBe(false);
+      expect(cards?.[1]?.quotes).toContainEqual({
+        field: "credits",
+        page: 1,
+        text: "ECTS CREDIT VALUE: 6",
+      });
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments).toEqual([]);
+      expect(JSON.stringify(result)).not.toContain("FICTICIO");
+    },
+  );
+
+  it.each([true, false])(
+    "limits discrepancies across pages and a semester to one card (lost first: %s)",
+    async (lostFirst) => {
+      const result = await extract([
+        [...first.slice(0, 1), lostFirst ? hidden : "ECTS CREDITS 3"],
+        [...first.slice(1, 3), "COURSE DESCRIPTION", "Evidencia."],
+        [lostFirst ? "ECTS CREDITS 3" : hidden, ...second],
+      ]);
+      expect(
+        result.privateCourseCards?.map((card) => card.quality.needsReview),
+      ).toEqual([true, false]);
+      expect(
+        result.privateCourseCards?.[0]?.quotes.some(
+          (q) => q.field === "credits",
+        ),
+      ).toBe(false);
+      expect(result.privateCourseCards?.[1]?.quotes).toContainEqual({
+        field: "credits",
+        page: 3,
+        text: "ECTS CREDIT VALUE: 3",
+      });
+      expect(result.fragments).toEqual([]);
+    },
+  );
+
+  it("uses a semester boundary only in a catalogue without labelled titles", async () => {
+    const result = await extract([
+      [
+        ...first.slice(1),
+        hidden,
+        "Taller II",
+        "Semester: autumn",
+        "ECTS CREDIT VALUE: 6",
+        ...second.slice(2, 3),
+        ...second.slice(4),
+      ],
+    ]);
+    expect(
+      result.privateCourseCards?.map((card) =>
+        card.quality.missingFields.includes("credits"),
+      ),
+    ).toEqual([true, false]);
+    expect(result.privateCourseCards?.[1]?.quotes).toContainEqual({
+      field: "credits",
+      page: 1,
+      text: "ECTS CREDIT VALUE: 6",
+    });
+  });
+
+  it.each([true, false])(
+    "blocks repeated credit fields even when one is annotated (first: %s)",
+    async (annotatedFirst) => {
+      const annotated = "ECTS CREDIT VALUE + 4 ECTS (ELECTIVE)";
+      const result = await extract([
+        [
+          ...first.slice(0, 3),
+          ...(annotatedFirst
+            ? [annotated, "ECTS CREDIT VALUE: 3"]
+            : ["ECTS CREDIT VALUE: 3", annotated]),
+          ...first.slice(4),
+          ...second,
+        ],
+      ]);
+      expect(result.qualityReport.privateCourseCatalogue).toBe(true);
+      expect(result.privateCourseCards).toEqual([]);
+      expect(result.fragments).toEqual([]);
+    },
+  );
+
   it.each([
     "Credits are awarded after submitting the project.",
     "Credits and 40 study hours are listed in the annex.",
     "Credit points or 3 group projects are required.",
+    "Credits + 40 study hours are listed in the annex.",
     "Credit transfer requires 2 reports.",
     "ECTS credits support mobility.",
   ])("quotes %s as contents without losing either card", async (text) => {
