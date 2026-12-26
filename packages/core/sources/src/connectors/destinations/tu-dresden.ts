@@ -92,12 +92,10 @@ const PRACTICAL_WORK = new RegExp(
   String.raw`^Im Praktikum werden ${TOPIC.source} (?:geprüft|getestet|analysiert|entwickelt)\.$`,
 );
 
-// Only a dedicated field can introduce a further language. Match its literal
-// name against local language data, without treating any single word as proof.
+// The same local vocabulary can raise a doubt in prose. Only a dedicated
+// field can use it to establish a further language.
 let languageNames: Set<string> | undefined;
-function dedicatedLanguage(value: string) {
-  const word = /^(\p{L}+)\.?$/u.exec(value)?.[1];
-  if (!word) return;
+function localizedLanguages() {
   if (!languageNames) {
     languageNames = new Set<string>();
     const letters = "abcdefghijklmnopqrstuvwxyz";
@@ -114,7 +112,22 @@ function dedicatedLanguage(value: string) {
       }
     }
   }
-  return languageNames.has(word.toLowerCase()) ? word : undefined;
+  return languageNames;
+}
+
+function dedicatedLanguage(value: string) {
+  const word = /^(\p{L}+)\.?$/u.exec(value)?.[1];
+  if (word && localizedLanguages().has(word.toLowerCase())) return word;
+}
+
+function mentionsLanguage(text: string) {
+  if (/\b(?:GER|ENG)\b/i.test(text)) return true;
+  const names = localizedLanguages();
+  const words = text.toLowerCase().match(/[\p{L}\p{M}-]+/gu) ?? [];
+  return words.some(
+    (word, i) =>
+      names.has(word) || (i > 0 && names.has(`${words[i - 1]} ${word}`)),
+  );
 }
 
 // A dotted abbreviation can introduce an example or qualify a declaration,
@@ -161,24 +174,33 @@ function continuesStatement(rest: string) {
   // Resolve an explicit alternative even in a sentence of its own.
   const alternative =
     /\b(?:it|sie)\s+(?:switches|changes|wechselt|(?:may|can)\s+(?:also\s+)?be|is|ist)\b/i;
-  const language = /\b(?:English|German|Deutsch|Englisch|GER|ENG)\b/i;
+  const qualified = LANGUAGE_QUALIFIER.test(rest);
+  if (alternative.test(rest) && qualified) return true;
+  if (LANGUAGE_CONDITION.exec(rest)?.index === 0) {
+    // Both clauses matter. A language modifying "materials" alone does
+    // not make an independent lab condition a teaching alternative.
+    const activity =
+      /,\s+(?:(?:the|die|das)\s+)?(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)\b/i;
+    return (
+      !activity.test(rest) ||
+      mentionsLanguage(rest.replace(/\p{L}+(?=\s+materials\b)/giu, ""))
+    );
+  }
+  // A conditional substitute may not occur in the local language catalogue.
   if (
-    alternative.test(rest) &&
-    (language.test(rest) || LANGUAGE_QUALIFIER.test(rest))
-  )
-    return true;
-  if (
-    language.test(rest) &&
-    /\b(?:used|taught|instead|wechselt|unterrichtet|stattdessen)\b/i.test(rest)
-  )
-    return true;
-  if (LANGUAGE_CONDITION.exec(rest)?.index !== 0) return false;
-  // A complete independent clause can qualify another academic activity.
-  return (
-    language.test(rest) ||
-    !/,\s+(?:(?:the|die|das)\s+)?(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)\b/i.test(
+    qualified &&
+    /^(?:\p{Lu}\p{L}*\s+){1,3}(?:is (?:also )?used|wird (?:auch )?verwendet)\b/u.test(
       rest,
     )
+  )
+    return true;
+  return (
+    mentionsLanguage(rest) &&
+    (alternative.test(rest) ||
+      qualified ||
+      /\b(?:used|taught|instead|wechselt|unterrichtet|verwendet|stattdessen)\b/i.test(
+        rest,
+      ))
   );
 }
 

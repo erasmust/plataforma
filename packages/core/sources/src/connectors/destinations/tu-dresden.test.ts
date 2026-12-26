@@ -1872,10 +1872,15 @@ describe("FU-08 · qualified teaching language", () => {
 
   it.each([
     "French is used on request.",
+    "Scots is used on request.",
+    "Spanish on request.",
     "Portuguese is also used.",
     "Scottish Gaelic is used instead.",
     "Französisch wird auf Anfrage verwendet.",
     "It switches to Spanish.",
+    "If it switches to German, the lab runs online.",
+    "If French is used, the lab runs online.",
+    "Auf Wunsch wird Französisch verwendet.",
   ])("FrenchContinuation keeps the alternative in %s", async (tail) => {
     const opening = "The teaching language is English.";
     await checkConditionalLanguage(
@@ -2047,6 +2052,14 @@ describe("FU-08 · qualified teaching language", () => {
   it.each(
     [
       [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["If English materials are unavailable, the lab runs online."],
+      ],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["If French materials are unavailable, the lab runs online."],
+      ],
       [
         [englishMethods, `${englishDeclaration}.`],
         ["If enrollment is low, seminars are online."],
