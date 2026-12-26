@@ -51,7 +51,7 @@ type Line = {
   nodes: readonly Node[];
   text: string;
   evidence: boolean;
-  privateField?: boolean;
+  privateField?: "amount" | "other";
   labelled: boolean;
   metadata: boolean;
   ownership?: "local" | "mixed" | "outside";
@@ -104,11 +104,13 @@ const AFTER =
 
 // A discarded copy can stand alone. A leading operator or a detached unit
 // still needs the neighbouring-line check, even inside a marked field.
-function possibleCreditCut(text: string) {
-  return (
+function discardedCredit(text: string) {
+  if (
     !isReviewableHtmlCredit(text) &&
     (BEFORE.test(text) || startsContinuation(text, false))
-  );
+  )
+    return;
+  return /^\d/.test(text) ? "amount" : "other";
 }
 
 // A detached unit can be discarded with its amount only if both lines
@@ -121,23 +123,11 @@ function splitPrivateCopy(
   const amount = lines[index - 1];
   const unit = lines[index];
   if (
-    !amount?.privateField ||
+    amount?.privateField !== "amount" ||
     !unit ||
     amount.section !== unit.section ||
     amount.ownership !== "local" ||
     unit.ownership !== "local"
-  )
-    return false;
-  // An operator just outside the field may bind the amount to a public line.
-  const before = lines[index - 2];
-  const after = lines[index + 1];
-  if (
-    (before?.section === unit.section &&
-      !before.privateField &&
-      BEFORE.test(before.text)) ||
-    (after?.section === unit.section &&
-      !after.privateField &&
-      BEFORE.test(/^(?:\p{L}+|.)/u.exec(after.text)?.[0] ?? ""))
   )
     return false;
   const nodes = [...amount.contributors, ...unit.contributors];
@@ -148,6 +138,64 @@ function splitPrivateCopy(
     copies.get(field) === `${amount.text}\n${unit.text}` &&
     whollyInside(nodes, new Set([field]))
   );
+}
+
+// A trailing word such as "A" in a title or a leading "and" in prose
+// is not by itself an operator. A standalone operator can span lines.
+function opensOperand(text: string) {
+  if (text.endsWith("(")) return true;
+  const operator = BEFORE.exec(text);
+  return (
+    !!operator &&
+    (!operator.index ||
+      !/\p{L}/u.test(operator[0]) ||
+      /\d/.test(text) ||
+      !!detectExplicitCreditSystem(text))
+  );
+}
+
+function followsOperand(text: string) {
+  const suffix = text.replace(/^\)+\s*/, "");
+  if (/^[.,]\d/.test(suffix)) return true;
+  const first = /^(?:\p{L}+|.)/u.exec(suffix)?.[0];
+  return (
+    !!first &&
+    BEFORE.test(first) &&
+    (!/^\p{L}/u.test(first) ||
+      /^\p{L}+\s*(?:$|[\d(\p{Sm}\p{Pd}])/u.test(suffix))
+  );
+}
+
+// Inspect the public edges of each discarded run after protectLines has
+// identified evidence. Only the presence of an amount can veto a capture.
+function lostOperand(lines: readonly Line[]) {
+  let before: Line | undefined;
+  let section: Section | undefined;
+  let removed = false;
+  for (const line of lines) {
+    if (line.ownership !== "local" || line.section !== section) {
+      before = undefined;
+      removed = false;
+      section = line.section;
+      if (line.ownership !== "local") continue;
+    }
+    if (line.privateField) {
+      if (line.privateField === "amount") {
+        if (before?.evidence && opensOperand(before.text)) return true;
+        removed = true;
+      }
+      continue;
+    }
+    if (
+      removed &&
+      (before?.evidence || line.evidence) &&
+      followsOperand(line.text)
+    )
+      return true;
+    removed = false;
+    before = line;
+  }
+  return false;
 }
 
 function startsContinuation(text: string, allowBareWord: boolean) {
@@ -448,15 +496,18 @@ function inventory(
         text,
         scope.profile?.pii?.inlineLabelPatterns,
       );
+      let privateField: Line["privateField"];
+      if (staffLabel && whollyInside(contributors, staffBlocks))
+        privateField = "other";
+      else if (whollyInside(contributors, privateSelectors))
+        privateField = whollyInside(contributors, privateCredits)
+          ? discardedCredit(text)
+          : "other";
       observed.push({
         section,
         text,
         nodes,
-        privateField:
-          (whollyInside(contributors, privateSelectors) &&
-            (!whollyInside(contributors, privateCredits) ||
-              !possibleCreditCut(text))) ||
-          (staffLabel && whollyInside(contributors, staffBlocks)),
+        privateField,
         ownership: ownership?.classify(contributors),
         contributors,
         uncovered,
@@ -485,7 +536,9 @@ function inventory(
       ) {
         // Compare a possible fragment as loose text. Its label must neither
         // hide the operator nor make the private pair an academic source.
-        line.privateField = !creditLabel(label) || !possibleCreditCut(value);
+        line.privateField = creditLabel(label)
+          ? discardedCredit(value)
+          : "other";
         if (!line.privateField) line.text = value;
         return;
       }
@@ -518,14 +571,17 @@ function inventory(
       tokens.push(source, label, value);
     },
   });
-  const lines = observed.filter(
-    (line, index) =>
-      !line.privateField &&
-      !(splitCopies.size && splitPrivateCopy(observed, index, splitCopies)),
-  );
+  if (splitCopies.size) {
+    for (const [index, line] of observed.entries()) {
+      if (!line.privateField && splitPrivateCopy(observed, index, splitCopies))
+        line.privateField = "other";
+    }
+  }
+  const lines = observed.filter((line) => !line.privateField);
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
   if (!protectLines(lines, rules, titles, labelledTitles, headings, ownership))
     return null;
+  if (ownership && lostOperand(observed)) return null;
   for (const {
     evidence,
     section,
