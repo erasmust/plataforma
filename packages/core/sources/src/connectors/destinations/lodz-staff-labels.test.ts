@@ -2664,7 +2664,11 @@ describe("FU-10 · staff heading boundaries", () => {
   const contents = `<h3>Course contents</h3><p>${topic}</p>`;
   const period = "<dl><dt>Period</dt><dd>MARKER</dd></dl>";
 
-  async function checkLayout(layout: string, withheldPeriod = false) {
+  async function checkLayout(
+    layout: string,
+    withheldPeriod = false,
+    interruptedCredits = false,
+  ) {
     const sample = (marker: string) =>
       lodzInput(`<main><div class="syllabus-name">Synthetic grammar lab</div>
         <h2>Basic information</h2><table>
@@ -2687,6 +2691,16 @@ describe("FU-10 · staff heading boundaries", () => {
     );
     expect(result.fields.period).toBe(withheldPeriod ? null : "Semester 7");
     expect(result.fields.contents).toBe(topic);
+    if (interruptedCredits) {
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.reasons.toSorted()).toEqual([
+        "doubtful:credits:unlocatable_evidence",
+        "doubtful:period:unlocatable_evidence",
+        "missing:credits",
+      ]);
+    } else {
+      expect(result.fields.credits?.value).toBe("4.375");
+    }
     for (const [field, literal] of [
       ["period", "Semester 7"],
       ["credits", "4,375"],
@@ -2694,7 +2708,9 @@ describe("FU-10 · staff heading boundaries", () => {
       ["languages", "English"],
     ] as const) {
       const quotes = result.fragments.filter((f) => f.field === field);
-      expect(quotes.map((f) => f.text)).toEqual([literal]);
+      expect(quotes.map((f) => f.text)).toEqual(
+        interruptedCredits && field === "credits" ? [] : [literal],
+      );
       expect(text).toContain(literal);
       for (const { locator } of quotes) {
         expect(locator.selector).toBeTruthy();
@@ -2832,6 +2848,257 @@ describe("FU-10 · staff heading boundaries", () => {
   const wrap = (tag: string, body: string) =>
     tag !== "flat" ? `<${tag}>${body}</${tag}>` : body;
   const staffTitle = "<h2>Course Lecturer(s)</h2>";
+  const row = (label: string, value: string) =>
+    `<tr><th>${label}</th><td>${value}</td></tr>`;
+  const table = (code: string, amount: string) =>
+    `<table>${row("Course code", code)}${row("Total ECTS points", amount)}${row("Period", "MARKER")}</table>`;
+  const list = (code: string, language: string) =>
+    `<dl><div><dt>Course code</dt><dd>${code}</dd></div>
+      <div><dt>Teaching language</dt><dd>${language}</dd></div>
+      <dt>Period</dt><dd>MARKER</dd></dl>`;
+  const custom = (heading: string, body: string) =>
+    `<div class="table-responsive"><span class="cc-table-header">${heading}</span>${body}</div>`;
+  const availability = `<aside><div><h1>Availability</h1></div>${period}</aside>`;
+  const emptyTitle = "<h3>Learning outcomes</h3>";
+  const noIdentity = table("", "");
+  it.each([
+    ["empty heading", `<div>${emptyTitle}</div>${availability}`],
+    [
+      "adjacent chapter",
+      `<section>${emptyTitle}</section><article><p>Unrelated prose.</p>${period}</article>`,
+    ],
+    ["separators", `${emptyTitle}<p> &nbsp; — • : | … </p>${period}`],
+    [
+      "hidden heading",
+      `<h3 hidden>Learning outcomes</h3><p>Unrelated prose.</p>${period}`,
+    ],
+    [
+      "hidden code label",
+      list("SYN-GA-88", "English").replace("<dt>", "<dt hidden>"),
+    ],
+    [
+      "unpaired definition",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><div><blockquote><dt>Teaching language</dt><dd>English</dd></blockquote></div><dt>Period</dt><dd>MARKER</dd></dl>`,
+    ],
+    ["empty blocks", `${emptyTitle}<div><p><br></p></div>${period}`],
+    [
+      "decoration",
+      `${emptyTitle}<p><span aria-hidden="true">Icon</span></p>${period}`,
+    ],
+    ["nested period", `${emptyTitle}<div><p>Semester: MARKER</p></div>`],
+    ["different field", `${emptyTitle}<p>Course code: SYN-GA-88</p>${period}`],
+    [
+      "unrelated header row",
+      `${emptyTitle}<table><tr><th>Period</th><th>Semester</th></tr><tr><td>Semester 2</td><td>Semester 4</td></tr></table>${availability}`,
+    ],
+    [
+      "indices alone",
+      `${emptyTitle}<table><tr><td>1</td><td>3</td></tr></table>${availability}`,
+    ],
+    [
+      "partial label",
+      list("SYN-GA-88", "English").replace(
+        "Teaching language",
+        "Teaching language details",
+      ),
+    ],
+    [
+      "empty topic column",
+      `${emptyTitle}<table><tr><th>Index</th><th>Learning outcomes</th><th>Other</th></tr><tr><td>1.</td><td></td><td>Unrelated prose.</td></tr></table>${availability}`,
+    ],
+    ["empty table", `<h3>Availability</h3>${noIdentity}`],
+    ["empty definition", list("&nbsp;", "<span></span>")],
+    ["missing code", table("—", "4,375"), true],
+    ["missing credit", table("SYN-GA-88", "<div><br></div>")],
+    ["incomplete credit", table("SYN-GA-88", "4,375 +"), true],
+    ["incomplete language", list("SYN-GA-88", "English /")],
+    ["label as value", list("Course code", "English")],
+    [
+      "nested record",
+      table("SYN-GA-88", `<table>${row("Total ECTS points", "4,375")}</table>`),
+      true,
+    ],
+    [
+      "detached value",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><dt>Teaching language</dt><div><dd>English</dd></div><dt>Period</dt><dd>MARKER</dd></dl>`,
+    ],
+    [
+      "labels alone",
+      `${emptyTitle}<table><tr><th>Course code</th><th>Total ECTS points</th></tr></table>${period}`,
+    ],
+    ["unrelated pair", `<h3>Teaching language</h3>${table("", "4,375")}`, true],
+    ["hidden value", list("SYN-GA-88", "<span hidden>English</span>")],
+    [
+      "nested chapter",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><section><dt>Teaching language</dt><dd>English</dd></section><dt>Period</dt><dd>MARKER</dd></dl>`,
+    ],
+    [
+      "separate row group",
+      `<table><tbody>${row("Course code", "SYN-GA-88")}${row("Period", "MARKER")}</tbody><tbody>${row("Teaching language", "English")}</tbody></table>`,
+    ],
+    [
+      "intervening heading",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><dt>Period</dt><dd>MARKER</dd><div><h4>Other</h4><dt>Teaching language</dt><dd>English</dd></div></dl>`,
+    ],
+    ["incomplete code", list("SYN-", "English")],
+    [
+      "unrelated prose after inline period",
+      `${emptyTitle}Period: MARKER<p>Unrelated prose.</p>`,
+    ],
+  ] as const)(
+    "requires local academic evidence after staff with %s",
+    async (_, body, interruptedCredits: boolean = false) => {
+      const staff = `<section>${staffTitle}</section>${body}`;
+      const academic = `<article>${offer}</article><aside>${contents}</aside>`;
+      for (const layout of [
+        staff + academic,
+        `<article>${academic}<div>${staff}</div></article>`,
+      ]) {
+        const { result, text } = await checkLayout(
+          layout,
+          true,
+          interruptedCredits,
+        );
+        expect(result.fields.languages).toEqual(["English"]);
+        expect(result.fields.learningOutcomes).toBeNull();
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:period:unlocatable_evidence",
+        );
+        expect(text).not.toContain("Learning outcomes");
+      }
+    },
+  );
+
+  it.each(["<tr><th>Index</th><th>Learning outcomes</th></tr>", ""])(
+    "retains an academic table with local data after staff and header %s",
+    async (header) => {
+      const outcome = "Explain an invariant for the example.";
+      const chapter = `<article>${emptyTitle}<table>${header}
+        <tr><td>1.</td><td>${outcome}</td></tr></table></article>`;
+      const { result, text } = await checkLayout(
+        `<section>${staffTitle}<p>MARKER</p></section>${chapter}
+         <aside>${offer}</aside><section>${contents}</section>`,
+      );
+      expect(result.fields.learningOutcomes).toContain(outcome);
+      expect(result.qualityReport.reasons).toEqual([]);
+      expect(text).toContain(outcome);
+    },
+  );
+
+  it.each([
+    [
+      "Period",
+      "<tr><th>Period</th><th>Other</th></tr><tr><td>Semester 2</td><td>Semester 4</td></tr>",
+    ],
+    ["Semester", "<tr><td>1.</td><td>Semester 4</td></tr>"],
+  ])(
+    "cannot use a custom %s table as its own evidence",
+    async (label, rows) => {
+      const { result } = await checkLayout(
+        custom("Course Lecturer(s)", "<table><tr><td>Staff</td></tr></table>") +
+          custom(label, `<table>${rows}</table>`) +
+          availability +
+          `<section>${offer}</section><aside>${contents}</aside>`,
+        true,
+      );
+      expect(result.qualityReport.reasons).toEqual([
+        "doubtful:period:unlocatable_evidence",
+      ]);
+    },
+  );
+
+  it.each([
+    noIdentity,
+    table("SYN-GA-88", ""),
+    `<table>${row("Period", "MARKER")}</table>`,
+  ])(
+    "does not resume at an adjacent custom table without its own data %s",
+    async (body) => {
+      const { result } = await checkLayout(
+        custom(
+          "Course Lecturer(s)",
+          "<table><tr><td>MARKER</td></tr></table>",
+        ) +
+          custom("Schedule", body) +
+          `<section>${offer}</section><aside>${contents}</aside>`,
+        true,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+    },
+  );
+
+  it.each([
+    "<p>—</p>",
+    "<div><span></span></div>",
+    "<table><tr><th>Course code</th></tr></table>",
+  ])(
+    "does not let a title with %s end an enclosing language offer",
+    async (body) => {
+      const declaration = `<article><div>${offer}</div><div>${emptyTitle}${body}</div>
+        <section><h5>Instructor (s):</h5><p>MARKER</p></section></article>`;
+      const topics = `<aside>${contents.replaceAll("h3", "h6")}</aside>`;
+      for (const layout of [declaration + topics, topics + declaration]) {
+        const { result } = await checkLayout(layout);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.qualityReport.reasons).toEqual([
+          "doubtful:languages:unlocatable_evidence",
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    [
+      "table",
+      table("<span>SYN-GA-88</span>", "4,375"),
+      `<section>${offer}</section>`,
+    ],
+    [
+      "list",
+      list("SYN-GA-88", "<span>English</span>"),
+      `<table>${row("Total ECTS points", "4,375")}</table>`,
+    ],
+  ])(
+    "resumes at a complete local %s record after staff",
+    async (_, record, other) => {
+      const sample = (marker: string) =>
+        lodzInput(`<main><div class="syllabus-name">Synthetic grammar lab</div>
+        <section>${staffTitle}</section><div><h2>${marker}</h2></div>
+        <article><div>${record.replace("MARKER", "Semester 7")}</div></article>
+        ${other}<aside>${contents}</aside></main>`);
+      const first = sample("SYN_PERSON_A");
+      const result = await extractDocument(first, extractionProfile);
+      assertStaffExcluded(result, await normalizer.normalize(first), [
+        "SYN_PERSON_",
+      ]);
+      expect(result.qualityReport.reasons).toEqual([]);
+      expect(result.fields).toMatchObject({
+        code: "SYN-GA-88",
+        period: "Semester 7",
+        languages: ["English"],
+        contents: topic,
+        credits: { value: "4.375" },
+      });
+      expect(result.fragments.map(({ text }) => text)).toEqual(
+        expect.arrayContaining([
+          "SYN-GA-88",
+          "4,375",
+          "English",
+          "Semester 7",
+          topic,
+        ]),
+      );
+      const a = await computeFingerprints(first, normalizer);
+      const b = await computeFingerprints(
+        sample("SYN_PERSON_BETA"),
+        normalizer,
+      );
+      expect(a.normalizerVersion).toBe(LODZ_NORMALIZER_VERSION);
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    },
+  );
+
   const chapters = ["section", "article", "aside", "div", "flat"];
   it.each(
     chapters.flatMap((staff) =>

@@ -11,6 +11,7 @@ import {
   captureHtmlCreditIntegrity,
   type HtmlCreditObservations,
 } from "./html-credit-integrity.ts";
+import { parseHtmlCreditValue } from "./html-credit-values.ts";
 import {
   isBoundedPeriodBody,
   isCitableLanguageSubdivision,
@@ -261,6 +262,58 @@ type HeadingBlock = {
   customTable?: boolean;
 };
 
+// A flattened section can include the next chapter. Skip only formatting
+// whitespace between a heading or definition term and its own value.
+function attachedElement(label: HTMLElement) {
+  const next = label.nextSibling;
+  if (next?.nodeType === NodeType.TEXT_NODE && normalizeLine(next.text))
+    return null;
+  return label.nextElementSibling;
+}
+
+const NESTED_FIELD = "h1,h2,h3,h4,h5,h6,section,article,aside,main,table,dl";
+const DECORATION = "[hidden],[aria-hidden=true]";
+
+function isFieldLabel(value: string, profile: ConnectorExtractionProfile) {
+  const label = normalizePiiLabel(value.split(/[:：]/u, 1)[0] ?? "");
+  return Object.values(profile.fields).some((rules) =>
+    rules.some(({ labelPattern }) => labelPattern?.test(label)),
+  );
+}
+
+function localValue(node: HTMLElement, profile: ConnectorExtractionProfile) {
+  if (
+    node.closest(DECORATION) ||
+    node.querySelector(`${NESTED_FIELD},.row_header,${DECORATION}`)
+  )
+    return "";
+  const lines = extractInlineLinesFromElement(
+    node,
+    profile.excludeLinePatterns,
+  );
+  const value = lines[0];
+  if (!value || lines.length !== 1 || !/[\p{L}\p{N}]/u.test(value)) return "";
+  if (
+    isFieldLabel(value, profile) ||
+    isInlinePiiLine(value, profile.pii?.inlineLabelPatterns) ||
+    scrubPiiText(value, profile.pii).text !== value
+  )
+    return "";
+  return value;
+}
+
+function provesLanguage(
+  profile: ConnectorExtractionProfile,
+  value: string,
+  label: string,
+) {
+  return (
+    !!value &&
+    typeof profile.collectLanguageEvidence === "function" &&
+    !!profile.collectLanguageEvidence(value, label)
+  );
+}
+
 // A separately labelled block can have any rank. Within the same block
 // the rank still distinguishes peers from subordinate headings.
 function isAcademicPeer(
@@ -272,57 +325,127 @@ function isAcademicPeer(
   level: number,
 ) {
   if (
-    node.closest("table, dl") ||
+    node.closest(`table,dl,${DECORATION}`) ||
     (previous &&
       level > previous.level &&
       headingScope(node, root) === previous.block)
   )
     return false;
-  // A pair of adjacent, profile-defined table blocks are peers too.
-  // Never infer that boundary from a lone custom heading.
-  if (
-    previous?.customTable &&
-    !HEADING_TAGS.has(node.tagName) &&
-    node.parentNode?.previousElementSibling === previous.block &&
-    node.nextElementSibling?.tagName === "TABLE"
-  )
-    return true;
-  return (
-    hasExactHeading(profile, "languages", title) ||
+  const body = attachedElement(node);
+  if (!body) return false;
+  const language = hasExactHeading(profile, "languages", title);
+  const topic =
     hasExactHeading(profile, "contents", title) ||
     hasExactHeading(profile, "learningOutcomes", title) ||
-    profile.pii?.htmlTeachingMethod?.method.test(title)
+    profile.pii?.htmlTeachingMethod?.method.test(title);
+  if (body.tagName !== "TABLE") {
+    if (
+      (!topic && !language) ||
+      !VALUE_CONTAINER_TAGS.has(body.tagName) ||
+      body.classList.contains("row_header")
+    )
+      return false;
+    const value = localValue(body, profile);
+    return language
+      ? provesLanguage(profile, value, title)
+      : /\p{L}/u.test(value);
+  }
+
+  // Adjacent custom tables can also be peers. Require a data row of
+  // their own. Labelled metadata must prove its identity separately.
+  const adjacent =
+    previous?.customTable &&
+    !HEADING_TAGS.has(node.tagName) &&
+    node.parentNode?.previousElementSibling === previous.block;
+  if (
+    (!topic && (!adjacent || isFieldLabel(title, profile))) ||
+    body.querySelector(NESTED_FIELD)
+  )
+    return false;
+  const [first, second] = tableRows(body);
+  if (!first) return false;
+  const cells = rowCells(first);
+  if (isHorizontalHeaderRow(first)) {
+    // A header names a column. Only its corresponding cell can prove
+    // the topic, never another column or the column names themselves.
+    const column = cells.findIndex(
+      (cell) => normalizeLine(cell.text) === title,
+    );
+    const value = second && rowCells(second)[column];
+    return (
+      !!value &&
+      value.tagName === "TD" &&
+      /\p{L}/u.test(localValue(value, profile))
+    );
+  }
+  const [key, value] = cells;
+  return (
+    !!key &&
+    !!value &&
+    key.tagName === "TD" &&
+    value.tagName === "TD" &&
+    !!localValue(key, profile) &&
+    /\p{L}/u.test(localValue(value, profile))
   );
 }
 
-// A structured identity can stand on its own. Never release a free heading
-// before it, or use a period or language row alone to identify the course.
+// Only an initial code and a complete second identifying field in the
+// same record can restart extraction. A period cannot corroborate itself.
 function startsCourseRecord(
   node: HTMLElement,
   profile: ConnectorExtractionProfile,
 ) {
   if (node.tagName !== "DL" && node.tagName !== "TABLE") return false;
-  if (node.parentNode?.closest("table, dl")) return false;
-  const labels = node.querySelectorAll(
-    node.tagName === "DL" ? "dt" : "tr > :first-child",
-  );
-  const code = labels[0];
-  if (
-    !code ||
-    !profile.fields.code?.some(({ labelPattern }) =>
-      labelPattern?.test(normalizeLine(code.text)),
-    )
-  )
+  if (node.parentNode?.closest("table, dl") || node.querySelector(NESTED_FIELD))
     return false;
-  const identity = [
-    ...(profile.fields.credits ?? []),
-    ...(profile.fields.languages ?? []),
-  ];
-  return labels.some((node) =>
-    identity.some(({ labelPattern }) =>
-      labelPattern?.test(normalizeLine(node.text)),
-    ),
-  );
+  // Keep the physical slots, including empty cells. A later row group
+  // or a value outside the term's own wrapper cannot fill a missing slot.
+  const list = node.tagName === "DL";
+  const fields = list
+    ? node.querySelectorAll("dt").map((term) => [term, attachedElement(term)])
+    : tableRows(node).map(rowCells);
+  const group = fields[0]?.[0]?.parentNode?.parentNode;
+  const creditRules = htmlCreditRules(profile);
+  for (const [index, [key, cell, extra]] of fields.entries()) {
+    if (!key || key.closest(DECORATION) || key.querySelector(DECORATION))
+      return false;
+    if (list) {
+      // The definition reader only descends through DIV groups.
+      let parent = key.parentNode;
+      while (parent?.tagName === "DIV") parent = parent.parentNode;
+      if (parent !== node) return false;
+    } else if (key.parentNode?.parentNode !== group) return false;
+    const label = normalizeLine(key.text);
+    const code = profile.fields.code?.some(({ labelPattern }) =>
+      labelPattern?.test(label),
+    );
+    const credit = creditRules?.find(({ labelPattern }) =>
+      labelPattern?.test(label),
+    );
+    const language = hasExactHeading(profile, "languages", label);
+    if (!code && index === 0) return false;
+    if (!code && !credit && !language) continue;
+    const value =
+      !extra && cell?.tagName === (list ? "DD" : "TD")
+        ? localValue(cell, profile)
+        : "";
+    if (code) {
+      if (index !== 0 || !/^[\p{L}\p{N}]+(?:[._-][\p{L}\p{N}]+)*$/u.test(value))
+        return false;
+      continue;
+    }
+    if (
+      credit &&
+      parseHtmlCreditValue(
+        value,
+        credit.defaultCreditSystem,
+        credit.htmlCreditFormat,
+      ).ok
+    )
+      return true;
+    if (language && provesLanguage(profile, value, label)) return true;
+  }
+  return false;
 }
 
 /** Redacts heading ranges in document order, including across nested wrappers. */
@@ -338,7 +461,6 @@ function stripHeadingRanges(
   policy?:
     | {
         staffProfile: ConnectorExtractionProfile;
-        periodOnly?: ReadonlySet<HTMLElement>;
       }
     | {
         isAcademicPeer: (
@@ -401,7 +523,6 @@ function stripHeadingRanges(
             if (blocked || possibleContinuation) {
               if (element.closest("table, dl")) return false;
               if (
-                !staff?.periodOnly?.has(element) &&
                 isAcademicPeer(
                   staffProfile,
                   root,
@@ -2398,37 +2519,13 @@ function capturePeriodAnchors(walk: HtmlWalk) {
     labelPattern ? [labelPattern] : [],
   );
   const remaining = new Map<string | null, number>();
-  const record: InspectPair<boolean> = (selector, _node, label) => {
-    if (matchesAny(label, labels))
-      remaining.set(selector, (remaining.get(selector) ?? 0) + 1);
-    return true;
-  };
-  // A putative public chapter consisting solely of a period cannot vouch
-  // for that very period. Check the original body before staff removal.
-  const ids = profile.pii?.htmlSemanticSections
-    ? new Map<HTMLElement | null, string>()
-    : undefined;
-  const original = readHtmlSections(
-    walk,
-    customHeadings(walk),
-    ids ? { ids, acceptPair: record } : { observePair: record },
-  );
-  const periodOnly = new Set<HTMLElement>();
-  if (ids) {
-    const unverified = new Set(
-      original
-        .filter(
-          ({ pairs, lines }) =>
-            pairs.length > 0 &&
-            pairs.length === lines.length &&
-            pairs.every(({ label }) => matchesAny(label, labels)),
-        )
-        .map(({ id }) => id),
-    );
-    for (const [heading, id] of ids)
-      if (heading && unverified.has(id)) periodOnly.add(heading);
-  }
-  const missing = (sections: StructuredSection[]) => {
+  readHtmlSections(walk, customHeadings(walk), {
+    observePair: (selector, _node, label) => {
+      if (matchesAny(label, labels))
+        remaining.set(selector, (remaining.get(selector) ?? 0) + 1);
+    },
+  });
+  return (sections: StructuredSection[]) => {
     for (const section of sections) {
       for (const { label, selector } of section.pairs) {
         const count = remaining.get(selector);
@@ -2439,7 +2536,6 @@ function capturePeriodAnchors(walk: HtmlWalk) {
     }
     return remaining.size > 0;
   };
-  return { missing, periodOnly };
 }
 
 // FU-09 removes rows, tables and inline nodes before building sections.
@@ -3719,7 +3815,7 @@ export function parseHtmlDocument(
           .join("\n")
           .trim(),
     );
-  const periodAnchors = capturePeriodAnchors(walk);
+  const missingPeriod = capturePeriodAnchors(walk);
   const courseSections = courseRows
     ? captureCourseSections(walk, courseRows.displacedPeriod)
     : undefined;
@@ -3833,9 +3929,7 @@ export function parseHtmlDocument(
           );
         return staff ? scopedRoot : null;
       },
-      profile.pii?.htmlSemanticSections
-        ? { staffProfile: profile, periodOnly: periodAnchors?.periodOnly }
-        : undefined,
+      profile.pii?.htmlSemanticSections ? { staffProfile: profile } : undefined,
     );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
@@ -3990,7 +4084,7 @@ export function parseHtmlDocument(
       ...(withheld.language || codePairs?.languageInterrupted()
         ? { withheldLanguageSubdivision: true }
         : {}),
-      ...(periodAnchors?.missing(finalizedSections)
+      ...(missingPeriod?.(finalizedSections)
         ? { withheldPeriodDeclaration: true }
         : {}),
       ...(ambiguousNameBoundary ? { ambiguousNameBoundary: true } : {}),
