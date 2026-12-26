@@ -165,6 +165,8 @@ export async function getStudentHome(
     query,
     context: context
       ? {
+          id: context.id,
+          updatedAt: context.updatedAt,
           institutionName: degree?.institution.name ?? null,
           degreeName: degree?.name ?? null,
           academicYear: context.academicYear,
@@ -183,8 +185,9 @@ export async function getStudentHome(
     interests,
     institutions,
     screening: screening?.destinations ?? [],
-    analyses,
-    editions,
+    // The list does not say which guides each analysis read; its detail does.
+    analyses: analyses.map((a) => proven.find((p) => p.id === a.id) ?? a),
+    editions: [...editions, ...provenEditions],
     fragments,
     drafts,
     versions,

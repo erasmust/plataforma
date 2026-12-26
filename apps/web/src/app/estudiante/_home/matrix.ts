@@ -31,6 +31,8 @@ export type CellView = {
   /** Another origin course of the selected block (N:M). */
   sibling: boolean;
   status: CellStatus;
+  /** The latest analysis is older than the saved selection. */
+  previous: boolean;
   /** Only for cells with a block. */
   block: {
     index: number;
@@ -80,6 +82,9 @@ function statusOf(cell: MatrixCell): CellStatus {
       return blockStatus(cell);
     case "sin_bloque":
       return "sin_cubrir";
+    case "sin_leer":
+    case "anterior":
+      return "sin_analisis";
     default:
       return cell.kind;
   }
@@ -135,6 +140,7 @@ export function matrixView(home: StudentHome): MatrixView {
             cell.destinationId === selectedDestination &&
             cell.blockId === selectedBlock,
           status: statusOf(cell),
+          previous: cell.kind === "anterior",
           block:
             cell.kind === "bloque"
               ? {
@@ -212,7 +218,8 @@ export type EvidenceView =
       engineHref: string;
     }
   | {
-      kind: "sin_cubrir";
+      /** Without a block, and why; or a result of a previous selection. */
+      kind: "sin_cubrir" | "sin_evaluar" | "sin_leer" | "anterior";
       destination: string;
       course: string;
       engineHref: string;
@@ -252,6 +259,16 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
     case "analizando":
     case "fallido":
       return { kind: ev.cell, ...base };
+    case "anterior":
+      return { kind: ev.cell, ...base, engineHref: engineHref(ev.blockId) };
+    case "sin_leer":
+      return { kind: ev.cell, ...base, engineHref: engineHref(null) };
+    case "sin_evaluar":
+      return {
+        kind: ev.cell,
+        ...base,
+        engineHref: engineHref(`curso-${ev.courseId}`),
+      };
     case "sin_bloque":
       return {
         kind: "sin_cubrir",

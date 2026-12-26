@@ -6,6 +6,7 @@ import {
   exactDifference,
   formatBalanceCredits,
 } from "./destinations";
+import { headlineFor } from "./hero";
 import type { HomeDestination, MatrixCell, StudentHome } from "./types";
 
 const completed = (
@@ -24,6 +25,7 @@ const totals = {
   condicional: "6",
   sinEvaluar: "0",
   sinBloque: "6",
+  sinBloqueSinEvaluar: "0",
   destino: "27",
   system: "ECTS",
   comparable: true,
@@ -90,6 +92,14 @@ describe("destinationTabs", () => {
       ["fa", false, { kind: "fallido" }],
     ]);
     expect(tabs[1]?.href).toBe("/estudiante?destino=br");
+  });
+
+  it("asks to analyse again an old analysis without the AI, as its headline does", () => {
+    const old = destination("pa", completed({ isPartial: true }));
+    old.totals = { ...totals, comparable: false };
+    const h = home([old], "pa");
+    expect(destinationTabs(h)[0]?.metric).toEqual({ kind: "sin_comparar" });
+    expect(headlineFor(h).kind).toBe("sin_comparar");
   });
 });
 

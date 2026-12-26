@@ -50,6 +50,9 @@ async function CellBody({
         <StatusIcon status={cell.status} />
         {t("status", { value: cell.status })}
       </span>
+      {cell.previous ? (
+        <span className="text-xs text-muted-foreground">{t("previous")}</span>
+      ) : null}
       {cell.status === "analizando" ? (
         <span aria-hidden="true" className="flex w-full flex-col gap-1.5">
           <span className="block h-2.5 w-[85%] rounded-sm bg-stone motion-safe:animate-pulse" />

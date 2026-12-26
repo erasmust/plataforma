@@ -7,6 +7,7 @@ import {
   offerDeadlines,
   resolveOffer,
 } from "../offer-deadlines";
+import { courseResult, isOutdated } from "./course-result";
 import type {
   Decimal,
   EvidencePanel,
@@ -30,6 +31,8 @@ export type HomeSources = {
   now: Date;
   query: { destinationId?: string | null; courseId?: string | null };
   context: {
+    id: string;
+    updatedAt: Date;
     /** Read only on the first visit, where «Empieza aquí» shows them. */
     institutionName?: string | null;
     degreeName?: string | null;
@@ -73,7 +76,7 @@ export type HomeSources = {
     string,
     { credits: string; system: string } | null
   >;
-  /** Editions referenced by the blocks of the analyses. */
+  /** Editions of the blocks of the analyses and the ones they read. */
   editions: readonly EditionInput[];
   fragments: readonly {
     id: string;
@@ -308,8 +311,15 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     block.originCourseEditionIds
       .map((id) => editionById.get(id)?.courseId)
       .filter((id): id is string => id !== undefined);
-  const blockForCourse = (analysis: Analysis, courseId: string) =>
-    analysis.blocks.find((b) => courseIdsOfBlock(b).includes(courseId)) ?? null;
+  const resultFor = (analysis: Analysis, courseId: string) =>
+    context
+      ? courseResult(
+          analysis,
+          context,
+          courseId,
+          (id) => editionById.get(id)?.courseId,
+        )
+      : null;
 
   const destinations: HomeDestination[] = interests.map((interest) => {
     const id = interest.destinationInstitutionId;
@@ -323,16 +333,20 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
             .filter((b) => b.status === status)
             .map((b) => b.originCreditsTotal),
         );
-      const covered = new Set(analysis.blocks.flatMap(courseIdsOfBlock));
+      const without = (kind: "sin_candidata" | "sin_evaluar") =>
+        sum(
+          originCourses.flatMap((c) =>
+            c.credits !== null && resultFor(analysis, c.courseId)?.kind === kind
+              ? [c.credits]
+              : [],
+          ),
+        );
       totals = {
         recomendada: byStatus("recomendada"),
         condicional: byStatus("condicional"),
         sinEvaluar: byStatus("sin_evaluar"),
-        sinBloque: sum(
-          originCourses
-            .filter((c) => !covered.has(c.courseId) && c.credits !== null)
-            .map((c) => c.credits as string),
-        ),
+        sinBloque: without("sin_candidata"),
+        sinBloqueSinEvaluar: without("sin_evaluar"),
         destino: sum(analysis.blocks.map((b) => b.destinationCreditsTotal)),
         system: originSystem ?? analysis.blocks[0]?.creditsSystem ?? "",
         comparable: comparableWithToday(analysis.id),
@@ -417,14 +431,14 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   };
   const cellFor = (destinationId: string, courseId: string): MatrixCell => {
     const analysis = latest.get(destinationId) ?? null;
-    if (!analysis) return { kind: "sin_analisis", destinationId };
-    if (analysis.status === "queued" || analysis.status === "running")
-      return { kind: "analizando", destinationId, analysisId: analysis.id };
-    if (analysis.status === "failed")
-      return { kind: "fallido", destinationId, analysisId: analysis.id };
-    const block = blockForCourse(analysis, courseId);
-    if (!block)
-      return { kind: "sin_bloque", destinationId, analysisId: analysis.id };
+    const result = analysis ? resultFor(analysis, courseId) : null;
+    if (!analysis || !result) return { kind: "sin_analisis", destinationId };
+    const base = { destinationId, analysisId: analysis.id };
+    if (result.kind === "anterior")
+      return { kind: "anterior", ...base, blockId: result.block?.id ?? null };
+    if (result.kind === "sin_candidata") return { kind: "sin_bloque", ...base };
+    if (result.kind !== "bloque") return { kind: result.kind, ...base };
+    const { block } = result;
     return {
       kind: "bloque",
       destinationId,
@@ -479,7 +493,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       destinationId: focusDestination,
       courseId: focusCourse,
       cell: cell.kind,
-      blockId: null,
+      blockId: cell.kind === "anterior" ? cell.blockId : null,
       blockIndex: null,
       status: null,
       isPartial: focusAnalysis?.isPartial ?? false,
@@ -620,6 +634,8 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     })),
     focusDestination,
     focusAnalysis,
+    focusOutdated:
+      !!context && !!focusAnalysis && isOutdated(focusAnalysis, context),
     focusCells,
     focusProposal,
   });
@@ -679,6 +695,8 @@ export function decideNextStep(input: {
   interests: { id: string; analysis: Analysis | null }[];
   focusDestination: string | null;
   focusAnalysis: Analysis | null;
+  /** Older than the saved selection: nothing to build on. */
+  focusOutdated: boolean;
   focusCells: { course: OriginCourse; cell: MatrixCell }[];
   focusProposal: HomeProposal | null;
 }): NextStep {
@@ -710,6 +728,12 @@ export function decideNextStep(input: {
   const destinationId = input.focusDestination;
   if (!isReadable(input.focusAnalysis))
     return { rule: "esperar_analisis", destinationId };
+  if (input.focusOutdated)
+    return {
+      rule: "repetir_analisis",
+      destinationId,
+      analysisId: input.focusAnalysis.id,
+    };
 
   // With AI off every block is "sin evaluar": asking to resolve or replace
   // them would be noise, so those two rules only apply to full analyses.
