@@ -98,15 +98,17 @@ export function SignInForm({ next }: { next: string }) {
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t("SignIn.submitting") : t("SignIn.submit")}
         </Button>
-        <p className="text-sm">
-          <AuthLink href="/recuperar-contrasena">
-            {t("SignIn.forgotPasswordLink")}
-          </AuthLink>
-        </p>
-        <p className="text-sm">
-          {t("SignIn.noAccount")}{" "}
-          <AuthLink href="/registro">{t("SignIn.signUpLink")}</AuthLink>
-        </p>
+        <div className="flex flex-col gap-1">
+          <p className="text-sm">
+            <AuthLink href="/recuperar-contrasena">
+              {t("SignIn.forgotPasswordLink")}
+            </AuthLink>
+          </p>
+          <p className="flex flex-wrap items-center gap-x-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
+            <span>{t("SignIn.noAccount")}</span>
+            <AuthLink href="/registro">{t("SignIn.signUpLink")}</AuthLink>
+          </p>
+        </div>
       </form>
     </AuthPanel>
   );

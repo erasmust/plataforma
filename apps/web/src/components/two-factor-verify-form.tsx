@@ -83,6 +83,7 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
             inputMode={useBackup ? "text" : "numeric"}
             autoComplete="one-time-code"
             required
+            className={useBackup ? "font-data" : "font-data tracking-[0.12em]"}
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "code-error" : undefined}
           />
@@ -91,19 +92,21 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t("Common.checking") : t("TwoFactorVerify.submit")}
         </Button>
-        <Button
-          type="button"
-          variant="link"
-          className="self-start px-0"
-          onClick={() => {
-            setUseBackup((value) => !value);
-            setErrors(null);
-          }}
-        >
-          {useBackup
-            ? t("TwoFactorVerify.useTotp")
-            : t("TwoFactorVerify.useBackup")}
-        </Button>
+        <div className="border-t border-border pt-2">
+          <Button
+            type="button"
+            variant="link"
+            className="px-0 text-accent-text hover:text-accent-hover"
+            onClick={() => {
+              setUseBackup((value) => !value);
+              setErrors(null);
+            }}
+          >
+            {useBackup
+              ? t("TwoFactorVerify.useTotp")
+              : t("TwoFactorVerify.useBackup")}
+          </Button>
+        </div>
       </form>
     </AuthPanel>
   );

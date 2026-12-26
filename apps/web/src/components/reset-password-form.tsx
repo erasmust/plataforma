@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { AuthLink } from "./auth/auth-link";
+import { AuthNotice } from "./auth/auth-notice";
 import { AuthPanel } from "./auth/auth-panel";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
@@ -96,12 +97,13 @@ export function ResetPasswordForm({
         title={t("ResetPassword.doneTitle")}
         description={t("ResetPassword.doneDescription")}
       >
-        <div className="flex flex-col gap-4">
-          <p>{t("ResetPassword.doneBody")}</p>
-          <p className="text-sm">
+        <AuthNotice
+          icon="check"
+          body={t("ResetPassword.doneBody")}
+          action={
             <AuthLink href="/entrar">{t("ResetPassword.signInLink")}</AuthLink>
-          </p>
-        </div>
+          }
+        />
       </AuthPanel>
     );
   }
@@ -110,7 +112,7 @@ export function ResetPasswordForm({
     return (
       <AuthPanel title={t("ResetPassword.title")}>
         <div className="flex flex-col gap-4">
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="bg-error-bg">
             <AlertTitle as="h2">
               {t("ResetPassword.invalidTokenTitle")}
             </AlertTitle>
@@ -118,7 +120,7 @@ export function ResetPasswordForm({
               {t("ResetPassword.invalidTokenBody")}
             </AlertDescription>
           </Alert>
-          <p className="text-sm">
+          <p className="border-t border-border pt-2 text-sm">
             <AuthLink href="/recuperar-contrasena">
               {t("ResetPassword.requestNewLink")}
             </AuthLink>

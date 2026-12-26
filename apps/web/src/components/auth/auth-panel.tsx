@@ -20,8 +20,8 @@ export function AuthPanel({
     if (focusTitle) heading.current?.focus();
   }, [focusTitle]);
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
+    <div className="auth-panel-enter flex flex-col gap-6 sm:gap-8">
+      <div className="flex flex-col gap-2.5 sm:gap-3">
         <h1
           ref={heading}
           tabIndex={focusTitle ? -1 : undefined}

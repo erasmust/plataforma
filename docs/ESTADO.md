@@ -159,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
 - 26/12/2026 · M6-02 (#559). La prueba de accesibilidad espera a que termine el cambio de tema antes de medir el contraste del buscador.
 - 26/12/2026 · M6-21 y M6-22 (#541). Las citas encabezan el análisis, que dice que la lectura es automática sin insignias «IA». Guardar una versión ofrece descargarla y abrirla en Documentos.
 - 26/12/2026 · M6-20 a M6-22 (#541). La comparación se desliza en el móvil y agrupa un plazo solo si coinciden convocatoria, fechas y cita. Asignaturas enseña los créditos sin guardar.
@@ -168,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-19 y M6-20 (#541). Inicio y Destinos comparten la regla de qué prueba un análisis. «Sin candidata» exige haber leído la guía, y un análisis anterior a la selección no se enseña como vigente.
 - 26/12/2026 · M6-22 (#541). El perfil explica para qué se usa cada dato y marca lo cambiado antes de guardar. El catálogo público se puede buscar y enseña el curso y la fecha de lectura de cada guía.
 - 26/12/2026 · M6-21 (#541). Mis propuestas ordena créditos, bloques, citas y dudas, con guardar versión como acción principal. La comparación con la última versión reconoce el mismo bloque.
-- 26/12/2026 · M6-22 (#541). El calendario enseña los plazos en una línea temporal con la cita de cada fecha. Documentos muestra cada versión como una hoja no oficial.
