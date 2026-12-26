@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
+import { parseHtmlDocument } from "../../extraction/html-parser.ts";
 import { computeFingerprints } from "../../normalizer.ts";
 import { polimiExtractionProfile, polimiHtmlNormalizer } from "./polimi.ts";
 
@@ -208,6 +209,177 @@ describe("FU-09 · ordinal period in a mixed credit row", () => {
     ).toBe(false);
   });
 });
+
+describe.each(["", "<noscript></noscript>"])(
+  "FU-09 · metadata between credit declarations with prefix %j",
+  (before) => {
+    const cfu = ["Cfu", "5.00"] as const;
+    const period = ["Period", "1st semester"];
+    const dual = ["Credits (CFU / ECTS)", "6.00 / 6.00"] as const;
+    const chain = row(...cfu, ...period, ...dual);
+    const fixture = (credits: string, identity = course) =>
+      guide({
+        before,
+        identity: identity + row("Note", cfu[1]) + row("Note", dual[1]),
+        credits,
+        language: "",
+      });
+
+    it.each([
+      [chain, 65, 119, 4],
+      [row(...period, ...cfu, ...dual), 89, 119, 4],
+      [row(...cfu, ...period) + row(...dual), 65, 116, 5],
+      [row(...dual, ...period, ...cfu), 126, 82, 4],
+      [row(...cfu, "Period", "Semester 1", ...dual), 65, 117, 4],
+      [
+        row(...cfu, "Teaching language", "English", ...period, ...dual),
+        65,
+        149,
+        4,
+      ],
+    ] as const)(
+      "retains both original conflicting citations in %s",
+      async (html, singleStart, dualStart, dualRow) => {
+        const input = fixture(html);
+        const parsed = parseHtmlDocument(
+          input.bytes,
+          polimiExtractionProfile,
+          input.contentType,
+          true,
+          "extract",
+        );
+        const { fields, fragments, document, qualityReport } =
+          await extractDocument(input, polimiExtractionProfile);
+        expect(parsed.checkCourseRows?.(document)).toBeNull();
+        expect(parsed.creditEvidenceInterrupted).toBe(false);
+        expect(fields).toMatchObject({
+          code: "012345",
+          title: "FIRST MODULE",
+          credits: null,
+        });
+        const original = parsed.document.sections[0];
+        const clean = document.sections[0];
+        const expected = [
+          { text: "5.00", start: singleStart, index: 4 },
+          { text: dual[1], start: dualStart, index: dualRow },
+        ].sort((a, b) => a.start - b.start);
+        if (!original || original.pairs.length < 6)
+          throw new Error("Missing original pairs");
+        for (const pair of original.pairs.slice(3)) {
+          const anchor = pair.htmlValueAnchor;
+          if (!anchor) throw new Error("Missing original row anchor");
+          const { lineIndex, column } = anchor;
+          const offset = original.lines
+            .slice(0, lineIndex)
+            .reduce((sum, line) => sum + line.length + 1, column);
+          expect(
+            original.lines[lineIndex]?.slice(
+              column,
+              column + pair.value.length,
+            ),
+          ).toBe(pair.value);
+          expect(clean?.pairs).toContainEqual(
+            expect.objectContaining({
+              label: pair.label,
+              value: pair.value,
+              selector: pair.selector,
+              valueOffset: offset,
+            }),
+          );
+          expect(clean?.text.slice(offset, offset + pair.value.length)).toBe(
+            pair.value,
+          );
+        }
+        expect(qualityReport.needsReview).toBe(true);
+        expect(qualityReport.reasons).toContain(
+          "doubtful:credits:conflicting_values",
+        );
+        expect(
+          fragments.filter(({ field }) => field === "credits"),
+        ).toMatchObject(
+          expected.map(({ text, start, index }) => ({
+            text,
+            locator: {
+              selector: `body > :nth-child(${before ? 2 : 1}) > :nth-child(1) > :nth-child(${index})`,
+              startOffset: start,
+              endOffset: start + text.length,
+            },
+          })),
+        );
+        const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        expect(capture?.partial).toBe(false);
+        expect(capture?.text).toContain(
+          JSON.stringify({
+            field: "credits",
+            credits: null,
+            reason: "conflicting_values",
+            citations: expected.map(({ text }) => text),
+          }),
+        );
+        expect(await polimiHtmlNormalizer.normalize(input)).toBe(capture?.text);
+      },
+    );
+
+    const agreement = row(...cfu, ...period, dual[0], "5.00 / 5.00");
+    it("requires the same verified course for matching amounts", async () => {
+      const input = fixture(agreement);
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.credits).toEqual({
+        value: "5.00",
+        system: "CFU",
+        raw: "5.00",
+      });
+      expect(
+        result.fragments
+          .filter(({ field }) => field === "credits")
+          .map(({ text }) => text),
+      ).toEqual(["5.00", "5.00 / 5.00"]);
+      const complete = await computeFingerprints(input, polimiHtmlNormalizer);
+      expect(complete.normalizerVersion).toBe(polimiHtmlNormalizer.version);
+      const conflict = await computeFingerprints(
+        fixture(chain),
+        polimiHtmlNormalizer,
+      );
+      expect(conflict.normalizedTextSha256).not.toBe(
+        complete.normalizedTextSha256,
+      );
+    });
+
+    it.each(
+      [
+        row(...cfu, ...period, "+", "2 CFU", ...dual),
+        row(...cfu, ...period, ...dual, "+", "2 CFU"),
+        row("Cfu", "5.00 + 2.00", ...period, ...dual),
+        row(...cfu, ...period, dual[0], "6.00 / 7.00"),
+        row(...cfu, ...period, ...cfu),
+        row(
+          ...cfu,
+          "Period",
+          '1st <span class="lecturers">STAFFMARK</span>semester',
+          ...dual,
+        ),
+        row(...cfu, ...period, "Lecturer(s)", "STAFFMARK", ...dual),
+        row(...cfu, "Period", "1st semester;", ...dual),
+        row("Course", "045678 - OTHER MODULE") + chain,
+        row("Course Title", "OTHER MODULE") + chain,
+        row("Course Title", "OTHER MODULE") + agreement,
+        "</table><table>" + chain,
+      ]
+        .map((html) => fixture(html))
+        .concat(fixture(chain, ""), fixture(agreement, "")),
+    )("rejects interrupted or ambiguous evidence %#", async (input) => {
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.credits).toBeNull();
+      expect(
+        result.fragments.filter(({ field }) => field === "credits"),
+      ).toEqual([]);
+      const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(capture?.partial).toBe(true);
+      expect(capture?.text).not.toContain('"field":"credits"');
+      expect(JSON.stringify([result, capture])).not.toContain("STAFFMARK");
+    });
+  },
+);
 
 describe.each(["", "<noscript></noscript>"])(
   "FU-09 · absolute credit rows with prefix %j",
