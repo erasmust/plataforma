@@ -8,7 +8,8 @@ export const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 
 const unitEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
 const number = /(?:\d+(?:[.,]\d+)?|[.,]\d+)/.source;
-export const signedAmount = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?${number}`;
+const amountStart = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?`;
+export const signedAmount = `${amountStart}${number}`;
 // Keep the opening delimiter of a grouped amount in the scanned phrase.
 const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}${unitEnd})`;
 // Keep the label match and its exact span intact. Only the annotated
@@ -67,24 +68,39 @@ function firstOperandHasUnit(denominator: string): boolean {
   return false;
 }
 
-// A terminal group can stand for a pending credit amount. Only the
-// numerator can show what it measures. A duration after "for", or work
-// in a later alternative, says nothing about the initial amount.
+const period =
+  /^(?:terms?|semesters?|trimesters?|quarters?|weeks?|months?|years?|periods?)$/i;
+const firstAmount = new RegExp(`^${amountStart}${range}`, "i");
+const words = /[\p{L}\p{M}]+/gu;
+const word = words.source;
+const modifier = new RegExp(
+  String.raw`^(?:${word}(?:[-‐‑]${word}){0,2}${unitEnd}|\( ?${word}(?:[ ‐‑-]${word}){0,2} ?\))`,
+  "u",
+);
+
+// A terminal group can stand for a pending credit amount. Only a workload
+// unit in the first numerator can disambiguate it. Allow a short qualifier
+// before that unit, counting each word even inside parentheses or compounds.
 function hasWorkloadNumerator(phrase: string): boolean {
-  let afterAmount = false;
-  for (const [token] of phrase.matchAll(tokens)) {
-    // Skip the opener and sign. A range is a single amount token.
-    if (!afterAmount) {
-      afterAmount = /^[.,]?\d/.test(token);
-      continue;
-    }
+  const amount = firstAmount.exec(phrase);
+  if (!amount) return false;
+  let rest = phrase.slice(amount[0].length).trimStart();
+  let count = 0;
+  while (rest) {
+    const token = modifier.exec(rest)?.[0];
+    if (!token) return false;
     if (hours.test(token) || workloadUnit.test(token)) return true;
-    if (
-      rateWord.test(token) ||
-      separator.test(token) ||
-      !/^[\p{L}\p{M}]+$/u.test(token)
-    )
-      break;
+    for (const [part] of token.matchAll(words)) {
+      if (
+        ++count > 3 ||
+        unit.test(part) ||
+        period.test(part) ||
+        rateWord.test(part) ||
+        separator.test(part)
+      )
+        return false;
+    }
+    rest = rest.slice(token.length).trimStart();
   }
   return false;
 }
