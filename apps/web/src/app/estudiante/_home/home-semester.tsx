@@ -277,7 +277,7 @@ async function Course({
             <span className="sr-only">
               {t("coursePairSr", {
                 origin,
-                destination: destination ?? "none",
+                destination: destination ?? (cell.block ? "unknown" : "none"),
                 system: row.system ?? "",
               })}
             </span>

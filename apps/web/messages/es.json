@@ -1605,7 +1605,7 @@
     "coursesLabel": "Tus asignaturas en {destination}",
     "courseStatus": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_evaluar {Sin evaluar} other {Sin candidata}}",
     "coursePair": "{origin} → {destination}",
-    "coursePairSr": "{origin} {system} en origen, {destination, select, none {sin asignatura en destino} other {{destination} {system} en destino}}",
+    "coursePairSr": "{origin} {system} en origen, {destination, select, none {sin asignatura en destino} unknown {créditos de destino por confirmar} other {{destination} {system} en destino}}",
     "sharedBlock": "bloque {index}",
     "partialNote": "Sin IA: parecido de temario, todavía sin evaluar. Las normas sí se comprueban, con su cita.",
     "analizando": "Analizando {destination}… Tarda unos minutos; puedes seguir con otros destinos.",
