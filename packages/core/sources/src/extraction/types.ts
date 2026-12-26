@@ -220,6 +220,9 @@ export type HtmlCreditOptions = {
     labelPattern?: RegExp;
     /** Additional unit evidence for a differently named adjacent translation. */
     translatedCreditMarker?: RegExp;
+    /** Bound title continuations to their own block. A language marker
+     * distinguishes a translated subtitle from ordinary "Label: value" prose. */
+    blocks?: { selector: string; translated: string; independent: string };
   };
 };
 

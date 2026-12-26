@@ -280,7 +280,7 @@ function inventory(
       tokens.push(source, label, value);
     },
   });
-  protectLines(lines, rules, titles, labelledTitles);
+  if (!protectLines(lines, rules, titles, labelledTitles)) return null;
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
   for (const { evidence, section, nodes, text, uncovered, academic } of lines) {
     if (uncovered?.size) return null;
@@ -317,20 +317,47 @@ function protectLines(
       );
       title = false;
     }
+    // Independent illustrations can repeat the title or a unit. Retain
+    // their own explicit fields, but do not protect them as title suffixes.
+    const isolated = heading?.titleEvidence?.blocks?.independent;
+    if (
+      isolated &&
+      line.nodes.some((node) => node.parentNode?.closest(isolated))
+    ) {
+      title = false;
+      previous = line;
+      continue;
+    }
     if (heading) {
       if (heading.titleEvidence || heading.creditMarker) {
+        // A subtitle containing a colon also produces an inline pair. Its
+        // credit suffix still needs the same before/after privacy check.
+        const subtitle =
+          !!heading.titleEvidence?.blocks && /,\s*[\d\p{Sm}\p{Pd}]/u.test(text);
         if (!sameSection) {
           const marked = titles.get(heading);
+          // A loose text node can precede an identical selected paragraph
+          // without appearing in querySelectorAll. Check actual contributors.
+          if (
+            heading.titleEvidence?.blocks &&
+            marked?.size &&
+            text.includes(",") &&
+            !line.nodes.every(
+              (node) => !node.text.trim() || hasAncestor(node, marked),
+            )
+          )
+            return false;
           title =
             (labelledTitles.has(section) &&
-              !line.labelled &&
+              (!line.labelled || subtitle) &&
               !independentContact(line)) ||
             (!!marked && line.nodes.some((node) => hasAncestor(node, marked)));
         } else {
           title =
             title &&
-            !line.labelled &&
-            (matches(heading.creditMarker, text) ||
+            (!line.labelled || subtitle) &&
+            (subtitle ||
+              matches(heading.creditMarker, text) ||
               matches(heading.titleEvidence?.translatedCreditMarker, text) ||
               continuation(line));
         }
@@ -350,6 +377,7 @@ function protectLines(
     }
     previous = line;
   }
+  return true;
 }
 
 /**
