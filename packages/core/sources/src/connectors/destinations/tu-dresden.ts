@@ -351,11 +351,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
         ) ||
           /^(?:Thema|Topic)\s*:\s+\S/i.test(line))),
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
-    pdfLanguageLine: (heading, line) =>
+    pdfLanguageLine: (heading, line, inLanguageSection) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       /^Language\s*:/im.test(line) ||
       (LANGUAGE_CONDITION.test(line) &&
-        (!heading ||
+        (inLanguageSection ||
+          !heading ||
           GERMAN_TEACHING_METHODS.test(heading) ||
           /^(?:Teaching and(?: learning methods)?|Forms of teaching):?$/i.test(
             heading,

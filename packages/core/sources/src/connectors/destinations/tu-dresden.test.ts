@@ -2098,7 +2098,10 @@ describe("FU-08 · qualified teaching language", () => {
     const conditional = await checkPdfEvidence(
       [[...start, "Only if requested,", field, "Module duration One semester"]],
       "languages",
-      [{ page: 1, text: field }],
+      [
+        { page: 1, text: "Only if requested," },
+        { page: 1, text: field },
+      ],
     );
     expect(conditional.result.fields.languages).toEqual([]);
     expect(conditional.result.qualityReport.needsReview).toBe(true);

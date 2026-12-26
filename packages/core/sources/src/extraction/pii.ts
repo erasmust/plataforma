@@ -1232,7 +1232,7 @@ export function sanitizeDocumentPii(
         (origin &&
           languageLine &&
           section.lines[origin.lineIndex] === line &&
-          languageLine(section.heading, line)) ||
+          languageLine(section.heading, line, languageSection)) ||
         (origin && preservedPairLines?.has(origin.lineIndex))
       ) {
         scrubbed.text = preserveCleanPunctuation(line, scrubbed);
