@@ -242,7 +242,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.4");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.5");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -268,7 +268,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.4");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.5");
   });
 
   it.each([
@@ -1346,6 +1346,16 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       second: ["Inhalte", "Ficticio Dos"],
     },
     {
+      id: "annotated name before a bare suffix",
+      first: ["Ficticio Uno (Vertretung). Dozent/in", "Ficticio Dos"],
+    },
+    {
+      id: "unpunctuated staff field with an inline value",
+      first: ["Studierende prüfen Ergebnisse. Dozent/in Ficticio Uno"],
+      prefix: "Studierende prüfen Ergebnisse.",
+      second: ["Inhalte: Ficticio Dos (Vertretung)"],
+    },
+    {
       id: "pending value under a reprinted heading",
       first: ["Thema: Datenmodelle. Lecturer"],
       prefix: "Thema: Datenmodelle.",
@@ -1484,6 +1494,31 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       }
     },
   );
+
+  it("keeps a literal academic sentence inside a staff list without releasing later names", async () => {
+    const more = "Studierende prüfen Ergebnisse.";
+    const { result, projection } = await checkPdfEvidence(
+      [
+        [
+          ...base,
+          topic,
+          "Dozent: Ficticio Uno",
+          "Ficticio Dos (Vertretung)",
+          more,
+        ],
+        ["Ficticio Tres", "Team: Ficticio Vier", ...next],
+      ],
+      "contents",
+      [
+        { page: 1, text: topic },
+        { page: 1, text: more },
+      ],
+    );
+    expect(result.fields.contents).toBe(`${topic}\n${more}`);
+    expect(result.fields.learningOutcomes).toBe(outcome);
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(projection?.partial).toBe(true);
+  });
 
   it("withholds an ambiguous continuation but preserves a subsequent academic sentence", async () => {
     const more = "Studierende validieren die Modelle.";

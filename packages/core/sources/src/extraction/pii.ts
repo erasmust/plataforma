@@ -200,6 +200,7 @@ type NameBoundary = {
   cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
   suffix?: RegExp;
+  academicPrefix?: PiiProfileRules["pdfAcademicPrefix"];
   prefix?: RegExp;
   embeddedPrefix?: RegExp;
   active: boolean;
@@ -222,6 +223,9 @@ function hasNamePrefix(text: string, name?: NameBoundary): boolean {
 function continuesName(line: string, name: NameBoundary): boolean {
   if (isWrappedNamePart(line) || hasNamePrefix(line, name)) return true;
   if (!name.suffix) return false;
+  // Neither punctuation nor annotations prove a boundary. A prefix beside
+  // a staff label or a row inside the block must stand on its own.
+  if (name.academicPrefix && !name.academicPrefix(line, "", "")) return true;
   // A contact or list separator can conceal a name until the row is cleaned.
   // Check that projection before releasing it or ending the name guard.
   const clean = scrubPiiText(line);
@@ -480,11 +484,11 @@ export function stripInlinePiiLines(
         count++;
       } else if (name && suffix) {
         // Retire the entire original row (including its key-value pair).
-        // Only a complete sentence outside a pending name can survive.
+        // A pending value cannot be certified by its own prefix.
         const prefix = line.slice(0, suffix.index).trimEnd();
         if (
           !awaitingValue &&
-          !name.active &&
+          (!name.active || name.academicPrefix) &&
           /[.!?]$/.test(prefix) &&
           !continuesName(prefix, name)
         ) {
@@ -495,6 +499,7 @@ export function stripInlinePiiLines(
         }
         name.active = true;
         awaitingValue = !line.slice(suffix.index + suffix[0].length).trim();
+        if (!/[:：]$/.test(suffix[0])) name.ambiguous = true;
         removed.add(line);
         count++;
       } else if (awaitingValue || (name?.active && continuesName(line, name))) {
@@ -507,7 +512,8 @@ export function stripInlinePiiLines(
         awaitingValue = false;
       } else {
         if (name) {
-          name.active = false;
+          // A single academic sentence does not release subsequent rows.
+          if (!name.academicPrefix) name.active = false;
           name.hiddenBeforeEnd = false;
         }
         kept.push(line);
@@ -807,6 +813,10 @@ export function sanitizeDocumentPii(
         labels: rules.pdfNameLabels,
         suffix:
           document.format === "pdf" ? rules.pdfInlineNameSuffix : undefined,
+        academicPrefix:
+          document.format === "pdf" && rules.pdfInlineNameSuffix
+            ? rules.pdfAcademicPrefix
+            : undefined,
         prefix: rules.pdfNamePrefix,
         embeddedPrefix: rules.pdfEmbeddedNamePrefix,
         active: false,
@@ -898,9 +908,15 @@ export function sanitizeDocumentPii(
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
     const reprinted =
-      literalRules &&
-      previous &&
-      samePdfHeading(previous.heading, section.heading, literalRules);
+      (literalRules &&
+        previous &&
+        samePdfHeading(previous.heading, section.heading, literalRules)) ||
+      (name?.suffix &&
+        name.active &&
+        !!previous?.heading &&
+        !!section.heading &&
+        normalizePiiLabel(previous.heading).toLowerCase() ===
+          normalizePiiLabel(section.heading).toLowerCase());
     const guard =
       (name?.assignment || name?.bareTutor) && rules?.pdfAnonymousAssignment;
     const canRetainAssignment = assignmentSections.has(section.id);

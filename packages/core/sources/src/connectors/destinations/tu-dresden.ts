@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.4";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.5";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 const GERMAN_LECTURER_LABEL = /Dozent(?:in|\(in\)|\/in)?/;
@@ -137,14 +137,22 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     /^Responsible\s+lecturer\s*:?$/i,
   ],
   pii: {
-    // Keep guarding wrapped staff values on inherited pages. An explicit
-    // academic heading starts a new section and clears the name boundary.
+    // Staff lists can continue under a reprinted heading. Within the list
+    // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
     pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "i")],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}\s*[:：]`,
+      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
       "i",
     ),
+    pdfAcademicPrefix: (line) =>
+      /[.!?]$/.test(line) &&
+      (/^(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+/i.test(
+        line,
+      ) ||
+        /^(?:Thema|Topic)\s*:\s+\S/i.test(line) ||
+        LANGUAGE_DECLARATION.exec(line)?.index === 0 ||
+        LANGUAGE_QUALIFIER.exec(line)?.index === 0),
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
