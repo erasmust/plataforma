@@ -8,6 +8,7 @@ import {
   type UnitBoundCreditParseResult,
 } from "./credits.ts";
 import {
+  type HtmlCreditRule,
   htmlCreditRules,
   resolveHtmlCreditDeclarations,
 } from "./html-credit-declarations.ts";
@@ -37,6 +38,7 @@ import type {
   ExtractionOutput,
   FieldExtractionRule,
   FragmentLocator,
+  KeyValuePair,
   PiiRemovalBreakdown,
   QualityIssue,
   QualityReport,
@@ -78,6 +80,99 @@ type CandidateMatch = {
 function matchesRegex(value: string, pattern: RegExp): boolean {
   pattern.lastIndex = 0;
   return pattern.test(value);
+}
+
+// Keep the verified relative path local to DEF-04. Identity, other fields and
+// the returned document still see the original (uncertain) absolute selector.
+function resolveHtmlCredits(
+  document: StructuredDocument,
+  rules: readonly HtmlCreditRule[],
+  parsed: ParsedHtmlResult,
+  issue: QualityIssue | null | undefined,
+  isPlaceholder: (text: string) => boolean,
+) {
+  const standard = () =>
+    resolveHtmlCreditDeclarations(document, rules, parsed, isPlaceholder);
+  const anchor = parsed.courseCreditAnchor;
+  if (
+    !anchor ||
+    issue?.field !== "code" ||
+    issue.reason !== "unlocatable_evidence"
+  )
+    return standard();
+  const onlyCredit = (doc: StructuredDocument) => {
+    const matches = doc.sections.flatMap((section) =>
+      section.pairs
+        .filter((pair) =>
+          rules.some((rule) => rule.labelPattern?.test(pair.label)),
+        )
+        .map((pair) => ({ section, pair })),
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const original = onlyCredit(parsed.document);
+  const clean = onlyCredit(document);
+  const { pair, selector } = anchor;
+  const position = pair.htmlValueAnchor;
+  const offset = clean?.pair.valueOffset;
+  const line = `${pair.label}: ${pair.value}`;
+  if (
+    original?.pair !== pair ||
+    !position ||
+    !clean ||
+    original.section.id !== clean.section.id ||
+    original.section.lines[position.lineIndex] !== line ||
+    position.column !== pair.label.length + 2 ||
+    clean.pair.selector !== null ||
+    clean.pair.labelSelector !== null ||
+    clean.pair.label !== pair.label ||
+    clean.pair.value !== pair.value ||
+    offset === undefined ||
+    offset < position.column ||
+    !clean.section.text.startsWith(line, offset - position.column) ||
+    (offset > position.column &&
+      clean.section.text[offset - position.column - 1] !== "\n") ||
+    (offset + pair.value.length !== clean.section.text.length &&
+      clean.section.text[offset + pair.value.length] !== "\n") ||
+    parsed.querySelectorAll("a[href]").some(({ text }) => /\d/.test(text))
+  )
+    return standard();
+
+  const anchored = (doc: StructuredDocument, target: KeyValuePair) => ({
+    ...doc,
+    sections: doc.sections.map((section) =>
+      section.id !== clean.section.id
+        ? section
+        : {
+            ...section,
+            pairs: section.pairs.map((item) =>
+              item === target ? { ...item, selector } : item,
+            ),
+          },
+    ),
+  });
+  const result = resolveHtmlCreditDeclarations(
+    anchored(document, clean.pair),
+    rules,
+    { ...parsed, document: anchored(parsed.document, pair) },
+    isPlaceholder,
+  );
+  const [citation] = result.citations;
+  if (
+    result.citations.length !== 1 ||
+    !citation ||
+    citation.text !== pair.value ||
+    citation.locator.selector !== selector ||
+    citation.locator.startOffset !== offset ||
+    citation.locator.endOffset !== offset + pair.value.length
+  )
+    return standard();
+  return {
+    ...result,
+    citations: [
+      { ...citation, locator: { ...citation.locator, selector: null } },
+    ],
+  };
 }
 
 function applyValuePattern(text: string, pattern?: RegExp): string | null {
@@ -947,10 +1042,11 @@ export async function extractDocument(
       const creditRules = htmlCreditRules(profile);
       if (creditRules) {
         if (interrupted) continue;
-        const resolved = resolveHtmlCreditDeclarations(
+        const resolved = resolveHtmlCredits(
           cleanDoc,
           creditRules,
           htmlResult,
+          courseIssue,
           (text) => isPlaceholder(text, profile.placeholderPatterns),
         );
         fields.credits = resolved.credits;
@@ -1448,10 +1544,11 @@ export function projectHtmlEvidence(
   const issue = parsed.checkCourseRows?.(document);
   if (issue?.field === "credits" || issue?.reason === "multiple_course_codes")
     return { text: projection, partial: true };
-  const { credits, reason, citations } = resolveHtmlCreditDeclarations(
+  const { credits, reason, citations } = resolveHtmlCredits(
     document,
     rules,
     parsed,
+    issue,
     (value) => isPlaceholder(value, profile.placeholderPatterns),
   );
   if (reason === "unlocatable_evidence")

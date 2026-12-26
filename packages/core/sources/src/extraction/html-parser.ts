@@ -1,5 +1,9 @@
 import { HTMLElement, type Node, NodeType, parse } from "node-html-parser";
 import { originalHtmlSelectors } from "./html-anchors.ts";
+import {
+  type CourseCreditRow,
+  proveCourseCreditAnchor,
+} from "./html-course-credit-anchor.ts";
 import { htmlCreditRules } from "./html-credit-declarations.ts";
 import {
   captureHtmlCreditIntegrity,
@@ -92,6 +96,8 @@ export type SelectorMatch = {
 
 export type ParsedHtmlResult = {
   creditEvidenceInterrupted?: boolean;
+  /** FU-09 only. Internal proof for one retained pair, never a public path. */
+  courseCreditAnchor?: { pair: KeyValuePair; selector: string };
   document: StructuredDocument;
   /** FU-09 only. Include the plan in the general text, never in field decisions. */
   sectionsWithProgrammes?: StructuredSection[];
@@ -1745,6 +1751,7 @@ function captureCourseRows(
     }
   }
   const creditRows = new Map<string, string>();
+  let creditRow: CourseCreditRow | undefined;
   let incompleteCredits = false;
   const tables = new Set<HTMLElement>();
   const codes = new Set<string>();
@@ -1793,7 +1800,11 @@ function captureCourseRows(
         tables.add(table);
         if (!value || privateRows.has(row) || creditRows.has(anchor))
           incompleteCredits = true;
-        else creditRows.set(anchor, value.text);
+        else {
+          creditRows.set(anchor, value.text);
+          if (!selector && cells.length === 2)
+            creditRow = { table, row, label: key.node, value: value.node };
+        }
         continue;
       }
       if (!matchesAny(label, rules.labels)) continue;
@@ -1859,6 +1870,10 @@ function captureCourseRows(
   };
   return {
     checkCourseRows,
+    creditRow:
+      !incompleteCredits && creditRows.size === 1 && tables.size === 1
+        ? creditRow
+        : undefined,
     privateRows,
     privateTables,
     programmeTables,
@@ -2928,11 +2943,27 @@ export function parseHtmlDocument(
   const finalizedSections = readHtmlSections(walk, customHeadingSet, {
     textAnchors,
     ids: courseSections?.ids,
+    courseCredit: courseRows?.creditRow,
   });
+  const creditEvidenceInterrupted = checkCredits?.();
+  const courseCreditAnchor =
+    courseRows?.creditRow &&
+    originalAnchors &&
+    creditRules &&
+    !creditEvidenceInterrupted &&
+    /<noscript\b/i.test(html)
+      ? proveCourseCreditAnchor(
+          html,
+          courseRows.creditRow,
+          creditRules,
+          MAX_HTML_DEPTH,
+        )
+      : undefined;
   const ambiguousNameBoundary =
     droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
   return {
-    ...(checkCredits ? { creditEvidenceInterrupted: checkCredits() } : {}),
+    ...(checkCredits ? { creditEvidenceInterrupted } : {}),
+    ...(courseCreditAnchor ? { courseCreditAnchor } : {}),
     ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),
     ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
@@ -3014,12 +3045,14 @@ function readHtmlSections(
     observePair,
     observeLine,
     omitProgrammes,
+    courseCredit,
   }: {
     textAnchors?: Map<string, RawHtmlSectionAnchors>;
     ids?: Map<HTMLElement | null, string>;
     observePair?: ObservePair;
     observeLine?: HtmlCreditObservations["observeLine"];
     omitProgrammes?: boolean;
+    courseCredit?: CourseCreditRow;
   },
 ) {
   // Course identity and credit guards compare original row selectors. Opting
@@ -3556,6 +3589,14 @@ function readHtmlSections(
                 undefined,
                 creditRow,
               );
+              if (
+                courseCredit?.row === row &&
+                courseCredit.table === el &&
+                courseCredit.label === label.node &&
+                courseCredit.value === value.node &&
+                cells.length === 2
+              )
+                courseCredit.pair = sec.pairs.at(-1);
             }
             if (split && !matchesAny(key, languageLabels)) {
               recordLabeledPair(sec, [
