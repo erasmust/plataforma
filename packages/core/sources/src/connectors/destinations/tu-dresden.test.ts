@@ -2921,6 +2921,85 @@ describe("FU-08 · qualified teaching language", () => {
     },
   );
 
+  it.each([
+    ["Englisch", "Französisch", "Unterrichtssprache", "."],
+    ["Französisch", "Englisch", "Unterrichtssprache", "."],
+    ["Englisch", "Französisch", "Lehrsprache", "."],
+    ["Französisch", "Englisch", "Lehrsprache", ""],
+    ["Portugiesisch", "Französisch", "Lehrsprache", "."],
+    ["Französisch", "Französisch", "Unterrichtssprache", "."],
+    ["Portugiesisch", "Portugiesisch", "Lehrsprache", ""],
+  ])(
+    "compares complete fields across pages for %s and %s under %s (ending '%s')",
+    async (first, last, label, ending) => {
+      const evidence = [
+        { page: 1, section: "Unterrichtssprache", text: first },
+        { page: 2, section: label, text: last },
+      ];
+      const { result } = await checkPdfEvidence(
+        [
+          [...moduleFields, `Unterrichtssprache: ${first}${ending}`],
+          [`${label}: ${last}${ending}`, "Arbeitsaufwand: 90 Stunden"],
+        ],
+        "languages",
+        evidence,
+      );
+      expect(result.fields.languages).toEqual(first === last ? [first] : []);
+      expect(result.qualityReport.needsReview).toBe(first !== last);
+      expect(result.qualityReport.reasons).toEqual(
+        first === last ? [] : ["doubtful:languages:conflicting_values"],
+      );
+      expect(
+        result.fragments.filter((f) => f.field === "languages"),
+      ).toMatchObject(
+        evidence.map(({ page, section, text }) => ({
+          text,
+          locator: { page, section, startOffset: 0, endOffset: text.length },
+        })),
+      );
+    },
+  );
+
+  it("keeps a reprinted field separate from a preceding open list and a following condition", async () => {
+    const alternative = "Bei Bedarf findet das Tutorium auf Scots statt.";
+    const evidence = [
+      { page: 1, section: "Unterrichtssprache", text: "Deutsch und" },
+      { page: 2, section: "Lehrsprache", text: "Englisch." },
+      { page: 3, section: "Lehrsprache", text: "Französisch" },
+      { page: 4, section: methods, text: alternative },
+    ];
+    const result = await checkConditionalLanguage(
+      [
+        ["Unterrichtssprache: Deutsch und"],
+        ["Lehrsprache: Englisch."],
+        ["Lehrsprache: Französisch."],
+        [methods, alternative, "Qualifikationsziele", alternative],
+      ],
+      evidence,
+    );
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "languages"),
+    ).toMatchObject(
+      evidence.map(({ page, section, text }) => ({
+        text,
+        locator: { page, section, startOffset: 0, endOffset: text.length },
+      })),
+    );
+  });
+
+  it("withholds an unrecognized reprinted value without dropping its citation", async () => {
+    await checkConditionalLanguage(
+      [["Unterrichtssprache: Englisch."], ["Lehrsprache: Unbestimmt."]],
+      [
+        { page: 1, text: "Englisch" },
+        { page: 2, text: "Unbestimmt." },
+      ],
+    );
+  });
+
   it("keeps a switch outside the teaching scope separate", async () => {
     const { result } = await checkPdfEvidence(
       [
