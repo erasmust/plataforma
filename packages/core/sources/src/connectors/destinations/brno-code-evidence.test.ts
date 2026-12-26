@@ -1,6 +1,7 @@
 import { parse } from "node-html-parser";
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
+import { computeFingerprints } from "../../normalizer.ts";
 import { brnoFitConnector, brnoFitExtractionProfile } from "./brno-fit.ts";
 
 const item = (text: string) =>
@@ -35,10 +36,10 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     item("SYN-42") + year + period + credits,
     summary(item("SYN-42") + period + credits),
     summary(year + item("SYN-42") + period + credits),
+    summary(item("SYN-42") + item("Other") + period + credits),
     summary(item("SYN-42") + year + item("Other") + credits),
     summary(item("SYN-42") + year + period + item("Other")) + credits,
-    summary("Level " + item("SYN-42") + year + period + credits),
-    summary(item("SYN-42") + year + period + credits + item("Other")),
+    summary(`Level ${item("SYN-42")}${year}${period}${credits}`),
   ])("withholds unproven annotations #%#", async (body) => {
     const result = await extract(body);
     expect(result.fields.code).toBeNull();
@@ -47,6 +48,32 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     expect(result.qualityReport.needsReview).toBe(true);
     expect(result.fields.credits?.raw).toBe("5 credits");
     expect(result.fields.contents).toContain("Graph traversal");
+  });
+
+  it("withholds both the ambiguous slot and displaced credit evidence", async () => {
+    const result = await extract(
+      summary(item("SYN-42") + year + period + credits + item("Other")),
+    );
+    expect(result.fields.code).toBeNull();
+    expect(result.quotes).toEqual([]);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.reasons).toEqual([
+      "missing:code",
+      "missing:credits",
+      "doubtful:credits:unlocatable_evidence",
+    ]);
+  });
+
+  it("distinguishes the summary slot from the same unlabelled text in AR-13", async () => {
+    const body = summary(item("SYN-42") + year + period + credits);
+    const plain = body.replace('class="b-detail__annot"', "");
+    const { normalizer } = brnoFitConnector;
+    expect((await extract(plain)).fields.code).toBeNull();
+    const a = await computeFingerprints(card(body), normalizer);
+    const b = await computeFingerprints(card(plain), normalizer);
+    expect(a.normalizerVersion).toBe(normalizer.version);
+    expect(b.normalizerVersion).toBe(normalizer.version);
+    expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
   });
 
   it.each([
@@ -88,7 +115,7 @@ describe("I1-11 · Brno FIT course code evidence", () => {
   );
 
   it.each([
-    '<div data-field="code">ZZ-SYN-B</div>' + period + credits,
+    `<div data-field="code">ZZ-SYN-B</div>${period}${credits}`,
     summary(item("ZZ-SYN-B") + year + period + credits),
   ])("withholds different evidenced codes #%#", async (body) => {
     const result = await extract(body + codeRow("Abbreviation", "ZZ-SYN-A"));
@@ -99,20 +126,31 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     expect(result.fragments).toEqual([]);
   });
 
-  it("does not create a code slot by removing staff data", async () => {
-    const staff = '<span class="course-staff">HiddenSyntheticStaff</span>';
-    const result = await extract(
-      summary(staff + item("SYN-42") + year + period + credits),
-    );
-    expect(result.qualityReport.reasons).toContain("missing:code");
-    expect(result.quotes).toEqual([]);
-    expect(JSON.stringify(result.document)).not.toContain(
-      "HiddenSyntheticStaff",
-    );
-    const normalized = await brnoFitConnector.normalizer.normalize(
-      result.input,
-    );
-    expect(normalized).toBeTruthy();
-    expect(normalized).not.toContain("HiddenSyntheticStaff");
-  });
+  it.each(["before", "inside"])(
+    "cannot promote a code by removing staff data %s the slot",
+    async (position) => {
+      const staff = '<span class="course-staff">HiddenSyntheticStaff</span>';
+      const candidate =
+        position === "before"
+          ? staff + item("SYN-42")
+          : item("SYN-42 hidden@example.invalid");
+      const result = await extract(
+        summary(candidate + year + period + credits),
+      );
+      expect(result.qualityReport.reasons).toContain("missing:code");
+      expect(result.quotes).toEqual([]);
+      expect(JSON.stringify(result.document)).not.toContain(
+        "HiddenSyntheticStaff",
+      );
+      const normalized = await brnoFitConnector.normalizer.normalize(
+        result.input,
+      );
+      expect(normalized).toBeTruthy();
+      expect(normalized).not.toContain("HiddenSyntheticStaff");
+      expect(normalized).not.toContain("hidden@example.invalid");
+      expect(JSON.stringify(result.document)).not.toContain(
+        "hidden@example.invalid",
+      );
+    },
+  );
 });
