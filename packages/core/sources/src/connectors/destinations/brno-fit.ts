@@ -25,7 +25,8 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.11";
+const VERSION = "1.1.12";
+export const BRNO_FIT_NORMALIZER_VERSION = `brno-fit-html-norm@${VERSION}`;
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
 const ANNOTATION_PERIOD = /\b((?:winter|summer|both)\s+semester)\b/i;
@@ -36,12 +37,18 @@ const summaryCode = {
   accepts: isSummaryAbbreviation,
 };
 const DEDICATED_CODE = "[data-field='code'], .course-abbr, .course-code";
-const PERSON_LINK = [
-  "a[href*='/person/' i]",
-  "a[href*='/person%2f' i]",
-  "a[href*='mailto:' i]",
-  "a[href*='tel:' i]",
-].join(", ");
+// A query or fragment can mention a directory without linking to a person.
+// Decode ASCII escapes on the path only, even alongside malformed escapes.
+function isPrivateLink(node: HTMLElement) {
+  const href = node.getAttribute("href") ?? "";
+  const url = URL.parse(href, BRNO_FIT_DEFAULT_BASE_URL);
+  if (url?.protocol === "mailto:" || url?.protocol === "tel:") return true;
+  const path = url?.pathname ?? href.split(/[?#]/, 1)[0] ?? "";
+  const decoded = path.replace(/%([\da-f]{2})/gi, (_, hex) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+  return /(?:^|[/\\])person(?:[/\\]|$)/i.test(decoded);
+}
 const STAFF_LABELS = [
   /^(?:course\s+)?guarantor(?:s)?$/i,
   /^(?:course\s+)?coordinator(?:s)?$/i,
@@ -102,10 +109,10 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.11",
+  version: VERSION,
   htmlLiteralCodeSelector: DEDICATED_CODE,
   htmlCreditBoundaries: {
-    selector: `${DEDICATED_CODE}, ${PERSON_LINK}`,
+    selector: DEDICATED_CODE,
     rowLabels: STAFF_LABELS,
   },
   collectLanguageEvidence: explicitLanguageList,
@@ -119,8 +126,8 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       labelPatterns: [LANGUAGE_LABEL],
       sectionHeadingPatterns: [LANGUAGE_LABEL],
     },
+    htmlPrivateElements: { css: "a[href]", accepts: isPrivateLink },
     sectionSelectors: [
-      PERSON_LINK,
       "#schedule",
       ".schedule",
       "table.schedule",

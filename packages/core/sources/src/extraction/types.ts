@@ -276,6 +276,8 @@ export type PiiProfileRules = {
   continueInlineAcrossPages?: boolean;
   /** CSS selectors (HTML) for blocks containing faculty/staff personal data. */
   sectionSelectors?: string[];
+  /** HTML elements whose privacy depends on their original attributes or text. */
+  htmlPrivateElements?: GuardedHtmlSelector;
   /** Section heading patterns whose entire section must be discarded as PII. */
   sectionHeadingPatterns?: RegExp[];
   /** Table column header patterns (HTML) whose column cells must be discarded as PII. */

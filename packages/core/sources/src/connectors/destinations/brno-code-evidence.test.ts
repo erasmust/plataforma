@@ -484,24 +484,67 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     });
   });
 
-  it.each(["?help=/person/", "#see/person/"])(
-    "marks ambiguous directory references partial while retaining an ordinary course link %s",
+  it.each(["?help=/person/", "#see/person/", "?help=tel:", "#see:mailto:"])(
+    "keeps the original academic link when only its query or fragment mentions a contact %s",
     async (suffix) => {
       const body = (tail: string) =>
-        codeRow("Abbr.", `<a href="/study/course/01${tail}">ZX_A</a>`) +
+        `<table><tbody><tr><th>Abbr.</th><td><a href="/study/course/01${tail}">ZX_A</a></td></tr></tbody></table>` +
         credits;
       const clean = await extract(body(""));
-      const ambiguous = await extract(body(suffix));
+      const linked = await extract(body(suffix));
       expect(clean.quotes.map((f) => f.text)).toEqual(["ZX_A"]);
-      expect(ambiguous.fields.code).toBeNull();
-      expect(ambiguous.quotes).toEqual([]);
+      expect(linked.fields.code).toBe("ZX_A");
+      expect(linked.quotes).toEqual(clean.quotes);
+      const quote = linked.quotes[0];
+      if (!quote) throw new Error("Missing code citation");
+      const { selector, section, startOffset, endOffset } = quote.locator;
+      const original = parse(linked.input.bytes.toString());
+      expect(
+        original.querySelectorAll(selector ?? "").map((node) => node.text),
+      ).toEqual(["ZX_A"]);
+      const cited = linked.document.sections.find((s) => s.heading === section);
+      expect(cited?.text.slice(startOffset, endOffset)).toBe("ZX_A");
       const { normalizer } = brnoFitConnector;
-      expect(
-        (await normalizer.normalizeForCapture?.(clean.input))?.partial,
-      ).toBe(false);
-      expect(
-        (await normalizer.normalizeForCapture?.(ambiguous.input))?.partial,
-      ).toBe(true);
+      const baseline = await normalizer.normalizeForCapture?.(clean.input);
+      expect(baseline?.partial).toBe(false);
+      expect(await normalizer.normalizeForCapture?.(linked.input)).toEqual(
+        baseline,
+      );
+      const fp = await computeFingerprints(linked.input, normalizer);
+      expect(fp.normalizerVersion).toBe(normalizer.version);
+      expect(fp.normalizedTextSha256).toBe(
+        (await computeFingerprints(clean.input, normalizer))
+          .normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    "person/901/.en?next=/study/course/01",
+    "/%70erson/901/.en#/study/course/01",
+    "../%50eRson%2F901/.en",
+    "https://fixture.invalid/p&#101;rson/901/.en?next=/study/course/01",
+    "MaIlT&#111;&#58;hidden@fixture.invalid",
+    "TeL:+0000000000",
+  ])(
+    "excludes a private address independently of its suffix #%#",
+    async (href) => {
+      const { normalizer } = brnoFitConnector;
+      const clean = dedicated("ZX_A");
+      const baseline = await computeFingerprints(card(clean), normalizer);
+      for (const name of ["FictitiousA", "FictitiousB"]) {
+        const { input, ...result } = await extract(
+          `<p><a href="${href}">${name}</a></p>${clean}`,
+        );
+        const projection = await normalizer.normalizeForCapture?.(input);
+        expect(JSON.stringify([result, projection])).not.toContain(name);
+        expect(result.fields.code).toBe("ZX_A");
+        expect(result.fields.credits?.value).toBe("5");
+        const fp = await computeFingerprints(input, normalizer);
+        expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+        expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+        expect(fp.normalizerVersion).toBe(normalizer.version);
+      }
     },
   );
 

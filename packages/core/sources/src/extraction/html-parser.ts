@@ -2014,6 +2014,7 @@ function captureCourseRows(
 
 type HtmlWalk = {
   scopedRoot: HTMLElement;
+  privateElements?: ReadonlySet<HTMLElement>;
   profile: ConnectorExtractionProfile;
   originalSelector: ((node: HTMLElement) => string | null | undefined) | null;
   selectorFor: (node: HTMLElement) => string | null;
@@ -2733,10 +2734,16 @@ function extractInlineKeyValue(
 // FU-03. A removed directory or contact link can join words even if the
 // element had no text. Remember which side of each removal a text node was
 // on, without retaining its contents or treating a sibling line as damaged.
-function capturePrivateGaps({ scopedRoot, profile }: HtmlWalk) {
+function capturePrivateGaps({
+  scopedRoot,
+  profile,
+  privateElements,
+}: HtmlWalk) {
   const selector = profile.pii?.sectionSelectors?.join(", ");
-  if (!selector) return;
-  const privateNodes = new Set<Node>(scopedRoot.querySelectorAll(selector));
+  const privateNodes = new Set<Node>(privateElements);
+  if (selector)
+    for (const node of scopedRoot.querySelectorAll(selector))
+      privateNodes.add(node);
   if (!privateNodes.size) return;
   const runs = new WeakMap<Node, number>();
   let run = 0;
@@ -2961,12 +2968,17 @@ export function parseHtmlDocument(
       : null);
   const locateElement = originalSelector ?? buildElementSelector;
   const selectorFor = (node: HTMLElement) => locateElement(node) ?? null;
+  const guard = profile.pii?.htmlPrivateElements;
+  const privateElements = guard
+    ? new Set(fullDom.querySelectorAll(guard.css).filter(guard.accepts))
+    : undefined;
   const codeRoot = profile.htmlLiteralCodeSelector
     ? (fullDom.querySelector("body") ?? fullDom)
     : undefined;
   const codePairs = codeRoot
     ? captureCodePairs({
         scopedRoot: codeRoot,
+        privateElements,
         profile,
         selectorFor,
         originalSelector,
@@ -3089,6 +3101,7 @@ export function parseHtmlDocument(
   );
   const walk: HtmlWalk = {
     scopedRoot,
+    privateElements,
     profile,
     originalSelector,
     selectorFor,
@@ -3149,6 +3162,10 @@ export function parseHtmlDocument(
       }
       courseRows.privateTables.delete(table);
     }
+  }
+  for (const el of privateElements ?? []) {
+    el.remove();
+    droppedPiiSectionsCount++;
   }
   for (const selector of profile.pii?.sectionSelectors ?? []) {
     for (const el of scopedRoot.querySelectorAll(selector)) {
@@ -3423,6 +3440,7 @@ export function parseHtmlDocument(
 function readHtmlSections(
   {
     scopedRoot,
+    privateElements,
     profile,
     originalSelector,
     selectorFor,
@@ -3633,10 +3651,17 @@ function readHtmlSections(
     if (nodes && acceptLine && !acceptLine(nodes)) return;
     const independent =
       boundaries &&
-      nodes?.every(
-        (node) =>
-          !node.text.trim() || node.parentNode?.closest(boundaries.selector),
-      );
+      nodes?.every((node) => {
+        if (!node.text.trim() || node.parentNode?.closest(boundaries.selector))
+          return true;
+        for (
+          let parent = node.parentNode;
+          privateElements && parent;
+          parent = parent.parentNode
+        )
+          if (privateElements.has(parent)) return true;
+        return false;
+      });
     sec.lines.push(independent ? "" : line);
     observeLine?.(sec, nodes ?? [source]);
     if (anchor) recordAnchor(sec, sec.lines.length - 1, 0, anchor);
