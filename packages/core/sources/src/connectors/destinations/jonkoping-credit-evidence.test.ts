@@ -145,10 +145,11 @@ describe("FU-04 · bilingual credit evidence", () => {
   );
 
   it("requires the actual inline contributors of a credit to belong to its declaration", async () => {
+    const inline = (value: string) => plain(`Credits: ${value}`);
     for (const render of [
       (value: string) => marked(`${name}, ${value}`),
       (value: string) => plain(`${name}, ${value}`) + label(),
-      (value: string) => plain(`Credits: ${value}`),
+      inline,
       credits,
       selected,
     ]) {
@@ -161,8 +162,33 @@ describe("FU-04 · bilingual credit evidence", () => {
       ]) {
         const observed = await inspect(render(mixed));
         expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
-        expect(observed.hash).not.toBe(neutral.hash);
+        // A single, explicit label already in the clean text has no appended
+        // JSON evidence. Its fingerprint distinguishes damage via +partial.
+        if (render !== credits && render !== inline) {
+          expect(observed.hash).not.toBe(neutral.hash);
+        } else {
+          if (!mixed.includes("+")) expect(observed.hash).toBe(neutral.hash);
+          const corroborated = await inspect(marked() + render(amount));
+          expect(corroborated.evidence).toEqual(retained(amount, amount));
+          const damaged = await inspect(marked() + render(mixed));
+          expect(damaged.evidence).toEqual(withheld("unlocatable_evidence"));
+          expect(damaged.hash).not.toBe(corroborated.hash);
+        }
       }
+    }
+  });
+
+  it("does not grant authority to a field or title entirely inside an inline note", async () => {
+    for (const body of [
+      selected('<span role="note">9 hp</span>'),
+      marked(`<span role="note">${title}</span>`),
+      plain('<span role="note">Credits: 9 hp</span>'),
+      plain() + label(`<span role="note">${name}</span>`),
+      '<dl><dt><span role="note">Credits</span></dt><dd>9 hp</dd></dl>',
+    ]) {
+      const observed = await inspect(body);
+      expect(observed.evidence.credits).toBeNull();
+      expect(observed.evidence.quotes).toEqual([]);
     }
   });
 
@@ -199,6 +225,73 @@ describe("FU-04 · bilingual credit evidence", () => {
       );
     },
   );
+
+  it("keeps the complete field when several operands end before sibling text", async () => {
+    const quote = `${amount}\n+ 2 hp\n+ 3 hp`;
+    const field = `<span class="course-credits">${amount}</span>`;
+    const intact = await inspect(
+      `<div><p>${field}<br>+ 2 hp<br>+ 3 hp</p><p>Detail</p></div>`,
+    );
+    expect(intact.evidence).toEqual(withheld("unparseable_credits", quote));
+    for (const tail of ["+ ?", "+ 3", '<a href="/fixture">+ 3 hp</a>']) {
+      const observed = await inspect(
+        `${marked()}<div>+ 2 hp<br>${tail}<p>Detail</p></div>`,
+      );
+      expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+    }
+    const unknown = await inspect(
+      '<p><span class="course-credits">7,25</span><br>XYZ</p>',
+    );
+    expect(unknown.evidence.credits).toBeNull();
+    expect(unknown.evidence.quotes).toEqual([]);
+  });
+
+  it("keeps a second syllabus heading inside an illustration outside the primary scope", async () => {
+    const observed = await inspect(
+      `${marked()}<aside><h2>${heading}</h2>${marked()}${credits("9 hp")}</aside>`,
+    );
+    expect(observed.evidence).toEqual(retained());
+  });
+
+  it("does not treat an isolated field or sign as the prefix of a real selector", async () => {
+    for (const example of [plain("−"), `<h2>Example</h2>${selected("9 hp")}`]) {
+      const observed = await inspect(
+        `${marked()}<aside>${example}</aside>${selected(amount)}`,
+      );
+      expect(observed.evidence).toEqual(retained(amount, amount));
+    }
+    const adjacent = await inspect(
+      `${marked()}${plain("−")}${selected(amount)}`,
+    );
+    expect(adjacent.evidence).toEqual(withheld("unlocatable_evidence"));
+  });
+
+  it("does not exclude a real sign or operand merely repeated by an inline note", async () => {
+    for (const [part, field] of [
+      ["−", plain("−") + selected(amount)],
+      ["+ 2 hp", credits(amount) + plain("+ 2 hp")],
+    ]) {
+      const observed = await inspect(
+        `<p>Some <span role="note">${part}</span></p>${field}`,
+      );
+      expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+    }
+  });
+
+  it("binds a labelled credit to its own table cells", async () => {
+    const row = (value: string, level: string) =>
+      `<table><tbody><tr><td>Credits</td><td>${value}</td><td>Level</td><td>${level}</td></tr></tbody></table>`;
+    const detail = "Detail 42";
+    const link = (text: string) => `<a href="/fixture">${text}</a>`;
+    const linked = await inspect(marked() + row(amount, link(detail)));
+    expect(linked.evidence).toEqual(retained(amount, amount));
+    expect(linked.hash).toBe(
+      (await inspect(marked() + row(amount, detail))).hash,
+    );
+    expect(
+      (await inspect(marked() + row(link(amount), detail))).evidence,
+    ).toEqual(withheld("unlocatable_evidence"));
+  });
 
   it("checks links on the contributing lines of a mixed block", async () => {
     for (const [line, expected] of [
