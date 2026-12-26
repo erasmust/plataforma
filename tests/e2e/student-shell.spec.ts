@@ -78,6 +78,42 @@ test.describe("student frame (M6-02)", () => {
     await signOut(page);
   });
 
+  test("an unknown address says so in Spanish and offers a way out", async ({
+    page,
+  }) => {
+    const title = "No encontramos esta página";
+    const home = page
+      .getByRole("main")
+      .getByRole("link", { name: "Volver al inicio" });
+    const open = async (path: string) => {
+      const response = await page.goto(path);
+      await expect(
+        page.getByRole("heading", { level: 1, name: title }),
+      ).toBeVisible();
+      await expect(page.getByRole("main")).toHaveCount(1);
+      return response?.status();
+    };
+
+    expect(await open("/no-existe")).toBe(404);
+    await expect(page).toHaveTitle(new RegExp(title));
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/");
+    await expectNoAxeViolations(page);
+
+    // Without a session the student area asks for one, whatever the address.
+    await page.goto("/estudiante/no-existe");
+    await expect(page).toHaveURL(/\/entrar/);
+
+    // In the student area the menu stays.
+    await signUpAndVerify(page, newEmail());
+    expect(await open("/estudiante/no-existe")).toBe(404);
+    await expect(
+      page.getByRole("navigation", { name: "Principal" }),
+    ).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/estudiante");
+    await expectNoAxeViolations(page);
+  });
+
   test("the theme choice applies at once, survives a reload and can follow the system again", async ({
     page,
   }) => {

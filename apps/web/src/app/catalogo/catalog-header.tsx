@@ -35,9 +35,11 @@ export function CatalogHeader({
         </nav>
       ) : null}
       <h1 className="text-display wrap-anywhere">{title}</h1>
-      <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
-        {children}
-      </p>
+      {children ? (
+        <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+          {children}
+        </p>
+      ) : null}
     </header>
   );
 }

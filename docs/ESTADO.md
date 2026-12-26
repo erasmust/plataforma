@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Interfaz del estudiante (M6-16 a M6-22, #541).** Las pantallas del área del estudiante y las de acceso siguen MA-04. Recorrerlas en `pruebas` con una cuenta de estudiante ficticia, en móvil y escritorio, y abrir una issue por cada fallo. El rediseño de la portada queda para después y conserva mientras tanto su composición.
+**Interfaz del estudiante (M6-16 a M6-22, #541).** Las pantallas del área del estudiante y las de acceso siguen MA-04. Recorrerlas en `pruebas` con una cuenta de estudiante ficticia, en móvil y escritorio, y abrir una issue por cada fallo. El rediseño de la portada queda para después y conserva mientras tanto su composición. Comprobar también la vuelta a Inicio desde una dirección desconocida con sesión.
 
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
 
@@ -159,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-16 y M6-22 (#541). Una dirección que no existe lo dice en español, con la identidad y un enlace para volver. En el área del estudiante conserva el menú. El mapa de pruebas enlaza la ruta con el caso que verifica la redirección sin sesión y el 404 con sesión.
 - 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
 - 26/12/2026 · M6-21 y M6-22 (#541). Las citas encabezan el análisis, que dice que la lectura es automática sin insignias «IA». Guardar una versión ofrece descargarla y abrirla en Documentos.
@@ -168,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-21 y M6-22 (#541). El motor distingue lo no leído y lo no evaluado de «Sin candidata». El catálogo público ofrece a estudiantes la vuelta a su área.
 - 26/12/2026 · M6-19 y M6-20 (#541). Inicio y Destinos comparten la regla de qué prueba un análisis. «Sin candidata» exige haber leído la guía, y un análisis anterior a la selección no se enseña como vigente.
 - 26/12/2026 · M6-22 (#541). El perfil explica para qué se usa cada dato y marca lo cambiado antes de guardar. El catálogo público se puede buscar y enseña el curso y la fecha de lectura de cada guía.
-- 26/12/2026 · M6-21 (#541). Mis propuestas ordena créditos, bloques, citas y dudas, con guardar versión como acción principal. La comparación con la última versión reconoce el mismo bloque.
