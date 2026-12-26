@@ -1901,6 +1901,26 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       ["DozentDashPair", "Team: Dozent–Ficticio Dos"],
       ["DozentCompactPair", "Team:Dozent–Ficticio Dos"],
       ["DozentSplitPair", "Team:Dozent", "–Ficticio Dos"],
+      ["CompactDeRoleParen", "Team (Dozent): Ficticio Dos"],
+      ["CompactEnRoleParen", "Team (Responsible lecturer): Ficticio Dos"],
+      ["CompactRoleParenSplit", "Team (Course instructor)", "–Ficticio Dos"],
+      ["CompactDeRoleParenBare", "Team (Dozentin):", "Ficticio Dos"],
+      ["WrapEnDash", "The module is super–", "vised by Ficticio Dos."],
+      ["WrapEmDash", "The module is deliv—", "ered by Ficticio Dos."],
+      [
+        "WrapContact",
+        "The module is taught",
+        "ficticio@example.test",
+        "by Ficticio Dos.",
+      ],
+      [
+        "WrapContactDash",
+        "The module is super–",
+        "ficticio@example.test",
+        "vised by Ficticio Dos.",
+      ],
+      ["GermanSubjectFirst", "Ficticio Dos unterrichtet das Modul."],
+      ["GermanSubjectSplit", "Ficticio Dos", "leitet die Vorlesung."],
     ].map(([id, ...attribution]) => ({
       id,
       prior: priorLanguage,
@@ -1954,6 +1974,9 @@ describe("FU-08 · language field inside a guarded staff block", () => {
   it.each([
     ["The module is taught", "by Ficticio Dos."],
     ["The module is taught", "by", "Ficticio Dos."],
+    ["The module is taught", "ficticio@example.test", "by Ficticio Dos."],
+    ["The module is deliv—", "ficticio@example.test", "ered by Ficticio Dos."],
+    ["Ficticio Dos", "unterrichtet das Modul."],
     ["Die Vorlesung wird", "von Ficticio Dos gehalten."],
   ])(
     "guards a wrapped attribution across reprinted headings in %s",
