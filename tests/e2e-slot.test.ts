@@ -8,17 +8,15 @@ describe("end-to-end slots (S-27)", () => {
         id: 0,
         port: 3100,
         database: "ea_e2e",
-        suffix: "",
       });
     }
   });
 
-  it("gives every slot its own port, database and files", () => {
+  it("gives every slot its own port and database", () => {
     expect(e2eSlot("12")).toEqual({
       id: 12,
       port: 3112,
       database: "ea_e2e_12",
-      suffix: "-12",
     });
   });
 
