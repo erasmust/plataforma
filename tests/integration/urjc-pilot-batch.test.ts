@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   chmod,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   stat,
@@ -540,8 +541,9 @@ describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
   }
 
   it("writes the current enqueue summary and keeps the JSON manifest separate", async () => {
-    const summary = join(tempDir, `${pilot}.md`);
-    const manifest = join(tempDir, `${pilot}.json`);
+    const reports = await mkdtemp(join(tempDir, `${pilot}-reports-`));
+    const summary = join(reports, "summary.md");
+    const manifest = join(reports, "manifest.json");
     const outputs = ["--manifest", manifest, "--summary-markdown", summary];
     const preflight = await execute("preflight", "--summary-markdown", summary);
     expect(preflight.exitCode).toBe(0);
@@ -555,9 +557,23 @@ describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
     await expect
       .soft(readFile(summary, "utf8"))
       .resolves.toBe(initial.markdown);
-    expect(JSON.parse(await readFile(manifest, "utf8"))).toEqual(
-      initial.payload,
+    const original = await readFile(manifest, "utf8");
+    expect(JSON.parse(original)).toEqual(initial.payload);
+    const requests = pilot === "uam" ? uamRequestLog : urjcRequestLog;
+    const before = requests.length;
+    const verified = await execute(
+      "verify",
+      "--offline",
+      "--manifest",
+      manifest,
     );
+    expect(verified.exitCode).toBe(0);
+    expect(verified.payload).toMatchObject({
+      scope: { discoverySource: "manifest" },
+      counts: { discovered: 1 },
+    });
+    expect(requests).toHaveLength(before);
+    expect(await readFile(manifest, "utf8")).toBe(original);
     if (process.platform !== "win32") {
       await expect
         .soft(stat(summary).then((file) => file.mode & 0o777))
@@ -599,6 +615,10 @@ describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
     expect(JSON.parse(await readFile(manifest, "utf8"))).toEqual(
       jsonOnly.payload,
     );
+    expect((await readdir(reports)).sort()).toEqual([
+      "manifest.json",
+      "summary.md",
+    ]);
   });
 
   it("rejects colliding enqueue reports before discovery and preserves the manifest", async () => {
