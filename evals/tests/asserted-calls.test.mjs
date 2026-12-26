@@ -8,6 +8,78 @@ const seed = 'checkSeedEnvironment({ NODE_ENV: "production" })';
 const boundaryCheck = `expect(${boundary}).toBe("2026-12-29")`;
 const seedCheck = `expect(${seed}).toEqual({ ok: false, reason: "production" })`;
 
+const parse = "parseEvalEngineArgs([])";
+const parseCheck = `expect(${parse}.primaryK).toBe(10)`;
+const invalid = 'parseEvalEngineArgs(["--k", "0"])';
+
+for (const [label, body] of Object.entries({
+  "standalone call": `${parse};`,
+  "unrelated assertion": `${parse}; expect(1).toBe(1);`,
+  "bare expect": `expect(${parse});`,
+  "matcher reference": `expect(${parse}).toEqual;`,
+  "missing value": `expect(${parse}.primaryK).toBe();`,
+  "empty match": `expect(${parse}).toMatchObject({});`,
+  "property without a value": `expect(${parse}).toHaveProperty("primaryK");`,
+  "nonliteral list": `expect(${parse}.kValues).toEqual([expect.any(Number)]);`,
+  "opaque expectation": `expect(${parse}).toEqual(expect.anything());`,
+  "unknown field": `expect(${parse}.other).toBe(undefined);`,
+  "expected argument": `expect(10).toBe(${parse}.primaryK);`,
+  "self comparison": `const args = ${parse}; expect(args).toBe(args);`,
+  "shadowed result": `const args = ${parse}; { const args = 1; expect(args).toBe(1); }`,
+  "dead branch": `if (false) ${parseCheck};`,
+  "after return": `return; ${parseCheck};`,
+  "uncalled helper": `const helper = () => ${parseCheck};`,
+  "uninvoked callback": `expect(() => ${invalid}).toBeDefined();`,
+  "async callback": `expect(async () => ${invalid}).toThrow();`,
+  "unrelated exception": `${parse}; expect(() => { throw Error(); }).toThrow();`,
+  "different throw in callback": `expect(() => { ${parse}; throw Error(); }).toThrow();`,
+  "dead call in callback": `expect(() => { return; ${invalid}; }).toThrow();`,
+  "throw before parser invocation": `expect(() => parseEvalEngineArgs(fail())).toThrow();`,
+  "stored result returned by callback": `const args = ${parse}; expect(() => args).toThrow();`,
+})) {
+  it(`does not credit a parser ${label}`, () => {
+    const result = inspectTestFileAst(`it("example", () => { ${body} });`);
+    assert.equal(result.parseError, false);
+    assert.equal(result.activeTestCount, 1);
+    assert.equal(result.parseEvalEngineArgsCalls, 0);
+  });
+}
+
+it("does not recount a shared parser result as a call in each test", () => {
+  const result = inspectTestFileAst(`const args = ${parse};
+    it("json", () => expect(args.json).toBe(false));
+    it("primary", () => expect(args.primaryK).toBe(10));`);
+  assert.equal(result.activeTestCount, 2);
+  assert.equal(result.parseEvalEngineArgsCalls, 0);
+});
+
+it("credits distinct asserted parser calls, including synchronous throws", () => {
+  const result = inspectTestFileAst(`describe("args", () => {
+    const expected = [5, 10, 15, 20];
+    it("inline", () => ${parseCheck});
+    it("stored", () => {
+      const args = ${parse};
+      const values = args.kValues;
+      expect(values).toStrictEqual(expected);
+      expect(args.kValues).toEqual(expected);
+      expect(${parse}).toHaveProperty("primaryK", 10);
+      ${parse};
+    });
+    it("object", () => expect(${parse}).toMatchObject({ json: false }));
+    it("rejects", () => {
+      expect(() => ${invalid}).toThrow("positive integer");
+      expect(function () { return ${invalid}; }).toThrowError();
+      const argv = ["--k", "0"];
+      const run = () => { parseEvalEngineArgs(argv); };
+      expect(run).toThrow();
+      expect(run).toThrow();
+    });
+  });`);
+  assert.equal(result.parseError, false);
+  assert.equal(result.activeTestCount, 4);
+  assert.equal(result.parseEvalEngineArgsCalls, 7);
+});
+
 for (const [label, body] of Object.entries({
   "standalone calls": `${boundary}; ${seed}; expect(1).toBe(1);`,
   "bare expect": `expect(${boundary}); expect(${seed});`,
