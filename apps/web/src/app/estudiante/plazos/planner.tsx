@@ -212,7 +212,7 @@ export function Planner({
                     </span>
                   ))}
                 </div>
-                <ol className="relative flex flex-col gap-2 @lg/plan:gap-0 @lg/plan:pt-10 @lg/plan:pb-2 @lg/plan:pl-2">
+                <ol className="relative flex flex-col gap-2 @lg/plan:gap-0 @lg/plan:pt-10 @lg/plan:pb-2">
                   {upcoming.map((item) => {
                     const at = place(item);
                     return at ? (
