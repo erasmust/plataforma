@@ -49,6 +49,8 @@ export function BlockList({
 
   // The option already in view changes nothing: its panel just closes.
   function onClick(event: MouseEvent<HTMLUListElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
     const row = (event.target as HTMLElement).closest<HTMLElement>(ROW);
     if (row?.getAttribute("aria-current") !== "true") return;
     event.preventDefault();

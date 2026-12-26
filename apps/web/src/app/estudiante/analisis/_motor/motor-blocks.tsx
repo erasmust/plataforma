@@ -216,6 +216,15 @@ async function Guide({
   );
 }
 
+const rationalesOf = ({
+  reading,
+}: Extract<MotorDetail, { kind: "bloque" }>): ReadonlyMap<number, string> =>
+  new Map(
+    reading.kind === "activa"
+      ? reading.items.map((item) => [item.n, item.rationale])
+      : [],
+  );
+
 /** The two guides, with what the reading says of every quote beside it. */
 async function FaceToFace({
   detail,
@@ -226,11 +235,7 @@ async function FaceToFace({
 }) {
   const t = await getTranslations("StudentMotorBlocks");
   const { reading } = detail;
-  const rationales = new Map(
-    reading.kind === "activa"
-      ? reading.items.map((item) => [item.n, item.rationale])
-      : [],
-  );
+  const rationales = rationalesOf(detail);
   return (
     <section aria-label={t("guidesLabel")} className="flex flex-col gap-3">
       <div className="@container -mx-4 bg-background p-3.5 sm:mx-0 sm:rounded-xl sm:px-7 sm:py-[26px]">
@@ -543,7 +548,7 @@ export async function MotorBlocksView({
                       <QuoteRow
                         key={c.n}
                         citation={c}
-                        rationale={null}
+                        rationale={rationalesOf(block).get(c.n) ?? null}
                         lang={null}
                       />
                     ))}

@@ -235,7 +235,7 @@ async function AnalysisDetail({
   const others = await otherDestinations({
     explorer,
     currentId: analysis.destinationInstitutionId,
-    courseId: blocks?.detail?.courseIds[0] ?? null,
+    courseIds: blocks?.detail?.courseIds ?? [],
   });
   const row = blocks?.rows.find((r) => r.selected);
   const status = row ? shownStatus(row) : null;
@@ -264,6 +264,7 @@ async function AnalysisDetail({
               href: row?.href ?? `/estudiante/analisis/${analysis.id}`,
               current: true,
               review: row?.kind === "bloque" && row.review,
+              previous: false,
               status:
                 status === null || status === "sin_leer"
                   ? "sin_analisis"
@@ -366,11 +367,11 @@ async function AnalysisDetail({
 async function otherDestinations({
   explorer,
   currentId,
-  courseId,
+  courseIds,
 }: {
   explorer: ExplorerData | null;
   currentId: string;
-  courseId: string | null;
+  courseIds: readonly string[];
 }) {
   if (!explorer) return [];
   const ids = [...explorer.latest.keys()].filter((id) => id !== currentId);
@@ -381,18 +382,29 @@ async function otherDestinations({
     .flatMap((id) => {
       const name = names.get(id);
       if (!name) return [];
-      const cell = explorer.fit.byDestination
-        .get(id)
-        ?.find((c) => c.courseId === courseId);
+      const cells = courseIds.map((courseId) =>
+        explorer.fit.byDestination
+          .get(id)
+          ?.find((c) => c.courseId === courseId),
+      );
+      const cell = cells[0];
       return {
         id,
         name,
-        href: cell?.href ?? `/estudiante/analisis/${explorer.latest.get(id)}`,
+        // Asks for the same course even when that analysis says nothing of it.
+        href:
+          cell?.href ??
+          `/estudiante/analisis/${explorer.latest.get(id)}${courseIds[0] ? `?bloque=curso-${courseIds[0]}` : ""}`,
         status: cell?.status ?? ("sin_analisis" as const),
         review: cell?.needsReview ?? false,
-        titles: cell?.titles ?? [],
+        previous: cell?.previous ?? false,
+        titles: [...new Set(cells.flatMap((c) => c?.titles ?? []))],
+        // Every course of the block, not just the first one.
         recommended:
-          cell?.status === "recomendada" && !cell.needsReview && !cell.previous,
+          cells.length > 0 &&
+          cells.every(
+            (c) => c?.status === "recomendada" && !c.needsReview && !c.previous,
+          ),
       };
     })
     .sort(

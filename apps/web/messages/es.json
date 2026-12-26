@@ -1320,7 +1320,8 @@
     "destinationPanel": "Destinos analizados",
     "coursePanel": "Tus asignaturas",
     "allAnalyses": "Ver todos tus análisis",
-    "dataTitle": "De dónde sale este resultado"
+    "dataTitle": "De dónde sale este resultado",
+    "earlierSelection": "De una selección anterior"
   },
   "StudentMotorPipeline": {
     "title": "Cómo ha llegado el motor a este resultado",

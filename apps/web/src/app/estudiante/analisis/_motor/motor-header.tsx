@@ -64,12 +64,14 @@ export type MotorDestination = {
   status: CellStatus;
   /** A guide or rule changed since that analysis. */
   review: boolean;
+  /** It answers an earlier selection of courses. */
+  previous: boolean;
 };
 
 const option =
   "flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm text-foreground hover:bg-stone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-stone";
 
-function Option({
+export function Option({
   href,
   current,
   status,
@@ -78,7 +80,8 @@ function Option({
 }: {
   href: string;
   current: boolean;
-  status: CellStatus | "sin_leer";
+  /** Without it there is no dot. */
+  status?: CellStatus | "sin_leer";
   title: string;
   detail: string;
 }) {
@@ -92,7 +95,7 @@ function Option({
         aria-current={current ? "true" : undefined}
         className={option}
       >
-        <StatusDot status={status} />
+        {status ? <StatusDot status={status} /> : null}
         <span className="flex min-w-0 flex-col">
           <span className="font-semibold wrap-break-word">{title}</span>
           <span className="text-xs wrap-break-word text-muted-foreground">
@@ -151,6 +154,7 @@ export async function MotorQuestion({
             title={d.name}
             detail={[
               th("status", { value: d.status }),
+              d.previous ? t("earlierSelection") : null,
               d.review ? tb("review") : null,
             ]
               .filter(Boolean)
