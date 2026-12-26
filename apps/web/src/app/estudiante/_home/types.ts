@@ -225,6 +225,14 @@ export type StudentHome = {
   matrix: MatrixRow[];
   evidence: EvidencePanel | null;
   proposal: HomeProposal | null;
+  /** Saved versions of every destination in study, whichever is in focus. */
+  savedVersions?: {
+    id: string;
+    draftId: string;
+    destinationId: string;
+    versionNumber: number;
+    createdAt: string;
+  }[];
   deadlines: SourcedDeadline[];
   /**
    * End of the student's previous visit to the home (M6-08); null on the

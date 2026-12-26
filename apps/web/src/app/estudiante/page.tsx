@@ -4,18 +4,18 @@ import { Suspense } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { requireAccess } from "../../lib/access";
 import { getStudentHome } from "./_home/get-student-home";
+import { HomeActivity } from "./_home/home-activity";
 import { HomeCommands } from "./_home/home-commands";
 import { HomeDeadlines } from "./_home/home-deadlines";
+import { HomeEvidence } from "./_home/home-evidence";
 import { HomeHero } from "./_home/home-hero";
 import { HomeInteractions } from "./_home/home-interactions";
-import { HomeMatrix } from "./_home/home-matrix";
 import { HomeMonth } from "./_home/home-month";
 import { HomeOnboarding } from "./_home/home-onboarding";
 import { HomePreferences } from "./_home/home-preferences";
 import { HomeNotice, HomeProposal } from "./_home/home-proposal";
 import { HomeSaved } from "./_home/home-saved";
 import { HomeSemester } from "./_home/home-semester";
-import { HomeSince } from "./_home/home-since";
 import { HomeSkeleton } from "./_home/home-skeleton";
 import { HomeTodo } from "./_home/home-todo";
 import { HomeVisitRecorder } from "./_home/home-visit-recorder";
@@ -37,9 +37,9 @@ function single(value: string | string[] | undefined): string | null {
  * Student home (M6-04, composition of M6-24). `?destino=` and `?asignatura=`
  * only choose among the student's own destinations and courses (getStudentHome
  * ignores the rest). The search and the preferences go first, then the main
- * piece with the result, the semester beside what is waiting, and the saved
- * destinations. The matrix with its evidence stays below until the comparison
- * takes it. The month, the dates and the proposal go in the side column. A
+ * piece with the result, the semester beside what is waiting, the saved
+ * destinations and the latest activity. The evidence of a course opens over
+ * the page. The month, the dates and the proposal go in the side column. A
  * first visit gets HomeOnboarding instead. The data streams in behind a
  * skeleton; client feedback lives in HomeInteractions.
  */
@@ -107,14 +107,14 @@ async function HomeContent({
             ) : null}
             <CommandBar />
             <HomePreferences home={home} />
-            <HomeSince home={home} now={now} />
             <HomeHero home={home} />
             <div className="grid gap-5 @min-[1130px]/home:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
               <HomeSemester home={home} now={now} />
               <HomeTodo home={home} />
             </div>
             <HomeSaved home={home} />
-            <HomeMatrix home={home} now={now} />
+            <HomeActivity home={home} />
+            <HomeEvidence home={home} now={now} />
           </div>
           <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] lg:pb-10">
             <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />

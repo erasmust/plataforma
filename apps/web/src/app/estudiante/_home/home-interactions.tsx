@@ -9,13 +9,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * polish). Everything here only adds feedback: the links keep working
  * without JavaScript and the server render stays the source of truth.
  *
- * - Selection: a click on a cell, tab or column header (`data-select`) moves
+ * - Selection: a click on a course or destination (`data-select`) moves
  *   the highlight and dims the evidence at once (`data-home-pending`), until
  *   the new render arrives with the new URL.
  *   If that render takes the link away, the headline gets the focus.
- * - Linked courses: hovering or focusing a course in the balance, a matrix
- *   row, a cell or an arc of the ring marks the same course everywhere
- *   (`data-hl`), and the column of the cell.
+ * - Linked courses: hovering or focusing a course in the balance or an arc of
+ *   the ring marks the same course in both (`data-hl`).
  * - Legend of the ring (`data-link-status`): hovering or focusing a status
  *   marks its courses, and pressing it keeps them marked (`aria-pressed`), so
  *   it also works by touch.
@@ -127,7 +126,7 @@ export function HomeInteractions({
         home.removeAttribute("data-hl-active");
         return;
       }
-      const { linkRow, linkStatus, col } = source.dataset;
+      const { linkRow, linkStatus } = source.dataset;
       const rows = linkStatus
         ? [
             ...home.querySelectorAll<HTMLElement>(
@@ -138,9 +137,6 @@ export function HomeInteractions({
       for (const row of rows)
         for (const item of home.querySelectorAll(`[data-link-row="${row}"]`))
           item.setAttribute("data-hl", "");
-      if (col !== undefined)
-        for (const head of home.querySelectorAll(`[data-link-col="${col}"]`))
-          head.setAttribute("data-hl", "");
       home.setAttribute("data-hl-active", "");
     }
 

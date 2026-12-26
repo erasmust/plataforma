@@ -4,8 +4,8 @@ import { Button } from "../../../components/ui/button";
 import { AddToProposal } from "./add-to-proposal";
 import { AnalyzedAt } from "./analyzed-at";
 import { formatBalanceCredits } from "./destinations";
+import { EvidenceRegion } from "./evidence-region";
 import { type EvidenceView, evidenceView } from "./matrix";
-import { EvidenceRegion } from "./matrix-keyboard";
 import {
   STATUS_BADGE,
   STATUS_TEXT,
@@ -265,8 +265,9 @@ export async function HomeEvidence({
   const status = ev.kind === "bloque" ? ev.status : null;
   return (
     <EvidenceRegion
+      drawer
       selection={`${home.focus.destinationId}:${home.focus.courseId}`}
-      className="home-evidence box-border min-w-0 flex-[1_1_340px] scroll-mt-6 rounded-lg border bg-surface p-5 sm:p-6"
+      className="home-evidence box-border min-w-0 scroll-mt-6 rounded-lg border bg-surface p-5 sm:p-6"
       innerClassName="flex flex-col gap-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -2,9 +2,9 @@ import type { AnalysisBlockStatus } from "@ea/engine";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AddToProposal } from "../../_home/add-to-proposal";
+import { EvidenceRegion } from "../../_home/evidence-region";
 import { formatCredits as credits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
-import { EvidenceRegion } from "../../_home/matrix-keyboard";
 import {
   ProposalMark,
   STATUS_BADGE,

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { publicSourceLink } from "../../../equipo/source-link";
+import { EvidenceRegion } from "../../_home/evidence-region";
 import { formatCredits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
-import { EvidenceRegion } from "../../_home/matrix-keyboard";
 import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
 import { DETAIL_HEADING_ID } from "../../analisis/_motor/block-list-keys";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";

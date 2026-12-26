@@ -12,76 +12,13 @@ import {
 } from "react";
 import { REVEAL_EVIDENCE_EVENT, takeEvidenceReveal } from "./reveal";
 
-/**
- * Keyboard of the matrix (ficha, section 5.5): arrows move between cells,
- * Enter opens the evidence of a cell and Escape goes back to the matrix.
- * Cells are plain links, so everything also works without JavaScript.
- */
-
-let focusEvidenceOnRender = false;
-
-const CELL = "[data-cell]";
-
 const EVIDENCE_HEADING = "evidencia";
 
 function focusEvidenceHeading(id: string = EVIDENCE_HEADING) {
   document.getElementById(id)?.focus();
 }
 
-export function MatrixGrid({
-  label,
-  className,
-  minWidth,
-  children,
-}: {
-  label: string;
-  className?: string;
-  minWidth: number;
-  children: ReactNode;
-}) {
-  function onKeyDown(event: KeyboardEvent<HTMLTableElement>) {
-    const cell = (event.target as HTMLElement).closest<HTMLElement>(CELL);
-    if (!cell) return;
-    if (event.key === "Enter") {
-      if (cell.getAttribute("aria-current") === "true") {
-        event.preventDefault();
-        focusEvidenceHeading();
-      } else {
-        focusEvidenceOnRender = true;
-      }
-      return;
-    }
-    let row = Number(cell.dataset.row);
-    let col = Number(cell.dataset.col);
-    const lastCol = Number(cell.dataset.cols) - 1;
-    if (event.key === "ArrowRight") col += 1;
-    else if (event.key === "ArrowLeft") col -= 1;
-    else if (event.key === "ArrowDown") row += 1;
-    else if (event.key === "ArrowUp") row -= 1;
-    else if (event.key === "Home") col = 0;
-    else if (event.key === "End") col = lastCol;
-    else return;
-    const next = event.currentTarget.querySelector<HTMLElement>(
-      `${CELL}[data-row="${row}"][data-col="${col}"]`,
-    );
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-  }
-
-  return (
-    <table
-      aria-label={label}
-      className={className}
-      style={{ minWidth }}
-      onKeyDown={onKeyDown}
-    >
-      {children}
-    </table>
-  );
-}
-
-/** Below Tailwind's `md`, where the matrix becomes a list (ficha, 5.5). */
+/** Below Tailwind's `md`. */
 const PHONE = "(width < 48rem)";
 
 function subscribePhone(onChange: () => void) {
@@ -94,17 +31,17 @@ function subscribePhone(onChange: () => void) {
 const DRAG_TO_CLOSE_PX = 90;
 
 /** False on the server and until hydration: the evidence starts inline. */
-function usePhone() {
+function useSheet(always: boolean) {
   return useSyncExternalStore(
     subscribePhone,
-    () => window.matchMedia(PHONE).matches,
+    () => always || window.matchMedia(PHONE).matches,
     () => false,
   );
 }
 
 /**
- * The evidence of the selected cell. Beside the matrix on wide screens; on a
- * phone, a bottom sheet (native modal dialog: focus stays inside, Escape and
+ * The evidence of the selected course. Beside the list on wide screens or,
+ * with `drawer` (the home), a panel over the right side; on a phone, a sheet (native modal dialog: focus stays inside, Escape and
  * the backdrop close it, and focus goes back to the course). The sheet opens
  * as soon as a course of the list (`data-sheet`) is tapped and shows a
  * placeholder until the new render arrives. Without JavaScript the evidence
@@ -116,7 +53,8 @@ export function EvidenceRegion({
   innerClassName,
   headingId = EVIDENCE_HEADING,
   landmark = "aside",
-  escapeTo = `${CELL}[aria-current="true"]`,
+  escapeTo,
+  drawer = false,
   children,
 }: {
   /** Changes whenever another cell is selected. */
@@ -129,10 +67,12 @@ export function EvidenceRegion({
   landmark?: "aside" | "section";
   /** Element that gets the focus back on Escape: the current cell or row. */
   escapeTo?: string;
+  /** Never inline once the page is hydrated: a side panel on wide screens. */
+  drawer?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations("StudentHomeEvidence");
-  const phone = usePhone();
+  const phone = useSheet(drawer);
   const search = useSearchParams().toString();
   const sheet = useRef<HTMLDialogElement>(null);
   // The content moves when the selection changes, never on the first paint.
@@ -140,8 +80,8 @@ export function EvidenceRegion({
   if (shown.selection !== selection) setShown({ selection, changed: true });
   const settle = shown.changed ? "home-settle" : "";
 
-  // Shows the evidence asked for from elsewhere (matrix Enter, palette):
-  // the sheet on a phone, the focus on the heading beside the matrix.
+  // Shows the evidence asked for from elsewhere (the palette): the
+  // sheet when there is one, the focus on the heading when it is inline.
   const reveal = useRef(() => {});
   reveal.current = () => {
     if (phone) {
@@ -156,10 +96,7 @@ export function EvidenceRegion({
   // the cell already in view with an explicit URL (same selection).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on those changes only
   useEffect(() => {
-    const fromMatrix = focusEvidenceOnRender;
-    focusEvidenceOnRender = false;
     if (takeEvidenceReveal()) reveal.current();
-    else if (fromMatrix) focusEvidenceHeading(headingId);
   }, [selection, search]);
 
   useEffect(() => {
@@ -197,6 +134,7 @@ export function EvidenceRegion({
     let startY: number | null = null;
     function onDown(event: PointerEvent) {
       if ((event.target as HTMLElement).closest("button")) return;
+      if (!window.matchMedia(PHONE).matches) return;
       startY = event.clientY;
       bar?.setPointerCapture(event.pointerId);
       dialog?.style.setProperty("transition", "none");
@@ -231,7 +169,7 @@ export function EvidenceRegion({
   }, [phone]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || !escapeTo) return;
     const cell = document.querySelector<HTMLElement>(escapeTo);
     if (cell && cell.offsetParent !== null) {
       event.preventDefault();
@@ -241,7 +179,11 @@ export function EvidenceRegion({
 
   if (phone)
     return (
-      <dialog ref={sheet} aria-labelledby={headingId} className="home-sheet">
+      <dialog
+        ref={sheet}
+        aria-labelledby={headingId}
+        className={`home-sheet ${drawer ? "home-sheet-drawer" : ""}`}
+      >
         <div className="home-sheet-bar">
           <span aria-hidden="true" className="home-sheet-grip" />
           <button
@@ -285,7 +227,7 @@ export function EvidenceRegion({
   return (
     <Landmark
       aria-labelledby={headingId}
-      className={`home-evidence-inline ${className ?? ""}`}
+      className={`home-evidence-inline ${drawer ? "home-evidence-drawer" : ""} ${className ?? ""}`}
       onKeyDown={onKeyDown}
     >
       <div key={selection} className={`${settle} ${innerClassName ?? ""}`}>

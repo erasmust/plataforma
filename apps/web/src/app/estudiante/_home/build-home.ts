@@ -671,6 +671,23 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focus: { destinationId: focusDestination, courseId: focusCourse },
     matrix,
     evidence,
+    savedVersions: sources.versions.flatMap((v) => {
+      const draft = sources.drafts.find((d) => d.id === v.draftId);
+      return draft &&
+        sources.interests.some(
+          (i) => i.destinationInstitutionId === draft.destinationInstitutionId,
+        )
+        ? [
+            {
+              id: v.id,
+              draftId: draft.id,
+              destinationId: draft.destinationInstitutionId,
+              versionNumber: v.versionNumber,
+              createdAt: v.createdAt.toISOString(),
+            },
+          ]
+        : [];
+    }),
     proposal: focusProposal
       ? {
           draftId: focusProposal.draftId,

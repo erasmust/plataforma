@@ -688,19 +688,8 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
 /*
  * Student home (M6-04): feedback that does not wait for the server.
  * `data-home-pending` is set by HomeInteractions between a click and the new
- * render; `data-hl` links a course across the balance and the matrix.
+ * render; `data-hl` links a course of the balance with its arc.
  */
-.home-cell[aria-current="true"],
-.home-cell[data-pending-on] {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--focus);
-}
-
-[data-home-pending] .home-cell[aria-current="true"]:not([data-pending-on]) {
-  box-shadow: none;
-}
-
 .home-evidence {
   transition: opacity 0.18s ease;
 }
@@ -740,11 +729,6 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
       stroke-width 0.18s ease,
       opacity 0.18s ease;
   }
-}
-
-.home-row-head[data-hl],
-.home-col-head[data-hl] > a {
-  background: var(--background);
 }
 
 .home-progress {
@@ -791,6 +775,12 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   }
 }
 
+@media (scripting: enabled) {
+  .home-evidence-drawer {
+    display: none;
+  }
+}
+
 .home-sheet {
   position: fixed;
   inset: auto 0 0;
@@ -821,6 +811,33 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
 @starting-style {
   .home-sheet[open] {
     transform: translateY(100%);
+  }
+}
+
+/* The same evidence as a panel on the right, from 768 px. */
+@media (width >= 48rem) {
+  .home-sheet-drawer {
+    inset: 0 0 0 auto;
+    width: 460px;
+    max-height: none;
+    height: 100dvh;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    transform: translateX(100%);
+  }
+
+  .home-sheet-drawer .home-sheet-bar {
+    cursor: default;
+  }
+
+  .home-sheet-drawer .home-sheet-grip {
+    display: none;
+  }
+
+  @starting-style {
+    .home-sheet-drawer[open] {
+      transform: translateX(100%);
+    }
   }
 }
 
