@@ -145,6 +145,7 @@ describe("FU-04 · course title evidence", () => {
     "<p>(+ 2 hp)</p>",
     "<aside><p>+</p></aside>",
     "<p>Other information</p><p>+</p>",
+    "<p>A separate note</p>",
   ])(
     "does not attach a discarded copy to an independent expression in %s",
     async (tail) => {
@@ -158,6 +159,19 @@ describe("FU-04 · course title evidence", () => {
         text: await normalizer.normalize(clean.input),
         partial: false,
       });
+    },
+  );
+
+  it.each([
+    ["Networks A", ""],
+    [subject, "<dl><dt>A topic</dt><dd>Graphs</dd></dl>"],
+  ])(
+    "keeps the public credit when a title or label contains an operator word (%s, %s)",
+    async (name, label) => {
+      const title = `<p class="huvudBenamning">${name}</p>`;
+      const observed = await inspect(title + splitCopy + label);
+      expect(observed.result.fields.title).toBe(name);
+      await expectPublicCredit(observed, "dl:last-of-type dd");
     },
   );
 
