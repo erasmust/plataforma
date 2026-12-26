@@ -642,15 +642,16 @@ function protectPdfRows(
   if (visible.some((line) => line.endsWith("-"))) checkLabels(true);
 }
 
-// Directory URLs are scrubbed after inline names. Locate the surviving
-// pieces independently, never searching inside a removed URL for a match.
+// Locate surviving pieces independently, never searching inside a removed
+// contact for a match. Only accept a complete mapping to the clean row.
 function literalPieces(
   line: string,
   clean: ScrubTextResult,
   rules?: PiiProfileRules,
 ) {
   const { text, breakdown } = clean;
-  if (!rules?.pdfLiteralEvidence || !breakdown.personalUrls) {
+  const contacts = rules?.pdfLanguageLine && sumPiiBreakdown(breakdown) > 0;
+  if (!contacts && (!rules?.pdfLiteralEvidence || !breakdown.personalUrls)) {
     const column = line.indexOf(text);
     return column < 0 ? [] : [{ column, text, offset: 0 }];
   }
@@ -669,10 +670,25 @@ function literalPieces(
       offset += value.length + 1;
     }
   };
-  for (const pattern of rules.personalUrlPatterns ?? []) {
-    for (const match of line.matchAll(ensureGlobal(pattern))) {
-      take(match.index);
-      start = match.index + match[0].length;
+  if (contacts) {
+    const cuts = [EMAIL_PATTERN, ...(rules.personalUrlPatterns ?? [])].flatMap(
+      (pattern) => [...line.matchAll(ensureGlobal(pattern))],
+    );
+    for (const { pattern, minimumDigits } of phonePatterns) {
+      for (const match of line.matchAll(pattern)) {
+        if (countPhoneDigits(match[0]) >= minimumDigits) cuts.push(match);
+      }
+    }
+    for (const match of cuts.sort((a, b) => a.index - b.index)) {
+      if (match.index >= start) take(match.index);
+      start = Math.max(start, match.index + match[0].length);
+    }
+  } else {
+    for (const pattern of rules.personalUrlPatterns ?? []) {
+      for (const match of line.matchAll(ensureGlobal(pattern))) {
+        take(match.index);
+        start = match.index + match[0].length;
+      }
     }
   }
   take(line.length);
@@ -1151,7 +1167,10 @@ export function sanitizeDocumentPii(
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
     // Staff may interrupt an otherwise continuous academic section. Do not
     // cite across an omitted row or the missing end of a mixed row.
-    const trackPdf = requirePdfRanges || (name?.suffix && removed.size > 0);
+    // A language condition may continue on a page with no label or staff
+    // rows. Even a single mailbox can interrupt its literal evidence.
+    const trackPdf =
+      requirePdfRanges || languageLine || (name?.suffix && removed.size > 0);
     breakdown.inlineZones += count;
     for (const index of contactLines?.keys() ?? []) {
       const original = section.lines[index];
