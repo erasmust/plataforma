@@ -571,6 +571,28 @@ describe("FU-09 · physical credit pairs and course identity", () => {
           }),
         );
       });
+
+      it("checks the surviving selector even when its original code matched", async () => {
+        await withheld(
+          guide({
+            before: selector('SYN-<span class="lecturers">A</span>'),
+            identity: opaque,
+          }),
+        );
+      });
+
+      it("checks both selectors even when one matches the ID", async () => {
+        const other = attribute.startsWith("class")
+          ? 'data-field="code"'
+          : 'class="course-code"';
+        const input = guide({
+          before: selector("SYN-A"),
+          identity: opaque,
+          after: `<div class="lecturers"><span ${other}>SYN-B</span></div>`,
+        });
+        const result = await withheld(input);
+        expect(result.fragments).toEqual([]);
+      });
     },
   );
 
