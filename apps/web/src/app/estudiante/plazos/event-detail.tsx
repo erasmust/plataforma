@@ -62,9 +62,9 @@ function DateBlock({ event: e, today }: { event: AgendaEvent; today: string }) {
   return (
     <>
       <div
-        className={`rounded-md px-4 py-3 ${past ? "bg-stone" : "bg-accent-soft"}`}
+        className={`rounded-[9px] px-4 py-3.5 ${past ? "bg-stone" : "bg-accent-soft"}`}
       >
-        <p className="font-display text-[24px] leading-tight font-bold tracking-tight">
+        <p className="text-xl leading-tight font-semibold tracking-tight">
           <time dateTime={e.date}>{dayMonth(e.date, today)}</time>
         </p>
         <p className="mt-0.5 text-sm">
@@ -106,7 +106,7 @@ export function EventDetail({
     <>
       <h2
         id="plazo-titulo"
-        className="text-[24px] leading-tight font-semibold tracking-tight"
+        className="text-[22px] leading-tight font-semibold tracking-tight"
       >
         {eventLabel(t, e)}
       </h2>

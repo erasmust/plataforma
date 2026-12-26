@@ -11,10 +11,10 @@ it.each([true, false])(
     if (allowed)
       expect(panel.animate).toHaveBeenCalledWith(
         [
-          { borderColor: "var(--accent-text)" },
-          { borderColor: "var(--border)" },
+          { backgroundColor: "var(--accent-soft)" },
+          { backgroundColor: "transparent" },
         ],
-        300,
+        400,
       );
     else expect(panel.animate).not.toHaveBeenCalled();
   },

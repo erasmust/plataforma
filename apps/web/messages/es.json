@@ -2009,6 +2009,7 @@
     "external": "Se abre en otra pestaña",
     "month": "Calendario de plazos",
     "monthToday": "Hoy",
+    "scaleNote": "La franja difuminada es el tiempo que queda hasta el cierre. Las fechas las pone la convocatoria.",
     "calendarLink": "{count, plural, one {Ir al plazo del {date}} other {Elegir entre # plazos del {date}}}",
     "weekdays": "L M X J V S D",
     "opening": "Apertura",
