@@ -213,24 +213,26 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
     expect(exhausted?.message).not.toContain("Con 3 candidatas");
   });
 
-  it("distinguishes the current assignment from a full search even with tied scores", () => {
-    const tied = (side: "origin" | "destination", n: number, code: string) =>
-      edition(side, n, code, "", "quartz marble");
-    const cases = [
-      {
-        origins: [algorithms, graphTheory, sculpture],
-        guides: [dGraph, dArt],
-      },
-      {
-        origins: [
-          tied("origin", 1, "A"),
-          tied("origin", 3, "B"),
-          tied("origin", 2, "C"),
-        ],
-        guides: [tied("destination", 1, "X"), tied("destination", 2, "Y")],
-      },
-    ] as const;
-    for (const { origins, guides } of cases) {
+  const tied = (side: "origin" | "destination", n: number, code: string) =>
+    edition(side, n, code, "", "quartz marble");
+  it.each([
+    {
+      scenario: "a shared candidate",
+      origins: [algorithms, graphTheory, sculpture],
+      guides: [dGraph, dArt],
+    },
+    {
+      scenario: "tied scores",
+      origins: [
+        tied("origin", 1, "A"),
+        tied("origin", 3, "B"),
+        tied("origin", 2, "C"),
+      ],
+      guides: [tied("destination", 1, "X"), tied("destination", 2, "Y")],
+    },
+  ] as const)(
+    "distinguishes current assignments from a full search with $scenario",
+    ({ origins, guides }) => {
       const input = inputFor(origins, 1, guides);
       const { proposals } = allocatePartialMode(
         origins,
@@ -274,8 +276,8 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
       );
       expect(full[0]?.message).not.toContain("se asignarían");
       expect(doubtsFor(origins, 10, guides)).toEqual(full);
-    }
-  });
+    },
+  );
 
   it("only describes considered candidates as already assigned", () => {
     const [, exhausted] = doubtsFor(fourOrigins, 2);
