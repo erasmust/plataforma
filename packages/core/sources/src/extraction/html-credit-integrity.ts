@@ -51,7 +51,7 @@ type Line = {
   nodes: readonly Node[];
   text: string;
   evidence: boolean;
-  field?: "credit" | "independent";
+  field?: "credit" | "independent" | "continuation";
   privateField?: "amount" | "other";
   labelled: boolean;
   metadata: boolean;
@@ -167,11 +167,34 @@ function followsOperand(text: string) {
   );
 }
 
+function numericProse(text: string, rules: readonly HtmlCreditRule[]) {
+  return (
+    /^\d/.test(text) &&
+    /\p{L}/u.test(text) &&
+    !rules.some((rule) => matches(rule.creditMarker, text))
+  );
+}
+
+// Rows and definitions have element anchors. In a text run the parser
+// infers a pair from a colon, which can also introduce an explanation
+// after an operand. A word operator can instead prefix numeric metadata.
+function inlineOperand(
+  line: Line,
+  label: string,
+  rules: readonly HtmlCreditRule[],
+) {
+  return (
+    line.nodes.some((node) => node.nodeType === NodeType.TEXT_NODE) &&
+    followsOperand(label) &&
+    !numericProse(label.replace(/^\p{L}+\s*/u, ""), rules)
+  );
+}
+
 // Inventory protection also covers names and metadata. Only a credit field
 // or a loose fragment at a protected boundary can supply an operand. The
 // right edge may begin with a closing parenthesis outside the inventory.
 function operandEdge(line: Line, previous?: Line) {
-  if (line.field) return line.field === "credit";
+  if (line.field === "independent") return false;
   return line.evidence || !!previous?.evidence;
 }
 
@@ -194,7 +217,11 @@ function lostOperand(lines: readonly Line[]) {
       }
       continue;
     }
-    if (removed && operandEdge(line, before) && followsOperand(line.text))
+    if (
+      removed &&
+      operandEdge(line, before) &&
+      (line.field === "continuation" || followsOperand(line.text))
+    )
       return true;
     removed = false;
     before = line;
@@ -558,7 +585,10 @@ function inventory(
         line.field = "credit";
         line.uncovered?.delete(source);
       } else {
-        line.field ??= "independent";
+        line.field ??=
+          ownership && inlineOperand(line, label, rules)
+            ? "continuation"
+            : "independent";
         // Empty headings still scope their child labels but emit no lines.
         const depth = line.section.path.findLastIndex((parent, index) =>
           rules.some(
@@ -671,11 +701,7 @@ function protectLines(
     // for a leading declaration in the same flattened container.
     if (firstIsolated?.text === text) return false;
     firstIsolated = undefined;
-    const numericProse =
-      ownership &&
-      /^\d/.test(text) &&
-      /\p{L}/u.test(text) &&
-      !rules.some((rule) => matches(rule.creditMarker, text));
+    const prose = ownership && numericProse(text, rules);
     if (heading) {
       if (heading.titleEvidence || heading.creditMarker) {
         // A subtitle containing a colon also produces an inline pair. Its
@@ -719,16 +745,17 @@ function protectLines(
             (subtitle ||
               matches(heading.creditMarker, text) ||
               matches(heading.titleEvidence?.translatedCreditMarker, text) ||
-              (!numericProse && continuation(line)));
+              (!prose && continuation(line)));
         }
         if (title) line.evidence = true;
-        // A corroborated name is a field boundary. A marked continuation
-        // after a protected line can still belong to an open declaration.
+        // An isolated sign or opening bracket cannot establish a name
+        // boundary, even in the first marked line of the section.
         if (
-          (!sameSection && labelledTitles.get(section) === text) ||
-          ((!sameSection || !previous?.evidence) &&
-            marked &&
-            whollyInside(line.nodes, marked))
+          /[\p{L}\p{N}]/u.test(text) &&
+          ((!sameSection && labelledTitles.get(section) === text) ||
+            ((!sameSection || !previous?.evidence) &&
+              marked &&
+              whollyInside(line.nodes, marked)))
         )
           line.field ??= "independent";
         // Titles may themselves declare credits after a comma, even if a
@@ -752,12 +779,7 @@ function protectLines(
     }
     if (previous && sameSection && previous.ownership !== "outside") {
       if (line.evidence && prefix(previous, line)) previous.evidence = true;
-      if (
-        previous.evidence &&
-        !line.evidence &&
-        !numericProse &&
-        continuation(line)
-      )
+      if (previous.evidence && !line.evidence && !prose && continuation(line))
         line.evidence = true;
     }
     previous = line;

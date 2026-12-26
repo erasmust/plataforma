@@ -146,9 +146,10 @@ describe("FU-04 · course title evidence", () => {
     [beforeCut, "<p>) + 2 hp: extra component</p>", true],
     [beforeCut, "<p>+ 2 hp: extra component</p>", false],
     [beforeCut, "<p>and 2 hp: extra component</p>", false],
+    [beforeCut, "<p>and: extra component</p>", false],
     [beforeCut, "<p>.5 hp: extra component</p>", false],
     ['<p class="huvudBenamning">+</p>', credits, true],
-    ['<p class="huvudBenamning">(</p>', "<p>)</p>" + credits, true],
+    ['<p class="huvudBenamning">(</p>', `<p>)</p>${credits}`, true],
   ] as const)(
     "detects the removed operand between %s and %s even with field markup",
     async (before, after, acceptsClean) => {
@@ -184,13 +185,25 @@ describe("FU-04 · course title evidence", () => {
       const fp = await computeFingerprints(input, normalizer);
       expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
       expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+      expect(fp.normalizedTextSha256).toBe(sha256Hex(projection?.text ?? ""));
     },
   );
 
   it.each([
+    "<aside><p>+ 2 hp: extra component</p></aside>",
+    "<dl><dt>) + 2 hp</dt><dd>extra component</dd></dl>",
+    "<table><tr><th>) + 2 hp</th><td>extra component</td></tr></table>",
+  ])("respects the independent HTML boundary of %s", async (tail) => {
+    const clean = await inspect(beforeCut + tail, heading, "");
+    const observed = await inspect(beforeCut + splitCopy + tail, heading, "");
+    expect(await expectPublicCredit(observed, "dl:first-of-type dd")).toBe(
+      await expectPublicCredit(clean, "dl:first-of-type dd"),
+    );
+  });
+
+  it.each([
     "<p>(+ 2 hp)</p>",
     "<aside><p>+</p></aside>",
-    "<aside><p>+ 2 hp: extra component</p></aside>",
     "<p>Other information</p><p>+</p>",
     "<p>A separate note</p>",
   ])(
