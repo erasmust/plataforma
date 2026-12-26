@@ -134,8 +134,24 @@ describe("private FU-06 course boundaries", () => {
   );
 
   it.each([
+    "ECTS CREDIT VALUE - TBD (elective)",
+    "ects credit value — n/a [optional]",
+    "ECTS CREDIT VALUE or TBA (elective)",
+  ])("blocks a second visible declaration of %s in card A", async (row) => {
+    const result = await extract([
+      [...first.slice(0, -1), "COURSE DESCRIPTION", "Evidencia.", row],
+      second,
+    ]);
+    expect(result.qualityReport.privateCourseCatalogue).toBe(true);
+    expect(result.fields.credits).toBeNull();
+    expect(result.privateCourseCards).toEqual([]);
+    expect(result.fragments).toEqual([]);
+  });
+
+  it.each([
     "ECTS credit value is listed in the annex.",
     "The ECTS credit value is listed in the annex.",
+    "ECTS credit value - pending confirmation (see annex).",
     "Credits are awarded after submitting the project.",
     "Credits and 40 study hours are listed in the annex.",
     "Credit points or 3 group projects are required.",
@@ -167,6 +183,10 @@ describe("private FU-06 course boundaries", () => {
     ["The ECTS credit value is listed in the annex.", false],
     ["ects credit value + 4 ects (elective)", true],
     ["ects credit value or 4 CP for the optional track", true],
+    ["ECTS CREDIT VALUE - TBD (elective)", true],
+    ["ects credit value — n/a [optional]", true],
+    ["ECTS CREDIT VALUE or TBA (elective)", true],
+    ["ECTS credit value - pending confirmation (see annex).", false],
   ] as const)(
     "limits the effect of removing %s to its own card",
     async (row, review) => {

@@ -184,6 +184,8 @@ describe("FU-06 · single-course PDF credits", () => {
     "The ECTS credit value is listed in the annex.",
     "ECTS CREDIT VALUE DEPENDS ON 2 PROJECTS.",
     "ects credit value and 40 study hours appear in the summary.",
+    "ECTS credit value - pending confirmation (see annex).",
+    "ECTS credit value or TBD [elective] is printed on the form.",
   ])(
     "keeps the original credit span with visible or removed prose: %s",
     async (prose) => {
@@ -223,6 +225,117 @@ describe("FU-06 · single-course PDF credits", () => {
     },
   );
 
+  it("recognizes complete pending values across operators and annotations", () => {
+    const pattern = pazmanyExtractionProfile.pdfCreditRows?.declaration;
+    expect.assert(pattern);
+    // The synthetic PDF's WinAnsi font cannot encode every dash and operator.
+    const operators = [
+      "",
+      ..."-‐‑‒–—−/=~∼…±≥≤≈×÷*<>+&",
+      "<=",
+      ">=",
+      "or",
+      "and",
+      "to",
+      "bis",
+      "oder",
+      "und",
+    ];
+    for (const operator of operators) {
+      for (const marker of [
+        "TBD",
+        "TBA.",
+        "N/A",
+        "not available",
+        "pending",
+        "?",
+      ]) {
+        for (const note of ["", " (elective)", " [optional]."]) {
+          const value = (operator ? `${operator} ` : "") + marker + note;
+          const line = `ECTS CREDIT VALUE ${value}`;
+          expect(pattern.test(line), line).toBe(true);
+          expect(pattern.test(line.toLowerCase()), line.toLowerCase()).toBe(
+            true,
+          );
+        }
+      }
+    }
+  });
+
+  it("requires a complete trailing note before treating prose as pending", () => {
+    const pattern = pazmanyExtractionProfile.pdfCreditRows?.declaration;
+    expect.assert(pattern);
+    for (const value of [
+      `- TBD (${"x".repeat(20_000)}`,
+      `or unknown [${"x".repeat(20_000)}] in the annex.`,
+      `+ ${"?".repeat(20_000)} in the annex.`,
+    ]) {
+      expect(pattern.test(`ECTS CREDIT VALUE ${value}`)).toBe(false);
+    }
+  });
+
+  it.each([
+    "- TBD (elective)",
+    "– pending [optional].",
+    "— N/A [elective]",
+    "/ TBA (optional)",
+    "+ tbc [alternative]",
+    "or unknown (elective)",
+    "- TBD",
+  ])("keeps the original spans or records the loss of %s", async (value) => {
+    const heading = "COURSE DESCRIPTION";
+    const title = [...course, credit];
+    const label = "ECTS CREDIT VALUE ";
+    const rows = [...title, heading, "Evidencia."];
+    const line = label + value;
+    const result = await extractPages([[...rows, line]]);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.doubtfulFields).toContainEqual({
+      field: "credits",
+      reason: "unparseable_credits",
+    });
+    const first = title.join("\n").lastIndexOf("3");
+    const second = `Evidencia.\n${label}`.length;
+    expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
+      [
+        {
+          text: "3",
+          locator: {
+            page: 1,
+            section: null,
+            startOffset: first,
+            endOffset: first + 1,
+          },
+        },
+        {
+          text: value,
+          locator: {
+            page: 1,
+            section: heading,
+            startOffset: second,
+            endOffset: second + value.length,
+          },
+        },
+      ],
+    );
+
+    const removed = (staff: string) => [
+      [...rows, `${line} LECTURER: ${staff}`],
+    ];
+    const pages = removed("FICTICIO");
+    const sanitized = await extractPages(pages);
+    expect(sanitized.fields.credits).toBeNull();
+    expect(sanitized.qualityReport.needsReview).toBe(true);
+    expect(sanitized.fragments.some((f) => f.field === "credits")).toBe(false);
+    const text = await normalize(pages);
+    expect(text).toContain('{"declarations":[[true,false]]}');
+    expect(JSON.stringify(sanitized) + text).not.toMatch(/FICTICIO|LECTURER/);
+    expect(text).not.toContain(line);
+    expect(text).not.toBe(await normalize([rows]));
+    expect(text).toBe(await normalize(removed("OTRO")));
+  });
+
   it.each([
     "+ 4 ects (elective)",
     "or 4 / 3 CP for the optional track",
@@ -230,6 +343,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "or CP for the optional track",
     "TBD (elective)",
     "or TBD [alternative]",
+    "— tbd (elective)",
     "(elective): 4 ECTS",
   ])(
     "retains a lowercase declaration even after staff removal: %s",
@@ -521,6 +635,8 @@ describe("FU-06 · single-course PDF credits", () => {
     ["/", true, credit],
     ["-", false, credit],
     ["/ CFU", true, credit],
+    ["/ TBD (elective)", true, credit],
+    ["or N/A [optional]", false, credit],
     ["= 4 CFU", true, credit],
     ["/ CFU", true, shortCredit],
     ["= 4 CFU", true, shortCredit],
