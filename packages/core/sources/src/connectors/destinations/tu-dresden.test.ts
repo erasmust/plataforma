@@ -94,6 +94,65 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   ] as const;
   const legend = wrappedNotice.join("\n");
 
+  it.each([
+    { labels: ["Semester: Winter"], exception: "except in 2032." },
+    {
+      labels: ["Module frequency", "The module is offered every semester."],
+      exception: "except in 2032.",
+    },
+    {
+      labels: ["Häufigkeit des Moduls: Im Wintersemester"],
+      exception: "ausgenommen im Jahr 2032.",
+    },
+  ])(
+    "checks the first substantive clause after $labels",
+    async ({ labels, exception }) => {
+      const heading = "Teaching and learning methods";
+      for (const [gap, newPage] of [
+        [[], false],
+        [["hidden@example.test"], false],
+        [["hidden@example.test", ...wrappedNotice], false],
+        [[...wrappedNotice], true],
+        [[], true],
+      ] as const) {
+        const first = [...labels, heading, ...gap];
+        const input = newPage
+          ? guide(first, [exception])
+          : guide([...first, exception]);
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields.period).toBeNull();
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:period:unlocatable_evidence",
+        );
+        expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+        expect(result.fragments.filter((f) => f.text === legend)).toHaveLength(
+          gap.length && gap.at(-1) === wrappedNotice[1] ? 1 : 0,
+        );
+        expect(await normalizer.normalize(input)).toContain(exception);
+        expect(
+          (await computeFingerprints(input, normalizer)).normalizerVersion,
+        ).toBe(`${normalizer.version}+partial`);
+        expect(JSON.stringify(result)).not.toContain("hidden@example.test");
+      }
+      const value = labels.at(-1)?.split(": ").at(-1);
+      const control = await extractDocument(
+        guide([
+          ...labels,
+          heading,
+          "The lectures take place in the morning.",
+          exception,
+        ]),
+        tuDresdenExtractionProfile,
+      );
+      expect(control.fields.period).toBe(value);
+      expect(
+        control.fragments
+          .filter((f) => f.field === "period")
+          .map((f) => f.text),
+      ).toEqual([value]);
+    },
+  );
+
   it("keeps notices while a following qualification interrupts a period", async () => {
     const input = guide([
       "Semester: Winter",

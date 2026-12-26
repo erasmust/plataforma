@@ -956,8 +956,29 @@ export function checkPdfPeriodEvidence(
   if (!pattern || parsed.format !== "pdf") return;
   const retained = new Map(clean.sections.map((s) => [s.id, s]));
   const interrupted = new Set<StructuredSection>();
+  const qualifier = profile.pdfPeriodEvidence?.continuation;
   let continued = false;
+  let awaitingClause = false;
   for (const [index, original] of parsed.sections.entries()) {
+    const section = retained.get(original.id);
+    // Both labelled pairs and whole frequency sections can be qualified
+    // across a heading. Wait for the first substantive sanitized row,
+    // skipping empty page continuations, removed contacts and notices.
+    // Never concatenate that evidence or use it to assert a period.
+    if (awaitingClause && qualifier && section) {
+      const publicRows = pdfNoticeRows(
+        section.lines,
+        profile.pii?.pdfStaffNotice,
+        section.pdfLineBreaks,
+      );
+      const firstValue = section.lines.find(
+        (line, i) => line.trim() && !publicRows.has(i),
+      );
+      if (firstValue) {
+        if (matchesRegex(firstValue, qualifier)) continued = true;
+        awaitingClause = false;
+      }
+    }
     const next = parsed.sections[index + 1];
     const notices = pdfNoticeRows(
       original.lines,
@@ -999,22 +1020,12 @@ export function checkPdfPeriodEvidence(
       }
       if (open && next) {
         if (!next.headingOnPage || !retained.has(next.id)) continued = true;
-        const qualifier = profile.pdfPeriodEvidence?.continuation;
-        if (qualifier) {
-          const publicRows = pdfNoticeRows(
-            next.lines,
-            profile.pii?.pdfStaffNotice,
-            next.pdfLineBreaks,
-          );
-          const firstValue = next.lines.find((_, i) => !publicRows.has(i));
-          if (firstValue && matchesRegex(firstValue, qualifier))
-            continued = true;
-        }
+        awaitingClause = true;
       }
     }
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
-    const section = retained.get(original.id);
     if (!section) continue;
+    awaitingClause = true;
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
     const firstNotice = notices.keys().next().value;
