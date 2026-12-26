@@ -1438,7 +1438,7 @@
     "institutionFilterPlaceholder": "Busca por nombre o código",
     "institutionFilterEmpty": "Ninguna universidad coincide con esa búsqueda.",
     "noInstitutionsTitle": "Todavía no hay universidades disponibles",
-    "noInstitutions": "Todavía no hay universidades curadas disponibles en el catálogo.",
+    "noInstitutions": "Podrás completar tu perfil cuando la tuya esté en el catálogo.",
     "noDegreesTitle": "Todavía no hay titulaciones disponibles",
     "noDegreesBody": "Esta universidad todavía no tiene titulaciones publicadas en el catálogo. Puedes volver atrás y elegir otra universidad.",
     "degreeDetailsHeading": "Detalles opcionales de tu titulación",

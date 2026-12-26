@@ -16,6 +16,12 @@ export type SummaryRows = ReturnType<typeof buildProfileSummaryRows>;
 export const LINK_CLASS =
   "rounded-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+/** A link on its own line: 44 px to touch, its text height with a mouse. */
+export const TOUCH_LINK_CLASS = `inline-flex min-h-11 items-center lg:min-h-8 ${LINK_CLASS}`;
+
+/** First step of the route; short words still get 44 px of width. */
+export const CRUMB_CLASS = `-mx-1.5 px-1.5 ${TOUCH_LINK_CLASS}`;
+
 /** Title on the left and content on the right; stacked on small screens. */
 export function ProfileSection({
   id,
@@ -174,13 +180,13 @@ export function ProfileCourses({
           <>
             <Link
               href="/estudiante/comparar"
-              className={`py-2.5 text-sm ${LINK_CLASS}`}
+              className={`text-sm ${TOUCH_LINK_CLASS}`}
             >
               {t("nextCompareLink")}
             </Link>
             <Link
               href="/estudiante/analisis"
-              className={`py-2.5 text-sm ${LINK_CLASS}`}
+              className={`text-sm ${TOUCH_LINK_CLASS}`}
             >
               {t("nextAnalysisLink")}
             </Link>
