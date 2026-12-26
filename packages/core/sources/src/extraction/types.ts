@@ -43,6 +43,13 @@ export type StructuredPage = {
   text: string;
 };
 
+/** Transient evidence indexed by sanitized section and row, never by text. */
+export type PdfRowEvidence = {
+  intact: boolean;
+  continued: boolean;
+};
+export type PdfRows = ReadonlyMap<StructuredSection, readonly PdfRowEvidence[]>;
+
 export type StructuredSection = {
   id: string;
   heading: string | null;
@@ -444,10 +451,20 @@ export type ConnectorExtractionProfile = {
   ) => HtmlLanguageDeclaration[];
   /** Whether to also emit clean section-level citable fragments alongside field fragments. */
   includeSectionFragments?: boolean;
+  /** Require a complete physical PDF row for exact credits and private quotes. */
+  pdfCreditRows?: {
+    declaration: RegExp;
+    continuations: RegExp[];
+    /** First sanitized row of each subsequent course in a delimited catalogue. */
+    courseBreaks: (
+      document: StructuredDocument,
+      rows: PdfRows,
+    ) => ReadonlySet<PdfRowEvidence>;
+  };
   /** Multi-course consultation only. null means a normal single-document extraction. */
   privateCourseCards?: (
     cleanDocument: StructuredDocument,
-    isOriginalLine: (page: number, text: string) => boolean,
+    rows: PdfRows,
   ) => PrivateCourseCard[] | null;
 };
 

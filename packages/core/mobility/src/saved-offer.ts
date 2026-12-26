@@ -9,11 +9,17 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
+  type OfferReference,
   type OfferScope,
   type OfferScopeData,
+  offerScopeKey,
   resolveOfferScope,
   reviewOfferReference,
 } from "./offer-scope.ts";
+import {
+  createSavedOfferConditions,
+  type SavedOfferConditions,
+} from "./saved-offer-conditions.ts";
 import { savedOffer, studentContext } from "./schema.ts";
 
 type Row = typeof savedOffer.$inferSelect;
@@ -72,7 +78,12 @@ async function currentContext(tx: DbTransaction, userId: string) {
   return context ?? null;
 }
 
-function originalSelection(row: Row, data: OfferScopeData) {
+type ConditionsVerifier = ReturnType<typeof createSavedOfferConditions>;
+type ReviewData =
+  | OfferScopeData
+  | { verify: (scope: OfferScope) => ReturnType<ConditionsVerifier> };
+
+function originalSelection(row: Row, data: ReviewData, saved?: OfferReference) {
   const {
     id,
     userId: _userId,
@@ -80,7 +91,21 @@ function originalSelection(row: Row, data: OfferScopeData) {
     revision,
     ...scope
   } = row;
-  return { id, ...reviewOfferReference({ scope, revision }, data) };
+  const original = { scope, revision };
+  if ("claims" in data) return { id, ...reviewOfferReference(original, data) };
+
+  // Only reuse the accreditation from this write for the exact saved key.
+  const current =
+    saved && offerScopeKey(saved.scope) === offerScopeKey(scope)
+      ? ({ status: "accredited", reference: saved } as const)
+      : data.verify(scope);
+  if (current.status === "not_analyzed")
+    return { id, original, reason: current.reason };
+  return {
+    id,
+    original,
+    reason: current.reference.revision === revision ? null : "changed",
+  } as const;
 }
 
 function ownerScope(userId: string, s: OfferScope) {
@@ -99,20 +124,25 @@ function ownerScope(userId: string, s: OfferScope) {
 
 // Internal port only. Evidence comes from an editorial server reader, never
 // from the student's input. No real reader is enabled by this module.
-export function createSavedOfferService(readClaims: ReadClaims) {
+export function createSavedOfferService(
+  evidence: ReadClaims | SavedOfferConditions,
+) {
+  const reader =
+    typeof evidence === "function"
+      ? evidence
+      : { verify: createSavedOfferConditions(evidence) };
+
   async function resolveData(
     tx: DbTransaction,
     offerIds: string[],
     context: OfferScopeData["context"],
     now: Date,
-  ): Promise<OfferScopeData> {
+  ): Promise<ReviewData> {
     const offers = await listOffers({ offerIds }, tx);
-    return {
-      offers,
-      claims: await readClaims(offers),
-      context,
-      asOf: madrid.format(now),
-    };
+    const data = { offers, context, asOf: madrid.format(now) };
+    if (typeof reader === "function")
+      return { ...data, claims: await reader(offers) };
+    return { verify: (scope) => reader.verify(scope, data) };
   }
 
   async function save(actor: Actor, input: unknown, now = new Date()) {
@@ -128,7 +158,8 @@ export function createSavedOfferService(readClaims: ReadClaims) {
       if (s.originInstitutionId === s.destinationInstitutionId)
         return unavailable;
       const data = await resolveData(tx, [s.offerId], context, now);
-      const resolved = resolveOfferScope(s, data);
+      const resolved =
+        "claims" in data ? resolveOfferScope(s, data) : data.verify(s);
       if (resolved.status !== "accredited") return unavailable;
       const { scope, revision } = resolved.reference;
       const [created] = await tx
@@ -153,7 +184,7 @@ export function createSavedOfferService(readClaims: ReadClaims) {
         );
         return {
           ok: true,
-          selection: originalSelection(created, data),
+          selection: originalSelection(created, data, resolved.reference),
         } as const;
       }
       // A retry never refreshes the original revision, even if terms changed.
@@ -162,7 +193,10 @@ export function createSavedOfferService(readClaims: ReadClaims) {
         .from(savedOffer)
         .where(ownerScope(actor.userId, scope));
       return existing
-        ? ({ ok: true, selection: originalSelection(existing, data) } as const)
+        ? ({
+            ok: true,
+            selection: originalSelection(existing, data, resolved.reference),
+          } as const)
         : unavailable;
     });
   }
