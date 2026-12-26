@@ -443,6 +443,170 @@ describe("FU-09 · physical credit pairs and course identity", () => {
     return result;
   }
 
+  describe("one labelled ID without a labelled title", () => {
+    const before = "<h1>SOFTWARE ENGINEERING 2</h1>";
+    const identity = "<tr><th>ID Code</th><td>054443</td></tr>";
+    const amount = "<tr><th>Credits (CFU / ECTS)</th><td>5.0 / 5.00</td></tr>";
+
+    it.each([
+      [before, amount, "5.0", "5.0 / 5.00"],
+      ["", credit, "5.00", "5.00"],
+    ])(
+      "cites only the intact credit row after %j",
+      async (heading, credits, value, raw) => {
+        const input = guide({
+          before: heading,
+          identity,
+          credits: credits + row(...period),
+        });
+        const { fields, fragments, document, qualityReport } =
+          await extractDocument(input, polimiExtractionProfile);
+        expect(fields).toMatchObject({
+          code: "054443",
+          title: null,
+          credits: { value, raw, system: "CFU" },
+          period: period[1],
+          languages: ["English"],
+        });
+        expect(qualityReport.needsReview).toBe(true);
+        expect(qualityReport.reasons).toContain("missing:title");
+        expect(fragments.some((f) => f.field === "title")).toBe(false);
+        const quotes = fragments.filter((f) => f.field === "credits");
+        expect(quotes.map((f) => f.text)).toEqual([raw]);
+        for (const { locator } of quotes) {
+          expect(locator.selector).toMatch(/:nth-child\(2\)$/);
+          expect(
+            document.sections.some(
+              (s) =>
+                s.text.slice(locator.startOffset, locator.endOffset) === raw,
+            ),
+          ).toBe(true);
+        }
+        expect(
+          (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+        ).toBe(true);
+      },
+    );
+
+    it.each([
+      [identity + identity, amount],
+      [identity + row("Course Title", ""), amount],
+      [identity + row("Title", "FIRST…"), amount],
+      [
+        identity + row("Title", '<span class="lecturers">Removed</span>'),
+        amount,
+      ],
+      [identity, row(...cfu, ...period)],
+      [identity, row(...cfu, "Note", "Module")],
+      [identity, row(...cfu, "", "")],
+      [identity, row("Cfu", ...gap, cfu[1])],
+      [identity, amount + credit],
+      [identity, amount.replace("<td>", '<td colspan="2">')],
+      [identity.replace("<td>", '<td rowspan="2">'), amount],
+      [identity, "</table><table>" + amount],
+    ])("withholds unproven attribution %#", async (identity, credits) => {
+      await withheld(guide({ before, identity, credits }));
+    });
+
+    it("does not extend the relative anchor fallback", async () => {
+      await withheld(guide({ before: shift, identity }));
+    });
+  });
+
+  describe.each(['class="course-code"', 'data-field="code"'])(
+    "original selector %s",
+    (attribute) => {
+      const opaque = row("ID Code", "SYN-A") + matchingTitle;
+      const selector = (id: string) => `<span ${attribute}>${id}</span>`;
+      const paired = [dual, "5.00 / 5.00"];
+      it.each([
+        [credit, false],
+        [credit, true],
+        [row(...cfu, ...period, ...paired), false],
+        [row(...paired, ...period, ...cfu), true],
+      ] as const)(
+        "vetoes visible and removed conflicts %#",
+        async (credits, first) => {
+          for (const removed of [false, true]) {
+            const extra = removed
+              ? `<div class="lecturers">${selector("SYN-B")}</div>`
+              : selector("SYN-B");
+            const input = guide({
+              before: first ? extra : "",
+              after: first ? "" : extra,
+              identity: opaque,
+              credits,
+            });
+            const result = await withheld(input);
+            expect(result.fragments).toEqual([]);
+            expect(result.qualityReport.reasons).toContain(
+              "doubtful:code:multiple_course_codes",
+            );
+            if (removed)
+              expect(
+                JSON.stringify([
+                  result,
+                  await polimiHtmlNormalizer.normalize(input),
+                ]),
+              ).not.toContain("SYN-B");
+          }
+        },
+      );
+
+      it("compares whole identifiers without requiring digits or exact case", async () => {
+        const input = guide({ before: selector("syn-a"), identity: opaque });
+        const result = await extractDocument(input, polimiExtractionProfile);
+        expect(result.fields.credits?.value).toBe("5.00");
+        expect(
+          (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+        ).toBe(false);
+      });
+
+      it("rejects a withdrawn mismatch even with a relative credit anchor", async () => {
+        await withheld(
+          guide({
+            before: shift,
+            identity: opaque,
+            after: `<div class="lecturers">${selector("SYN-B")}</div>`,
+          }),
+        );
+      });
+    },
+  );
+
+  describe("period after inline staff removal", () => {
+    const staff = '<span class="lecturers">ZzSyntheticStaff</span>';
+    it.each([
+      row(...cfu, "Period", `1st ${staff}semester`, dual, "5.00 / 5.00"),
+      row("Semester", `1st ${staff}semester`) + credit,
+    ])("does not cite a reconstructed value in %s", async (credits) => {
+      const input = guide({ before: "", identity, credits });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(result.fields.period).toBeNull();
+      expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:period:unlocatable_evidence",
+      );
+      expect(capture?.partial).toBe(true);
+      expect(JSON.stringify([result, capture])).not.toContain(
+        "ZzSyntheticStaff",
+      );
+    });
+
+    it("keeps the intact period next to a separate private row", async () => {
+      const input = guide({
+        before: "",
+        credits: row(...period) + row("Lecturer(s)", staff) + credit,
+      });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.period).toBe(period[1]);
+      expect(
+        result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+      ).toEqual([period[1]]);
+    });
+  });
+
   describe.each(["", "<noscript></noscript>"])("prefix %j", (before) => {
     it("does not infer a numeric format for a separately labelled code", async () => {
       const input = guide({
