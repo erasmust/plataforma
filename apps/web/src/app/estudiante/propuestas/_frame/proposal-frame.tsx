@@ -24,9 +24,11 @@ const DIFFERENCE_TEXT = {
 export async function ProposalFrameView({
   frame,
   draftId,
+  revision,
 }: {
   frame: ProposalFrame;
   draftId: string;
+  revision: number;
 }) {
   const t = await getTranslations("StudentProposalFrame");
   const tp = await getTranslations("StudentProposals");
@@ -153,7 +155,9 @@ export async function ProposalFrameView({
 
         <div className="flex flex-wrap items-start gap-2">
           <SaveVersionButton
+            key={draftId}
             draftId={draftId}
+            revision={revision}
             unchangedSince={
               frame.state.kind === "guardado" ? frame.state.version : null
             }
