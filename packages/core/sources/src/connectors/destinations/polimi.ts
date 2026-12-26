@@ -1,5 +1,8 @@
 import { HTMLElement, parse } from "node-html-parser";
-import { projectHtmlEvidence } from "../../extraction/extractor.ts";
+import {
+  isPlaceholder,
+  projectHtmlEvidence,
+} from "../../extraction/extractor.ts";
 import {
   explicitLanguageList,
   isMaterialNote,
@@ -38,7 +41,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.16";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.17";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -616,7 +619,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.16",
+  version: "1.2.17",
   collectLanguageEvidence: parsePolimiLanguages,
   format: "html",
   defaultEncoding: "utf-8",
@@ -765,29 +768,40 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     validate(pairs) {
       // A standalone CSS code can conflict with the header but cannot tie
       // an unrelated title to a course without a labelled row.
-      if (
-        pairs.some(
-          ({ label, value }) => CODE_LABEL.test(label) && value.includes("\n"),
-        ) ||
-        !pairs.some(
-          ({ label, value }) =>
-            CODE_LABEL.test(label) ||
-            (COURSE_LABEL.test(label) && COURSE_PREFIX.test(value)),
-        )
-      ) {
-        return { field: "code", reason: "unlocatable_evidence" };
+      const codes = new Set<string>();
+      const titles: string[] = [];
+      for (const { label, value } of pairs) {
+        if (CODE_LABEL.test(label)) {
+          if (value.includes("\n"))
+            return { field: "code", reason: "unlocatable_evidence" };
+          codes.add(normalizeLine(value).toUpperCase());
+        } else if (COURSE_LABEL.test(label)) {
+          const prefix = COURSE_PREFIX.exec(value);
+          if (!prefix?.[1])
+            return { field: "code", reason: "unlocatable_evidence" };
+          codes.add(prefix[1]);
+          const title = value.slice(prefix[0].length);
+          if (!/\p{L}/u.test(title))
+            return { field: "title", reason: "unlocatable_evidence" };
+          titles.push(title);
+        } else titles.push(value);
       }
-      const titles = pairs.filter(({ label }) => !CODE_LABEL.test(label));
-      if (
-        titles.some(
-          ({ label, value }) =>
-            COURSE_LABEL.test(label) &&
-            !/\p{L}/u.test(value.replace(COURSE_PREFIX, "")),
+      for (const [field, values] of [
+        ["code", [...codes]],
+        ["title", titles],
+      ] as const) {
+        if (!values.length) return { field, reason: "unlocatable_evidence" };
+        if (
+          values.some((value) =>
+            isPlaceholder(value, polimiExtractionProfile.placeholderPatterns),
+          )
         )
-      )
-        return { field: "title", reason: "unlocatable_evidence" };
-      if (titles.some(({ value }) => /(?:…|\.{3})$/.test(value)))
-        return { field: "title", reason: "truncated_value" };
+          return { field, reason: "placeholder" };
+        if (values.some((value) => /(?:…|\.{3})$/.test(value)))
+          return { field, reason: "truncated_value" };
+      }
+      if (codes.size > 1)
+        return { field: "code", reason: "multiple_course_codes" };
       return titles.length > 1
         ? { field: "title", reason: "conflicting_values" }
         : null;

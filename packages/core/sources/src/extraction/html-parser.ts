@@ -104,6 +104,8 @@ export type ParsedHtmlResult = {
   /** FU-09 only. Include the plan in the general text, never in field decisions. */
   sectionsWithProgrammes?: StructuredSection[];
   checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
+  /** FU-09 only. A relative credit anchor cannot repair a damaged identity. */
+  hasCreditIdentity?: (clean: StructuredDocument) => boolean;
   checkCourseSections?: (clean: StructuredDocument) => {
     interrupted: Set<string>;
     fields: Set<ExtractedFieldName>;
@@ -1764,6 +1766,8 @@ function captureCourseRows(
     }
   }
   const creditRows = new Map<string, string>();
+  const displacedPeriods = new Set<HTMLElement>();
+  let displacedCredits = false;
   let creditRow: CourseCreditRow | undefined;
   let incompleteCredits = false;
   const tables = new Set<HTMLElement>();
@@ -1803,6 +1807,26 @@ function captureCourseRows(
     if (!table || programmeTables.has(table)) continue;
 
     const selector = selectorFor(row);
+    // Both serializations omit empty cells. Check the original nodes before
+    // any removal, including the metadata that can delimit an amount.
+    const physical = rowCells(row);
+    const displaced = cells.some(
+      ({ node }, index) =>
+        physical[index] !== node ||
+        (selector &&
+          selectorFor(node) !== `${selector} > :nth-child(${index + 1})`),
+    );
+    if (displaced) {
+      // A single gap can move a real label into a value slot. Inspect both
+      // parities for vetoes only. A period belongs to its own table.
+      for (const { text } of cells) {
+        const label = normalizePiiLabel(text);
+        if (matchesAny(label, rules.labels)) ambiguous = true;
+        if (matchesAny(label, rules.creditLabels)) displacedCredits = true;
+        if (periodRules?.some(({ labelPattern }) => labelPattern?.test(label)))
+          displacedPeriods.add(table);
+      }
+    }
     for (let index = 0; index < cells.length; index += 2) {
       const key = cells[index];
       if (!key) continue;
@@ -1830,7 +1854,6 @@ function captureCourseRows(
       recordCodes(value.text, label);
 
       if (
-        !selector ||
         // Masked literal controls and headings break continuity.
         value.node
           .querySelectorAll("*")
@@ -1844,9 +1867,31 @@ function captureCourseRows(
         ambiguous = true;
         continue;
       }
+      // Retain even a null path for comparison. Only the independently
+      // proved relative credit can use it, never a code or title citation.
       originals.set(anchor, value.text);
     }
   }
+  const checkIdentity = (
+    pairs: KeyValuePair[],
+    requireSelector: boolean,
+  ): QualityIssue | null => {
+    const identity = pairs.filter((pair) =>
+      matchesAny(pair.label, rules.labels),
+    );
+    if (
+      ambiguous ||
+      identity.length !== originals.size ||
+      identity.some(
+        (pair) =>
+          (requireSelector && !pair.selector) ||
+          pair.valueOffset === undefined ||
+          originals.get(`${pair.selector}|${pair.label}`) !== pair.value,
+      )
+    )
+      return { field: "code", reason: "unlocatable_evidence" };
+    return rules.validate(identity);
+  };
   const checkCourseRows = (clean: StructuredDocument): QualityIssue | null => {
     if (multipleCodes || codes.size > 1)
       return { field: "code", reason: "multiple_course_codes" };
@@ -1865,24 +1910,16 @@ function captureCourseRows(
       )
     )
       return { field: "credits", reason: "conflicting_values" };
-    const identity = pairs.filter((pair) =>
-      matchesAny(pair.label, rules.labels),
-    );
-    if (
-      ambiguous ||
-      identity.length !== originals.size ||
-      identity.some(
-        (pair) =>
-          !pair.selector ||
-          pair.valueOffset === undefined ||
-          originals.get(`${pair.selector}|${pair.label}`) !== pair.value,
-      )
-    )
-      return { field: "code", reason: "unlocatable_evidence" };
-    return rules.validate(identity);
+    return checkIdentity(pairs, true);
   };
+  const displacedPeriod = [...tables].some((table) =>
+    displacedPeriods.has(table),
+  );
   return {
     checkCourseRows,
+    checkIdentity,
+    displacedPeriod,
+    interruptedCredits: displacedCredits || displacedPeriod,
     courseCode: !multipleCodes && codes.size === 1 ? [...codes][0] : undefined,
     creditTable: tables.size === 1 ? [...tables][0] : undefined,
     creditRow:
@@ -2071,7 +2108,7 @@ function capturePeriodAnchors(walk: HtmlWalk) {
 // FU-09 removes rows, tables and inline nodes before building sections.
 // Compare node identities under each actual heading. Heading strings alone
 // cannot disambiguate a repeated heading that disappears altogether.
-function captureCourseSections(walk: HtmlWalk) {
+function captureCourseSections(walk: HtmlWalk, displacedPeriod: boolean) {
   const { scopedRoot: root, profile, programmeTables } = walk;
   const targets = ["contents", "learningOutcomes"] as const;
   const fieldFor = (
@@ -2170,6 +2207,7 @@ function captureCourseSections(walk: HtmlWalk) {
     withheldProgramme: boolean,
   ) => {
     const fields = new Set<ExtractedFieldName>();
+    if (displacedPeriod) fields.add("period");
     const interrupted = new Set<string>();
     const withheld = new Set<string>();
     const mark = (heading: string | null, id?: string) => {
@@ -2806,7 +2844,9 @@ export function parseHtmlDocument(
           .trim(),
     );
   const missingPeriod = capturePeriodAnchors(walk);
-  const courseSections = courseRows ? captureCourseSections(walk) : undefined;
+  const courseSections = courseRows
+    ? captureCourseSections(walk, courseRows.displacedPeriod)
+    : undefined;
 
   // Layer 1 PII removal: strip declared PII selectors completely before reading text.
   let droppedPiiSectionsCount = 0;
@@ -2969,6 +3009,7 @@ export function parseHtmlDocument(
   });
   const creditEvidenceInterrupted =
     checkCredits?.() ||
+    courseRows?.interruptedCredits ||
     Boolean(
       creditScope &&
         originalAnchors &&
@@ -3004,7 +3045,16 @@ export function parseHtmlDocument(
     ...(courseCreditAnchor ? { courseCreditAnchor } : {}),
     ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),
-    ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
+    ...(courseRows
+      ? {
+          checkCourseRows: courseRows.checkCourseRows,
+          hasCreditIdentity: (clean: StructuredDocument) =>
+            courseRows.checkIdentity(
+              clean.sections.flatMap((section) => section.pairs),
+              !courseCreditAnchor,
+            ) === null,
+        }
+      : {}),
     ...(courseSections
       ? {
           checkCourseSections: (clean: StructuredDocument) =>

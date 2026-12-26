@@ -478,6 +478,23 @@ describe("FU-09 · physical credit pairs and course identity", () => {
       expect(result.fields.period).toBeNull();
     });
 
+    it("marks the same clean text partial when the original amount moved", async () => {
+      const intact = guide({ before, identity });
+      const shifted = guide({
+        before,
+        identity,
+        credits: row("Cfu", "", "", cfu[1]),
+      });
+      const original = await computeFingerprints(intact, polimiHtmlNormalizer);
+      const damaged = await computeFingerprints(shifted, polimiHtmlNormalizer);
+      expect(damaged.fileSha256).not.toBe(original.fileSha256);
+      expect(damaged.normalizedTextSha256).toBe(original.normalizedTextSha256);
+      expect(original.normalizerVersion).toBe(polimiHtmlNormalizer.version);
+      expect(damaged.normalizerVersion).toBe(
+        `${polimiHtmlNormalizer.version}+partial`,
+      );
+    });
+
     describe.each(["5.00 / 5.00", "6.00 / 6.00"])("dual %s", (amount) => {
       const pair = [dual, amount];
       const forward = row(...cfu, ...period, ...pair);
