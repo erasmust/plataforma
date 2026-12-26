@@ -27,8 +27,8 @@ async function Row({ check }: { check: DraftCheck }) {
           ? t("selectionUnknown")
           : t("selection", {
               inBlocks: formatCredits(check.inBlocks),
-              total: formatCredits(check.total ?? "0"),
-              system: check.system ?? "",
+              total: formatCredits(check.total),
+              system: check.system,
               missing: formatCourseList(check.missing),
               count: check.missing.length,
             });
