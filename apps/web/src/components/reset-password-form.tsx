@@ -120,7 +120,7 @@ export function ResetPasswordForm({
               {t("ResetPassword.invalidTokenBody")}
             </AlertDescription>
           </Alert>
-          <p className="border-t border-border pt-2 text-sm">
+          <p className="text-sm">
             <AuthLink href="/recuperar-contrasena">
               {t("ResetPassword.requestNewLink")}
             </AuthLink>

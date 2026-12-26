@@ -104,7 +104,7 @@ export function SignInForm({ next }: { next: string }) {
               {t("SignIn.forgotPasswordLink")}
             </AuthLink>
           </p>
-          <p className="flex flex-wrap items-center gap-x-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
             <span>{t("SignIn.noAccount")}</span>
             <AuthLink href="/registro">{t("SignIn.signUpLink")}</AuthLink>
           </p>

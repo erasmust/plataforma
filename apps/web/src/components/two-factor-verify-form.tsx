@@ -92,7 +92,7 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t("Common.checking") : t("TwoFactorVerify.submit")}
         </Button>
-        <div className="border-t border-border pt-2">
+        <div className="pt-0">
           <Button
             type="button"
             variant="link"

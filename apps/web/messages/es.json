@@ -259,7 +259,7 @@
   },
   "SignIn": {
     "metaTitle": "Entrar",
-    "title": "Entrar",
+    "title": "Entra en tu cuenta",
     "genericError": "No hemos podido iniciar sesión. Comprueba el correo y la contraseña, y que hayas confirmado tu correo electrónico.",
     "submit": "Entrar",
     "submitting": "Entrando…",
@@ -2067,7 +2067,8 @@
     "code": "Código del error: {digest}"
   },
   "AuthFrame": {
-    "homeLabel": "erasmust, ir a la portada"
+    "homeLabel": "erasmust, ir a la portada",
+    "promise": "Nunca te pediremos la contraseña de tu universidad."
   },
   "PasswordInput": {
     "show": "Mostrar<what> la clave</what>",

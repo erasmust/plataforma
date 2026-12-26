@@ -23,8 +23,8 @@ export function isAuthPath(pathname: string): boolean {
 export function AuthFrame({ children }: { children: ReactNode }) {
   const t = useTranslations("AuthFrame");
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-background lg:grid-cols-2 lg:grid-rows-1">
-      <div className="order-2 flex flex-col px-5 py-5 sm:px-10 sm:py-6 lg:order-1 lg:border-r lg:border-border lg:px-16 lg:py-10">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-surface lg:grid-cols-2 lg:grid-rows-1">
+      <div className="order-2 mx-auto flex w-full max-w-[608px] flex-col px-4 pt-4 pb-10 sm:px-8 lg:order-1 lg:mx-0 lg:justify-self-end lg:justify-center lg:px-12 lg:py-12">
         <header>
           <Link
             href="/"
@@ -36,19 +36,36 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <main
           id="contenido"
           tabIndex={-1}
-          className="mx-auto flex w-full max-w-md grow flex-col justify-start pt-5 pb-10 focus:outline-none sm:justify-center sm:pt-8"
+          className="flex w-full flex-col pt-4 focus:outline-none lg:pt-10"
         >
           {children}
+          <p className="mt-6 flex items-center gap-2.5 border-t pt-5 text-sm">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="shrink-0 text-muted-foreground"
+            >
+              <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+            </svg>
+            {t("promise")}
+          </p>
         </main>
       </div>
-      <div className="relative order-1 h-36 overflow-hidden border-b border-border bg-tint sm:h-44 lg:order-2 lg:h-auto lg:border-b-0">
+      <div className="relative order-1 h-36 overflow-hidden bg-tint sm:h-44 lg:order-2 lg:h-auto">
         {/* Decorative: the page says everything in text. */}
         <Image
           src="/images/auth/bled.webp"
           alt=""
           fill
           priority
-          sizes="(min-width: 1024px) 50vw, 100vw"
+          sizes="100vw"
           className="auth-scene-image object-cover object-[50%_26%] lg:object-[36%_50%] xl:object-[43%_50%]"
         />
       </div>
