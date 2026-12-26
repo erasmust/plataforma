@@ -29,7 +29,7 @@ export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 export const LODZ_MIN_INTERVAL_SECONDS = 5;
 export const LODZ_DEFAULT_BASE_URL = "https://sylabus.p.lodz.pl";
 export const LODZ_LEGAL_NOTICE_URL = "https://p.lodz.pl/en/node/595";
-const LODZ_PROFILE_VERSION = "1.3.10";
+const LODZ_PROFILE_VERSION = "1.3.11";
 export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
 const LODZ_LANGUAGE_LABEL =
   /^(?:lecture\s+languages?|language\s+of\s+instruction|teaching\s+language)\b/i;
@@ -352,6 +352,7 @@ export const lodzExtractionProfile: ConnectorExtractionProfile = {
   },
   pii: {
     ...lodzBase.pii,
+    htmlSemanticSections: true,
     htmlAmbiguousLanguageStaffHeadings: [
       /^(?:course\s+lecturers?|instructors?)\b/iu,
     ],

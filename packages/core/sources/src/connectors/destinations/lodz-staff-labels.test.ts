@@ -75,10 +75,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.10");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.10");
+    expect(lodzExtractionProfile.version).toBe("1.3.11");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.11");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.10",
+      "lodz-sylabus-html-norm@1.3.11",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,7 +95,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.10",
+      "rules@1.0.0+lodz-sylabus-html@1.3.11",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -2752,13 +2752,18 @@ describe("FU-10 · staff heading boundaries", () => {
     },
   );
 
-  it.each(["h4", "h6"])(
-    "keeps uncertainty when removing a nested %s qualifier",
-    async (tag) => {
+  it.each([
+    ["h4", "<div><section>STAFF</section></div>"],
+    ["h6", "<section><div>STAFF</div></section>"],
+    ["h4", "STAFF"],
+    ["h5", "<div>STAFF</div>"],
+  ])(
+    "keeps uncertainty when removing a %s qualifier in %s",
+    async (tag, wrapper) => {
+      const staff = `<${tag}>Course Lecturer(s)</${tag}><div><h2>Schedule</h2></div>${period}`;
       const { result, text } = await checkLayout(
-        `<article><div>${offer}</div><div><section>
-         <${tag}>Course Lecturer(s)</${tag}><div><h2>Schedule</h2></div>${period}
-       </section></div></article><section>${contents}</section>`,
+        `<article><div>${offer}</div>${wrapper.replace("STAFF", staff)}</article>
+        <section>${contents}</section>`,
         true,
       );
       expect(result.fields.languages).toEqual([]);
@@ -2769,6 +2774,61 @@ describe("FU-10 · staff heading boundaries", () => {
       expect(text).toContain("unlocatable_evidence");
     },
   );
+
+  it("keeps an unlabelled continuation private until an academic sibling heading", async () => {
+    const { result } = await checkLayout(
+      `<section><h2>Course Lecturer(s)</h2></section>
+       <div><table><tr><td><h2>Schedule</h2></td></tr></table>${period}</div>
+       <article>${offer}</article><section>${contents}</section>`,
+      true,
+    );
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+    expect(result.fields.languages).toEqual(["English"]);
+  });
+
+  it.each(["before", "after"])(
+    "keeps a deeper contents chapter with a language chapter %s staff",
+    async (order) => {
+      const language = `<section>${offer.replaceAll("h3", "h2")}</section>`;
+      const staff =
+        "<section><h2>Course Lecturer(s)</h2><p>MARKER</p></section>";
+      const { result } = await checkLayout(
+        (order === "before" ? language + staff : staff + language) +
+          `<article>${contents}</article>`,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it("tracks the outer language across a separately headed child section", async () => {
+    const { result } = await checkLayout(
+      `<article>${offer}
+       <section><h3>Chair of the Programme Board</h3><p>MARKER</p></section>
+       <section><h4>Course Lecturer(s)</h4><p>MARKER</p></section>
+       </article><article>${contents}</article>`,
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:languages:unlocatable_evidence",
+    ]);
+  });
+
+  it("resumes a flat staff range at an independently labelled chapter", async () => {
+    const { result } = await checkLayout(
+      `<h2>Course Lecturer(s)</h2>
+       <div><h2>Availability</h2></div>${period}
+       <section>${offer.replaceAll("h3", "h2")}</section>
+       <article>${contents}</article>`,
+      true,
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+  });
 });
 
 describe("FU-10 · conditional languages and conflicting period evidence", () => {
