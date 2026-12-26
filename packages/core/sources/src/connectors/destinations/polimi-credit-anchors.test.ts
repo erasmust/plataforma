@@ -253,6 +253,18 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
             `</tbody><tbody>${academicYear}${separator}`,
           ].map((rows) => [annotatedPlan(courseFirst, rows), "</section>"]),
         ),
+        [
+          annotatedPlan(true, row("Course Type", "012 345 - FIRST MODULE")),
+          "</section>",
+        ],
+        [annotatedPlan(false, row("Course Type", "")), "</section>"],
+        [
+          annotatedPlan(
+            false,
+            "<tr><td>Course Type</td><td>Elective</td><td>Plan B</td><td>FIRST MODULE</td></tr>",
+          ),
+          "</section>",
+        ],
         [planAfterForeign("012<br>345 - FIRST MODULE"), "</section>"],
         [planAfterForeign("0 <br> 12345 - FIRST MODULE", true), "</section>"],
         [planAfterForeign("01<br>23<br>45 - FIRST MODULE"), "</section>"],
@@ -501,6 +513,21 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         separator,
       ].map((rows) => [annotatedPlan(courseFirst, rows), "</section>"]);
     }),
+    [
+      annotatedPlan(
+        true,
+        '<tr><td colspan="2"><hr></td></tr>' +
+          row("School", "Synthetic school"),
+      ),
+      "</section>",
+    ],
+    [
+      annotatedPlan(
+        false,
+        "<tr><td>Course Type</td><td>Elective</td><td>Academic Year</td><td>2026/27</td></tr>",
+      ),
+      "</section>",
+    ],
     [planPairs(foreignId + datedTitle), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2")), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2 2026")), "</section>"],
