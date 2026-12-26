@@ -2003,33 +2003,37 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     },
   );
 
-  it("keeps literal work on either side of a wrapped attribution without joining rows", async () => {
-    const first = "Students study models.";
-    const last = "Students analyse algorithms.";
-    const { result } = await checkPdfEvidence(
-      [
+  it.each([[], ["ficticio@example.test", "Tel: +49 123 456 7890"]])(
+    "keeps literal work on either side of a wrapped attribution without joining rows %j",
+    async (...contacts) => {
+      const first = "Students study models.";
+      const last = "Students analyse algorithms.";
+      const { result } = await checkPdfEvidence(
         [
-          ...start.slice(0, -1),
-          objectives,
-          first,
-          "The module is taught",
-          "by Ficticio Dos.",
-          last,
-          ...end,
+          [
+            ...start.slice(0, -1),
+            objectives,
+            first,
+            "The module is taught",
+            ...contacts,
+            "by Ficticio Dos.",
+            last,
+            ...end,
+          ],
         ],
-      ],
-      "learningOutcomes",
-      [
-        { page: 1, text: first },
-        { page: 1, text: last },
-      ],
-    );
-    expect(
-      result.fragments
-        .filter((f) => f.field === "learningOutcomes")
-        .map((f) => f.text),
-    ).toEqual([first, last]);
-  });
+        "learningOutcomes",
+        [
+          { page: 1, text: first },
+          { page: 1, text: last },
+        ],
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "learningOutcomes")
+          .map((f) => f.text),
+      ).toEqual([first, last]);
+    },
+  );
 
   it.each([
     ["DeliveredByGuard", "The module is delivered by Ficticio Dos."],

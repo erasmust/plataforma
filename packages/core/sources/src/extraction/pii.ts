@@ -573,7 +573,7 @@ type TextRange = { startOffset: number; endOffset: number };
 function wrappedNameSuffixes(
   sections: StructuredSection[],
   suffix: RegExp,
-  groups?: RegExp[],
+  rules: PiiProfileRules,
 ) {
   const found = new Map<string, Map<number, TextRange>>();
   const pattern = new RegExp(
@@ -586,22 +586,30 @@ function wrappedNameSuffixes(
     const block = [first];
     while (i < sections.length) {
       const next = sections[i];
-      if (!next || !sameLanguageHeading(first.heading, next.heading, groups))
+      if (
+        !next ||
+        !sameLanguageHeading(
+          first.heading,
+          next.heading,
+          rules.pdfLanguageHeadingGroups,
+        )
+      )
         break;
       block.push(next);
       i++;
     }
-    const rows = block.flatMap(({ id, lines }) =>
+    const original = block.flatMap(({ id, lines }) =>
       lines.map((line, index) => ({ id, index, line })),
     );
-    if (rows.length < 2) continue;
-    const scan = (unwrap: boolean) => {
+    if (original.length < 2) continue;
+    const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
+    const scan = (rows: typeof original, unwrap: boolean) => {
       let text = "";
       const starts = rows.map(({ line }, index) => {
         const start = text.length;
         text +=
           unwrap &&
-          /\p{L}-$/u.test(line) &&
+          wrap.test(line) &&
           /^\p{L}/u.test(rows[index + 1]?.line ?? "")
             ? line.slice(0, -1)
             : `${line}\n`;
@@ -632,8 +640,18 @@ function wrappedNameSuffixes(
         }
       }
     };
-    scan(false);
-    if (rows.some(({ line }) => line.endsWith("-"))) scan(true);
+    // A standalone contact can disappear between a verb and its agent.
+    // Keep both readings and the original row indices even after a gap.
+    const visible = original.filter(({ line }) => {
+      const clean = scrubPiiText(line, rules);
+      return clean.text || !sumPiiBreakdown(clean.breakdown);
+    });
+    for (const rows of visible.length === original.length
+      ? [original]
+      : [original, visible]) {
+      scan(rows, false);
+      if (rows.some(({ line }) => wrap.test(line))) scan(rows, true);
+    }
   }
   return found;
 }
@@ -991,13 +1009,10 @@ export function sanitizeDocumentPii(
     }
   }
   const privateHeadings = new Set<string>();
-  const wrapped = name?.suffix
-    ? wrappedNameSuffixes(
-        document.sections,
-        name.suffix,
-        rules?.pdfLanguageHeadingGroups,
-      )
-    : undefined;
+  const wrapped =
+    name?.suffix && rules
+      ? wrappedNameSuffixes(document.sections, name.suffix, rules)
+      : undefined;
   const contacts =
     document.format === "pdf" && rules?.pdfWrappedContacts
       ? wrappedPdfContacts(
