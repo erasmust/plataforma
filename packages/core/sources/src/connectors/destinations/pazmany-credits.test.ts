@@ -185,6 +185,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS CREDIT VALUE DEPENDS ON 2 PROJECTS.",
     "ects credit value and 40 study hours appear in the summary.",
     "ECTS CREDIT VALUE and 4 lab sessions per (1 ECTS credit or 2 ECTS credits)",
+    "ECTS CREDIT VALUE and 4 lab sessions (per 1 ECTS credit or 2 ECTS credits)",
     "ECTS credit value - pending confirmation (see annex).",
     "ECTS credit value or TBD [elective] is printed on the form.",
   ])(
@@ -334,6 +335,25 @@ describe("FU-06 · single-course PDF credits", () => {
       ["4 [optional?] CPD. Or 2 CP", false],
       ["4 sessions (per 1 ECTS credit; optional) per term", false],
       ["4 sessions per (1 ECTS credit or 2 ECTS credits)", false],
+      ["4 sessions (per 1 ECTS credit or 2 ECTS credits)", false],
+      ["4 sessions [per 1–2 ECTS credits or (3 CP)]", false],
+      ["4 sessions (per 1 CP or [2 LP and (3 CFU)]) or 2 hours", false],
+      ["4 sessions (per 1 CP or 2 LP) or 3 CFU", true],
+      ["4 sessions (per 1 CP) or 2 ECTS credits", true],
+      ["4 sessions (per 1 CP or 2 hours or 3 CFU", true],
+      ["4 sessions [per 1 CP or 2 LP)", true],
+      ["4 sessions [for each 1 CP or (2 LP and 3 CFU)]", false],
+      ["4 hours (for every 1 CP or 2 LP) or 3 CFU", true],
+      ["4 days (for 1 CP or 2 LP)", false],
+      ["4 days (for exchange or 2 CP)", true],
+      ["4 sessions (/1 ECTS credit or 2 ECTS credits)", false],
+      ["4 sessions [/1 CP or (2 LP)] / (+3 CFU)", true],
+      ["4 sessions ( / 1 ECTS credit or 2 ECTS credits)", true],
+      ["(4 sessions per 1 CP or 2 LP)", true],
+      ["[4 sessions/1 CP or 2 LP]", true],
+      ["(4 sessions [per 1 CP or 2 LP] or 3 CFU)", true],
+      ["(4 sessions [per 1 CP or 2 LP])", false],
+      ["4 (per 1 term or 2 terms) local credits", true],
       ["4 sessions per (1 ECTS credit) or 2 ECTS credits", true],
       ["4 sessions per (1 CP or 2 LP) or 2 hours or 3 CFU", true],
       ["4 sessions per (1 CP or 2 LP) or 2 hours per [3 CP or 4 LP]", false],
@@ -370,6 +390,10 @@ describe("FU-06 · single-course PDF credits", () => {
         expect(declaration?.[0], row).toBe(alternative ? label : undefined);
         expect(
           rules.continuations.some((pattern) => pattern.test(row)),
+          row,
+        ).toBe(alternative);
+        expect(
+          rules.continuations.some((pattern) => pattern.exec(row)),
           row,
         ).toBe(alternative);
       }
@@ -744,6 +768,10 @@ describe("FU-06 · single-course PDF credits", () => {
     ["and 4 (optional for exchange) local credits", true],
     ["and 4 (optional; for exchange) local credits", true],
     ["and 4 lab sessions per (1 ECTS credit or 2 ECTS credits)", false],
+    ["and 4 lab sessions (per 1 ECTS credit or 2 ECTS credits)", false],
+    ["and 4 sessions [per 1–2 ECTS credits or (3 CP)]", false],
+    ["and 4 lab sessions (per 1 ECTS credit) or 2 ECTS credits", true],
+    ["and (4 sessions per 1 CP or 2 LP)", true],
     ["and 4 lab sessions per (1 ECTS credit) or 2 ECTS credits", true],
     ["and 4 sessions/[1 CP or (2 LP and 3 CFU)]", false],
     ["and 4 sessions/[1 CP or (2 LP and 3 CFU)] or 5 (local; extra) CP", true],
