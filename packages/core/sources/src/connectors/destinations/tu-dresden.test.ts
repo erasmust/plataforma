@@ -3000,6 +3000,109 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 
+  it.each([
+    ["Englisch.", "Französisch."],
+    ["Französisch.", "Englisch."],
+    ["Englisch.", "Deutsch / Englisch."],
+    ["Englisch.", "und Französisch."],
+  ])(
+    "keeps a second bare language after %s in the inherited field (%s)",
+    async (first, last) => {
+      await checkConditionalLanguage(
+        [[`Unterrichtssprache: ${first}`], [last]],
+        [
+          { page: 1, text: first },
+          { page: 2, text: last },
+        ],
+      );
+    },
+  );
+
+  it("keeps the staff guard through reprinted fields across pages", async () => {
+    const read = (name: string) =>
+      checkPdfEvidence(
+        [
+          [...moduleFields, "Unterrichtssprache: Englisch."],
+          ["Responsible lecturer", `${name} Dos`, `Lehrsprache: ${name}`],
+          ["Unterrichtssprache: Englisch.", `${name} Tres`],
+        ],
+        "languages",
+        [
+          { page: 1, text: "Englisch" },
+          { page: 3, text: "Englisch." },
+        ],
+      );
+    const first = await read("Ficticio");
+    const renamed = await read("Fabulado");
+    for (const { result, fingerprint } of [first, renamed]) {
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(fingerprint.normalizerVersion).toBe(
+        `${normalizer.version}+partial`,
+      );
+    }
+    expect(first.fingerprint.fileSha256).not.toBe(
+      renamed.fingerprint.fileSha256,
+    );
+    expect(first.fingerprint.normalizedTextSha256).toBe(
+      renamed.fingerprint.normalizedTextSha256,
+    );
+  });
+
+  it("isolates a condition beside a localized value in a reprinted field", async () => {
+    const alternative = "Bei Bedarf findet das Tutorium auf Scots statt.";
+    const evidence = [
+      { page: 1, text: "Englisch" },
+      { page: 2, text: "Französisch." },
+      { page: 2, text: alternative },
+    ];
+    const result = await checkConditionalLanguage(
+      [
+        ["Unterrichtssprache: Englisch."],
+        [
+          "Lehrsprache: Französisch.",
+          "Studierende prüfen Ergebnisse.",
+          alternative,
+        ],
+      ],
+      evidence,
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "languages"),
+    ).toMatchObject(
+      evidence.map(({ page, text }) => ({
+        text,
+        locator: {
+          page,
+          section: page === 1 ? "Unterrichtssprache" : "Lehrsprache",
+        },
+      })),
+    );
+  });
+
+  it.each(["Deutsch und", "Deutsch /", "Deutsch,"])(
+    "keeps an open %s list through an inherited page before the next field",
+    async (start) => {
+      const { result } = await checkPdfEvidence(
+        [
+          [...moduleFields, `Unterrichtssprache: ${start}`],
+          ["Englisch."],
+          ["Lehrsprache: Französisch."],
+        ],
+        "languages",
+        [
+          { page: 1, text: start },
+          { page: 2, text: "Englisch." },
+          { page: 3, text: "Französisch" },
+        ],
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toEqual([
+        "doubtful:languages:unlocatable_evidence",
+      ]);
+    },
+  );
+
   it("keeps a switch outside the teaching scope separate", async () => {
     const { result } = await checkPdfEvidence(
       [

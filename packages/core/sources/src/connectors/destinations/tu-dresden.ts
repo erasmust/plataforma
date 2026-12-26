@@ -96,7 +96,14 @@ const LANGUAGE_PREFIX = new RegExp(
   "i",
 );
 const LANGUAGE_TOKEN = /(?:Deutsch|Englisch|English|German|GER|ENG)\b/;
-const LANGUAGE_LIST = String.raw`${LANGUAGE_TOKEN.source}(?:\s*(?:\/|und\b|oder\b|and\b|or\b|,)\s*${LANGUAGE_TOKEN.source})*`;
+const LANGUAGE_SEPARATOR = /(?:[,/]|\b(?:und|oder|and|or)\b)/;
+const OPEN_LIST = new RegExp(`${LANGUAGE_SEPARATOR.source}$`, "i");
+const LIST_CONTINUATION = new RegExp(`^${LANGUAGE_SEPARATOR.source}`, "i");
+const LANGUAGE_LIST = String.raw`${LANGUAGE_TOKEN.source}(?:\s*${LANGUAGE_SEPARATOR.source}\s*${LANGUAGE_TOKEN.source})*`;
+const POSSIBLE_LANGUAGE_LIST = new RegExp(
+  String.raw`^\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*\p{L}+)*\.?$`,
+  "iu",
+);
 const LANGUAGE_VALUE = new RegExp(`^${LANGUAGE_LIST}`, "i");
 // This certifies only the current row. A following line may still be staff.
 const GUARDED_LANGUAGE_FIELD = new RegExp(
@@ -371,10 +378,18 @@ function teachingAlternative(rest: string) {
 }
 
 // Keep each relevant sentence at its own offsets, even on one page.
-function alternativeRanges(text: string, base = 0) {
+function alternativeRanges(text: string, base = 0, dedicated = false) {
   const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;
   return Array.from(text.matchAll(sentences))
     .filter(([sentence], index, matches) => {
+      // Another bare value without its own heading does not establish
+      // an independent field. Keep it as a possible alternative.
+      if (
+        dedicated &&
+        (LIST_CONTINUATION.test(sentence) ||
+          POSSIBLE_LANGUAGE_LIST.test(sentence))
+      )
+        return true;
       if (teachingAlternative(sentence)) return true;
       // Two successive switches describe the change together.
       const next = matches[index + 1]?.[0];
@@ -451,9 +466,12 @@ function selectLanguages(
     ) {
       const raw = body.slice(prefix.length);
       const dedicated = afterLabel === startOffset || prefix.includes(":");
+      const basic = LANGUAGE_VALUE.exec(raw)?.[0];
       const token =
-        LANGUAGE_VALUE.exec(raw)?.[0] ??
-        (dedicated ? dedicatedLanguage(raw) : undefined);
+        basic ??
+        (dedicated
+          ? dedicatedLanguage(raw.split(/\.\s/, 1)[0] ?? "")
+          : undefined);
       // An alternative describes possible teaching arrangements. Only the
       // complete declaration is evidence, not either language individually.
       if (
@@ -471,9 +489,12 @@ function selectLanguages(
         const rest = suffix.slice(endOffset - end);
         const leading =
           index === 0 ? alternativeRanges(text.slice(0, startOffset)) : [];
-        const trailing = alternativeRanges(rest, endOffset);
+        const trailing = alternativeRanges(rest, endOffset, dedicated);
         if (leading.length || trailing.length)
           return [...leading, { startOffset, endOffset }, ...trailing];
+        // A localized name alone cannot vouch for unclassified prose.
+        if (!basic && rest.trim() && !STUDENT_WORK.test(rest.trim()))
+          return { startOffset, endOffset: afterLabel + body.length };
         return {
           startOffset,
           endOffset,
@@ -714,8 +735,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     startsNewField(previous, next) {
       if (!GERMAN_LANGUAGE_HEADING.test(next.heading ?? "")) return false;
       return (
-        !/(?:[,/]|\b(?:und|and|oder|or))$/i.test(previous.text) &&
-        !/^(?:[,/]|(?:und|and|oder|or)\b)/i.test(next.text) &&
+        !OPEN_LIST.test(previous.text) &&
+        !LIST_CONTINUATION.test(next.text) &&
         LANGUAGE_CONDITION.exec(next.text)?.index !== 0
       );
     },
