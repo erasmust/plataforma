@@ -8,6 +8,7 @@ import {
   signOut,
   signUpAndVerify,
   test,
+  waitForAnimations,
 } from "./helpers.ts";
 
 async function expectNoAxeViolations(page: Page) {
@@ -89,6 +90,8 @@ test.describe("student frame (M6-02)", () => {
 
     await theme.getByText("Oscuro").click();
     await expect(html).toHaveAttribute("data-theme", "dark");
+    // The theme attribute changes before the search button finishes fading.
+    await waitForAnimations(page);
     await expectNoAxeViolations(page);
 
     await page.reload();
