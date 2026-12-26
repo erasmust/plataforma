@@ -66,6 +66,15 @@ describe("FU-08 · independent review of sanitized evidence", () => {
 
   it.each([
     "Dozent(innen): MarkerX",
+    "Dozent(inn)en: MarkerX",
+    "Verantwortlich: MarkerX",
+    "Modulverantwortlich: MarkerX",
+    "Ansprechperson: MarkerX",
+    "Lehrkräfte: MarkerX",
+    "Lehrbeauftragte: MarkerX",
+    "Lecturer(s): MarkerX",
+    "MarkerX gibt die Vorlesung.",
+    "Das Modul wird durch MarkerX geleitet.",
     "Lehrende: MarkerX",
     "Dozierende: MarkerX",
     "Die Vorlesung wird im Winter von MarkerX durchgeführt.",

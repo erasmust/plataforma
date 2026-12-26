@@ -26,7 +26,7 @@ export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_P
 const STAFF_SEPARATOR = String.raw`\s*[/⁄∕／*∗_:]\s*(?:[\p{Dash}\u00ad]\s*)?`;
 const FEMININE_SUFFIX = String.raw`(?:(?:${STAFF_SEPARATOR})?in(?:nen)?|\(\s*in(?:nen)?\s*\))?`;
 const RESPONSIBLE_SUFFIX = String.raw`(?:er(?:${STAFF_SEPARATOR}e)?|e(?:\(r\)|${STAFF_SEPARATOR}r)?)`;
-const GERMAN_LECTURER_LABEL = `Dozent(?:en|${FEMININE_SUFFIX})`;
+const GERMAN_LECTURER_LABEL = String.raw`Dozent(?:en|\(inn\)en|${FEMININE_SUFFIX})`;
 const GERMAN_STAFF_LABEL = new RegExp(
   String.raw`(?:Verantwortlich${RESPONSIBLE_SUFFIX}(?:\s+${GERMAN_LECTURER_LABEL})?|Modulverantwortlich${RESPONSIBLE_SUFFIX}|Ansprechpartner${FEMININE_SUFFIX})`,
   "u",
@@ -35,13 +35,16 @@ const GERMAN_STAFF_HEADING = new RegExp(
   String.raw`^${GERMAN_STAFF_LABEL.source}(?=$|[\s:])\s*:?\s*`,
   "iu",
 );
+// Role stems can be uninflected labels or inflected nouns. Keep the
+// delimiters outside the stem so unrelated compounds remain intact.
+const TEACHING_ROLE = `(?:(?:(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end|Lehrbeauftragt)(?:en|${RESPONSIBLE_SUFFIX})|Lehr(?:kraft|kräfte|personal)|Ansprechperson(?:en)?|(?:Modul)?verantwortlich)`;
 // A row ending at the separator (or its dash) is a bare label awaiting
 // continuation. Keep the two source rows separate for literal citations.
-const TEACHING_ROLE = String.raw`(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end(?:en|${RESPONSIBLE_SUFFIX})`;
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL}|${TEACHING_ROLE})(?:${STAFF_SEPARATOR}$)?`;
 // Both "Responsible" and "Lecturer" guard their own rows. Do not consume
 // the tail of a different field (e.g. "module") on the preceding row.
-const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|Lecturers?|Module[ \t]+responsible)`;
+const LECTURER_LABEL = /Lecturer(?:s|\(s\))?/;
+const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|${LECTURER_LABEL.source}|Module[ \t]+responsible)`;
 const TEACHING_ACTIVITY =
   /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
 const ACTIVITY =
@@ -62,10 +65,10 @@ const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
 const GERMAN_TEACHING_VERB =
-  /(?:hält|halten|betreut|leitet|koordiniert|unterrichtet)/;
+  /(?:hält|halten|gibt|geben|betreut|leitet|koordiniert|unterrichtet)/;
 // In a teaching assignment the agent precedes the final participle. It
 // may be on another row, beyond an adverbial or missing from the PDF.
-const GERMAN_PASSIVE = /(?:wird|werden)\s+(?:[^.!?;:]*?\s+)?von/;
+const GERMAN_PASSIVE = /(?:wird|werden)\s+(?:[^.!?;:]*?\s+)?(?:von|durch)/;
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE.source})\b`;
 // In subject-first order the private span starts before the verb. Anchor it
 // at the sentence boundary and require a teaching activity as its object.
@@ -744,7 +747,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     ],
     inlineLabelPatterns: [
       /^Responsible(?:\s+lecturer)?$/i,
-      /^Lecturer(?:s)?$/i,
+      new RegExp(`^${LECTURER_LABEL.source}$`, "i"),
       /^Module\s+responsible$/i,
       new RegExp(`^${GERMAN_INLINE_STAFF_LABEL}$`, "iu"),
     ],
