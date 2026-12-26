@@ -9,6 +9,7 @@ import {
   summarizeStudentContext,
 } from "./context-summary";
 import { studentNavigation } from "./navigation";
+import { loadSidebarLive } from "./sidebar-live";
 import { StudentMain } from "./student-main";
 import { StudentSidebar } from "./student-sidebar";
 
@@ -40,12 +41,14 @@ export async function StudentFrame({
   actor: Actor;
   children: ReactNode;
 }) {
+  // Not awaited: the menu paints first and its foot streams in.
+  const live = loadSidebarLive(actor);
   const context = await loadContextSummary(actor);
   const navigation = studentNavigation(context?.degreePath);
   return (
     <CommandPaletteProvider navigation={navigation}>
       <div className="min-h-screen lg:flex">
-        <StudentSidebar context={context} navigation={navigation} />
+        <StudentSidebar context={context} navigation={navigation} live={live} />
         <StudentMain>{children}</StudentMain>
       </div>
     </CommandPaletteProvider>

@@ -356,12 +356,8 @@
     "sin_guiasSub": "Sin {count, plural, one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Sus bloques y citas siguen en el motor."
   },
   "StudentHomeSince": {
-    "title": "Desde tu última visita",
-    "ago": "({ago})",
     "analizado": "{destination} ya está analizado",
-    "fallido": "no se pudo analizar {destination}",
-    "guia_cambiada": "una guía de {destination} ha cambiado",
-    "plazo": "{label} vence en {days, plural, one {# día} other {# días}}"
+    "fallido": "No se pudo analizar {destination}"
   },
   "StudentHomeOnboarding": {
     "profileSavedHeading": "Perfil guardado",
@@ -485,6 +481,19 @@
     "sin_cubrirTitle": "Busca alternativa para {course}",
     "sin_cubrirBody": "Sin candidata con evidencia suficiente"
   },
+  "StudentHomeActivity": {
+    "title": "Actividad",
+    "today": "Hoy",
+    "empty": "Aquí verás tus análisis, los cambios en las guías y las versiones que guardes.",
+    "analizadoTitle": "{destination}, analizado",
+    "analizadoBody": "Ya puedes ver qué encaja con tus asignaturas",
+    "fallidoTitle": "No se pudo analizar {destination}",
+    "fallidoBody": "Puedes volver a intentarlo",
+    "guia_cambiadaTitle": "Ha cambiado una guía de {destination}",
+    "guia_cambiadaBody": "Su análisis queda pendiente de revisar",
+    "versionTitle": "Versión {version} de tu propuesta, guardada",
+    "versionBody": "Para {destination}"
+  },
   "StudentHomeSaved": {
     "title": "Tus destinos guardados",
     "compare": "{count, plural, one {Comparar} other {Comparar los #}}",
@@ -515,6 +524,21 @@
     "contextMissingTitle": "Tu perfil",
     "contextMissing": "Complétalo para empezar",
     "contextPeriod": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin indicar}}",
+    "account": "Tu cuenta",
+    "student": "Estudiante",
+    "back": "Volver a donde estabas",
+    "sidebar": "Menú completo",
+    "shrink": "Encoger el menú",
+    "expand": "Ampliar el menú",
+    "proposalLabel": "Tu propuesta para ",
+    "proposalState": "{state, select, saved {Versión {version} guardada} changes {Cambios sin guardar} other {Borrador}}",
+    "toReview": "{count, plural, one {análisis a revisar} other {análisis a revisar}}",
+    "notices": "Avisos",
+    "noticesCount": "{count, plural, one {requiere tu atención} other {requieren tu atención}}",
+    "noticesNow": "Requiere tu atención",
+    "noticesEmpty": "Nada pide tu atención ahora mismo.",
+    "noticesUnknown": "No hemos podido cargar tus avisos.",
+    "noticesNews": "Desde tu última visita",
     "accountSecurity": "Seguridad de la cuenta",
     "themeLabel": "Tema",
     "themeLight": "Claro",
@@ -1684,20 +1708,8 @@
     "search": "Ver"
   },
   "StudentHomeMatrix": {
-    "title": "Compara tus destinos",
-    "subtitle": "{courses, plural, one {# asignatura} other {# asignaturas}} en {destinations, plural, one {# destino} other {# destinos}} en estudio. Elige una celda para ver sus citas.",
-    "gridLabel": "Tus asignaturas en cada destino",
-    "originHeader": "Tu asignatura",
-    "coverage": "{value, select, disponible {guías publicadas} parcial {guías incompletas} sin_guias {sin guías publicadas} other {guías sin revisar}}",
-    "courseMeta": "{code} · {credits} {system}",
-    "cellContext": "{course} en {destination}: ",
     "status": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_evaluar {Sin evaluar} sin_cubrir {Sin candidata} sin_analisis {Sin analizar} analizando {Analizando…} fallido {No se pudo analizar} other {Sin evaluar}}",
-    "previous": "Resultado anterior",
-    "cellCredits": "{credits} {system}",
-    "cellBlock": "Bloque {index} con {courses}",
-    "inProposal": "En tu propuesta",
-    "review": "A revisar",
-    "doubts": "{count, plural, one {# duda} other {# dudas}}"
+    "review": "A revisar"
   },
   "StudentHomeEvidence": {
     "eyebrow": "Evidencia · {destination}",

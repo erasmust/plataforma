@@ -81,7 +81,14 @@ function useShortcutLabel(): string {
 }
 
 /** The search button of the sidebar, or an icon on phones. */
-export function CommandTrigger({ compact = false }: { compact?: boolean }) {
+export function CommandTrigger({
+  compact = false,
+  iconOnly = false,
+}: {
+  compact?: boolean;
+  /** In the narrow sidebar. */
+  iconOnly?: boolean;
+}) {
   const t = useTranslations("StudentCommands");
   const { open } = usePalette();
   const shortcut = useShortcutLabel();
@@ -104,17 +111,22 @@ export function CommandTrigger({ compact = false }: { compact?: boolean }) {
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onClick={open}
+      title={iconOnly ? t("label") : undefined}
       className="flex min-h-9 w-full items-center gap-2.5 rounded-[8px] px-[9px] text-left text-sm text-muted-foreground transition-colors hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <SearchIcon size={18} />
-      <span className="grow">
+      <span className={iconOnly ? "sr-only" : "grow"}>
         {t.rich("rail", {
           what: (chunks) => <span className="sr-only">{chunks}</span>,
         })}
       </span>
       <span
         aria-hidden="true"
-        className="shrink-0 font-data text-xs text-muted-foreground"
+        className={
+          iconOnly
+            ? "hidden"
+            : "shrink-0 font-data text-xs text-muted-foreground"
+        }
       >
         {shortcut}
       </span>

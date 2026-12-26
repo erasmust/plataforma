@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, Suspense, useEffect, useRef } from "react";
+import { Isotipo } from "../../../components/brand/isotipo";
 import { Logotipo } from "../../../components/brand/logotipo";
 import { SignOutButton } from "../../../components/sign-out-button";
 import { ThemeToggle } from "../../../components/theme-toggle";
 import { cn } from "../../../lib/utils";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
+import { MenuPopover } from "./menu-popover";
 import {
   ACCOUNT_SECURITY_PATH,
   isNavItemActive,
@@ -20,6 +22,9 @@ import {
   type StudentNavKey,
   sectionCurrent,
 } from "./navigation";
+import { Notices, ProposalCard, ReviewBadge } from "./sidebar-foot";
+import type { SidebarLive } from "./sidebar-live";
+import { useCanGoBack, useSlim } from "./sidebar-state";
 
 const ICON_PROPS = {
   width: 18,
@@ -92,21 +97,179 @@ function rowClass(active: boolean): string {
 type SidebarProps = {
   context: StudentContextSummary | null;
   navigation: readonly StudentNavItem[];
+  /** Streams in after the page: it never holds the menu back. */
+  live: Promise<SidebarLive | null>;
 };
+
+const TOOL = cn(
+  "flex size-[30px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-stone hover:text-foreground disabled:pointer-events-none disabled:opacity-35",
+  FOCUS,
+);
+
+/** «Volver»: the previous page of the area, as the browser button. */
+function BackButton({ pathname }: { pathname: string }) {
+  const t = useTranslations("StudentShell");
+  const router = useRouter();
+  const can = useCanGoBack(pathname);
+  return (
+    <button
+      type="button"
+      disabled={!can}
+      onClick={() => router.back()}
+      title={t("back")}
+      className={TOOL}
+    >
+      <span className="sr-only">{t("back")}</span>
+      <svg {...ICON_PROPS} aria-hidden="true">
+        <path d="M19 12H5m5-5-5 5 5 5" />
+      </svg>
+    </button>
+  );
+}
+
+/** The account: the student's profile, the theme, security and sign out. */
+function AccountMenu({
+  context,
+  pathname,
+  slim,
+  onNavigate,
+}: {
+  context: StudentContextSummary | null;
+  pathname: string;
+  slim: boolean;
+  onNavigate?: () => void;
+}) {
+  const t = useTranslations("StudentShell");
+  const securityActive = isNavItemActive(pathname, ACCOUNT_SECURITY_PATH);
+  const profileActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
+  const row = "min-h-11 lg:min-h-[38px]";
+  return (
+    <MenuPopover
+      label={t("account")}
+      title={slim ? t("account") : undefined}
+      buttonClassName={cn(
+        "flex w-full items-center gap-2.5 rounded-[8px] border bg-surface text-left text-foreground transition-colors hover:border-border-strong",
+        slim ? "justify-center p-1.5" : "px-2 py-[7px]",
+        FOCUS,
+      )}
+      button={
+        <>
+          <span
+            aria-hidden="true"
+            className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text"
+          >
+            <svg {...ICON_PROPS} aria-hidden="true">
+              <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" />
+            </svg>
+          </span>
+          <span
+            className={
+              slim ? "sr-only" : "flex min-w-0 grow flex-col leading-[1.25]"
+            }
+          >
+            <span className="sr-only">{t("account")}: </span>
+            <span className="truncate text-sm font-semibold">
+              {context?.degree ?? context?.institution ?? t("student")}
+            </span>{" "}
+            <span className="truncate text-[13px] text-muted-foreground">
+              {context ? t("student") : t("contextMissing")}
+            </span>
+          </span>
+          {slim ? null : (
+            <svg
+              {...ICON_PROPS}
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="shrink-0 text-muted-foreground"
+            >
+              <path d="M7 10l5 5 5-5" />
+            </svg>
+          )}
+        </>
+      }
+    >
+      {(close) => {
+        const go = () => {
+          close();
+          onNavigate?.();
+        };
+        return (
+          <>
+            <Link
+              href={STUDENT_CONTEXT_PATH}
+              onNavigate={go}
+              aria-current={profileActive ? "page" : undefined}
+              className={cn(
+                "flex flex-col rounded-[8px] px-3 py-2.5 leading-[1.4] hover:bg-soft",
+                FOCUS,
+              )}
+            >
+              <span className="text-xs text-accent-text">
+                {context ? t("contextTitle") : t("contextMissingTitle")}
+              </span>{" "}
+              <span className="text-sm font-semibold wrap-anywhere">
+                {context
+                  ? (context.degree ?? context.institution)
+                  : t("contextMissing")}
+              </span>{" "}
+              {context ? (
+                <span className="text-xs wrap-anywhere text-muted-foreground">
+                  {[
+                    context.degree ? context.institution : null,
+                    context.academicYear,
+                    t("contextPeriod", { value: context.period }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              ) : null}
+            </Link>
+            <div className="my-1.5 border-t" />
+            <div className="px-2 py-1">
+              <ThemeToggle />
+            </div>
+            <div className="my-1.5 border-t" />
+            <Link
+              href={ACCOUNT_SECURITY_PATH}
+              onNavigate={go}
+              aria-current={securityActive ? "page" : undefined}
+              className={cn(rowClass(securityActive), row)}
+            >
+              <svg {...ICON_PROPS} aria-hidden="true">
+                <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+              </svg>
+              {t("accountSecurity")}
+            </Link>
+            <SignOutButton className={cn(rowClass(false), row)}>
+              <svg {...ICON_PROPS} aria-hidden="true">
+                <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
+              </svg>
+            </SignOutButton>
+          </>
+        );
+      }}
+    </MenuPopover>
+  );
+}
 
 function SidebarContent({
   context,
   navigation,
+  live,
   pathname,
+  slim = false,
+  onSlim,
   onClose,
 }: SidebarProps & {
   pathname: string;
+  /** Only the icons, on wide screens. */
+  slim?: boolean;
+  onSlim?: () => void;
   /** Only in the drawer: closes it, also after choosing a page. */
   onClose?: () => void;
 }) {
   const t = useTranslations("StudentShell");
-  const contextActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
-  const securityActive = isNavItemActive(pathname, ACCOUNT_SECURITY_PATH);
   const sections = navigation.filter((item) => !item.parent);
 
   function link(item: StudentNavItem) {
@@ -119,14 +282,21 @@ function SidebarContent({
         href={item.href}
         onNavigate={onClose}
         aria-current={onPage ? "page" : active ? "true" : undefined}
+        title={slim ? t(item.key) : undefined}
         className={cn(
-          rowClass(active),
-          "min-h-11 lg:min-h-[34px]",
-          !active && open && "text-foreground",
+          rowClass(active || (slim && open)),
+          item.parent ? "min-h-11 lg:min-h-[31px]" : "min-h-11 lg:min-h-[34px]",
+          slim && "relative justify-center px-0",
+          !active && open && "font-semibold text-foreground",
         )}
       >
         {item.parent ? null : ICONS[item.key]}
-        <span>{t(item.key)}</span>
+        <span className={slim ? "sr-only" : "grow"}>{t(item.key)}</span>
+        {item.key === "courses" ? (
+          <Suspense fallback={null}>
+            <ReviewBadge live={live} slim={slim} />
+          </Suspense>
+        ) : null}
       </Link>
     );
   }
@@ -134,13 +304,14 @@ function SidebarContent({
   return (
     <div
       className={cn(
-        "flex min-h-full flex-col px-2.5 pb-2.5",
+        "flex min-h-full flex-col pb-2.5",
+        slim ? "px-2" : "px-2.5",
         onClose ? "pt-2" : "pt-3",
       )}
     >
-      {/* The close button goes first, so the drawer opens with the focus on it. */}
-      <div className="mb-2.5 flex min-h-9 flex-row-reverse items-center justify-between">
-        {onClose ? (
+      {onClose ? (
+        // The close button goes first, so the drawer opens with the focus on it.
+        <div className="mb-2 flex min-h-9 flex-row-reverse items-center justify-between">
           <button
             type="button"
             onClick={onClose}
@@ -163,84 +334,82 @@ function SidebarContent({
               <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
             </svg>
           </button>
-        ) : null}
-        <Link
-          href={STUDENT_HOME_PATH}
-          onNavigate={onClose}
+          <Link
+            href={STUDENT_HOME_PATH}
+            onNavigate={onClose}
+            className={cn(
+              "mr-auto flex min-h-11 items-center rounded-md px-2",
+              FOCUS,
+            )}
+          >
+            <Logotipo label={t("logoLabel")} width={104} height={26} />
+          </Link>
+        </div>
+      ) : (
+        <div
           className={cn(
-            "mr-auto flex items-center rounded-md px-2",
-            onClose && "min-h-11",
-            FOCUS,
+            "mb-2 flex items-center",
+            slim ? "flex-col gap-1.5" : "h-9 gap-0.5",
           )}
         >
-          <Logotipo label={t("logoLabel")} width={104} height={26} />
-        </Link>
-      </div>
+          <Link
+            href={STUDENT_HOME_PATH}
+            className={cn(
+              "flex items-center rounded-md",
+              slim ? "size-9 justify-center" : "mr-auto px-2",
+              FOCUS,
+            )}
+          >
+            {slim ? (
+              <Isotipo label={t("logoLabel")} size={26} />
+            ) : (
+              <Logotipo label={t("logoLabel")} width={104} height={26} />
+            )}
+          </Link>
+          <BackButton pathname={pathname} />
+          <button
+            type="button"
+            onClick={onSlim}
+            aria-expanded={!slim}
+            title={t(slim ? "expand" : "shrink")}
+            className={TOOL}
+          >
+            <span className="sr-only">{t("sidebar")}</span>
+            <svg {...ICON_PROPS} aria-hidden="true">
+              <path d="M4 5h16v14H4zM10 5v14" />
+            </svg>
+          </button>
+        </div>
+      )}
 
-      <Link
-        href={STUDENT_CONTEXT_PATH}
+      <AccountMenu
+        context={context}
+        pathname={pathname}
+        slim={slim}
         onNavigate={onClose}
-        aria-current={contextActive ? "page" : undefined}
-        className={cn(
-          "flex items-center gap-1 rounded-[8px] border bg-surface py-[7px] pr-1.5 pl-2.5 text-foreground transition-colors hover:border-border-strong",
-          FOCUS,
-          contextActive && "border-accent-text",
-          !context && "border-dashed border-border-strong",
-        )}
-      >
-        <span className="flex min-w-0 grow flex-col leading-[1.3]">
-          <span className="sr-only">
-            {context ? t("contextTitle") : t("contextMissingTitle")}
-          </span>{" "}
-          {context ? (
-            <>
-              <span className="text-sm leading-[18px] font-semibold wrap-anywhere">
-                {context.degree ?? context.institution}
-              </span>{" "}
-              <span className="text-xs wrap-anywhere text-muted-foreground">
-                {[
-                  context.degree ? context.institution : null,
-                  context.academicYear,
-                  t("contextPeriod", { value: context.period }),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </>
-          ) : (
-            <span className="text-sm font-semibold">{t("contextMissing")}</span>
-          )}
-        </span>
-        <svg
-          {...ICON_PROPS}
-          width={16}
-          height={16}
-          aria-hidden="true"
-          className="shrink-0 text-muted-foreground"
-        >
-          <path d="M10 7l5 5-5 5" />
-        </svg>
-      </Link>
+      />
 
       {onClose ? (
         <div className="h-3" />
       ) : (
-        <div className="mt-2.5 mb-3">
-          <CommandTrigger />
+        <div className="mt-2 mb-3">
+          <CommandTrigger iconOnly={slim} />
         </div>
       )}
 
       <nav aria-label={t("navLabel")}>
         <ul className="flex flex-col gap-px">
           {sections.map((section) => {
-            const children = navigation.filter(
-              (item) => item.parent === section.key,
-            );
+            // The open section shows its pages; the rest stay one line.
+            const children =
+              !slim && sectionCurrent(pathname, section, navigation)
+                ? navigation.filter((item) => item.parent === section.key)
+                : [];
             return (
               <li key={section.key}>
                 {link(section)}
                 {children.length > 0 ? (
-                  <ul className="mt-px mb-1 ml-[18px] flex flex-col gap-px border-l pl-2">
+                  <ul className="mt-px mb-2 ml-[17px] flex flex-col gap-px border-l border-border-strong pl-[9px]">
                     {children.map((item) => (
                       <li key={item.key}>{link(item)}</li>
                     ))}
@@ -253,27 +422,21 @@ function SidebarContent({
       </nav>
 
       <div className="mt-auto flex flex-col gap-px pt-6">
-        <div className="mb-2">
-          <ThemeToggle />
-        </div>
-        <Link
-          href={ACCOUNT_SECURITY_PATH}
-          onNavigate={onClose}
-          aria-current={securityActive ? "page" : undefined}
-          className={cn(rowClass(securityActive), "min-h-11 lg:min-h-[34px]")}
-        >
-          <svg {...ICON_PROPS} aria-hidden="true">
-            <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
-          </svg>
-          {t("accountSecurity")}
-        </Link>
-        <SignOutButton
-          className={cn(rowClass(false), "min-h-11 lg:min-h-[34px]")}
-        >
-          <svg {...ICON_PROPS} aria-hidden="true">
-            <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
-          </svg>
-        </SignOutButton>
+        <Suspense fallback={null}>
+          <ProposalCard live={live} slim={slim} onNavigate={onClose} />
+        </Suspense>
+        <Suspense fallback={<div className="min-h-11 lg:min-h-[34px]" />}>
+          <Notices
+            live={live}
+            slim={slim}
+            onNavigate={onClose}
+            rowClass={cn(
+              rowClass(false),
+              "min-h-11 lg:min-h-[34px]",
+              slim && "justify-center px-0",
+            )}
+          />
+        </Suspense>
       </div>
     </div>
   );
@@ -346,6 +509,7 @@ function BottomBar({
 export function StudentSidebar(props: SidebarProps) {
   const t = useTranslations("StudentShell");
   const pathname = usePathname();
+  const [slim, toggleSlim] = useSlim();
   const drawer = useRef<HTMLDialogElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const focusScrollTop = useRef(0);
@@ -359,7 +523,11 @@ export function StudentSidebar(props: SidebarProps) {
       // Hiding a modal with CSS alone leaves the rest of the page inert.
       if (desktop.clientWidth) {
         panel.close();
-        desktop.querySelector<HTMLAnchorElement>("a[aria-current]")?.focus();
+        // The profile and the security page are inside the closed account menu.
+        (
+          desktop.querySelector<HTMLElement>("nav a[aria-current]") ??
+          desktop.querySelector<HTMLElement>("button[popovertarget]")
+        )?.focus();
         return;
       }
 
@@ -436,9 +604,17 @@ export function StudentSidebar(props: SidebarProps) {
 
       <aside
         ref={sidebar}
-        className="sticky top-0 hidden h-screen w-[236px] shrink-0 overflow-y-auto border-r bg-background lg:block"
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 overflow-x-hidden overflow-y-auto border-r bg-background lg:block",
+          slim ? "w-[60px]" : "w-[236px]",
+        )}
       >
-        <SidebarContent {...props} pathname={pathname} />
+        <SidebarContent
+          {...props}
+          pathname={pathname}
+          slim={slim}
+          onSlim={toggleSlim}
+        />
       </aside>
     </>
   );

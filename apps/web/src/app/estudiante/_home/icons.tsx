@@ -6,6 +6,9 @@ const PATHS = {
   check: "M5 12.5 10 17 19 7",
   plus: "M12 5v14M5 12h14",
   chevron: "M7 10l5 5 5-5",
+  document: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  bookmark: "M7 4h10v16l-5-4-5 4z",
+  alert: "M12 4 3 20h18zM12 10v4M12 17v.01",
   pin: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 } as const;
 

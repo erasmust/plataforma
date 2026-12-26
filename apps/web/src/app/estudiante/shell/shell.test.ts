@@ -16,6 +16,7 @@ import {
   sectionCurrent,
   studentNavigation,
 } from "./navigation";
+import { visit } from "./sidebar-state";
 
 describe("student navigation", () => {
   it("lists five sections and keeps the study plan tools below theirs", () => {
@@ -217,5 +218,18 @@ describe("context summary", () => {
         (item) => item.key === "sources",
       )?.href,
     ).toBe("/catalogo");
+  });
+});
+
+describe("the trail behind «Volver»", () => {
+  it("adds pages, ignores the same one and goes back one at a time", () => {
+    let trail = visit([], "/estudiante");
+    trail = visit(trail, "/estudiante");
+    expect(trail).toEqual(["/estudiante"]);
+    trail = visit(visit(trail, "/a"), "/b");
+    expect(trail).toEqual(["/estudiante", "/a", "/b"]);
+    expect(visit(trail, "/a", true)).toEqual(["/estudiante", "/a"]);
+    // A link to the page before is a step forward: there is more to go back.
+    expect(visit(trail, "/a")).toEqual(["/estudiante", "/a", "/b", "/a"]);
   });
 });
