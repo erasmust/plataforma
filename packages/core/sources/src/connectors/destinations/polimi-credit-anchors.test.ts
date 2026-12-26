@@ -251,12 +251,24 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
             previous + matchingTitle,
             previous + matchingTitle + courseType + separator,
             previous + matchingTitle + academicYear,
+            previous + courseType + row("Title", "FIRST MODULE") + academicYear,
             foreignId + datedTitle + foreignCredits + separator + matchingTitle,
+            "<tr><td>ID Code</td><td>045678</td><td>Cfu</td><td>8.00</td></tr>" +
+              matchingTitle,
           ].map((rows) => [
             planWithRows(courseFirst, rows + competingCredits),
             "</section>",
           ]);
         }),
+        [
+          inertPlan(
+            "<tr><th>Programme</th><th>Course</th><th>Cfu</th></tr>" +
+              "<tr><td>Plan B</td><td>045678 - OTHER MODULE</td><td>8.00</td></tr>" +
+              matchingTitle +
+              competingCredits,
+          ),
+          "</section>",
+        ],
         ...[false, true].flatMap((courseFirst) =>
           [
             courseType + planRecord(courseFirst, "012<br>345 - FIRST MODULE"),
