@@ -1540,6 +1540,54 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
 });
 
 describe("FU-08 · qualified teaching language", () => {
+  const methods = "Lehr- und Lernformen";
+  const declaration = "Die Unterrichtssprache ist Englisch";
+  const condition = "wenn genügend Teilnehmende Englisch sprechen.";
+
+  async function checkConditionalLanguage(
+    rows: string[][],
+    evidence: { page: number; text: string }[],
+  ) {
+    const pages = rows.map((lines, index) => [
+      ...(index === 0
+        ? [
+            "Modulnummer: SYN42",
+            "Modulname: Synthetisches Modul",
+            "Leistungspunkte und Noten: 6 Leistungspunkte",
+            "Inhalte: Studierende testen Modelle.",
+          ]
+        : []),
+      ...lines,
+      ...(index === rows.length - 1 ? ["Arbeitsaufwand: 90 Stunden"] : []),
+    ]);
+    const { result } = await checkPdfEvidence(pages, "languages", evidence);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+  }
+
+  it.each([
+    ["Lclean", methods, declaration, ""],
+    ["Lgap", methods, declaration, "\nDozent: Ficticio Uno"],
+    ["Lmail", methods, declaration, " ficticio@example.test"],
+    ["Lmail row", methods, declaration, "\nficticio@example.test"],
+    ["Lgap dedicated", "Lehrsprache", "Englisch", "\nDozent: Ficticio Uno"],
+    ["Lmail dedicated", "Lehrsprache", "Englisch", "\nficticio@example.test"],
+  ])(
+    "quotes only contiguous original language spans in %s",
+    async (_, label, start, gap) => {
+      await checkConditionalLanguage(
+        [[label, ...`${start},${gap}`.split("\n"), condition]],
+        [
+          { page: 1, text: start },
+          { page: 1, text: condition },
+        ],
+      );
+    },
+  );
+
   it("withholds a conditional value under a dedicated German language label", async () => {
     const declaration = "Englisch, je nach Teilnehmern.";
     const bytes = buildSyntheticPdf({
