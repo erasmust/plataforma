@@ -477,18 +477,25 @@ test("student launches an analysis, sees progress, reads verified evidence and d
       name: `Bloques y asignaturas de ${scenario.destinationName}`,
     })
     .getByRole("link");
+  // The course of the question opens the list; Escape gives the focus back.
+  const coursePart = page.getByRole("button", {
+    name: "Bases de Datos Ficticia",
+  });
+  await expect(rows).toHaveCount(0);
+  await coursePart.click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
+  await checkAxe(page);
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(0);
+  await expect(coursePart).toBeFocused();
   const detail = page.locator("section[aria-labelledby=detalle]");
   await expect(
     detail.getByRole("heading", { level: 2, name: /Database Systems E2E/ }),
   ).toBeVisible();
   await expect(detail.getByText("Recomendada", { exact: true })).toBeVisible();
-  // Enter on the open row takes the focus to the heading, past the status: the
-  // heading is described by it.
+  // The heading is described by the status that comes before it.
   const detailHeading = detail.getByRole("heading", { level: 2 });
-  await rows.first().press("Enter");
-  await expect(detailHeading).toBeFocused();
   await expect(detailHeading).toHaveAccessibleDescription(/^Recomendada/);
   await expect(detailHeading).not.toHaveAccessibleDescription(/A revisar/);
   await expect(detail.getByText(scenario.destinationQuote)).toBeVisible();
@@ -496,9 +503,6 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   const rules = detail.getByRole("region", { name: "Normas que se aplican" });
   await expect(rules).toContainText("Comprobación automática");
   await expect(rules.getByRole("listitem")).toHaveCount(3);
-  await expect(
-    detail.getByRole("heading", { name: "Qué relaciona la lectura" }),
-  ).toBeVisible();
   await expect(detail).toContainText(
     "Lectura automática. Las citas mostradas están comprobadas en el texto original.",
   );
@@ -509,7 +513,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
       "El temario del destino cubre el modelo relacional, SQL y transacciones ACID.",
     ),
   ).toBeVisible();
-  await expect(detail).toContainText("Recomendada: hay citas verificadas");
+  await expect(detail).toContainText("Hay citas verificadas");
   await expect(
     detail.getByText(
       "Confirmar con coordinación el idioma de las sesiones prácticas.",
@@ -610,7 +614,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
       name: `Bloques y asignaturas de ${scenario.destinationName}`,
     })
     .getByRole("link");
+  await page.getByRole("button", { name: "Bases de Datos Ficticia" }).click();
   await expect(reviewRows.first()).toContainText("A revisar");
+  await page.keyboard.press("Escape");
   const reviewDetail = page.locator("section[aria-labelledby=detalle]");
   await expect(
     reviewDetail.getByRole("heading", { level: 2 }),
@@ -761,11 +767,16 @@ test("the partial reading keeps its evidence when the student deletes the select
       name: `Bloques y asignaturas de ${scenario.destinationName}`,
     })
     .getByRole("link");
+  const coursePart = page
+    .getByRole("heading", { level: 1 })
+    .getByRole("button")
+    .nth(1);
+  await coursePart.click();
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
-  await expect(rows.nth(1)).toContainText("Sin bloque");
+  await expect(rows.nth(1)).toContainText("Sin evaluar");
   await expect(page.locator("section[aria-labelledby=detalle]")).toContainText(
-    "Sin evaluar: no hubo lectura automática de las guías",
+    "No hubo lectura automática de las guías",
   );
   // Without a reading the page says so, and vouches for no quote.
   const main = page.getByRole("main");
@@ -787,10 +798,13 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(rows.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\?bloque=curso-/);
+  // The panel closes with the choice made and the focus stays in the question.
+  await expect(rows).toHaveCount(0);
+  await expect(coursePart).toBeFocused();
+  await coursePart.click();
   await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
-  await expect(page.locator("#detalle")).toBeFocused();
-  await expect(rows.nth(1)).toContainText("Sin evaluar");
   await expect(rows.nth(1)).not.toContainText("Sin candidata");
+  await page.keyboard.press("Escape");
   const uncoveredDetail = page.locator("section[aria-labelledby=detalle]");
   await expect(uncoveredDetail).toContainText(scenario.destinationName);
   await expect(uncoveredDetail).toContainText(
@@ -814,6 +828,8 @@ test("the partial reading keeps its evidence when the student deletes the select
   await page.keyboard.press("Escape");
   await expect(palette).toBeHidden();
   await page.goBack();
+  await expect(page).not.toHaveURL(/bloque=/);
+  await coursePart.click();
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
 
   const deleted = await page.request.delete("/api/estudiante/contexto");

@@ -755,22 +755,35 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       detail.getByRole("heading", { level: 2, name: /^Sistemas Operativos/ }),
     ).toBeFocused();
 
-    // On a phone the chosen block opens in the same bottom sheet as the home.
+    // On a phone the course is changed in the question, like everywhere.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    const rows = page.locator("a[data-block-row]");
+    const question = page.getByRole("heading", { level: 1 });
+    await question.getByRole("button", { name: "Sistemas Operativos" }).click();
+    const rows = page
+      .getByRole("list", { name: "Bloques y asignaturas de Bolonia" })
+      .getByRole("link");
     await expect(rows).toHaveCount(4);
     await rows.filter({ hasText: "Ingeniería del Software" }).click();
-    const sheet = page.getByRole("dialog", {
-      name: "Ingeniería del Software en Bolonia (demostración)",
-    });
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText(
+    await expect(
+      question.getByRole("button", { name: "Ingeniería del Software" }),
+    ).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    await expect(detail).toContainText(
       "El motor no propone ninguna asignatura de Bolonia (demostración) con cita suficiente.",
     );
     await expectNoAxeViolations(page);
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
+
+    // Another destination keeps the course of the question.
+    await question.getByRole("button", { name: /^Bolonia/ }).click();
+    await page
+      .getByRole("list", { name: "Destinos analizados" })
+      .getByRole("link", { name: /^Brno/ })
+      .click();
+    await expect(question.getByRole("button", { name: /^Brno/ })).toBeVisible();
+    await expect(
+      question.getByRole("button", { name: "Ingeniería del Software" }),
+    ).toBeVisible();
 
     // «Tus análisis»: one row per destination in study, with its status.
     await page.setViewportSize({ width: 1440, height: 1000 });
