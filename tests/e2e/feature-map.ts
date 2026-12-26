@@ -232,6 +232,30 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
       "student compares studied destinations with viability, unknown metadata kept as No confirmado, sourced deadlines, WCAG 2.2 AA, and private isolation",
   },
   {
+    route: "/estudiante/comparar/mapa",
+    actor: "student",
+    status: "covered",
+    spec: "student-destinations.spec.ts",
+    testName:
+      "the map says in which countries a course fits, with the list beside it (M7-05)",
+  },
+  {
+    route: "/estudiante/comparar/guardados",
+    actor: "student",
+    status: "covered",
+    spec: "student-destinations.spec.ts",
+    testName:
+      "the saved destinations keep notes, up to three finalists and a way back (M6-25)",
+  },
+  {
+    route: "/estudiante/comparar/frente-a-frente",
+    actor: "student",
+    status: "covered",
+    spec: "student-destinations.spec.ts",
+    testName:
+      "the table shows how each course fits and compares destinations side by side by keyboard and on a phone (M6-20)",
+  },
+  {
     route: "/estudiante/contexto",
     actor: "student",
     status: "covered",
