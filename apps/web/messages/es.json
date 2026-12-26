@@ -1136,15 +1136,15 @@
     "generalDoubts": "Dudas generales"
   },
   "StudentMotorList": {
-    "eyebrow": "Motor de equivalencias",
     "title": "Tus análisis",
-    "lede": "Cada destino que estudias, con el resultado de su último análisis. Abre uno para ver sus bloques, sus citas y qué ha cambiado.",
+    "lede": "El último resultado de cada destino que estudias, con sus citas y sus dudas.",
     "listHeading": "Destinos y análisis",
+    "loading": "Cargando tus análisis…",
     "empty": "Todavía no estudias ningún destino ni has pedido ningún análisis.",
     "notInStudy": "Fuera de tus destinos",
     "status": "{value, select, completado {Completado} a_revisar {A revisar} parcial {Sin IA: sin evaluar} analizando {Analizando…} fallido {No se pudo analizar} other {Sin analizar}}",
     "requestHeading": "Analizar otro destino",
-    "figure": "{recommended}/{total} {system}",
+    "figure": "{recommended} de {total} {system}",
     "figureLabel": "recomendados"
   },
   "StudentProposals": {
