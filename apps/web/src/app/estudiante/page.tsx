@@ -31,8 +31,9 @@ function single(value: string | string[] | undefined): string | null {
 /**
  * Student home (M6-04, layout of M6-19). `?destino=` and `?asignatura=` only choose among the
  * student's own destinations and courses (getStudentHome ignores the rest).
- * The main piece holds the headline and the next step, with the credits, what
- * is pending and the proposal below and the dates beside them; then the matrix
+ * The main piece holds the headline and the next step, with the dates and the
+ * proposal beside it, as tall as it is; below, across the page, what is
+ * pending and the credits; then the matrix
  * with its evidence, and the fixed notice, always last. A first visit gets
  * HomeOnboarding instead. The data streams in behind a skeleton of the same
  * shape; client feedback lives in HomeInteractions.
@@ -95,15 +96,12 @@ async function HomeContent({
           <HomeGreeting home={home} now={now} />
           <HomeStart home={home} />
           <div className="@container">
-            <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_264px] @4xl:grid-rows-[auto_auto_1fr] @4xl:gap-x-8">
+            <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_296px]">
               <HomeHero home={home} />
-              <HomeSemester home={home} now={now} />
-              <HomeDeadlines
-                home={home}
-                className="@4xl:col-start-2 @4xl:row-span-3 @4xl:row-start-1"
-              />
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-6">
-                <HomeAlerts home={home} />
+              <HomeAlerts home={home} className="@4xl:col-span-2" />
+              <HomeSemester home={home} now={now} className="@4xl:col-span-2" />
+              <div className="grid gap-6 @2xl:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] @4xl:col-start-2 @4xl:row-start-1 @4xl:flex @4xl:flex-col">
+                <HomeDeadlines home={home} className="@4xl:grow" />
                 <HomeProposal home={home} />
               </div>
             </div>
