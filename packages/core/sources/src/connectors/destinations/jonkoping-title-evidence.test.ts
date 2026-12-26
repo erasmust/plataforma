@@ -308,8 +308,12 @@ describe("FU-04 · course title evidence", () => {
     ["A: + 2", true],
     ["A: 2", true],
     ["A: hp", true],
+    ["A: hours", true],
+    ["A: Synthetic 2 + 3", true],
     ["A: Synthetic Graphs, 6 hp", true],
     ["A: Synthetic Graphs +", false],
+    ["Graphs: 2 hp +", false],
+    ["2.5 and", false],
     ["2 hp +", false],
   ] as const)(
     "keeps a removed operand next to an ambiguous marked name (%s, removed first %s) partial",
@@ -340,6 +344,20 @@ describe("FU-04 · course title evidence", () => {
       expect(fp.fileSha256).not.toBe(baseline.fileSha256);
     },
   );
+
+  it.each([
+    '<p class="huvudBenamning">A: Synthetic Graphs</p><p class="huvudBenamning">Other</p>',
+    '<p><span class="huvudBenamning">A</span>: Synthetic Graphs</p>',
+  ])("requires a unique whole title to disambiguate %s", async (body) => {
+    const observed = await inspect(splitCopy + body);
+    expectMissing(observed);
+    expect(observed.result.fields.credits).toBeNull();
+    expect(observed.result.qualityReport.reasons).toContain(
+      "doubtful:credits:unlocatable_evidence",
+    );
+    const fp = await computeFingerprints(observed.input, normalizer);
+    expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+  });
 
   it.each([
     [publicTitle + credits, removedOperand],
