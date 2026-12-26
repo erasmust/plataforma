@@ -279,6 +279,157 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ).toEqual(["Deutsch"]);
   });
 
+  const protectedContents = [
+    "Responsible lecturer",
+    "PrivateX",
+    "Inhalte",
+    "Das Modul behandelt Algorithmen.",
+  ];
+  const timed = "Die Vorlesung wird um 10:30 Uhr von MarkerX gehalten.";
+  const teaching = "Lehr- und Lernformen";
+  const dedicated = "Unterrichtssprache: Deutsch.";
+  const frequency = "Häufigkeit des Moduls: Im Winter";
+
+  it.each([
+    [frequency, timed],
+    [teaching, null, teaching, timed],
+    [dedicated, null, "Inhalte", timed],
+    [
+      dedicated,
+      null,
+      "Inhalte",
+      "Die Vorlesung wird am 1. Dez. von MarkerX gehalten.",
+    ],
+    [
+      dedicated,
+      null,
+      "Inhalte",
+      "Die Vorlesung wird ggf. von MarkerX gehalten.",
+    ],
+    [dedicated, null, "Inhalte", "MarkerX"],
+    [teaching, null, teaching, "MarkerX"],
+    [frequency, "MarkerX"],
+    ["Modulname: Testmodul", "MarkerX"],
+    ["Arbeitsaufwand: 80 Stunden", "MarkerX"],
+    ["Qualifikationsziele", "MarkerX"],
+  ])(
+    "rechecks staff continuity through %s and later rows %s",
+    async (...tail) => {
+      const make = (name: string, subject = "Algorithmen") => {
+        const pages: string[][] = [
+          [
+            "Module number: SYN42",
+            "Module name: Fictional Systems",
+            "Credits and grades 4 credit points.",
+            "Content A synthetic experiment.",
+          ],
+        ];
+        for (const row of [...protectedContents, ...tail]) {
+          if (row === null) pages.push([]);
+          else
+            pages
+              .at(-1)
+              ?.push(
+                row.replace("MarkerX", name).replace("Algorithmen", subject),
+              );
+        }
+        return { ...source, bytes: buildSyntheticPdf({ pages }) };
+      };
+      const input = make("MarkerX");
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toMatch(/PrivateX|MarkerX/);
+      expect(text).toContain("Das Modul behandelt Algorithmen.");
+      expect(result.qualityReport.needsReview).toBe(true);
+      const before = await computeFingerprints(input, normalizer);
+      const renamed = await computeFingerprints(make("MarkerY"), normalizer);
+      const changed = await computeFingerprints(
+        make("MarkerX", "Datenmodelle"),
+        normalizer,
+      );
+      expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(renamed.normalizerVersion).toBe(before.normalizerVersion);
+      expect(before.normalizedTextSha256).toBe(renamed.normalizedTextSha256);
+      expect(before.normalizedTextSha256).not.toBe(
+        changed.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    [timed],
+    ["The module is taught at 10:30 by MarkerX."],
+    ["The lectures are given on Dec. 1 by MarkerX."],
+    ["This course is run by MarkerX."],
+    ["MarkerX teaches this module."],
+    ["MarkerX teaches both lectures."],
+    ["MarkerX hält Vorlesungen."],
+    ["MarkerX hält eine Vorlesung."],
+    ["Die Vorlesung findet unter Leitung von MarkerX statt."],
+    ["Lehrverantwortliche: MarkerX"],
+    ["Lehrperson(en): MarkerX"],
+    [
+      "Die Vorlesung wird um 10:30 Uhr",
+      "hidden@example.test",
+      "von MarkerX gehalten.",
+    ],
+    [
+      "Die Vorlesung wird am 2. Jan.",
+      "hidden@example.test",
+      "von MarkerX gehalten.",
+    ],
+  ])("removes complete attributions including %s", async (...rows) => {
+    const make = (name: string) =>
+      guide(rows.map((row) => row.replace("MarkerX", name)));
+    const input = make("MarkerX");
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(input)]),
+    ).not.toMatch(/MarkerX|hidden@/);
+    expect(result.fields.contents).toContain(
+      "Das Modul behandelt Algorithmen.",
+    );
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizedTextSha256,
+    ).toBe(
+      (await computeFingerprints(make("MarkerY"), normalizer))
+        .normalizedTextSha256,
+    );
+  });
+
+  it.each(["Inhalte", "Contents"])(
+    "checks an agent after a new page under %s",
+    async (heading) => {
+      const input = guide(
+        ["Die Vorlesung wird um 10:30 Uhr"],
+        [heading, "von MarkerX gehalten.", "Studierende testen Modelle."],
+      );
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toContain("MarkerX");
+      expect(text).toContain("Studierende testen Modelle.");
+      expect(
+        result.fragments.some(
+          (f) =>
+            f.locator.page === 2 && f.text === "Studierende testen Modelle.",
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each([
+    "Die Vorlesung wird um 10:30 Uhr angeboten.",
+    "The module is taught in English.",
+  ])(
+    "retains a complete sentence without an attribution in %s",
+    async (line) => {
+      const input = guide([line, "Von Datenmodellen zu Algorithmen."]);
+      expect(await normalizer.normalize(input)).toContain(
+        [line, "Von Datenmodellen zu Algorithmen."].join("\n"),
+      );
+    },
+  );
+
   const attributedRows = [
     "Die Vorlesung wird am 1. Mai von MarkerX gehalten.",
     "Vorlesung - Dozent MarkerX",
@@ -1044,7 +1195,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.20");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.21");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1070,7 +1221,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.20");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.21");
   });
 
   it.each([

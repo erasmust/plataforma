@@ -630,10 +630,17 @@ function wrappedNameSuffixes(
       const next = sections[i];
       if (
         !next ||
-        !sameLanguageHeading(
-          first.heading,
-          next.heading,
-          rules.pdfLanguageHeadingGroups,
+        !(
+          sameLanguageHeading(
+            first.heading,
+            next.heading,
+            rules.pdfLanguageHeadingGroups,
+          ) ||
+          sameLanguageHeading(
+            first.heading,
+            next.heading,
+            rules.pdfStaffHeadingGroups,
+          )
         )
       )
         break;
@@ -1144,6 +1151,12 @@ export function sanitizeDocumentPii(
           previous.heading,
           section.heading,
           rules?.pdfStaffHeadingGroups,
+        ) ||
+        !section.heading ||
+        !rules?.pdfStaffFollowUp?.(
+          section.heading,
+          section.lines,
+          previous.heading,
         ));
     if (name && inheritsProtectedField) name.active = true;
     verifyContinuation = false;

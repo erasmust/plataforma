@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.20";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.21";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -37,7 +37,7 @@ const GERMAN_STAFF_HEADING = new RegExp(
 );
 // Role stems can be uninflected labels or inflected nouns. Keep the
 // delimiters outside the stem so unrelated compounds remain intact.
-const TEACHING_ROLE = `(?:(?:(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end|Lehrbeauftragt)(?:en|${RESPONSIBLE_SUFFIX})|Lehr(?:kraft|kräfte|personal)|(?:Lehr|Ansprech)person(?:en)?|(?:Modul)?(?:verantwortlich(?:en)?|betreuer${FEMININE_SUFFIX}|leitung|tutor(?:en|${FEMININE_SUFFIX})))`;
+const TEACHING_ROLE = `(?:(?:(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end|Lehrbeauftragt)(?:en|${RESPONSIBLE_SUFFIX})|Lehr(?:kraft|kräfte|personal|verantwortlich${RESPONSIBLE_SUFFIX})|(?:Lehr|Ansprech)person(?:en|\\(en\\))?|(?:Modul)?(?:verantwortlich(?:en)?|betreuer${FEMININE_SUFFIX}|leitung|tutor(?:en|${FEMININE_SUFFIX})))`;
 // A row ending at the separator (or its dash) is a bare label awaiting
 // continuation. Keep the two source rows separate for literal citations.
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL}|${TEACHING_ROLE})(?:${STAFF_SEPARATOR}$)?`;
@@ -63,19 +63,21 @@ const STAFF_ROLE =
 const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source})\s*\)(?:\s*[:：\p{Dash}]|(?=[ \t]+\S)|$)`;
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
-// A date or abbreviation inside the adjunct can contain a full stop.
-// Neither a new sentence nor a different field may supply the agent.
-const ADJUNCT = String.raw`(?:(?:[^.!?;:]|(?<=\d|\b\p{L})\.)*?\s)?`;
-const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+${ADJUNCT}by\b`;
+// Permit internal punctuation in clocks, dates, initials and consonant
+// abbreviations only. A plain sentence end or label colon remains a stop.
+const INTERNAL_PUNCTUATION =
+  /(?<=\d):(?=\s*\d{2}\b)|(?<=\d|(?<!\p{L})\p{L}|(?<!\p{L})[bcdfghjklmnpqrstvwxyz]{2,5}|\d\.\s\p{L}{2,4})\.|(?<=(?<!\p{L})\p{L}{2,4})\.(?=\s+\d)/u;
+const ADJUNCT = String.raw`(?:(?:[^.!?;:]|${INTERNAL_PUNCTUATION.source})*?\s)?`;
+const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given|run)\s+${ADJUNCT}by\b`;
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|gibt|geben|betreut|leitet|koordiniert|unterrichtet)/;
 // In a teaching assignment the agent precedes the final participle. It
 // may be on another row, beyond an adverbial or missing from the PDF.
-const GERMAN_PASSIVE = String.raw`(?:wird|werden)\s+${ADJUNCT}(?:von|durch)`;
+const GERMAN_PASSIVE = String.raw`(?:(?:wird|werden)\s+${ADJUNCT}(?:von|durch)|finde[tn]\s+${ADJUNCT}unter\s+(?:der\s+)?Leitung\s+von)`;
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE})\b`;
 // In subject-first order the private span starts before the verb. Anchor it
 // at the sentence boundary and require a teaching activity as its object.
-const SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?:das|die|den|dies(?:es|e|en)|the)\s+(?=${DELIVERY_SUBJECT.source}\b)`;
+const SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
 const EMBEDDED_ROLE = String.raw`(?:\(\s*|(?<=[:：;|\p{Dash}])\s*)${STAFF_LABEL}(?=\s)`;
 const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
 const RESPONSIBLE_LECTURER_HEADING = /^Responsible\s+lecturer\s*:?$/i;
@@ -216,6 +218,41 @@ function endsStaffSection(heading: string, lines: readonly string[]) {
       MODULE_TOPIC.test(value) ||
       OUTCOME.test(value))
   );
+}
+
+// After one independently verified field, an adjacent different heading
+// can still introduce a private continuation. Require the complete value
+// of the new field, including every row. Language labels alone never reset.
+function independentFollowUp(
+  heading: string,
+  lines: readonly string[],
+  previousHeading: string | null,
+) {
+  const [first] = lines;
+  if (!first) return false;
+  if (/^Frequency of the$/i.test(heading))
+    return (
+      lines.length === 2 &&
+      lines[1] === "module" &&
+      OFFERING.test(scrubPiiText(first).text)
+    );
+  if (TEACHING_HEADING.test(heading) && lines.length === 1)
+    return first.match(ACTIVITY)?.[0] === first;
+  if (/^Contents?$/i.test(heading))
+    return lines.every((line) =>
+      /^[A-Za-z][a-z-]+(?:,? [a-z-]+){3,}\.$/.test(line),
+    );
+  if (lines.length !== 1) return false;
+  if (
+    /^Modulnummer$/i.test(previousHeading ?? "") &&
+    /^Modulname$/i.test(heading)
+  )
+    return true;
+  if (PERIOD_HEADING.test(heading))
+    return /^(?:(?:Winter|Summer) semester|(?:Das Modul wird )?(?:jedes |im )?(?:Winter|Sommer)semester(?: angeboten)?)\.?$/i.test(
+      first,
+    );
+  return false;
 }
 
 const LANGUAGE_REQUEST = new RegExp(
@@ -752,6 +789,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     continueInlineAcrossPages: true,
     pdfStaffNotice: GERMAN_NOTICE,
     pdfStaffBoundary: endsStaffSection,
+    pdfStaffFollowUp: independentFollowUp,
     pdfStaffHeadingGroups: [
       /^(?:Contents?|Inhalte(?: und Qualifikationsziele)?)$/i,
       /^(?:Qualification(?: goals| objectives| objec-)?|Qualifikationsziele)$/i,
