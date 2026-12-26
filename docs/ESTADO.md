@@ -44,7 +44,7 @@
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.14` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Repetir la revisión independiente D09 y PR-17 de FU-08 1.2.20 con PDF ficticios. Contrastar las continuaciones de personal entre páginas, la huella parcial y las citas de idioma, aviso y frecuencia. Mantener en espera la reextracción y la publicación.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Repetir la revisión independiente D09 y PR-17 de FU-08 1.2.21 con PDF ficticios. Contrastar la huella ante cambios de personal, los saltos de sección y página, las alternativas de idioma y las citas de avisos y frecuencia. Mantener en espera la reextracción y la publicación.
 
 **Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.18 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
@@ -159,7 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). En los PDF ficticios de FU-08 1.2.20 se vuelve a comprobar el límite de personal al cambiar de página. El aviso vinculante conserva sus saltos de línea y se cita aparte. Las contradicciones de idioma y las frecuencias incompletas pasan a revisión.
+- 26/12/2026 · I1-11 (#21). En los PDF ficticios de FU-08 1.2.21 se comprueba cada campo tras una sección de personal. Las alternativas de idioma con horario pasan a revisión. Cada aviso vinculante conserva su propia cita literal.
 - 26/12/2026 · M7-01 (#415). El ensayo ficticio contrasta los créditos y su unidad con la publicación y una cita revisada de la misma edición, sede, curso y periodo. Si no puede comprobarlos conserva las demás evidencias. No calcula totales.
 - 26/12/2026 · M7-07 (#421). Solo dos lectores completos que comparten el mismo ensayo ficticio detectan la reasignación de un plazo sin identificador. El guardado conserva la revisión original para la guía y la norma.
 - 26/12/2026 · I2-05a (#29). El aviso de agotamiento distingue las candidatas ya asignadas de las que se asignarían a otras materias al considerar todas las guías elegibles.
