@@ -1,15 +1,27 @@
 import { gunzipSync } from "node:zlib";
 import { MAX_FILE_BYTES } from "@ea/files";
 import { type HTMLElement, parse } from "node-html-parser";
+import {
+  isPlaceholder,
+  projectHtmlEvidence,
+} from "../../extraction/extractor.ts";
 import type { HtmlCreditRule } from "../../extraction/html-credit-declarations.ts";
-import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
-import { scrubPiiText } from "../../extraction/pii.ts";
+import {
+  decodeHtmlBytes,
+  parseHtmlDocument,
+} from "../../extraction/html-parser.ts";
+import {
+  sanitizeDocumentPii,
+  scrubPiiText,
+  stripInlinePiiLines,
+} from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../../extraction/types.ts";
 import {
   type PoliteHttpOptions,
   politeHttpRequest,
 } from "../../http-polite.ts";
+import type { NormalizeInput } from "../../normalizer.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
 
@@ -22,7 +34,7 @@ export const JONKOPING_PORTAL_BASE_URL = "https://ju.se";
 export const JONKOPING_LEGAL_NOTICE_URL =
   "https://ju.se/en/about-us/about-the-website";
 export const JONKOPING_NORMALIZER_VERSION =
-  "jonkoping-syllabus-html-norm@1.1.4";
+  "jonkoping-syllabus-html-norm@1.1.5";
 /** FU-04: Jönköping publishes exact credits in Swedish higher education credits (`hp`). */
 export const JONKOPING_CREDIT_SYSTEM = "hp" as const;
 
@@ -191,6 +203,8 @@ function acceptsCourseTitle(node: HTMLElement) {
   return originalTitles.get(root) === node && courseTitle(root) === node;
 }
 
+const titleSelector = { css: TITLE_NODES, accepts: acceptsCourseTitle };
+
 /**
  * Deterministic extraction and PII removal profile for Jönköping University
  * (`syllabus.ju.se`) HTML syllabi (`FU-04`, `DOMINIO.md` §5.2).
@@ -234,7 +248,7 @@ export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
     ],
     title: [
       {
-        selector: { css: TITLE_NODES, accepts: acceptsCourseTitle },
+        selector: titleSelector,
         valuePattern: TITLE_VALUE,
       },
     ],
@@ -287,6 +301,48 @@ export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
   criticalFields: ["code", "title", "credits", "contents"],
 };
 
+// AR-13: query the same guarded anchor on the already parsed tree. Only
+// the sanitized literal survives, never a DOM path or a removed candidate.
+function projectSyllabus({ bytes, contentType }: NormalizeInput) {
+  const profile = jonkopingExtractionProfile;
+  try {
+    const parsed = parseHtmlDocument(
+      bytes,
+      profile,
+      contentType,
+      false,
+      "normalize",
+    );
+    const { document } = sanitizeDocumentPii(parsed.document, profile.pii);
+    const text = document.sections
+      .flatMap(({ heading, text }) => [heading ?? "", ...text.split("\n")])
+      .map(normalizeLine)
+      .filter(Boolean)
+      .join("\n");
+    const [hit] = parsed.querySelectorAll(titleSelector);
+    const lines = stripInlinePiiLines(
+      hit?.text.split("\n") ?? [],
+      profile.pii?.inlineLabelPatterns,
+      profile.pii?.inlineLinePatterns,
+    ).kept;
+    const clean = scrubPiiText(lines.join("\n"), profile.pii).text;
+    const value = TITLE_VALUE.exec(clean)?.[1]?.trim();
+    const title =
+      value &&
+      !isPlaceholder(value, profile.placeholderPatterns) &&
+      text.includes(value)
+        ? value
+        : null;
+    const evidence = JSON.stringify({ field: "title", value: title });
+    const projection = projectHtmlEvidence(text, document, profile, parsed);
+    return text || projection.partial
+      ? { text: `${evidence}\n${projection.text}`, partial: projection.partial }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export const jonkopingConnector: SourceConnector<
   typeof JONKOPING_CONNECTOR_ID
 > = createConfigurableConnector({
@@ -295,7 +351,11 @@ export const jonkopingConnector: SourceConnector<
   defaultMinIntervalSeconds: JONKOPING_MIN_INTERVAL_SECONDS,
   defaultBaseUrl: JONKOPING_DEFAULT_BASE_URL,
   legalNoticeUrl: JONKOPING_LEGAL_NOTICE_URL,
-  normalizerVersion: JONKOPING_NORMALIZER_VERSION,
+  normalizer: {
+    version: JONKOPING_NORMALIZER_VERSION,
+    normalize: (input) => projectSyllabus(input)?.text ?? null,
+    normalizeForCapture: async (input) => projectSyllabus(input),
+  },
   extractionProfile: jonkopingExtractionProfile,
 });
 
