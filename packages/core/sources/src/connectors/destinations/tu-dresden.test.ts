@@ -1899,6 +1899,17 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 
+  it("keeps the abbreviated example before a dedicated language heading", async () => {
+    const example = "Beispiel, z. B.";
+    await checkConditionalLanguage(
+      [[methods, example], ["Lehrsprache: Englisch"]],
+      [
+        { page: 1, text: example },
+        { page: 2, text: "Englisch" },
+      ],
+    );
+  });
+
   it.each([
     [
       "Content",

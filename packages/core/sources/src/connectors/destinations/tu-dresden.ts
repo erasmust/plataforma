@@ -115,12 +115,15 @@ function dedicatedLanguage(value: string) {
   return languageNames.has(word.toLowerCase()) ? word : undefined;
 }
 
-// Punctuation within a condition can be an abbreviation at a line break.
-function openCondition(before: string) {
+// A dotted abbreviation can introduce an example or qualify a declaration,
+// even if the PDF wraps between its initials or after the final stop.
+const ABBREVIATION =
+  /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$/iu;
+function openLead(before: string) {
+  const tail = before.trimEnd();
+  if (ABBREVIATION.test(tail)) return 0;
   const lead = LANGUAGE_CONDITION.exec(before);
-  if (!lead) return;
-  const tail = before.slice(lead.index).trimEnd();
-  if (!/[.!?]$/.test(tail) || /(?:\p{L}\.){2,}$/u.test(tail)) return lead.index;
+  if (lead && !/[.!?]$/.test(tail)) return lead.index;
 }
 
 // A label inside a sentence can be part of a question, example or condition.
@@ -185,7 +188,7 @@ function selectLanguages(
   let previousLabel = 0;
   const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
     const before = text.slice(previousLabel, match.index);
-    const lead = openCondition(before);
+    const lead = openLead(before);
     const afterLabel = match.index + match[0].length;
     const labelled = /^\s*:/.test(text.slice(afterLabel));
     const qualified =
@@ -210,7 +213,7 @@ function selectLanguages(
     nextHeading &&
     GERMAN_LANGUAGE_HEADING.test(nextHeading)
   ) {
-    const lead = openCondition(text);
+    const lead = openLead(text);
     if (lead !== undefined)
       return [{ startOffset: lead, endOffset: text.length }];
   }
@@ -360,7 +363,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfLanguageLine: (heading, line, inLanguageSection) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       /^Language\s*:/im.test(line) ||
-      (LANGUAGE_CONDITION.test(line) &&
+      ((LANGUAGE_CONDITION.test(line) || ABBREVIATION.test(line)) &&
         (inLanguageSection ||
           !heading ||
           GERMAN_TEACHING_METHODS.test(heading) ||
