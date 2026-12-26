@@ -208,7 +208,7 @@
   /* Page titles, and the headline of the home */
   --text-display: clamp(24px, 2.6vw, 26px);
   --text-display--line-height: 1.22;
-  --text-hero: clamp(27px, 3.6cqi, 32px);
+  --text-hero: clamp(27px, 2.7cqi, 32px);
   --text-hero--line-height: 1.14;
   --text-hero--letter-spacing: -0.03em;
 

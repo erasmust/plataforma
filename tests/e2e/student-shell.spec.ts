@@ -161,7 +161,10 @@ test.describe("student frame (M6-02)", () => {
 
     // Choosing the current route does not change the pathname.
     await page.keyboard.press("Enter");
+    // Logo, profile and then the sections.
     await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("link", { name: /Tu perfil/ })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       menu.getByRole("link", { name: "Inicio", exact: true }),
@@ -194,7 +197,7 @@ test.describe("student frame (M6-02)", () => {
     await page.goto("/estudiante/propuestas");
 
     const trigger = page.getByRole("button", {
-      name: /Busca asignatura, destino o sección/,
+      name: /Buscar asignatura, destino o sección/,
     });
     await trigger.click();
     const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
@@ -308,7 +311,7 @@ test.describe("one frame for the whole student product", () => {
       await expect(heading).toBeVisible();
       // The page itself, not its title: an empty state can be a padded card.
       const content = page.locator("main > div > div:last-child > :visible");
-      expect((await content.first().boundingBox())?.x, path).toBe(280);
+      expect((await content.first().boundingBox())?.x, path).toBe(264);
     }
 
     const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });

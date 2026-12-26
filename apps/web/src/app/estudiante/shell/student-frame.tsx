@@ -46,15 +46,7 @@ export async function StudentFrame({
     <CommandPaletteProvider navigation={navigation}>
       <div className="min-h-screen lg:flex">
         <StudentSidebar context={context} navigation={navigation} />
-        <StudentMain
-          course={
-            context?.academicYear
-              ? { academicYear: context.academicYear, period: context.period }
-              : null
-          }
-        >
-          {children}
-        </StudentMain>
+        <StudentMain>{children}</StudentMain>
       </div>
     </CommandPaletteProvider>
   );

@@ -661,7 +661,7 @@ test("student compares studied destinations with viability, unknown metadata kep
 
   // The palette finds any destination of the offer and opens its detail.
   await page
-    .getByRole("button", { name: /Busca asignatura, destino o sección/ })
+    .getByRole("button", { name: /Buscar asignatura, destino o sección/ })
     .click();
   const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
   await palette
