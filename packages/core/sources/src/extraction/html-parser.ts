@@ -212,7 +212,7 @@ function headingLevel(element: HTMLElement, custom: ReadonlySet<HTMLElement>) {
 function headingScope(
   heading: HTMLElement,
   root: HTMLElement,
-  purpose: "block" | "language" = "block",
+  purpose: "block" | "section" = "block",
 ): HTMLElement {
   let child = heading;
   for (
@@ -237,6 +237,41 @@ function headingScope(
   return root;
 }
 
+function isChapter(node: HTMLElement, root: HTMLElement) {
+  return (
+    node !== root && ["SECTION", "ARTICLE", "ASIDE"].includes(node.tagName)
+  );
+}
+
+function hasExactHeading(
+  profile: ConnectorExtractionProfile,
+  field: "languages" | "contents",
+  title: string,
+) {
+  return profile.fields[field]?.some(
+    ({ sectionHeadingPattern }) =>
+      sectionHeadingPattern?.exec(title)?.[0] === title,
+  );
+}
+
+// A staff heading that names a section owns its entire subtree. In a shared
+// section a peer must also be a DOM sibling or belong to an outer wrapper.
+function staffHeadingRange(
+  heading: HTMLElement,
+  level: number,
+  section: HTMLElement,
+  ownsSection: boolean,
+) {
+  const peers = new Set<HTMLElement>();
+  if (!ownsSection) {
+    for (let node = heading.parentNode; node; node = node.parentNode) {
+      peers.add(node);
+      if (node === section) break;
+    }
+  }
+  return { level, scope: section, peers };
+}
+
 /** Redacts heading ranges in document order, including across nested wrappers. */
 function stripHeadingRanges(
   root: HTMLElement,
@@ -247,16 +282,42 @@ function stripHeadingRanges(
     level: number,
     insidePrivateRange: boolean,
   ) => HTMLElement | "heading" | null,
-  options?: {
-    programmeTables?: ReadonlySet<HTMLElement>;
-    incompleteProgrammes?: ReadonlySet<HTMLElement>;
-    onWithheldProgramme: () => void;
-    isPeriodBlock: (node: HTMLElement) => boolean;
-  },
+  policy?:
+    | { staffProfile: ConnectorExtractionProfile }
+    | {
+        programmeTables?: ReadonlySet<HTMLElement>;
+        incompleteProgrammes?: ReadonlySet<HTMLElement>;
+        onWithheldProgramme: () => void;
+        isPeriodBlock: (node: HTMLElement) => boolean;
+      },
 ): number {
-  let blocked: { level: number; scope: HTMLElement } | null = null;
+  const options = policy && "isPeriodBlock" in policy ? policy : undefined;
+  const staffProfile =
+    policy && "staffProfile" in policy ? policy.staffProfile : undefined;
+  const headedSections = staffProfile ? new Set<HTMLElement>() : undefined;
+  let blocked: {
+    level: number;
+    scope: HTMLElement;
+    peers?: ReadonlySet<HTMLElement>;
+  } | null = null;
   let possibleContinuation = false;
   let dropped = 0;
+
+  function isPeer(element: HTMLElement, parent: HTMLElement, title: string) {
+    if (!blocked?.peers || blocked.peers.has(parent)) return true;
+    if (!parent.parentNode || !blocked.peers.has(parent.parentNode))
+      return false;
+    if (customHeadings.has(element)) return true;
+    // A flat staff range can precede a separately labelled chapter.
+    // An editorial wrapper alone is not a boundary.
+    return (
+      staffProfile &&
+      !isChapter(blocked.scope, root) &&
+      isChapter(parent, root) &&
+      (hasExactHeading(staffProfile, "languages", title) ||
+        hasExactHeading(staffProfile, "contents", title))
+    );
+  }
 
   const visit = (parent: HTMLElement): boolean => {
     let keepParent = blocked === null && !possibleContinuation;
@@ -283,8 +344,19 @@ function stripHeadingRanges(
       if (level !== null) {
         const title = normalizeLine(element.text);
         if (title) {
+          // A heading embedded in a structured value is not a new section.
+          if (
+            headedSections &&
+            (blocked || possibleContinuation) &&
+            element.closest("table, dl")
+          )
+            return false;
           possibleContinuation = false;
-          if (blocked && level <= blocked.level) {
+          if (
+            blocked &&
+            level <= blocked.level &&
+            isPeer(element, parent, title)
+          ) {
             blocked = null;
           }
           const scope = privateRange(element, title, level, blocked !== null);
@@ -295,7 +367,17 @@ function stripHeadingRanges(
             element.childNodes = [];
             return blocked === null;
           }
-          if (!blocked && scope) blocked = { level, scope };
+          if (headedSections && !blocked) {
+            const section = headingScope(element, root, "section");
+            if (scope)
+              blocked = staffHeadingRange(
+                element,
+                level,
+                section,
+                isChapter(section, root) && !headedSections.has(section),
+              );
+            headedSections.add(section);
+          } else if (!blocked && scope) blocked = { level, scope };
           if (blocked !== null) dropped++;
         }
         if (blocked !== null) return false;
@@ -309,7 +391,7 @@ function stripHeadingRanges(
       blocked = null;
       // Only a new heading or independently verified structure can separate
       // a subsequent value from a staff entry split across containers.
-      possibleContinuation = !!options;
+      possibleContinuation = !!policy;
     }
     return keepParent;
   };
@@ -2063,20 +2145,29 @@ function customHeadings({ scopedRoot, profile }: HtmlWalk) {
 
 // The language pass runs after staff removal. Remember only the enclosing
 // language scopes by heading level, never the private heading or its values.
-function trackLanguageSubdivisions({ profile, languageScope }: HtmlWalk) {
+function trackLanguageSubdivisions({
+  profile,
+  languageScope,
+  scopedRoot,
+}: HtmlWalk) {
   const patterns = profile.pii?.htmlAmbiguousLanguageStaffHeadings;
   if (!patterns?.length || !languageScope) return;
-  const scopes: (HTMLElement | undefined)[] = [];
+  const scopes = new Map<HTMLElement, number>();
   return (node: HTMLElement, title: string, level: number, staff: boolean) => {
-    // A peer closes its predecessor even within the same semantic section.
-    scopes.length = level;
+    // Only a peer in the same section can end its outermost language offer.
+    // A nested section cannot close the offer around it.
+    const section = headingScope(node, scopedRoot, "section");
+    const active = scopes.get(section);
+    if (active !== undefined && level <= active) scopes.delete(section);
     if (!staff) {
-      scopes[level] = languageScope(node, title);
+      if (!scopes.has(section) && languageScope(node, title))
+        scopes.set(section, level);
       return false;
     }
     if (!matchesAny(title, patterns)) return false;
     for (let parent = node.parentNode; parent; parent = parent.parentNode) {
-      if (scopes.includes(parent)) return true;
+      const enclosing = scopes.get(parent);
+      if (enclosing !== undefined && enclosing < level) return true;
     }
     return false;
   };
@@ -2145,13 +2236,20 @@ function stripUnverifiedLanguageRanges(
         if (parent === language.scope) sameSection = true;
       }
       if (section) {
+        // A separately contained, fully labelled contents chapter can have
+        // a lower heading rank than the language chapter that preceded it.
+        if (
+          profile.pii?.htmlSemanticSections &&
+          !sameSection &&
+          hasExactHeading(profile, "contents", title) &&
+          isChapter(headingScope(node, scopedRoot, "section"), scopedRoot)
+        ) {
+          return null;
+        }
         const scope = languageScope(node, title);
         if (scope) {
           language = { level, scope, block: headingScope(node, scopedRoot) };
-          const exact = profile.fields.languages?.some(
-            ({ sectionHeadingPattern }) =>
-              sectionHeadingPattern?.exec(title)?.[0] === title,
-          );
+          const exact = hasExactHeading(profile, "languages", title);
           if (exact && parseLanguage(section.text, title)) {
             if (sameSection) walk.independentHeadings.add(node);
             return null;
@@ -3487,7 +3585,7 @@ export function parseHtmlDocument(
               )
             )
               return undefined;
-            return headingScope(heading, scopedRoot, "language");
+            return headingScope(heading, scopedRoot, "section");
           }
         : undefined,
   };
@@ -3616,6 +3714,7 @@ export function parseHtmlDocument(
           );
         return staff ? scopedRoot : null;
       },
+      profile.pii?.htmlSemanticSections ? { staffProfile: profile } : undefined,
     );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;

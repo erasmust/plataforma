@@ -296,6 +296,8 @@ export type PiiProfileRules = {
   htmlPrivateElements?: GuardedHtmlSelector;
   /** Section heading patterns whose entire section must be discarded as PII. */
   sectionHeadingPatterns?: RegExp[];
+  /** Bound staff redaction and independent academic headings by semantic HTML sections. */
+  htmlSemanticSections?: boolean;
   /** Private subheadings that may also qualify an enclosing HTML language offer. */
   htmlAmbiguousLanguageStaffHeadings?: RegExp[];
   /** Table column header patterns (HTML) whose column cells must be discarded as PII. */
