@@ -86,21 +86,22 @@ export async function MotorHeaderView({
         aria-label={t("routeLabel")}
         className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
       >
-        <Link href="/estudiante/analisis" className={crumb}>
-          {t("routeRoot")}
-        </Link>
-        <span className="flex min-w-0 items-center gap-x-2">
-          <span aria-hidden="true">/</span>
-          <Link href={header.route.href} className={crumb}>
-            {header.route.code
-              ? t("routeDestination", {
-                  destination: header.route.destination,
-                  code: header.route.code,
-                })
-              : header.route.destination}
+        {/* The slash stays with the first link, so no line starts with it. */}
+        <span className="flex items-center gap-x-2">
+          <Link href="/estudiante/analisis" className={crumb}>
+            {t("routeRoot")}
           </Link>
         </span>
+          <span aria-hidden="true">/</span>
       </nav>
+        <Link href={header.route.href} className={`min-w-0 ${crumb}`}>
+          {header.route.code
+            ? t("routeDestination", {
+                destination: header.route.destination,
+                code: header.route.code,
+              })
+            : header.route.destination}
+        </Link>
 
       <header className="flex flex-col gap-4">
         <h1 className="max-w-[26em] font-display text-display font-semibold text-pretty wrap-break-word text-foreground">
