@@ -1872,6 +1872,7 @@ function captureCourseRows(
   };
   return {
     checkCourseRows,
+    courseCode: !multipleCodes && codes.size === 1 ? [...codes][0] : undefined,
     creditTable: tables.size === 1 ? [...tables][0] : undefined,
     creditRow:
       !incompleteCredits && creditRows.size === 1 && tables.size === 1

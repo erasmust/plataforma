@@ -114,18 +114,116 @@ function agreesWithRows(
   });
 }
 
-// Bind a header to the nearest enclosing course section before any
-// removals. A document-level header has no such owner.
+function elements(node: Element) {
+  return node.childNodes.filter(
+    (child): child is Element => "tagName" in child,
+  );
+}
+
+// Only read a single structural label. Nested grids and literal controls
+// cannot supply a course title or a programme column.
+function labelText(element: Element, excluded: (node: Element) => boolean) {
+  const pending = element.childNodes.toReversed();
+  let text = "";
+  for (let child = pending.pop(); child; child = pending.pop()) {
+    if ("value" in child) text += child.value;
+    else if ("tagName" in child) {
+      if (
+        declarationBoundary.test(child.tagName) ||
+        startsLabel(child, child.tagName) ||
+        excluded(child)
+      )
+        return;
+      if (layoutBreak.test(child.tagName)) text += " ";
+      for (const part of child.childNodes.toReversed()) pending.push(part);
+    }
+  }
+  return text.trim();
+}
+
+// NOSCRIPT is raw text in the extraction tree. Use the same profile rule
+// on the inert tree's own grid rows, never on a descendant table's rows.
+function inertProgramme(
+  table: Element,
+  rules: NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>,
+  excluded: (node: Element) => boolean,
+) {
+  if (!table.sourceCodeLocation?.endTag) return false;
+  for (const group of elements(table)) {
+    if (!/^(?:thead|tbody|tfoot)$/.test(group.tagName) || excluded(group))
+      continue;
+    for (const row of elements(group)) {
+      if (row.tagName !== "tr" || excluded(row)) continue;
+      const header = new HTMLElement("tr", {});
+      const cells = elements(row);
+      for (const cell of cells) {
+        const label = excluded(cell) ? undefined : labelText(cell, excluded);
+        if (label === undefined) break;
+        const column = new HTMLElement(cell.tagName, {});
+        column.textContent = label;
+        header.appendChild(column);
+      }
+      if (
+        header.children.length === cells.length &&
+        rules.isProgrammeHeader(header)
+      )
+        return true;
+    }
+  }
+  return false;
+}
+
+// Capture the original section chain. A facts subsection does not sever
+// the link to its course header, and siblings never own the table.
 export function courseCreditScope(
   course: {
+    courseCode: string | undefined;
     creditTable: HTMLElement | undefined;
     programmeTables: ReadonlySet<HTMLElement>;
   },
   profile: ConnectorExtractionProfile,
   noise: readonly string[],
 ) {
-  const owners = ["section", "article", "aside"];
-  const section = course.creditTable?.closest(owners.join(","))?.range[0];
+  const owners = new Set(["section", "article", "aside"]);
+  const sections = new Map<number, boolean>();
+  let local = true;
+  for (
+    let node = course.creditTable?.parentNode;
+    node;
+    node = node.parentNode
+  ) {
+    const tag = node.rawTagName?.toLowerCase();
+    if (!owners.has(tag)) continue;
+    sections.set(node.range[0], local);
+    // An article or aside has its own identity. A wider container needs
+    // an explicit matching course title to extend past this boundary.
+    if (tag !== "section") local = false;
+  }
+  const rules = profile.htmlCourseRows;
+  function headingCourse(element: Element) {
+    if (!rules || !course.courseCode) return;
+    const subjects = new Set<string>();
+    const pending = elements(element);
+    for (let child = pending.pop(); child; child = pending.pop()) {
+      if (outsideLabel(child) || declarationBoundary.test(child.tagName))
+        continue;
+      if (
+        !/^h[1-6]$/.test(child.tagName) &&
+        !child.attrs.some(
+          ({ name, value }) => name === "role" && value === "heading",
+        )
+      ) {
+        for (const part of elements(child)) pending.push(part);
+        continue;
+      }
+      const title = labelText(child, outsideLabel);
+      if (!title || !/^\d+\s*[-–—]\s*\p{L}/u.test(title)) continue;
+      const { codes } = rules.inspectCodes(title);
+      if (codes.includes(course.courseCode)) return course.courseCode;
+      for (const code of codes) subjects.add(code);
+    }
+    return subjects.size === 1 ? [...subjects][0] : undefined;
+  }
   const programmes = new Set(
     [...course.programmeTables].map((table) => table.range[0]),
   );
@@ -135,7 +233,13 @@ export function courseCreditScope(
     ...(profile.pii?.sectionSelectors ?? []),
   ];
   const selectors = excluded.join(",");
-  function ignores(element: Element, tag: string, extra?: Extra) {
+  function outsideLabel(element: Element) {
+    // Alternative content may contradict the card, but it cannot change
+    // ownership of the surrounding header.
+    return element.tagName === "noscript" || isExcluded(element);
+  }
+  function isExcluded(element: Element) {
+    const tag = element.tagName;
     // Neither raw text nor RCDATA is an academic declaration. The normal
     // extraction tree masks literal controls before looking for labels.
     if (
@@ -144,21 +248,6 @@ export function courseCreditScope(
       tag === "title"
     )
       return true;
-    const start = element.sourceCodeLocation?.startTag?.startOffset;
-    if (extra === "header" && start !== undefined && programmes.has(start))
-      return true;
-    if (tag === "header") {
-      let parent = element.parentNode;
-      while (parent && "tagName" in parent) {
-        if (owners.includes(parent.tagName)) break;
-        parent = parent.parentNode;
-      }
-      if (
-        section === undefined ||
-        parent?.sourceCodeLocation?.startOffset !== section
-      )
-        return true;
-    }
     if (!element.attrs.length) return excluded.includes(tag);
     // FU-09 uses element-local selectors. Apply them even inside noscript,
     // where the extraction parser sees only a single raw text node.
@@ -168,7 +257,36 @@ export function courseCreditScope(
     );
     return node.matches(selectors);
   }
-  return { section, ignores };
+  function ignores(element: Element, tag: string, extra?: Extra) {
+    if (isExcluded(element)) return true;
+    const start = element.sourceCodeLocation?.startTag?.startOffset;
+    if (
+      extra &&
+      tag === "table" &&
+      ((start !== undefined && programmes.has(start)) ||
+        (extra === "inert" &&
+          rules &&
+          inertProgramme(element, rules, outsideLabel)))
+    )
+      return true;
+    const code =
+      extra && (tag === "header" || owners.has(tag))
+        ? headingCourse(element)
+        : undefined;
+    if (code && code !== course.courseCode) return true;
+    if (tag === "header") {
+      let parent = element.parentNode;
+      while (parent && "tagName" in parent) {
+        if (owners.has(parent.tagName)) break;
+        parent = parent.parentNode;
+      }
+      const owner = parent?.sourceCodeLocation?.startOffset;
+      if (owner === undefined || !sections.has(owner)) return true;
+      if (!sections.get(owner) && !code) return true;
+    }
+    return false;
+  }
+  return { hasSection: sections.size > 0, ignores };
 }
 
 type CourseCreditScope = ReturnType<typeof courseCreditScope>;
@@ -339,7 +457,7 @@ export function courseCreditHeadingsInterrupted(
   );
   if (!rows.length) return false;
   const retained =
-    (coverage.section !== undefined && /<header\b/i.test(source)) ||
+    (coverage.hasSection && /<header\b/i.test(source)) ||
     /<noscript\b[^>]*>\s*(?!<\/noscript\s*>)\S/i.test(source)
       ? new Set<number>()
       : undefined;
