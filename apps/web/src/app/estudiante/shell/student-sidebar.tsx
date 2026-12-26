@@ -261,11 +261,15 @@ export function StudentSidebar(props: SidebarProps) {
       if (!focused) return;
       const box = focused.getBoundingClientRect();
       const bounds = panel.getBoundingClientRect();
-      if (box.height > bounds.height) return;
-      if (box.bottom > bounds.bottom)
-        panel.scrollTop += Math.ceil(box.bottom - bounds.bottom);
-      else if (box.top < bounds.top)
-        panel.scrollTop -= Math.ceil(bounds.top - box.top);
+      // The visible part of a zoomed page can be shorter than the dialog.
+      const view = window.visualViewport;
+      const top = view ? Math.max(bounds.top, view.offsetTop) : bounds.top;
+      const bottom = view
+        ? Math.min(bounds.bottom, view.offsetTop + view.height)
+        : bounds.bottom;
+      if (box.height > bottom - top) return;
+      if (box.bottom > bottom) panel.scrollTop += Math.ceil(box.bottom - bottom);
+      else if (box.top < top) panel.scrollTop -= Math.ceil(top - box.top);
     });
     observer.observe(desktop);
     observer.observe(panel);
