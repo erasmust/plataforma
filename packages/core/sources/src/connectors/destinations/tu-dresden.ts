@@ -30,10 +30,7 @@ const GERMAN_STAFF_HEADING = new RegExp(
   "i",
 );
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL.source})`;
-const STAFF_NAME_LABEL = new RegExp(
-  String.raw`^(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)(?=$|[\s:：])`,
-  "i",
-);
+const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)`;
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_LANGUAGE_DECLARATION =
@@ -59,7 +56,7 @@ const LANGUAGE_CLAUSE = String.raw`(?:[^.!?]|(?<=\b[a-z]|\bbzw|\binsb)\.)*`;
 const LANGUAGE_CORRECTION =
   /(?:\s+(?:It\s+is\s+(?:English|German)|Sie\s+ist\s+(?:Deutsch|Englisch))\b[.!?]?)?/i;
 const QUALIFIED_LANGUAGE_SENTENCE = new RegExp(
-  String.raw`${LANGUAGE_DECLARATION.source}${LANGUAGE_CLAUSE}?${LANGUAGE_QUALIFIER.source}${LANGUAGE_CLAUSE}[.!?]?${LANGUAGE_CORRECTION.source}`,
+  `${LANGUAGE_DECLARATION.source}${LANGUAGE_CLAUSE}?${LANGUAGE_QUALIFIER.source}${LANGUAGE_CLAUSE}[.!?]?${LANGUAGE_CORRECTION.source}`,
   "i",
 );
 const TEACHING_METHODS_HEADING =
@@ -144,8 +141,15 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // Keep guarding wrapped staff values on inherited pages. An explicit
     // academic heading starts a new section and clears the name boundary.
     continueInlineAcrossPages: true,
-    pdfNameLabels: [STAFF_NAME_LABEL],
+    pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "i")],
+    pdfInlineNameSuffix: new RegExp(
+      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}\s*[:：]`,
+      "i",
+    ),
     pdfNamePrefix: /^(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
+    pdfLanguageLine: (heading, line) =>
+      (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
+      LANGUAGE_DECLARATION.test(line),
     sectionHeadingPatterns: [
       /^Responsible\s+lecturer\b/i,
       GERMAN_STAFF_HEADING,

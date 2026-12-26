@@ -264,6 +264,10 @@ export type PiiProfileRules = {
   };
   /** Explicit PDF names whose separated values can span lines and pages. */
   pdfNameLabels?: RegExp[];
+  /** Staff label and separator following other text in a PDF row. Requires pdfNameLabels. */
+  pdfInlineNameSuffix?: RegExp;
+  /** Preserve punctuation on intact language rows before joining a wrapped declaration. */
+  pdfLanguageLine?: (heading: string | null, line: string) => boolean;
   /** Inspect wrapped contact lines within a continuous PDF section. */
   pdfWrappedContacts?: boolean;
   /** Track literal ranges and validate complete title declarations before and after redaction. */

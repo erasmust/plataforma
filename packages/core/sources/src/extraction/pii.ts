@@ -199,6 +199,7 @@ type PrivateCell = { pending: boolean; wrappedRole?: boolean };
 type NameBoundary = {
   cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
+  suffix?: RegExp;
   prefix?: RegExp;
   embeddedPrefix?: RegExp;
   active: boolean;
@@ -407,6 +408,7 @@ export function stripInlinePiiLines(
         removed.add(line);
         continue;
       }
+      const suffix = name?.suffix?.exec(line);
       if (matchesAny(line, linePatterns)) {
         awaitingValue = false;
         if (name) name.active = isInlinePiiLine(line, name.labels);
@@ -461,6 +463,20 @@ export function stripInlinePiiLines(
             name.ambiguous = true;
           }
         }
+        removed.add(line);
+        count++;
+      } else if (name && suffix) {
+        // Retire the entire original row (including its key-value pair).
+        // Only a complete sentence outside a pending name can survive.
+        const prefix = line.slice(0, suffix.index).trimEnd();
+        if (!awaitingValue && !name.active && /[.!?]$/.test(prefix)) {
+          kept.push(prefix);
+          keptOrigins?.push({ lineIndex, column });
+        } else {
+          name.ambiguous = true;
+        }
+        name.active = true;
+        awaitingValue = !line.slice(suffix.index + suffix[0].length).trim();
         removed.add(line);
         count++;
       } else if (
@@ -774,6 +790,8 @@ export function sanitizeDocumentPii(
   const name: NameBoundary | undefined = rules?.pdfNameLabels
     ? {
         labels: rules.pdfNameLabels,
+        suffix:
+          document.format === "pdf" ? rules.pdfInlineNameSuffix : undefined,
         prefix: rules.pdfNamePrefix,
         embeddedPrefix: rules.pdfEmbeddedNamePrefix,
         active: false,
@@ -793,6 +811,8 @@ export function sanitizeDocumentPii(
       : undefined;
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
+  const languageLine =
+    document.format === "pdf" ? rules?.pdfLanguageLine : undefined;
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
   const assignmentRules =
@@ -999,6 +1019,7 @@ export function sanitizeDocumentPii(
           )));
     const anchors: NonNullable<KeyValuePair["htmlValueAnchor"]>[] | undefined =
       trackPdf ||
+      languageLine ||
       rawTextAnchors ||
       section.pairs.some((pair) => pair.htmlValueAnchor)
         ? []
@@ -1134,6 +1155,10 @@ export function sanitizeDocumentPii(
       addPiiBreakdown(breakdown, scrubbed.breakdown);
       if (
         preserveSectionLines ||
+        (origin &&
+          languageLine &&
+          section.lines[origin.lineIndex] === line &&
+          languageLine(section.heading, line)) ||
         (origin && preservedPairLines?.has(origin.lineIndex))
       ) {
         scrubbed.text = preserveCleanPunctuation(line, scrubbed);
