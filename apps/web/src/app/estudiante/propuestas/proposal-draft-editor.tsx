@@ -369,7 +369,7 @@ export function ProposalDraftEditor({
               <span aria-hidden="true" className="text-muted-foreground">
                 {detailsOpen ? "▾" : "▸"}
               </span>
-              <h2 className="font-serif text-[18px] font-semibold text-foreground">
+              <h2 className="font-display text-[18px] font-semibold text-foreground">
                 {t("detailsHeading")}
               </h2>
             </span>
@@ -438,7 +438,7 @@ export function ProposalDraftEditor({
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2
               id="draft-blocks-heading"
-              className="font-serif text-[22px] font-semibold text-foreground"
+              className="font-display text-[22px] font-semibold text-foreground"
             >
               {t("blocksHeading")}
             </h2>

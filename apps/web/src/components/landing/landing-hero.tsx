@@ -215,7 +215,7 @@ export function LandingHero() {
       </div>
 
       <div className="landing-hero-heading-area pointer-events-none absolute inset-x-0 z-10 flex items-center justify-center px-4 text-center">
-        <h1 className="landing-hero-heading font-serif font-normal text-foreground">
+        <h1 className="landing-hero-heading font-display font-normal text-foreground">
           <span className="block overflow-clip">
             <span className="landing-hero-entry-line">
               {t("heroHeadingLead")}
@@ -253,7 +253,7 @@ export function LandingHero() {
           <div className="pointer-events-auto order-3 flex flex-col gap-2.5 pt-1 md:order-none md:col-span-5 md:col-start-8 md:row-start-1 md:items-end md:self-end md:pt-0 md:text-right lg:col-span-4 lg:col-start-1 lg:items-start lg:text-left">
             <div className="flex items-center justify-between gap-3 md:flex-col md:items-end md:gap-2.5 lg:items-start">
               <div className="order-2 flex items-center gap-2.5 md:order-1">
-                <span className="font-mono text-xs tracking-[0.12em] text-foreground">
+                <span className="font-data text-xs tracking-[0.12em] text-foreground">
                   {activeSlide.index} / 03
                 </span>
                 <button
@@ -351,14 +351,14 @@ export function LandingHero() {
         </div>
       </div>
 
-      {/* Bottom 3px gold progress bar */}
+      {/* Bottom 3px accent progress bar */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[3px] bg-foreground/25"
       >
         <div
           key={`${slideState.transitionKey}-${autoplayPaused ? "p" : "r"}`}
-          className="landing-hero-progress-bar h-full w-full bg-gold-accent"
+          className="landing-hero-progress-bar h-full w-full bg-coral"
           style={{
             animationDuration: `${readingMs}ms`,
             animationPlayState: autoplayPaused ? "paused" : "running",

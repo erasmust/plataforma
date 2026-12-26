@@ -15,7 +15,7 @@ interface LandingMediaFrameProps {
 
 /**
  * Renders real photography when `src` is provided in `landing-media.ts`, or a
- * clean architectural SVG plate built exclusively with MA-03 CSS variables
+ * clean architectural SVG plate built exclusively with MA-04 CSS variables
  * (zero gradients, zero shadows, zero hardcoded hex colours, zero text).
  */
 export function LandingMediaFrame({
@@ -140,14 +140,14 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="430"
             width="88"
             height="210"
-            style={{ fill: "var(--burgundy)", opacity: 0.72 }}
+            style={{ fill: "var(--action)", opacity: 0.72 }}
           />
           <line
             x1="72"
             y1="360"
             x2="1128"
             y2="360"
-            style={{ stroke: "var(--gold)", strokeWidth: 1, opacity: 0.7 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1, opacity: 0.7 }}
           />
           <line
             x1="600"
@@ -162,7 +162,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             r="196"
             fill="none"
             style={{
-              stroke: "var(--gold-accent)",
+              stroke: "var(--coral)",
               strokeWidth: 1,
               opacity: 0.55,
             }}
@@ -217,7 +217,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             r="116"
             style={{
               fill: "var(--surface)",
-              stroke: "var(--gold)",
+              stroke: "var(--art)",
               strokeWidth: 1.5,
             }}
           />
@@ -226,7 +226,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="418"
             width="64"
             height="64"
-            style={{ fill: "var(--burgundy)", opacity: 0.8 }}
+            style={{ fill: "var(--action)", opacity: 0.8 }}
           />
           <line
             x1="96"
@@ -306,7 +306,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
           <path
             d="M160 440 A170 170 0 0 1 500 440"
             fill="none"
-            style={{ stroke: "var(--gold)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1.5 }}
           />
           <rect
             x="160"
@@ -324,7 +324,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="200"
             width="340"
             height="18"
-            style={{ fill: "var(--burgundy)", opacity: 0.78 }}
+            style={{ fill: "var(--action)", opacity: 0.78 }}
           />
           <rect
             x="700"
@@ -437,7 +437,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="270"
             width="245"
             height="180"
-            style={{ fill: "var(--burgundy-soft)" }}
+            style={{ fill: "var(--accent-soft)" }}
           />
           <rect
             x="600"
@@ -451,21 +451,21 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             cy="360"
             r="52"
             fill="none"
-            style={{ stroke: "var(--burgundy)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--action)", strokeWidth: 1.5 }}
           />
           <circle
             cx="722"
             cy="540"
             r="52"
             fill="none"
-            style={{ stroke: "var(--gold)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1.5 }}
           />
           <line
             x1="355"
             y1="630"
             x2="845"
             y2="270"
-            style={{ stroke: "var(--gold)", strokeWidth: 1, opacity: 0.7 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1, opacity: 0.7 }}
           />
         </g>
       );
@@ -501,14 +501,14 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y1="220"
             x2="490"
             y2="220"
-            style={{ stroke: "var(--burgundy)", strokeWidth: 2 }}
+            style={{ stroke: "var(--action)", strokeWidth: 2 }}
           />
           <line
             x1="710"
             y1="220"
             x2="1040"
             y2="220"
-            style={{ stroke: "var(--gold)", strokeWidth: 2 }}
+            style={{ stroke: "var(--art)", strokeWidth: 2 }}
           />
           <rect
             x="160"
@@ -538,7 +538,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             width="330"
             height="90"
             style={{
-              fill: "var(--burgundy-soft)",
+              fill: "var(--accent-soft)",
               stroke: "var(--border-strong)",
               strokeWidth: 1,
             }}
@@ -550,7 +550,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             height="90"
             style={{
               fill: "var(--surface)",
-              stroke: "var(--gold)",
+              stroke: "var(--art)",
               strokeWidth: 1.5,
             }}
           />
@@ -581,7 +581,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y1="455"
             x2="710"
             y2="455"
-            style={{ stroke: "var(--burgundy)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--action)", strokeWidth: 1.5 }}
           />
           <circle
             cx="600"
@@ -589,7 +589,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             r="18"
             style={{
               fill: "var(--surface)",
-              stroke: "var(--gold)",
+              stroke: "var(--art)",
               strokeWidth: 1.5,
             }}
           />
@@ -641,7 +641,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             height="164"
             style={{
               fill: "var(--stone)",
-              stroke: "var(--gold)",
+              stroke: "var(--art)",
               strokeWidth: 1.5,
             }}
           />
@@ -678,7 +678,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="412"
             width="60"
             height="120"
-            style={{ fill: "var(--burgundy)", opacity: 0.78 }}
+            style={{ fill: "var(--action)", opacity: 0.78 }}
           />
         </g>
       );
@@ -710,7 +710,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             cy="450"
             r="180"
             fill="none"
-            style={{ stroke: "var(--gold)", strokeWidth: 1 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1 }}
           />
           <ellipse
             cx="600"
@@ -742,19 +742,14 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y2="810"
             style={{ stroke: "var(--border-strong)", strokeWidth: 1 }}
           />
-          <circle
-            cx="468"
-            cy="378"
-            r="10"
-            style={{ fill: "var(--burgundy)" }}
-          />
-          <circle cx="742" cy="488" r="10" style={{ fill: "var(--gold)" }} />
+          <circle cx="468" cy="378" r="10" style={{ fill: "var(--action)" }} />
+          <circle cx="742" cy="488" r="10" style={{ fill: "var(--art)" }} />
           <line
             x1="468"
             y1="378"
             x2="742"
             y2="488"
-            style={{ stroke: "var(--burgundy)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--action)", strokeWidth: 1.5 }}
           />
         </g>
       );
@@ -809,7 +804,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="290"
             width="90"
             height="430"
-            style={{ fill: "var(--burgundy)", opacity: 0.78 }}
+            style={{ fill: "var(--action)", opacity: 0.78 }}
           />
           <rect
             x="730"
@@ -838,7 +833,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y1="250"
             x2="1080"
             y2="250"
-            style={{ stroke: "var(--gold)", strokeWidth: 2 }}
+            style={{ stroke: "var(--art)", strokeWidth: 2 }}
           />
           <line
             x1="120"
@@ -918,7 +913,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="196"
             width="180"
             height="58"
-            style={{ fill: "var(--burgundy)", opacity: 0.78 }}
+            style={{ fill: "var(--action)", opacity: 0.78 }}
           />
           <rect
             x="420"
@@ -927,7 +922,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             height="58"
             style={{
               fill: "var(--background)",
-              stroke: "var(--gold)",
+              stroke: "var(--art)",
               strokeWidth: 1.5,
             }}
           />
@@ -996,21 +991,21 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
           <path
             d="M220 520 A140 140 0 0 1 500 520"
             fill="none"
-            style={{ stroke: "var(--gold)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1.5 }}
           />
           <rect
             x="220"
             y="230"
             width="160"
             height="24"
-            style={{ fill: "var(--burgundy)" }}
+            style={{ fill: "var(--action)" }}
           />
           <line
             x1="690"
             y1="295"
             x2="990"
             y2="295"
-            style={{ stroke: "var(--gold)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1.5 }}
           />
           <line
             x1="840"
@@ -1069,7 +1064,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="380"
             width="160"
             height="160"
-            style={{ fill: "var(--burgundy)", opacity: 0.8 }}
+            style={{ fill: "var(--action)", opacity: 0.8 }}
           />
           <rect
             x="820"
@@ -1078,7 +1073,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             height="320"
             style={{
               fill: "var(--surface)",
-              stroke: "var(--gold)",
+              stroke: "var(--art)",
               strokeWidth: 1.5,
             }}
           />
@@ -1087,7 +1082,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             cy="460"
             r="210"
             fill="none"
-            style={{ stroke: "var(--gold)", strokeWidth: 1, opacity: 0.65 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1, opacity: 0.65 }}
           />
         </g>
       );
@@ -1119,7 +1114,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
           <path
             d="M340 660 A260 260 0 0 1 860 660"
             fill="none"
-            style={{ stroke: "var(--gold)", strokeWidth: 1.5 }}
+            style={{ stroke: "var(--art)", strokeWidth: 1.5 }}
           />
           <path
             d="M440 660 A160 160 0 0 1 760 660"
@@ -1131,7 +1126,7 @@ function ArchitecturalPlate({ variant }: { variant: LandingMediaVariant }) {
             y="590"
             width="120"
             height="70"
-            style={{ fill: "var(--burgundy)", opacity: 0.8 }}
+            style={{ fill: "var(--action)", opacity: 0.8 }}
           />
           <line
             x1="120"

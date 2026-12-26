@@ -108,7 +108,7 @@ export function ProposalMark() {
   );
 }
 
-/** Brand bookmark of the canvas tabs: burgundy and gold when in focus. */
+/** Brand bookmark of the canvas tabs: action and art colours when in focus. */
 export function TabBookmark({ on, size = 11 }: { on: boolean; size?: number }) {
   return (
     <svg
@@ -120,11 +120,11 @@ export function TabBookmark({ on, size = 11 }: { on: boolean; size?: number }) {
     >
       <path
         d="M2 3a3 3 0 0 1 3-3h15l8 8v31l-13-8.4L2 39z"
-        style={{ fill: on ? "var(--burgundy)" : "var(--border-strong)" }}
+        style={{ fill: on ? "var(--action)" : "var(--border-strong)" }}
       />
       <path
         d="M20 0l8 8h-5.5A2.5 2.5 0 0 1 20 5.5z"
-        style={{ fill: on ? "var(--logo-gold)" : "var(--brand-border)" }}
+        style={{ fill: on ? "var(--art)" : "var(--brand-border)" }}
       />
     </svg>
   );

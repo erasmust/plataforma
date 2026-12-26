@@ -38,7 +38,7 @@ export function MobileBalance({
     <div className="fixed inset-x-3 bottom-3 z-30 md:hidden">
       <a
         href={`#${barId}`}
-        className="flex items-center justify-between gap-3 rounded-xl border bg-surface px-4 py-3 font-mono text-[12.5px] text-foreground shadow-lg [font-variant-numeric:tabular-nums] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex items-center justify-between gap-3 rounded-xl border bg-surface px-4 py-3 font-data text-[12.5px] text-foreground shadow-lg [font-variant-numeric:tabular-nums] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="min-w-0 text-pretty">{summary}</span>
         <span className="shrink-0 font-sans text-xs font-medium text-accent-text">

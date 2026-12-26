@@ -69,7 +69,7 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
               {row.name}
             </span>
           )}
-          <span className="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          <span className="font-data text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
             {[row.code, row.inStudy ? null : t("notInStudy")]
               .filter(Boolean)
               .join(" · ")}
@@ -87,7 +87,7 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
       </span>
       <span className="flex flex-[0_1_200px] items-center justify-end gap-3">
         {figure && row.figure ? (
-          <span className="flex flex-col items-end gap-0.5 font-mono text-[13px] text-ink-2 [font-variant-numeric:tabular-nums]">
+          <span className="flex flex-col items-end gap-0.5 font-data text-[13px] text-ink-2 [font-variant-numeric:tabular-nums]">
             <span aria-hidden="true">
               {t("figure", { ...figure, system: row.figure.system })}
             </span>
@@ -176,10 +176,10 @@ export default async function StudentAnalysisListPage() {
   return (
     <div className="flex flex-col gap-7">
       <header className="flex flex-col gap-2.5">
-        <p className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
           {t("eyebrow")}
         </p>
-        <h1 className="font-serif text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
+        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
           {t("title")}
         </h1>
         <p className="max-w-[60ch] text-[15px] text-pretty text-ink-2">
@@ -208,7 +208,7 @@ export default async function StudentAnalysisListPage() {
       >
         <h2
           id="analizar-otro"
-          className="font-serif text-[20px] font-semibold text-foreground"
+          className="font-display text-[20px] font-semibold text-foreground"
         >
           {t("requestHeading")}
         </h2>

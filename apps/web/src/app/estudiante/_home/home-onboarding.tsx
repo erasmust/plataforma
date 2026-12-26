@@ -182,7 +182,7 @@ export async function HomeOnboarding({
         className="profile-stage-enter grid grid-cols-1 overflow-hidden rounded-[14px] border border-border-strong bg-surface md:grid-cols-[1.38fr_1fr]"
       >
         <div className="flex flex-col justify-center self-center p-6 sm:p-10 lg:p-14">
-          <p className="font-mono text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
+          <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
             {isProfileStep
               ? t("firstKicker")
               : isCoursesStep
@@ -194,7 +194,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-3 font-serif text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
+                className="mt-3 font-display text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
               >
                 {t("firstTitle")}
               </h1>
@@ -217,7 +217,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-3 font-serif text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
+                className="mt-3 font-display text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
               >
                 {t("destinationsTitle")}
               </h1>
@@ -262,7 +262,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-3 font-serif text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
+                className="mt-3 font-display text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
               >
                 {t("coursesTitle")}
               </h1>
@@ -291,7 +291,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-3 font-serif text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
+                className="mt-3 font-display text-[clamp(34px,4.2vw,54px)] leading-[1.12] font-medium tracking-[-0.03em] text-balance text-foreground"
               >
                 {t("unavailableTitle")}
               </h1>
@@ -299,7 +299,7 @@ export async function HomeOnboarding({
                 <p className="mt-3 text-base text-ink-2">{profileSummary}</p>
               ) : null}
               <div className="mt-5 rounded-[10px] border border-border-strong bg-background p-4">
-                <h2 className="font-serif text-lg font-medium text-foreground">
+                <h2 className="font-display text-lg font-medium text-foreground">
                   {t("unavailableHeading")}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-pretty text-muted-foreground">
@@ -324,11 +324,11 @@ export async function HomeOnboarding({
 
         <aside
           aria-labelledby="recorrido"
-          className="flex flex-col justify-center bg-burgundy p-6 text-on-burgundy sm:p-10 lg:p-12"
+          className="flex flex-col justify-center bg-action p-6 text-on-action sm:p-10 lg:p-12"
         >
           <h2
             id="recorrido"
-            className="mb-6 font-serif text-[clamp(22px,2.4vw,30px)] leading-[1.15] font-medium text-on-burgundy"
+            className="mb-6 font-display text-[clamp(22px,2.4vw,30px)] leading-[1.15] font-medium text-on-action"
           >
             {t("routeHeading")}
           </h2>
@@ -346,27 +346,27 @@ export async function HomeOnboarding({
                   {!isLast ? (
                     <span
                       aria-hidden="true"
-                      className="absolute top-[31px] bottom-0 left-[15px] border-l border-gold"
+                      className="absolute top-[31px] bottom-0 left-[15px] border-l border-art"
                     />
                   ) : null}
                   <span
                     aria-hidden="true"
-                    className={`flex size-[31px] shrink-0 items-center justify-center rounded-full border font-mono text-[13px] ${
+                    className={`flex size-[31px] shrink-0 items-center justify-center rounded-full border font-data text-[13px] ${
                       isCurrent
-                        ? "border-on-burgundy bg-on-burgundy font-semibold text-burgundy"
-                        : "border-gold-accent text-on-burgundy"
+                        ? "border-on-action bg-on-action font-semibold text-action"
+                        : "border-coral text-on-action"
                     }`}
                   >
                     {isDone ? <CheckIcon /> : index + 1}
                   </span>
                   <div className="min-w-0 pt-0.5">
-                    <span className="block font-medium text-on-burgundy">
+                    <span className="block font-medium text-on-action">
                       {step.title}
                       {isDone ? (
                         <span className="sr-only"> {t("routeStepDoneSr")}</span>
                       ) : null}
                     </span>
-                    <span className="block text-[13px] text-on-burgundy/85">
+                    <span className="block text-[13px] text-on-action/85">
                       {step.desc}
                     </span>
                   </div>

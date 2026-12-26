@@ -274,13 +274,13 @@ export function DashboardPreview() {
 
           {/* Illustrative generic context box */}
           <div className="rounded-md border border-border bg-background p-3">
-            <p className="font-mono text-xs uppercase tracking-[0.06em] text-gold-text">
+            <p className="font-data text-xs uppercase tracking-[0.06em] text-label">
               {t("previewContextOrigin")}
             </p>
             <p className="mt-1 text-xs font-medium text-foreground">
               {t("previewContextDegree")}
             </p>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
+            <p className="mt-1 font-data text-xs text-muted-foreground">
               {t("previewContextMeta")}
             </p>
           </div>
@@ -303,17 +303,17 @@ export function DashboardPreview() {
             {/* Dynamic panel header */}
             <div className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="font-mono text-xs uppercase tracking-[0.1em] text-gold-text">
+                <p className="font-data text-xs uppercase tracking-[0.1em] text-label">
                   {t(activeTab.eyebrowKey)}
                 </p>
-                <h3 className="mt-1 font-serif text-[clamp(22px,2vw,28px)] font-normal leading-[1.15] text-foreground">
+                <h3 className="mt-1 font-display text-[clamp(22px,2vw,28px)] font-normal leading-[1.15] text-foreground">
                   {t(activeTab.titleKey)}
                 </h3>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
                   {t(activeTab.summaryKey)}
                 </p>
               </div>
-              <span className="inline-flex shrink-0 self-start rounded-sm border border-border-strong bg-stone px-2.5 py-1 font-mono text-xs text-ink-2">
+              <span className="inline-flex shrink-0 self-start rounded-sm border border-border-strong bg-stone px-2.5 py-1 font-data text-xs text-ink-2">
                 {t("previewBadge")}
               </span>
             </div>
@@ -327,9 +327,9 @@ export function DashboardPreview() {
                   <li
                     key={stepKey}
                     className={cn(
-                      "rounded-sm border px-3 py-2 font-mono text-xs",
+                      "rounded-sm border px-3 py-2 font-data text-xs",
                       isCurrent
-                        ? "border-burgundy bg-background font-medium text-foreground"
+                        ? "border-action bg-background font-medium text-foreground"
                         : isDone
                           ? "border-border-strong bg-stone text-ink-2"
                           : "border-border bg-stone text-muted-foreground",
@@ -352,13 +352,13 @@ export function DashboardPreview() {
                     <p className="text-sm font-medium leading-snug text-foreground">
                       {t(row.originKey)}
                     </p>
-                    <span className="shrink-0 rounded-sm border border-border-strong bg-background px-2 py-0.5 font-mono text-xs text-ink-2">
+                    <span className="shrink-0 rounded-sm border border-border-strong bg-background px-2 py-0.5 font-data text-xs text-ink-2">
                       {t(row.creditsKey)}
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed text-ink-2">
                     <span
-                      className="font-mono text-muted-foreground"
+                      className="font-data text-muted-foreground"
                       aria-hidden="true"
                     >
                       {"→ "}
@@ -384,16 +384,16 @@ export function DashboardPreview() {
               <table className="w-full min-w-[540px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-border bg-stone">
-                    <th className="px-4 py-3 font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                    <th className="px-4 py-3 font-data text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
                       {t("previewColOrigin")}
                     </th>
-                    <th className="px-4 py-3 font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                    <th className="px-4 py-3 font-data text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
                       {t("previewColDestination")}
                     </th>
-                    <th className="px-4 py-3 font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                    <th className="px-4 py-3 font-data text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
                       {t("previewColCredits")}
                     </th>
-                    <th className="px-4 py-3 font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                    <th className="px-4 py-3 font-data text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
                       {t("previewColStatus")}
                     </th>
                   </tr>
@@ -410,7 +410,7 @@ export function DashboardPreview() {
                       <td className="px-4 py-3.5 text-sm text-ink-2">
                         {t(row.destKey)}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
+                      <td className="px-4 py-3.5 font-data text-xs text-muted-foreground">
                         {t(row.creditsKey)}
                       </td>
                       <td className="px-4 py-3.5">
@@ -428,7 +428,7 @@ export function DashboardPreview() {
           {/* Fixed footer with exact mandatory disclaimer + PDF «NO OFICIAL» badge */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <p className="text-xs font-medium text-ink-2">{t("disclaimer")}</p>
-            <span className="inline-flex items-center rounded-sm border border-border-strong bg-stone px-2.5 py-1 font-mono text-xs font-medium text-foreground">
+            <span className="inline-flex items-center rounded-sm border border-border-strong bg-stone px-2.5 py-1 font-data text-xs font-medium text-foreground">
               {t("previewPdfBadge")}
             </span>
           </div>

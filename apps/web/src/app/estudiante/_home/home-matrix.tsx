@@ -60,7 +60,7 @@ async function CellBody({
           <span className="text-[13px] leading-[1.3] text-foreground">
             {b.titles.join(" + ")}
           </span>
-          <span className="font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+          <span className="font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
             {b.credits
               ? t("cellCredits", {
                   credits: formatBalanceCredits(b.credits),
@@ -131,7 +131,7 @@ async function Grid({ view, label }: { view: MatrixView; label: string }) {
         <tr>
           <th
             scope="col"
-            className="sticky left-0 z-10 bg-surface px-2 py-1.5 text-left align-bottom font-mono text-xs font-normal tracking-[0.06em] text-gold-text uppercase"
+            className="sticky left-0 z-10 bg-surface px-2 py-1.5 text-left align-bottom font-data text-xs font-normal tracking-[0.06em] text-label uppercase"
           >
             {t("originHeader")}
           </th>
@@ -148,7 +148,7 @@ async function Grid({ view, label }: { view: MatrixView; label: string }) {
                 scroll={false}
                 tabIndex={-1}
                 data-select=""
-                className={`flex flex-col items-start gap-0.5 rounded-md px-2.5 pt-2.5 pb-3 hover:bg-background ${c.current ? "bg-background shadow-[inset_0_-2px_0_var(--burgundy)]" : ""}`}
+                className={`flex flex-col items-start gap-0.5 rounded-md px-2.5 pt-2.5 pb-3 hover:bg-background ${c.current ? "bg-background shadow-[inset_0_-2px_0_var(--action)]" : ""}`}
               >
                 <span className="flex items-center gap-1.5 text-sm leading-[1.3] font-semibold text-foreground">
                   <TabBookmark on={c.current} size={10} />
@@ -159,7 +159,7 @@ async function Grid({ view, label }: { view: MatrixView; label: string }) {
                     {countryName(c.country)}
                   </span>
                 ) : null}
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="font-data text-xs text-muted-foreground">
                   {t("coverage", { value: c.coverage ?? "desconocida" })}
                 </span>
               </Link>
@@ -178,7 +178,7 @@ async function Grid({ view, label }: { view: MatrixView; label: string }) {
               <span className="block text-sm leading-[1.3] font-medium text-foreground">
                 {row.title}
               </span>
-              <span className="block font-mono text-xs text-muted-foreground">
+              <span className="block font-data text-xs text-muted-foreground">
                 {t("courseMeta", {
                   code: row.code,
                   credits: row.credits ? formatBalanceCredits(row.credits) : "",
@@ -290,7 +290,7 @@ export async function HomeMatrix({
           <div>
             <h2
               id="matriz"
-              className="font-serif text-[26px] leading-tight font-semibold text-foreground"
+              className="font-display text-[26px] leading-tight font-semibold text-foreground"
             >
               {t("title")}
             </h2>

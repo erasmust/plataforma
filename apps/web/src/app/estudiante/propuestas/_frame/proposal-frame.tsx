@@ -36,7 +36,7 @@ export async function ProposalFrameView({
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4">
-        <p className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
           <span className="sr-only">{t("routeLabel")}: </span>
           {t("routeRoot")}
           {frame.academicYear ? (
@@ -48,7 +48,7 @@ export async function ProposalFrameView({
           ) : null}
         </p>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <h1 className="font-serif text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
+          <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
             {frame.title}
           </h1>
           <nav aria-label={t("tabsLabel")} className="-mb-px max-w-full">
@@ -62,7 +62,7 @@ export async function ProposalFrameView({
                   >
                     <TabBookmark on={tab.current} />
                     {tab.destination}
-                    <span className="font-mono text-xs font-normal text-muted-foreground">
+                    <span className="font-data text-xs font-normal text-muted-foreground">
                       {t("tabVersions", { count: tab.latestVersionNumber })}
                     </span>
                   </Link>
@@ -97,7 +97,7 @@ export async function ProposalFrameView({
         className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-[14px] border bg-surface px-5 py-4"
       >
         <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-          <span className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+          <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
             {t("state", {
               kind: frame.state.kind,
               number: frame.state.kind === "guardado" ? frame.state.version : 0,
@@ -114,7 +114,7 @@ export async function ProposalFrameView({
           <dl className="flex flex-[1_1_300px] gap-5 [font-variant-numeric:tabular-nums] sm:gap-8">
             <div className="flex flex-col gap-0.5">
               <dt className="text-xs text-muted-foreground">{t("origin")}</dt>
-              <dd className="font-mono text-[15px] whitespace-nowrap text-foreground sm:text-[17px]">
+              <dd className="font-data text-[15px] whitespace-nowrap text-foreground sm:text-[17px]">
                 {t("credits", {
                   value: formatBalanceCredits(b.origin),
                   system: b.system,
@@ -125,7 +125,7 @@ export async function ProposalFrameView({
               <dt className="text-xs text-muted-foreground">
                 {t("destination")}
               </dt>
-              <dd className="font-mono text-[15px] whitespace-nowrap text-foreground sm:text-[17px]">
+              <dd className="font-data text-[15px] whitespace-nowrap text-foreground sm:text-[17px]">
                 {t("credits", {
                   value: formatBalanceCredits(b.destination),
                   system: b.system,
@@ -137,7 +137,7 @@ export async function ProposalFrameView({
                 {t("difference")}
               </dt>
               <dd
-                className={`font-mono text-[15px] whitespace-nowrap sm:text-[17px] ${DIFFERENCE_TEXT[b.difference.sign]}`}
+                className={`font-data text-[15px] whitespace-nowrap sm:text-[17px] ${DIFFERENCE_TEXT[b.difference.sign]}`}
               >
                 {SIGN[b.difference.sign]}
                 {t("credits", {
@@ -176,7 +176,7 @@ export async function ProposalFrameView({
           )}
         </div>
         <p className="basis-full border-t border-stone pt-3 text-xs text-pretty text-muted-foreground">
-          <span className="font-mono tracking-[0.06em] text-accent-text">
+          <span className="font-data tracking-[0.06em] text-accent-text">
             {tp("unofficialMark")}
           </span>{" "}
           · {tp("unofficialNote")}

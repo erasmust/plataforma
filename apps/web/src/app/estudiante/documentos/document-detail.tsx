@@ -15,7 +15,7 @@ export function SavedDate({ item }: { item: SavedDocument }) {
   );
 }
 const caption =
-  "font-mono text-xs font-medium uppercase tracking-[0.08em] text-gold-text";
+  "font-data text-xs font-medium uppercase tracking-[0.08em] text-label";
 
 function Subjects({
   items,
@@ -28,7 +28,7 @@ function Subjects({
     <ul aria-label={label} className="min-w-0 space-y-3">
       {items.map((item) => (
         <li key={item.position}>
-          <span className="block font-mono text-xs text-gold-text">
+          <span className="block font-data text-xs text-label">
             {item.code}
           </span>
           {item.title}
@@ -59,15 +59,15 @@ export function DocumentDetail({
   return (
     <div className="relative isolate mx-1 [overflow-wrap:anywhere] before:absolute before:inset-0 before:-z-10 before:translate-x-1 before:translate-y-1 before:skew-y-1 before:rounded-sm before:border before:border-border before:bg-surface after:absolute after:inset-0 after:-z-20 after:-translate-x-1 after:translate-y-1 after:-skew-y-1 after:rounded-sm after:border after:border-border after:bg-surface">
       <div className="relative rounded-sm border bg-surface px-4 py-6 shadow-sm sm:px-8 sm:py-8">
-        <span className="absolute -top-px right-6 min-w-11 bg-burgundy px-2 pt-3 pb-6 text-center font-mono text-base font-medium text-on-burgundy [clip-path:polygon(0_0,100%_0,100%_100%,50%_82%,0_100%)] sm:right-9">
+        <span className="absolute -top-px right-6 min-w-11 bg-action px-2 pt-3 pb-6 text-center font-data text-base font-medium text-on-action [clip-path:polygon(0_0,100%_0,100%_100%,50%_82%,0_100%)] sm:right-9">
           {t("version", { number: item.number })}
         </span>
-        <span className="inline-block rounded border border-accent-text px-2 py-1 font-mono text-xs font-medium tracking-wider text-accent-text">
+        <span className="inline-block rounded border border-accent-text px-2 py-1 font-data text-xs font-medium tracking-wider text-accent-text">
           {proposal("exportPdfUnofficial")}
         </span>
         <h2
           id="document-heading"
-          className="mt-6 font-serif text-[clamp(27px,2.7vw,38px)] leading-[1.1] font-semibold tracking-tight text-balance"
+          className="mt-6 font-display text-[clamp(27px,2.7vw,38px)] leading-[1.1] font-semibold tracking-tight text-balance"
         >
           {t("detail", { destination: item.label })}{" "}
           <span className="sr-only">
@@ -90,7 +90,7 @@ export function DocumentDetail({
               className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:gap-4"
             >
               <Subjects label={t("origin")} items={block.origin} />
-              <span aria-hidden="true" className="text-md text-gold-text">
+              <span aria-hidden="true" className="text-md text-label">
                 ↔
               </span>
               <Subjects label={t("destination")} items={block.destination} />
@@ -98,11 +98,11 @@ export function DocumentDetail({
           ))}
         </div>
         {item.questions.length ? (
-          <div className="mt-3 border-l-2 border-gold pl-3">
+          <div className="mt-3 border-l-2 border-art pl-3">
             <h3 className={caption}>
               {t("questions", { count: item.questions.length })}
             </h3>
-            <ul className="mt-1 space-y-2 font-serif text-[18px] leading-snug text-ink-quote">
+            <ul className="mt-1 space-y-2 font-display text-[18px] leading-snug text-ink-quote">
               {item.questions.map((question) => (
                 <li key={question.id}>{question.text}</li>
               ))}

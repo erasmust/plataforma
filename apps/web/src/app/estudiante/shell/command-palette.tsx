@@ -105,7 +105,7 @@ export function CommandTrigger({ compact = false }: { compact?: boolean }) {
       <span className="grow">{t("placeholder")}</span>
       <span
         aria-hidden="true"
-        className="rounded-[5px] border px-1.5 py-px font-mono text-[11px] text-muted-foreground"
+        className="rounded-[5px] border px-1.5 py-px font-data text-[11px] text-muted-foreground"
       >
         {shortcut}
       </span>
@@ -264,7 +264,7 @@ function CommandDialog({
         />
         <span
           aria-hidden="true"
-          className="rounded-[5px] border px-1.5 py-px font-mono text-[11px] text-muted-foreground"
+          className="rounded-[5px] border px-1.5 py-px font-data text-[11px] text-muted-foreground"
         >
           {t("escKey")}
         </span>
@@ -288,7 +288,7 @@ function CommandDialog({
             <div
               id={`${id}-${section.group}`}
               role="presentation"
-              className="px-2.5 pt-2 pb-1 font-mono text-[11px] tracking-[0.08em] text-gold-text uppercase"
+              className="px-2.5 pt-2 pb-1 font-data text-[11px] tracking-[0.08em] text-label uppercase"
             >
               {t(GROUP_LABEL[section.group])}
             </div>
@@ -336,7 +336,7 @@ function CommandDialog({
       </p>
       <p
         aria-hidden="true"
-        className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 font-mono text-[11px] text-muted-foreground"
+        className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 font-data text-[11px] text-muted-foreground"
       >
         <span>{t("hintMove")}</span>
         <span>{t("hintOpen")}</span>

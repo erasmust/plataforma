@@ -82,7 +82,7 @@ export function Calendar({
         <h2
           id="mes"
           aria-live="polite"
-          className="font-serif text-[22px] font-semibold tracking-tight first-letter:uppercase"
+          className="font-display text-[22px] font-semibold tracking-tight first-letter:uppercase"
         >
           {title.format(new Date(`${month}-01T00:00:00Z`))}
         </h2>
@@ -118,7 +118,7 @@ export function Calendar({
                 const id = links.get(date);
                 const day = Number(date.slice(-2));
                 const active = date === today;
-                const style = `mx-auto grid aspect-square w-full max-w-9 place-items-center rounded-full font-mono ${active ? "outline-2 outline-offset-1 outline-gold-text" : ""}`;
+                const style = `mx-auto grid aspect-square w-full max-w-9 place-items-center rounded-full font-data ${active ? "outline-2 outline-offset-1 outline-label" : ""}`;
                 return (
                   <td className="py-1" key={date}>
                     {id ? (
@@ -128,7 +128,7 @@ export function Calendar({
                         aria-label={t("calendarLink", {
                           date: full.format(new Date(date)),
                         })}
-                        className={`${style} font-semibold ring-1 ring-accent-text ${date < today ? "text-accent-text hover:bg-stone" : "bg-burgundy text-on-burgundy hover:bg-burgundy-hover"} ${focus}`}
+                        className={`${style} font-semibold ring-1 ring-accent-text ${date < today ? "text-accent-text hover:bg-stone" : "bg-action text-on-action hover:bg-action-hover"} ${focus}`}
                       >
                         {day}
                       </a>
@@ -150,13 +150,13 @@ export function Calendar({
       <div className="flex flex-wrap gap-x-4 gap-y-2 border-t pt-4 text-xs text-ink-2">
         {today.startsWith(month) ? (
           <span className="flex items-center gap-2">
-            <span className="size-3 rounded-full border-2 border-gold-text" />
+            <span className="size-3 rounded-full border-2 border-label" />
             {t("monthToday")}
           </span>
         ) : null}
         {items.some((item) => item.date >= today) ? (
           <span className="flex items-center gap-2">
-            <span className="size-3 rounded-full border border-accent-text bg-burgundy" />
+            <span className="size-3 rounded-full border border-accent-text bg-action" />
             {t("marked")}
           </span>
         ) : null}
@@ -176,7 +176,7 @@ export function Calendar({
             >
               <time
                 dateTime={date}
-                className="font-mono font-medium text-accent-text"
+                className="font-data font-medium text-accent-text"
               >
                 {date.slice(-2)}
               </time>

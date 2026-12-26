@@ -30,7 +30,7 @@ export async function ProposalVersions({
     >
       <h2
         id="versiones"
-        className="font-serif text-[20px] font-semibold text-foreground"
+        className="font-display text-[20px] font-semibold text-foreground"
       >
         {t("title")}
       </h2>
@@ -43,7 +43,7 @@ export async function ProposalVersions({
             >
               <span
                 aria-hidden="true"
-                className={`flex size-9 shrink-0 items-center justify-center rounded-full font-mono text-xs ${i === 0 ? "bg-burgundy text-on-burgundy" : "border text-ink-2"}`}
+                className={`flex size-9 shrink-0 items-center justify-center rounded-full font-data text-xs ${i === 0 ? "bg-action text-on-action" : "border text-ink-2"}`}
               >
                 {t("badge", { number: v.number })}
               </span>
@@ -76,7 +76,7 @@ export async function ProposalVersions({
 
       {changes ? (
         <div className="flex flex-col gap-1.5 rounded-[10px] bg-background px-3.5 py-3">
-          <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+          <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
             {t("changesTitle", { number: changes.base })}
           </h3>
           {changes.added.length === 0 && changes.removed.length === 0 ? (

@@ -38,7 +38,7 @@ export function StudentMain({
       >
         <div className="mb-8 hidden flex-wrap items-center justify-between gap-3 lg:flex">
           {home && course ? (
-            <p className="font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase">
+            <p className="font-data text-xs tracking-[0.06em] text-muted-foreground uppercase">
               {t("eyebrow", {
                 year: course.academicYear,
                 period: course.period,
@@ -50,7 +50,7 @@ export function StudentMain({
           <CommandTrigger />
         </div>
         {home && course ? (
-          <p className="mb-6 font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase lg:hidden">
+          <p className="mb-6 font-data text-xs tracking-[0.06em] text-muted-foreground uppercase lg:hidden">
             {t("eyebrow", {
               year: course.academicYear,
               period: course.period,

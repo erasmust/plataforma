@@ -8,7 +8,7 @@ const TAG: Record<Kind, string> = {
   fuentes: "text-muted-foreground",
   determinista:
     "rounded-[4px] bg-status-needs-review-bg px-1.5 text-status-needs-review",
-  ia: "rounded-[4px] bg-burgundy-soft px-1.5 text-accent-text",
+  ia: "rounded-[4px] bg-accent-soft px-1.5 text-accent-text",
   cambios:
     "rounded-[4px] bg-status-conditional-bg px-1.5 text-status-conditional",
 };
@@ -33,12 +33,12 @@ function Step({
       <span className="flex items-baseline justify-between gap-2">
         <span
           aria-hidden="true"
-          className="font-serif text-[26px] leading-none font-semibold text-gold-text [font-variant-numeric:lining-nums]"
+          className="font-display text-[26px] leading-none font-semibold text-label [font-variant-numeric:lining-nums]"
         >
           {n}
         </span>
         <span
-          className={`font-mono text-xs tracking-[0.08em] uppercase ${TAG[kind]}`}
+          className={`font-data text-xs tracking-[0.08em] uppercase ${TAG[kind]}`}
         >
           {tag}
         </span>
@@ -48,7 +48,7 @@ function Step({
         {body}
       </span>
       {figure ? (
-        <span className="mt-auto font-mono text-xs text-ink-2">{figure}</span>
+        <span className="mt-auto font-data text-xs text-ink-2">{figure}</span>
       ) : null}
     </li>
   );

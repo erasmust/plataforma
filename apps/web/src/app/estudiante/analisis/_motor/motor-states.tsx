@@ -72,7 +72,7 @@ export async function MotorFailed() {
   );
 }
 
-const eyebrow = "font-mono text-xs tracking-[0.08em] text-gold-text uppercase";
+const eyebrow = "font-data text-xs tracking-[0.08em] text-label uppercase";
 
 /** Rules and doubts that are not about one block but the whole proposal. */
 export async function MotorProposalChecks({

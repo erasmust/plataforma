@@ -146,7 +146,7 @@ export function LandingPrinciples() {
           {/* Left column: section label & context */}
           <div className="flex flex-col justify-between gap-6 lg:col-span-3">
             <div className="flex flex-col gap-4">
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-gold-text">
+              <p className="font-data text-xs uppercase tracking-[0.12em] text-label">
                 <RevealLine revealed={headingRevealed} delayMs={0}>
                   {t("principlesLabel")}
                 </RevealLine>
@@ -167,7 +167,7 @@ export function LandingPrinciples() {
           {/* Right column: simultaneous [grid-area:1/1] animated 01 — 03 editorial stack */}
           <div className="flex flex-col gap-8 lg:col-span-8 lg:col-start-5">
             <div className="flex items-center justify-between gap-4 border-b border-border-strong pb-5">
-              <p className="font-mono text-xs tracking-[0.14em] text-muted-foreground">
+              <p className="font-data text-xs tracking-[0.14em] text-muted-foreground">
                 <span className="inline-grid overflow-hidden align-bottom">
                   {previous && (
                     <span
@@ -204,7 +204,7 @@ export function LandingPrinciples() {
                       : t("principlesPauseAutoplay")
                   }
                   aria-pressed={pausedManually}
-                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-background text-foreground transition-colors hover:border-burgundy hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-background text-foreground transition-colors hover:border-action hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {pausedManually ? (
                     <svg
@@ -233,7 +233,7 @@ export function LandingPrinciples() {
                   type="button"
                   onClick={showPrevious}
                   aria-label={t("principlesPrev")}
-                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-background text-foreground transition-colors hover:border-burgundy hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-background text-foreground transition-colors hover:border-action hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -255,7 +255,7 @@ export function LandingPrinciples() {
                   type="button"
                   onClick={showNext}
                   aria-label={t("principlesNext")}
-                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-background text-foreground transition-colors hover:border-burgundy hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-background text-foreground transition-colors hover:border-action hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -289,10 +289,10 @@ export function LandingPrinciples() {
                     exitAnimClass,
                   )}
                 >
-                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-gold-text">
+                  <p className="font-data text-xs uppercase tracking-[0.1em] text-label">
                     {t(previous.tagKey)}
                   </p>
-                  <p className="mt-4 font-serif text-[clamp(24px,2.8vw,36px)] font-normal leading-[1.2] tracking-[-0.015em] text-foreground">
+                  <p className="mt-4 font-display text-[clamp(24px,2.8vw,36px)] font-normal leading-[1.2] tracking-[-0.015em] text-foreground">
                     {t(previous.titleKey)}
                   </p>
                   <p className="mt-5 max-w-2xl text-md leading-relaxed text-ink-2">
@@ -305,10 +305,10 @@ export function LandingPrinciples() {
                 key={`body-in-${current.index}-${state.switchCount}`}
                 className={cn("[grid-area:1/1]", enterAnimClass)}
               >
-                <p className="font-mono text-xs uppercase tracking-[0.1em] text-gold-text">
+                <p className="font-data text-xs uppercase tracking-[0.1em] text-label">
                   {t(current.tagKey)}
                 </p>
-                <h2 className="mt-4 font-serif text-[clamp(24px,2.8vw,36px)] font-normal leading-[1.2] tracking-[-0.015em] text-foreground">
+                <h2 className="mt-4 font-display text-[clamp(24px,2.8vw,36px)] font-normal leading-[1.2] tracking-[-0.015em] text-foreground">
                   {state.switchCount === 0 ? (
                     <RevealLine revealed={headingRevealed} delayMs={90}>
                       {t(current.titleKey)}
@@ -323,7 +323,7 @@ export function LandingPrinciples() {
               </div>
             </div>
 
-            {/* 1px fluid burgundy progress rule */}
+            {/* 1px fluid accent progress rule */}
             <div
               role="progressbar"
               aria-label={t("principlesProgressLabel")}
@@ -334,7 +334,7 @@ export function LandingPrinciples() {
             >
               <div
                 key={`${state.activeIndex}-${state.switchCount}-${autoplayPaused ? "p" : "r"}`}
-                className="landing-hero-progress-bar h-px w-full bg-burgundy"
+                className="landing-hero-progress-bar h-px w-full bg-action"
                 style={{
                   animationDuration: `${LANDING_MOTION.principlesAutoAdvanceMs}ms`,
                   animationPlayState: autoplayPaused ? "paused" : "running",
@@ -346,7 +346,7 @@ export function LandingPrinciples() {
               <p className="text-xs font-medium text-ink-2">
                 {t("disclaimer")}
               </p>
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="font-data text-xs text-muted-foreground">
                 {t("unofficialMark")}
               </span>
             </div>

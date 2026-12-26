@@ -26,7 +26,7 @@ function formatShortDate(iso: string): string {
 const cardClass =
   "flex min-w-0 flex-col gap-3 rounded-lg border bg-surface px-[22px] py-5";
 const titleClass =
-  "font-serif text-xl leading-tight font-semibold text-foreground";
+  "font-display text-xl leading-tight font-semibold text-foreground";
 const linkClass =
   "rounded-sm text-[13px] font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -61,8 +61,8 @@ async function DeadlineItem({ d }: { d: DeadlineView }) {
             </svg>
             {t("source")}
           </summary>
-          <div className="mt-1.5 flex flex-col gap-1.5 border-l-2 border-gold-accent pl-3">
-            <q className="font-serif text-[13.5px] leading-[1.45] text-ink-quote italic [quotes:'«'_'»']">
+          <div className="mt-1.5 flex flex-col gap-1.5 border-l-2 border-coral pl-3">
+            <q className="font-display text-[13.5px] leading-[1.45] text-ink-quote italic [quotes:'«'_'»']">
               {d.quote}
             </q>
             {d.href ? (
@@ -80,7 +80,7 @@ async function DeadlineItem({ d }: { d: DeadlineView }) {
         </details>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-        <span className="font-mono text-xs whitespace-nowrap text-gold-text">
+        <span className="font-data text-xs whitespace-nowrap text-label">
           {d.when.kind === "sin_fecha"
             ? t("noDate")
             : d.when.kind === "desde"
@@ -146,7 +146,7 @@ async function Versions({
         <ol aria-label={t("versionsLabel")} className="flex items-center">
           {view.earlier > 0 ? (
             <li className="flex items-center">
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="font-data text-xs text-muted-foreground">
                 {t("earlier", { count: view.earlier })}
               </span>
               <span aria-hidden="true" className="h-px w-4 bg-border" />
@@ -159,12 +159,12 @@ async function Versions({
                 {i > 0 ? (
                   <span
                     aria-hidden="true"
-                    className={`h-px w-6 ${current ? "bg-gold-accent" : "bg-border"}`}
+                    className={`h-px w-6 ${current ? "bg-coral" : "bg-border"}`}
                   />
                 ) : null}
                 <span
                   aria-current={current ? "true" : undefined}
-                  className={`flex size-[34px] items-center justify-center rounded-full font-mono text-xs ${current ? "bg-burgundy text-on-burgundy" : "border text-muted-foreground"}`}
+                  className={`flex size-[34px] items-center justify-center rounded-full font-data text-xs ${current ? "bg-action text-on-action" : "border text-muted-foreground"}`}
                 >
                   {t("version", { number: v.number })}
                 </span>
@@ -190,7 +190,7 @@ async function ProposalCard({ view }: { view: ProposalView }) {
         <h2 id="propuesta" className={titleClass}>
           {t("title")}
         </h2>
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="font-data text-xs text-muted-foreground">
           {t("draftOf", { destination: view.destination })}
         </span>
       </div>
@@ -251,7 +251,7 @@ function NoticeMark() {
       />
       <path
         d="M20 0l8 8h-5.5A2.5 2.5 0 0 1 20 5.5z"
-        style={{ fill: "var(--logo-gold)" }}
+        style={{ fill: "var(--art)" }}
       />
     </svg>
   );
@@ -267,7 +267,7 @@ export async function HomeNotice() {
     >
       <NoticeMark />
       <p className="flex flex-col">
-        <span className="font-serif text-[17px] font-medium text-foreground">
+        <span className="font-display text-[17px] font-medium text-foreground">
           {t("title")}
         </span>
         <span className="text-[12.5px] text-pretty text-muted-foreground">

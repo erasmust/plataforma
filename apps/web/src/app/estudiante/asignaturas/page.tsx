@@ -54,12 +54,12 @@ export default async function StudentOriginCoursesPage() {
           aria-labelledby="no-profile-heading"
           className="space-y-4 rounded-[14px] border border-border-strong bg-surface p-6 sm:p-10"
         >
-          <p className="font-mono text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
+          <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
             {t("noProfileKicker")}
           </p>
           <h1
             id="no-profile-heading"
-            className="font-serif text-[clamp(28px,3.4vw,42px)] leading-[1.13] font-medium tracking-[-0.025em] text-foreground"
+            className="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.13] font-medium tracking-[-0.025em] text-foreground"
           >
             {t("noProfileTitle")}
           </h1>

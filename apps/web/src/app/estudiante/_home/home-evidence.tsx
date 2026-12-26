@@ -51,7 +51,7 @@ async function BlockEvidence({
     value ? formatBalanceCredits(value) : "—";
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
+      <p className="flex flex-wrap gap-x-3.5 gap-y-1 font-data text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
         <span>{t("blockIndex", { index: ev.blockIndex })}</span>
         <span>
           {t("credits", {
@@ -79,12 +79,12 @@ async function BlockEvidence({
             <li key={c.n}>
               <figure className="flex flex-col gap-1.5">
                 <blockquote
-                  className={`border-l-2 pl-3 font-serif text-[15px] leading-[1.45] text-ink-quote italic ${c.side === "destino" ? "border-gold-accent" : "border-border"}`}
+                  className={`border-l-2 pl-3 font-display text-[15px] leading-[1.45] text-ink-quote italic ${c.side === "destino" ? "border-coral" : "border-border"}`}
                 >
                   {t("quote", { text: c.quotedText })}
                 </blockquote>
                 <figcaption className="flex items-baseline gap-2 text-xs text-muted-foreground">
-                  <span className="shrink-0 rounded-sm bg-burgundy-soft px-1.5 font-mono font-semibold text-accent-text">
+                  <span className="shrink-0 rounded-sm bg-accent-soft px-1.5 font-data font-semibold text-accent-text">
                     {c.n}
                   </span>
                   <span className="flex flex-wrap gap-x-1.5">
@@ -108,7 +108,7 @@ async function BlockEvidence({
       )}
 
       <div className="flex flex-col overflow-hidden rounded-md border border-stone">
-        <h4 className="bg-background px-3 py-2 font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+        <h4 className="bg-background px-3 py-2 font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
           {t("rulesTitle")}
         </h4>
         {ev.rules.length > 0 ? (
@@ -135,7 +135,7 @@ async function BlockEvidence({
                     </span>
                   ) : null}
                   {r.quote ? (
-                    <span className="font-serif text-ink-quote italic">
+                    <span className="font-display text-ink-quote italic">
                       {t("quote", { text: r.quote })}
                     </span>
                   ) : null}
@@ -157,7 +157,7 @@ async function BlockEvidence({
 
       {ev.doubts.length > 0 ? (
         <div className="flex flex-col gap-1 rounded-md bg-background px-3.5 py-3">
-          <h4 className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+          <h4 className="font-data text-xs tracking-[0.08em] text-label uppercase">
             {t("doubtsTitle")}
           </h4>
           <ul className="flex flex-col gap-1.5">
@@ -268,7 +268,7 @@ export async function HomeEvidence({
       innerClassName="flex flex-col gap-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
           {t("eyebrow", { destination: ev.destination })}
         </span>
         {status ? (
@@ -285,12 +285,12 @@ export async function HomeEvidence({
       <h3
         id="evidencia"
         tabIndex={-1}
-        className="scroll-mt-6 font-serif text-[22px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="scroll-mt-6 font-display text-[22px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {ev.kind === "bloque" ? (
           <>
             {ev.originTitles.join(" + ")}{" "}
-            <span aria-hidden="true" className="font-normal text-gold">
+            <span aria-hidden="true" className="font-normal text-art">
               ↔
             </span>
             <span className="sr-only">{t("blockTitleSr")}</span>{" "}

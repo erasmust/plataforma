@@ -49,7 +49,7 @@ export async function MotorHeaderView({
     <>
       <nav
         aria-label={t("routeLabel")}
-        className="font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase"
+        className="font-data text-xs tracking-[0.06em] text-muted-foreground uppercase"
       >
         <Link
           href="/estudiante/analisis"
@@ -73,7 +73,7 @@ export async function MotorHeaderView({
 
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="max-w-[22em] font-serif text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground [font-variant-numeric:lining-nums]">
+          <h1 className="max-w-[22em] font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground [font-variant-numeric:lining-nums]">
             {title}
           </h1>
           <p className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted-foreground">

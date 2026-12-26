@@ -69,8 +69,8 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       <legend
         className={
           compact
-            ? "mb-1 font-mono text-xs uppercase tracking-[0.08em] text-gold-text"
-            : "mb-1.5 px-1 font-mono text-xs uppercase tracking-[0.08em] text-gold-text"
+            ? "mb-1 font-data text-xs uppercase tracking-[0.08em] text-label"
+            : "mb-1.5 px-1 font-data text-xs uppercase tracking-[0.08em] text-label"
         }
       >
         {t("themeLabel")}

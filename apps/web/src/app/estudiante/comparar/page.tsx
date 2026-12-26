@@ -66,7 +66,7 @@ export default async function StudentExplorerPage({
   if (!context)
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-foreground">
+        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-foreground">
           {t("title")}
         </h1>
         <div className="flex max-w-[60ch] flex-col gap-2 rounded-[14px] border bg-surface px-5 py-4 text-sm">
