@@ -14,14 +14,15 @@ import {
   VerdictIcon,
 } from "../../_home/status-icon";
 import { BlockList, DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
-import type {
-  MotorBlocks,
-  MotorCitation,
-  MotorCourse,
-  MotorDetail,
-  MotorRow,
-  MotorRule,
-  MotorSide,
+import {
+  type MotorBlocks,
+  type MotorCitation,
+  type MotorCourse,
+  type MotorDetail,
+  type MotorRow,
+  type MotorRule,
+  type MotorSide,
+  shownStatus,
 } from "./blocks";
 import { BlockTimeline } from "./motor-review";
 
@@ -90,15 +91,16 @@ function CitationNumber({ n }: { n: number }) {
 async function StatusPill({
   status,
 }: {
-  status: AnalysisBlockStatus | "sin_cubrir";
+  status: AnalysisBlockStatus | "sin_cubrir" | "sin_leer";
 }) {
+  const style = status === "sin_leer" ? "sin_evaluar" : status;
   const t = await getTranslations("StudentMotorBlocks");
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[status]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[style]}`}
     >
-      <span className={STATUS_TEXT[status]}>
-        <StatusIcon status={status} size={12} />
+      <span className={STATUS_TEXT[style]}>
+        <StatusIcon status={style} size={12} />
       </span>
       {t("status", { value: status })}
     </span>
@@ -142,7 +144,8 @@ function CoverageBar({ rows }: { rows: MotorRow[] }) {
 async function Row({ row }: { row: MotorRow }) {
   const t = await getTranslations("StudentMotorBlocks");
   const bloque = row.kind === "bloque";
-  const status = bloque ? row.status : "sin_cubrir";
+  const status = shownStatus(row);
+  const style = status === "sin_leer" ? "sin_evaluar" : status;
   return (
     <li>
       <Link
@@ -165,9 +168,9 @@ async function Row({ row }: { row: MotorRow }) {
         </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span
-            className={`inline-flex items-center gap-1.5 font-medium ${STATUS_TEXT[status]}`}
+            className={`inline-flex items-center gap-1.5 font-medium ${STATUS_TEXT[style]}`}
           >
-            <StatusIcon status={status} />
+            <StatusIcon status={style} />
             {t("status", { value: status })}
           </span>
           <span className="font-data">
@@ -622,7 +625,7 @@ export async function MotorBlocksView({
           ) : (
             <div className="flex flex-col items-start gap-2">
               <div id={DETAIL_STATUS_ID}>
-                <StatusPill status="sin_cubrir" />
+                <StatusPill status={shownStatus(d)} />
               </div>
               <h2
                 id={DETAIL_HEADING_ID}
@@ -636,7 +639,10 @@ export async function MotorBlocksView({
                 })}
               </h2>
               <p className="max-w-[68ch] text-pretty">
-                {t("noBlockBody", { destination: d.destination })}
+                {t("noBlockBody", {
+                  result: d.result,
+                  destination: d.destination,
+                })}
               </p>
             </div>
           )}

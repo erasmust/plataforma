@@ -10,6 +10,7 @@ import type { ProposalBlock } from "@ea/mobility";
 import type { FragmentSnapshotRecord } from "@ea/sources";
 import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
+import { uncoveredResult } from "../../_home/course-result";
 import { formatAcademicYear } from "../../_home/hero";
 import { blockChanges, blockTimeline, type TimelineEntry } from "./changes";
 
@@ -101,12 +102,26 @@ export type MotorRow =
     }
   | {
       kind: "sin_bloque";
+      result: ReturnType<typeof uncoveredResult>["kind"];
       key: string;
       course: string;
       credits: { origin: string; system: string };
       href: string;
       selected: boolean;
     };
+
+/** The status a row, its detail and the command palette all show. */
+export function shownStatus(
+  row:
+    | { kind: "bloque"; status: AnalysisBlockStatus }
+    | {
+        kind: "sin_bloque";
+        result: ReturnType<typeof uncoveredResult>["kind"];
+      },
+) {
+  if (row.kind === "bloque") return row.status;
+  return row.result === "sin_candidata" ? "sin_cubrir" : row.result;
+}
 
 export type MotorCitation = {
   n: number;
@@ -176,7 +191,12 @@ export type MotorDetail =
       /** Why it cannot be added, when it cannot. */
       cannotAdd: "sin_evaluar" | "a_revisar" | null;
     }
-  | { kind: "sin_bloque"; course: string; destination: string };
+  | {
+      kind: "sin_bloque";
+      result: ReturnType<typeof uncoveredResult>["kind"];
+      course: string;
+      destination: string;
+    };
 
 export type MotorBlocks = {
   rows: MotorRow[];
@@ -221,6 +241,8 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
   const a = input.analysis;
   if (a.status !== "completed" && a.status !== "needs_review") return null;
 
+  const resultFor = (courseId: string) =>
+    uncoveredResult(a, (id) => editionById.get(id)?.courseId === courseId).kind;
   const editionById = new Map(input.editions.map((e) => [e.editionId, e]));
   const fragmentById = new Map(input.fragments.map((f) => [f.id, f]));
   const statusOf = (b: AnalysisBlockRecord): AnalysisBlockStatus =>
@@ -289,6 +311,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
       const key = `${COURSE_PREFIX}${c.courseId}`;
       return {
         kind: "sin_bloque",
+        result: resultFor(c.courseId),
         key,
         course: c.title,
         credits: { origin: c.creditsValue, system: c.creditsSystem },
@@ -323,6 +346,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
       return course
         ? {
             kind: "sin_bloque",
+            result: resultFor(course.courseId),
             course: course.title,
             destination: input.destination.name,
           }
