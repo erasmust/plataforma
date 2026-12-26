@@ -19,14 +19,31 @@ const planPairs = (pairs: string) =>
   inertPlan(
     `${planGrid}<tbody>${pairs}${row("Credits (CFU)", "8.00")}</tbody>`,
   );
-function planAfterForeign(subject: string, courseFirst = false) {
+const planRecord = (courseFirst: boolean, subject: string) =>
+  courseFirst ? row(subject, "Plan B") : row("Plan B", subject);
+function planWithRows(courseFirst: boolean, rows: string) {
   const headings = courseFirst
     ? "<th>Course</th><th>Programme</th>"
     : "<th>Programme</th><th>Course</th>";
-  const record = (value: string) =>
-    courseFirst ? row(value, "Plan B") : row("Plan B", value);
-  return inertPlan(
-    `<thead><tr>${headings}</tr></thead><tbody>${record("045678 - OTHER MODULE")}${record(subject)}${row("Credits (CFU)", "8.00")}</tbody>`,
+  return inertPlan(`<thead><tr>${headings}</tr></thead><tbody>${rows}</tbody>`);
+}
+function planAfterForeign(subject: string, courseFirst = false) {
+  return planWithRows(
+    courseFirst,
+    planRecord(courseFirst, "045678 - OTHER MODULE") +
+      planRecord(courseFirst, subject) +
+      row("Credits (CFU)", "8.00"),
+  );
+}
+const courseType = row("Course Type", "Synthetic elective");
+const academicYear = row("Academic Year", "2026/27");
+const separator = row("", "<br>");
+function annotatedPlan(courseFirst: boolean, following: string) {
+  return planWithRows(
+    courseFirst,
+    planRecord(courseFirst, "045678 - OTHER MODULE 2026") +
+      following +
+      row("Credits (CFU / ECTS)", "8.0 / 8.00"),
   );
 }
 const site =
@@ -225,6 +242,17 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
           "</section></section>",
         ],
         [inertPlan(planGrid + ownFacts), "</section>"],
+        ...[false, true].flatMap((courseFirst) =>
+          [
+            courseType + planRecord(courseFirst, "012<br>345 - FIRST MODULE"),
+            separator + planRecord(courseFirst, "") + academicYear,
+            planRecord(courseFirst, "012 - FIRST MODULE") + courseType,
+            row("Course Type", "012<br>345 - FIRST MODULE"),
+            row("Academic Year", "012 - FIRST MODULE"),
+            row("ID Code", "012345") + courseType,
+            `</tbody><tbody>${academicYear}${separator}`,
+          ].map((rows) => [annotatedPlan(courseFirst, rows), "</section>"]),
+        ),
         [planAfterForeign("012<br>345 - FIRST MODULE"), "</section>"],
         [planAfterForeign("0 <br> 12345 - FIRST MODULE", true), "</section>"],
         [planAfterForeign("01<br>23<br>45 - FIRST MODULE"), "</section>"],
@@ -463,6 +491,16 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     [outerSection("012345 - FIRST MODULE", "5.00"), closeSections],
     [planAfterForeign("067890 - THIRD MODULE 2026"), "</section>"],
     [planAfterForeign("067890 - THIRD MODULE 2026", true), "</section>"],
+    ...[false, true].flatMap((courseFirst) => {
+      const pairs = `</tbody><tbody>${foreignId}${datedTitle}`;
+      return [
+        pairs + courseType,
+        pairs + academicYear,
+        courseType,
+        academicYear,
+        separator,
+      ].map((rows) => [annotatedPlan(courseFirst, rows), "</section>"]);
+    }),
     [planPairs(foreignId + datedTitle), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2")), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2 2026")), "</section>"],
