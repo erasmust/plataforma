@@ -16,10 +16,13 @@ const codeRow = (label: string, value: string) =>
 const dedicated = (value: string, attribute = 'data-field="code"') =>
   `${codeRow("Credits", "5 credits")}<span ${attribute}>${value}</span>`;
 
-function card(body: string) {
+function card(
+  body: string,
+  syllabus = "<h2>Syllabus</h2><p>Graph traversal and invariants.</p>",
+) {
   return {
     bytes: Buffer.from(`<html><body><main><h1>Synthetic Graphs</h1>${body}
-      <h2>Syllabus</h2><p>Graph traversal and invariants.</p></main></body></html>`),
+      ${syllabus}</main></body></html>`),
     contentType: "text/html; charset=utf-8",
     url: "https://fixture.invalid/",
   };
@@ -378,6 +381,174 @@ describe("I1-11 · Brno FIT course code evidence", () => {
         ?.partial,
     ).toBe(true);
   });
+
+  describe.each([
+    ["table", (value: string) => codeRow("Abbr.", value)],
+    ["paragraph", (value: string) => `<p>Abbr.: ${value}</p>`],
+    [
+      "definition",
+      (value: string) => `<dl><dt>Code</dt><dd>${value}</dd></dl>`,
+    ],
+  ] as const)("labelled code in a %s", (_, label) => {
+    it.each([
+      '<span data-field="code">ZZ<span class="course-staff">NAME</span></span>',
+      '<span class="course-staff"><span class="course-code">NAME</span></span>',
+      '<a href="/person/12345/.en"><span class="course-abbr">NAME</span></a>',
+      '<a href="/person/12345/.en">NAME</a>',
+      '<span class="course-staff">NAME</span>',
+      " NAME@example.invalid ",
+      '<a href="mailto:hidden@example.invalid">NAME</a>',
+      '<a href="tel:+0000000000">NAME</a>',
+      '<a href="/person/12345/.en" title="NAME"></a>',
+      '<span class="course-staff" title="NAME"></span>',
+    ])(
+      "withholds the interrupted pair despite external repetitions #%#",
+      async (gap) => {
+        const { normalizer } = brnoFitConnector;
+        const fingerprints = [];
+        for (const name of ["FictitiousA", "FictitiousB"]) {
+          const body =
+            codeRow("Credits", "4,50 credits") +
+            "<p>Reference ZX_A</p>" +
+            label(`ZX_${gap.replace("NAME", name)}A`);
+          const { input, ...result } = await extract(body);
+          const projection = await normalizer.normalizeForCapture?.(input);
+          expect(result.fields.code).toBeNull();
+          expect(result.quotes).toEqual([]);
+          expect(result.qualityReport.reasons).toContain("missing:code");
+          expect(result.fields.credits?.value).toBe("4.50");
+          expect(projection?.partial).toBe(true);
+          expect(projection?.text.match(/ZX_A/g)).toEqual(["ZX_A"]);
+          expect(JSON.stringify([result, projection])).not.toMatch(
+            /Fictitious|example\.invalid|person\/12345|dedicatedCode|multipleCourseCodes/,
+          );
+          fingerprints.push(await computeFingerprints(input, normalizer));
+        }
+        const [a, b] = fingerprints;
+        expect(a?.fileSha256).not.toBe(b?.fileSha256);
+        expect(a?.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(b?.normalizedTextSha256).toBe(a?.normalizedTextSha256);
+      },
+    );
+
+    it("anchors the independent label after an identical reference and a damaged pair", async () => {
+      const damaged = label('ZX_<a href="/person/12345/.en">HiddenStaff</a>A');
+      const intact = label('<b id="intact">ZX_B</b>')
+        .replace("<table>", "<table><tbody>")
+        .replace("</table>", "</tbody></table>");
+      const body = `${codeRow("Credits", "5 credits")}<div><p>Reference ZX_B</p>${damaged}${intact}</div>`;
+      const result = await extract(body);
+      expect(result.fields.code).toBe("ZX_B");
+      expect(result.quotes).toHaveLength(1);
+      const [quote] = result.quotes;
+      if (!quote) throw new Error("Missing independent citation");
+      const { selector, startOffset, endOffset } = quote.locator;
+      const original = parse(result.input.bytes.toString());
+      const nodes = original.querySelectorAll(selector ?? "");
+      expect(nodes).toHaveLength(1);
+      const [node] = nodes;
+      expect(node).toBe(original.querySelector("#intact")?.parentNode);
+      expect(node?.text.endsWith(quote.text)).toBe(true);
+      const section = result.document.sections.find(
+        (s) => s.heading === quote.locator.section,
+      );
+      expect(startOffset).toBe(section?.text.lastIndexOf("ZX_B"));
+      expect(section?.text.slice(startOffset, endOffset)).toBe("ZX_B");
+      const projection =
+        await brnoFitConnector.normalizer.normalizeForCapture?.(result.input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toMatch(
+        /multipleCourseCodes|ZX_A|HiddenStaff/,
+      );
+      const conflict = await extract(body + label("ZX_C"));
+      expect(conflict.qualityReport.reasons).toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(conflict.fragments).toEqual([]);
+    });
+
+    it("retains a separate selector when the enclosing pair loses a nested selector", async () => {
+      const damaged = label(
+        'ZX_<span class="course-code">ZZ<span class="course-staff">HiddenStaff</span></span>A',
+      );
+      const result = await extract(damaged + dedicated("ZX_B"));
+      expect(result.fields.code).toBe("ZX_B");
+      expect(result.quotes.map((quote) => quote.text)).toEqual(["ZX_B"]);
+      const projection =
+        await brnoFitConnector.normalizer.normalizeForCapture?.(result.input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).toContain("dedicatedCode");
+      expect(projection?.text).not.toMatch(
+        /multipleCourseCodes|ZX_A|HiddenStaff/,
+      );
+    });
+  });
+
+  it.each(["?help=/person/", "#see/person/"])(
+    "marks ambiguous directory references partial while retaining an ordinary course link %s",
+    async (suffix) => {
+      const body = (tail: string) =>
+        codeRow("Abbr.", `<a href="/study/course/01${tail}">ZX_A</a>`) +
+        credits;
+      const clean = await extract(body(""));
+      const ambiguous = await extract(body(suffix));
+      expect(clean.quotes.map((f) => f.text)).toEqual(["ZX_A"]);
+      expect(ambiguous.fields.code).toBeNull();
+      expect(ambiguous.quotes).toEqual([]);
+      const { normalizer } = brnoFitConnector;
+      expect(
+        (await normalizer.normalizeForCapture?.(clean.input))?.partial,
+      ).toBe(false);
+      expect(
+        (await normalizer.normalizeForCapture?.(ambiguous.input))?.partial,
+      ).toBe(true);
+    },
+  );
+
+  it("does not recover interrupted prose through an abstract selector", async () => {
+    const input = card(
+      dedicated("ZX_A") +
+        '<div class="b-detail__abstract">Determine sub<a href="/person/12345/.en">HiddenStaff</a>sets precisely.</div>',
+      "",
+    );
+    const result = await extractDocument(input, brnoFitExtractionProfile);
+    expect(result.fields.contents).toBeNull();
+    expect(result.qualityReport.reasons).toContain("missing:contents");
+    expect(JSON.stringify(result)).not.toMatch(/HiddenStaff|subsets precisely/);
+    expect(
+      (await brnoFitConnector.normalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(true);
+  });
+
+  it.each([
+    (value: string) => `<h2>Learning objectives</h2><p>${value}</p>`,
+    (value: string) => codeRow("Learning objectives", value),
+  ])(
+    "does not splice a learning outcome across a removed link #%#",
+    async (outcome) => {
+      const { normalizer } = brnoFitConnector;
+      const sentence = "Determine subsets precisely.";
+      const clean = await extract(dedicated("ZX_A") + outcome(sentence));
+      expect(clean.fields.learningOutcomes).toBe(sentence);
+      const damaged = await extract(
+        dedicated("ZX_A") +
+          outcome(
+            'Determine sub<a href="/person/12345/.en">HiddenStaff</a>sets precisely.',
+          ),
+      );
+      const projection = await normalizer.normalizeForCapture?.(damaged.input);
+      expect(damaged.fields.code).toBe("ZX_A");
+      expect(damaged.fields.credits?.value).toBe("5");
+      expect(damaged.fields.learningOutcomes).toBeNull();
+      expect(
+        damaged.fragments.some((f) => f.field === "learningOutcomes"),
+      ).toBe(false);
+      expect(projection?.partial).toBe(true);
+      expect(JSON.stringify([damaged.document, projection])).not.toMatch(
+        /HiddenStaff|subsets precisely/,
+      );
+    },
+  );
 
   it("keeps damaged coverage partial without fingerprinting the contact", async () => {
     const { normalizer } = brnoFitConnector;

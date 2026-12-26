@@ -2026,12 +2026,15 @@ type HtmlWalk = {
   ) => HTMLElement | undefined;
 };
 
-type ObservePair = (
+type InspectPair<T> = (
   selector: string | null,
   node: HTMLElement,
   label: string,
   value: string,
-) => void;
+  labelSelector: string | null,
+  nodes?: readonly Node[],
+) => T;
+type ObservePair = InspectPair<void>;
 
 function customHeadings({ scopedRoot, profile }: HtmlWalk) {
   return new Set(
@@ -2727,6 +2730,138 @@ function extractInlineKeyValue(
   return { label, value, page: null, section, selector };
 }
 
+// FU-03. A removed directory or contact link can join words even if the
+// element had no text. Remember which side of each removal a text node was
+// on, without retaining its contents or treating a sibling line as damaged.
+function capturePrivateGaps({ scopedRoot, profile }: HtmlWalk) {
+  const selector = profile.pii?.sectionSelectors?.join(", ");
+  if (!selector) return;
+  const privateNodes = new Set<Node>(scopedRoot.querySelectorAll(selector));
+  if (!privateNodes.size) return;
+  const runs = new WeakMap<Node, number>();
+  let run = 0;
+  function visit(node: Node) {
+    if (privateNodes.has(node)) run++;
+    else if (node.nodeType === NodeType.TEXT_NODE) runs.set(node, run);
+    else for (const child of node.childNodes) visit(child);
+  }
+  visit(scopedRoot);
+  return (nodes: readonly Node[]) => {
+    let first: number | undefined;
+    for (const node of nodes) {
+      if (!node.text.trim()) continue;
+      const current = runs.get(node);
+      first ??= current;
+      if (current !== first) return true;
+    }
+    return false;
+  };
+}
+
+// FU-03. The enclosing label is a separate declaration from a nested
+// dedicated selector. Check the original value cell (or the text nodes of
+// this particular line) even when a different occurrence has the same text.
+function captureCodePairs(walk: HtmlWalk) {
+  const { profile } = walk;
+  const labels = profile.fields.code?.flatMap(({ labelPattern }) =>
+    labelPattern ? [labelPattern] : [],
+  );
+  const crossesGap = capturePrivateGaps(walk);
+  const originals = new Map<
+    Node,
+    {
+      label: string;
+      value: string;
+      labelSelector: string;
+      selector: string;
+      markup?: string;
+      nodes?: readonly Node[];
+    }
+  >();
+  let interrupted = false;
+  readHtmlSections(walk, customHeadings(walk), {
+    observePair(selector, source, label, value, labelSelector, nodes) {
+      if (!matchesAny(label, labels)) return;
+      const literal = nodes
+        ? nodes.map((node) => node.text).join("")
+        : source.text;
+      if (!selector || !labelSelector || !literal.trimEnd().endsWith(value)) {
+        interrupted = true;
+        return;
+      }
+      originals.set(nodes?.[0] ?? source, {
+        label,
+        value,
+        selector,
+        labelSelector,
+        ...(nodes ? { nodes } : { markup: source.innerHTML }),
+      });
+    },
+  });
+  const acceptLine = (nodes: readonly Node[]) => {
+    if (!crossesGap?.(nodes)) return true;
+    interrupted = true;
+    return false;
+  };
+  const acceptElement = (source: HTMLElement) => {
+    if (!crossesGap || source.childNodes.length === 0) return true;
+    let intact = true;
+    extractInlineLinesFromElement(
+      source,
+      profile.excludeLinePatterns,
+      undefined,
+      undefined,
+      (_block, _list, parts) => {
+        if (!acceptLine(parts)) intact = false;
+      },
+    );
+    return intact;
+  };
+  const accept: InspectPair<boolean> = (
+    selector,
+    source,
+    label,
+    value,
+    labelSelector,
+    nodes,
+  ) => {
+    if (
+      !matchesAny(
+        normalizePiiLabel(scrubPiiText(label, profile.pii).text),
+        labels,
+      )
+    )
+      return nodes !== undefined || acceptElement(source);
+    const key = nodes?.[0] ?? source;
+    const before = originals.get(key);
+    if (
+      before &&
+      before.selector === selector &&
+      before.labelSelector === labelSelector &&
+      before.label === label &&
+      before.value === value &&
+      scrubPiiText(value, profile.pii).text === value &&
+      !value.includes("\n") &&
+      !isInlinePiiLine(value, profile.pii?.inlineLabelPatterns) &&
+      (nodes
+        ? before.nodes?.length === nodes.length &&
+          nodes.every((node, i) => node === before.nodes?.[i])
+        : before.markup === source.innerHTML)
+    ) {
+      originals.delete(key);
+      return true;
+    }
+    interrupted = true;
+    return false;
+  };
+  return {
+    accept,
+    acceptLine,
+    acceptElement,
+    interrupted: () => interrupted || originals.size > 0,
+  };
+}
+
 // FU-03. Record node identity before even technical removals. A surviving
 // element may have lost a descendant, including one with no visible text.
 function captureLiteralCodes(
@@ -2826,14 +2961,27 @@ export function parseHtmlDocument(
       : null);
   const locateElement = originalSelector ?? buildElementSelector;
   const selectorFor = (node: HTMLElement) => locateElement(node) ?? null;
-  const checkCodes = profile.htmlLiteralCodeSelector
-    ? captureLiteralCodes(
-        fullDom.querySelector("body") ?? fullDom,
-        profile.htmlLiteralCodeSelector,
+  const codeRoot = profile.htmlLiteralCodeSelector
+    ? (fullDom.querySelector("body") ?? fullDom)
+    : undefined;
+  const codePairs = codeRoot
+    ? captureCodePairs({
+        scopedRoot: codeRoot,
         profile,
         selectorFor,
-      )
+        originalSelector,
+        independentHeadings: new Set(),
+      })
     : undefined;
+  const checkCodes =
+    codeRoot && profile.htmlLiteralCodeSelector
+      ? captureLiteralCodes(
+          codeRoot,
+          profile.htmlLiteralCodeSelector,
+          profile,
+          selectorFor,
+        )
+      : undefined;
   const courseRows = profile.htmlCourseRows
     ? captureCourseRows(
         fullDom,
@@ -3135,12 +3283,16 @@ export function parseHtmlDocument(
 
   // A surviving selector can itself have lost part of its original code.
   courseRows?.recordSelectors(scopedRoot, profile.excludeLinePatterns);
-  const codeEvidenceInterrupted = checkCodes?.(scopedRoot);
+  const selectorInterrupted = checkCodes?.(scopedRoot);
   const finalizedSections = readHtmlSections(walk, customHeadingSet, {
+    acceptPair: codePairs?.accept,
+    acceptLine: codePairs?.acceptLine,
     textAnchors,
     ids: courseSections?.ids,
     courseCredit: courseRows?.creditRow,
   });
+  const codeEvidenceInterrupted =
+    selectorInterrupted || codePairs?.interrupted();
   const creditEvidenceInterrupted =
     checkCredits?.() ||
     courseRows?.interruptedCredits ||
@@ -3247,6 +3399,7 @@ export function parseHtmlDocument(
               ? null
               : original.path;
         }
+        if (codePairs && !codePairs.acceptElement(node)) continue;
         // A missing CSS path must not demote a validated course title to
         // an unrelated heading when the profile preserves text evidence.
         if (!anchor && !profile.originalHtmlAnchors) continue;
@@ -3282,6 +3435,8 @@ function readHtmlSections(
     textAnchors,
     ids,
     observePair,
+    acceptPair,
+    acceptLine,
     observeLine,
     omitProgrammes,
     courseCredit,
@@ -3289,6 +3444,8 @@ function readHtmlSections(
     textAnchors?: Map<string, RawHtmlSectionAnchors>;
     ids?: Map<HTMLElement | null, string>;
     observePair?: ObservePair;
+    acceptPair?: InspectPair<boolean>;
+    acceptLine?: (nodes: readonly Node[]) => boolean;
     observeLine?: HtmlCreditObservations["observeLine"];
     omitProgrammes?: boolean;
     courseCredit?: CourseCreditRow;
@@ -3322,6 +3479,9 @@ function readHtmlSections(
     profile.periodEvidence ||
     profile.collectLanguageEvidence === true ||
     matchesAny(label, declarationLabels);
+  const isCodeLabel = (label: string) =>
+    profile.htmlLiteralCodeSelector &&
+    profile.fields.code?.some(({ labelPattern }) => labelPattern?.test(label));
   const languageRules = textAnchors ? (profile.fields.languages ?? []) : [];
   const languageLabels = languageRules.flatMap(({ labelPattern }) =>
     labelPattern ? [labelPattern] : [],
@@ -3467,8 +3627,10 @@ function readHtmlSections(
     source: HTMLElement,
     anchor?: HtmlTextAnchor,
     nodes?: readonly Node[],
+    block?: HTMLElement,
   ) => {
     if (shouldExcludeLine(line, profile.excludeLinePatterns)) return;
+    if (nodes && acceptLine && !acceptLine(nodes)) return;
     const independent =
       boundaries &&
       nodes?.every(
@@ -3481,15 +3643,16 @@ function readHtmlSections(
     const kv = extractInlineKeyValue(line, sec.heading, selector);
     if (kv) {
       const valueStart = line.indexOf(kv.value, line.indexOf(":") + 1);
+      const owner = block && isCodeLabel(kv.label) ? block : source;
       addPair(
         sec,
         kv.label,
         kv.value,
-        selector,
+        owner === source ? selector : selectorFor(owner),
         valueStart,
         undefined,
-        source,
-        { anchor },
+        owner,
+        { anchor, nodes },
       );
     }
   };
@@ -3503,17 +3666,32 @@ function readHtmlSections(
     column: number,
     labelSelector: string | null = selector,
     source: HTMLElement,
-    inline?: { anchor?: HtmlTextAnchor },
+    inline?: { anchor?: HtmlTextAnchor; nodes?: readonly Node[] },
     creditPeer = false,
   ) => {
     if (observePair) {
-      observePair(selector, source, label, value);
+      observePair(selector, source, label, value, labelSelector, inline?.nodes);
       return;
     }
     const valueNode = inline ? undefined : source;
     const lineAnchor = inline?.anchor;
     const isLanguage = matchesAny(label, languageLabels);
     const lineIndex = sec.lines.length - 1;
+    if (
+      acceptPair &&
+      !acceptPair(selector, source, label, value, labelSelector, inline?.nodes)
+    ) {
+      // Keep neighbouring columns at their original offsets until the normal
+      // redaction pass remaps them. Never project a newly joined code.
+      const line = sec.lines[lineIndex];
+      if (line && column >= 0 && line.startsWith(value, column)) {
+        sec.lines[lineIndex] =
+          line.slice(0, column) +
+          " ".repeat(value.length) +
+          line.slice(column + value.length);
+      }
+      return;
+    }
     const valueSelector = !isLanguage
       ? selector
       : lineAnchor
@@ -3522,6 +3700,7 @@ function readHtmlSections(
           ? selectorFor(valueNode)
           : selector;
     const anchorPair =
+      isCodeLabel(label) ||
       collectDeclarations(label) ||
       matchesAny(label, creditLabels) ||
       isLanguage ||
@@ -3830,6 +4009,7 @@ function readHtmlSections(
             ) {
               // FU-09 compares the original row, including its credit label.
               const anchorCells =
+                isCodeLabel(key) ||
                 collectDeclarations(key) ||
                 (!profile.htmlCourseRows && matchesAny(key, creditLabels));
               addPair(
@@ -3938,26 +4118,44 @@ function readHtmlSections(
       const anchors: HtmlTextAnchor[] = [];
       const blocks: HTMLElement[] = [];
       const lineNodes: (readonly Node[])[] = [];
+      const inspectCode =
+        profile.htmlLiteralCodeSelector && (observePair || acceptPair);
+      const inLanguage = languageContainer && insideLanguageContainer(el);
       const lines = extractInlineLinesFromElement(
         el,
         profile.excludeLinePatterns,
         undefined,
         undefined,
-        observeLine
-          ? (_block, _list, nodes) => lineNodes.push(nodes)
-          : languageContainer && insideLanguageContainer(el)
-            ? (block, list) => anchors.push(nodeAnchor(block, list))
-            : declarationLabels
-              ? (block) => blocks.push(block)
-              : undefined,
+        observeLine || inspectCode || inLanguage || declarationLabels
+          ? (block, list, nodes) => {
+              if (observeLine || inspectCode) lineNodes.push(nodes);
+              if (observeLine) return;
+              if (inLanguage) anchors.push(nodeAnchor(block, list));
+              if (inspectCode || (!inLanguage && declarationLabels))
+                blocks.push(block);
+            }
+          : undefined,
       );
       if (lines.length > 0) {
         const sec = getOrCreateDefaultSection(sel);
         let languagePair: KeyValuePair | undefined;
         for (const [index, line] of lines.entries()) {
           const before = sec.pairs.length;
-          addLine(sec, line, sel, el, anchors[index], lineNodes[index]);
+          const previousLines = sec.lines.length;
+          addLine(
+            sec,
+            line,
+            sel,
+            el,
+            anchors[index],
+            lineNodes[index],
+            blocks[index],
+          );
           if (!declarationLabels) continue;
+          if (previousLines === sec.lines.length) {
+            languagePair = undefined;
+            continue;
+          }
           // A colon in a wrapped condition does not start a new field.
           // Keep the original lines intact for the subsequent redaction pass.
           const pair = sec.pairs.length > before ? sec.pairs.at(-1) : undefined;
@@ -3993,7 +4191,9 @@ function readHtmlSections(
             languageContainer && insideLanguageContainer(el)
               ? nodeAnchor(el, null)
               : undefined,
-            observeLine ? [child] : undefined,
+            observeLine || profile.htmlLiteralCodeSelector
+              ? [child]
+              : undefined,
           );
         }
       }
