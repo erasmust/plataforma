@@ -24,6 +24,8 @@
 
 **Segunda opinión ([#299](https://github.com/erasmust/plataforma/issues/299)).** Usar [la herramienta local](../scripts/agy-cross-review/README.md) solo ante una duda concreta sobre una PR amarilla o roja del repositorio. Antes de compartir contexto, comprobar que es público. Si falta cuota, dejar la opinión pendiente.
 
+**Candidatas (I2-05a, #29).** Al comparar el reparto actual con el conjunto, comprobar los pares de asignaturas y el motivo de agotamiento por materia. La prueba de tres orígenes fija la referencia actual sin decidir el reparto futuro.
+
 **Puerto de IA ([#26](https://github.com/erasmust/plataforma/issues/26#issuecomment-7877705275)).** Con `FakeAiAdapter` se ha verificado la reserva previa y la conciliación de AR-18. Al ampliar las pruebas de análisis, mantener separados los códigos ficticios y los casos de rechazo por posible teléfono (#485). Antes de conectar un proveedor, resolver Q-03 con el banco revisado de #27 y comprobar que el adaptador puede acotar el coste. En el [ensayo de #25](https://github.com/erasmust/plataforma/issues/25#issuecomment-7883812541), cinco y diez candidatas por asignatura recuperaron 15 y 18 de 18 pares ficticios. El ejercicio a 0 € no mide la cobertura real ni decide el proveedor.
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
@@ -151,6 +153,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · I2-05a (#29). La prueba de tres orígenes ficticios comprueba los pares exactos para límites de 1, 2, 3 y 10 candidatas. Detecta tanto la pérdida de pares como el intercambio de destinos.
 - 26/12/2026 · I1-09 (#19). El informe de verificación de UAM y URJC separa los créditos y el periodo del listado de los extraídos de la guía. Las pruebas ficticias distinguen discrepancias, omisiones por formato y datos ausentes.
 - 26/12/2026 · M7-07 (#421). Con ofertas ficticias, la consulta del titular conserva la referencia guardada y distingue por qué debe revisarse según su contexto y el día en Madrid. Si no se acredita la oferta, el intento de guardado falla sin insertar una fila.
 - 26/12/2026 · M5-05 (#320 a #322). El ensayo ficticio separa los recordatorios de dos estancias del mismo titular. Al retomar una tarea se retira la cita si cambia su fecha o si discrepan las revisiones de la misma URL para la misma institución, campus, etapa y semestre.
@@ -160,4 +163,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M7-01 (#415). En el inventario ficticio de una oferta se conservan las ediciones sin guía o sin vínculo y se distinguen las que solo tienen respaldo para otra oferta. Los vínculos de sedes con distinta capitalización ya no ocultan la evidencia de otra oferta.
 - 26/12/2026 · S-22 (#505). El mapa comprueba en cada prueba activa de registro, Inicio y propuesta la llamada de captura con su nombre exacto. Los comentarios, las cadenas de ejemplo y las llamadas de otros casos quedan fuera.
 - 26/12/2026 · M7-01 (#415). En pruebas ficticias, cada edición requiere una guía publicada vigente y una cita revisada del vínculo con la oferta exacta. Se distinguen las sedes cuyos identificadores solo difieren en mayúsculas. Una edición sustituida o un vínculo ambiguo queda sin analizar.
-- 26/12/2026 · I1-09 (#501). En UAM y URJC, `enqueue --summary-markdown` crea o actualiza el resumen y rechaza las rutas que coinciden con el manifiesto antes de consultar el listado. Comprobado con datos ficticios.
