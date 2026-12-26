@@ -424,6 +424,129 @@ describe.each(["", "<noscript></noscript>"])(
   },
 );
 
+describe("FU-09 · physical credit pairs and course identity", () => {
+  const code = row("ID Code", "012345");
+  const identity = code + matchingTitle;
+  const cfu = ["Cfu", "5.00"] as const;
+  const period = ["Period", "1st semester"] as const;
+  const dual = "Credits (CFU / ECTS)";
+  const gap = ["", "<br>"];
+
+  async function withheld(input: ReturnType<typeof guide>) {
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.credits).toBeNull();
+    expect(result.fragments.filter((f) => f.field === "credits")).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+    expect(capture?.partial).toBe(true);
+    expect(capture?.text).not.toContain('"field":"credits"');
+    return result;
+  }
+
+  describe.each(["", "<noscript></noscript>"])("prefix %j", (before) => {
+    describe.each(["5.00 / 5.00", "6.00 / 6.00"])("dual %s", (amount) => {
+      const pair = [dual, amount];
+      const forward = row(...cfu, ...period, ...pair);
+      const reverse = row(...pair, ...period, ...cfu);
+      const leading = row(...period, ...cfu, ...pair);
+      const separate = row(...cfu, ...period) + row(...pair);
+
+      it.each([forward, reverse, leading, separate])(
+        "keeps both original citations for intact labelled fields in %s",
+        async (credits) => {
+          const input = guide({
+            before,
+            identity: identity + row("Note", cfu[1]) + row("Note", amount),
+            credits,
+          });
+          const { fields, fragments, document, qualityReport } =
+            await extractDocument(input, polimiExtractionProfile);
+          const quotes = fragments.filter((f) => f.field === "credits");
+          const expected =
+            credits === reverse ? [amount, cfu[1]] : [cfu[1], amount];
+          expect(quotes.map((f) => f.text)).toEqual(expected);
+          const text = document.sections[0]?.text ?? "";
+          for (const quote of quotes) {
+            const { startOffset, endOffset } = quote.locator;
+            expect(startOffset).toBeGreaterThan(text.indexOf(quote.text));
+            expect(text.slice(startOffset, endOffset)).toBe(quote.text);
+          }
+          if (amount === "5.00 / 5.00") {
+            expect(fields.credits).toEqual({
+              value: "5.00",
+              system: "CFU",
+              raw: expected[0],
+            });
+          } else {
+            expect(fields.credits).toBeNull();
+            expect(qualityReport.reasons).toContain(
+              "doubtful:credits:conflicting_values",
+            );
+          }
+          const capture =
+            await polimiHtmlNormalizer.normalizeForCapture?.(input);
+          expect(capture?.partial).toBe(false);
+          expect(capture?.text).toContain(JSON.stringify(expected));
+        },
+      );
+
+      it.each([
+        [row("ID Code", "TBD") + matchingTitle, forward, "code"],
+        [row("ID Code", "012345...") + matchingTitle, reverse, "code"],
+        [row("Course code", "N/A") + matchingTitle, leading, "code"],
+        [row("Code", "012345…") + matchingTitle, separate, "code"],
+        [code + row("Course Title", "TBA"), reverse, "title"],
+        [code + row("Title", "FIRST…"), leading, "title"],
+        [row("Course", "012345 - TBD"), separate, "title"],
+        [row("Course", "012345 - FIRST..."), forward, "title"],
+        [code, forward, "title"],
+        [row("ID Code", ...gap, "012345") + matchingTitle, reverse, "code"],
+        [code + row("Course Title", ...gap, "FIRST MODULE"), forward, "title"],
+        [row("Course", ...gap, "012345 - FIRST MODULE"), separate, "title"],
+      ] as const)(
+        "rejects an incomplete identity %#",
+        async (identity, credits, field) => {
+          const result = await withheld(guide({ before, identity, credits }));
+          expect(result.fields[field]).toBeNull();
+        },
+      );
+
+      it.each([
+        row("Cfu", "", "", cfu[1], ...period, ...pair),
+        row(...pair, ...period, "Cfu", ...gap, cfu[1]),
+        row(...cfu, "Period", ...gap, period[1], ...pair),
+        row(...pair, "Period", ...gap, period[1], ...cfu),
+        row(...cfu, ...period, dual, ...gap, amount),
+        row(dual, ...gap, amount, ...period, ...cfu),
+        row(...period, ...cfu, "", ...pair),
+        row(...cfu, ...gap, ...period, ...pair),
+        row("Period", ...gap, period[1], ...cfu, ...pair),
+        row(...cfu, ...period) + row(dual, ...gap, amount),
+        row(...pair) + row("Cfu", ...gap, cfu[1]),
+      ])("rejects a shifted declaration or peer in %s", async (credits) => {
+        await withheld(guide({ before, identity, credits }));
+      });
+    });
+  });
+
+  describe.each(["", "<noscript></noscript>", shift])(
+    "single credit with prefix %j",
+    (before) => {
+      it.each([
+        [row("ID Code", "TBD") + matchingTitle, credit],
+        [row("ID Code", "012345…") + matchingTitle, credit],
+        [code + row("Title", "N/A"), credit],
+        [row("Course", "012345 - FIRST..."), credit],
+        [row("Course", ...gap, "012345 - FIRST MODULE"), credit],
+        [identity, row("Cfu", ...gap, cfu[1])],
+        [identity, row(...cfu, "Period", ...gap, period[1])],
+      ])("withholds damaged evidence %#", async (identity, credits) => {
+        await withheld(guide({ before, identity, credits }));
+      });
+    },
+  );
+});
+
 describe.each(["", "<noscript></noscript>"])(
   "FU-09 · absolute credit rows with prefix %j",
   (before) => {
