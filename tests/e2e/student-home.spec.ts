@@ -186,6 +186,57 @@ for (const mobile of [false, true]) {
   });
 }
 
+test.describe("student drawer resizing", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  for (const loading of [true, false]) {
+    test(`the focused profile stays visible on resize and rotation ${loading ? "during loading" : "after loading"}`, async ({
+      page,
+    }) => {
+      const email = newEmail();
+      await signUpAndVerify(page, email);
+      const { run } = await seedDemo(email);
+      if (loading) await page.clock.pauseAt(Date.now());
+      await page.goto("/estudiante");
+      const placeholder = page.getByText("Cargando tu inicio…");
+      if (loading) await expect(placeholder).toBeVisible();
+      else await expect(page.locator("main h1")).toBeVisible();
+
+      const open = page.getByRole("button", { name: "Abrir menú" });
+      await open.press("Enter");
+      const panel = page.getByRole("dialog", { name: "Principal" });
+      const profile = panel.getByRole("link", { name: /Tu perfil/i });
+      await expect(profile).toContainText(`DEMO-ORIG-${run}`);
+      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await expect(profile).toBeFocused();
+      await expect(profile).toBeInViewport({ ratio: 1 });
+
+      for (const viewport of [
+        { width: 390, height: 520 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await expect(profile).toBeInViewport({ ratio: 1 });
+        await expect(profile).toBeFocused();
+        expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+      }
+      if (loading) {
+        await expect(placeholder).toBeVisible();
+        await page.clock.resume();
+        await expect(placeholder).toHaveCount(0);
+        await expect(profile).toBeInViewport({ ratio: 1 });
+        await expect(profile).toBeFocused();
+      }
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+    });
+  }
+});
+
 test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () => {
   test("destinations, balance, matrix, evidence, deadlines and proposal work with the keyboard, in light and dark", async ({
     page,
