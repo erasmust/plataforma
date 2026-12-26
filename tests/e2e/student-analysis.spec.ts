@@ -853,6 +853,7 @@ test("the partial reading keeps its evidence when the student deletes the select
     .getByRole("link", { name: scenario.destinationName, exact: true })
     .click();
   await expectPath(page, detailPath);
+  await openPipeline(page);
   await expect(
     reading.getByText("Sin lectura automática", { exact: true }),
   ).toBeVisible();
