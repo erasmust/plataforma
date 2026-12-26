@@ -282,6 +282,62 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
     if (text.includes("Semester")) expect(result.fields.period).toBe("Winter");
   });
 
+  it.each([
+    "Name",
+    "Name: <em>FictitiousName</em>",
+    "<b>Na</b>me： FictitiousName",
+    "Title: FictitiousTitle",
+    "Short name: FictitiousAlias",
+    "Semester",
+    "Semester: &nbsp;",
+    "Teaching language contact: FictitiousLabel",
+  ])("keeps %s inside a wrapped staff attribution", async (label) => {
+    const hashes = new Set<string>();
+    const files = new Set<string>();
+    for (const suffix of ["Alpha", "Beta"]) {
+      const result = await check(
+        `${offer}<h2>Learning objectives</h2><p>Study maps. <small>Lecturer: FictitiousFirst</small><br>${label}<br><small>FictitiousTail</small><br>Semester: Winter</p>`.replaceAll(
+          "Fictitious",
+          `Fictitious${suffix}`,
+        ),
+      );
+      expect(result.fields).toMatchObject({
+        title,
+        languages: ["English"],
+        learningOutcomes: null,
+        period: "Winter",
+      });
+      for (const [field, quotes] of [
+        ["title", [title]],
+        ["languages", ["English"]],
+        ["learningOutcomes", []],
+        ["period", ["Winter"]],
+        ["contents", ["Symbolic maps."]],
+      ] as const) {
+        expect(
+          result.fragments.filter((f) => f.field === field).map((f) => f.text),
+        ).toEqual(quotes);
+      }
+      hashes.add(result.fp.normalizedTextSha256);
+      files.add(result.fp.fileSha256);
+    }
+    expect(hashes.size).toBe(1);
+    expect(files.size).toBe(2);
+  });
+
+  it.each(["Name", "Title", "Course name"])(
+    "keeps the academic %s label in a separate block",
+    async (label) => {
+      const result = await check(
+        `<p>Study maps. Instructor:<br>FictitiousMarker</p><p>${label}: Synthetic Graphs</p>`,
+      );
+      expect(result.fields.title).toBe("Synthetic Graphs");
+      expect(
+        result.fragments.filter((f) => f.field === "title").map((f) => f.text),
+      ).toEqual(["Synthetic Graphs"]);
+    },
+  );
+
   it("keeps the next independently labelled field after wrapped staff", async () => {
     const result = await check(
       "<p>Learning objectives: Study maps. Instructor:<br>FictitiousMarker<br><br>FictitiousTail<br>Semester: Winter</p>",
@@ -299,6 +355,10 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
   it.each([
     "<small>Instructor:</small><br><br><span>FictitiousMarker</span>",
     "<strong>Instructor: FictitiousMarker</strong>",
+    "<strong>Instructor: FictitiousMarker</strong><br>Name: FictitiousName",
+    "Instructor: FictitiousMarker<br>Name: FictitiousName",
+    "Instructor<br>Name",
+    "<small>Instructor:</small><br>FictitiousMarker<br>Name",
   ])(
     "preserves the literal objective before a standalone wrapped role #%#",
     async (staff) => {
