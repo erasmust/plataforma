@@ -452,6 +452,13 @@ describe("FU-06 · single-course PDF credits", () => {
     ["[4 (small-group) tutorial hours per credit]", false],
     ["(4 instructor-led workshops per term)", false],
     ["[4 (lab) sessions per 1 CP or 3 CFU]", true],
+    ["[4 sessions per credit or 7 ECTS]", true],
+    ["[4 sessions per credit] or 7 ECTS", true],
+    ["[4 (lab) sessions per credit] or 3 CFU", true],
+    ["(4 sessions per [1 CP or 2 LP]) or 3 CFU", true],
+    ["[4 sessions for (local credit or 2 LP)] / (+3 CP)", true],
+    ["[4 sessions for (local credit or 2 LP)]/3 CP", false],
+    ["[4 sessions for (local credit or 2 LP)] or 3 hours per credit", false],
     ["(4 hands-on sessions per credit or 3 CFU)", true],
     ["(+4 lectures for each credit)", false],
     ["[4 study hours/credit]", false],
@@ -502,6 +509,11 @@ describe("FU-06 · single-course PDF credits", () => {
         ["and [4 for (exchange or 2 LP)]", true],
         ["and (4 ECTS per term)", true],
         ["and 4 ECTS are mentioned in the summary.", false],
+        ["and [4 sessions per credit] or 7 ECTS are listed.", false],
+        ["and [4 sessions per credit] appear alongside 7 ECTS.", false],
+        ["and [4 sessions per credit] or 7 CPD", false],
+        ["and [4 sessions per credit] or 7", false],
+        ["and [4 sessions per credit) or 7 ECTS", false],
       ] as const) {
         const row = `${label} ${phrase}`;
         expect(rules.declaration.test(row), row).toBe(expected);
@@ -559,6 +571,8 @@ describe("FU-06 · single-course PDF credits", () => {
     "CREDITS and (4) LECTURER: FICTICIO",
     "ECTS CREDITS and (4 for 1 term) LECTURER: FICTICIO",
     "CREDITS and (4 per term) LECTURER: FICTICIO",
+    "CREDITS and [4 sessions per credit] or 7 ECTS LECTURER: FICTICIO",
+    "CREDITS and [4 (lab) sessions per credit] or 3 CFU LECTURER: FICTICIO",
     "ECTS CREDIT VALUE and (4 per term) LECTURER: FICTICIO",
     "CREDITS and [4 sessions for (local credit or 2 LP) or 3 CFU] LECTURER: FICTICIO",
     "Credits and pending (see LECTURER: FICTICIO_A",
@@ -795,6 +809,14 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([
     ["ECTS CREDITS and (4 for 1 term)", "and (4 for 1 term)"],
     ["CREDITS and (4 per term)", "CREDITS and (4 per term)"],
+    [
+      "CREDITS and [4 sessions per credit] or 7 ECTS",
+      "and [4 sessions per credit] or 7 ECTS",
+    ],
+    [
+      "CREDITS and [4 (lab) sessions per credit] or 3 CFU",
+      "CREDITS and [4 (lab) sessions per credit] or 3 CFU",
+    ],
     ["ECTS CREDIT VALUE and (4 per term)", "and (4 per term)"],
   ] as const)(
     "retains only candidate spans for a second declaration %s",
@@ -928,6 +950,9 @@ describe("FU-06 · single-course PDF credits", () => {
     ["and (4 for 1 term)", true],
     ["and (4 per term)", true],
     ["CREDITS and (4 sessions per term)", false],
+    ["CREDITS and [4 sessions per credit] or 7 ECTS are listed.", false],
+    ["CREDITS and [4 sessions for (local credit or 2 LP)]", false],
+    ["and [4 sessions per credit] or 7 ECTS", true],
     ["CREDITS and [4 (lab) sessions per 1 CP]", false],
     ["CREDITS and (4 hands-on sessions per credit)", false],
     ["and [4 (lab) sessions per 1 CP]", false],
@@ -1344,6 +1369,7 @@ describe("FU-06 · single-course PDF credits", () => {
     ["ECTS CREDIT VALUE: 3 CFU", "unparseable_credits"],
     ["ECTS CREDIT VALUE: 3 ECTS / CP", "unparseable_credits"],
     ["CREDITS: 3", "unparseable_credits"],
+    ["CREDITS and [4 sessions per credit] or 7 ECTS", "unparseable_credits"],
     ["ECTS CREDIT VALUE: 1-4 CREDITS", "credit_range"],
     ["ECTS CREDIT VALUE: 0.00", "non_positive_credits"],
     ["ECTS CREDIT VALUE: -3", "non_positive_credits"],
