@@ -361,6 +361,13 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
       "Cfu: 8.00",
     ),
     inertPlan(`${planGrid}<tbody>${course}</tbody>`, "Cfu: 8.00"),
+    inertPlan(
+      "<tr><th>Programme</th><th>Course</th><th>Cfu</th></tr><tr><td>Plan B</td><td>045678 - OTHER MODULE</td><td>Cfu: 8.00</td></tr>",
+    ),
+    inertPlan(planGrid.replace("</tbody>", `${row("Cfu", "8.00")}</tbody>`)),
+    inertPlan(
+      `${planGrid}<tbody>${row("ID Code", "045678")}${row("Course Title", "OTHER MODULE")}${row("Cfu", "8.00")}</tbody>`,
+    ),
     `<section><noscript>${programme}</noscript>`,
     "<section><header><textarea>Cfu: 8.00</textarea></header>",
     "<section><noscript><textarea>Cfu: 8.00</textarea></noscript>",
