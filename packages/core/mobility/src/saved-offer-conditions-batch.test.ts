@@ -263,6 +263,22 @@ async function check(
     );
 }
 
+it("projects only the eight D39 scope fields from an extended row", async () => {
+  const { full, reference } = readers(application);
+  const rows = storage();
+  const original = await save(full);
+  expect(original.original).toStrictEqual(reference);
+  const row = rows[0];
+  if (!row) throw Error("missing selection");
+  if (!("deadlineBaseRevision" in row))
+    Object.assign(row, {
+      deadlineBaseRevision: reference.revision,
+      deadlineAssignmentsV1: "d".repeat(64),
+    });
+  Object.assign(row, { futureInternalColumn: "private" });
+  await check(full, original, null);
+});
+
 it.each([application, identified])(
   "distinguishes partial evidence from a changed $relation deadline in both directions",
   async (deadline) => {
