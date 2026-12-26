@@ -1,4 +1,4 @@
-import { type HTMLElement, parse } from "node-html-parser";
+import { HTMLElement, parse } from "node-html-parser";
 import { withDeclarationEvidence } from "../../extraction/extractor.ts";
 import {
   explicitLanguageList,
@@ -193,13 +193,50 @@ function headingLevel(title: HTMLElement) {
     : Number(title.tagName.slice(1)) || 2;
 }
 
+// A referenced label can itself supply a name instead of visible text.
+// Follow its contents, not another chain of ID references.
+function programmeLabelName(label: HTMLElement): string {
+  const aria = label.getAttribute("aria-label");
+  if (aria?.trim()) return aria;
+  if (label.tagName === "IMG" && label.hasAttribute("alt"))
+    return label.getAttribute("alt") ?? "";
+  const content = label.childNodes
+    .map((child) =>
+      child instanceof HTMLElement ? programmeLabelName(child) : child.text,
+    )
+    .join(" ")
+    .trim();
+  return content || label.getAttribute("title") || "";
+}
+
+function referencedStaffName(root: HTMLElement, references: string[][]) {
+  if (!references.length) return false;
+  // IDs need not be CSS identifiers. Index the whole original, including
+  // labels after the table, but compose each element's name in IDREF order.
+  const wanted = new Set(references.flat());
+  const labels = new Map<string, { text: string; name: string }>();
+  for (const label of root.querySelectorAll("[id]")) {
+    const id = label.getAttribute("id");
+    if (!id || !wanted.has(id)) continue;
+    const text = label.text;
+    const name = programmeLabelName(label);
+    if (programmeStaffLabel(text) || programmeStaffLabel(name)) return true;
+    if (!labels.has(id)) labels.set(id, { text, name });
+  }
+  return references.some(
+    (ids) =>
+      programmeStaffLabel(ids.map((id) => labels.get(id)?.text).join(" ")) ||
+      programmeStaffLabel(ids.map((id) => labels.get(id)?.name).join(" ")),
+  );
+}
+
 // Inspect the original outline before name removal can consume a staff
 // heading and its first value. A section's own plan heading may close a
 // sibling staff block of equal or lower rank, subject to proof in the grid.
 function programmeScope(table: HTMLElement) {
   const section = "section,article,aside,main,table";
   const headings = "h1,h2,h3,h4,h5,h6,[role=heading]";
-  const labelIds = new Set<string>();
+  const references: string[][] = [];
   let level = Infinity;
   let planHeading = false;
   let needsPlan = false;
@@ -212,9 +249,8 @@ function programmeScope(table: HTMLElement) {
     }
     if (programmeStaffLabel(node.getAttribute("aria-label") ?? ""))
       return "staff";
-    for (const id of node.getAttribute("aria-labelledby")?.split(/\s+/) ?? []) {
-      if (id) labelIds.add(id);
-    }
+    const ids = node.getAttribute("aria-labelledby")?.trim();
+    if (ids) references.push(ids.split(/\s+/));
     if (
       node.tagName === "TABLE" &&
       node.children.some(
@@ -225,20 +261,7 @@ function programmeScope(table: HTMLElement) {
       return "staff";
     const parent = node.parentNode;
     if (!parent) {
-      // Resolve ID references against the whole original, including labels
-      // after the grid. IDs are data and need not be valid CSS identifiers.
-      if (
-        labelIds.size &&
-        node
-          .querySelectorAll("[id]")
-          .some(
-            (label) =>
-              labelIds.has(label.getAttribute("id") ?? "") &&
-              (programmeStaffLabel(label.text) ||
-                programmeStaffLabel(label.getAttribute("aria-label") ?? "")),
-          )
-      )
-        return "staff";
+      if (referencedStaffName(node, references)) return "staff";
       break;
     }
     const scope = parent.closest(section);
