@@ -134,7 +134,9 @@ function citedGuide(
   codeLabel?: GuideCitation["codeLabel"],
 ) {
   const fragments = guide.fragments.map((fragment) =>
-    fragment.field === field ? { ...fragment, text: sourceQuote } : fragment,
+    fragment.field === field
+      ? { ...fragment, text: sourceQuote }
+      : { ...fragment },
   );
   const citation = {
     ...publication.citation,
@@ -499,6 +501,9 @@ describe("D39 reviewed links for exact editions", () => {
     expect(resolve(citedGuide("code", quote))).toEqual(
       pending("guide_fragment_mismatch"),
     );
+    expect(resolve(citedGuide("code", quote, "Código"))).toEqual(
+      pending("guide_fragment_mismatch"),
+    );
   });
 
   it.each(["Retirada", "Anulada", "Texto"])(
@@ -549,6 +554,54 @@ describe("D39 reviewed links for exact editions", () => {
           }),
         ).toEqual(pending("guide_fragment_mismatch"));
       }
+    },
+  );
+
+  it.each([
+    ["code", "title", "Retirada: Materia de ensayo"],
+    ["title", "code", "Retirada M1."],
+    ["title", "code", "M10"],
+  ] as const)(
+    "checks the uncited field when citing %s despite a conflicting %s: %s",
+    (cited, other, text) => {
+      const data = citedGuide(cited, edition[cited]);
+      const { fragments } = data.captures[1];
+      fragments.push({ id: "omitted", field: other, text });
+      expect(resolve(data)).toEqual(pending("guide_fragment_mismatch"));
+      fragments.pop();
+      for (const fragment of fragments)
+        if (fragment.field === other) fragment.text = text;
+      expect(resolve(data)).toEqual(pending("guide_fragment_mismatch"));
+    },
+  );
+
+  it.each(["code", "title"] as const)(
+    "retains the cited %s among repeated matching references",
+    (field) => {
+      const data = citedGuide(field, edition[field]);
+      const version = structuredClone(edition);
+      version.fieldFragmentRefs[field].unshift("copy");
+      data.captures[1].fragments.unshift({
+        id: "copy",
+        field,
+        text: edition[field],
+      });
+      const input = {
+        ...data,
+        editions: [version],
+        publications: data.publications.map((row) => ({
+          ...row,
+          version: structuredClone(version),
+        })),
+      };
+      expect(resolve(input)).toMatchObject({
+        status: "accredited",
+        guideCitation: { fragmentId: field, sourceQuote: edition[field] },
+      });
+      for (const row of input.publications)
+        row.version.fieldFragmentRefs[field].pop();
+      version.fieldFragmentRefs[field].pop();
+      expect(resolve(input)).toEqual(pending("guide_fragment_mismatch"));
     },
   );
 
@@ -828,7 +881,7 @@ describe("D39 offer inventory comparison", () => {
 });
 
 describe("D39 offer inventory from reviewed evidence", () => {
-  it("keeps both citations with the right edition in a mixed selection", () => {
+  function sharedGuide() {
     const second = {
       ...edition,
       editionId: "second-edition",
@@ -857,6 +910,10 @@ describe("D39 offer inventory from reviewed evidence", () => {
           "Oferta A, sede Norte, S1 de 2026-27. Incluye M2, edición B.",
       },
     };
+    const guideFragments = [
+      ...guide.fragments,
+      { id: "code-two", field: "code", text: "Código M2." },
+    ];
     const data = {
       conditions: [review()],
       links: [secondLink, link],
@@ -864,13 +921,7 @@ describe("D39 offer inventory from reviewed evidence", () => {
       publications: [secondPublication, publication],
       captures: [
         capture(),
-        {
-          ...guide,
-          fragments: [
-            ...guide.fragments,
-            { id: "code-two", field: "code", text: "Código M2." },
-          ],
-        },
+        { ...guide, fragments: guideFragments },
         {
           ...listing,
           fragments: [
@@ -884,6 +935,88 @@ describe("D39 offer inventory from reviewed evidence", () => {
         },
       ],
     };
+    return { data, second, secondPublication, secondLink, guideFragments };
+  }
+
+  it("attributes both fields to their own publication regardless of which one was cited", () => {
+    const { data: pair, second: original, guideFragments } = sharedGuide();
+    const second = {
+      ...original,
+      title: edition.title,
+      fieldFragmentRefs: {
+        ...original.fieldFragmentRefs,
+        title: ["title-two"],
+      },
+    };
+    guideFragments.push({
+      id: "title-two",
+      field: "title",
+      text: second.title,
+    });
+    const otherPublication = {
+      version: structuredClone(second),
+      supersededByEditionId: null,
+      citation: {
+        ...publication.citation,
+        fragmentId: "title-two",
+        sourceQuote: second.title,
+        codeLabel: undefined,
+      },
+    };
+    const data = {
+      ...pair,
+      editions: [edition, second],
+      publications: [otherPublication, publication],
+    };
+    const otherEntry = {
+      editionId: second.editionId,
+      result: {
+        status: "accredited",
+        courseId: second.courseId,
+        citation: { fragmentId: "entry-two" },
+        guideCitation: { fragmentId: "title-two" },
+      },
+    };
+    expect(
+      compareOfferInventories(
+        data,
+        [
+          { scope, selection: [second.editionId] },
+          { scope },
+          { scope, selection: [] },
+        ],
+        current,
+      ),
+    ).toMatchObject([
+      { basis: "selection", entries: [otherEntry] },
+      { basis: "batch", entries: [{ result: resolve() }, otherEntry] },
+      { basis: "selection", entries: [] },
+    ]);
+    expect(resolve({ ...data, editions: [edition] })).toEqual(resolve());
+    const unreviewed = {
+      ...otherPublication,
+      citation: { ...otherPublication.citation, reviewed: false },
+    };
+    expect(
+      resolve({ ...data, publications: [publication, unreviewed] }),
+    ).toEqual(pending("guide_fragment_mismatch"));
+    // Equal titles do not make a fragment transferable between editions.
+    second.fieldFragmentRefs.title.push("title");
+    otherPublication.version.fieldFragmentRefs.title.push("title");
+    for (const publications of [
+      data.publications,
+      data.publications.toReversed(),
+    ]) {
+      for (const id of [edition.editionId, second.editionId]) {
+        expect(resolve({ ...data, publications }, id)).toEqual(
+          pending("guide_fragment_mismatch"),
+        );
+      }
+    }
+  });
+
+  it("keeps both citations with the right edition in a mixed selection", () => {
+    const { data, second, secondPublication, secondLink } = sharedGuide();
     const selection = [second.editionId, edition.editionId, second.editionId];
     expect(
       inventoryOfferEditions(data, scope, current, selection),

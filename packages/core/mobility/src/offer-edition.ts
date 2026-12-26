@@ -18,6 +18,7 @@ import {
   isSafeCitationText,
   lookupUniqueCapture,
   type PublicSourceCaptureRecord,
+  type PublicSourceFragment,
   safeIdentifier,
   verifyIndexedAssertion,
 } from "./reviewed-assertion.ts";
@@ -97,7 +98,11 @@ function declaration({ reference, citation }: LinkReview) {
   ]);
 }
 
-function ownsFragments(version: GuideVersion, index: CaptureIndex) {
+function ownsFragments(
+  version: GuideVersion,
+  citation: GuideCitation,
+  index: CaptureIndex,
+) {
   for (const [field, ids] of Object.entries(version.fieldFragmentRefs)) {
     if (!ids.length || new Set(ids).size !== ids.length) return false;
     for (const id of ids) {
@@ -109,6 +114,11 @@ function ownsFragments(version: GuideVersion, index: CaptureIndex) {
         match.fragment.field !== field
       )
         return false;
+      if (
+        (field === "code" || field === "title") &&
+        !matchesGuideValue(version, field, match.fragment, citation)
+      )
+        return false;
     }
   }
   return true;
@@ -117,16 +127,20 @@ function ownsFragments(version: GuideVersion, index: CaptureIndex) {
 function matchesGuideValue(
   version: GuideVersion,
   field: "title" | "code",
+  fragment: PublicSourceFragment,
   citation: GuideCitation,
 ) {
   const value = version[field];
-  if (!isSafeCitationText(value)) return false;
-  const { sourceQuote, codeLabel } = citation;
-  if (sourceQuote === value) return true;
+  if (!safeIdentifier(fragment.id) || !isSafeCitationText(value)) return false;
+  if (fragment.text === value) return true;
+  // Corroboration must fit a trial format. Citing it also requires the
+  // review to name that exact format.
   return (
     field === "code" &&
     trialCodeLabels.some(
-      (label) => codeLabel === label && sourceQuote === `${label} ${value}.`,
+      (label) =>
+        (fragment.id !== citation.fragmentId || citation.codeLabel === label) &&
+        fragment.text === `${label} ${value}.`,
     )
   );
 }
@@ -160,13 +174,24 @@ function checkPublication(publication: Publication, index: CaptureIndex) {
   const field = result.citation.fragmentField;
   if (
     (field !== "code" && field !== "title") ||
-    version.fieldFragmentRefs[field]?.length !== 1 ||
-    version.fieldFragmentRefs[field][0] !== citation.fragmentId ||
-    !ownsFragments(version, index) ||
-    !matchesGuideValue(version, field, citation)
+    !version.fieldFragmentRefs[field]?.includes(citation.fragmentId) ||
+    !ownsFragments(version, citation, index)
   )
     return pending("guide_fragment_mismatch");
   return { ...result, record: capture.record };
+}
+
+function indexGuideOwners(publications: readonly Publication[]) {
+  const owners = new Map<string, Publication | null>();
+  for (const publication of publications) {
+    const { code, title } = publication.version.fieldFragmentRefs;
+    const ids = new Set([...(code ?? []), ...(title ?? [])]);
+    if (publication.citation) ids.add(publication.citation.fragmentId);
+    for (const id of ids) {
+      owners.set(id, owners.has(id) ? null : publication);
+    }
+  }
+  return owners;
 }
 
 function indexEditions(data: OfferEditionData, index: CaptureIndex) {
@@ -184,48 +209,43 @@ function indexEditions(data: OfferEditionData, index: CaptureIndex) {
     ),
     courseYear,
   );
-  const byFragment = uniqueBy(
-    publications,
-    (p) => p.citation?.fragmentId ?? "",
-  );
+  const byFragment = indexGuideOwners(publications);
   const coverage = new Map<string, boolean>();
 
-  // A shared extraction can describe several courses. Every fragment of the
-  // cited field must belong to a distinct reviewed publication, even outside
-  // the selection. Check the complete field once per extraction.
-  function coversField(
+  // Both fields must be accounted for, even outside the selection. Repeated
+  // fragments may belong to one publication, never to competing versions.
+  function coversIdentity(
     record: PublicSourceCaptureRecord,
-    field: string,
     checked: Publication,
   ) {
-    const key = JSON.stringify([record.extractionId, field]);
-    const cached = coverage.get(key);
+    const cached = coverage.get(record.extractionId);
     if (cached !== undefined) return cached;
-    const courses = new Set<string>();
+    const courses = new Map<string, Publication>();
     const complete = record.fragments.every((fragment) => {
-      if (fragment.field !== field) return true;
+      if (fragment.field !== "code" && fragment.field !== "title") return true;
       const owner = byFragment.get(fragment.id);
       if (!owner) return false;
       const { version } = owner;
       const course = version.courseId.toLowerCase();
+      const previous = courses.get(course);
+      if (previous) return previous === owner;
       if (
-        courses.has(course) ||
         published.get(version.editionId.toLowerCase()) !== owner ||
         current.get(courseYear(owner)) !== owner ||
         (owner !== checked &&
           checkPublication(owner, index).status !== "accredited")
       )
         return false;
-      courses.add(course);
+      courses.set(course, owner);
       return true;
     });
-    coverage.set(key, complete);
+    coverage.set(record.extractionId, complete);
     return complete;
   }
 
   const links = structuredClone(data.links);
   return {
-    coversField,
+    coversIdentity,
     editions,
     published,
     current,
@@ -314,9 +334,7 @@ function resolveEdition(
     return pending("guide_edition_mismatch");
   const guide = checkPublication(publication, index);
   if (guide.status !== "accredited") return guide;
-  if (
-    !rows.coversField(guide.record, guide.citation.fragmentField, publication)
-  )
+  if (!rows.coversIdentity(guide.record, publication))
     return pending("guide_fragment_mismatch");
   if (linked.status !== "accredited")
     return { ...linked, guideCitation: guide.citation };
