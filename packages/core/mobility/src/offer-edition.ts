@@ -80,7 +80,7 @@ function courseYear({ version }: Publication) {
 }
 
 function linkKey(scope: OfferScope, id: string) {
-  return JSON.stringify([offerScopeKey(scope), id]).toLowerCase();
+  return JSON.stringify([offerScopeKey(scope), id.toLowerCase()]);
 }
 
 function declaration({ reference, citation }: LinkReview) {
