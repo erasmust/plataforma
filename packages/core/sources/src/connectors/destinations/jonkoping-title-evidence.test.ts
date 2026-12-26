@@ -95,6 +95,73 @@ describe("FU-04 · course title evidence", () => {
   const splitCopy = '<p class="course-credits examiner">6<br>hp</p>';
 
   it.each([
+    ["<p>+ (</p>", "<br>hp", "<p>)</p>"],
+    ["<p>(</p>", "<br>hp", "<p>)</p>"],
+    ["<p>+</p>", "<br>hp", ""],
+    ['<p>+</p><p class="course-credits examiner">9 hp</p>', "<br>hp", ""],
+    ["<p>+</p>", "", ""],
+    ["<p>+</p>", " hp", ""],
+    ["", "<br>hp", "<p>.5 hp</p>"],
+    ["", "<br>hp", "<p>) + 2 hp</p>"],
+  ])(
+    "marks a removed operand between %s and its remaining context (%s, %s) as partial",
+    async (before, unit, after) => {
+      const body = publicTitle + credits + before;
+      const empty = await inspect(body + after, heading, "");
+      const fingerprints = [];
+      for (const amount of ["2", "8"]) {
+        const operand = `<p class="course-credits examiner">${amount}${unit}</p>`;
+        const observed = await inspect(body + operand + after, heading, "");
+        expectLocated(observed, ".huvudBenamning");
+        const { result, input } = observed;
+        expect(result.fields.code).toBe("SYN401");
+        expect(result.pii.totalRemoved).toBeGreaterThan(0);
+        expect(result.document.sections.map((s) => s.text)).toEqual(
+          empty.result.document.sections.map((s) => s.text),
+        );
+        expect(result.fields.credits).toBeNull();
+        expect(result.fragments.filter((f) => f.field === "credits")).toEqual(
+          [],
+        );
+        const fp = await computeFingerprints(input, normalizer);
+        expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:credits:unlocatable_evidence",
+        );
+        const projection = await normalizer.normalizeForCapture?.(input);
+        expect(projection?.partial).toBe(true);
+        expect(projection?.text).not.toContain('"field":"credits"');
+        expect(fp.normalizedTextSha256).toBe(sha256Hex(projection?.text ?? ""));
+        fingerprints.push(fp);
+      }
+      expect(fingerprints[0]?.fileSha256).not.toBe(fingerprints[1]?.fileSha256);
+      expect(fingerprints[0]?.normalizedTextSha256).toBe(
+        fingerprints[1]?.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    "<p>(+ 2 hp)</p>",
+    "<aside><p>+</p></aside>",
+    "<p>Other information</p><p>+</p>",
+  ])(
+    "does not attach a discarded copy to an independent expression in %s",
+    async (tail) => {
+      const body = publicTitle + credits;
+      const clean = await inspect(body + tail, heading, "");
+      const observed = await inspect(body + splitCopy + tail, heading, "");
+      expect(observed.result.fields.credits).toEqual(
+        clean.result.fields.credits,
+      );
+      expect(await normalizer.normalizeForCapture?.(observed.input)).toEqual({
+        text: await normalizer.normalize(clean.input),
+        partial: false,
+      });
+    },
+  );
+
+  it.each([
     [publicTitle + credits, removedOperand],
     [
       publicTitle + credits,
