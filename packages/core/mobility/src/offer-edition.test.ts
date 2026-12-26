@@ -139,7 +139,7 @@ function citedGuide(
     codeLabel,
   };
   return {
-    captures: [capture(), { ...guide, fragments }, listing],
+    captures: [capture(), { ...guide, fragments }, listing] as const,
     publications: [{ ...publication, citation }],
   };
 }
@@ -513,6 +513,31 @@ describe("D39 reviewed links for exact editions", () => {
     },
   );
 
+  it.each([
+    ["title", "Retirada: Materia de ensayo"],
+    ["code", "M10"],
+  ] as const)(
+    "does not hide a conflicting %s fragment by omitting or appending its reference",
+    (field, text) => {
+      const extra = { id: "extra", field, text };
+      const data = citedGuide(field, edition[field]);
+      data.captures[1].fragments.unshift(extra);
+      for (const refs of [[field], [field, extra.id]]) {
+        const version = {
+          ...edition,
+          fieldFragmentRefs: { ...edition.fieldFragmentRefs, [field]: refs },
+        };
+        expect(
+          resolve({
+            captures: data.captures,
+            editions: [version],
+            publications: data.publications.map((row) => ({ ...row, version })),
+          }),
+        ).toEqual(pending("guide_fragment_mismatch"));
+      }
+    },
+  );
+
   it("keeps guide references within the published extraction and field", () => {
     const duplicated = {
       ...edition,
@@ -869,6 +894,25 @@ describe("D39 offer inventory from reviewed evidence", () => {
         { editionId: edition.editionId, result: resolve() },
       ],
     });
+    expect(resolve({ ...data, editions: [edition] })).toEqual(resolve());
+    for (const change of [
+      { citation: { ...secondPublication.citation, reviewed: false } },
+      { version: { ...second, code: "M20" } },
+      {
+        version: {
+          ...second,
+          courseId: edition.courseId,
+          academicYear: "2025-26",
+        },
+      },
+    ]) {
+      expect(
+        resolve({
+          ...data,
+          publications: [publication, { ...secondPublication, ...change }],
+        }),
+      ).toEqual(pending("guide_fragment_mismatch"));
+    }
   });
 
   it("does not repair case, expose rejected identifiers or transfer a link across periods", () => {

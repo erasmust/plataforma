@@ -126,18 +126,14 @@ function matchesGuideValue(
   );
 }
 
-function checkGuide(
-  edition: GuideVersion,
-  publication: Publication,
-  index: CaptureIndex,
-) {
+function checkPublication(publication: Publication, index: CaptureIndex) {
   const { version, citation } = publication;
   if (
     version.status !== "published" ||
     !(version.publishedAt instanceof Date) ||
     !Number.isFinite(version.publishedAt.getTime()) ||
     !safeIdentifier(version.courseId) ||
-    versionFields.some((key) => !isDeepStrictEqual(version[key], edition[key]))
+    !safeIdentifier(version.editionId)
   )
     return pending("guide_edition_mismatch");
   if (publication.supersededByEditionId !== null)
@@ -159,15 +155,16 @@ function checkGuide(
   const field = result.citation.fragmentField;
   if (
     (field !== "code" && field !== "title") ||
-    !version.fieldFragmentRefs[field]?.includes(citation.fragmentId) ||
+    version.fieldFragmentRefs[field]?.length !== 1 ||
+    version.fieldFragmentRefs[field][0] !== citation.fragmentId ||
     !ownsFragments(version, index) ||
     !matchesGuideValue(version, field, citation)
   )
     return pending("guide_fragment_mismatch");
-  return result;
+  return { ...result, record: capture.record };
 }
 
-function indexEditions(data: OfferEditionData) {
+function indexEditions(data: OfferEditionData, index: CaptureIndex) {
   const editions = uniqueBy(structuredClone(data.editions), (e) =>
     e.editionId.toLowerCase(),
   );
@@ -182,8 +179,48 @@ function indexEditions(data: OfferEditionData) {
     ),
     courseYear,
   );
+  const byFragment = uniqueBy(
+    publications,
+    (p) => p.citation?.fragmentId ?? "",
+  );
+  const coverage = new Map<string, boolean>();
+
+  // A shared extraction can describe several courses. Every fragment of the
+  // cited field must belong to a distinct reviewed publication, even outside
+  // the selection. Check the complete field once per extraction.
+  function coversField(
+    record: PublicSourceCaptureRecord,
+    field: string,
+    checked: Publication,
+  ) {
+    const key = JSON.stringify([record.extractionId, field]);
+    const cached = coverage.get(key);
+    if (cached !== undefined) return cached;
+    const courses = new Set<string>();
+    const complete = record.fragments.every((fragment) => {
+      if (fragment.field !== field) return true;
+      const owner = byFragment.get(fragment.id);
+      if (!owner) return false;
+      const { version } = owner;
+      const course = version.courseId.toLowerCase();
+      if (
+        courses.has(course) ||
+        published.get(version.editionId.toLowerCase()) !== owner ||
+        current.get(courseYear(owner)) !== owner ||
+        (owner !== checked &&
+          checkPublication(owner, index).status !== "accredited")
+      )
+        return false;
+      courses.add(course);
+      return true;
+    });
+    coverage.set(key, complete);
+    return complete;
+  }
+
   const links = structuredClone(data.links);
   return {
+    coversField,
     editions,
     published,
     current,
@@ -264,8 +301,18 @@ function resolveEdition(
   if (!publication) return pending("missing_publication");
   if (rows.current.get(courseYear(publication)) === null)
     return pending("ambiguous_publication");
-  const guide = checkGuide(edition, publication, index);
+  if (
+    versionFields.some(
+      (key) => !isDeepStrictEqual(publication.version[key], edition[key]),
+    )
+  )
+    return pending("guide_edition_mismatch");
+  const guide = checkPublication(publication, index);
   if (guide.status !== "accredited") return guide;
+  if (
+    !rows.coversField(guide.record, guide.citation.fragmentField, publication)
+  )
+    return pending("guide_fragment_mismatch");
   if (linked.status !== "accredited")
     return { ...linked, guideCitation: guide.citation };
   return {
@@ -279,7 +326,7 @@ function resolveEdition(
 export function createOfferEditionVerifier(data: OfferEditionData) {
   const index = indexCaptures(data.captures);
   const verify = createIndexedOfferConditionsVerifier(data.conditions, index);
-  const rows = indexEditions(data);
+  const rows = indexEditions(data, index);
   return (scope: OfferScope, current: Omit<OfferScopeData, "claims">) => {
     const offer = verify(scope, current);
     if (offer.status !== "accredited") return offer;
