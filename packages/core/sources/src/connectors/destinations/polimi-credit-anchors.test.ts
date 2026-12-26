@@ -181,6 +181,34 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
       { after: "<h5>Cre<br>dits (CFU / ECTS) [8.00 / 8.00]</h5>" },
     ],
     [
+      "a caption with nested paragraphs and a signed amount",
+      {
+        identity: `<caption><p>Cre</p><p>dits (CFU) (+8.00)</p></caption>${course}`,
+      },
+    ],
+    [
+      "a label wrapper inside a heading",
+      { after: "<h2><label>C</label>fu: 8.00</h2>" },
+    ],
+    [
+      "a standalone label after a separator",
+      { after: "<h2>Course: Cfu: TBD</h2>" },
+    ],
+    [
+      "a semantic heading before the table",
+      {
+        before: `${shift}<div role="heading"><span>C</span><br><span>fu (8.00)</span></div>`,
+      },
+    ],
+    [
+      "a semantic caption before the table",
+      { before: `${shift}<div role="caption">C<br>fu (8.00)</div>` },
+    ],
+    [
+      "an inline wrapper before the table",
+      { before: `${shift}<span><label>C</label>fu: 8.00</span>` },
+    ],
+    [
       "a split table header",
       {
         credits: `${credit}<tr><th><div>C</div><div>fu (8.00)</div></th></tr>`,
