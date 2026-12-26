@@ -27,7 +27,7 @@ function GuideIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="mt-0.5 shrink-0"
+      className="mt-1 shrink-0"
     >
       <path d="M4 1.8h5.5L12.5 5v9.2H4z" />
       <path d="M9.5 1.8V5h3M6.3 8.4h3.8M6.3 11h2.4" />
@@ -49,11 +49,11 @@ export async function MotorReviewBand({
   return (
     <section
       aria-labelledby="revision"
-      className="flex flex-col gap-3 rounded-xl border border-status-needs-review-border bg-status-needs-review-bg px-5 py-4 text-status-needs-review"
+      className="flex flex-col gap-2 rounded-lg border border-status-needs-review-border bg-status-needs-review-bg px-5 py-4 text-status-needs-review"
     >
       <h2
         id="revision"
-        className="flex items-start gap-2 font-sans text-[15px] font-semibold"
+        className="flex items-start gap-2 font-sans text-base font-semibold tracking-normal"
       >
         <GuideIcon />
         {t("bandTitle")}
@@ -75,9 +75,7 @@ export async function MotorReviewBand({
           </li>
         ))}
       </ul>
-      <p className="pl-6 text-[13.5px] text-pretty text-ink-2">
-        {t("bandBody")}
-      </p>
+      <p className="pl-6 text-sm text-pretty text-ink-2">{t("bandBody")}</p>
     </section>
   );
 }
@@ -98,10 +96,10 @@ export async function BlockTimeline({
   const t = await getTranslations("StudentMotorChanges");
   if (entries.length === 0) return null;
   return (
-    <section aria-labelledby="cambios" className="flex flex-col gap-2.5">
+    <section aria-labelledby="cambios" className="flex flex-col gap-3">
       <h3
         id="cambios"
-        className="font-display text-[19px] font-semibold text-foreground"
+        className="font-display text-lg font-semibold text-foreground"
       >
         {t("timelineTitle")}
       </h3>
@@ -112,9 +110,9 @@ export async function BlockTimeline({
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: entries keep their order and may share a date
               key={`${e.kind}:${e.at}:${i}`}
-              className="grid grid-cols-[84px_10px_minmax(0,1fr)] gap-x-2.5 py-1.5 text-[13px] leading-[1.45]"
+              className="grid grid-cols-[auto_10px_minmax(0,1fr)] gap-x-3 py-1.5 text-sm"
             >
-              <span className="font-data text-[11.5px] text-muted-foreground [font-variant-numeric:tabular-nums]">
+              <span className="font-data text-xs leading-5 text-muted-foreground">
                 {formatDay(e.at)}
               </span>
               <span aria-hidden="true" className={DOT[warn ? "warn" : "ok"]} />

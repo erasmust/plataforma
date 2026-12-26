@@ -62,7 +62,7 @@ export function AnalysisProgressWatcher({
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface px-5 py-3.5 text-sm"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-surface px-5 py-4 text-sm"
     >
       <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
         <span className="font-medium text-foreground">
@@ -78,7 +78,7 @@ export function AnalysisProgressWatcher({
         size="sm"
         onClick={handleManualRefresh}
         disabled={checking}
-        className="min-h-9 rounded-[9px]"
+        className="min-h-11 md:min-h-9"
       >
         {checking ? t("progressRefreshing") : t("progressRefresh")}
       </Button>
