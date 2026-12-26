@@ -444,6 +444,13 @@ describe("FU-04 · course title evidence", () => {
   );
 
   it.each([
+    `${publicTitle}${splitCopy}<p>− 2 hp</p>`,
+    `${publicTitle}${splitCopy}<p>.5 hp</p>`,
+    `${publicTitle}${splitCopy}<p>) + 3 hp</p>`,
+    `${publicTitle}<p>+ (</p>${splitCopy}<p>)</p>`,
+    `${marked().replace("6 hp", "6 hp<br>+")}${splitCopy}`,
+    `${marked().replace("6 hp", "6 hp +")}${splitCopy}`,
+    `${labelled("Graphs, 6 hp +")}${splitCopy}`,
     `${splitCopy}<p>+</p>${selectedCredit}`,
     `${credits}<p>+</p>${splitCopy}`,
     `${credits}<p>+</p><p class="examiner">2</p>`,
