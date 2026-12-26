@@ -94,6 +94,14 @@ const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;
 const CODE_SELECTOR = "[data-field='code'], .course-code";
 const TITLE_LABEL = /^(?:course\s+title|title)$/i;
 const COURSE_PREFIX = /^(\d{5,8})\s*[-–—]\s*/;
+
+function identityValueIssue(value: string) {
+  if (isPlaceholder(value, polimiExtractionProfile.placeholderPatterns))
+    return "placeholder";
+  if (/(?:…|\.{3})$/.test(value)) return "truncated_value";
+  return null;
+}
+
 const DUAL_CREDIT_LABEL = /^credits?\s*\(cfu\s*\/\s*ects\)$/i;
 const CREDIT_LABEL = /^(?:cfu|credits?(?:\s*\(cfu\))?)$/i;
 const LEARNING_OUTCOMES_HEADING = /^expected\s+learning\s+outcomes?\b/i;
@@ -716,6 +724,8 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
   htmlCourseRows: {
     labels: [COURSE_LABEL, CODE_LABEL, TITLE_LABEL],
     codeSelector: CODE_SELECTOR,
+    isDoubtfulSelectorCode: (value) =>
+      value.includes("\n") || identityValueIssue(value) !== null,
     creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
     annotationLabels: [
       /^(?:academic\s+year|school|course\s+type)$/i,
@@ -791,14 +801,10 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
         ["title", titles],
       ] as const) {
         if (!values.length) return { field, reason: "unlocatable_evidence" };
-        if (
-          values.some((value) =>
-            isPlaceholder(value, polimiExtractionProfile.placeholderPatterns),
-          )
-        )
-          return { field, reason: "placeholder" };
-        if (values.some((value) => /(?:…|\.{3})$/.test(value)))
-          return { field, reason: "truncated_value" };
+        for (const value of values) {
+          const reason = identityValueIssue(value);
+          if (reason) return { field, reason };
+        }
       }
       if (codes.size > 1)
         return { field: "code", reason: "multiple_course_codes" };

@@ -1783,7 +1783,9 @@ function captureCourseRows(
   for (const node of root.querySelectorAll(rules.codeSelector)) {
     const table = node.closest("table");
     if (table && programmeTables.has(table)) continue;
-    recordCodes(extractInlineLinesFromElement(node).join("\n"));
+    const value = extractInlineLinesFromElement(node).join("\n");
+    recordCodes(value);
+    if (rules.isDoubtfulSelectorCode?.(value)) ambiguous = true;
   }
   for (const row of rows) {
     const table = row.closest("table");

@@ -406,6 +406,8 @@ export type ConnectorExtractionProfile = {
     teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     containsContact: (text: string) => boolean;
     codeSelector: string;
+    /** A selector can veto the card, but cannot supply a missing labelled ID. */
+    isDoubtfulSelectorCode?: (value: string) => boolean;
     inspectCodes: (
       value: string,
       label?: string,

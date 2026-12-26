@@ -586,6 +586,11 @@ describe("FU-09 · physical credit pairs and course identity", () => {
       it.each([
         [row("ID Code", "TBD") + matchingTitle, credit],
         [row("ID Code", "012345…") + matchingTitle, credit],
+        [course + row("Note", '<span class="course-code">TBD</span>'), credit],
+        [
+          course + row("Note", '<span data-field="code">012345...</span>'),
+          credit,
+        ],
         [code + row("Title", "N/A"), credit],
         [row("Course", "012345 - FIRST..."), credit],
         [row("Course", ...gap, "012345 - FIRST MODULE"), credit],
