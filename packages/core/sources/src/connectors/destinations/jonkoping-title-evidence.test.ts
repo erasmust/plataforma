@@ -118,6 +118,14 @@ describe("FU-04 · course title evidence", () => {
     await expectPublicCredit(observed, "main > p");
   });
 
+  it("keeps a marked name after a discarded staff block ending in a role", async () => {
+    const observed = await inspect(
+      `<p class="examiner">Examiner:</p><p class="huvudBenamning">${subject}</p>`,
+    );
+    expectLocated(observed, ".huvudBenamning");
+    await expectPublicCredit(observed, "dd");
+  });
+
   it.each([
     '<dl class="examiner"><dt>Credits</dt><dd>6 hp</dd></dl>',
     '<dl data-section="contact"><dt>Credits</dt><dd>8 hp</dd></dl>',

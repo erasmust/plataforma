@@ -357,11 +357,17 @@ function inventory(
       const contributors = fields?.length
         ? fields.map(({ node }) => node)
         : nodes;
+      const staffLabel = isBarePiiLabel(
+        text,
+        scope.profile?.pii?.inlineLabelPatterns,
+      );
       observed.push({
         section,
         text,
         nodes,
-        privateField: whollyInside(contributors, privateSelectors),
+        privateField:
+          whollyInside(contributors, privateSelectors) ||
+          (staffLabel && whollyInside(contributors, staffBlocks)),
         ownership: ownership?.classify(contributors),
         contributors,
         uncovered,
@@ -371,7 +377,7 @@ function inventory(
           contributors.some((node) => hasAncestor(node, selected)),
         labelled: false,
         metadata:
-          isBarePiiLabel(text, scope.profile?.pii?.inlineLabelPatterns) ||
+          staffLabel ||
           (other.size > 0 &&
             nodes.every(
               (node) => !node.text.trim() || hasAncestor(node, other),
