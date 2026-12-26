@@ -32,26 +32,82 @@ const guide: Link = {
   url: "https://alpha.invalid/mobility",
   robots: true,
   legalNoticeAllows: true,
+  instructionVersion: "arrival-v1",
   instructionsVerifiedAt: "2031-01-10",
   lastChecked: "2030-2",
 };
 const back: Link = {
   ...guide,
   stage: "return",
+  instructionVersion: "return-v1",
   instructionsVerifiedAt: "2031-01-12",
 };
 const sources = { arrival: guide, return: back };
-const welcome = {
+type Instruction = {
+  sourceUrl: string;
+  quote: string;
+  officialDeadline: null;
+  origin?: Pick<
+    Link,
+    | "institution"
+    | "campus"
+    | "stage"
+    | "instructionsVerifiedAt"
+    | "instructionVersion"
+  >;
+};
+
+const welcome: Instruction = {
+  origin: {
+    ...destination,
+    stage: "arrival",
+    instructionVersion: "arrival-v1",
+    instructionsVerifiedAt: "2031-01-10",
+  },
   sourceUrl: guide.url,
   quote: "Oficina general",
   officialDeadline: null,
 };
-const certificate = {
+const certificate: Instruction = {
+  origin: {
+    ...destination,
+    stage: "return",
+    instructionVersion: "return-v1",
+    instructionsVerifiedAt: "2031-01-12",
+  },
   sourceUrl: back.url,
   officialDeadline: null,
   quote: "Consultas sobre el certificado final",
 };
 const guidance = { arrival: welcome, return: certificate };
+const southLinks = {
+  arrival: { ...guide, campus: "south" },
+  return: { ...back, campus: "south" },
+};
+const southGuidance: typeof guidance = {
+  arrival: {
+    ...welcome,
+    origin: {
+      institution: "alpha",
+      campus: "south",
+      stage: "arrival",
+      instructionsVerifiedAt: "2031-01-10",
+      instructionVersion: "arrival-v1",
+    },
+    quote: "Acogida del campus sur",
+  },
+  return: {
+    ...certificate,
+    origin: {
+      institution: "alpha",
+      campus: "south",
+      stage: "return",
+      instructionsVerifiedAt: "2031-01-12",
+      instructionVersion: "return-v1",
+    },
+    quote: "Consultas de regreso del campus sur",
+  },
+};
 const complete = { kind: "complete" } as const;
 
 function pending(procedure: string) {
@@ -68,7 +124,28 @@ function journey(
 ) {
   // La fecha y el ámbito se fijan al copiar la cita, antes de revisar la disponibilidad.
   const boundLinks = structuredClone(links);
-  const tasks = privateMobilityTasks(instructions);
+  const boundInstructions = structuredClone(instructions);
+  const verified: Partial<typeof instructions> = {};
+  for (const stage of ["arrival", "return"] as const) {
+    const source = boundLinks[stage];
+    const instruction = boundInstructions[stage];
+    const origin = instruction.origin;
+    if (
+      origin &&
+      origin.institution === source.institution &&
+      origin.campus === source.campus &&
+      origin.stage === stage &&
+      source.stage === stage &&
+      instruction.sourceUrl === source.url &&
+      origin.instructionVersion?.trim() &&
+      origin.instructionVersion === source.instructionVersion &&
+      origin.instructionsVerifiedAt &&
+      origin.instructionsVerifiedAt === source.instructionsVerifiedAt
+    ) {
+      verified[stage] = instruction;
+    }
+  }
+  const tasks = privateMobilityTasks(verified);
 
   // La tarea conserva la cita original. Al retomar, solo se ofrece si sigue respaldada.
   function resume(
@@ -88,7 +165,7 @@ function journey(
         entry.stage === source.stage &&
         entry.semester === semester &&
         entry.url === source.url &&
-        entry.url === task.evidence?.sourceUrl,
+        entry.url === boundInstructions[stage].sourceUrl,
     );
     // El ámbito puede incluir datos de configuración ajenos al resultado de la revisión.
     const conflictingReviews =
@@ -97,6 +174,7 @@ function journey(
         (entry) =>
           entry.reviewer !== candidate.reviewer ||
           entry.status !== candidate.status ||
+          entry.instructionVersion !== candidate.instructionVersion ||
           entry.instructionsVerifiedAt !== candidate.instructionsVerifiedAt,
       );
     const review: Reviews[number] | undefined =
@@ -109,11 +187,13 @@ function journey(
             url: source.url,
             reviewer: candidate.reviewer,
             status: candidate.status,
+            instructionVersion: candidate.instructionVersion,
             instructionsVerifiedAt: candidate.instructionsVerifiedAt,
           }
         : undefined;
     const evidence =
       review?.status === "reachable" &&
+      review.instructionVersion === source.instructionVersion &&
       review.instructionsVerifiedAt !== null &&
       review.instructionsVerifiedAt === source.instructionsVerifiedAt
         ? task.evidence
@@ -477,6 +557,7 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     ["enlace roto", {}, 404],
     ["acceso restringido", { robots: false }, 200],
     ["revisión pendiente", {}, 301],
+    ["versión distinta el mismo día", { instructionVersion: "v2" }, 200],
     ["fecha ausente", { instructionsVerifiedAt: null }, 200],
     [
       "otra fecha de verificación",
@@ -574,17 +655,8 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
   });
 
   it("separa la llegada, el regreso y las reaperturas de dos estancias del titular", () => {
-    const links = {
-      arrival: { ...guide, campus: "south" },
-      return: { ...back, campus: "south" },
-    };
-    const instructions = {
-      arrival: { ...welcome, quote: "Acogida del campus sur" },
-      return: {
-        ...certificate,
-        quote: "Consultas de regreso del campus sur",
-      },
-    };
+    const links = southLinks;
+    const instructions = southGuidance;
     const north = journey();
     const south = journey({ links, instructions });
     const shared = [guide, back, links.arrival, links.return];
@@ -727,6 +799,178 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
         review: { reviewer: "team", status: "reachable" },
         pending: { confirmedByCentre: null, officialDeadline: null },
       });
+    },
+  );
+
+  it.each(["arrival", "return"] as const)(
+    "en %s un reintento de otra estancia no consume la misma revisión",
+    (stage) => {
+      const a = journey();
+      const b = journey({ links: southLinks, instructions: southGuidance });
+      for (const target of [a, b]) {
+        const current = target.read(owner, stage, arrival);
+        expect(
+          target.update(
+            owner,
+            stage,
+            arrival,
+            target.prepare(current, {
+              kind: "schedule",
+              remindAt: stay.getTime(),
+            }),
+          ),
+        ).toBe("updated");
+      }
+      const before = b.read(owner, stage, stay);
+      const expected = a.read(owner, stage, stay);
+      const retry = a.prepare(expected, {
+        kind: "schedule",
+        remindAt: followUp.getTime(),
+      });
+      expect(a.update(owner, stage, stay, retry)).toBe("updated");
+      expect(a.update(owner, stage, departure, retry)).toBe("stale");
+      expect(b.update(owner, stage, departure, retry)).toBe("stale");
+      expect(b.read(owner, stage, stay)).toEqual(before);
+      expect(b.update(owner, stage, stay, b.prepare(before, complete))).toBe(
+        "updated",
+      );
+      expect(a.read(owner, stage, stay).remindAt).toBe(followUp.getTime());
+    },
+  );
+
+  it.each(["arrival", "return"] as const)(
+    "en %s no atribuye una cita de otro campus, sin origen o de otra versión",
+    (stage) => {
+      const link = sources[stage];
+      const reviews = reviewSemester(link, "2031-1", [link], () => 200);
+      const invalid: Instruction[] = [southGuidance[stage]];
+      for (const origin of [
+        undefined,
+        { ...link, institution: "beta" },
+        { ...link, stage: stage === "arrival" ? "return" : "arrival" },
+        { ...link, instructionsVerifiedAt: null },
+        { ...link, instructionsVerifiedAt: "2031-01-08" },
+        { ...link, instructionVersion: undefined },
+        { ...link, instructionVersion: "v2" },
+      ] as const) {
+        invalid.push({ ...guidance[stage], origin });
+      }
+      for (const instruction of invalid) {
+        const instructions = { ...guidance, [stage]: instruction };
+        const crossed = journey({ links: sources, instructions });
+        expect(crossed.read(owner, stage, stay).evidence).toBeNull();
+        expect(
+          crossed.resume(owner, stage, stay, "2031-1", reviews),
+        ).toMatchObject({
+          evidence: null,
+          review: { campus: "north" },
+          pending: { confirmedByCentre: null, officialDeadline: null },
+        });
+      }
+    },
+  );
+
+  it.each(["arrival", "return"] as const)(
+    "en %s una revisión sin versión o de otra versión no renueva la cita",
+    (stage) => {
+      const link = sources[stage];
+      const a = journey();
+      for (const instructionVersion of [undefined, "v2"]) {
+        const changed = reviewSemester(
+          link,
+          "2031-2",
+          [{ ...link, instructionVersion }],
+          () => 200,
+        );
+        expect(
+          a.resume(owner, stage, followUp, "2031-2", changed).evidence,
+        ).toBeNull();
+      }
+      expect(a.read(owner, stage, followUp).evidence).toEqual(guidance[stage]);
+    },
+  );
+});
+
+describe("M5-05 · procedencia de la versión", () => {
+  it.each(["arrival", "return"] as const)(
+    "en %s una versión vacía o de espacios no respalda una cita ni con enlace accesible",
+    (stage) => {
+      const origin = guidance[stage].origin;
+      if (!origin) throw new Error("Falta la procedencia ficticia");
+      for (const instructionVersion of ["", " ", " \t\n\u00a0"]) {
+        const link = { ...sources[stage], instructionVersion };
+        const instructions = {
+          ...guidance,
+          [stage]: {
+            ...guidance[stage],
+            origin: { ...origin, instructionVersion },
+          },
+        };
+        const target = journey({
+          links: { ...sources, [stage]: link },
+          instructions,
+        });
+        const reviews = reviewSemester(link, "2031-1", [link], () => 200);
+        expect(target.read(owner, stage, stay).evidence).toBeNull();
+        expect(
+          target.resume(owner, stage, stay, "2031-1", reviews),
+        ).toMatchObject({
+          review: { status: "reachable" },
+          evidence: null,
+          pending: { confirmedByCentre: null, officialDeadline: null },
+        });
+      }
+    },
+  );
+
+  it.each(["arrival", "return"] as const)(
+    "en %s exige la referencia literal y descarta un historial sin versión",
+    (stage) => {
+      const origin = guidance[stage].origin;
+      if (!origin) throw new Error("Falta la procedencia ficticia");
+      const instructionVersion = " V1 A ";
+      const link = { ...sources[stage], instructionVersion };
+      const links = { ...sources, [stage]: link };
+      const instruction = {
+        ...guidance[stage],
+        origin: { ...origin, instructionVersion },
+      };
+      const target = journey({
+        links,
+        instructions: { ...guidance, [stage]: instruction },
+      });
+      const reviews = reviewSemester(link, "2031-1", [link], () => 200);
+      const historical = reviews.map(
+        ({ instructionVersion: _, ...review }) => review,
+      );
+      expect(
+        target.resume(owner, stage, stay, "2031-1", historical).evidence,
+      ).toBeNull();
+      for (const reference of ["V1 A", " v1 a ", " V1  A "]) {
+        const changed = reviewSemester(
+          link,
+          "2031-1",
+          [{ ...link, instructionVersion: reference }],
+          () => 200,
+        );
+        expect(
+          target.resume(owner, stage, stay, "2031-1", changed).evidence,
+        ).toBeNull();
+        const mismatched = journey({
+          links,
+          instructions: {
+            ...guidance,
+            [stage]: {
+              ...instruction,
+              origin: { ...origin, instructionVersion: reference },
+            },
+          },
+        });
+        expect(mismatched.read(owner, stage, stay).evidence).toBeNull();
+      }
+      expect(
+        target.resume(owner, stage, stay, "2031-1", reviews).evidence,
+      ).toStrictEqual(instruction);
     },
   );
 });
