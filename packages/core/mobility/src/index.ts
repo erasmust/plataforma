@@ -41,6 +41,11 @@ export {
   valueIndicatorsJobPayloadSchema,
 } from "./jobs.ts";
 export {
+  type OfferCreditEvidence,
+  type OfferCreditEvidenceData,
+  provideOfferCreditEvidence,
+} from "./offer-credit-evidence.ts";
+export {
   type OfferEvidence,
   type OfferEvidenceData,
   provideOfferEvidence,
