@@ -145,6 +145,92 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     },
   );
 
+  it.each([false, true])(
+    "locates consecutive equal language fields on one page (notices %s)",
+    async (withNotices) => {
+      const rows = [
+        "Unterrichtssprache: Deutsch.",
+        ...(withNotices ? wrappedNotice : []),
+      ];
+      for (const count of [2, 3]) {
+        const input = guide(Array.from({ length: count }, () => rows).flat());
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields.languages).toEqual(["Deutsch"]);
+        expect(result.qualityReport.reasons).toEqual([]);
+        const quotes = result.fragments.filter((f) => f.field === "languages");
+        expect(quotes).toHaveLength(count);
+        expect(new Set(quotes.map((f) => f.locator.startOffset)).size).toBe(
+          count,
+        );
+        for (const { text, locator } of quotes) {
+          expect(text).toBe("Deutsch");
+          expect(locator.page).toBe(1);
+          expect(locator.section).toBe("Unterrichtssprache");
+          expect(
+            result.document.sections.filter(
+              (s) =>
+                s.page === locator.page &&
+                s.heading === locator.section &&
+                s.text.slice(locator.startOffset, locator.endOffset) === text,
+            ),
+          ).toHaveLength(1);
+        }
+        expect(result.fragments.filter((f) => f.text === legend)).toHaveLength(
+          withNotices ? count : 0,
+        );
+        expect(
+          (await normalizer.normalize(input))?.split("Deutsch."),
+        ).toHaveLength(count + 1);
+      }
+    },
+  );
+
+  it.each(
+    [["Workload", "90 hours"], ["hidden@example.test"]].map((gap) => ({ gap })),
+  )(
+    "does not relocate two equal language declarations across $gap",
+    async ({ gap }) => {
+      const row = "Unterrichtssprache: Deutsch.";
+      const input = guide([row, ...gap, row]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.filter((f) => f.field === "languages")).toEqual(
+        [],
+      );
+      expect(JSON.stringify(result)).not.toContain("hidden@example.test");
+    },
+  );
+
+  it.each(["Unterrichtssprache: Englisch.", "Lehr- und Lernformen"])(
+    "keeps a contrary medium after equal declarations under %s",
+    async (heading) => {
+      const row = ["Unterrichtssprache: Deutsch.", ...wrappedNotice];
+      const input = guide([
+        ...row,
+        ...row,
+        heading,
+        ...(heading.includes("formen")
+          ? ["Die Übung findet auf Englisch statt."]
+          : []),
+      ]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual([
+        "Deutsch",
+        "Deutsch",
+        heading.includes("formen")
+          ? "Die Übung findet auf Englisch statt."
+          : "Englisch",
+      ]);
+    },
+  );
+
   it.each([1, 2])(
     "cites the anonymous page header and %i subsequent staff notices without collisions",
     async (copies) => {

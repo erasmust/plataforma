@@ -25,8 +25,9 @@ export function resolvePdfLanguages(
   const originals = new Map(parsed.sections.map((s, i) => [s.id, i]));
   // Supplementary notices are citable but cannot introduce a field or
   // separate a teaching condition from an adjacent language declaration.
-  const sections = sanitized.document.sections.filter((s) =>
-    originals.has(s.id),
+  const sources = sanitized.pdfLanguageSources;
+  const sections = (sources?.sections ?? sanitized.document.sections).filter(
+    (s) => originals.has(s.id),
   );
   const retained = new Set(sections.map((s) => s.id));
   const citations: { text: string; locator: FragmentLocator }[] = [];
@@ -95,7 +96,11 @@ export function resolvePdfLanguages(
     const runs = pages.flatMap((section) => {
       const base = offset;
       offset += section.text.length + 1;
-      return (ranges?.get(section) ?? []).map(({ startOffset, endOffset }) => ({
+      return (
+        sources?.positions.get(section)?.ranges ??
+        ranges?.get(section) ??
+        []
+      ).map(({ startOffset, endOffset }) => ({
         section,
         base,
         start: base + startOffset,
@@ -108,12 +113,13 @@ export function resolvePdfLanguages(
       endOffset: number,
     ) => {
       const quote = section.text.slice(startOffset, endOffset);
+      const base = sources?.positions.get(section)?.offset ?? 0;
       const locator = {
         page: section.page,
         section: section.heading,
         selector: null,
-        startOffset,
-        endOffset,
+        startOffset: base + startOffset,
+        endOffset: base + endOffset,
       };
       if (section.page === null || !canCite(locator, quote)) {
         reasons.add("unlocatable_evidence");

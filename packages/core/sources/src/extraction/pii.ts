@@ -938,6 +938,12 @@ export type SanitizedDocumentResult = {
     string,
     { continued: boolean; guarded: boolean; noticeStart?: number }
   >;
+  /** Keep original field boundaries for interpretation, even when two
+   * identical entries share one page-local coordinate system for citations. */
+  pdfLanguageSources?: {
+    sections: StructuredSection[];
+    positions: Map<StructuredSection, { offset: number; ranges: TextRange[] }>;
+  };
   /** Start offset of body text after an excluded repeated cover-title header. */
   pdfRunningHeaderOffsets?: Map<StructuredSection, number>;
   /** Complete, sanitized PDF declarations and coverage of the original spans. */
@@ -1036,6 +1042,8 @@ export function sanitizeDocumentPii(
   let interruptedPdfLanguage = false;
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
   const noticeHeadings = new Set<string>();
+  const repeatedFields = new Map<StructuredSection, StructuredSection[]>();
+  let priorField: { index: number; first: StructuredSection } | undefined;
   const appendPublicNotices = (
     section: StructuredSection,
     noticeRows: ReadonlyMap<number, number>,
@@ -1785,6 +1793,37 @@ export function sanitizeDocumentPii(
       }
       if (trackPdf) {
         pdfTextRanges.set(cleanSection, ranges);
+        // A language field can have a trailing public notice. Only intact
+        // standalone values in successive original sections are candidates
+        // for shared offsets. A gap, different value or page breaks the run.
+        const firstLine = cleanLines[0];
+        if (
+          field &&
+          dedicated &&
+          section.headingOnPage &&
+          !cleanPairs.length &&
+          firstLine &&
+          firstLine === section.lines[0] &&
+          field.value.test(firstLine) &&
+          section.lines.length === 1 + noticeRows.size &&
+          ranges.some(
+            (r) => r.startOffset === 0 && r.endOffset === firstLine.length,
+          )
+        ) {
+          const first = priorField?.first;
+          if (
+            first &&
+            priorField?.index === sectionIndex - 1 &&
+            first.page === cleanSection.page &&
+            first.heading === cleanSection.heading &&
+            first.lines[0] === firstLine
+          ) {
+            const group = repeatedFields.get(first) ?? [first];
+            group.push(cleanSection);
+            repeatedFields.set(first, group);
+            priorField = { index: sectionIndex, first };
+          } else priorField = { index: sectionIndex, first: cleanSection };
+        }
         // A public page header can already contain the very same notice
         // that will recur in staff text. Anonymous locators have no section
         // id. Allocate all such occurrences in one coordinate system.
@@ -1913,7 +1952,42 @@ export function sanitizeDocumentPii(
     };
   });
 
+  // Locators lack a section id. Allocate separate intervals for repeated
+  // values without joining runs or changing the page text used for hashing.
+  // The language reader still compares every source in its original context.
+  const positions = new Map<
+    StructuredSection,
+    { offset: number; ranges: TextRange[] }
+  >();
+  const sections = !repeatedFields.size
+    ? cleanSections
+    : cleanSections.flatMap((section) => {
+        if (positions.has(section)) return [];
+        const group = repeatedFields.get(section);
+        if (!group) return [section];
+        const lines = group.flatMap((s) => s.lines);
+        const projection = { ...section, lines, text: lines.join("\n") };
+        const projected: TextRange[] = [];
+        let offset = 0;
+        for (const entry of group) {
+          const ranges = pdfTextRanges.get(entry) ?? [];
+          positions.set(entry, { offset, ranges });
+          for (const range of ranges)
+            projected.push({
+              startOffset: offset + range.startOffset,
+              endOffset: offset + range.endOffset,
+            });
+          pdfTextRanges.delete(entry);
+          offset += entry.text.length + 1;
+        }
+        pdfTextRanges.set(projection, projected);
+        return [projection];
+      });
+
   return {
+    ...(positions.size
+      ? { pdfLanguageSources: { sections: cleanSections, positions } }
+      : {}),
     ...(pdfTitles ? { pdfTitles } : {}),
     ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
@@ -1928,7 +2002,7 @@ export function sanitizeDocumentPii(
         ? { ambiguousNameBoundary: true }
         : {}),
       pages: cleanPages,
-      sections: cleanSections,
+      sections,
     },
     breakdown,
     totalRemoved: sumPiiBreakdown(breakdown),
