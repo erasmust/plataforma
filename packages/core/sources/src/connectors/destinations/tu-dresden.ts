@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.3";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.4";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 const GERMAN_LECTURER_LABEL = /Dozent(?:in|\(in\)|\/in)?/;
@@ -30,6 +30,10 @@ const GERMAN_STAFF_HEADING = new RegExp(
   "i",
 );
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL.source})`;
+const STAFF_NAME_LABEL = new RegExp(
+  String.raw`^(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)(?=$|[\s:：])`,
+  "i",
+);
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_LANGUAGE_DECLARATION =
@@ -41,18 +45,21 @@ const GERMAN_CREDITS =
   /^Leistungspunkte(?:\s+und\s+Noten)?(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_FREQUENCY = /^Häufigkeit\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_LANGUAGE_SENTENCE_PATTERN =
-  /\b(?:Unterrichts|Lehr)sprache\s+ist\s+((?:Deutsch|Englisch|GER|ENG)(?:\s*(?:\/|und|oder|,)\s*(?:Deutsch|Englisch|GER|ENG))*)\b/i;
+  /\b(?:Unterrichts|Lehr)sprache\s+ist\s+((?:Deutsch|Englisch|GER|ENG)(?:\s*(?:\/|und|oder|,)\s*(?:Deutsch|Englisch|GER|ENG))*)\b(?=\s*(?:[.!?]|$))/i;
 
 const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
-  /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b/i;
+  /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b(?=\s*(?:[.!?]|$))/i;
 const LANGUAGE_QUALIFIER =
-  /\b(?:not|never|if|unless|except|depending\s+on|(?:upon|on)\s+request|nicht|kein(?:e|en|er|es|em)?|weder|je\s+nach|nach\s+Bedarf|auf\s+(?:Anfrage|Wunsch)|falls|sofern)\b/i;
+  /\b(?:not|never|if|when|unless|except|depending\s+on|subject\s+to|(?:upon|on)\s+request|nicht|kein(?:e|en|er|es|em)?|weder|je\s+nach|nach\s+Bedarf|auf\s+(?:Anfrage|Wunsch)|falls|sofern|wenn|vorausgesetzt|abhängig\s+von)\b/i;
 const LANGUAGE_DECLARATION =
   /\b(?:(?:the|die)\s+)?(?:language\s+of\s+instruction|teaching\s+language|Unterrichtssprache|Lehrsprache)\b/i;
-// Capture the whole qualified statement before a value-only rule can truncate
-// it. Keep an immediately following correction attached to a negation.
+// Initials in abbreviations such as "z. B." and "e.g." do not end a
+// declaration. Apply the same boundary on both sides of the qualifier.
+const LANGUAGE_CLAUSE = String.raw`(?:[^.!?]|(?<=\b[a-z]|\bbzw|\binsb)\.)*`;
+const LANGUAGE_CORRECTION =
+  /(?:\s+(?:It\s+is\s+(?:English|German)|Sie\s+ist\s+(?:Deutsch|Englisch))\b[.!?]?)?/i;
 const QUALIFIED_LANGUAGE_SENTENCE = new RegExp(
-  String.raw`${LANGUAGE_DECLARATION.source}[^.!?]*?${LANGUAGE_QUALIFIER.source}[^.!?]*[.!?]?(?:\s+It is\s+(?:English|German)\b[.!?]?)?`,
+  String.raw`${LANGUAGE_DECLARATION.source}${LANGUAGE_CLAUSE}?${LANGUAGE_QUALIFIER.source}${LANGUAGE_CLAUSE}[.!?]?${LANGUAGE_CORRECTION.source}`,
   "i",
 );
 const TEACHING_METHODS_HEADING =
@@ -134,6 +141,11 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     /^Responsible\s+lecturer\s*:?$/i,
   ],
   pii: {
+    // Keep guarding wrapped staff values on inherited pages. An explicit
+    // academic heading starts a new section and clears the name boundary.
+    continueInlineAcrossPages: true,
+    pdfNameLabels: [STAFF_NAME_LABEL],
+    pdfNamePrefix: /^(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     sectionHeadingPatterns: [
       /^Responsible\s+lecturer\b/i,
       GERMAN_STAFF_HEADING,

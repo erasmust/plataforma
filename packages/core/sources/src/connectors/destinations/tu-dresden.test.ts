@@ -241,7 +241,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.3");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.4");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -267,7 +267,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.3");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.4");
   });
 
   it.each([
@@ -1288,8 +1288,23 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
           },
         },
       ]);
-      expect(text).toContain(
-        `Inhalte\n${topic}\nQualifikationsziele\n${outcome}`,
+      // The projection repeats the inherited heading on the next page.
+      expect(text).toBe(
+        [
+          "Modulnummer",
+          "SYN42",
+          "Modulname",
+          "Synthetisches Modul",
+          "Leistungspunkte und Noten",
+          "6 Leistungspunkte",
+          "Inhalte",
+          topic,
+          ...(continuation.length ? ["Inhalte"] : []),
+          "Qualifikationsziele",
+          outcome,
+          "Arbeitsaufwand",
+          "90 Stunden",
+        ].join("\n"),
       );
       expect(result.pii.totalRemoved).toBeGreaterThan(0);
       if (continuation.length || rows.length > 1) {
