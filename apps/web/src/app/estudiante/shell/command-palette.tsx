@@ -81,7 +81,7 @@ export function CommandTrigger({
   rail = false,
 }: {
   compact?: boolean;
-  /** Fills the sidebar, with a shorter visible text. */
+  /** Fills the sidebar; the text is cut to its width. */
   rail?: boolean;
 }) {
   const t = useTranslations("StudentCommands");
@@ -112,16 +112,10 @@ export function CommandTrigger({
       )}
     >
       <SearchIcon />
-      <span className="grow">
-        {rail
-          ? t.rich("railPlaceholder", {
-              rest: (chunks) => <span className="sr-only">{chunks}</span>,
-            })
-          : t("placeholder")}
-      </span>
+      <span className="min-w-0 grow truncate">{t("placeholder")}</span>
       <span
         aria-hidden="true"
-        className="rounded-[5px] border px-1.5 py-px font-data text-[11px] text-muted-foreground"
+        className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
       >
         {shortcut}
       </span>
@@ -280,7 +274,7 @@ function CommandDialog({
         />
         <span
           aria-hidden="true"
-          className="rounded-[5px] border px-1.5 py-px font-data text-[11px] text-muted-foreground"
+          className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
         >
           {t("escKey")}
         </span>

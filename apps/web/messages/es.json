@@ -522,7 +522,6 @@
     "proposalBlockHint": "En tu propuesta para {destination}",
     "explorerStudyFilter": "Ver solo los destinos en estudio",
     "explorerDestinationHint": "{places} · {status}{inStudy, select, yes { · En estudio} other {}}",
-    "railPlaceholder": "Busca asignatura<rest>, destino o sección…</rest>"
   },
   "Team": {
     "metaTitle": "Back-office del equipo",
