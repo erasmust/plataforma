@@ -108,6 +108,12 @@ export function isNavItemActive(pathname: string, href: string): boolean {
   return path === href || path.startsWith(`${href}/`);
 }
 
+/** Pages that reach every edge and set their own margins. */
+export function isEdgeToEdgePage(pathname: string): boolean {
+  const path = normalize(pathname);
+  return path === STUDENT_HOME_PATH || path === "/estudiante/comparar";
+}
+
 /**
  * Pages laid out in columns use the full width; lists and texts keep a reading
  * width on the same left edge.

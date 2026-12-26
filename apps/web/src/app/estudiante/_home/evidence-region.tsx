@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -20,21 +21,25 @@ function focusEvidenceHeading(id: string = EVIDENCE_HEADING) {
 
 /** Below Tailwind's `md`. */
 const PHONE = "(width < 48rem)";
-
-function subscribePhone(onChange: () => void) {
-  const query = window.matchMedia(PHONE);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
+/** With less, a column of 460 px cuts the table beside it. */
+const NO_COLUMN = "(width < 90rem)";
 
 /** How far the sheet has to be dragged down before it closes. */
 const DRAG_TO_CLOSE_PX = 90;
 
 /** False on the server and until hydration: the evidence starts inline. */
-function useSheet(always: boolean) {
+function useSheet(always: boolean, below: string) {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const query = window.matchMedia(below);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    [below],
+  );
   return useSyncExternalStore(
-    subscribePhone,
-    () => always || window.matchMedia(PHONE).matches,
+    subscribe,
+    () => always || window.matchMedia(below).matches,
     () => false,
   );
 }
@@ -55,6 +60,8 @@ export function EvidenceRegion({
   landmark = "aside",
   escapeTo,
   drawer = false,
+  panel = false,
+  empty = false,
   children,
 }: {
   /** Changes whenever another cell is selected. */
@@ -69,10 +76,14 @@ export function EvidenceRegion({
   escapeTo?: string;
   /** Never inline once the page is hydrated: a side panel on wide screens. */
   drawer?: boolean;
+  /** A column at the right edge that stays in view; the sheet when it does not fit. */
+  panel?: boolean;
+  /** Nothing selected: only the sheet waits, closed. */
+  empty?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations("StudentHomeEvidence");
-  const phone = useSheet(drawer);
+  const phone = useSheet(drawer, panel ? NO_COLUMN : PHONE);
   const search = useSearchParams().toString();
   const sheet = useRef<HTMLDialogElement>(null);
   // The content moves when the selection changes, never on the first paint.
@@ -104,6 +115,20 @@ export function EvidenceRegion({
     window.addEventListener(REVEAL_EVIDENCE_EVENT, onReveal);
     return () => window.removeEventListener(REVEAL_EVIDENCE_EVENT, onReveal);
   }, []);
+
+  // «Atrás» takes the selection away: a sheet with nothing in it closes. While
+  // the first one loads it is also empty, but it never had a selection.
+  const wasEmpty = useRef(empty);
+  useEffect(() => {
+    if (empty && !wasEmpty.current) sheet.current?.close();
+    wasEmpty.current = empty;
+  }, [empty]);
+
+  // The link that opened the sheet may have gone with the previous view.
+  function onSheetClose() {
+    if (!escapeTo || document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>(escapeTo)?.focus();
+  }
 
   useEffect(() => {
     if (!phone) return;
@@ -182,7 +207,8 @@ export function EvidenceRegion({
       <dialog
         ref={sheet}
         aria-labelledby={headingId}
-        className={`home-sheet ${drawer ? "home-sheet-drawer" : ""}`}
+        onClose={onSheetClose}
+        className={`home-sheet ${drawer || panel ? "home-sheet-drawer" : ""}`}
       >
         <div className="home-sheet-bar">
           <span aria-hidden="true" className="home-sheet-grip" />
@@ -223,11 +249,12 @@ export function EvidenceRegion({
       </dialog>
     );
 
+  if (empty) return null;
   const Landmark = landmark;
   return (
     <Landmark
       aria-labelledby={headingId}
-      className={`home-evidence-inline ${drawer ? "home-evidence-drawer" : ""} ${className ?? ""}`}
+      className={`home-evidence-inline ${drawer ? "home-evidence-drawer" : ""} ${panel ? "home-evidence-panel" : ""} ${className ?? ""}`}
       onKeyDown={onKeyDown}
     >
       <div key={selection} className={`${settle} ${innerClassName ?? ""}`}>

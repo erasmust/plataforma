@@ -1,13 +1,13 @@
 "use client";
 
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "../../../lib/utils";
 
 /** Less than this on its side and the panel takes the whole height. */
 const MIN_ROOM = 200;
 
 /**
- * A panel of the sidebar over the page: native popover, so Escape or a click
+ * A panel over the page, for the sidebar and the parts of a sentence: native popover, so Escape or a click
  * outside closes it, the focus goes back to its button and it also works
  * inside the modal drawer of phones. The panel takes the focus when it opens,
  * so its text is read and Tab goes on with its links.
@@ -19,6 +19,7 @@ export function MenuPopover({
   buttonClassName,
   above = false,
   className,
+  closeOn,
   children,
 }: {
   label: string;
@@ -29,11 +30,17 @@ export function MenuPopover({
   /** Opens upwards, for the buttons at the foot. */
   above?: boolean;
   className?: string;
-  children: (close: () => void) => ReactNode;
+  /** The panel closes when this changes: its choice is done. */
+  closeOn?: string;
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the choice changes
+  useEffect(() => {
+    if (panel.current?.matches(":popover-open")) panel.current.hidePopover();
+  }, [closeOn]);
   return (
     <>
       <button
@@ -57,7 +64,13 @@ export function MenuPopover({
           const box = trigger.current?.getBoundingClientRect();
           if (event.newState !== "open" || !box) return;
           const { style } = event.currentTarget;
-          style.left = `${Math.max(8, box.left)}px`;
+          // Wherever the button is, the panel stays inside the window.
+          const width = Math.min(
+            Number.parseFloat(getComputedStyle(event.currentTarget).width) ||
+              290,
+            window.innerWidth - 16,
+          );
+          style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - width - 8))}px`;
           const room = above
             ? box.top - 14
             : window.innerHeight - box.bottom - 14;
@@ -73,14 +86,22 @@ export function MenuPopover({
           else style.top = `${box.bottom + 6}px`;
         }}
         onToggle={(event) => {
-          if (event.newState === "open") event.currentTarget.focus();
+          const { currentTarget } = event;
+          // A field inside may already have it.
+          if (
+            event.newState === "open" &&
+            !currentTarget.contains(document.activeElement)
+          )
+            currentTarget.focus();
         }}
         className={cn(
-          "fixed focus:outline-none inset-auto m-0 w-[290px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[9px] border bg-surface p-1.5 text-foreground shadow-[0_16px_44px_rgb(20_24_28/0.18)]",
+          "fixed focus:outline-none inset-auto m-0 noscript:inset-0 noscript:m-auto noscript:h-fit noscript:max-h-dvh w-[290px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[9px] border bg-surface p-1.5 text-left font-sans text-sm leading-normal font-normal tracking-normal text-foreground shadow-[0_16px_44px_rgb(20_24_28/0.18)]",
           className,
         )}
       >
-        {children(() => panel.current?.hidePopover())}
+        {typeof children === "function"
+          ? children(() => panel.current?.hidePopover())
+          : children}
       </div>
     </>
   );

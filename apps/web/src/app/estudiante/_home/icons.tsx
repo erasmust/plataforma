@@ -5,6 +5,8 @@ const PATHS = {
   back: "M19 12H5m5-5-5 5 5 5",
   check: "M5 12.5 10 17 19 7",
   plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6 6 18",
+  search: "M10.5 17.3a6.8 6.8 0 1 0 0-13.6 6.8 6.8 0 0 0 0 13.6zM16 16l5 5",
   chevron: "M7 10l5 5 5-5",
   document: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
   bookmark: "M7 4h10v16l-5-4-5 4z",
