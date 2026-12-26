@@ -5643,6 +5643,55 @@ describe("FU-08 · staff protection after independent evidence", () => {
     }
   });
 
+  it.each([
+    ["Ph.", "D"],
+    ["Dott.", "Ing"],
+    ["Mag.", "rer"],
+    ["M.", "Sc"],
+    ["Dipl.", "Ing"],
+    ["Ph.", "D."],
+  ])(
+    "keeps a qualification in the subject across breaks (%s %s)",
+    async (first, last) => {
+      const subject = `MarkerX, ${first}`;
+      const predicate = `${last} is the responsible lecturer.`;
+      for (const pages of [
+        [[...germanHeader, subject + predicate]],
+        [[...germanHeader, subject, predicate]],
+        [[...germanHeader, subject], [predicate]],
+        [
+          [...germanHeader, subject],
+          [joint, predicate],
+        ],
+      ]) {
+        const { result, before } = await checkProjection(pages);
+        expect(result.fields).toMatchObject({
+          code: "SYN42",
+          title: "Testmodul",
+          credits: { value: "4" },
+        });
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+
+  it("distinguishes a completed short word from a qualification before the next subject", async () => {
+    const sentence = "The module covers data.";
+    for (const pages of [
+      [[joint, sentence, "Xyln is the responsible lecturer."]],
+      [[joint, sentence], ["Xyln is the responsible lecturer."]],
+    ]) {
+      const result = await extractDocument(
+        { ...source, bytes: buildSyntheticPdf({ pages }) },
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.contents).toBe(sentence);
+      expect(result.fields.learningOutcomes).toBe(sentence);
+      expect(JSON.stringify(result)).not.toContain("Xyln");
+    }
+  });
+
   it("uses a partial empty projection after redacting every staff row", async () => {
     const { text, before, result } = await check([
       [],

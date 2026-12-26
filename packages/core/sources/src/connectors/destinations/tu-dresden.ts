@@ -88,8 +88,12 @@ const TITLE_ABBREVIATION = /(?:Prof|Dr|Dipl|Ing)/;
 // Each dot in an initial, title or dotted compound belongs to the
 // name, including the last dot before a row or page boundary. Keep
 // sentence punctuation outside the span so completed topics survive.
-const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|(?<=(?<![\p{L}\p{M}])\p{L}{2,4})\.(?=\s+\p{L}{1,4}\.)|\.(?=\p{Dash}?\p{L})`;
-const PERSON_SPAN = String.raw`(?:[^.!?;:]|${PERSON_DOT})+?`;
+// After a split, the last component may lose its final stop. A single
+// initial still connects. For a longer bare component require a comma
+// or a capitalized abbreviation, to avoid swallowing "... data. They ...".
+const QUALIFICATION_DOT = String.raw`(?<=(?<![\p{L}\p{M}])\p{L}{2,4})\.(?=\s+\p{L}(?:\s|\p{L}{0,3}\.))|(?<=(?:,\s\p{L}|(?<![\p{L}\p{M}])(?-i:\p{Lu}))\p{L}{1,3})\.(?=\s+\p{L}{2,4}\s)`;
+const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|${QUALIFICATION_DOT}|\.(?=\p{Dash}?\p{L})`;
+const PERSON_SPAN = `(?:[^.!?;:]|${PERSON_DOT})+?`;
 // A companion in a scheduled teaching activity can identify its teacher.
 // A clause introducing course resources has a different object.
 const COMPANION = String.raw`mit\s+(?!(?:(?:den|deutschen|englischen)\s+)?${RESOURCES.source}\b)${PERSON_SPAN}\bstatt`;
