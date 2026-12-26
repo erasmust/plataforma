@@ -30,7 +30,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             href="/"
             className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
-            <Logotipo label={t("homeLabel")} width={150} height={38} />
+            <Logotipo label={t("homeLabel")} width={118} height={30} />
           </Link>
         </header>
         <main

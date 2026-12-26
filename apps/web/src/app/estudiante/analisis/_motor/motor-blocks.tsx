@@ -132,7 +132,7 @@ async function Guide({
 }) {
   const t = await getTranslations("StudentMotorBlocks");
   return (
-    <figure className="relative m-0 min-w-0 rounded-md bg-surface pt-5 pb-2 shadow-[0_0_0_1px_var(--border),0_6px_22px_rgb(14_24_30/0.06)]">
+    <figure className="relative m-0 flex min-w-0 flex-col rounded-md bg-surface pt-5 pb-2 shadow-[0_0_0_1px_var(--border),0_6px_22px_rgb(14_24_30/0.06)]">
       <figcaption
         data-thread-from={side.side === "origen" ? "" : undefined}
         className="flex flex-col gap-3 px-3.5 pb-3.5 sm:px-[22px]"
@@ -176,7 +176,7 @@ async function Guide({
           {t("noQuote")}
         </p>
       )}
-      <ul className="flex flex-col border-t px-3.5 pt-2 pb-1 sm:px-[22px]">
+      <ul className="mt-auto flex flex-col border-t px-3.5 pt-2 pb-1 sm:px-[22px]">
         {side.courses.map((course, i) => {
           const guide = side.guides[i];
           return (
@@ -239,7 +239,7 @@ async function FaceToFace({
   return (
     <section aria-label={t("guidesLabel")} className="flex flex-col gap-3">
       <div className="@container -mx-4 bg-background p-3.5 sm:mx-0 sm:rounded-xl sm:px-7 sm:py-[26px]">
-        <div className="relative grid items-center gap-3.5 @3xl:grid-cols-2 @3xl:gap-[clamp(70px,15cqi,190px)]">
+        <div className="relative grid items-stretch gap-3.5 @3xl:grid-cols-2 @3xl:gap-[clamp(70px,15cqi,190px)]">
           {detail.sides.map((side) => (
             <Guide
               key={side.side}

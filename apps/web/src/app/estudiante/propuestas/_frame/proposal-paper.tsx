@@ -112,7 +112,9 @@ export async function ProposalPaper({
           <p className="mt-1.5 text-muted-foreground">{destination}</p>
         </header>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 py-7 wrap-break-word @xl/paper:grid-cols-3">
+        <dl
+          className={`grid grid-cols-2 gap-x-6 gap-y-5 py-7 wrap-break-word ${facts.length === 4 ? "@xl/paper:grid-cols-4" : "@xl/paper:grid-cols-3"}`}
+        >
           {facts.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-sm text-muted-foreground">{label}</dt>
