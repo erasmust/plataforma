@@ -87,6 +87,8 @@ describe("FU-04 · course title evidence", () => {
   it("keeps the independent credit and ignores the matching bibliographic label", async () => {
     const observed = await inspect(
       firstLine + credits + literature + labelled(),
+      heading,
+      "",
     );
     expectMissing(observed);
     expect(

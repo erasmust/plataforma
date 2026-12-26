@@ -20,7 +20,12 @@ export type HtmlCreditRule = Pick<
   FieldExtractionRule,
   "labelPattern" | "sectionHeadingPattern" | "selector" | "defaultCreditSystem"
 > &
-  HtmlCreditOptions;
+  HtmlCreditOptions & {
+    /** Restrict corroborating title labels to the course's own metadata. */
+    titleEvidence?: HtmlCreditOptions["titleEvidence"] & {
+      acceptsLabelPath?: (headings: readonly string[]) => boolean;
+    };
+  };
 
 /** A profile must opt in with a complete format for every credit rule. */
 export function htmlCreditRules(profile: ConnectorExtractionProfile) {
@@ -670,6 +675,12 @@ function labeledTitle(
   for (let i = index; i < originals.length; i++) {
     const source = originals[i];
     if (!source || (i > index && source.path.length <= root.path.length)) break;
+    if (
+      rule.titleEvidence?.acceptsLabelPath?.(
+        source.path.slice(root.path.length),
+      ) === false
+    )
+      continue;
     if (!creditPairs(source, labels).length) continue;
     const section = clean.get(source.id);
     if (!section || !intactPairs(source, section, labels)) return null;

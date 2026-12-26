@@ -348,11 +348,14 @@ function inventory(
         line.uncovered?.delete(source);
       } else {
         // Empty headings still scope their child labels but emit no lines.
-        const depth = line.section.path.findLastIndex((parent) =>
+        const depth = line.section.path.findLastIndex((parent, index) =>
           rules.some(
             (rule) =>
               matches(rule.titleEvidence?.labelPattern, label) &&
-              matches(rule.sectionHeadingPattern, parent),
+              matches(rule.sectionHeadingPattern, parent) &&
+              rule.titleEvidence?.acceptsLabelPath?.(
+                line.section.path.slice(index + 1),
+              ) !== false,
           ),
         );
         if (depth < 0) return;

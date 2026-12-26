@@ -1,6 +1,7 @@
 import { gunzipSync } from "node:zlib";
 import { MAX_FILE_BYTES } from "@ea/files";
 import { type HTMLElement, parse } from "node-html-parser";
+import type { HtmlCreditRule } from "../../extraction/html-credit-declarations.ts";
 import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
 import { scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
@@ -39,6 +40,50 @@ const CODE_NODE = "[data-field='course-code'], .course-code";
 const TITLE_VALUE =
   /^(?:course\s+title\s*:\s*)?(.+?)(?:,\s*[+−-]?\s*\d+(?:[.,]\d+)?\s*(?:credits?|hp|h[oö]gskolepo[aä]ng)\b|$)/i;
 
+// A matching name or course code cannot turn an unrelated heading into
+// course metadata. Check all ancestors, including those without body text.
+function acceptsLabelPath(headings: readonly string[]) {
+  return headings.every((text) =>
+    /^(?:details|identity|metadata)$/i.test(text),
+  );
+}
+
+const titleEvidence = {
+  selector: ".huvudBenamning",
+  labelPattern: /^course\s+title$/i,
+  acceptsLabelPath,
+  translatedCreditMarker: /\bh[oö]gskolepo[aä]ng\b/i,
+  blocks: {
+    selector: "p, div, span[lang]:not(p *, div *)",
+    translated: "[lang|='sv' i]",
+    scope: "section, article, [role='region']",
+    independent:
+      "aside, blockquote, figure, li, pre, address, details, [role='note'], [role='complementary']",
+  },
+} satisfies NonNullable<HtmlCreditRule["titleEvidence"]>;
+
+const BLOCK =
+  /^(?:p|div|h[1-6]|main|article|section|body|dl|table|aside|blockquote|ul|ol|figure|pre|address|details)$/i;
+
+// Inspect the whole inline run, including text outside nested emphasis.
+// Adjacent blocks have their own text and cannot extend the marked name.
+function occupiesTitleLine(node: HTMLElement) {
+  let current = node;
+  while (current.parentNode && !BLOCK.test(current.tagName)) {
+    const siblings = current.parentNode.childNodes;
+    const index = siblings.indexOf(current);
+    for (const step of [-1, 1]) {
+      for (let i = index + step; siblings[i]; i += step) {
+        const sibling = siblings[i];
+        if (!sibling || BLOCK.test(sibling.rawTagName)) break;
+        if (sibling.text.trim()) return false;
+      }
+    }
+    current = current.parentNode;
+  }
+  return true;
+}
+
 function isTitleLabel(node: HTMLElement, excluded: string) {
   if (node.tagName === "DD" || node.tagName === "TD") {
     const label = node.previousElementSibling;
@@ -69,31 +114,29 @@ function courseTitle(root: HTMLElement) {
   const nodes = main.querySelectorAll(
     `${TITLE_NODES}, h2, h3, h4, h5, h6, dt, th, td, ${CODE_NODE}`,
   );
-  // Later sections can contain book titles. A label there needs its own
-  // course code or an exact counterpart at the head of the syllabus.
   const codeSections = new Set<HTMLElement | null>();
   const candidates = new Map<HTMLElement, HTMLElement | null>();
+  const headings: { level: number; text: string }[] = [];
   let section: HTMLElement | null = null;
   for (const node of nodes) {
     if (node.closest(TITLE_SCOPE) !== owner || node.closest(excluded)) continue;
     if (/^H[2-6]$/.test(node.tagName)) {
+      const level = Number(node.tagName.slice(1));
+      while ((headings.at(-1)?.level ?? 0) >= level) headings.pop();
+      headings.push({ level, text: normalizeLine(node.text) });
       section = node;
       continue;
     }
+    if (node.tagName === "H1" && (node !== heading || section)) return null;
+    if (!acceptsLabelPath(headings.map(({ text }) => text))) continue;
     if (node.matches(CODE_NODE) || CODE_LABEL.test(normalizeLine(node.text))) {
       if (!node.querySelector(excluded)) codeSections.add(section);
       continue;
     }
     if (node.tagName === "H1") {
-      if (node !== heading || section) return null;
       if (SYLLABUS.test(normalizeLine(node.text))) continue;
     } else if (node.classList.contains("huvudBenamning")) {
-      if (section || node.closest("table, dl")) continue;
-      const paragraph = node.closest("p");
-      if (
-        paragraph &&
-        normalizeLine(paragraph.text) !== normalizeLine(node.text)
-      )
+      if (section || node.closest("table, dl") || !occupiesTitleLine(node))
         continue;
     } else if (!isTitleLabel(node, excluded)) continue;
     if (!node.querySelector(excluded)) candidates.set(node, section);
@@ -159,7 +202,7 @@ function acceptsCourseTitle(node: HTMLElement) {
  */
 export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
   profileId: JONKOPING_CONNECTOR_ID,
-  version: "1.3.5",
+  version: "1.3.6",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer"],
@@ -206,18 +249,7 @@ export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
         htmlCreditFormat: "unit_required",
         creditMarker:
           /\b(?:credits?|hp|h[oö]gskolepo[aä]ng|ects|cfu|cp|lp|cats|leistungspunkte?)\b/i,
-        titleEvidence: {
-          selector: ".huvudBenamning",
-          labelPattern: /^course\s+title$/i,
-          translatedCreditMarker: /\bh[oö]gskolepo[aä]ng\b/i,
-          blocks: {
-            selector: "p, div, span[lang]:not(p *, div *)",
-            translated: "[lang|='sv' i]",
-            scope: "section, article, [role='region']",
-            independent:
-              "aside, blockquote, figure, li, pre, address, details, [role='note'], [role='complementary']",
-          },
-        },
+        titleEvidence,
         defaultCreditSystem: JONKOPING_CREDIT_SYSTEM,
       },
       {
