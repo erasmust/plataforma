@@ -1703,6 +1703,116 @@ describe("FU-08 · qualified teaching language", () => {
   const englishDeclaration = "The language of instruction is English";
   const englishCondition = "if enough participants speak English.";
 
+  it.each([
+    [
+      "Content",
+      "The assignment asks whether the teaching language is English.",
+    ],
+    [englishMethods, "Discuss the example: the teaching language is English."],
+    [
+      englishMethods,
+      "The guide does not state whether the teaching language is English.",
+    ],
+    [englishMethods, "The teaching language is English?"],
+    [englishMethods, "Is the teaching language English?"],
+    [englishMethods, "Language of instruction: English?"],
+    [methods, "Die Unterrichtssprache ist Englisch?"],
+    ["Lehrsprache", "Englisch?"],
+    [englishMethods, "Only if requested, the teaching language is English."],
+    [methods, "Nur auf Anfrage, die Unterrichtssprache ist Englisch."],
+  ])(
+    "quotes the context of a question, mention or condition in %s / %s",
+    async (label, text) => {
+      await checkConditionalLanguage([[label, text]], [{ page: 1, text }]);
+    },
+  );
+
+  it.each([
+    [englishMethods, "If requested,", `${englishDeclaration}.`],
+    [
+      englishMethods,
+      "Only if min. ten students enroll,",
+      `${englishDeclaration}.`,
+    ],
+    [methods, "Nur wenn genügend Anfragen vorliegen,", `${declaration}.`],
+  ])(
+    "keeps a qualifying row before the declaration in %s / %s",
+    async (label, lead, statement) => {
+      await checkConditionalLanguage(
+        [[label, lead, statement]],
+        [
+          { page: 1, text: lead },
+          { page: 1, text: statement },
+        ],
+      );
+      await checkConditionalLanguage(
+        [[label, lead], [statement]],
+        [
+          { page: 1, text: lead },
+          { page: 2, text: statement },
+        ],
+      );
+    },
+  );
+
+  it.each([
+    [englishMethods, englishDeclaration, englishCondition],
+    [methods, declaration, condition],
+    ["Lehrsprache", "Englisch", condition],
+    [
+      englishMethods,
+      `${englishDeclaration}.`,
+      "If enrollment is low, it switches to German.",
+    ],
+    [
+      methods,
+      `${declaration}.`,
+      "Wenn sich zu wenige anmelden, wechselt sie zu Deutsch.",
+    ],
+    [englishMethods, `${englishDeclaration}.`, "Otherwise, German is used."],
+  ])(
+    "checks an inherited or repeated %s before deciding on %s / %s",
+    async (label, start, end) => {
+      for (const repeat of [[], [label]]) {
+        await checkConditionalLanguage(
+          [
+            [label, start],
+            [...repeat, end],
+          ],
+          [
+            { page: 1, text: start },
+            { page: 2, text: end },
+          ],
+        );
+      }
+    },
+  );
+
+  it.each(
+    [
+      [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["If enrollment is low, the lab runs online."],
+      ],
+      [
+        [
+          englishMethods,
+          "If enrollment is low, the lab runs online.",
+          `${englishDeclaration}.`,
+        ],
+      ],
+    ].map((pages) => ({ pages })),
+  )("respects a genuine boundary in $pages", async ({ pages }) => {
+    const { result } = await checkPdfEvidence(pages, "languages", [
+      { page: 1, text: "English" },
+    ]);
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.doubtfulFields).not.toContainEqual(
+      expect.objectContaining({ field: "languages" }),
+    );
+  });
+
   it.each(["ficticio@example.test", "Tel: +49 123 456 7890"])(
     "keeps both literal sides of an inline contact (%s)",
     async (contact) => {
