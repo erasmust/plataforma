@@ -40,14 +40,13 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     "<table><tbody><tr><th>Lecturers</th><td>NAME</td></tr><tr><th>Instructor</th><td>NAME</td></tr></tbody></table>",
     '<p><a href="/person/12345/.en"><strong>NAME</strong></a></p>',
     '<p><a href="https://fixture.invalid/person/12345/.en">NAME</a></p>',
-    "<p>Lecturer</p><p>NAME</p>",
   ])(
     "removes isolated staff evidence before projection #%#",
     async (markup) => {
       const { normalizer } = brnoFitConnector;
       const body = dedicated("SYN_A") + codeRow("Semester", "Winter");
       const clean = await computeFingerprints(card(body), normalizer);
-      for (const name of ["SyntheticStaff", "Synthetic Staff Á-B"]) {
+      for (const name of ["SyntheticStaff", "Synthetic Staff Béto"]) {
         const { input, ...result } = await extract(
           markup.replaceAll("NAME", name) + body,
         );
@@ -68,6 +67,16 @@ describe("I1-11 · Brno FIT course code evidence", () => {
       }
     },
   );
+
+  it("still removes a teacher following a bare label", async () => {
+    const { input, ...result } = await extract(
+      "<p>Lecturer</p><p>HiddenStaff</p>" + dedicated("SYN_A"),
+    );
+    expect(JSON.stringify(result)).not.toContain("HiddenStaff");
+    expect(await brnoFitConnector.normalizer.normalize(input)).not.toContain(
+      "HiddenStaff",
+    );
+  });
 
   it("keeps academic rows and unrelated links following a staff pair", async () => {
     const { input, ...result } = await extract(`<table>
@@ -239,6 +248,7 @@ describe("I1-11 · Brno FIT course code evidence", () => {
         expect(result.fields.code).toBeNull();
         expect(result.quotes).toEqual([]);
         expect(result.qualityReport.reasons).toContain("missing:code");
+        expect(result.fields.credits?.raw).toBe("5 credits");
         const projection = await normalizer.normalizeForCapture?.(input);
         expect(projection?.partial).toBe(true);
         expect(projection?.text).not.toContain("dedicatedCode");
