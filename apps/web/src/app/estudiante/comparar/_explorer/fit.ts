@@ -21,12 +21,16 @@ export type FitCell = {
   /** Questions for coordination, never counted without evaluation. */
   doubts: number;
   needsReview: boolean;
+  /** The link opens a result older than the current selection. */
+  previous: boolean;
 };
 
 export type CourseFit = {
   courses: FitCourse[];
   /** Cells in the order of `courses`; no entry without an analysis. */
   byDestination: ReadonlyMap<string, FitCell[]>;
+  /** Results older than the current selection: destination to its analysis. */
+  outdated: ReadonlyMap<string, string>;
 };
 
 type Edition = {
@@ -44,6 +48,7 @@ type Analysis = Pick<
   | "status"
   | "isPartial"
   | "createdAt"
+  | "inputEditionIds"
 > & {
   blocks: readonly Pick<
     AnalysisDetailRecord["blocks"][number],
@@ -63,9 +68,21 @@ export type CourseFitInput = {
   titles: ReadonlyMap<string, string>;
   /** The latest analysis of each destination. */
   analyses: readonly Analysis[];
-  /** Editions the blocks refer to. */
+  /** Editions the blocks refer to and the ones the analyses read. */
   editions: readonly Edition[];
+  /**
+   * By analysis, the chosen courses without a block that have their own row
+   * in the Motor. The others get no link: it would open another course.
+   */
+  evidence: ReadonlyMap<string, ReadonlySet<string>>;
 };
+
+/** A result of the saved selection: nothing was saved after it ran (D20). */
+function isCurrent(a: Analysis, context: CourseFitInput["context"]) {
+  return a.contextId === context.id && context.updatedAt < a.createdAt;
+}
+const hasResult = (a: Analysis) =>
+  a.status === "completed" || a.status === "needs_review";
 
 export function courseFit(input: CourseFitInput): CourseFit {
   const { context } = input;
@@ -84,6 +101,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
       titles: [],
       doubts: 0,
       needsReview: false,
+      previous: false,
     };
     if (a.status === "queued" || a.status === "running")
       return { ...base, status: "analizando" };
@@ -96,9 +114,17 @@ export function courseFit(input: CourseFitInput): CourseFit {
         (id) => editions.get(id)?.courseId === courseId,
       ),
     );
+    // Computed for another selection: a way to the old result, never a fit.
+    if (!isCurrent(a, context))
+      return {
+        ...base,
+        status: "sin_analisis",
+        href: block ? motor(block.id) : null,
+        previous: block !== undefined,
+      };
     if (block)
       return {
-        courseId,
+        ...base,
         status: a.isPartial ? "sin_evaluar" : block.status,
         href: motor(block.id),
         titles: block.destinationCourseEditionIds.flatMap(
@@ -107,21 +133,21 @@ export function courseFit(input: CourseFitInput): CourseFit {
         doubts: a.isPartial ? 0 : block.doubts.filter(isOpenQuestion).length,
         needsReview,
       };
-    // «Sin candidata» is a result, so the analysis has to have looked for the
-    // course: same selection since then and a guide to compare. Otherwise it
-    // is simply not analysed.
-    const searched =
-      a.contextId === context.id &&
-      context.updatedAt < a.createdAt &&
-      origin.has(courseId);
-    return searched
-      ? {
-          ...base,
-          status: "sin_cubrir",
-          href: motor(`curso-${courseId}`),
-          needsReview,
-        }
-      : { ...base, status: "sin_analisis" };
+    // «Sin candidata» is a result, so the analysis has to have read a guide of
+    // the course, by its own record: one published later proves nothing. And
+    // without the AI nothing was evaluated.
+    const read = a.inputEditionIds?.some(
+      (id) => editions.get(id)?.courseId === courseId,
+    );
+    if (!read) return { ...base, status: "sin_analisis" };
+    return {
+      ...base,
+      status: a.isPartial ? "sin_evaluar" : "sin_cubrir",
+      href: input.evidence.get(a.id)?.has(courseId)
+        ? motor(`curso-${courseId}`)
+        : null,
+      needsReview,
+    };
   };
 
   return {
@@ -131,6 +157,14 @@ export function courseFit(input: CourseFitInput): CourseFit {
         a.destinationInstitutionId,
         courses.map((c) => cellOf(a, c.courseId)),
       ]),
+    ),
+    outdated: new Map(
+      input.analyses
+        .filter((a) => hasResult(a) && !isCurrent(a, context))
+        .map((a) => [
+          a.destinationInstitutionId,
+          `/estudiante/analisis/${a.id}`,
+        ]),
     ),
   };
 }
