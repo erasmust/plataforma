@@ -34,7 +34,7 @@
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
-**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.7 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
+**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.8 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
 **Fichas de destinos (#393, D41).** Contrastar las [fichas de Amberes y Sapienza](DOMINIO.md) con las condiciones de cada ruta y las restricciones de intercambio antes de plantear un conector. Ninguna fuente está activada. La aportación manual sigue limitada al ensayo ficticio de #420.
 
@@ -145,7 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. El lector distingue una nota final de una frase que continúa y detecta el guion de valor pendiente antes de retirar datos docentes. Contrasta los créditos de cada ficha entre secciones y páginas.
+- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. El lector distingue las horas de estudio de otra cifra de créditos y detecta valores pendientes incluso si se retira una nota con paréntesis anidados. Contrasta los créditos de cada ficha entre secciones y páginas.
 - 26/12/2026 · M7-04 (#418). La barra lateral, el menú móvil y la paleta reúnen Inicio, Destinos, Plan de estudios, Calendario y Fuentes. Fuentes abre el catálogo público o el grado del perfil si se comprueba su universidad. La paleta conserva el contraste al abrirse.
 - 26/12/2026 · I2-02a (#485). Los códigos ficticios de análisis usan sufijos de letras. Dos semillas reproducen el rechazo de los códigos originales antes de llamar al adaptador y comprueban que los nuevos llegan a él.
 - 26/12/2026 · M7-01 (#415). El contrato interno de comparación comprueba la cita del ámbito antes de informar de la vigencia. Los guardados de #421 conservan la referencia original e indican si falta la cita, es ambigua o no es válida, incluso tras el cierre de la convocatoria.
