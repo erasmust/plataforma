@@ -6,12 +6,16 @@ import es from "../../../../../messages/es.json";
 import {
   compareHref,
   type ExplorerInput,
+  explorerAnswer,
   explorerContextSummary,
   explorerHref,
   explorerView,
+  forChosenCourses,
   formatRuleCourse,
+  mustHref,
   parseExplorerQuery,
   ruleCourseKey,
+  sortHref,
 } from "./explorer";
 import {
   AnalysisCoverageSummary,
@@ -277,6 +281,7 @@ describe("explorerView (M6-10)", () => {
     expect(rows.find((r) => r.id === "bo")?.analysis).toEqual({
       kind: "resultado",
       recommended: "12",
+      open: "6",
       total: "30",
       system: "ECTS",
       href: "/estudiante/analisis/a-bo",
@@ -357,7 +362,13 @@ describe("explorerView (M6-10)", () => {
       editionsWithoutTeachingLanguage: 0,
     };
     const screening = [item("a", "Alpha", "Italia", { guideEvidence })];
-    const view = explorerView(input({ screening, extraInstitutions: [] }));
+    const view = explorerView(
+      input({
+        screening,
+        extraInstitutions: [],
+        query: parseExplorerQuery({ destino: "a" }),
+      }),
+    );
     expect(view.academicYear).toBe("2027-28");
     expect(view.detail).toMatchObject({
       english: false,
@@ -447,11 +458,12 @@ describe("explorerView (M6-10)", () => {
     expect(view.rows[0]?.href).toBe(
       "/estudiante/comparar?orden=plazas&destino=br",
     );
-    // An unknown selection falls back to the first row.
-    expect(
-      explorerView(input({ query: parseExplorerQuery({ destino: "nope" }) }))
-        .detail?.id,
-    ).toBe("bo");
+    // Nothing opens by itself, nor for a destination that is not there.
+    for (const params of [{}, { destino: "nope" }]) {
+      const closed = explorerView(input({ query: parseExplorerQuery(params) }));
+      expect(closed.detail).toBeNull();
+      expect(closed.rows.some((row) => row.selected)).toBe(false);
+    }
   });
 
   it("keeps the rule behind each verdict, the candidates and the offer", () => {
@@ -1153,6 +1165,7 @@ describe("explorerView (M6-10)", () => {
       return explorerView(
         input({
           screening: [item("dr", "Destino", "DE", { offers, totalPlaces: 4 })],
+          query: parseExplorerQuery({ destino: "dr" }),
           interests: offerId
             ? [
                 {
@@ -1644,6 +1657,7 @@ describe("explorerView (M6-10)", () => {
           interests: [favorite("u1", "of-2")],
           extraInstitutions: [],
           analyses: [],
+          query: parseExplorerQuery({ destino: "u1" }),
         }),
       );
       expect(view.analysisCoverage).toEqual({
@@ -1745,6 +1759,7 @@ describe("explorerView (M6-10)", () => {
             screening: [double],
             interests: [favorite("u1", offerId)],
             extraInstitutions: [],
+            query: parseExplorerQuery({ destino: "u1" }),
           }),
         );
         if (!detail) throw new Error("Missing offer detail");
@@ -1790,6 +1805,7 @@ describe("explorerView (M6-10)", () => {
           analysis: {
             kind: "resultado",
             recommended: "12",
+            open: "0",
             total: "30",
             system: "ECTS",
             href: "/estudiante/analisis/a-1",
@@ -2033,12 +2049,151 @@ describe("explorerView (M6-10)", () => {
   });
 });
 
+describe("the table as an answer (M6-25)", () => {
+  const block = (status: string, originCreditsTotal: string) => ({
+    status,
+    originCreditsTotal,
+  });
+  const three = (over: Partial<ExplorerInput> = {}) =>
+    explorerView(
+      input({
+        screening: ["a", "b", "c"].map((id) =>
+          item(id, id.toUpperCase(), "Italia", { totalPlaces: 1 }),
+        ),
+        interests: [],
+        extraInstitutions: [],
+        analyses: [
+          analysis("a-a", "a", { blocks: [block("recomendada", "6")] }),
+          analysis("a-b", "b", {
+            blocks: [block("recomendada", "6"), block("condicional", "4.5")],
+          }),
+        ],
+        totals: new Map(
+          ["a-a", "a-b"].map((id) => [id, { credits: "30", system: "ECTS" }]),
+        ),
+        ...over,
+      }),
+    );
+  const ids = (params: Parameters<typeof parseExplorerQuery>[0]) =>
+    three({
+      query: parseExplorerQuery(params),
+      fitOf: (id, course) =>
+        course !== "net"
+          ? undefined
+          : id === "a"
+            ? "sin_cubrir"
+            : id === "b"
+              ? "condicional"
+              : "sin_analisis",
+    }).rows.map((r) => r.id);
+
+  it("orders by any column both ways, with what is unknown always last", () => {
+    expect(ids({})).toEqual(["b", "a", "c"]);
+    expect(ids({ sentido: "inverso" })).toEqual(["a", "b", "c"]);
+    expect(ids({ orden: "nombre", sentido: "inverso" })).toEqual([
+      "c",
+      "b",
+      "a",
+    ]);
+    expect(ids({ orden: "asignatura:net" })).toEqual(["b", "a", "c"]);
+    expect(ids({ orden: "asignatura:net", sentido: "inverso" })).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    // A course that is not there orders nothing.
+    expect(ids({ orden: "asignatura:zzz" })).toEqual(["a", "b", "c"]);
+  });
+
+  it("lets conditional credits break ties and never beat a recommended one", () => {
+    const order = (first: string, second: string) =>
+      three({
+        analyses: [
+          analysis("a-a", "a", {
+            blocks: [block("recomendada", first), block("condicional", "30")],
+          }),
+          analysis("a-b", "b", { blocks: [block("recomendada", second)] }),
+        ],
+        totals: new Map(
+          ["a-a", "a-b"].map((id) => [id, { credits: "60", system: "ECTS" }]),
+        ),
+      }).rows.map((r) => r.id);
+    expect(order("6", "6.01")).toEqual(["b", "a", "c"]);
+    expect(order("6", "6")).toEqual(["a", "b", "c"]);
+  });
+
+  it("forgets the courses that are no longer chosen", () => {
+    const query = parseExplorerQuery({
+      orden: "asignatura:old",
+      sentido: "inverso",
+      imprescindibles: "old,net",
+    });
+    expect(forChosenCourses(query, (id) => id === "net")).toMatchObject({
+      sort: "recomendados",
+      reversed: false,
+      must: ["net"],
+    });
+    expect(forChosenCourses(query, () => true)).toEqual(query);
+  });
+
+  it("turns a column round only when it is already the order", () => {
+    const query = parseExplorerQuery({ orden: "plazas" });
+    expect(sortHref("/x", query, "plazas")).toBe(
+      "/x?orden=plazas&sentido=inverso",
+    );
+    expect(sortHref("/x", { ...query, reversed: true }, "plazas")).toBe(
+      "/x?orden=plazas",
+    );
+    expect(sortHref("/x", { ...query, reversed: true }, "nombre")).toBe(
+      "/x?orden=nombre",
+    );
+  });
+
+  it("leaves out for an indispensable course only what was read without a candidate", () => {
+    const query = parseExplorerQuery({ imprescindibles: "net" });
+    const view = three({
+      query,
+      fitOf: (id) => (id === "a" ? "sin_cubrir" : "sin_analisis"),
+    });
+    expect(view.rows.map((r) => r.id)).toEqual(["b", "c"]);
+    expect(view.outside).toMatchObject([
+      { id: "a", reasons: ["sin_asignatura"] },
+    ]);
+    // Its way in does not hide it again.
+    expect(view.outside[0]?.href).toBe("/estudiante/comparar?destino=a");
+    expect(mustHref("/x", query, "net")).toBe("/x");
+    expect(mustHref("/x", query, "os")).toBe("/x?imprescindibles=net%2Cos");
+  });
+
+  it("names the destination with most credits, never one of several that tie", () => {
+    expect(explorerAnswer(three().rows)).toEqual({
+      withCredits: 2,
+      results: 2,
+      best: null,
+    });
+    const alone = three({
+      totals: new Map([["a-a", { credits: "30", system: "ECTS" }]]),
+    });
+    expect(explorerAnswer(alone.rows)).toEqual({
+      withCredits: 1,
+      results: 1,
+      best: { name: "A", recommended: "6", total: "30", system: "ECTS" },
+    });
+    expect(explorerAnswer(three({ totals: new Map() }).rows)).toEqual({
+      withCredits: 0,
+      results: 0,
+      best: null,
+    });
+  });
+});
+
 describe("explorerContextSummary (#223, D20)", () => {
   it("computes exact credits when every selected course has verified credits in one system", () => {
     expect(
       explorerContextSummary({
         degree: "Grado en Ingeniería del Software",
         period: "S1",
+        languages: ["Inglés"],
         originCourseIds: ["c1", "c2", "c1"],
         originEditions: [
           { courseId: "c1", creditsValue: "6", creditsSystem: "ECTS" },
@@ -2048,6 +2203,7 @@ describe("explorerContextSummary (#223, D20)", () => {
     ).toEqual({
       degree: "Grado en Ingeniería del Software",
       period: "S1",
+      languages: ["Inglés"],
       courseCount: 2,
       credits: { total: "10.5", system: "ECTS" },
       missingGuides: 0,
@@ -2060,12 +2216,14 @@ describe("explorerContextSummary (#223, D20)", () => {
       explorerContextSummary({
         degree: "Grado en Ciencia e Ingeniería de Datos",
         period: "S2",
+        languages: ["Inglés"],
         originCourseIds: [],
         originEditions: [],
       }),
     ).toEqual({
       degree: "Grado en Ciencia e Ingeniería de Datos",
       period: "S2",
+      languages: ["Inglés"],
       courseCount: 0,
       credits: null,
       missingGuides: 0,
@@ -2078,6 +2236,7 @@ describe("explorerContextSummary (#223, D20)", () => {
       explorerContextSummary({
         degree: "Grado en Ciencia e Ingeniería de Datos",
         period: "anual",
+        languages: ["Inglés"],
         originCourseIds: ["c1", "stale-c2"],
         originEditions: [
           { courseId: "c1", creditsValue: "6", creditsSystem: "ECTS" },
@@ -2086,6 +2245,7 @@ describe("explorerContextSummary (#223, D20)", () => {
     ).toEqual({
       degree: "Grado en Ciencia e Ingeniería de Datos",
       period: "anual",
+      languages: ["Inglés"],
       courseCount: 2,
       credits: null,
       missingGuides: 1,
@@ -2097,6 +2257,7 @@ describe("explorerContextSummary (#223, D20)", () => {
     const summary = explorerContextSummary({
       degree: null,
       period: "S1",
+      languages: ["Inglés"],
       originCourseIds: ["in", "out", "out", "missing"],
       originEditions: [
         { courseId: "in", creditsValue: "6", creditsSystem: "ECTS" },
@@ -2116,6 +2277,7 @@ describe("explorerContextSummary (#223, D20)", () => {
       explorerContextSummary({
         degree: null,
         period: "desconocido",
+        languages: ["Inglés"],
         originCourseIds: ["c1", "c2"],
         originEditions: [
           { courseId: "c1", creditsValue: "6", creditsSystem: "ECTS" },
@@ -2128,6 +2290,7 @@ describe("explorerContextSummary (#223, D20)", () => {
       explorerContextSummary({
         degree: null,
         period: "S1",
+        languages: ["Inglés"],
         originCourseIds: ["c1"],
         originEditions: [
           { courseId: "c1", creditsValue: "6", creditsSystem: " " },

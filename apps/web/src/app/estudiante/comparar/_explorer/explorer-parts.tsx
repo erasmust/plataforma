@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { publicSourceLink } from "../../../equipo/source-link";
 import { formatCredits } from "../../_home/hero";
+import { Icon } from "../../_home/icons";
 import { STATUS_TEXT, StatusIcon } from "../../_home/status-icon";
 import type { OfferDeadline } from "../../offer-deadlines";
 import {
@@ -11,6 +12,7 @@ import {
   type ExplorerStatus,
   MAX_COMPARED,
 } from "./explorer";
+import { ToggleLink } from "./explorer-keys";
 import type { FitCell } from "./fit";
 
 /** Pieces shared by the table, the detail and the side-by-side view (M6-20). */
@@ -37,7 +39,7 @@ export const chip =
   "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9";
 
 export const buttonClass =
-  "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-10";
+  "inline-flex min-h-11 items-center justify-center rounded-md px-3.5 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9";
 /** One main action per screen. */
 export const primaryButton = "bg-action text-on-action hover:bg-action-hover";
 export const quietButton =
@@ -101,40 +103,81 @@ export async function Figure({
         className={
           size === "large"
             ? "font-display text-md font-bold text-foreground"
-            : "text-xs text-muted-foreground"
+            : "text-sm text-muted-foreground"
         }
       >
         {t("analysis", { kind: a.kind })}
       </span>
     );
-  const ratio = Math.min(
-    1,
-    Math.max(
-      0,
-      Number(a.total) > 0 ? Number(a.recommended) / Number(a.total) : 0,
-    ),
+  const share = (credits: string) =>
+    Number(a.total) > 0
+      ? Math.min(100, Math.max(0, (Number(credits) / Number(a.total)) * 100))
+      : 0;
+  const solid = share(a.recommended);
+  const bar = (
+    <span
+      aria-hidden="true"
+      className={`flex gap-px overflow-hidden rounded-[2px] bg-fit-rest ${size === "large" ? "h-2 w-full max-w-80" : "h-1.5 w-[60px] shrink-0 @max-[1020px]/dest:hidden max-md:hidden"}`}
+    >
+      <span className="bg-accent-text" style={{ width: `${solid}%` }} />
+      <span
+        className="bg-fit-partial"
+        style={{ width: `${Math.min(100 - solid, share(a.open))}%` }}
+      />
+    </span>
   );
   return (
-    <span className="flex flex-col gap-1.5">
-      <span className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
+    <span
+      className={
+        size === "large" ? "flex flex-col gap-2" : "flex items-center gap-2.5"
+      }
+    >
+      <span className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
         <span
-          className={`font-data font-semibold text-foreground [font-variant-numeric:tabular-nums] ${size === "large" ? "text-[clamp(32px,5vw,52px)] leading-none" : "text-md"}`}
+          className={`font-semibold text-foreground [font-variant-numeric:tabular-nums] ${size === "large" ? "font-display text-[clamp(32px,5vw,52px)] leading-none" : "text-base"}`}
         >
           {formatCredits(a.recommended)}
         </span>
-        <span className="font-data">
+        <span className={size === "large" ? "" : "md:sr-only"}>
           {t("figureOf", { total: formatCredits(a.total), system: a.system })}
         </span>
       </span>
-      <span
-        aria-hidden="true"
-        className="h-1.5 max-w-60 overflow-hidden rounded-full bg-stone"
-      >
+      {bar}
+    </span>
+  );
+}
+
+const TICK: Partial<Record<FitCell["status"], string>> = {
+  recomendada: "bg-accent-text",
+  condicional: "bg-fit-partial",
+};
+/** More bars than these no longer read as a quantity. */
+const MAX_TICKS = 12;
+
+/** Whether credits can be drawn: known, positive and few enough to count. */
+const hasTicks = (credits: string | null): credits is string =>
+  Number(credits) > 0 && Number(credits) <= MAX_TICKS;
+
+/** A course as bars, one per credit; the last one is narrower for a half. */
+export function CreditTicks({
+  credits,
+  status,
+}: {
+  credits: string | null;
+  status: FitCell["status"];
+}) {
+  const n = Number(credits);
+  if (!hasTicks(credits)) return null;
+  return (
+    <span aria-hidden="true" className="flex h-3.5 gap-0.5">
+      {Array.from({ length: Math.ceil(n) }, (_, i) => (
         <span
-          className="block h-full rounded-full bg-status-recommended-bar"
-          style={{ width: `${ratio * 100}%` }}
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical bars that never move
+          key={i}
+          className={`rounded-[1px] ${TICK[status] ?? "bg-fit-rest"}`}
+          style={{ width: `${Math.min(1, n - i) * 6}px` }}
         />
-      </span>
+      ))}
     </span>
   );
 }
@@ -144,24 +187,49 @@ export async function FitStatus({
   cell,
   course,
   destination,
+  credits = null,
+  compact = false,
 }: {
   cell: FitCell;
   course: string;
   destination: string;
+  /** Credits of the course at home, drawn as bars. */
+  credits?: string | null;
+  /** In the table: what narrows says less, and the row says «A revisar». */
+  compact?: boolean;
 }) {
   const t = await getTranslations("StudentExplorer");
+  // Nothing found is a word, not an empty measure.
+  const ticks =
+    cell.status !== "sin_cubrir" && hasTicks(credits) ? credits : null;
+  const measured = cell.status in TICK;
+  const doubt = cell.status === "condicional" || cell.doubts > 0;
   const body = (
     <>
       <span className="sr-only">
         {t("fitContext", { course, destination })}{" "}
       </span>
-      <span
-        className={`flex items-start gap-x-1.5 text-xs font-semibold ${STATUS_TEXT[cell.status]}`}
-      >
-        <span className="mt-[3px]">
-          <StatusIcon status={cell.status} size={12} />
+      {ticks ? (
+        <span className="flex min-h-5 items-center gap-2">
+          <CreditTicks credits={ticks} status={cell.status} />
+          {doubt ? (
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-status-conditional"
+            />
+          ) : null}
         </span>
+      ) : null}
+      <span
+        className={`text-xs ${measured && ticks && compact ? "max-md:sr-only md:@max-[860px]/dest:sr-only" : ""} ${cell.status === "condicional" ? "text-status-conditional" : "text-muted-foreground"}`}
+      >
         {t("fitStatus", { value: cell.status })}
+        {cell.doubts > 0 ? (
+          <span className={compact ? "sr-only" : ""}>
+            {" · "}
+            {t("fitDoubts", { count: cell.doubts })}
+          </span>
+        ) : null}
       </span>
       {cell.previous ? (
         <span className="text-xs text-muted-foreground">
@@ -169,26 +237,55 @@ export async function FitStatus({
         </span>
       ) : null}
       {cell.needsReview ? (
-        <span className="text-xs font-medium text-status-needs-review">
+        <span
+          className={`text-xs font-medium text-status-needs-review ${compact ? "sr-only" : ""}`}
+        >
           {t("fitReview")}
-        </span>
-      ) : null}
-      {cell.doubts > 0 ? (
-        <span className="text-xs text-status-conditional">
-          {t("fitDoubts", { count: cell.doubts })}
         </span>
       ) : null}
     </>
   );
-  const className = "flex min-h-11 flex-col items-start md:min-h-6";
-  if (!cell.href) return <span className={className}>{body}</span>;
+  const className =
+    "flex min-h-11 flex-col items-start justify-center md:min-h-9";
+  // In the table, what was found is shown on the pointer or the focus.
+  const found = compact ? cell.titles.join(" + ") : "";
+  const tip = found
+    ? {
+        "data-tip": found,
+        "data-tip-note": [
+          t("fitStatus", { value: cell.status }),
+          ...(cell.doubts > 0 ? [t("fitDoubts", { count: cell.doubts })] : []),
+        ].join(" · "),
+      }
+    : {};
+  if (!cell.href)
+    return (
+      <span className={className} {...tip}>
+        {body}
+        {found ? <span className="sr-only">: {found}</span> : null}
+      </span>
+    );
   return (
     <Link
       href={cell.href}
-      className={`${className} rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+      {...tip}
+      className={`${className} rounded-md underline-offset-4 hover:bg-stone hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:-mx-1.5 md:px-1.5`}
     >
       {body}
+      {found ? <span className="sr-only">: {found}</span> : null}
     </Link>
+  );
+}
+
+/** The box of something that can be ticked. */
+export function Check({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex size-[17px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px] ${on ? "border-accent-text bg-accent-text text-surface" : "border-muted-foreground bg-surface"}`}
+    >
+      {on ? <Icon name="check" size={12} strokeWidth={3} /> : null}
+    </span>
   );
 }
 
@@ -207,30 +304,9 @@ export async function CompareTick({
 }) {
   const t = await getTranslations("StudentExplorer");
   const on = query.compare.includes(row.id);
-  const box = (
-    <span
-      aria-hidden="true"
-      className={`flex size-5 items-center justify-center rounded-sm border ${on ? "border-action bg-action text-on-action" : "border-border-strong bg-surface"}`}
-    >
-      {on ? (
-        <svg
-          aria-hidden="true"
-          width="12"
-          height="12"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M3.5 8.4l3 3 6-6.4" />
-        </svg>
-      ) : null}
-    </span>
-  );
+  const box = <Check on={on} />;
   const className =
-    "flex size-11 shrink-0 items-center justify-center rounded-md md:size-10";
+    "flex size-11 shrink-0 items-center justify-center rounded-md md:h-10 md:w-7";
   if (!on && query.compare.length >= MAX_COMPARED)
     return (
       <span className={`${className} opacity-40`}>
@@ -241,17 +317,20 @@ export async function CompareTick({
       </span>
     );
   return (
-    <Link
+    <ToggleLink
       href={compareHref(path, query, row.id)}
+      param="elegidos"
+      value={row.id}
+      max={MAX_COMPARED}
+      data-row-compare=""
       replace
-      scroll={false}
       aria-label={t(on ? "compareRemove" : "compareAdd", {
         destination: row.name,
       })}
       className={`${className} hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
     >
       {box}
-    </Link>
+    </ToggleLink>
   );
 }
 

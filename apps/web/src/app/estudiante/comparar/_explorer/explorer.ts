@@ -4,6 +4,7 @@ import {
   sumExactCredits,
 } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
+import type { CellStatus } from "../../_home/matrix";
 import {
   type OfferDeadline,
   offerDeadlines,
@@ -19,18 +20,17 @@ import {
  */
 
 export type ExplorerFilter = "ingles" | "guias" | "analizados" | "estudio";
-export type ExplorerSort = "recomendados" | "plazas" | "nombre";
+/** A column of the table: a chosen course is `asignatura:` and its id. */
+export type ExplorerSort =
+  "recomendados" | "plazas" | "nombre" | `asignatura:${string}`;
 export const EXPLORER_FILTERS: readonly ExplorerFilter[] = [
   "ingles",
   "guias",
   "analizados",
   "estudio",
 ];
-export const EXPLORER_SORTS: readonly ExplorerSort[] = [
-  "recomendados",
-  "plazas",
-  "nombre",
-];
+const COLUMN_SORTS = ["recomendados", "plazas", "nombre"] as const;
+const COURSE_SORT = "asignatura:";
 
 export type ExplorerStatus =
   DestinationScreeningItem["screeningStatus"] | "sin_oferta";
@@ -43,6 +43,8 @@ export type ExplorerAnalysis =
   | {
       kind: "resultado";
       recommended: string;
+      /** Credits of the conditional blocks: still to be cleared up. */
+      open: string;
       total: string;
       system: string;
       href: string;
@@ -154,6 +156,11 @@ export type ExplorerQuery = {
   q: string;
   filters: ExplorerFilter[];
   sort: ExplorerSort;
+  /** The column the other way round. What is unknown stays last. */
+  reversed: boolean;
+  /** Chosen courses a destination cannot be left without. */
+  must: string[];
+  /** Destination in detail; none until the student opens one. */
   selected: string | null;
   /** Destinations ticked to compare, in the order they were chosen. */
   compare: string[];
@@ -174,6 +181,7 @@ export type ExplorerOutsideReason =
   | "guias_incompletas"
   | "sin_guias"
   | "sin_oferta"
+  | "sin_asignatura"
   | "sin_analisis";
 
 export type ExplorerOutside = {
@@ -181,6 +189,8 @@ export type ExplorerOutside = {
   name: string;
   country: string;
   reasons: ExplorerOutsideReason[];
+  /** Indispensable courses its analysis found nothing for. */
+  lackedCourses: string[];
   /** Its detail, without the search that hides it. */
   href: string;
 };
@@ -211,6 +221,8 @@ export type ExplorerInput = {
   }[];
   /** Proven origin total of each latest analysis (D20), by analysis id. */
   totals: ReadonlyMap<string, { credits: string; system: string } | null>;
+  /** How a chosen course fits in a destination, if it was analysed. */
+  fitOf?: (destinationId: string, courseId: string) => CellStatus | undefined;
   query: ExplorerQuery;
   /** Section path, `/estudiante/comparar`. */
   path: string;
@@ -222,6 +234,7 @@ export type ExplorerEmptyKind =
 export type ExplorerContextSummary = {
   degree: string | null;
   period: MobilityPeriod;
+  languages: readonly string[];
   courseCount: number;
   /** Exact total only when every selected course has verified credits in one system (D20). */
   credits: { total: string; system: string } | null;
@@ -275,6 +288,7 @@ export type ExplorerView = {
 export function explorerContextSummary(input: {
   degree: string | null;
   period: MobilityPeriod;
+  languages: readonly string[];
   originCourseIds: readonly string[];
   outsidePlan?: ReadonlySet<string>;
   originEditions: readonly {
@@ -289,6 +303,7 @@ export function explorerContextSummary(input: {
     return {
       degree: input.degree,
       period: input.period,
+      languages: input.languages,
       courseCount: 0,
       credits: null,
       missingGuides: 0,
@@ -342,6 +357,7 @@ export function explorerContextSummary(input: {
   return {
     degree: input.degree,
     period: input.period,
+    languages: input.languages,
     courseCount,
     credits,
     missingGuides,
@@ -387,6 +403,8 @@ export function parseExplorerQuery(params: {
   q?: string | string[];
   filtro?: string | string[];
   orden?: string | string[];
+  sentido?: string | string[];
+  imprescindibles?: string | string[];
   destino?: string | string[];
   elegidos?: string | string[];
   vista?: string | string[];
@@ -403,15 +421,34 @@ export function parseExplorerQuery(params: {
   return {
     q: one(params.q).slice(0, 100),
     filters: [...new Set(filters)],
-    sort: (EXPLORER_SORTS as readonly string[]).includes(sort)
-      ? (sort as ExplorerSort)
-      : "recomendados",
+    sort:
+      (COLUMN_SORTS as readonly string[]).includes(sort) ||
+      sort.startsWith(COURSE_SORT)
+        ? (sort as ExplorerSort)
+        : "recomendados",
+    reversed: one(params.sentido) === "inverso",
+    must: [...new Set(one(params.imprescindibles).split(",").filter(Boolean))],
     selected: one(params.destino) || null,
     compare: [
       ...new Set(one(params.elegidos).split(",").filter(Boolean)),
     ].slice(0, MAX_COMPARED),
     faceToFace: one(params.vista) === "comparar",
     onlyChanges: one(params.cambios) === "1",
+  };
+}
+
+/** The query without the courses that are no longer chosen (a kept link). */
+export function forChosenCourses(
+  query: ExplorerQuery,
+  isChosen: (courseId: string) => boolean,
+): ExplorerQuery {
+  const lost =
+    query.sort.startsWith(COURSE_SORT) &&
+    !isChosen(query.sort.slice(COURSE_SORT.length));
+  return {
+    ...query,
+    ...(lost ? { sort: "recomendados", reversed: false } : {}),
+    must: query.must.filter(isChosen),
   };
 }
 
@@ -426,6 +463,8 @@ export function explorerHref(
   if (next.q) params.set("q", next.q);
   if (next.filters.length) params.set("filtro", next.filters.join(","));
   if (next.sort !== "recomendados") params.set("orden", next.sort);
+  if (next.reversed) params.set("sentido", "inverso");
+  if (next.must.length) params.set("imprescindibles", next.must.join(","));
   if (next.selected) params.set("destino", next.selected);
   if (next.compare.length) params.set("elegidos", next.compare.join(","));
   if (next.faceToFace && next.compare.length >= MIN_COMPARED) {
@@ -434,6 +473,32 @@ export function explorerHref(
   }
   const search = params.toString();
   return search ? `${path}?${search}` : path;
+}
+
+/** The URL that orders by a column or, if it already does, turns it round. */
+export function sortHref(
+  path: string,
+  query: ExplorerQuery,
+  sort: ExplorerSort,
+): string {
+  return explorerHref(path, query, {
+    sort,
+    reversed: query.sort === sort && !query.reversed,
+  });
+}
+
+/** The URL that makes a course indispensable or stops it from being so. */
+export function mustHref(
+  path: string,
+  query: ExplorerQuery,
+  courseId: string,
+): string {
+  return explorerHref(path, query, {
+    must: query.must.includes(courseId)
+      ? query.must.filter((other) => other !== courseId)
+      : [...query.must, courseId],
+    selected: null,
+  });
 }
 
 /** The URL that adds a destination to the comparison or takes it out. */
@@ -796,9 +861,11 @@ function outsideReasons(
   row: ExplorerRow,
   matchesSearch: boolean,
   filters: readonly ExplorerFilter[],
+  lacksCourse: boolean,
 ): ExplorerOutsideReason[] {
   const reasons: ExplorerOutsideReason[] = [];
   if (!matchesSearch) reasons.push("busqueda");
+  if (lacksCourse) reasons.push("sin_asignatura");
   if (filters.includes("ingles") && !row.english)
     reasons.push(
       row.missingTeachingLanguage ? "ingles_sin_confirmar" : "sin_ingles",
@@ -840,12 +907,16 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     if (a.isPartial) return { kind: "parcial", href };
     const total = input.totals.get(a.id);
     if (!total) return { kind: "sin_comparar", href };
-    const recommended = a.blocks
-      .filter((b) => b.status === "recomendada")
-      .map((b) => b.originCreditsTotal);
+    const creditsOf = (status: string) => {
+      const credits = a.blocks
+        .filter((b) => b.status === status)
+        .map((b) => b.originCreditsTotal);
+      return credits.length ? sumExactCredits(credits) : "0";
+    };
     return {
       kind: "resultado",
-      recommended: recommended.length ? sumExactCredits(recommended) : "0",
+      recommended: creditsOf("recomendada"),
+      open: creditsOf("condicional"),
       total: total.credits,
       system: total.system,
       href,
@@ -965,17 +1036,36 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     analizados: (r) => r.analysis.kind !== "sin_analisis",
     estudio: (r) => r.inStudy,
   };
-  const recommendedOf = (r: ExplorerRow) =>
-    r.analysis.kind === "resultado" ? Number(r.analysis.recommended) : -1;
+  // Only an analysis that found nothing leaves a destination out: what is
+  // not known never does.
+  const lackedCourses = (r: ExplorerRow) =>
+    input.query.must.filter((id) => input.fitOf?.(r.id, id) === "sin_cubrir");
+  const lacksCourse = (r: ExplorerRow) => lackedCourses(r).length > 0;
   const byName = (a: ExplorerRow, b: ExplorerRow) =>
     a.name.localeCompare(b.name, "es");
-  const sorter: Record<
-    ExplorerSort,
-    (a: ExplorerRow, b: ExplorerRow) => number
-  > = {
-    recomendados: (a, b) => recommendedOf(b) - recommendedOf(a) || byName(a, b),
-    plazas: (a, b) => b.places - a.places || byName(a, b),
-    nombre: byName,
+  /** Value of the column that orders; null when it is not known. */
+  const rankOf = (r: ExplorerRow): number | null => {
+    const { sort } = input.query;
+    if (sort === "plazas") return r.status === "sin_oferta" ? null : r.places;
+    if (sort === "recomendados")
+      return r.analysis.kind === "resultado"
+        ? Number(r.analysis.recommended)
+        : null;
+    const status = input.fitOf?.(r.id, sort.slice(COURSE_SORT.length));
+    return (status && FIT_RANK[status]) ?? null;
+  };
+  // What is conditional only breaks ties between the same recommended credits.
+  const openOf = (r: ExplorerRow) =>
+    input.query.sort === "recomendados" && r.analysis.kind === "resultado"
+      ? Number(r.analysis.open)
+      : 0;
+  const turn = input.query.reversed ? -1 : 1;
+  const inOrder = (a: ExplorerRow, b: ExplorerRow) => {
+    if (input.query.sort === "nombre") return turn * byName(a, b);
+    const [x, y] = [rankOf(a), rankOf(b)];
+    if (x === null || y === null)
+      return Number(x === null) - Number(y === null) || byName(a, b);
+    return turn * (y - x || openOf(b) - openOf(a)) || byName(a, b);
   };
 
   const all = [...screened, ...extra];
@@ -992,13 +1082,10 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     [r.name, r.code, r.country].some((f) => normalize(f).includes(needle));
   const matches = all.filter(inSearch);
   const rows = matches
-    .filter((r) => query.filters.every((f) => test[f](r)))
-    .sort(sorter[query.sort]);
+    .filter((r) => query.filters.every((f) => test[f](r)) && !lacksCourse(r))
+    .sort(inOrder);
 
-  const selectedId =
-    query.selected && rows.some((r) => r.id === query.selected)
-      ? query.selected
-      : (rows[0]?.id ?? null);
+  const selectedId = rows.find((r) => r.id === query.selected)?.id ?? null;
   const detailHref = (id: string, change: Partial<ExplorerQuery> = {}) =>
     explorerHref(input.path, query, {
       ...change,
@@ -1020,8 +1107,9 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       id: r.id,
       name: r.name,
       country: r.country,
-      reasons: outsideReasons(r, inSearch(r), query.filters),
-      href: detailHref(r.id, { q: "", filters: [] }),
+      reasons: outsideReasons(r, inSearch(r), query.filters, lacksCourse(r)),
+      lackedCourses: lackedCourses(r),
+      href: detailHref(r.id, { q: "", filters: [], must: [] }),
     }))
     .filter((r) => r.reasons.length > 0)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -1041,7 +1129,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     outside,
     compared: compared.map((r) => ({
       ...r,
-      href: detailHref(r.id, { q: "", filters: [] }),
+      href: detailHref(r.id, { q: "", filters: [], must: [] }),
     })),
     hiddenForMissingData: missingCounts(matches, rows, query.filters),
     offered: analysisCoverage.offered,
@@ -1052,5 +1140,49 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     academicYear: screeningYear(input.screening),
     detail: withLinks.find((r) => r.selected) ?? null,
     query: { ...query, selected: selectedId },
+  };
+}
+
+/** Order of a course column; what was not evaluated has no place in it. */
+const FIT_RANK: Partial<Record<CellStatus, number>> = {
+  recomendada: 2,
+  condicional: 1,
+  sin_cubrir: 0,
+};
+
+export type ExplorerAnswer = {
+  /** Destinations with recommended credits among the proven results. */
+  withCredits: number;
+  results: number;
+  /** The one with most recommended credits; null when several tie. */
+  best: {
+    name: string;
+    recommended: string;
+    total: string;
+    system: string;
+  } | null;
+};
+
+/** What the table answers to the sentence above it. Only proven totals. */
+export function explorerAnswer(rows: readonly ExplorerRow[]): ExplorerAnswer {
+  const results = rows.flatMap(({ name, analysis: a }) =>
+    a.kind === "resultado"
+      ? [
+          {
+            name,
+            recommended: a.recommended,
+            total: a.total,
+            system: a.system,
+          },
+        ]
+      : [],
+  );
+  const found = results.filter((r) => Number(r.recommended) > 0);
+  const most = Math.max(...found.map((r) => Number(r.recommended)));
+  const top = found.filter((r) => Number(r.recommended) === most);
+  return {
+    withCredits: found.length,
+    results: results.length,
+    best: top.length === 1 ? (top[0] ?? null) : null,
   };
 }

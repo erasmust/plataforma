@@ -10,7 +10,13 @@ import type { CellStatus } from "../../_home/matrix";
  * points to the block and the quotes behind it.
  */
 
-export type FitCourse = { courseId: string; title: string; code: string };
+export type FitCourse = {
+  courseId: string;
+  title: string;
+  code: string;
+  /** Credits of its current guide; null without one. */
+  credits: string | null;
+};
 
 export type FitCell = {
   courseId: string;
@@ -64,7 +70,9 @@ type Analysis = Pick<
 export type CourseFitInput = {
   context: { id: string; originCourseIds: readonly string[]; updatedAt: Date };
   /** Current edition of each chosen course that has a published guide. */
-  originEditions: readonly Omit<Edition, "editionId">[];
+  originEditions: readonly (Omit<Edition, "editionId"> & {
+    creditsValue?: string;
+  })[];
   /** Public titles of the chosen courses without a guide. */
   titles: ReadonlyMap<string, string>;
   /** The latest analysis of each destination. */
@@ -86,6 +94,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
     courseId,
     title: origin.get(courseId)?.title ?? input.titles.get(courseId) ?? "",
     code: origin.get(courseId)?.code ?? "",
+    credits: origin.get(courseId)?.creditsValue?.trim() || null,
   }));
 
   const cellOf = (a: Analysis, courseId: string): FitCell => {

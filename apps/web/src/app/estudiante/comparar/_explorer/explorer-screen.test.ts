@@ -103,7 +103,7 @@ async function render(
     ...over,
   });
   const fit: CourseFit = {
-    courses: [{ courseId: "net", title: "Redes I", code: "N1" }],
+    courses: [{ courseId: "net", title: "Redes I", code: "N1", credits: "6" }],
     byDestination: new Map(),
     outdated: new Map(Object.entries(outdated)),
   };
@@ -115,6 +115,7 @@ async function render(
       summary: {
         degree: "Informática",
         period: "S2",
+        languages: [],
         courseCount: 1,
         credits: null,
         system: null,
@@ -175,7 +176,7 @@ describe("destinations chosen to compare (M6-20)", () => {
   it("can still be compared or cleared when the search finds nothing", async () => {
     const html = await render({ q: "zzz", elegidos: "bo,br" });
     expect(html).toContain("Ningún destino cumple todos los filtros.");
-    expect(html).toContain("Comparar 2 destinos");
+    expect(html).toContain("Comparar Bolonia y Brno");
     expect(html).toContain("Quitar selección");
     expect(await render({ q: "zzz" })).not.toContain("Marca dos o tres");
   });
@@ -281,6 +282,7 @@ it("keeps fractional proportions in the credit bar even below one credit", async
       analysis: {
         kind: "resultado",
         recommended: "0.125",
+        open: "0",
         total: "0.8",
         system: "ECTS",
         href: "/",

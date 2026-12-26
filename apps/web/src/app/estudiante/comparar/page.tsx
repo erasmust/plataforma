@@ -19,10 +19,11 @@ import { verifiedOriginCoverage } from "../analisis/_motor/origin-coverage";
 import {
   explorerContextSummary,
   explorerView,
+  forChosenCourses,
   parseExplorerQuery,
 } from "./_explorer/explorer";
 import { ExplorerCommands } from "./_explorer/explorer-commands";
-import { ExplorerViewSection } from "./_explorer/explorer-view";
+import { ExplorerViewSection, PAGE } from "./_explorer/explorer-view";
 import { courseFit } from "./_explorer/fit";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,6 +38,8 @@ type ExplorerPageProps = {
     q?: string | string[];
     filtro?: string | string[];
     orden?: string | string[];
+    sentido?: string | string[];
+    imprescindibles?: string | string[];
     destino?: string | string[];
     elegidos?: string | string[];
     vista?: string | string[];
@@ -74,7 +77,7 @@ export default async function StudentExplorerPage({
   const context = contextResult.ok ? contextResult.context : null;
   if (!context)
     return (
-      <div className="flex flex-col gap-6">
+      <div className={PAGE}>
         <h1 className="font-display text-display font-bold text-foreground">
           {t("title")}
         </h1>
@@ -142,6 +145,7 @@ export default async function StudentExplorerPage({
   const summary = explorerContextSummary({
     degree: degree?.name ?? null,
     period: context.period,
+    languages: context.languages,
     originCourseIds: context.originCourseIds,
     originEditions: selection.selected,
     outsidePlan: selection.outsidePlan,
@@ -166,7 +170,9 @@ export default async function StudentExplorerPage({
     ),
   });
 
-  const query = parseExplorerQuery(params);
+  const asked = parseExplorerQuery(params);
+  const chosen = new Map(fit.courses.map((c, i) => [c.courseId, i]));
+  const query = forChosenCourses(asked, (id) => chosen.has(id));
   const input = {
     screening,
     interests: interests.map((i) => ({
@@ -179,6 +185,9 @@ export default async function StudentExplorerPage({
     extraInstitutions,
     analyses,
     totals,
+    fitOf: (destinationId: string, courseId: string) =>
+      fit.byDestination.get(destinationId)?.[chosen.get(courseId) ?? -1]
+        ?.status,
     query,
     path: PATH,
   };
@@ -186,11 +195,18 @@ export default async function StudentExplorerPage({
   // The palette finds any destination of the offer, whatever the filters.
   const all = explorerView({
     ...input,
-    query: { ...query, q: "", filters: [], selected: null, faceToFace: false },
+    query: {
+      ...query,
+      q: "",
+      filters: [],
+      must: [],
+      selected: null,
+      faceToFace: false,
+    },
   });
 
   return (
-    <div className="flex flex-col gap-7">
+    <>
       <ExplorerViewSection
         view={view}
         path={PATH}
@@ -200,9 +216,9 @@ export default async function StudentExplorerPage({
           offer: !screeningResult.ok,
           own: !interestsResult.ok || !analysesResult.ok,
         }}
+        footer={<HomeNotice />}
       />
       <ExplorerCommands all={all} path={PATH} />
-      <HomeNotice />
-    </div>
+    </>
   );
 }

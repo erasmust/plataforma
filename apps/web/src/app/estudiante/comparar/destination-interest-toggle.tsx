@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { Icon } from "../_home/icons";
 
 export function DestinationInterestToggle({
   destinationInstitutionId,
@@ -68,6 +69,7 @@ export function DestinationInterestToggle({
           type="button"
           onClick={handleClick}
           disabled={busy}
+          data-interest=""
           aria-pressed={interestId !== null}
           aria-label={t(
             interestId ? "removeInterestNamed" : "addInterestNamed",
@@ -75,20 +77,13 @@ export function DestinationInterestToggle({
               destination: destination ?? "",
             },
           )}
-          className="flex size-11 items-center justify-center rounded-md text-accent-text hover:bg-stone md:size-10 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex size-11 items-center justify-center rounded-md text-accent-text hover:bg-stone md:h-9 md:w-8 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <svg width="16" height="21" viewBox="0 0 30 40" aria-hidden="true">
-            <path
-              d="M2 3a3 3 0 0 1 3-3h15l8 8v31l-13-8.4L2 39z"
-              fill={interestId ? "currentColor" : "none"}
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-            {interestId ? (
-              <path d="M20 0l8 8h-6a2 2 0 0 1-2-2z" fill="var(--color-art)" />
-            ) : null}
-          </svg>
+          <Icon
+            name="bookmark"
+            size={19}
+            fill={interestId ? "currentColor" : "none"}
+          />
         </button>
         {error ? (
           <span role="alert" className="sr-only">
@@ -101,10 +96,11 @@ export function DestinationInterestToggle({
   return (
     <div className="space-y-1">
       <Button
+        data-interest=""
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 bg-surface px-4 md:min-h-10"
+        className="min-h-11 bg-surface px-3.5 md:min-h-9"
         onClick={handleClick}
         disabled={busy}
       >
