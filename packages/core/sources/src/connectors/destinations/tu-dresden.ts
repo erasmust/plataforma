@@ -54,8 +54,8 @@ const DELIVERY_SUBJECT = new RegExp(
 // introduction, never the shape or number of names that follow it.
 const STAFF_ROLE =
   /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b/;
-// In a compound key the separator belongs to the enclosing field.
-const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source})\s*\)(?:\s*[:：\p{Dash}]|$)`;
+// A PDF can leave just a space between the parenthesized role and its value.
+const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source})\s*\)(?:\s*[:：\p{Dash}]|(?=[ \t]+\S)|$)`;
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;

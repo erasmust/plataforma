@@ -1976,6 +1976,8 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       ["CompactEnRoleParen", "Team (Responsible lecturer): Ficticio Dos"],
       ["CompactRoleParenSplit", "Team (Course instructor)", "–Ficticio Dos"],
       ["CompactDeRoleParenBare", "Team (Dozentin):", "Ficticio Dos"],
+      ["SpacedDeRoleParen", "Team (Dozentin) Ficticio Dos"],
+      ["SpacedEnRoleParen", "Team (Responsible lecturer) Ficticio Dos"],
       ["WrapEnDash", "The module is super–", "vised by Ficticio Dos."],
       ["WrapEmDash", "The module is deliv—", "ered by Ficticio Dos."],
       [
@@ -2193,6 +2195,17 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       );
     },
   );
+
+  it("keeps academic parentheses outside a staff field", async () => {
+    const text = "Students analyse algorithms (with tutorials) in groups.";
+    const { result, projection } = await checkPdfEvidence(
+      [["Contents", text]],
+      "contents",
+      [{ page: 1, text }],
+    );
+    expect(result.fields.contents).toBe(text);
+    expect(projection?.partial).toBe(false);
+  });
 
   it("GuardLegitBy keeps a complete method without releasing later staff", async () => {
     const method = "Students learn by doing.";
