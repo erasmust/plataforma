@@ -2628,6 +2628,14 @@ describe("FU-08 · qualified teaching language", () => {
       "ConditionalVenueDE",
       "Die Vorlesung findet bei Bedarf im Raum 4 auf Scots statt.",
     ],
+    [
+      "ConditionalBuilding",
+      "Laboratory sessions take place in building 4 in Scots as needed.",
+    ],
+    [
+      "ConditionalModeDE",
+      "Die Vorlesung findet bei Bedarf im Onlineformat auf Scots statt.",
+    ],
   ])(
     "%s checks a conditional medium on either side of the declaration",
     async (id, medium) => {
@@ -2679,7 +2687,89 @@ describe("FU-08 · qualified teaching language", () => {
   );
 
   it.each([
+    [
+      "ExplicitSwitch",
+      "On request, instruction switches to Scots.",
+      englishMethods,
+    ],
+    ["GermanSwitch", "Bei Bedarf wechselt der Unterricht zu Scots.", methods],
+    ["Use", "Scots is used on request.", englishMethods],
+    [
+      "GermanTutorial",
+      "Bei Bedarf findet das Tutorium auf Scots statt.",
+      methods,
+    ],
+  ] as const)(
+    "%s checks both orders in the teaching scope and cites only the two statements",
+    async (_, alternative, heading) => {
+      const german = heading === methods;
+      const opening = german
+        ? `${declaration}.`
+        : "The teaching language is English.";
+      const work = german
+        ? "Studierende prüfen Ergebnisse."
+        : "Students study models.";
+      const next = german ? methods : "Teaching and";
+      for (const [first, last] of [
+        [alternative, opening],
+        [opening, alternative],
+      ] as const) {
+        for (const pages of [
+          [[heading, first, work, last, work]],
+          [
+            [heading, first, work],
+            [next, last, work],
+          ],
+        ]) {
+          const parts = [
+            { page: 1, text: first },
+            { page: pages.length, text: last },
+          ];
+          const result = await checkConditionalLanguage(pages, parts);
+          expect(
+            result.fragments
+              .filter((f) => f.field === "languages")
+              .map(({ text, locator }) => ({ text, page: locator.page })),
+          ).toEqual(parts);
+        }
+      }
+    },
+  );
+
+  it("checks equivalent teaching headings on the same page", async () => {
+    const opening = "The teaching language is English.";
+    const alternative = "Scots is used on request.";
+    await checkConditionalLanguage(
+      [[englishMethods, alternative, "Forms of teaching", opening]],
+      [
+        { page: 1, text: alternative },
+        { page: 1, text: opening },
+      ],
+    );
+  });
+
+  it("keeps a switch outside the teaching scope separate", async () => {
+    const { result } = await checkPdfEvidence(
+      [
+        [
+          ...moduleFields,
+          "Qualification objectives",
+          "Scots is used on request.",
+          englishMethods,
+          `${englishDeclaration}.`,
+        ],
+      ],
+      "languages",
+      [{ page: 1, text: "English" }],
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+  });
+
+  it.each([
     "The lectures take place in room 4 on request.",
+    "Laboratory sessions take place in building 4 as needed.",
+    "Die Vorlesung findet bei Bedarf im Onlineformat statt.",
     "Laboratory sessions are held in room B12 as needed.",
     "The lectures take place on Friday on request.",
     "The lectures take place in May on request.",
