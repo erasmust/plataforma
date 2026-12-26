@@ -196,6 +196,14 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
           '<section><header><p>Cfu: 8.00</p></header><section aria-labelledby="facts"><header><h2 id="facts">Details</h2></header>',
           "</section></section>",
         ],
+        [
+          `${site}${ownSection.replace('id="own-title"', 'id="other-title"')}</header>`,
+          "</section></section>",
+        ],
+        [
+          `${site}${ownSection.replace("<h2", '<h2 class="lecturers"').replace("FIRST MODULE", "STAFFMARK")}</header>`,
+          "</section></section>",
+        ],
         [inertPlan(planGrid + ownFacts), "</section>"],
         [inertPlan(planGrid + ownFacts.replace("8.00", "5.00")), "</section>"],
         [
@@ -313,13 +321,19 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         async (before, after) => {
           const input = fixture(before, after);
           const result = await extractDocument(input, polimiExtractionProfile);
-          expect(result.fields.credits?.value).toBe("5.00");
+          expect(result.fields).toMatchObject({
+            code: prefix === shift ? null : "012345",
+            title: prefix === shift ? null : "FIRST MODULE",
+            credits: { value: "5.00", system: "CFU" },
+          });
           expect(
             result.fragments.filter(({ field }) => field === "credits"),
           ).toMatchObject([
             {
               text: "5.00",
               locator: {
+                startOffset: 35,
+                endOffset: 39,
                 selector:
                   prefix === shift ? null : expect.stringMatching(/^body > /),
               },
