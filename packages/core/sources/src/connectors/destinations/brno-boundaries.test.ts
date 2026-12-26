@@ -290,6 +290,7 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
     "Short name: FictitiousAlias",
     "Semester",
     "Semester: &nbsp;",
+    "Semester: —",
     "Teaching language contact: FictitiousLabel",
   ])("keeps %s inside a wrapped staff attribution", async (label) => {
     const hashes = new Set<string>();
@@ -338,6 +339,16 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
     },
   );
 
+  it("resumes at an explicit course name in the same paragraph", async () => {
+    const result = await check(
+      "<p>Study maps. Instructor:<br>Name: FictitiousMarker<br>Course name: Synthetic Graphs</p>",
+    );
+    expect(result.fields.title).toBe("Synthetic Graphs");
+    expect(
+      result.fragments.filter((f) => f.field === "title").map((f) => f.text),
+    ).toEqual(["Synthetic Graphs"]);
+  });
+
   it("keeps the next independently labelled field after wrapped staff", async () => {
     const result = await check(
       "<p>Learning objectives: Study maps. Instructor:<br>FictitiousMarker<br><br>FictitiousTail<br>Semester: Winter</p>",
@@ -382,6 +393,29 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
       ).toEqual(["Study symbolic maps."]);
     },
   );
+
+  it("ends a standalone staff value before the next academic paragraph", async () => {
+    const input = {
+      bytes: Buffer.from(`<main><h1>${title}</h1>
+        ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}
+        <h2>Learning objectives</h2><p>Study maps.<br>Instructor:<br>Name: FictitiousMarker</p>
+        <p>Compare graphs.</p><h2>Syllabus</h2><p>Symbolic maps.</p></main>`),
+      contentType: "text/html",
+      url: "https://fixture.invalid/",
+    };
+    const result = await extractDocument(input, brnoFitExtractionProfile);
+    const projection = await normalizer.normalizeForCapture?.(input);
+    expect(JSON.stringify([result, projection])).not.toContain("Fictitious");
+    expect(projection?.partial).toBe(false);
+    expect(result.fields.title).toBe(title);
+    const objective = "Study maps.\nCompare graphs.";
+    expect(result.fields.learningOutcomes).toBe(objective);
+    expect(
+      result.fragments
+        .filter((f) => f.field === "learningOutcomes")
+        .map((f) => f.text),
+    ).toEqual([objective]);
+  });
 
   it("keeps a separately labelled language after a wrapped contact", async () => {
     const result = await check(
