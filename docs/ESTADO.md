@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 25/12/2026
+**Actualizado:** 26/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -10,7 +10,7 @@
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
 
-**Recorrido del estudiante (#408, D36).** Al trasladar una combinación al borrador, comprobar que solo las mismas ediciones de un análisis propio conservan su atribución (#450). En la comparación (#415), contrastar con el equipo de interfaz la presentación de los desfases de curso y los destinos ocultos por falta de datos (#396). Continuar la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y conectar los guardados internos de #421 solo cuando el servidor acredite cada oferta con las fuentes revisadas de #415 (D39). Ver PLAN §7.5. En #415, conectar el contrato interno de D39 solo cuando el servidor pueda acreditar la sede, el periodo y las fuentes de cada oferta y edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
+**Recorrido del estudiante (#408, D36).** Al trasladar una combinación al borrador, comprobar que solo las mismas ediciones de un análisis propio conservan su atribución (#450). En la comparación (#415), contrastar con el equipo de interfaz la presentación de los desfases de curso y los destinos ocultos por falta de datos (#396). Continuar la navegación (#418). En #416 ya se ordenan semestres ficticios con los controles de evidencia de #415. Falta acreditar los vínculos de las ediciones reales con oferta y campus antes de conectar el catálogo. Comprobar en móvil y con teclado la selección y la vuelta a la lista del mapa (#419), también al filtrar o fallar el mapa, y mantener la aportación de guías (#420) en pruebas ficticias hasta resolver Q-06 y verificar permisos, retención, borrado y tratamiento seguro. Conectar la propuesta (#417) tras #416 y #411, y conectar los guardados internos de #421 solo cuando el servidor acredite cada oferta con las fuentes revisadas de #415 (D39). Ver PLAN §7.5. En #415 queda pendiente el proveedor de evidencia de D39. Antes de conectarlo, comprobar que el servidor acredita con una única cita revisada la sede y el periodo exactos de cada oferta y verifica por separado los vínculos de cada edición. Comprobar las carencias de cada oferta antes de interpretar el recuento por campus y periodo, ensayado solo con datos ficticios.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -145,6 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M7-01 (#415). El contrato interno de comparación comprueba la cita del ámbito antes de informar de la vigencia. Los guardados de #421 conservan la referencia original e indican si falta la cita, es ambigua o no es válida, incluso tras el cierre de la convocatoria.
 - 25/12/2026 · M7-07 (#421). El guardado interno valida el curso canónico antes de consultar evidencia y amplía las pruebas de ofertas hermanas, cambios de evidencia y permisos en PostgreSQL.
 - 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
@@ -154,4 +155,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
 - 25/12/2026 · M7-03 (#460 y #461). Dos ensayos con datos ficticios comprueban qué dudas se comparten, cómo conservar su procedencia y cómo comparar versiones autorizadas incluso si coincide el código. El PDF del producto sigue pendiente.
 - 25/12/2026 · M7-07 (#421). Guardado interno por oferta, sede y semestre. Se ensayan los dos órdenes entre guardado y baja, el aislamiento de titulares y la reversión de la baja si falla la limpieza final.
-- 25/12/2026 · S-17 (#464). La simulación comprueba la caducidad independiente de cada uso, el techo de D18 y el borrado en memoria al vencer la última finalidad. Continúan pendientes #129 y #56.
