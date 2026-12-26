@@ -157,6 +157,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-19 (#541). Inicio reúne el destino en foco, el próximo paso, las etapas con datos y las próximas fechas. El titular dice que los créditos son recomendados.
 - 26/12/2026 · M6-18 (#541, #177). Entrar, registro y recuperación comparten un marco propio. La contraseña se puede mostrar antes de enviarla. La autenticación y sus mensajes no cambian.
 - 26/12/2026 · M6-17 (#541). El área del estudiante agrupa las herramientas bajo Plan de estudios. En el móvil, una barra inferior da acceso a las secciones y al menú.
 - 26/12/2026 · M6-16 (#541). La web incorpora la identidad MA-04 en claro y oscuro. Una prueba compara los colores con `brand/tokens.json` y mide su contraste.
@@ -166,4 +167,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M7-01 (#415). El recuento ficticio de destinos ocultos distingue la falta de datos de una exclusión por norma. Una selección parcial no permite calcular la cifra del lote.
 - 26/12/2026 · M7-01 (#415). El ensayo de guías verifica el código y el título de cada publicación y distingue dos cursos de la misma asignatura en una extracción compartida.
 - 26/12/2026 · I2-02a (#26). Las pruebas del adaptador ficticio verifican la privacidad antes de consultar la caché y distinguen los fallos de escritura de la caché y del registro tras la primera llamada.
-- 26/12/2026 · M7-01 (#415). El ensayo ficticio contrasta los plazos del mismo trámite y distingue dos trámites con el mismo rótulo. Un cambio de identidad editorial invalida el vínculo anterior.
