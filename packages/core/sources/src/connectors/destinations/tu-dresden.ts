@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.23";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.24";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -84,29 +84,32 @@ const GERMAN_TEACHING_VERB =
   /(?:hält|halten|gibt|geben|betreut|leitet|koordiniert|unterrichtet)/;
 const RESOURCES =
   /(?:materials?|(?:text)?books?|readings?|Unterlagen|Lehrmaterialien|Lehrbücher(?:n)?)/;
+const TITLE_ABBREVIATION = /(?:Prof|Dr|Dipl|Ing)/;
+// Each dot in an initial, title or dotted compound belongs to the
+// name, including the last dot before a row or page boundary. Keep
+// sentence punctuation outside the span so completed topics survive.
+const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.\p{Dash}?\p{L}{1,4})\.|\.(?=\p{Dash}?\p{L})`;
+const PERSON_SPAN = String.raw`(?:[^.!?;:]|${PERSON_DOT})+?`;
 // A companion in a scheduled teaching activity can identify its teacher.
 // A clause introducing course resources has a different object.
-const ACADEMIC_TITLES = /(?:(?:Prof|Dr|Dipl|Ing)\.\s+)*/;
-const COMPANION = String.raw`mit\s+(?!(?:(?:den|deutschen|englischen)\s+)?${RESOURCES.source}\b)${ACADEMIC_TITLES.source}[^.!?;:]*?\bstatt`;
+const COMPANION = String.raw`mit\s+(?!(?:(?:den|deutschen|englischen)\s+)?${RESOURCES.source}\b)${PERSON_SPAN}\bstatt`;
 // In a teaching assignment the agent precedes the final participle. It
 // may be on another row, beyond an adverbial or missing from the PDF.
 const GERMAN_PASSIVE = String.raw`(?:(?:wird|werden|wurde|wurden)\s+${ADJUNCT}(?:von|durch)|finde[tn]\s+${ADJUNCT}(?:unter\s+(?:der\s+)?Leitung\s+von|${COMPANION}))`;
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE})\b`;
 // The predicate may be separated from its subject by another heading.
 // Require a teaching participle so that "Von Datenmodellen ..." survives.
-const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))(?:von|durch)\s+${ACADEMIC_TITLES.source}[^.!?;:]+?\s+(?:gehalten|geleitet|betreut|unterrichtet|veranstaltet|durchgeführt|angeboten)\b`;
-const ACTIVE_MEDIUM = String.raw`(?:^|(?<=[.!?]\s))[^.!?:]+?\s(?:teaches|unterrichtet)\s+(?:in|auf)\s+\p{L}+`;
-// In subject-first order the private span starts before the verb. Anchor it
-// at the sentence boundary and require a teaching activity as its object.
-const SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
+const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))(?:von|durch)\s+${PERSON_SPAN}\s+(?:gehalten|geleitet|betreut|unterrichtet|veranstaltet|durchgeführt|angeboten)\b`;
+// Bind the introductory subject to the same verbs with or without a
+// page break. An explicit medium or activity can qualify the verb.
+const ACTIVE_MEDIUM = String.raw`(?:teaches|unterrichtet)\s+(?:in|auf)\s+\p{L}+`;
+const ACTIVE_DELIVERY = String.raw`(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
 // Either side of a role assignment can contain the person. Redact from
 // the subject boundary even when the subject itself wraps across rows.
-// Internal initials belong to the subject even at the end of a row.
-const STAFF_SUBJECT = String.raw`(?:[^.!?;:]|(?<!\p{L})\p{L}\.(?=\s))+?`;
-const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${ACADEMIC_TITLES.source}${STAFF_SUBJECT}\s+(?:${GERMAN_TEACHING_VERB.source}\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${PERSON_SPAN}\s+(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
 // Apply the same role and predicate grammar to intact rows and to the
 // attribution scan across columns, headings and physical page breaks.
-const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
+const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|${PASSIVE_TAIL}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
 const NOMINAL_ATTRIBUTION = String.raw`(?:^|(?<=[.!?]\s))(?:(?:the|die|das|der)\s+)?${DELIVERY_SUBJECT.source}\s+(?:by|von)\b`;
 const EMBEDDED_ROLE = String.raw`(?:\(\s*|(?<=[:：;|\p{Dash}])\s*)${STAFF_LABEL}(?=\s)`;
 const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
@@ -950,7 +953,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
     pdfInlineNameSuffix: new RegExp(
-      String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_CLAUSE}|${NOMINAL_ATTRIBUTION}|${PASSIVE_TAIL}|${ACTIVE_MEDIUM}|${SUBJECT_FIRST}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
+      String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_CLAUSE}|${NOMINAL_ATTRIBUTION}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>

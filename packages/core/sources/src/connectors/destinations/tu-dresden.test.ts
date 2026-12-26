@@ -1686,7 +1686,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.23");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.24");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1712,7 +1712,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.23");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.24");
   });
 
   it.each([
@@ -5549,6 +5549,58 @@ describe("FU-08 · staff protection after independent evidence", () => {
     joint,
     syllabus,
   ];
+
+  it.each(["A.B.", "A.-B.", "A.–B.", "A. B.", "Dr.", "Dr.-Ing.", "Ph.D."])(
+    "guards internal subject punctuation %s before the role or verb",
+    async (suffix) => {
+      const subject = `MarkerX ${suffix}`;
+      const predicate = "PrivateX hält die Vorlesung.";
+      await check([[joint, subject, predicate]]);
+      for (const last of [
+        predicate,
+        "PrivateX is the responsible lecturer.",
+        "PrivateX ist der Dozent.",
+        "PrivateX delivers the lectures.",
+        "PrivateX unterrichtet auf Deutsch.",
+      ]) {
+        for (const pages of [
+          [[...germanHeader, subject, last]],
+          [
+            [...germanHeader, subject],
+            ["Inhalte", last],
+          ],
+          [
+            [...germanHeader, subject, notice],
+            ["Inhalte", last],
+          ],
+        ]) {
+          const { result, before } = await checkProjection(pages);
+          expect(result.qualityReport.needsReview).toBe(true);
+          expect(before.normalizerVersion).toBe(
+            `${normalizer.version}+partial`,
+          );
+          if (pages.flat().includes(notice))
+            expect(
+              result.fragments.filter((f) => f.text === notice),
+            ).toHaveLength(1);
+        }
+      }
+    },
+  );
+
+  it.each([
+    ["Die Vorlesung findet mit MarkerX A.-B.", "PrivateX statt."],
+    ["Von Dr. MarkerX A.B.", "PrivateX gehalten."],
+  ])(
+    "retains the boundary around a punctuated agent in %s",
+    async (start, end) => {
+      await checkProjection([[...germanHeader, `${start} ${end}`]]);
+      await checkProjection([
+        [...germanHeader, start],
+        ["Inhalte", end],
+      ]);
+    },
+  );
 
   async function checkProjection(pages: string[][]) {
     const { result, text, before, input } = await check(pages);
