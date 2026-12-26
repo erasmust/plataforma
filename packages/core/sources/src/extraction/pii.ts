@@ -1035,6 +1035,42 @@ export function sanitizeDocumentPii(
   let priorAcademic: StructuredSection | undefined;
   let interruptedPdfLanguage = false;
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
+  const noticeHeadings = new Set<string>();
+  const appendPublicNotices = (
+    section: StructuredSection,
+    noticeRows: ReadonlyMap<number, number>,
+  ) => {
+    for (const [row, line] of section.lines.entries()) {
+      const first = noticeRows.get(row);
+      if (first === undefined) continue;
+      // Identical notices on one page need different offsets, not
+      // identical anonymous locators. Each notice is a separate run.
+      let notice = notices.get(section.page);
+      if (!notice) {
+        notice = {
+          id: `${section.id}:notice:${row}`,
+          page: section.page,
+          selector: null,
+          heading: null,
+          path: [],
+          lines: [],
+          text: "",
+          pairs: [],
+        };
+        notices.set(section.page, notice);
+        cleanSections.push(notice);
+        pdfTextRanges.set(notice, []);
+      }
+      if (notice.lines.length) notice.text += "\n";
+      const startOffset = notice.text.length;
+      notice.lines.push(line);
+      notice.text += line;
+      const ranges = pdfTextRanges.get(notice);
+      const last = ranges?.at(-1);
+      if (first !== row && last) last.endOffset = notice.text.length;
+      else ranges?.push({ startOffset, endOffset: notice.text.length });
+    }
+  };
   let interruptedPdfContact = false;
   const runningHeaderCandidates = new Map<StructuredSection, number>();
   const cleanHtmlTextAnchors = htmlTextAnchors
@@ -1160,9 +1196,9 @@ export function sanitizeDocumentPii(
       pdfLineBreaks,
     );
     if (name) name.noticeRows = noticeRows;
-    const inheritsProtectedField =
+    const inheritsProtectedField: boolean =
       guardFollowingFields &&
-      previous &&
+      !!previous &&
       (!section.headingOnPage ||
         previous.page !== section.page ||
         sameLanguageHeading(
@@ -1176,7 +1212,7 @@ export function sanitizeDocumentPii(
           section.lines,
           previous.heading,
         ));
-    if (name && guardFollowingFields) name.active = !!inheritsProtectedField;
+    if (name && guardFollowingFields) name.active = inheritsProtectedField;
     // The parser separates the heading from the value. Preserve the staff
     // boundary across this field just as for an inline language declaration.
     const field = name?.suffix && rules?.pdfGuardedLanguageField;
@@ -1294,36 +1330,7 @@ export function sanitizeDocumentPii(
         document.format === "pdf" &&
         rules?.pdfStaffNotice
       ) {
-        for (const [row, line] of section.lines.entries()) {
-          const first = noticeRows.get(row);
-          if (first === undefined) continue;
-          // Identical notices on one page need different offsets, not
-          // identical anonymous locators. Each notice is a separate run.
-          let notice = notices.get(section.page);
-          if (!notice) {
-            notice = {
-              id: `${section.id}:notice:${row}`,
-              page: section.page,
-              selector: null,
-              heading: null,
-              path: [],
-              lines: [],
-              text: "",
-              pairs: [],
-            };
-            notices.set(section.page, notice);
-            cleanSections.push(notice);
-            pdfTextRanges.set(notice, []);
-          }
-          if (notice.lines.length) notice.text += "\n";
-          const startOffset = notice.text.length;
-          notice.lines.push(line);
-          notice.text += line;
-          const ranges = pdfTextRanges.get(notice);
-          const last = ranges?.at(-1);
-          if (first !== row && last) last.endOffset = notice.text.length;
-          else ranges?.push({ startOffset, endOffset: notice.text.length });
-        }
+        appendPublicNotices(section, noticeRows);
       }
       // A standalone staff label opens the same guard as an inline one.
       // Neither it nor a nested language field replaces the outer heading.
@@ -1445,6 +1452,16 @@ export function sanitizeDocumentPii(
     // no individual row contained. Reject the declaration before building
     // clean rows, pairs or offsets, but still process pending name labels.
     const withheld = new Set<number>();
+    if (document.format === "pdf" && section.heading && noticeRows.size) {
+      // PDF locators identify a section by page and heading, without its
+      // internal id. Keep the first heading and allocate later notices at
+      // distinct page offsets. Leave neighbouring academic rows in place.
+      const key = `${section.page}:${section.heading}`;
+      if (noticeHeadings.has(key)) {
+        appendPublicNotices(section, noticeRows);
+        for (const row of noticeRows.keys()) withheld.add(row);
+      } else noticeHeadings.add(key);
+    }
     const titleRows = new Set<number>();
     for (const { first, last, prefix } of titles) {
       if (!literalRules) continue;

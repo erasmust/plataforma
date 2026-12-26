@@ -94,6 +94,57 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   ] as const;
   const legend = wrappedNotice.join("\n");
 
+  it.each([
+    "Teaching and learning methods",
+    "Lehr- und Lernformen",
+    "Module frequency",
+    "Content",
+    "Inhalte",
+    "Qualifikationsziele",
+  ])(
+    "separates literal notices when %s is printed repeatedly",
+    async (label) => {
+      for (const withContent of [false, true]) {
+        const topics = [
+          "A first experiment.",
+          "A second experiment.",
+          "A third experiment.",
+        ];
+        const input = guide(
+          topics.flatMap((topic) => [
+            label,
+            ...wrappedNotice,
+            ...(withContent ? [topic] : []),
+          ]),
+        );
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        const text = await normalizer.normalize(input);
+        const citations = result.fragments.filter(
+          (f) => f.field === "section" && f.text === legend,
+        );
+        expect(citations).toHaveLength(topics.length);
+        expect(text?.split(legend)).toHaveLength(topics.length + 1);
+        expect(
+          new Set(citations.map((f) => JSON.stringify(f.locator))).size,
+        ).toBe(topics.length);
+        for (const { locator } of citations) {
+          expect(locator.page).toBe(1);
+          expect(
+            result.document.sections.filter(
+              (s) =>
+                s.page === locator.page &&
+                s.heading === locator.section &&
+                s.text.slice(locator.startOffset, locator.endOffset) === legend,
+            ),
+          ).toHaveLength(1);
+        }
+        if (withContent)
+          for (const topic of topics) expect(text).toContain(topic);
+        expect(result.fields.period).toBeNull();
+      }
+    },
+  );
+
   it.each([1, 2])(
     "cites the anonymous page header and %i subsequent staff notices without collisions",
     async (copies) => {
