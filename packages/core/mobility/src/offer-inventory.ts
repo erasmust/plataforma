@@ -17,40 +17,52 @@ type Accredited = Extract<
   { status: "accredited" }
 >;
 
-function batchIds(data: OfferEditionData, scope: OfferScope) {
-  const ids = new Map<string, string>();
+type Collision = {
+  status: "not_analyzed";
+  reason: "ambiguous_edition" | "missing_edition";
+};
+
+function inventoryIds(
+  data: OfferEditionData,
+  scope: OfferScope,
+  selection?: readonly string[],
+) {
+  const ids = new Map<string, string | Collision>();
+  function add(id: string, reason: Collision["reason"] = "ambiguous_edition") {
+    const key = id.toLowerCase();
+    if (!ids.has(key)) ids.set(key, id);
+    else if (ids.get(key) !== id)
+      ids.set(key, { status: "not_analyzed", reason });
+  }
+
+  if (selection) {
+    for (const id of selection) add(id);
+    return ids;
+  }
   for (const edition of data.editions) {
     if (edition.institutionId === scope.destinationInstitutionId)
-      ids.set(edition.editionId.toLowerCase(), edition.editionId);
+      add(edition.editionId);
   }
-  // An absent guide must still leave a trace, even for another version of
-  // a course already present. Publication records are independent checks.
+  // Link spellings can collide with each other, but cannot rename a known guide.
+  const known = new Set(ids.keys());
   const key = offerScopeKey(scope);
   for (const link of data.links) {
-    const id = link.editionId.toLowerCase();
-    if (!ids.has(id) && offerScopeKey(link.reference.scope) === key)
-      ids.set(id, link.editionId);
+    if (
+      !known.has(link.editionId.toLowerCase()) &&
+      offerScopeKey(link.reference.scope) === key
+    )
+      add(link.editionId, "missing_edition");
   }
   return ids;
 }
 
-function selectedIds(ids: readonly string[]) {
-  const unique = new Map<string, string | null>();
-  for (const id of ids) {
-    const key = id.toLowerCase();
-    if (!unique.has(key)) unique.set(key, id);
-    else if (unique.get(key) !== id) unique.set(key, null);
-  }
-  return unique;
-}
-
-function candidates(ids: ReadonlyMap<string, string | null>, target: Ready) {
+function candidates(
+  ids: ReadonlyMap<string, string | Collision>,
+  target: Ready,
+) {
   return Array.from(ids.values(), (id) => ({
-    editionId: (id && safeIdentifier(id)) || null,
-    result:
-      id === null
-        ? ({ status: "not_analyzed", reason: "ambiguous_edition" } as const)
-        : target.resolve(id),
+    editionId: typeof id === "string" ? safeIdentifier(id) || null : null,
+    result: typeof id === "string" ? target.resolve(id) : id,
     otherOffers: [] as Accredited[],
   }));
 }
@@ -115,7 +127,7 @@ export function inventoryOfferEditions(
   const verify = createOfferEditionVerifier(data);
   const target = verify(scope, current);
   if (target.status !== "ready") return target;
-  const ids = selection ? selectedIds(selection) : batchIds(data, scope);
+  const ids = inventoryIds(data, scope, selection);
   const entries = candidates(ids, target);
   addOtherOffers(entries, data.links, scope, current, verify);
   return {

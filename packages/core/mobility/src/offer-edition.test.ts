@@ -683,6 +683,89 @@ describe("D39 offer inventory from reviewed evidence", () => {
     expect(JSON.stringify(result)).not.toContain(unsafe);
   });
 
+  it.each([
+    ["edition", "EDITION"],
+    ["EDITION", "edition"],
+  ])("redacts batch edition collisions in order %s, %s", (first, second) => {
+    const editions = [first, second].map((editionId) => ({
+      ...edition,
+      editionId,
+    }));
+    const result = inventoryOfferEditions(
+      { ...fixture(), editions },
+      scope,
+      current,
+    );
+    expect(result).toMatchObject({
+      entries: [
+        {
+          editionId: null,
+          result: pending("ambiguous_edition"),
+          otherOffers: [],
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ["Missing", "MISSING"],
+    ["MISSING", "Missing"],
+  ])("redacts batch links without a guide in order %s, %s", (first, second) => {
+    const links = [first, second].map((editionId) => ({ ...link, editionId }));
+    const result = inventoryOfferEditions(
+      { ...fixture(), editions: [], links },
+      scope,
+      current,
+    );
+    expect(result).toMatchObject({
+      entries: [
+        {
+          editionId: null,
+          result: pending("missing_edition"),
+          otherOffers: [],
+        },
+      ],
+    });
+  });
+
+  it("preserves exact duplicates and gives a known edition priority over link spelling", () => {
+    const data = fixture();
+    const wrongCase = { ...link, editionId: "EDITION" };
+    for (const links of [
+      [link, wrongCase],
+      [wrongCase, link],
+      [link, link],
+    ]) {
+      expect(
+        inventoryOfferEditions({ ...data, links }, scope, current),
+      ).toMatchObject({
+        entries: [{ editionId: "edition", result: pending("ambiguous_link") }],
+      });
+    }
+    expect(
+      inventoryOfferEditions(
+        { ...data, editions: [edition, edition] },
+        scope,
+        current,
+      ),
+    ).toMatchObject({
+      entries: [{ editionId: "edition", result: pending("ambiguous_edition") }],
+    });
+    const outside = {
+      ...wrongCase,
+      reference: { ...link.reference, scope: { ...scope, siteId: "south" } },
+    };
+    expect(
+      inventoryOfferEditions(
+        { ...data, editions: [], links: [outside, link, link] },
+        scope,
+        current,
+      ),
+    ).toMatchObject({
+      entries: [{ editionId: "edition", result: pending("missing_edition") }],
+    });
+  });
+
   it("distinguishes a missing link from evidence only for another site", () => {
     const { data, today, south, otherLink } = twoSites();
     const north = inventoryOfferEditions(data, scope, today);

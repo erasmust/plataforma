@@ -145,7 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · M7-01 (#415). En el inventario ficticio de una oferta se conservan las ediciones sin guía o sin vínculo y se distinguen las que solo tienen respaldo para otra oferta. Cada resultado conserva su motivo o sus citas.
+- 26/12/2026 · M7-01 (#415). En el inventario ficticio de una oferta se conservan las ediciones sin guía o sin vínculo y se distinguen las que solo tienen respaldo para otra oferta. Las colisiones de mayúsculas no eligen un identificador según el orden del lote.
 - 26/12/2026 · M7-01 (#415). En pruebas ficticias, cada edición requiere una guía publicada vigente y una cita revisada del vínculo con la oferta exacta. Una edición sustituida o un vínculo ambiguo queda sin analizar.
 - 26/12/2026 · M7-01 (#415). Con datos ficticios se cotejan las condiciones con su versión revisada y se distinguen los plazos de solicitud de otros trámites. Dos cierres incompatibles dejan la oferta sin analizar.
 - 26/12/2026 · M7-01 (#415). En pruebas ficticias, movilidad distingue localizar un texto de acreditar la cita completa de una afirmación revisada. Si el fragmento es ambiguo, devuelve el motivo.
