@@ -474,6 +474,15 @@ export function explainOriginsWithoutCandidate(
   });
 }
 
+function consideredAssignments(considered: number): string {
+  if (considered === 0) {
+    return "el análisis no ha considerado ninguna candidata del destino";
+  }
+  return considered === 1
+    ? "la única candidata considerada ya está asignada a otra asignatura de origen"
+    : `las ${considered} candidatas consideradas ya están asignadas a otras asignaturas de origen`;
+}
+
 function kCutMessage(
   label: string,
   considered: number,
@@ -481,12 +490,7 @@ function kCutMessage(
   needed: number,
 ): string {
   const beyondCut = eligible - considered;
-  const taken =
-    considered === 0
-      ? "el análisis no ha considerado ninguna candidata del destino"
-      : considered === 1
-        ? "la única candidata considerada ya está asignada a otra asignatura de origen"
-        : `las ${considered} candidatas consideradas ya están asignadas a otras asignaturas de origen`;
+  const taken = consideredAssignments(considered);
   const consideredText =
     considered === 0
       ? "El análisis no considera ninguna candidata"
@@ -501,27 +505,42 @@ function kCutMessage(
   );
 }
 
-function exhaustedMessage(
-  label: string,
+function exhaustionReason(
+  considered: number,
   eligible: number,
   originCount: number,
-  excludedByRuleCount: number,
 ): string {
+  const availability = `solo hay ${eligible} ${plural(eligible, "guía elegible", "guías elegibles")} para ${originCount} asignaturas de origen`;
+  if (considered < eligible) {
+    const hypothetical =
+      eligible === 1
+        ? "Si se considerara la única guía elegible, se asignaría a otra materia"
+        : "Si se consideraran todas las guías elegibles, se asignarían a otras materias";
+    return `${consideredAssignments(considered)}. ${hypothetical} porque ${availability}`;
+  }
   const considering =
     eligible === 1
       ? "aunque se considerara la única guía elegible del destino"
       : `aunque se consideraran las ${eligible} guías elegibles del destino`;
-  const available =
-    eligible === 1
-      ? `solo hay 1 guía elegible para ${originCount} asignaturas de origen y ya está asignada a otra`
-      : `solo hay ${eligible} guías elegibles para ${originCount} asignaturas de origen y ya están asignadas a otras`;
+  const assigned =
+    eligible === 1 ? "ya está asignada a otra" : "ya están asignadas a otras";
+  return `${considering}, no habría candidata para ella, porque ${availability} y ${assigned}`;
+}
+
+function exhaustedMessage(
+  label: string,
+  considered: number,
+  eligible: number,
+  originCount: number,
+  excludedByRuleCount: number,
+): string {
+  const reason = exhaustionReason(considered, eligible, originCount);
   const excluded =
     excludedByRuleCount > 0
       ? ` o con la revisión de ${excludedByRuleCount} ${plural(excludedByRuleCount, "guía excluida", "guías excluidas")} por normas citadas de periodo o idioma`
       : "";
   return (
-    `La asignatura de origen «${label}» se ha quedado sin candidata en el destino: ${considering}, no habría candidata para ella, ` +
-    `porque ${available}. ` +
+    `La asignatura de origen «${label}» se ha quedado sin candidata en el destino: ${reason}. ` +
     "Considerar más candidatas no cambia este resultado. " +
     `La búsqueda solo se amplía con más guías publicadas del destino${excluded}. ` +
     "No se propone ningún bloque para esta asignatura."
@@ -560,6 +579,7 @@ export function buildOriginExhaustionDoubts(
             )
           : exhaustedMessage(
               describeOriginCourse(origin),
+              considered,
               eligible,
               input.originEditions.length,
               input.excludedByRuleCount,
