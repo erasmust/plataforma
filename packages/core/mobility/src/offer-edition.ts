@@ -220,23 +220,34 @@ function indexEditions(data: OfferEditionData, index: CaptureIndex) {
   ) {
     const cached = coverage.get(record.extractionId);
     if (cached !== undefined) return cached;
-    const courses = new Map<string, Publication>();
+    const ownersByCourseYear = new Map<string, Publication>();
     const complete = record.fragments.every((fragment) => {
       if (fragment.field !== "code" && fragment.field !== "title") return true;
       const owner = byFragment.get(fragment.id);
       if (!owner) return false;
       const { version } = owner;
-      const course = version.courseId.toLowerCase();
-      const previous = courses.get(course);
+      const key = courseYear(owner);
+      const previous = ownersByCourseYear.get(key);
       if (previous) return previous === owner;
+      const id = version.editionId.toLowerCase();
+      // An owner can be outside the batch, but a supplied edition must agree
+      // on which course and year its fragments identify.
+      const candidate = editions.get(id);
       if (
-        published.get(version.editionId.toLowerCase()) !== owner ||
-        current.get(courseYear(owner)) !== owner ||
+        candidate === null ||
+        (candidate &&
+          (candidate.courseId !== version.courseId ||
+            candidate.academicYear !== version.academicYear))
+      )
+        return false;
+      if (
+        published.get(id) !== owner ||
+        current.get(key) !== owner ||
         (owner !== checked &&
           checkPublication(owner, index).status !== "accredited")
       )
         return false;
-      courses.set(course, owner);
+      ownersByCourseYear.set(key, owner);
       return true;
     });
     coverage.set(record.extractionId, complete);

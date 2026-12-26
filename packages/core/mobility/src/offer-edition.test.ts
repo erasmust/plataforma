@@ -1018,6 +1018,20 @@ describe("D39 offer inventory from reviewed evidence", () => {
     }
   });
 
+  it("allows an omitted owner but rejects conflicting course or year identities in the batch", () => {
+    const { data, second } = sharedGuide(edition.courseId, "2025-26");
+    expect(resolve({ ...data, editions: [edition] })).toEqual(resolve());
+    for (const candidates of [
+      [{ ...second, courseId: "another-course" }],
+      [{ ...second, academicYear: "2024-25" }],
+      [second, second],
+    ]) {
+      expect(resolve({ ...data, editions: [edition, ...candidates] })).toEqual(
+        pending("guide_fragment_mismatch"),
+      );
+    }
+  });
+
   it("attributes both fields to their own publication regardless of which one was cited", () => {
     const { data: pair, second: original, guideFragments } = sharedGuide();
     const second = {
