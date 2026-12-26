@@ -67,6 +67,31 @@ const GUARDED_LANGUAGE_FIELD = new RegExp(
   "i",
 );
 
+// Only a dedicated field can introduce a further language. Match its literal
+// name against local language data, without treating any single word as proof.
+let languageNames: Set<string> | undefined;
+function dedicatedLanguage(value: string) {
+  const word = /^(\p{L}+)\.?$/u.exec(value)?.[1];
+  if (!word) return;
+  if (!languageNames) {
+    languageNames = new Set<string>();
+    const letters = "abcdefghijklmnopqrstuvwxyz";
+    for (const locale of ["en", "de"]) {
+      const names = new Intl.DisplayNames(locale, {
+        type: "language",
+        fallback: "none",
+      });
+      for (const first of letters) {
+        for (const last of letters) {
+          const name = names.of(first + last);
+          if (name) languageNames.add(name.toLowerCase());
+        }
+      }
+    }
+  }
+  return languageNames.has(word.toLowerCase()) ? word : undefined;
+}
+
 // A label inside a sentence can be part of a question, example or condition.
 // Require a real boundary before it, preserving the whole lead-in otherwise.
 function startsStatement(heading: string | null, before: string) {
@@ -124,11 +149,11 @@ function selectLanguages(heading: string | null, text: string) {
       afterLabel === startOffset
         ? /^\s*/.exec(body)?.[0]
         : LANGUAGE_PREFIX.exec(body)?.[0];
-    const token =
-      !qualified && prefix !== undefined && !LANGUAGE_QUALIFIER.test(prefix)
-        ? LANGUAGE_VALUE.exec(body.slice(prefix.length))?.[0]
-        : undefined;
-    if (prefix !== undefined && token) {
+    if (!qualified && prefix !== undefined && !LANGUAGE_QUALIFIER.test(prefix)) {
+      const raw = body.slice(prefix.length);
+      const dedicated = afterLabel === startOffset || prefix.includes(":");
+      const token = LANGUAGE_VALUE.exec(raw)?.[0] ?? (dedicated ? dedicatedLanguage(raw) : undefined);
+      if (!token) return { startOffset, endOffset: afterLabel + body.length };
       const start = afterLabel + prefix.length;
       const end = start + token.length;
       const suffix = body.slice(prefix.length + token.length);
