@@ -680,8 +680,7 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   box-shadow: none;
 }
 
-.home-evidence,
-.home-course {
+.home-evidence {
   transition: opacity 0.18s ease;
 }
 
@@ -689,8 +688,37 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   opacity: 0.55;
 }
 
-[data-hl-active] .home-course:not([data-hl]) {
-  opacity: 0.4;
+/*
+ * Credit ring of «Tu semestre»: the arcs move to the new destination, and the
+ * course under the pointer or the focus grows. The rows carry the same mark as
+ * a bar, so the link never depends on colour.
+ */
+.home-arc {
+  stroke-width: 11px;
+}
+
+.home-arc[data-hl] {
+  stroke-width: 15px;
+}
+
+[data-hl-active] .home-arc:not([data-hl]) {
+  opacity: 0.35;
+}
+
+.home-course[data-hl] {
+  background: var(--background);
+  box-shadow: inset 3px 0 0 var(--action);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-arc {
+    transition:
+      stroke-dasharray 0.36s cubic-bezier(0.2, 0.8, 0.2, 1),
+      stroke-dashoffset 0.36s cubic-bezier(0.2, 0.8, 0.2, 1),
+      stroke 0.36s ease,
+      stroke-width 0.18s ease,
+      opacity 0.18s ease;
+  }
 }
 
 .home-row-head[data-hl],
@@ -715,13 +743,18 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   }
 }
 
-.home-fade {
-  animation: home-fade 0.22s ease-out;
+/*
+ * New evidence settles into place. It only moves: text stays opaque, so it can
+ * be read from the first frame.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .home-settle {
+    animation: home-settle 0.22s ease-out;
+  }
 }
 
-@keyframes home-fade {
+@keyframes home-settle {
   from {
-    opacity: 0;
     transform: translateY(4px);
   }
 }
@@ -750,10 +783,9 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-bottom: 0;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--surface);
   color: var(--foreground);
-  box-shadow: 0 -12px 40px rgb(22 22 24 / 0.18);
   transform: translateY(100%);
   transition:
     transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -837,12 +869,10 @@ html:has(.home-sheet[open]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-progress,
-  .home-fade {
+  .home-progress {
     animation: none;
   }
-  .home-evidence,
-  .home-course {
+  .home-evidence {
     transition: none;
   }
 }
@@ -892,11 +922,9 @@ html:has(.home-sheet[open]) {
  */
 @keyframes profile-stage-appear {
   from {
-    opacity: 0.65;
     transform: translateX(6px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }

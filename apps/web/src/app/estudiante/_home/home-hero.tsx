@@ -215,9 +215,9 @@ export async function HomeHero({ home }: { home: StudentHome }) {
   return (
     <section
       aria-labelledby="titular"
-      className={`@container overflow-hidden ${CARD}`}
+      className={`@container flex flex-col overflow-hidden ${CARD}`}
     >
-      <div className="grid @2xl:grid-cols-[minmax(0,1fr)_minmax(260px,36%)]">
+      <div className="grid grow @2xl:grid-cols-[minmax(0,1fr)_minmax(260px,36%)]">
         <div className="flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-6 @2xl:p-7">
           <h1
             id="titular"

@@ -422,10 +422,13 @@
     "routeHeading": "Tu recorrido",
     "routeStep1Title": "Perfil",
     "routeStep1Desc": "Universidad y preferencias",
+    "routeStep1Gain": "Verás las asignaturas de tu grado, si ya están publicadas.",
     "routeStep2Title": "Asignaturas",
     "routeStep2Desc": "Qué te gustaría cursar fuera",
+    "routeStep2Gain": "Tendrás la lista que compararemos con cada destino.",
     "routeStep3Title": "Destinos",
     "routeStep3Desc": "Dónde podrías estudiar",
+    "routeStep3Gain": "Verás posibles encajes con citas de las guías y lo que no se puede comprobar. Podrás preparar un borrador para tu coordinación.",
     "routeStepDoneSr": "(completado)",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo por confirmar}}"
   },
@@ -1659,6 +1662,8 @@
     "sin_guias": "{count, plural, one {Falta la guía publicada de {courses}} other {Faltan las guías publicadas de {courses}}}, así que la balanza no se puede calcular con tus créditos de origen. Volver a analizar no lo cambiará mientras no se {count, plural, one {publique} other {publiquen}}.",
     "openAnalysis": "Ver el análisis",
     "ringTotal": "de {total} {system}",
+    "legendLabel": "Resaltar asignaturas por estado",
+    "legendCourses": "{system}: {courses}",
     "courseCredits": "{credits} {system}",
     "coursesHint": "Elige una asignatura para ver su evidencia."
   },

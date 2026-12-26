@@ -55,12 +55,21 @@ function AlertIcon({ kind }: { kind: AlertView["kind"] }) {
  * Block 2 of the student home (M6-04): what needs attention besides the next
  * step. Nothing is rendered when there is nothing to say.
  */
-export async function HomeAlerts({ home }: { home: StudentHome }) {
+export async function HomeAlerts({
+  home,
+  className = "",
+}: {
+  home: StudentHome;
+  className?: string;
+}) {
   const alerts = alertsView(home);
   if (alerts.length === 0) return null;
   const t = await getTranslations("StudentHomeAlerts");
   return (
-    <section aria-labelledby="avisos" className={`p-5 sm:p-6 ${CARD}`}>
+    <section
+      aria-labelledby="avisos"
+      className={`p-5 sm:p-6 ${CARD} ${className}`}
+    >
       <h2 id="avisos" className={BLOCK_TITLE}>
         {t("label")}
       </h2>

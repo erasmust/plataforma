@@ -39,30 +39,44 @@ const RADIUS = 56;
 const LENGTH = 2 * Math.PI * RADIUS;
 const GAP = 5;
 
-/** One arc per course, as wide as its origin credits, grouped by status. */
-function Ring({ courses }: { courses: CourseSegment[] }) {
+/**
+ * One arc per course, as wide as its origin credits, grouped by status. The
+ * circles keep the order of the courses in the page, whatever their place in
+ * the ring: moving a node would cut its transition to the next destination.
+ */
+function Ring({
+  courses,
+  rowOf,
+}: {
+  courses: CourseSegment[];
+  rowOf: Map<string, number>;
+}) {
   const total = courses.reduce((sum, c) => sum + c.weight, 0);
   const sorted = courses.toSorted(
     (a, b) => SEGMENT_ORDER.indexOf(a.kind) - SEGMENT_ORDER.indexOf(b.kind),
   );
+  const offsets = new Map<string, number>();
   let start = 0;
+  for (const c of sorted) {
+    offsets.set(c.courseId, -start);
+    start += (c.weight / total) * LENGTH;
+  }
   return (
     <svg viewBox="0 0 128 128" aria-hidden="true" className="size-full">
-      {sorted.map((c) => {
+      {courses.map((c) => {
         const arc = (c.weight / total) * LENGTH;
-        const offset = -start;
-        start += arc;
         const visible = courses.length > 1 ? Math.max(arc - GAP, 1) : arc;
         return (
           <circle
             key={c.courseId}
+            className="home-arc"
+            data-link-row={rowOf.get(c.courseId)}
             cx="64"
             cy="64"
             r={RADIUS}
             fill="none"
-            strokeWidth="11"
             strokeDasharray={`${visible} ${LENGTH - visible}`}
-            strokeDashoffset={offset}
+            strokeDashoffset={offsets.get(c.courseId)}
             transform="rotate(-90 64 64)"
             style={{ stroke: SEGMENT_COLOR[c.kind] }}
           />
@@ -75,9 +89,11 @@ function Ring({ courses }: { courses: CourseSegment[] }) {
 async function CreditRing({
   balance,
   system,
+  rowOf,
 }: {
   balance: Extract<Balance, { kind: "resultado" }>;
   system: string;
+  rowOf: Map<string, number>;
 }) {
   const t = await getTranslations("StudentHomeDestinations");
   const creditsOf = (kind: SegmentKind) =>
@@ -85,10 +101,10 @@ async function CreditRing({
   // Without evaluation there is no recommended figure to put in the centre.
   const centre = balance.partial ? "sin_evaluar" : "recomendada";
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 @xl:w-44 @xl:shrink-0 @xl:flex-col @xl:items-start">
-      <div className="relative size-36">
-        <Ring courses={balance.courses} />
-        <p className="absolute inset-0 flex flex-col items-center justify-center text-center">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 @xl:w-48 @xl:shrink-0 @xl:flex-col @xl:items-start">
+      <div className="relative size-36 @4xl:size-48">
+        <Ring courses={balance.courses} rowOf={rowOf} />
+        <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="font-display text-[32px] leading-none font-semibold text-foreground [font-variant-numeric:lining-nums_tabular-nums]">
             {formatCredits(creditsOf(centre))}
           </span>{" "}
@@ -97,23 +113,44 @@ async function CreditRing({
           </span>
         </p>
       </div>
-      <dl className="flex min-w-36 flex-1 flex-col gap-1.5 text-xs @xl:w-full @xl:flex-none">
+      <ul
+        aria-label={t("legendLabel")}
+        className="-mx-2 flex min-w-40 flex-1 flex-col text-xs @xl:w-full @xl:flex-none"
+      >
         {balance.segments.map((s) => (
-          <div key={s.kind} className="flex items-center gap-2">
-            <dt className="flex flex-1 items-center gap-2 text-muted-foreground">
+          <li key={s.kind}>
+            <button
+              type="button"
+              data-link-status={s.kind}
+              aria-pressed="false"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-muted-foreground hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-text md:min-h-8"
+            >
               <span
                 aria-hidden="true"
                 className="size-2.5 shrink-0 rounded-full"
                 style={{ background: SEGMENT_COLOR[s.kind] }}
               />
-              {t("courseStatus", { value: s.kind })}
-            </dt>
-            <dd className="font-data font-semibold text-foreground">
-              {formatCredits(s.credits)}
-            </dd>
-          </div>
+              <span className="flex-1">
+                {t("courseStatus", { value: s.kind })}
+              </span>
+              <span className="font-data font-semibold text-foreground">
+                {formatCredits(s.credits)}
+                <span className="sr-only">
+                  {" "}
+                  {t("legendCourses", {
+                    system,
+                    courses: listFormat.format(
+                      balance.courses
+                        .filter((c) => c.kind === s.kind)
+                        .map((c) => c.title),
+                    ),
+                  })}
+                </span>
+              </span>
+            </button>
+          </li>
         ))}
-      </dl>
+      </ul>
     </div>
   );
 }
@@ -192,7 +229,7 @@ async function CourseFlags({ block }: { block: CellView["block"] }) {
     return null;
   const t = await getTranslations("StudentHomeMatrix");
   return (
-    <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+    <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-xs @4xl:col-span-1 @4xl:col-start-2 @4xl:row-start-2">
       {block.inProposal ? (
         <span className="inline-flex items-center gap-1 font-medium text-accent-text">
           <ProposalMark />
@@ -221,10 +258,12 @@ async function Course({
   row,
   cell,
   index,
+  kind,
 }: {
   row: MatrixRowView;
   cell: CellView;
   index: number;
+  kind: SegmentKind | undefined;
 }) {
   const t = await getTranslations("StudentHomeDestinations");
   const tMatrix = await getTranslations("StudentHomeMatrix");
@@ -235,17 +274,18 @@ async function Course({
   return (
     <li
       data-link-row={index}
-      className="border-t first:border-t-0 data-[hl]:bg-background"
+      data-course-status={kind}
+      className="home-course border-t first:border-t-0"
     >
       <Link
         href={`${cell.href}#evidencia`}
         data-select=""
         data-sheet=""
         aria-current={cell.selected ? "true" : undefined}
-        className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] content-center items-start gap-x-4 gap-y-0.5 rounded-sm px-2 py-3 transition-colors hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[pending-on]:bg-background"
+        className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] content-center items-start gap-x-4 gap-y-0.5 rounded-sm px-3 py-3 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_6rem_7.5rem] @4xl:gap-x-6 transition-colors hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[pending-on]:bg-background"
       >
         <span
-          className={`col-start-2 row-start-1 inline-flex items-center gap-1.5 text-xs font-medium ${STATUS_TEXT[cell.status]}`}
+          className={`col-start-2 row-start-1 inline-flex items-center gap-1.5 text-xs font-medium @4xl:col-start-4 @4xl:min-h-5 ${STATUS_TEXT[cell.status]}`}
         >
           <StatusIcon status={cell.status} />
           {tMatrix("status", { value: cell.status })}
@@ -254,7 +294,7 @@ async function Course({
           {row.title}
         </span>
         {cell.block ? (
-          <span className="col-start-1 row-start-2 text-xs text-muted-foreground">
+          <span className="col-start-1 row-start-2 text-xs text-muted-foreground @4xl:col-start-2 @4xl:row-start-1 @4xl:text-sm">
             {cell.block.titles.join(" + ")}
             {cell.block.siblingTitles.length > 0
               ? ` · ${tMatrix("cellBlock", {
@@ -265,7 +305,7 @@ async function Course({
           </span>
         ) : null}
         {origin ? (
-          <span className="col-start-2 row-start-2 text-right font-data text-xs text-muted-foreground">
+          <span className="col-start-2 row-start-2 text-right font-data text-xs text-muted-foreground @4xl:col-start-3 @4xl:row-start-1 @4xl:min-h-5 @4xl:leading-5">
             <span aria-hidden="true">
               {destination
                 ? t("coursePair", { origin, destination })
@@ -292,9 +332,11 @@ async function Course({
 async function Courses({
   view,
   destination,
+  kindOf,
 }: {
   view: MatrixView;
   destination: string;
+  kindOf: Map<string, SegmentKind>;
 }) {
   const t = await getTranslations("StudentHomeDestinations");
   const column = view.columns.findIndex((c) => c.current);
@@ -304,12 +346,18 @@ async function Courses({
         {view.rows.map((row, index) => {
           const cell = row.cells[column];
           return cell ? (
-            <Course key={row.courseId} row={row} cell={cell} index={index} />
+            <Course
+              key={row.courseId}
+              row={row}
+              cell={cell}
+              index={index}
+              kind={kindOf.get(row.courseId)}
+            />
           ) : null;
         })}
       </ol>
       {view.rows.some((row) => row.cells[column]?.block) ? (
-        <p className="text-xs text-muted-foreground">{t("coursesHint")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("coursesHint")}</p>
       ) : null}
     </div>
   );
@@ -353,9 +401,11 @@ async function Totals({
 export async function HomeSemester({
   home,
   now,
+  className = "",
 }: {
   home: StudentHome;
   now: Date;
+  className?: string;
 }) {
   const balance = balanceFor(home);
   if (home.state !== "en_marcha" || !balance) return null;
@@ -365,11 +415,14 @@ export async function HomeSemester({
   );
   const system = focus?.totals?.system || home.origin?.creditsSystem || "";
   const result = balance.kind === "resultado" ? balance : null;
+  const view = matrixView(home);
+  const rowOf = new Map(view.rows.map((row, index) => [row.courseId, index]));
+  const kindOf = new Map(result?.courses.map((c) => [c.courseId, c.kind]));
   const analyzedAt = result ? focus?.analysis?.completedAt : null;
   return (
     <section
       aria-labelledby="balanza"
-      className={`@container flex flex-col gap-5 p-5 sm:p-6 ${CARD}`}
+      className={`@container flex flex-col gap-5 p-5 sm:p-6 ${CARD} ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h2 id="balanza" className={BLOCK_TITLE}>
@@ -390,9 +443,13 @@ export async function HomeSemester({
       {balance.kind === "resultado" ? null : <NoBalance balance={balance} />}
       <div className="flex flex-col gap-x-8 gap-y-5 @xl:flex-row">
         {result && result.courses.length > 0 ? (
-          <CreditRing balance={result} system={system} />
+          <CreditRing balance={result} system={system} rowOf={rowOf} />
         ) : null}
-        <Courses view={matrixView(home)} destination={balance.destination} />
+        <Courses
+          view={view}
+          destination={balance.destination}
+          kindOf={kindOf}
+        />
       </div>
       {result ? (
         <div className="flex flex-col gap-2 border-t pt-4">

@@ -292,7 +292,7 @@ export async function HomeEvidence({
         {ev.kind === "bloque" ? (
           <>
             {ev.originTitles.join(" + ")}{" "}
-            <span aria-hidden="true" className="font-normal text-art">
+            <span aria-hidden="true" className="font-normal text-accent-text">
               ↔
             </span>
             <span className="sr-only">{t("blockTitleSr")}</span>{" "}

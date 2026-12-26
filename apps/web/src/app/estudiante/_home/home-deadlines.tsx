@@ -4,7 +4,7 @@ import { STUDENT_DEADLINES_PATH } from "../shell/navigation";
 import { formatShortDate, tileDate } from "./dates";
 import { type DeadlineView, deadlinesView } from "./proposal";
 import type { StudentHome } from "./types";
-import { BLOCK_TITLE, TEXT_LINK } from "./ui";
+import { BLOCK_TITLE, CARD, TEXT_LINK } from "./ui";
 
 function Tile({ date }: { date: string | null }) {
   const parts = date ? tileDate(date) : null;
@@ -115,7 +115,7 @@ export async function HomeDeadlines({
   return (
     <section
       aria-labelledby="plazos"
-      className={`flex min-w-0 flex-col gap-4 ${className}`}
+      className={`flex flex-col gap-4 p-5 sm:p-6 ${CARD} ${className}`}
     >
       <h2 id="plazos" className={`scroll-mt-6 ${BLOCK_TITLE}`}>
         {t("title")}
@@ -131,7 +131,10 @@ export async function HomeDeadlines({
           {t("empty")}
         </p>
       )}
-      <Link href={STUDENT_DEADLINES_PATH} className={`self-start ${TEXT_LINK}`}>
+      <Link
+        href={STUDENT_DEADLINES_PATH}
+        className={`mt-auto self-start ${TEXT_LINK}`}
+      >
         {t("agenda")}
       </Link>
     </section>
