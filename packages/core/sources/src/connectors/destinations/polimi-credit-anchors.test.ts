@@ -444,6 +444,40 @@ describe("FU-09 · physical credit pairs and course identity", () => {
   }
 
   describe.each(["", "<noscript></noscript>"])("prefix %j", (before) => {
+    it("does not infer a numeric format for a separately labelled code", async () => {
+      const input = guide({
+        before,
+        identity: row("ID Code", "SYN-A") + matchingTitle,
+      });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields).toMatchObject({
+        code: "SYN-A",
+        title: "FIRST MODULE",
+        credits: { value: "5.00", system: "CFU" },
+      });
+      expect(result.qualityReport.needsReview).toBe(false);
+    });
+
+    it("keeps a second physical code visible to the veto after an empty value", async () => {
+      await withheld(
+        guide({
+          before,
+          identity: identity + row("Note", "", "ID Code", "045678"),
+        }),
+      );
+    });
+
+    it("does not use a displaced period on a separate row of the card", async () => {
+      const result = await withheld(
+        guide({
+          before,
+          identity,
+          credits: row("Period", ...gap, period[1]) + credit,
+        }),
+      );
+      expect(result.fields.period).toBeNull();
+    });
+
     describe.each(["5.00 / 5.00", "6.00 / 6.00"])("dual %s", (amount) => {
       const pair = [dual, amount];
       const forward = row(...cfu, ...period, ...pair);
