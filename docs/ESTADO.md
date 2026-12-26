@@ -22,6 +22,8 @@
 
 **Mapa (M7-05, #419).** Repetir la revisión independiente de la retirada de fuentes en la simulación. Comprobar en móvil y con teclado la selección y la vuelta a la lista al filtrar, retirar un punto o fallar el mapa. Antes de usar ubicaciones reales, acreditar la fuente, la licencia y la atribución y comprobar que el mapa base no cobre por visita.
 
+**Lotes de ofertas (M7-05, #419).** Revisar con datos ficticios que cada petición conserva sus citas o motivos al reordenar el lote. Antes de usarlo en el mapa o la lista, comprobar que el servidor acredita la vigencia y las retiradas y que el lector descarta entregas e intentos anteriores.
+
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
 **Trabajo en paralelo.** Abrir [Trabajo diario](https://github.com/orgs/erasmust/projects/1/views/1) y consultar la vista de [Juan](https://github.com/orgs/erasmust/projects/1/views/2) o [Fernán](https://github.com/orgs/erasmust/projects/1/views/3). Revisar el siguiente paso, su condición y las [PR abiertas](https://github.com/erasmust/plataforma/pulls). El equipo tiene vistas separadas para [bloqueos](https://github.com/orgs/erasmust/projects/1/views/4), [decisiones](https://github.com/orgs/erasmust/projects/1/views/5) y [propuestas](https://github.com/orgs/erasmust/projects/1/views/6). Sin acceso al tablero privado, consultar la actividad de las [issues asignadas](https://github.com/erasmust/plataforma/issues?q=is%3Aissue%20is%3Aopen%20assignee%3A%40me).
@@ -164,6 +166,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 26/12/2026 · **Interfaz del estudiante completa en local (M6-23 a M6-25).** Todas las secciones siguen la composición del prototipo con los datos reales. En el plan se puede deshacer cada cambio, salvo que el borrador haya cambiado después en otra pestaña. Fuentes enseña los datos y las citas de cada guía y enlaza la original. Falta la revisión de Juan.
+- 26/12/2026 · M7-05 (#419). El ensayo interno empareja cada petición de oferta con su respuesta antes de filtrar, incluso si se repite o incluye una selección vacía o mixta.
 - 26/12/2026 · M7-07 (#421). Al guardar, consultar o listar una oferta en el ensayo, el servicio devuelve el ámbito de D39 sin incorporar columnas internas adicionales de la fila.
 - 26/12/2026 · M7-05 (#419). La simulación aplica la retirada de una fuente de ciudad o punto a todas las ediciones afectadas, aunque cambien las mayúsculas de su UUID. La oferta sigue en la lista y conserva la selección.
 - 26/12/2026 · M7-01 (#415). El ensayo interno de movilidad reúne por oferta las citas de la guía, el periodo, los idiomas docentes y las normas de periodo e idioma. Conserva los motivos cuando falta evidencia. En el ensayo aislado del motor, una lista con huecos se trata como incompleta. Se distinguen las acreditaciones desconocidas de una lista completa vacía y se conserva cada resultado con su cita. El cribado sigue desconectado de estos ensayos.
@@ -172,4 +175,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M7-07 (#421). Solo dos lectores completos que comparten el mismo ensayo ficticio detectan la reasignación de un plazo sin identificador. El guardado conserva la revisión original para la guía y la norma.
 - 26/12/2026 · I2-05a (#29). El aviso de agotamiento distingue las candidatas ya asignadas de las que se asignarían a otras materias al considerar todas las guías elegibles.
 - 26/12/2026 · M6-16 y M6-22 (#541). Una dirección que no existe lo dice en español, con la identidad y un enlace para volver. En el área del estudiante conserva el menú. El mapa de pruebas enlaza la ruta con el caso que verifica la redirección sin sesión y el 404 con sesión.
-- 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
