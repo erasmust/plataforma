@@ -351,6 +351,10 @@ describe("FU-06 · single-course PDF credits", () => {
       ["4 hours (for every 1 CP or 2 LP) or 3 CFU", true],
       ["4 days (for 1 CP or 2 LP)", false],
       ["4 days for (local credit or 2 LP)", false],
+      ["[4 sessions for (local credit or 2 LP)]", false],
+      ["(4 sessions for [local credit or 2 LP])", false],
+      ["[4 sessions for (local credit or 2 LP) or 3 CFU]", true],
+      ["[4 sessions for (local credit or 2 LP)] or 3 CFU", true],
       ["4 days (for local credit or 2 LP)", false],
       ["4 days (for exchange or 2 CP)", true],
       ["4 hours (for exchange or 2 sessions per 1 CP or 3 CFU)", true],
@@ -413,6 +417,36 @@ describe("FU-06 · single-course PDF credits", () => {
     }
   });
 
+  it("checks terminal groups after short labels without admitting annotated prose", () => {
+    const rules = pazmanyExtractionProfile.pdfCreditRows;
+    expect.assert(rules);
+    for (const label of [
+      "CREDITS",
+      "ECTS CREDITS",
+      "CREDITS VALUE",
+      "Credit points",
+    ]) {
+      for (const [phrase, expected] of [
+        ["and (4 sessions per 1 CP)", false],
+        ["and [4 sessions for (local credit or 2 LP)]", false],
+        ["or [4 sessions (for local credit or 2 LP)]", false],
+        ["and (4 sessions per 1 CP or 2 LP)", true],
+        ["and [4 sessions for (local credit or 2 LP) or 3 CFU]", true],
+        ["and (4)", true],
+        ["and (4 for exchange)", true],
+        ["and [4 for (exchange)]", true],
+        ["and (4 ECTS per term)", true],
+        ["and 4 ECTS are mentioned in the summary.", false],
+      ] as const) {
+        const row = `${label} ${phrase}`;
+        expect(rules.declaration.test(row), row).toBe(expected);
+        expect(rules.declaration.exec(row)?.[0], row).toBe(
+          expected ? label : undefined,
+        );
+      }
+    }
+  });
+
   it("recognizes the same pending operators with and without a final note", () => {
     const rules = pazmanyExtractionProfile.pdfCreditRows;
     expect.assert(rules);
@@ -457,6 +491,8 @@ describe("FU-06 · single-course PDF credits", () => {
     "Credit points - (LECTURER: FICTICIO)",
     "Credits value / - [optional; LECTURER: FICTICIO]",
     "Credits and pending (see LECTURER: FICTICIO_A).",
+    "CREDITS and (4) LECTURER: FICTICIO",
+    "CREDITS and [4 sessions for (local credit or 2 LP) or 3 CFU] LECTURER: FICTICIO",
     "Credits and pending (see LECTURER: FICTICIO_A",
     "ECTS CREDIT VALUE (elective) / - [LECTURER: FICTICIO_A]",
     "ECTS CREDIT VALUE (elective) - [LECTURER: FICTICIO_A]",
@@ -691,6 +727,8 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([
     "Credits 3 or 4 ECTS",
     "Credits and 4 ECTS",
+    "CREDITS and (4)",
+    "CREDITS and [4 sessions for (local credit or 2 LP) or 3 CFU]",
     "Credit points or (4 CFU)",
     "ECTS CREDITS and 4",
     "Credits or -0,5 ECTS",
@@ -788,6 +826,12 @@ describe("FU-06 · single-course PDF credits", () => {
     ["and 4 lab sessions (per 1 ECTS credit) or 2 ECTS credits", true],
     ["and (4 sessions per 1 CP or 2 LP)", true],
     ["and (4 sessions [per 1 CP or 2 LP])", false],
+    ["and [4 sessions for (local credit or 2 LP)]", false],
+    ["and [4 sessions for (local credit or 2 LP) or 3 CFU]", true],
+    ["ECTS CREDIT VALUE and [4 sessions for (local credit or 2 LP)]", false],
+    ["CREDITS and (4 sessions per 1 CP)", false],
+    ["ECTS CREDITS and [4 sessions for (local credit or 2 LP)]", false],
+    ["CREDITS VALUE and [4 sessions (for local credit or 2 LP)]", false],
     ["and 4 lab sessions per (1 ECTS credit) or 2 ECTS credits", true],
     ["and 4 sessions/[1 CP or (2 LP and 3 CFU)]", false],
     ["and 4 sessions/[1 CP or (2 LP and 3 CFU)] or 5 (local; extra) CP", true],
