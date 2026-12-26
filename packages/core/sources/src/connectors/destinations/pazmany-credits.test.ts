@@ -282,6 +282,12 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS CREDIT VALUE pending (optional; LECTURERS: FICTICIO",
     "Credit points - (LECTURER: FICTICIO)",
     "Credits value / - [optional; LECTURER: FICTICIO]",
+    "Credits and pending (see LECTURER: FICTICIO_A).",
+    "Credits and pending (see LECTURER: FICTICIO_A",
+    "ECTS CREDIT VALUE (elective) / - [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE (elective) - [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE (elective) - LECTURER: FICTICIO_A",
+    "ECTS CREDIT VALUE (elective) - TBD [LECTURER: FICTICIO_A]",
   ])("records the declaration lost inside %s", async (value) => {
     const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
     const pages = (line: string) => [[...rows, line]];
@@ -308,6 +314,9 @@ describe("FU-06 · single-course PDF credits", () => {
     "ECTS credit value - pending confirmation (LECTURER: FICTICIO)",
     "ECTS credit value or TBD [elective] is printed (LECTURER: FICTICIO)",
     "Credits and 40 study hours [LECTURER: FICTICIO]",
+    "Credits and pending (see LECTURER: FICTICIO_A) applications are listed in the annex.",
+    "Credits or unknown [COORDINATOR: FICTICIO_A] requirements are listed.",
+    "ECTS CREDIT VALUE (elective) LECTURER: FICTICIO_A / -",
     "Credits (LECTURER: FICTICIO or TBD)",
     "LECTURER: FICTICIO ECTS CREDIT VALUE - TBD (elective)",
   ])("ignores prose and staff payloads in %s", async (line) => {
@@ -316,6 +325,15 @@ describe("FU-06 · single-course PDF credits", () => {
     const result = await extractPages(pages);
     expect(result.fields.credits?.value).toBe("3");
     expect(result.qualityReport.needsReview).toBe(false);
+    const startOffset = [...course, credit].join("\n").lastIndexOf("3");
+    expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
+      [
+        {
+          text: "3",
+          locator: { page: 1, startOffset, endOffset: startOffset + 1 },
+        },
+      ],
+    );
     expect(JSON.stringify(result)).not.toContain("FICTICIO");
     expect(await normalize(pages)).toBe(await normalize([rows]));
   });

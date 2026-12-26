@@ -223,6 +223,12 @@ describe("private FU-06 course boundaries", () => {
     "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO)",
     "ects credit value — n/a [optional; LECTURER: FICTICIO]",
     "ECTS CREDIT VALUE or TBA (LECTURER: FICTICIO)",
+    "Credits and pending (see LECTURER: FICTICIO_A).",
+    "Credits and pending (see LECTURER: FICTICIO_A",
+    "ECTS CREDIT VALUE (elective) / - [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE (elective) - [LECTURER: FICTICIO_A]",
+    "ECTS CREDIT VALUE (elective) - LECTURER: FICTICIO_A",
+    "ECTS CREDIT VALUE (elective) - TBD [LECTURER: FICTICIO_A]",
   ])("keeps the loss of %s within card A in AR-13", async (row) => {
     const a = [...first.slice(0, -1), "COURSE DESCRIPTION", "Evidencia."];
     const b = [
@@ -259,6 +265,46 @@ describe("private FU-06 course boundaries", () => {
     expect(text).toBe(await normalize(row.replace("FICTICIO", "OTRO")));
     expect(JSON.stringify(result) + text).not.toMatch(/FICTICIO|LECTURER/);
   });
+
+  it.each([
+    "Credits and pending (see LECTURER: FICTICIO_A) applications are listed in the annex.",
+    "Credits or unknown [COORDINATOR: FICTICIO_A] requirements are listed.",
+    "ECTS CREDIT VALUE (elective) LECTURER: FICTICIO_A / -",
+  ])(
+    "keeps both cards and the clean AR-13 text after removing %s",
+    async (row) => {
+      const a = [...first.slice(0, -1), "COURSE DESCRIPTION", "Evidencia."];
+      const b = [
+        ...second.slice(0, 3),
+        "ECTS CREDIT VALUE: 6",
+        ...second.slice(4),
+      ];
+      const pages = [[...a, row], b];
+      const result = await extract(pages);
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments).toEqual([]);
+      expect(result.privateCourseCards).toEqual(
+        (await extract([a, b])).privateCourseCards,
+      );
+      expect(
+        result.privateCourseCards?.map((card) => [
+          card.quality.needsReview,
+          card.quotes.filter((q) => q.field === "credits"),
+        ]),
+      ).toEqual([
+        [false, [{ field: "credits", page: 1, text: "ECTS CREDIT VALUE: 3" }]],
+        [false, [{ field: "credits", page: 2, text: "ECTS CREDIT VALUE: 6" }]],
+      ]);
+      const normalize = (pages: string[][]) =>
+        pazmanyConnector.normalizer.normalize({
+          bytes: buildSyntheticPdf({ pages }),
+          contentType: "application/pdf",
+          url: "https://example.test/catalogue.pdf",
+        });
+      expect(await normalize(pages)).toBe(await normalize([a, b]));
+      expect(JSON.stringify(result)).not.toContain("FICTICIO");
+    },
+  );
 
   it.each([
     ["/ CFU", true],
