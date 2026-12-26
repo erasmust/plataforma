@@ -227,6 +227,10 @@ describe("FU-06 · single-course PDF credits", () => {
     "+ 4 ects (elective)",
     "or 4 / 3 CP for the optional track",
     "and 4 ECTS [alternative]",
+    "or CP for the optional track",
+    "TBD (elective)",
+    "or TBD [alternative]",
+    "(elective): 4 ECTS",
   ])(
     "retains a lowercase declaration even after staff removal: %s",
     async (value) => {
@@ -694,9 +698,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.3");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.4");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.3",
+      "pazmany-itk-pdf-norm@1.3.4",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

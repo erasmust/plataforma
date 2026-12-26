@@ -18,9 +18,10 @@ const operatorChar = /[-−–—‑‒/=~∼…±≥≤≈×÷*<>]/.source;
 const symbol = `(?:[<>]=|${operatorChar})`;
 const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
-const missingValue =
-  /(?:n[./]?a\.?|not (?:applicable|available)\.?|none|null|tbd|tba|tbc|n\.? ?d\.?|variable|pending|unknown|[?.…-]+)$/
+const missingMarker =
+  /(?:n[./]?a\.?|not (?:applicable|available)\.?|none|null|tbd|tba|tbc|n\.? ?d\.?|variable|pending|unknown|[?.…-]+)/
     .source;
+const missingValue = `${missingMarker}$`;
 function extensionAfter(operator: string, value: string) {
   return `${operator} ?(?:$|${value}|${missingValue})`;
 }
@@ -51,20 +52,25 @@ export const pazmanyCreditContinuations = [
 // Check the entire coordinated phrase, including ranges and alternatives.
 // Consume one unit word at a time so multi-word units have a single reading.
 const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
-const trailingNote = String.raw`(?:\([^()]+\)|\[[^\]]+\])\.?$`;
-const joinedValue = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
+const note = String.raw`(?:\([^()]+\)|\[[^\]]+\])`;
+const trailingNote = String.raw`${note}\.?$`;
+const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
+const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
 // A detached plus joins phrases. An attached sign still introduces a value.
 const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension}|${extensionAfter(conjunction, joinedValue)})`;
+// The full label can also start a sentence. With that label, an alternative
+// reaching a credit unit warrants review even if free text follows the unit.
+const annotatedAlternative = String.raw`${conjunction} ?(?:${joinedExpression}${creditUnit}|ECTS|${otherUnit})\b`;
+const annotatedMissing = `(?:${conjunction} ?)?${missingMarker} ?${trailingNote}`;
+const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative}|${annotatedMissing})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.
 // Without explicit ECTS, retain the label so the exact check rejects the
 // entire declaration, even if a different row supplies a valid number.
 export const pazmanyCreditRule = {
-  // The full table label identifies a declaration on its own. Only shorter
-  // labels need the expression check to distinguish them from running prose.
   labelPattern: new RegExp(
-    String.raw`^(?:ECTS CREDIT VALUE\b|(?:ECTS )?CREDITS?\b(?=$|(?: (?:VALUE|POINTS?))? ?${valueStart}))`,
+    String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?=$|(?: (?:VALUE|POINTS?))? ?${valueStart}))`,
     "i",
   ),
   matchWholeLine: true,
