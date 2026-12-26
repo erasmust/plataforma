@@ -724,8 +724,13 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
   htmlCourseRows: {
     labels: [COURSE_LABEL, CODE_LABEL, TITLE_LABEL],
     codeSelector: CODE_SELECTOR,
-    isDoubtfulSelectorCode: (value) =>
-      value.includes("\n") || identityValueIssue(value) !== null,
+    codeKey(value, label) {
+      if (label && COURSE_LABEL.test(label))
+        return COURSE_PREFIX.exec(value)?.[1];
+      if (label && !CODE_LABEL.test(label)) return;
+      if (value.includes("\n") || identityValueIssue(value)) return;
+      return normalizeLine(value).toUpperCase();
+    },
     creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
     annotationLabels: [
       /^(?:academic\s+year|school|course\s+type)$/i,

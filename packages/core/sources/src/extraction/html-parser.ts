@@ -1772,21 +1772,28 @@ function captureCourseRows(
   let incompleteCredits = false;
   const tables = new Set<HTMLElement>();
   const codes = new Set<string>();
+  // Whole identifiers and possible digit runs are different comparisons.
+  // Neither a selector nor a reconstructed value can supply a missing ID.
+  const identifiers = new Set<string>();
   let ambiguous = false;
   let multipleCodes = false;
   const recordCodes = (text: string, label?: string) => {
+    const key = rules.codeKey(text, label);
+    if (key) identifiers.add(key);
+    else if (!label) ambiguous = true;
     const result = rules.inspectCodes(text, label);
-    multipleCodes ||= result.multiple;
+    multipleCodes ||= result.multiple || identifiers.size > 1;
     for (const code of result.codes) codes.add(code);
   };
   // The selector fallback can also disappear with an entire private row.
-  for (const node of root.querySelectorAll(rules.codeSelector)) {
-    const table = node.closest("table");
-    if (table && programmeTables.has(table)) continue;
-    const value = extractInlineLinesFromElement(node).join("\n");
-    recordCodes(value);
-    if (rules.isDoubtfulSelectorCode?.(value)) ambiguous = true;
-  }
+  const recordSelectors = (scope: HTMLElement, excludeLines?: RegExp[]) => {
+    for (const node of scope.querySelectorAll(rules.codeSelector)) {
+      const table = node.closest("table");
+      if (table && programmeTables.has(table)) continue;
+      recordCodes(extractInlineLinesFromElement(node, excludeLines).join("\n"));
+    }
+  };
+  recordSelectors(root);
   for (const row of rows) {
     const table = row.closest("table");
     const cells = readRowCells(row).map(({ node, text }) => ({
@@ -1878,6 +1885,8 @@ function captureCourseRows(
     pairs: KeyValuePair[],
     requireSelector: boolean,
   ): QualityIssue | null => {
+    if (multipleCodes || codes.size > 1)
+      return { field: "code", reason: "multiple_course_codes" };
     const identity = pairs.filter((pair) =>
       matchesAny(pair.label, rules.labels),
     );
@@ -1919,6 +1928,7 @@ function captureCourseRows(
   );
   return {
     checkCourseRows,
+    recordSelectors,
     checkIdentity,
     displacedPeriod,
     interruptedCredits: displacedCredits || displacedPeriod,
@@ -3004,6 +3014,8 @@ export function parseHtmlDocument(
     }
   }
 
+  // A surviving selector can itself have lost part of its original code.
+  courseRows?.recordSelectors(scopedRoot, profile.excludeLinePatterns);
   const finalizedSections = readHtmlSections(walk, customHeadingSet, {
     textAnchors,
     ids: courseSections?.ids,
