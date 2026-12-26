@@ -1,4 +1,9 @@
 import { type HTMLElement, parse } from "node-html-parser";
+import { withDeclarationEvidence } from "../../extraction/extractor.ts";
+import {
+  explicitLanguageList,
+  isMaterialNote,
+} from "../../extraction/html-declarations.ts";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -33,7 +38,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.2";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.8";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -52,8 +57,34 @@ const POLIMI_FOOTER_DATE_LINE_PATTERNS: readonly RegExp[] = [
 const POLIMI_INLINE_FOOTER_DATE_PATTERN =
   /\b(?:data|date|print\s+date|printed\s+on|generated\s+on|aggiornato\s+al)\s*:\s*(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?/gi;
 
-const POLIMI_LANGUAGE_SENTENCE_PATTERN =
-  /course\s+offered\s+in\s+([A-Za-z]+(?:\s*(?:\/|and|,)\s*[A-Za-z]+)*)/i;
+const LANGUAGE_LABEL =
+  /^(?:language(?:\s+of\s+instruction)?|teaching\s+language)\b/i;
+const INTERNATIONALIZATION =
+  /^information\s+in\s+english\s+to\s+support\s+internationalization\b/i;
+
+// A print stamp after a complete sentence is not part of the offer.
+const OFFER_FOOTER = new RegExp(
+  `\\.\\s+${POLIMI_INLINE_FOOTER_DATE_PATTERN.source}$`,
+  "i",
+);
+
+function parsePolimiLanguages(text: string, label: string) {
+  if (!INTERNATIONALIZATION.test(label)) return explicitLanguageList(text);
+  const offers = text
+    .trim()
+    .replace(OFFER_FOOTER, ".")
+    .replace(/\s+/g, " ")
+    .replace(/\.$/, "")
+    .split(/\. +/)
+    .filter((sentence) => !isMaterialNote(sentence));
+  if (!offers.length) return undefined;
+  if (offers.length !== 1) return null;
+  const match = /^course offered in ([^.()]+?)(?: *\(([^()]+)\))?$/i.exec(
+    offers[0] ?? "",
+  );
+  if (!match?.[1] || (match[2] && !isMaterialNote(match[2]))) return null;
+  return explicitLanguageList(match[1]);
+}
 
 const COURSE_LABEL = /^course$/i;
 const CODE_LABEL = /^(?:id\s+code|course\s+code|code)$/i;
@@ -71,6 +102,115 @@ function rowLabels(row: HTMLElement) {
   return row.children
     .filter((node) => node.tagName === "TH" || node.tagName === "TD")
     .map((node) => normalizePiiLabel(normalizeLine(node.text)).toLowerCase());
+}
+
+// Formatting can wrap a single value but cannot establish a second one.
+// Check the original tree: removing a heading or a contact can otherwise
+// turn a shared cell into what appears to be a clean record.
+function singleProgrammeValue(cell: HTMLElement): boolean {
+  let node = cell;
+  while (node.children.length) {
+    const child = node.children[0];
+    if (
+      !child ||
+      node.children.length !== 1 ||
+      !/^(?:A|SPAN|B|I|STRONG|EM|U|SMALL|DIV|P)$/.test(child.tagName) ||
+      child.getAttribute("role")?.toLowerCase() === "heading" ||
+      /^(?:mailto|tel):/i.test(child.getAttribute("href")?.trim() ?? "") ||
+      node.childNodes.some((part) => part !== child && normalizeLine(part.text))
+    )
+      return false;
+    node = child;
+  }
+  return Boolean(normalizeLine(node.text));
+}
+
+// A programme is not a trusted subtree. Keep only complete records under
+// the original column layout and independently labelled annotations. A
+// free-standing name, a new header or a shared cell proves neither.
+function programmeRecords(rows: readonly HTMLElement[]) {
+  const records = new Set<HTMLElement>();
+  const labels = Object.values(polimiExtractionProfile.fields).flatMap(
+    (rules) => rules.flatMap(({ labelPattern }) => labelPattern ?? []),
+  );
+  const annotation = (label: string) =>
+    /^note$/i.test(label) ||
+    labels.some((pattern) => pattern.exec(label)?.[0] === label);
+  let courseColumn = -1;
+  let awaitingValue = false;
+  // After a break in the grid, a repeated annotation no longer identifies
+  // an independent value. Do not select one of several possible matches.
+  let interrupted = false;
+  const recovered = new Map<string, HTMLElement>();
+  const recordAnnotation = (label: string, row: HTMLElement) => {
+    if (interrupted) {
+      const previous = recovered.get(label);
+      if (previous) {
+        records.delete(previous);
+        return;
+      }
+      recovered.set(label, row);
+    }
+    records.add(row);
+  };
+  for (const [index, { cells, width }] of layoutManifestoRows(rows).entries()) {
+    const row = rows[index];
+    const previous = rows[index - 1];
+    if (previous && !records.has(previous)) interrupted = true;
+    // A standalone heading can label the following row, even when that
+    // row would normally be read as a separate annotation.
+    const visible = cells.filter(({ node }) => normalizeLine(node.text));
+    if (!visible.length) continue;
+    const pending: boolean = awaitingValue;
+    const cell = visible.length === 1 ? visible[0]?.node : undefined;
+    const heading = cell?.querySelector("h1,h2,h3,h4,h5,h6,[role=heading]");
+    awaitingValue =
+      !!cell &&
+      (heading
+        ? normalizeLine(cell.text) === normalizeLine(heading.text)
+        : !pending &&
+          width === cells.reduce((n, c) => n + c.end - c.start, 0) &&
+          singleProgrammeValue(cell));
+    if (
+      !row ||
+      width !== cells.length ||
+      !cells.every(
+        ({ node, start, end, rowEnd }, i) =>
+          start === i &&
+          end === i + 1 &&
+          rowEnd === index + 1 &&
+          singleProgrammeValue(node),
+      )
+    )
+      continue;
+    const values = rowLabels(row);
+    if (
+      values.length === 2 &&
+      values.includes("course") &&
+      values.includes("programme")
+    ) {
+      courseColumn = values.indexOf("course");
+      interrupted = false;
+      recovered.clear();
+      records.add(row);
+      continue;
+    }
+    if (courseColumn < 0 || pending) continue;
+    if (values.length === 1) {
+      const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
+      if (pair?.[1] && annotation(pair[1].trim())) {
+        recordAnnotation(pair[1].trim(), row);
+        awaitingValue = false;
+      }
+    } else if (values.length === 2 && cells[1]?.node.tagName === "TD") {
+      const value = values[courseColumn] ?? "";
+      if (COURSE_PREFIX.test(value) || /^\d{5,8}$/.test(value))
+        records.add(row);
+      else if (values[0] && annotation(values[0]))
+        recordAnnotation(values[0], row);
+    }
+  }
+  return records;
 }
 
 const TEACHING_ROLE = /lecturer|docent[ei]|titolar[ei]/i;
@@ -168,7 +308,8 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.2",
+  version: "1.2.8",
+  collectLanguageEvidence: parsePolimiLanguages,
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: [
@@ -202,8 +343,18 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
     ],
     preserveCleanHtmlPunctuation: {
-      sectionHeadingPatterns: [LEARNING_OUTCOMES_HEADING, CONTENTS_HEADING],
-      labelPatterns: [LEARNING_OUTCOMES_LABEL, CONTENTS_LABEL],
+      sectionHeadingPatterns: [
+        LEARNING_OUTCOMES_HEADING,
+        CONTENTS_HEADING,
+        LANGUAGE_LABEL,
+        INTERNATIONALIZATION,
+      ],
+      labelPatterns: [
+        LEARNING_OUTCOMES_LABEL,
+        CONTENTS_LABEL,
+        LANGUAGE_LABEL,
+        INTERNATIONALIZATION,
+      ],
     },
   },
   fields: {
@@ -232,19 +383,10 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     ],
     period: [{ labelPattern: /^(?:period|semester)$/i }],
     languages: [
+      { labelPattern: LANGUAGE_LABEL, sectionHeadingPattern: LANGUAGE_LABEL },
       {
-        labelPattern:
-          /^(?:language(?:\s+of\s+instruction)?|teaching\s+language)$/i,
-      },
-      {
-        sectionHeadingPattern:
-          /^information\s+in\s+english\s+to\s+support\s+internationalization\b/i,
-        valuePattern: POLIMI_LANGUAGE_SENTENCE_PATTERN,
-      },
-      {
-        labelPattern:
-          /^information\s+in\s+english\s+to\s+support\s+internationalization$/i,
-        valuePattern: POLIMI_LANGUAGE_SENTENCE_PATTERN,
+        sectionHeadingPattern: INTERNATIONALIZATION,
+        labelPattern: INTERNATIONALIZATION,
       },
     ],
     learningOutcomes: [
@@ -263,6 +405,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     codeSelector: CODE_SELECTOR,
     creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
     teachingTables,
+    programmeRecords,
     isProgrammeHeader(row) {
       const headings = rowLabels(row);
       const programme = headings.indexOf("programme");
@@ -337,6 +480,18 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
   },
 };
 
+function normalizePolimiText(text: string) {
+  return text
+    .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
+    .split("\n")
+    .map((line) => normalizeLine(line))
+    .filter(
+      (line) =>
+        line && !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) => re.test(line)),
+    )
+    .join("\n");
+}
+
 // AR-13 must compare the same evidence as extraction without fingerprinting
 // redacted text. A doubtful match needs review even when the visible text ties.
 function normalizePolimi({ bytes, contentType }: NormalizeInput) {
@@ -352,23 +507,29 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
       parsed.document,
       polimiExtractionProfile.pii,
     );
-    const text = document.sections
-      .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text))
-      .join("\n")
-      .replace(POLIMI_INLINE_FOOTER_DATE_PATTERN, "")
-      .split("\n")
-      .map((line) => normalizeLine(line))
-      .filter(
-        (line) =>
-          line && !POLIMI_FOOTER_DATE_LINE_PATTERNS.some((re) => re.test(line)),
-      )
-      .join("\n");
-    return text
+    const general = parsed.sectionsWithProgrammes
+      ? sanitizeDocumentPii(
+          { ...parsed.document, sections: parsed.sectionsWithProgrammes },
+          polimiExtractionProfile.pii,
+        ).document
+      : document;
+    const text = normalizePolimiText(
+      general.sections
+        .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text))
+        .join("\n"),
+    );
+    const coverage = parsed.checkCourseSections?.(document);
+    // Even an empty partial projection must not fall back to the file hash.
+    return text || coverage?.partial
       ? {
-          text,
+          text: withDeclarationEvidence(
+            text,
+            document,
+            polimiExtractionProfile,
+            normalizePolimiText,
+          ),
           partial: Boolean(
-            parsed.checkCourseRows?.(document) ||
-              parsed.checkCourseSections?.(document).partial,
+            coverage?.partial || parsed.checkCourseRows?.(document),
           ),
         }
       : null;

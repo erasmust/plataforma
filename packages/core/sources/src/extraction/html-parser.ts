@@ -1,10 +1,16 @@
 import { HTMLElement, type Node, NodeType, parse } from "node-html-parser";
 import { originalHtmlSelectors } from "./html-anchors.ts";
 import {
+  isBoundedPeriodBody,
+  isCitableLanguageSubdivision,
+  isMaterialNote,
+} from "./html-declarations.ts";
+import {
   isBarePiiLabel,
   isInlinePiiLine,
   isWrappedNamePart,
   normalizePiiLabel,
+  scrubPiiText,
 } from "./pii.ts";
 import { normalizeLine } from "./text.ts";
 import type {
@@ -81,6 +87,8 @@ export type SelectorMatch = {
 
 export type ParsedHtmlResult = {
   document: StructuredDocument;
+  /** FU-09 only. Include the plan in the general text, never in field decisions. */
+  sectionsWithProgrammes?: StructuredSection[];
   checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
   checkCourseSections?: (clean: StructuredDocument) => {
     interrupted: Set<string>;
@@ -173,53 +181,115 @@ function assertHtmlDepth(root: HTMLElement): void {
   }
 }
 
-/** Redacts heading ranges in document order, including across nested wrappers. */
-function stripPiiHeadings(
+function headingLevel(element: HTMLElement, custom: ReadonlySet<HTMLElement>) {
+  if (HEADING_TAGS.has(element.tagName))
+    return Number(element.tagName.slice(1));
+  return custom.has(element) ? 2 : null;
+}
+
+// A DIV can group a private record or an independently labelled block. Its
+// closing tag alone cannot end the scope of a language declaration.
+function headingScope(
+  heading: HTMLElement,
   root: HTMLElement,
-  patterns?: RegExp[],
-  customHeadings: ReadonlySet<HTMLElement> = new Set(),
-  structuredFields?: StructuredFields,
-  excludeLinePatterns?: RegExp[],
+  purpose: "block" | "language" = "block",
+): HTMLElement {
+  let child = heading;
+  for (
+    let parent = child.parentNode;
+    parent && parent !== root;
+    parent = parent.parentNode
+  ) {
+    if (["SECTION", "ARTICLE", "ASIDE", "MAIN"].includes(parent.tagName))
+      return parent;
+    if (
+      purpose === "block" &&
+      parent.tagName === "DIV" &&
+      parent.childNodes.some(
+        (node) =>
+          node !== child &&
+          (node.nodeType === NodeType.ELEMENT_NODE || normalizeLine(node.text)),
+      )
+    )
+      return parent;
+    child = parent;
+  }
+  return root;
+}
+
+/** Redacts heading ranges in document order, including across nested wrappers. */
+function stripHeadingRanges(
+  root: HTMLElement,
+  customHeadings: ReadonlySet<HTMLElement>,
+  privateRange: (
+    element: HTMLElement,
+    title: string,
+    level: number,
+  ) => HTMLElement | "heading" | null,
+  options?: {
+    programmeTables?: ReadonlySet<HTMLElement>;
+    incompleteProgrammes?: ReadonlySet<HTMLElement>;
+    onWithheldProgramme: () => void;
+    isPeriodBlock: (node: HTMLElement) => boolean;
+  },
 ): number {
-  if (!patterns?.length) return 0;
-  let blockedLevel: number | null = null;
+  let blocked: { level: number; scope: HTMLElement } | null = null;
+  let possibleContinuation = false;
   let dropped = 0;
 
   const visit = (parent: HTMLElement): boolean => {
-    let keepParent = blockedLevel === null;
+    let keepParent = blocked === null && !possibleContinuation;
     parent.childNodes = parent.childNodes.filter((node) => {
       if (node.nodeType !== NodeType.ELEMENT_NODE) {
-        return blockedLevel === null;
+        return blocked === null && !possibleContinuation;
       }
 
       const element = node as HTMLElement;
-      const isHeading =
-        HEADING_TAGS.has(element.tagName) || customHeadings.has(element);
-      if (isHeading) {
+      if (options?.programmeTables?.has(element)) {
+        if (blocked !== null) options.onWithheldProgramme();
+        else {
+          keepParent = true;
+          // A heading in the final row can introduce free text outside the
+          // table. The confirmed rows do not release that continuation.
+          possibleContinuation ||= !!options.incompleteProgrammes?.has(element);
+        }
+        return blocked === null;
+      }
+      // The period can share a wrapper with another, still private heading.
+      if (possibleContinuation && options?.isPeriodBlock(element))
+        possibleContinuation = false;
+      const level = headingLevel(element, customHeadings);
+      if (level !== null) {
         const title = normalizeLine(element.text);
         if (title) {
-          const level = HEADING_TAGS.has(element.tagName)
-            ? Number(element.tagName.slice(1))
-            : 2;
-          if (blockedLevel !== null && level <= blockedLevel) {
-            blockedLevel = null;
+          possibleContinuation = false;
+          if (blocked && level <= blocked.level) {
+            blocked = null;
           }
-          const matchedHeading = structuredFields
-            ? structuredFields.classify(element, patterns, excludeLinePatterns)
-                .privateField
-            : matchesAny(title, patterns);
-          if (blockedLevel === null && matchedHeading) {
-            blockedLevel = level;
+          const scope = privateRange(element, title, level);
+          if (scope === "heading") {
+            dropped++;
+            // Keep the boundary. Removing the node would let the leaf-block
+            // reader collapse a following paragraph into its parent selector.
+            element.childNodes = [];
+            return blocked === null;
           }
-          if (blockedLevel !== null) dropped++;
+          if (!blocked && scope) blocked = { level, scope };
+          if (blocked !== null) dropped++;
         }
-        if (blockedLevel !== null) return false;
+        if (blocked !== null) return false;
       } else if (!visit(element)) {
         return false;
       }
       keepParent = true;
       return true;
     });
+    if (parent === blocked?.scope) {
+      blocked = null;
+      // Only a new heading or independently verified structure can separate
+      // a subsequent value from a staff entry split across containers.
+      possibleContinuation = !!options;
+    }
     return keepParent;
   };
 
@@ -1616,6 +1686,20 @@ function captureCourseRows(
     const table = header.closest("table");
     if (table) programmeTables.add(table);
   }
+  // Classify before the privacy passes can change column positions or
+  // erase a heading. A caption preceding the grid is not a plan record.
+  const incompleteProgrammes = new Set<HTMLElement>();
+  for (const table of programmeTables) {
+    const members = tableRows(table);
+    const records = rules.programmeRecords(members);
+    let inGrid = false;
+    for (const row of members) {
+      inGrid ||= programmeHeaders.has(row);
+      if (records.has(row)) continue;
+      privateRows.add(row);
+      if (inGrid) incompleteProgrammes.add(table);
+    }
+  }
   const creditRows = new Map<string, string>();
   let incompleteCredits = false;
   const tables = new Set<HTMLElement>();
@@ -1729,7 +1813,13 @@ function captureCourseRows(
       return { field: "code", reason: "unlocatable_evidence" };
     return rules.validate(identity);
   };
-  return { checkCourseRows, privateRows, privateTables, programmeTables };
+  return {
+    checkCourseRows,
+    privateRows,
+    privateTables,
+    programmeTables,
+    incompleteProgrammes,
+  };
 }
 
 type HtmlWalk = {
@@ -1738,6 +1828,12 @@ type HtmlWalk = {
   originalSelector: ((node: HTMLElement) => string | null | undefined) | null;
   selectorFor: (node: HTMLElement) => string | null;
   programmeTables?: ReadonlySet<HTMLElement>;
+  incompleteProgrammes?: ReadonlySet<HTMLElement>;
+  independentHeadings: Set<HTMLElement>;
+  languageScope?: (
+    heading: HTMLElement,
+    title: string,
+  ) => HTMLElement | undefined;
 };
 
 type ObservePair = (
@@ -1753,6 +1849,149 @@ function customHeadings({ scopedRoot, profile }: HtmlWalk) {
       scopedRoot.querySelectorAll(selector),
     ),
   );
+}
+
+// Check every heading before a table or definition list can flatten it into
+// prose. A range rejected here is absent from selectors, fragments and AR-13.
+function stripUnverifiedLanguageRanges(
+  walk: HtmlWalk,
+  headings: ReadonlySet<HTMLElement>,
+) {
+  const { profile, scopedRoot, programmeTables, languageScope } = walk;
+  const coverage = {
+    dropped: 0,
+    language: false,
+    programme: Boolean(walk.incompleteProgrammes?.size),
+  };
+  const parseLanguage = profile.collectLanguageEvidence;
+  if (!languageScope || typeof parseLanguage !== "function") return coverage;
+  const ids = new Map<HTMLElement | null, string>();
+  const sections = readHtmlSections(walk, headings, {
+    ids,
+    omitProgrammes: true,
+  });
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  const periodBlocks = new Set(
+    sections.flatMap((section) =>
+      profile.periodEvidence &&
+      !section.heading &&
+      section.selector &&
+      isBoundedPeriodBody(section, profile.fields.period)
+        ? [section.selector]
+        : [],
+    ),
+  );
+  let language:
+    | { level: number; scope: HTMLElement; block: HTMLElement }
+    | undefined;
+  coverage.dropped = stripHeadingRanges(
+    scopedRoot,
+    headings,
+    (node, title, level) => {
+      const section = byId.get(ids.get(node) ?? "");
+      // A heading flattened into a row cannot close a private range or
+      // establish an independent public section.
+      if (section && (!language || level <= language.level)) {
+        const scope = languageScope(node, title);
+        language = scope
+          ? { level, scope, block: headingScope(node, scopedRoot) }
+          : undefined;
+        return null;
+      }
+      if (!language) return null;
+      if (section && isCitableLanguageSubdivision(title, section.text))
+        return null;
+
+      // Outside the local block require separate evidence of independence.
+      // Inside the same semantic section an unknown subdivision may still
+      // qualify the offer even if it is in a different editorial wrapper.
+      let sameSection = false;
+      for (let parent = node.parentNode; parent; parent = parent.parentNode) {
+        if (parent === language.block) {
+          coverage.language = true;
+          return headingScope(node, scopedRoot);
+        }
+        if (parent === language.scope) sameSection = true;
+      }
+      if (section) {
+        const scope = languageScope(node, title);
+        if (scope) {
+          language = { level, scope, block: headingScope(node, scopedRoot) };
+          const exact = profile.fields.languages?.some(
+            ({ sectionHeadingPattern }) =>
+              sectionHeadingPattern?.exec(title)?.[0] === title,
+          );
+          if (exact && parseLanguage(section.text, title)) {
+            if (sameSection) walk.independentHeadings.add(node);
+            return null;
+          }
+          coverage.language = true;
+          return language.block;
+        }
+        // The preflight omits registered plans. Any remaining body is not
+        // vouched for by the plan's column structure.
+        if (
+          (programmeTables?.size &&
+            !section.text &&
+            /^(?:study )?plans?$/i.test(title)) ||
+          (/^(?:course )?materials$/i.test(title) &&
+            isMaterialNote(normalizeLine(section.text).replace(/\.$/, "")))
+        ) {
+          if (sameSection) walk.independentHeadings.add(node);
+          return null;
+        }
+        // A complete, independently labelled period can stand without its
+        // free heading. Never use that heading as a locator or as evidence.
+        if (
+          profile.periodEvidence &&
+          isBoundedPeriodBody(section, profile.fields.period)
+        ) {
+          if (sameSection) walk.independentHeadings.add(node);
+          return "heading";
+        }
+      }
+      if (sameSection) coverage.language = true;
+      return headingScope(node, scopedRoot);
+    },
+    {
+      programmeTables,
+      incompleteProgrammes: walk.incompleteProgrammes,
+      isPeriodBlock: (node) =>
+        periodBlocks.size > 0 && periodBlocks.has(walk.selectorFor(node) ?? ""),
+      onWithheldProgramme: () => {
+        coverage.programme = true;
+      },
+    },
+  );
+  return coverage;
+}
+
+// Compare multiplicities, not just selectors. Several declarations can share
+// one paragraph. Do not retain any of the original values in the inventory.
+function capturePeriodAnchors(walk: HtmlWalk) {
+  const { profile } = walk;
+  if (!walk.languageScope || !profile.periodEvidence) return;
+  const labels = profile.fields.period?.flatMap(({ labelPattern }) =>
+    labelPattern ? [labelPattern] : [],
+  );
+  const remaining = new Map<string | null, number>();
+  readHtmlSections(walk, customHeadings(walk), {
+    observePair(selector, _node, label) {
+      if (matchesAny(label, labels))
+        remaining.set(selector, (remaining.get(selector) ?? 0) + 1);
+    },
+  });
+  return (sections: StructuredSection[]) => {
+    for (const section of sections) {
+      for (const { label, selector } of section.pairs) {
+        const count = remaining.get(selector);
+        if (!count || !matchesAny(label, labels)) continue;
+        if (count === 1) remaining.delete(selector);
+        else remaining.set(selector, count - 1);
+      }
+    }
+    return remaining.size > 0;
+  };
 }
 
 // FU-09 removes rows, tables and inline nodes before building sections.
@@ -1817,7 +2056,23 @@ function captureCourseSections(walk: HtmlWalk) {
     string,
     { field: ExtractedFieldName; value: string | null; breaks: HTMLElement[] }
   >();
+  // FU-09 can remove an entire language row with a contact in any cell.
+  // Track only its original value anchor, never the withdrawn text.
+  const languageRules =
+    typeof profile.collectLanguageEvidence === "function"
+      ? profile.fields.languages
+      : undefined;
+  const isLanguageLabel = (label: string) =>
+    languageRules?.some(({ labelPattern }) => labelPattern?.test(label));
+  const languageCells = new Set<string | null>();
   const remember: ObservePair = (selector, node, label, value) => {
+    if (
+      (node.tagName === "TD" || node.tagName === "TH") &&
+      isLanguageLabel(label)
+    ) {
+      languageCells.add(selector);
+      return;
+    }
     const field = fieldFor(label, "labelPattern");
     if (!field || !value) return;
     const key = `${selector}|${label}`;
@@ -1835,12 +2090,24 @@ function captureCourseSections(walk: HtmlWalk) {
     observePair: remember,
   });
   const original = snapshot(originalIds);
-  const check = (parsed: StructuredSection[], clean: StructuredDocument) => {
+  const check = (
+    parsed: StructuredSection[],
+    clean: StructuredDocument,
+    withheldProgramme: boolean,
+  ) => {
     const fields = new Set<ExtractedFieldName>();
     const interrupted = new Set<string>();
     const withheld = new Set<string>();
     const mark = (heading: string | null, id?: string) => {
       if (id) interrupted.add(id);
+      // Some value rows have no label cell: their heading scopes the table.
+      if (
+        heading &&
+        languageRules?.some(({ sectionHeadingPattern }) =>
+          sectionHeadingPattern?.test(heading),
+        )
+      )
+        fields.add("languages");
       const field = heading && fieldFor(heading, "sectionHeadingPattern");
       if (field) {
         fields.add(field);
@@ -1891,8 +2158,11 @@ function captureCourseSections(walk: HtmlWalk) {
       }
     }
     const missing = new Map(labelled);
+    const missingLanguages = new Set(languageCells);
     for (const section of clean.sections) {
       for (const pair of section.pairs) {
+        if (pair.selector && isLanguageLabel(pair.label))
+          missingLanguages.delete(pair.selector);
         const field = fieldFor(pair.label, "labelPattern");
         if (!field) continue;
         const key = `${pair.selector}|${pair.label}`;
@@ -1907,6 +2177,7 @@ function captureCourseSections(walk: HtmlWalk) {
       }
     }
     for (const { field } of missing.values()) fields.add(field);
+    if (missingLanguages.size) fields.add("languages");
     const evidence = {
       ...clean,
       sections: clean.sections.filter((s) => !withheld.has(s.id)),
@@ -1916,7 +2187,10 @@ function captureCourseSections(walk: HtmlWalk) {
       fields,
       evidence,
       partial:
-        lostSeparator || fields.size > 0 || !!clean.ambiguousNameBoundary,
+        withheldProgramme ||
+        lostSeparator ||
+        fields.size > 0 ||
+        !!clean.ambiguousNameBoundary,
     };
   };
   return { ids, check };
@@ -2410,13 +2684,35 @@ export function parseHtmlDocument(
     }
   }
 
+  const languagePatterns = profile.fields.languages?.flatMap(
+    ({ sectionHeadingPattern }) =>
+      sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
   const walk: HtmlWalk = {
     scopedRoot,
     profile,
     originalSelector,
     selectorFor,
     programmeTables: courseRows?.programmeTables,
+    incompleteProgrammes: courseRows?.incompleteProgrammes,
+    independentHeadings: new Set(),
+    languageScope:
+      typeof profile.collectLanguageEvidence === "function"
+        ? (heading, title) => {
+            // Redaction can expose a previously obscured language label.
+            if (
+              !matchesAny(title, languagePatterns) &&
+              !matchesAny(
+                scrubPiiText(title, profile.pii).text,
+                languagePatterns,
+              )
+            )
+              return undefined;
+            return headingScope(heading, scopedRoot, "language");
+          }
+        : undefined,
   };
+  const missingPeriod = capturePeriodAnchors(walk);
   const courseSections = courseRows ? captureCourseSections(walk) : undefined;
 
   // Layer 1 PII removal: strip declared PII selectors completely before reading text.
@@ -2477,13 +2773,24 @@ export function parseHtmlDocument(
     nameRoles,
     structuredInlineFields,
   );
-  droppedPiiSectionsCount += stripPiiHeadings(
-    scopedRoot,
-    profile.pii?.sectionHeadingPatterns,
-    customHeadingSet,
-    structuredInlineFields,
-    profile.excludeLinePatterns,
-  );
+  const staffHeadings = profile.pii?.sectionHeadingPatterns;
+  if (staffHeadings?.length)
+    droppedPiiSectionsCount += stripHeadingRanges(
+      scopedRoot,
+      customHeadingSet,
+      (element, title) =>
+        (
+          structuredInlineFields
+            ? structuredInlineFields.classify(
+                element,
+                staffHeadings,
+                profile.excludeLinePatterns,
+              ).privateField
+            : matchesAny(title, staffHeadings)
+        )
+          ? scopedRoot
+          : null,
+    );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =
@@ -2506,6 +2813,7 @@ export function parseHtmlDocument(
       structuredInlineFields,
     );
 
+  let sectionsWithProgrammes: StructuredSection[] | undefined;
   if (courseRows && profile.htmlCourseRows) {
     // Let the standard privacy guards inspect the original table layout first.
     for (const table of courseRows.privateTables) {
@@ -2526,12 +2834,17 @@ export function parseHtmlDocument(
       row.remove();
       droppedPiiInlineZonesCount++;
     }
-    // Remove before walking sections: even plain table text can become
-    // contents or learning outcomes. AR-13 retains only the sanitized rows.
-    if (purpose === "extract") {
-      for (const table of courseRows.programmeTables) {
-        if (!courseRows.privateTables.has(table)) table.remove();
-      }
+  }
+  const withheld = stripUnverifiedLanguageRanges(walk, customHeadingSet);
+  droppedPiiSectionsCount += withheld.dropped;
+  if (courseRows) {
+    // Save the general text before removing plans. Both purposes then use
+    // the same DOM, sections and coverage checks for academic evidence.
+    if (purpose === "normalize" && courseRows.programmeTables.size) {
+      sectionsWithProgrammes = readHtmlSections(walk, customHeadingSet, {});
+    }
+    for (const table of courseRows.programmeTables) {
+      if (!courseRows.privateTables.has(table)) table.remove();
     }
   }
 
@@ -2539,16 +2852,16 @@ export function parseHtmlDocument(
     textAnchors,
     ids: courseSections?.ids,
   });
-
   const ambiguousNameBoundary =
     droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
   return {
+    ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),
     ...(courseRows ? { checkCourseRows: courseRows.checkCourseRows } : {}),
     ...(courseSections
       ? {
           checkCourseSections: (clean: StructuredDocument) =>
-            courseSections.check(finalizedSections, clean),
+            courseSections.check(finalizedSections, clean, withheld.programme),
         }
       : {}),
     document: {
@@ -2559,6 +2872,10 @@ export function parseHtmlDocument(
       droppedPiiSectionsCount,
       droppedPiiTableColumnsCount,
       droppedPiiInlineZonesCount,
+      ...(withheld.language ? { withheldLanguageSubdivision: true } : {}),
+      ...(missingPeriod?.(finalizedSections)
+        ? { withheldPeriodDeclaration: true }
+        : {}),
       ...(ambiguousNameBoundary ? { ambiguousNameBoundary: true } : {}),
     },
     querySelectorAll: (
@@ -2609,20 +2926,44 @@ function readHtmlSections(
     originalSelector,
     selectorFor,
     programmeTables,
+    independentHeadings,
+    languageScope,
   }: HtmlWalk,
   customHeadingSet: ReadonlySet<HTMLElement>,
   {
     textAnchors,
     ids,
     observePair,
+    omitProgrammes,
   }: {
     textAnchors?: Map<string, RawHtmlSectionAnchors>;
     ids?: Map<HTMLElement | null, string>;
     observePair?: ObservePair;
+    omitProgrammes?: boolean;
   },
 ) {
-  const collectDeclarations =
-    profile.periodEvidence || profile.collectLanguageEvidence;
+  // Course identity and credit guards compare original row selectors. Opting
+  // into language parsing must only switch the relevant pairs to cell anchors.
+  const declarationLabels =
+    typeof profile.collectLanguageEvidence === "function"
+      ? profile.fields.languages?.flatMap(({ labelPattern }) =>
+          labelPattern ? [labelPattern] : [],
+        )
+      : undefined;
+  const fieldLabels = declarationLabels
+    ? [
+        ...Object.values(profile.fields).flatMap((rules) =>
+          rules.flatMap(({ labelPattern }) =>
+            labelPattern ? [labelPattern] : [],
+          ),
+        ),
+        ...(profile.pii?.inlineLabelPatterns ?? []),
+      ]
+    : undefined;
+  const collectDeclarations = (label: string) =>
+    profile.periodEvidence ||
+    profile.collectLanguageEvidence === true ||
+    matchesAny(label, declarationLabels);
   const languageRules = textAnchors ? (profile.fields.languages ?? []) : [];
   const languageLabels = languageRules.flatMap(({ labelPattern }) =>
     labelPattern ? [labelPattern] : [],
@@ -2643,7 +2984,8 @@ function readHtmlSections(
 
   // Both passes use fresh state and the same section boundaries.
   const sections: StructuredSection[] = [];
-  const headingStack: { level: number; title: string }[] = [];
+  const headingStack: { level: number; title: string; scope?: HTMLElement }[] =
+    [];
 
   let currentSection: StructuredSection | null = null;
   let languageContainer: HTMLElement | null = null;
@@ -2809,7 +3151,7 @@ function readHtmlSections(
           ? selectorFor(valueNode)
           : selector;
     const anchorPair =
-      collectDeclarations ||
+      collectDeclarations(label) ||
       isLanguage ||
       matchesAny(label, profile.htmlCourseRows?.labels);
     const preservePairLine = matchesAny(
@@ -2867,12 +3209,17 @@ function readHtmlSections(
   };
 
   const visitElement = (el: HTMLElement) => {
+    if (omitProgrammes && programmeTables?.has(el)) return;
     const tag = (el.tagName ?? "").toUpperCase();
 
     if (HEADING_TAGS.has(tag) || customHeadingSet.has(el)) {
       if (profile.originalHtmlAnchors && originalSelector?.(el) === undefined)
         return;
       const title = normalizeLine(el.text);
+      // Separate just this verified block, even if its title was withheld.
+      // Later reservations can still qualify the enclosing declaration.
+      const independent = independentHeadings.has(el);
+      if (independent) currentSection = null;
       if (!title) return;
       const level = HEADING_TAGS.has(tag)
         ? Number.parseInt(tag.slice(1), 10)
@@ -2898,11 +3245,12 @@ function readHtmlSections(
       ) {
         languageContainer = null;
       }
-      headingStack.push({ level, title });
+      const scope = languageScope?.(el, title);
+      if (!independent || scope) headingStack.push({ level, title, scope });
       const section = ensureSection(
         title,
         selectorFor(el),
-        headingStack.map((h) => h.title),
+        independent ? [title] : headingStack.map((h) => h.title),
       );
       ids?.set(el, section.id);
       if (languageContainer) {
@@ -3078,8 +3426,6 @@ function readHtmlSections(
               : text.length + 3;
           return offset;
         });
-        const valueSelector = (node: HTMLElement) =>
-          collectDeclarations ? selectorFor(node) : sel;
         if (cells.length === 2 || alternatingPairs) {
           for (let i = 0; i < cells.length; i += 2) {
             const label = cells[i];
@@ -3091,13 +3437,14 @@ function readHtmlSections(
               cells.length === 2 ||
               (label.text.length <= 60 && !label.text.includes("\n"))
             ) {
+              const anchorCells = collectDeclarations(key);
               addPair(
                 sec,
                 key,
                 value.text,
-                valueSelector(value.node),
+                anchorCells ? selectorFor(value.node) : sel,
                 column,
-                valueSelector(label.node),
+                anchorCells ? selectorFor(label.node) : sel,
                 value.node,
               );
             }
@@ -3185,6 +3532,7 @@ function readHtmlSections(
     if (!hasStructuredDescendants && BLOCK_TAGS.has(tag)) {
       const sel = selectorFor(el);
       const anchors: HtmlTextAnchor[] = [];
+      const blocks: HTMLElement[] = [];
       const lines = extractInlineLinesFromElement(
         el,
         profile.excludeLinePatterns,
@@ -3192,12 +3540,31 @@ function readHtmlSections(
         undefined,
         languageContainer && insideLanguageContainer(el)
           ? (block, list) => anchors.push(nodeAnchor(block, list))
-          : undefined,
+          : declarationLabels
+            ? (block) => blocks.push(block)
+            : undefined,
       );
       if (lines.length > 0) {
         const sec = getOrCreateDefaultSection(sel);
+        let languagePair: KeyValuePair | undefined;
         for (const [index, line] of lines.entries()) {
+          const before = sec.pairs.length;
           addLine(sec, line, sel, el, anchors[index]);
+          if (!declarationLabels) continue;
+          // A colon in a wrapped condition does not start a new field.
+          // Keep the original lines intact for the subsequent redaction pass.
+          const pair = sec.pairs.length > before ? sec.pairs.at(-1) : undefined;
+          if (pair && matchesAny(pair.label, declarationLabels)) {
+            languagePair = pair;
+          } else if (
+            languagePair &&
+            blocks[index] === blocks[index - 1] &&
+            !matchesAny(pair?.label ?? line, fieldLabels)
+          ) {
+            languagePair.value += `\n${line}`;
+          } else {
+            languagePair = undefined;
+          }
         }
       }
       return;
@@ -3221,6 +3588,13 @@ function readHtmlSections(
               : undefined,
           );
         }
+      }
+    }
+    if (languageScope) {
+      const ended = headingStack.findIndex(({ scope }) => scope === el);
+      if (ended >= 0) {
+        headingStack.length = ended;
+        currentSection = null;
       }
     }
   };

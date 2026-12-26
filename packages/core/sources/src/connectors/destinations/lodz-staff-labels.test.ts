@@ -75,10 +75,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.2");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.2");
+    expect(lodzExtractionProfile.version).toBe("1.3.8");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.8");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.2",
+      "lodz-sylabus-html-norm@1.3.8",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,7 +95,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.2",
+      "rules@1.0.0+lodz-sylabus-html@1.3.8",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -2647,5 +2647,100 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       expect.soft(actual.fileSha256).not.toBe(clean.fileSha256);
       expect.soft(actual.normalizedTextSha256).toBe(clean.normalizedTextSha256);
     }
+  });
+});
+
+describe("FU-10 · conditional languages and conflicting period evidence", () => {
+  const buildLodzGuide = (options: {
+    language?: string;
+    periodCells?: string;
+  }) =>
+    lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Software Verification</div>
+      <h2>Basic information</h2>
+      <dl>
+        <dt>Course code</dt><dd>W02-SYN-001</dd>
+        <dt>Language of instruction</dt><dd>${options.language ?? "English"}</dd>
+        <dt>Course coordinator</dt><dd>SYNTHETIC-LODZ-STAFF</dd>
+      </dl>
+      <table><tr>
+        ${options.periodCells ?? `<td><div class="row_header">Period</div><div>Semester 3</div></td>`}
+        <td><div class="row_header">Total ECTS points</div><div>5</div></td>
+      </tr></table>
+      <h2>Course contents</h2>
+      <p>Static analysis and model checking.</p>
+    </main></body></html>`);
+
+  it.each([
+    "English if requested",
+    "English on request",
+    "English upon request",
+    "English if required",
+    "English, if necessary",
+    "English at request",
+    "English, conditionally",
+  ])(
+    "flags conditional language declaration %j for review without asserting it",
+    async (rawLanguage) => {
+      const extraction = await extractDocument(
+        buildLodzGuide({ language: rawLanguage }),
+        lodzExtractionProfile,
+      );
+
+      expect(extraction.fields.languages).toEqual([]);
+      expect(extraction.qualityReport.needsReview).toBe(true);
+      expect(extraction.qualityReport.doubtfulFields).toContainEqual({
+        field: "languages",
+        reason: "conditional_language",
+      });
+      expect(extraction.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      const languageFragments = extraction.fragments.filter(
+        (fragment) => fragment.field === "languages",
+      );
+      expect(languageFragments).toHaveLength(1);
+      expect(languageFragments[0]?.text).toBe(rawLanguage);
+    },
+  );
+
+  it("fails closed on conflicting period declarations with parity to AGH", async () => {
+    const sample = buildLodzGuide({
+      periodCells: `
+        <td><div class="row_header">Period</div><div>Semester 3</div></td>
+        <td><div class="row_header">Semester</div><div>Semester 4</div></td>
+      `,
+    });
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+
+    expect(extraction.fields.period).toBeNull();
+    expect(extraction.qualityReport.needsReview).toBe(true);
+    expect(extraction.qualityReport.doubtfulFields).toContainEqual({
+      field: "period",
+      reason: "conflicting_values",
+    });
+    expect(extraction.qualityReport.reasons).toContain(
+      "doubtful:period:conflicting_values",
+    );
+    expect(
+      extraction.fragments
+        .filter((fragment) => fragment.field === "period")
+        .map((fragment) => fragment.text),
+    ).toEqual(["Semester 3", "Semester 4"]);
+  });
+
+  it("keeps agreed repeated period declarations without spurious review flags", async () => {
+    const sample = buildLodzGuide({
+      periodCells: `
+        <td><div class="row_header">Period</div><div>Semester 3</div></td>
+        <td><div class="row_header">Semester</div><div>Semester 3</div></td>
+      `,
+    });
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+
+    expect(extraction.fields.period).toBe("Semester 3");
+    expect(extraction.qualityReport.needsReview).toBe(false);
   });
 });

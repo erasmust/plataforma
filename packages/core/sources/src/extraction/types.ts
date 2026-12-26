@@ -80,6 +80,10 @@ export type StructuredDocument = {
   droppedPiiInlineZonesCount?: number;
   /** A possible personal continuation was withheld without a structural end marker. */
   ambiguousNameBoundary?: boolean;
+  /** A language subsection could not be separated from possible staff data. */
+  withheldLanguageSubdivision?: true;
+  /** A private HTML range contained a period that cannot be compared. */
+  withheldPeriodDeclaration?: true;
   /** Transient candidate text for a repeated interior top-margin header. */
   pdfRunningHeaderCandidate?: string;
 };
@@ -136,6 +140,12 @@ export type RawHtmlSectionAnchors = {
   hasSectionLabel: boolean;
   withinSection?: boolean;
 };
+
+/** Return a complete list, null for doubtful evidence, or undefined for unrelated text. */
+export type HtmlLanguageParser = (
+  text: string,
+  label: string,
+) => string | null | undefined;
 
 export type HtmlLanguageDeclaration = {
   text: string;
@@ -372,6 +382,8 @@ export type ConnectorExtractionProfile = {
     labels: RegExp[];
     creditLabels: RegExp[];
     isProgrammeHeader: (row: HTMLElement) => boolean;
+    /** Original rows eligible for the general text only, before redaction. */
+    programmeRecords: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     containsContact: (text: string) => boolean;
     codeSelector: string;
@@ -435,7 +447,7 @@ export type ConnectorExtractionProfile = {
     comparisonKey?: (text: string) => string;
   };
   /** Read and compare all HTML language declarations with original structural anchors. */
-  collectLanguageEvidence?: boolean;
+  collectLanguageEvidence?: boolean | HtmlLanguageParser;
   /** Select language declarations and qualifiers from sanitized HTML evidence. */
   selectHtmlLanguageDeclarations?: (
     document: StructuredDocument,

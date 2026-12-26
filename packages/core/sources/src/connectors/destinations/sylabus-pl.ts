@@ -1,4 +1,6 @@
 import { parse } from "node-html-parser";
+import { withDeclarationEvidence } from "../../extraction/extractor.ts";
+import { explicitLanguageList } from "../../extraction/html-declarations.ts";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -27,8 +29,10 @@ export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 export const LODZ_MIN_INTERVAL_SECONDS = 5;
 export const LODZ_DEFAULT_BASE_URL = "https://sylabus.p.lodz.pl";
 export const LODZ_LEGAL_NOTICE_URL = "https://p.lodz.pl/en/node/595";
-const LODZ_PROFILE_VERSION = "1.3.2";
+const LODZ_PROFILE_VERSION = "1.3.8";
 export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
+const LODZ_LANGUAGE_LABEL =
+  /^(?:lecture\s+languages?|language\s+of\s+instruction|teaching\s+language)\b/i;
 
 const LODZ_PROGRAMME_BOARD_EN =
   "(?:(?:chair(?:s|m[ae]n|wom[ae]n|persons?)?|head(?:s)?)\\s+of\\s+(?:the\\s+)?(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)|(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)\\s+chair(?:s|m[ae]n|wom[ae]n|persons?)?)";
@@ -243,8 +247,11 @@ function staffListNormalizer(
         .map((line) => normalizeLine(line))
         .filter(Boolean)
         .join("\n");
-      const partial = !!parsed.ambiguousNameBoundary;
-      return text || partial ? { text, partial } : null;
+      const partial =
+        !!parsed.ambiguousNameBoundary || !!parsed.withheldPeriodDeclaration;
+      return text || partial
+        ? { text: withDeclarationEvidence(text, document, profile), partial }
+        : null;
     } catch {
       return null;
     }
@@ -301,26 +308,47 @@ export const aghExtractionProfile: ConnectorExtractionProfile = {
   periodEvidence: {},
 };
 
-export const lodzExtractionProfile: ConnectorExtractionProfile =
-  createSylabusPlExtractionProfile({
-    profileId: LODZ_CONNECTOR_ID,
-    version: LODZ_PROFILE_VERSION,
-    headingSelectors: [".table-responsive > span.cc-table-header"],
-    // Exclude Lodz academic-responsibility labels (e.g. Chair of the Programme Board)
-    // and their English/Polish/bilingual variants across labels, columns and inline text.
-    extraPiiLabels: [LODZ_STAFF_ROLE_LABEL],
-    extraPiiInlineLinePatterns: [
-      LODZ_STAFF_ROLE_INLINE,
-      LODZ_PROGRAMME_BOARD_INLINE_VALUE,
+const lodzBase = createSylabusPlExtractionProfile({
+  profileId: LODZ_CONNECTOR_ID,
+  version: LODZ_PROFILE_VERSION,
+  headingSelectors: [".table-responsive > span.cc-table-header"],
+  // Exclude Lodz academic-responsibility labels (e.g. Chair of the Programme Board)
+  // and their English/Polish/bilingual variants across labels, columns and inline text.
+  extraPiiLabels: [LODZ_STAFF_ROLE_LABEL],
+  extraPiiInlineLinePatterns: [
+    LODZ_STAFF_ROLE_INLINE,
+    LODZ_PROGRAMME_BOARD_INLINE_VALUE,
+  ],
+  // Staff names also appear as authors or under academic-responsibility headings.
+  extraPiiSectionHeadingPatterns: [
+    /^research and publications$/i,
+    LODZ_PROGRAMME_BOARD_HEADING,
+    LODZ_STAFF_ROLE_HEADING,
+  ],
+  htmlStructuredInlineFields: true,
+});
+
+export const lodzExtractionProfile: ConnectorExtractionProfile = {
+  ...lodzBase,
+  periodEvidence: {},
+  collectLanguageEvidence: explicitLanguageList,
+  fields: {
+    ...lodzBase.fields,
+    languages: [
+      {
+        labelPattern: LODZ_LANGUAGE_LABEL,
+        sectionHeadingPattern: LODZ_LANGUAGE_LABEL,
+      },
     ],
-    // Staff names also appear as authors or under academic-responsibility headings.
-    extraPiiSectionHeadingPatterns: [
-      /^research and publications$/i,
-      LODZ_PROGRAMME_BOARD_HEADING,
-      LODZ_STAFF_ROLE_HEADING,
-    ],
-    htmlStructuredInlineFields: true,
-  });
+  },
+  pii: {
+    ...lodzBase.pii,
+    preserveCleanHtmlPunctuation: {
+      labelPatterns: [LODZ_LANGUAGE_LABEL],
+      sectionHeadingPatterns: [LODZ_LANGUAGE_LABEL],
+    },
+  },
+};
 
 export const aghConnector: SourceConnector<typeof AGH_CONNECTOR_ID> =
   createSylabusPlConnector({
