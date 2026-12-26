@@ -503,7 +503,7 @@ describe("FU-09 · physical credit pairs and course identity", () => {
       [identity, amount + credit],
       [identity, amount.replace("<td>", '<td colspan="2">')],
       [identity.replace("<td>", '<td rowspan="2">'), amount],
-      [identity, "</table><table>" + amount],
+      [identity, `</table><table>${amount}`],
     ])("withholds unproven attribution %#", async (identity, credits) => {
       await withheld(guide({ before, identity, credits }));
     });
@@ -512,37 +512,41 @@ describe("FU-09 · physical credit pairs and course identity", () => {
       await withheld(guide({ before: shift, identity }));
     });
 
-    it("does not project a different column or an earlier note with the same amount", async () => {
-      const input = guide({
-        before: "",
-        identity: identity + row("Note", cfu[1]),
-      });
-      const { document } = await extractDocument(
-        input,
-        polimiExtractionProfile,
-      );
-      const parsed = parseHtmlDocument(input.bytes, polimiExtractionProfile);
-      const project = () =>
-        projectHtmlEvidence("", document, polimiExtractionProfile, parsed);
-      const section = document.sections[0];
-      const pair = section?.pairs.find((p) => p.label === cfu[0]);
-      const anchor = parsed.document.sections[0]?.pairs.find(
-        (p) => p.label === cfu[0],
-      )?.htmlValueAnchor;
-      if (!section || !pair || !anchor) throw new Error("Missing credit pair");
-      anchor.column++;
-      expect(project()).toEqual({ text: "", partial: true });
-      anchor.column--;
-      pair.valueOffset = section.text.indexOf(cfu[1]);
-      expect(project()).toEqual({ text: "", partial: true });
-    });
+    it.each([["ID Code", "054443"], cfu] as const)(
+      "does not project a different column or an earlier note for %s",
+      async (label, value) => {
+        const input = guide({
+          before: "",
+          identity: row("Note", value) + identity,
+        });
+        const { document } = await extractDocument(
+          input,
+          polimiExtractionProfile,
+        );
+        const parsed = parseHtmlDocument(input.bytes, polimiExtractionProfile);
+        const project = () =>
+          projectHtmlEvidence("", document, polimiExtractionProfile, parsed);
+        const section = document.sections[0];
+        const pair = section?.pairs.find((p) => p.label === label);
+        const anchor = parsed.document.sections[0]?.pairs.find(
+          (p) => p.label === label,
+        )?.htmlValueAnchor;
+        if (!section || !pair || !anchor)
+          throw new Error("Missing course pair");
+        expect(pair.valueOffset).toBeGreaterThan(section.text.indexOf(value));
+        anchor.column++;
+        expect(project()).toEqual({ text: "", partial: true });
+        anchor.column--;
+        pair.valueOffset = section.text.indexOf(value);
+        expect(project()).toEqual({ text: "", partial: true });
+      },
+    );
 
     it("does not accept a cell displaced by a previous row span", async () => {
       await withheld(
         guide({
           before,
-          identity:
-            identity + '<tr><td rowspan="2">Note</td><td>Other</td></tr>',
+          identity: `${identity}<tr><td rowspan="2">Note</td><td>Other</td></tr>`,
         }),
       );
     });
