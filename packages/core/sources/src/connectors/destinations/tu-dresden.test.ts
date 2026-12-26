@@ -1258,7 +1258,8 @@ async function checkPdfEvidence(
   const fingerprint = await computeFingerprints(input, normalizer);
   const text = result.document.pages.flatMap((p) => p.lines).join("\n");
   expect(projection?.text).toBe(text);
-  expect(await normalizer.normalize(input)).toBe(text);
+  const normalized = await normalizer.normalize(input);
+  expect(normalized).toBe(text);
   expect(fingerprint.normalizedTextSha256).toBe(sha256Hex(text));
   const pairs = result.document.sections.flatMap((s) => s.pairs);
   for (const surface of [
@@ -1266,11 +1267,14 @@ async function checkPdfEvidence(
     result.fragments,
     pairs,
     result.document,
+    normalized,
     projection,
   ]) {
-    expect(JSON.stringify(surface)).not.toMatch(
-      /Ficticio|Fabulado|Vertretung|Dozent|Lecturer|example\.test/i,
-    );
+    expect
+      .soft(JSON.stringify(surface))
+      .not.toMatch(
+        /Ficticio|Fabulado|Vertretung|Dozent|Lecturer|example\.test/i,
+      );
   }
 
   const quotes = result.fragments.filter((f) => f.field === field);
@@ -1339,6 +1343,17 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       first: ["Dozent/in", "Ficticio Uno"],
       second: ["Ficticio Dos (Vertretung)"],
     },
+    ...[
+      "Dozent/–in",
+      "Dozent / — in",
+      "Verantwortliche/–r Dozent/–in",
+      "Ansprechpartner/—in",
+    ].map((label) => ({
+      id: `RoleEnDash ${label}`,
+      first: [`Studierende prüfen Ergebnisse. ${label}: Ficticio Uno`],
+      prefix: "Studierende prüfen Ergebnisse.",
+      second: ["Inhalte", "Ficticio Dos (Vertretung)"],
+    })),
     ...[
       "Dozent/-in",
       "Dozent / -in",
@@ -1633,6 +1648,72 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     "Object-oriented design, patterns and modular testing.",
   ];
 
+  it.each([
+    ["Lehrsprache: Englisch", false],
+    ["Unterrichtssprache: Englisch.", true],
+    ["Lehrsprache Englisch", true],
+  ] as const)(
+    "DedicatedAfterStaff keeps only the field in %s (page break %s)",
+    async (field, wrap) => {
+      const first = [
+        ...start.slice(0, -1),
+        "Teaching and learning methods",
+        "Responsible lecturer: Prof. Ficticio Uno, ficticio@example.test",
+        field,
+      ];
+      const tail = ["Ficticio Dos (Vertretung)", ...end];
+      const pages = wrap ? [first, tail] : [[...first, ...tail]];
+      const { result, projection, fingerprint } = await checkPdfEvidence(
+        pages,
+        "languages",
+        [{ page: 1, text: "Englisch" }],
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(projection?.partial).toBe(true);
+      expect(fingerprint.normalizerVersion).toBe(
+        `${normalizer.version}+partial`,
+      );
+      const renamed = await computeFingerprints(
+        {
+          ...source,
+          bytes: buildSyntheticPdf({
+            author: "Ficticio Metadata",
+            pages: pages.map((rows) =>
+              rows.map((row) => row.replaceAll("Ficticio", "Fabulado")),
+            ),
+          }),
+        },
+        normalizer,
+      );
+      expect(renamed.fileSha256).not.toBe(fingerprint.fileSha256);
+      expect(renamed.normalizedTextSha256).toBe(
+        fingerprint.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each(["Responsible lecturer", "Modulverantwortliche"])(
+    "guards a dedicated language value after a private %s section",
+    async (role) => {
+      const { result, projection } = await checkPdfEvidence(
+        [
+          [
+            role,
+            "Ficticio Uno",
+            "Lehrsprache: Ficticio Dos",
+            "Ficticio Tres (Vertretung)",
+            ...end,
+          ],
+        ],
+        "languages",
+        [],
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
   it("keeps the complete integration fixture without a spurious review", async () => {
     const { result, projection } = await checkPdfEvidence(
       [[...start, "Language: GER / ENG", ...end]],
@@ -1730,6 +1811,64 @@ describe("FU-08 · qualified teaching language", () => {
   const englishMethods = "Teaching and learning methods";
   const englishDeclaration = "The language of instruction is English";
   const englishCondition = "if enough participants speak English.";
+
+  it.each([
+    [
+      englishMethods,
+      "Discuss the example, e.g. the teaching language is English.",
+    ],
+    [englishMethods, "Consider, i. e.\nthe teaching language is English."],
+    [methods, "Beispiel, z. B. die Unterrichtssprache ist Englisch."],
+    [methods, "Beispiel, bspw. die Lehrsprache ist Englisch."],
+  ])("AbbrExample retains the introduction in %s / %s", async (label, text) => {
+    await checkConditionalLanguage(
+      [[label, ...text.split("\n")]],
+      [{ page: 1, text }],
+    );
+  });
+
+  it.each([
+    [englishMethods, "Teaching and"],
+    ["Teaching and", englishMethods],
+    ["Forms of teaching", "Teaching and"],
+    [englishMethods, methods],
+  ])(
+    "MixedHeading follows a qualification from %s to %s",
+    async (first, next) => {
+      const opening = "The teaching language is English.";
+      const tail = "If enrollment is low, it switches to German.";
+      await checkConditionalLanguage(
+        [
+          [first, opening],
+          [next, tail],
+        ],
+        [
+          { page: 1, text: opening },
+          { page: 2, text: tail },
+        ],
+      );
+    },
+  );
+
+  it.each([
+    "French is used on request.",
+    "Portuguese is also used.",
+    "Scottish Gaelic is used instead.",
+    "Französisch wird auf Anfrage verwendet.",
+    "It switches to Spanish.",
+  ])("FrenchContinuation keeps the alternative in %s", async (tail) => {
+    const opening = "The teaching language is English.";
+    await checkConditionalLanguage(
+      [
+        [englishMethods, opening],
+        [englishMethods, tail],
+      ],
+      [
+        { page: 1, text: opening },
+        { page: 2, text: tail },
+      ],
+    );
+  });
 
   it("cites the whole condition through multiple reprinted headings", async () => {
     const opening = `${englishDeclaration}.`;
