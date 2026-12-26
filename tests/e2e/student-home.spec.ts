@@ -10,8 +10,8 @@ import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
 
 // Student home (M6-04). A new account sees the headline, the next step and
 // «Empieza aquí»; with the fictitious scenario of seed:demo (M6-03b) it sees
-// the destination tabs, the credit balance, the matrix and the evidence,
-// which opens in a bottom sheet on a phone. Every state is
+// the destinations, the credit balance, the activity and the evidence, which
+// opens in a side panel, or in a bottom sheet on a phone. Every state is
 // covered by the unit tests of _home and the seed:demo integration test.
 
 test.afterAll(async () => {
@@ -135,7 +135,7 @@ for (const mobile of [false, true]) {
       hasTouch: mobile,
     });
 
-    test("the full demo institution code fits in the profile link", async ({
+    test("the full demo institution code fits in the account menu", async ({
       page,
     }) => {
       const email = newEmail();
@@ -156,10 +156,13 @@ for (const mobile of [false, true]) {
         await open.press("Enter");
         await expect(panel).toBeVisible();
       }
-      const profile = panel.getByRole("link", { name: /Tu perfil/i });
-      await panel
-        .getByRole("link", { name: "erasmust, ir al inicio" })
-        .press("Tab");
+      const account = panel.getByRole("button", { name: /^Tu cuenta/ });
+      const menu = panel.getByRole("dialog", { name: "Tu cuenta" });
+      const profile = menu.getByRole("link", { name: /Tu perfil/i });
+      await expect(account).toContainText("Estudiante");
+      await account.press("Enter");
+      await expect(menu).toBeVisible();
+      await page.keyboard.press("Tab");
       await expect(profile).toBeFocused();
       if (mobile) await page.clock.resume();
       // The streamed home fades in: axe would read its contrast halfway.
@@ -187,6 +190,9 @@ for (const mobile of [false, true]) {
         ).toBe(0);
         await expectNoAxeViolations(page);
       }
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(account).toBeFocused();
       if (mobile) {
         await page.keyboard.press("Escape");
         await expect(panel).toBeHidden();
@@ -209,7 +215,7 @@ test.describe("student drawer resizing", () => {
     }) => {
       const email = newEmail();
       await signUpAndVerify(page, email);
-      const { run } = await seedDemo(email);
+      await seedDemo(email);
       if (loading) await page.clock.pauseAt(Date.now());
       await page.goto("/estudiante");
       const placeholder = page.getByText("Cargando tu inicio…");
@@ -219,10 +225,10 @@ test.describe("student drawer resizing", () => {
       const open = page.getByRole("button", { name: "Abrir menú" });
       await open.press("Enter");
       const panel = page.getByRole("dialog", { name: "Principal" });
-      await expect(
-        panel.getByRole("link", { name: /Tu perfil/i }),
-      ).toContainText(`DEMO-ORIG-${run}`);
-      const last = panel.getByRole("link", { name: "Seguridad de la cuenta" });
+      // The notices stream in with the page; until then the sections are last.
+      const last = loading
+        ? panel.getByRole("link", { name: "Fuentes" })
+        : panel.getByRole("button", { name: /^Avisos/ });
       await last.focus();
       async function expectLastInView() {
         await expect(last).toBeFocused();
@@ -249,7 +255,7 @@ test.describe("student drawer resizing", () => {
       if (!loading) await panel.dispatchEvent("wheel", { deltaY: -1 });
       for (const viewport of [
         { width: 390, height: 520 },
-        { width: 844, height: 390 },
+        { width: 844, height: loading ? 320 : 390 },
       ]) {
         await page.setViewportSize(viewport);
         await expectLastInView();
@@ -280,7 +286,7 @@ test.describe("student drawer resizing", () => {
 });
 
 test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () => {
-  test("destinations, balance, matrix, evidence, deadlines and proposal work with the keyboard, in light and dark", async ({
+  test("destinations, balance, evidence, activity, deadlines and proposal work with the keyboard, in light and dark", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -330,15 +336,23 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       todo.getByRole("link", { name: /^Revisa Redes I/ }),
     ).toBeVisible();
 
-    const matrix = page.getByRole("table", {
-      name: "Tus asignaturas en cada destino",
-    });
-    await expect(matrix).toBeVisible();
-    const evidence = page.getByRole("complementary", {
-      name: "Redes I frente a Reti di Calcolatori",
-    });
-    await expect(evidence.getByText("Dudas para coordinación")).toBeVisible();
-    await expect(evidence.getByText("Normas de tu centro")).toBeVisible();
+    // The table of every destination belongs to the comparison, not here.
+    await expect(page.getByRole("main").getByRole("table")).toHaveCount(0);
+    await expect(page.getByText("Compara tus destinos")).toHaveCount(0);
+
+    // «Actividad»: dated facts, newest first, each linked to its place.
+    const activity = page
+      .getByRole("region", { name: "Actividad" })
+      .getByRole("listitem");
+    await expect(activity).toHaveCount(4);
+    await expect(
+      activity.getByRole("link", {
+        name: /^Ha cambiado una guía de Brno \(demostración\)/,
+      }),
+    ).toHaveAttribute("href", /^\/estudiante\/analisis\//);
+    await expect(
+      activity.getByRole("link", { name: /^Versión 1 de tu propuesta/ }),
+    ).toHaveAttribute("href", /^\/estudiante\/propuestas\//);
 
     // Block 5: sourced deadlines, the proposal in focus and the fixed notice.
     const deadlines = page.getByRole("region", { name: "Próximas fechas" });
@@ -361,19 +375,31 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // Arrows move between cells, Enter opens the evidence, Escape goes back.
-    await matrix.locator('[data-cell][aria-current="true"]').focus();
-    await page.keyboard.press("ArrowRight");
+    // Enter opens the evidence in a side panel and Escape goes back.
+    const course = balance.getByRole("link", { name: /^Redes I/ });
+    const panel = page.getByRole("dialog", { name: /^Redes I frente a/ });
+    await expect(page.locator("#evidencia")).toBeHidden();
+    await course.focus();
     await page.keyboard.press("Enter");
-    const heading = page.locator("#evidencia");
-    await expect(heading).toHaveAccessibleName(
-      "Redes I frente a Computer Communications and Networks",
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAccessibleName(
+      "Redes I frente a Reti di Calcolatori",
     );
-    await expect(heading).toBeFocused();
+    await expect(panel.getByText("Dudas para coordinación")).toBeVisible();
+    await expect(panel.getByText("Normas de tu centro")).toBeVisible();
+    // It slides in from the right edge and rests on it.
+    await expect
+      .poll(async () => {
+        const box = await panel.boundingBox();
+        return Math.round((box?.x ?? 0) + (box?.width ?? 0));
+      })
+      .toBe(1440);
+    await expectNoAxeViolations(page);
     await page.keyboard.press("Escape");
-    await expect(
-      matrix.getByRole("link", { name: /^Redes I en Brno/ }),
-    ).toBeFocused();
+    await expect(panel).toBeHidden();
+    await expect(course).toBeFocused();
+
+    await tabs.getByRole("link", { name: /^Brno \(demostración\)/ }).click();
     await expect(
       tabs.getByRole("link", { name: /^Brno \(demostración\)/ }),
     ).toHaveAttribute("aria-current", "true");
@@ -385,7 +411,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
 
     await page.emulateMedia({ colorScheme: "dark" });
     await page.reload();
-    await expect(matrix).toBeVisible();
+    await expect(activity).toHaveCount(4);
     await expectNoAxeViolations(page);
   });
 
@@ -408,13 +434,15 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const settled = () =>
       page.evaluate(() => (window as unknown as { settled: string[] }).settled);
     await page.goto("/estudiante");
+    const courses = page.getByRole("list", {
+      name: "Tus asignaturas en Bolonia (demostración)",
+    });
+    await courses.getByRole("link", { name: /^Redes I/ }).click();
     await expect(page.locator("#evidencia")).toBeVisible();
     expect(await settled()).toEqual([]);
+    await page.keyboard.press("Escape");
 
-    await page
-      .getByRole("table", { name: "Tus asignaturas en cada destino" })
-      .getByRole("link", { name: /^Sistemas Operativos en Bolonia/ })
-      .click();
+    await courses.getByRole("link", { name: /^Sistemas Operativos/ }).click();
     await expect(page.locator("#evidencia")).toHaveAccessibleName(
       "Sistemas Operativos frente a Sistemi Operativi",
     );
@@ -590,12 +618,10 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await signUpAndVerify(page, email);
     await seedDemo(email, new Date());
     await page.goto("/estudiante");
-    const matrix = page.getByRole("table", {
-      name: "Tus asignaturas en cada destino",
-    });
+    const courses = page.getByRole("list", { name: /^Tus asignaturas en / });
     // The analysis read the guide of this course and found nothing.
-    const software = matrix.getByRole("link", {
-      name: /^Ingeniería del Software en Bolonia/,
+    const software = courses.getByRole("link", {
+      name: /^Ingeniería del Software/,
     });
     await expect(software).toContainText("Sin candidata");
 
@@ -618,29 +644,33 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await page.reload();
 
     await expect(software).toContainText("Sin analizar");
-    await expect(
-      matrix.getByRole("link", { name: /^Redes I en Bolonia/ }),
-    ).toContainText("Resultado anterior");
-    // Still running, but asked for the other selection.
-    const running = matrix.getByRole("link", { name: /^Redes I en Łódź/ });
-    await expect(running).toContainText("Sin analizar");
-    await expect(running).not.toContainText("Analizando");
-    await expect(matrix).not.toContainText(
+    await expect(courses).not.toContainText(
       /Recomendada|Condicional|Sin candidata/,
     );
-    await expect(
-      page.getByRole("list", { name: "Tus asignaturas en Bolonia" }),
-    ).not.toContainText(/Recomendada|Condicional|Sin candidata/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "vuelve a analizar con tus asignaturas de hoy",
     );
-    const evidence = page.getByRole("complementary", {
+    await page
+      .getByRole("region", { name: /^Tu semestre en Bolonia/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
+    const evidence = page.getByRole("dialog", {
       name: / en Bolonia \(demostración\)$/,
     });
     await expect(evidence).toContainText("es anterior a tu selección actual");
     await expect(
       evidence.getByRole("link", { name: "Abrir en el motor" }),
     ).toHaveAttribute("href", /\/estudiante\/analisis\/.+/);
+    await page.keyboard.press("Escape");
+
+    // Still running, but asked for the other selection.
+    await page
+      .getByRole("navigation", { name: "Cambiar de destino" })
+      .getByRole("link", { name: /^Łódź/ })
+      .click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Łódź");
+    await expect(courses).toContainText("Sin analizar");
+    await expect(courses).not.toContainText("Analizando");
     await expectNoAxeViolations(page);
   });
 
@@ -692,7 +722,11 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await page.goto("/estudiante");
 
     // «Abrir en el motor» opens the Motor on the block of the cell.
-    const evidence = page.getByRole("complementary", {
+    await page
+      .getByRole("region", { name: /^Tu semestre en Bolonia/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
+    const evidence = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",
     });
     await evidence.getByRole("link", { name: "Abrir en el motor" }).click();
@@ -757,7 +791,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await seedDemo(email, new Date());
     await page.goto("/estudiante");
 
-    const evidence = page.getByRole("complementary", {
+    const evidence = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",
     });
     const proposal = page.getByRole("region", { name: "Tu propuesta" });
@@ -766,6 +800,10 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         .getByRole("list", { name: "Versiones guardadas" })
         .getByRole("listitem"),
     ).toHaveCount(1);
+    await page
+      .getByRole("region", { name: /^Tu semestre en Bolonia/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
     await evidence
       .getByRole("button", { name: "Añadir a mi propuesta" })
       .click();
@@ -777,6 +815,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(
       evidence.getByRole("button", { name: "Añadir a mi propuesta" }),
     ).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(evidence).toBeHidden();
     await expect(
       proposal
         .getByRole("list", { name: "Versiones guardadas" })
@@ -793,7 +834,13 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       .getByRole("link", { name: /^Brno \(demostración\)/ })
       .click();
     await expect(page.locator("[data-home-pending]")).toHaveCount(0);
-    await expect(page.locator("#evidencia")).toHaveAccessibleName(/frente a/);
+    await page
+      .getByRole("region", { name: /^Tu semestre en Brno/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: /^Redes I frente a/ }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: /Añadir|Crear propuesta/ }),
     ).toHaveCount(0);
@@ -826,9 +873,15 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await page.keyboard.press("Enter");
 
     await expect(page).toHaveURL(/destino=.*asignatura=/);
-    const heading = page.locator("#evidencia");
-    await expect(heading).toHaveAccessibleName(/^Sistemas Operativos frente a/);
-    await expect(heading).toBeFocused();
+    const evidence = page.getByRole("dialog", {
+      name: /^Sistemas Operativos frente a/,
+    });
+    await expect(evidence).toBeVisible();
+    await expect(
+      evidence.getByRole("button", { name: "Cerrar la evidencia" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(evidence).toBeHidden();
     await expect(
       page
         .getByRole("navigation", { name: "Destino en foco" })
@@ -855,7 +908,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
   });
 
-  test("«Desde tu última visita» tells what changed since the previous visit (M6-08)", async ({
+  test("«Avisos» tells what asks for attention and what changed since the previous visit (M6-08)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -884,27 +937,76 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     );
     await page.goto("/estudiante");
     expect((await recorded).status()).toBe(204);
-    const line = page
-      .locator("p")
-      .filter({ hasText: "Desde tu última visita" });
+    const bell = page
+      .getByRole("complementary")
+      .getByRole("button", { name: /^Avisos/ });
+    await expect(bell).toHaveAccessibleName("Avisos 2 requieren tu atención");
+    const notices = page.getByRole("dialog", { name: "Avisos" });
+    await bell.click();
+    await expect(notices).toBeVisible();
     await expect(
-      line.getByRole("link", {
-        name: "una guía de Brno (demostración) ha cambiado",
+      notices.getByRole("link", { name: /^Learning Agreement/ }),
+    ).toHaveAttribute("target", "_blank");
+    await expect(
+      notices.getByRole("link", {
+        name: /^Ha cambiado una guía de Brno \(demostración\)/,
       }),
     ).toHaveAttribute("href", /^\/estudiante\/analisis\//);
     await expect(
-      line.getByRole("link", {
-        name: "Bolonia (demostración) ya está analizado",
-      }),
+      notices.getByRole("heading", { name: "Desde tu última visita" }),
     ).toBeVisible();
-    // The Learning Agreement was already within two weeks two days ago.
-    await expect(line).not.toContainText("Learning Agreement");
+    const news = notices.getByRole("link", {
+      name: "Bolonia (demostración) ya está analizado",
+    });
+    await expect(news).toBeVisible();
     await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(notices).toBeHidden();
+    await expect(bell).toBeFocused();
 
-    // Within the same visit the line stays.
+    // Within the same visit the news stay, and lead to their destination.
     await page.reload();
-    await expect(line).toContainText(
-      "Bolonia (demostración) ya está analizado",
-    );
+    await bell.click();
+    await news.click();
+    await expect(notices).toBeHidden();
+    await expect(page).toHaveURL(/\/estudiante\?destino=/);
+  });
+
+  test("the sidebar shows the proposal, goes back and can be narrowed (M6-24)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    const rail = page.getByRole("complementary").first();
+    const back = rail.getByRole("button", { name: "Volver a donde estabas" });
+    await expect(back).toBeDisabled();
+    const proposal = rail.getByRole("link", {
+      name: /^Tu propuesta para Bolonia \(demostración\)/,
+    });
+    await expect(proposal).toContainText("Cambios sin guardar");
+    await proposal.click();
+    await expect(page).toHaveURL(/\/estudiante\/propuestas\//);
+    await back.click();
+    await expectPath(page, "/estudiante");
+    await expect(back).toBeDisabled();
+
+    const menu = rail.getByRole("button", { name: "Menú completo" });
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect((await rail.boundingBox())?.width).toBe(60);
+    // The icons keep their names.
+    await expect(
+      rail.getByRole("link", { name: "Destinos", exact: true }),
+    ).toBeVisible();
+    await expect(proposal).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.reload();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await menu.click();
+    expect((await rail.boundingBox())?.width).toBe(236);
   });
 });

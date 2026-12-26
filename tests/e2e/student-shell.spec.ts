@@ -45,6 +45,13 @@ test.describe("student frame (M6-02)", () => {
       ["Calendario", "/estudiante/plazos"],
       ["Fuentes", "/catalogo"],
     ] as const;
+    // The pages of a section show while it is open, and only then.
+    const tools = ["Motor de equivalencias", "Mis propuestas", "Documentos"];
+    await expect(nav.getByRole("link")).toHaveText(
+      links.map(([name]) => name).filter((name) => !tools.includes(name)),
+    );
+    await nav.getByRole("link", { name: "Plan de estudios" }).click();
+    await expectPath(page, "/estudiante/asignaturas");
     await expect(nav.getByRole("link")).toHaveText(links.map(([name]) => name));
     for (const [name, path] of links) {
       const link = nav.getByRole("link", { name, exact: true });
@@ -56,9 +63,15 @@ test.describe("student frame (M6-02)", () => {
     }
 
     // Without a saved profile the sidebar asks for it and invents nothing.
-    await expect(page.getByRole("link", { name: /Tu perfil/ })).toContainText(
-      "Complétalo para empezar",
-    );
+    const account = page.getByRole("button", { name: /^Tu cuenta/ });
+    await account.click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Tu cuenta" })
+        .getByRole("link", { name: /^Tu perfil/ }),
+    ).toContainText("Complétalo para empezar");
+    await page.keyboard.press("Escape");
+    await expect(account).toBeFocused();
 
     // The student area has its own frame: one main landmark, no public header.
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -123,7 +136,9 @@ test.describe("student frame (M6-02)", () => {
     await expect(html).not.toHaveAttribute("data-theme", /.+/);
     // People click the visible label; the radio itself is visually hidden.
     const theme = page.getByRole("group", { name: "Tema" });
+    const account = page.getByRole("button", { name: /^Tu cuenta/ });
 
+    await account.click();
     await theme.getByText("Oscuro").click();
     await expect(html).toHaveAttribute("data-theme", "dark");
     // The theme attribute changes before the search button finishes fading.
@@ -132,6 +147,7 @@ test.describe("student frame (M6-02)", () => {
 
     await page.reload();
     await expect(html).toHaveAttribute("data-theme", "dark");
+    await account.click();
     await expect(page.getByRole("radio", { name: "Oscuro" })).toBeChecked();
 
     await theme.getByText("Sistema").click();
@@ -161,10 +177,12 @@ test.describe("student frame (M6-02)", () => {
 
     // Choosing the current route does not change the pathname.
     await page.keyboard.press("Enter");
-    // Logo, profile and then the sections.
+    // Logo, account and then the sections.
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await expect(menu.getByRole("link", { name: /Tu perfil/ })).toBeFocused();
+    await expect(
+      menu.getByRole("button", { name: /^Tu cuenta/ }),
+    ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       menu.getByRole("link", { name: "Inicio", exact: true }),
@@ -173,7 +191,10 @@ test.describe("student frame (M6-02)", () => {
     await expect(menu).toBeHidden();
     await expect(open).toBeFocused();
 
-    await page.getByRole("button", { name: "Abrir menú" }).click();
+    await open.click();
+    await menu.getByRole("link", { name: "Plan de estudios" }).click();
+    await expectPath(page, "/estudiante/asignaturas");
+    await open.click();
     await menu.getByRole("link", { name: "Mis propuestas" }).click();
     await expectPath(page, "/estudiante/propuestas");
     await expect(menu).toBeHidden();
@@ -316,10 +337,12 @@ test.describe("one frame for the whole student product", () => {
 
     const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });
     expect((await logo.boundingBox())?.x).toBe(10);
+    await page.getByRole("button", { name: /^Tu cuenta/ }).click();
     const security = page.getByRole("link", { name: "Seguridad de la cuenta" });
     await expect(security).toHaveAttribute("aria-current", "page");
     await expect(heading).toHaveText("Seguridad de la cuenta");
     await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
     for (const width of [1440, 1024, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await expect

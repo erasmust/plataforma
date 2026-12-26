@@ -338,6 +338,10 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await page.goto("/estudiante");
   await page
     .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Plan de estudios" })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Principal" })
     .getByRole("link", { name: "Motor de equivalencias" })
     .click();
   await expectPath(page, ANALYSIS_PATH);

@@ -176,6 +176,8 @@ async function fitsWidths(page: Page) {
 }
 
 async function checkAxe(page: Page) {
+  // After a client navigation the title streams in with the page.
+  await expect(page).toHaveTitle(/\S/);
   await page.waitForFunction(() =>
     document
       .getAnimations()

@@ -441,6 +441,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   await page.goto("/estudiante");
   await page
     .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Plan de estudios" })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Principal" })
     .getByRole("link", { name: "Mis propuestas" })
     .click();
   await expectPath(page, PROPOSALS_PATH);
