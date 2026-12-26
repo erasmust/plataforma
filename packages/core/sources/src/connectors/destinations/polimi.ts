@@ -125,18 +125,20 @@ function singleProgrammeValue(cell: HTMLElement): boolean {
   return Boolean(normalizeLine(node.text));
 }
 
-type ProgrammeColumns = { course: number; semester: number; width: number };
+type ProgrammeColumns = {
+  programme: number;
+  course: number;
+  semester: number;
+  width: number;
+};
 
 function programmeColumns(values: string[]): ProgrammeColumns | undefined {
+  const programme = values.indexOf("programme");
   const course = values.indexOf("course");
   const semester = values.indexOf("semester");
-  if (
-    course < 0 ||
-    !values.includes("programme") ||
-    values.length !== (semester < 0 ? 2 : 3)
-  )
+  if (course < 0 || programme < 0 || values.length !== (semester < 0 ? 2 : 3))
     return;
-  return { course, semester, width: values.length };
+  return { programme, course, semester, width: values.length };
 }
 
 function numberedCourse(values: string[], columns: ProgrammeColumns) {
@@ -150,12 +152,16 @@ function numberedCourse(values: string[], columns: ProgrammeColumns) {
   );
 }
 
-function programmeStaffLabel(value: string) {
-  return (
-    isTeachingLabel(value) ||
-    /^(?:(?:course|teaching)\s+)?(?:staff|faculty|contacts?|tutors?)\b/i.test(
-      value.trim(),
-    )
+function programmeStaffLabel(value: string, programmeValue = false) {
+  if (isTeachingLabel(value)) return true;
+  // Only a complete course row can disambiguate an academic unit from a
+  // faculty label. Contact and role labels still close the grid.
+  if (programmeValue && /^faculty\s+of\s+\p{L}/iu.test(value))
+    return /[:：]|\b(?:staff|contacts?|tutors?|members?|coordinators?)\b/i.test(
+      value,
+    );
+  return /^(?:(?:course|teaching)\s+)?(?:staff|faculty|contacts?|tutors?)\b/i.test(
+    value.trim(),
   );
 }
 
@@ -229,6 +235,15 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       continue;
     }
     if (!columns) continue;
+    const numbered = numberedCourse(values, columns);
+    const completeCourse =
+      !awaitingValue &&
+      intact &&
+      numbered &&
+      !interrupted &&
+      cells[columns.course]?.node.tagName === "TD" &&
+      (columns.semester < 0 || cells[columns.semester]?.node.tagName === "TD");
+    const programme = completeCourse ? columns.programme : -1;
     // A standalone heading can label the following row, even when that
     // row would normally be read as a separate annotation.
     const pending: boolean = awaitingValue;
@@ -239,13 +254,12 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       (heading
         ? normalizeLine(cell.text) === normalizeLine(heading.text)
         : !pending && width === ownWidth && singleProgrammeValue(cell));
-    // A heading may share a cell with a group name. Neither that name nor
-    // a later labelled note proves that the programme grid has resumed.
+    // Staff scope outlives the first value, even under a standalone heading.
+    // Only a fresh academic column layout above can reopen the grid.
     const label = heading ?? cell?.querySelector("span,strong,b,p");
     if (
-      (!awaitingValue &&
-        (values.some(programmeStaffLabel) ||
-          (label && programmeStaffLabel(label.text)))) ||
+      values.some((value, i) => programmeStaffLabel(value, i === programme)) ||
+      (label && programmeStaffLabel(label.text)) ||
       (cells.length > 1 && cells.every(({ node }) => node.tagName === "TH")) ||
       row.parentNode?.tagName === "THEAD" ||
       cells.some(
@@ -257,7 +271,6 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       columns = undefined;
       continue;
     }
-    const numbered = numberedCourse(values, columns);
     if (!pending && intact && values.length === 1) {
       const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
       if (pair?.[1] && annotation(pair[1].trim())) {
@@ -265,13 +278,7 @@ function programmeRecords(rows: readonly HTMLElement[]) {
         awaitingValue = false;
       }
     } else if (!pending && intact) {
-      if (
-        numbered &&
-        !interrupted &&
-        cells[columns.course]?.node.tagName === "TD" &&
-        (columns.semester < 0 || cells[columns.semester]?.node.tagName === "TD")
-      )
-        records.add(row);
+      if (completeCourse) records.add(row);
       else if (
         values.length === 2 &&
         cells[1]?.node.tagName === "TD" &&
