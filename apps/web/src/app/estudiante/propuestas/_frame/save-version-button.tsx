@@ -2,9 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import { useDraftDirty } from "./draft-dirty";
+
+type Attempt = { revision: number; idempotencyKey: string } & (
+  | { kind: "pending" | "error" }
+  | { kind: "saved"; number: number }
+);
 
 /**
  * «Guardar como versión» in the frame of «Mis propuestas» (M6-11, block 1):
@@ -14,42 +19,62 @@ import { useDraftDirty } from "./draft-dirty";
  */
 export function SaveVersionButton({
   draftId,
+  revision,
   unchangedSince,
 }: {
   draftId: string;
+  revision: number;
   /** The last version, when the draft has not changed since it. */
   unchangedSince: number | null;
 }) {
   const t = useTranslations("StudentProposalFrame");
   const router = useRouter();
   const dirty = useDraftDirty();
-  const key = useRef<string | null>(null);
-  const [state, setState] = useState<
-    { kind: "idle" | "pending" | "error" } | { kind: "saved"; number: number }
-  >({ kind: "idle" });
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const current = attempt?.revision === revision ? attempt : null;
+  const pending = attempt?.kind === "pending";
+
+  // Refresh only from the mounted draft. A late response after navigation
+  // must not refresh another page or announce a save for a different revision.
+  useEffect(() => {
+    if (attempt?.kind === "saved") router.refresh();
+  }, [attempt, router]);
 
   async function save() {
-    setState({ kind: "pending" });
-    key.current ??= crypto.randomUUID();
+    const request = {
+      revision,
+      idempotencyKey: current?.idempotencyKey ?? crypto.randomUUID(),
+    };
+    setAttempt({ ...request, kind: "pending" });
     try {
       const response = await fetch("/api/estudiante/propuestas/versiones", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ draftId, idempotencyKey: key.current }),
+        body: JSON.stringify({
+          draftId,
+          idempotencyKey: request.idempotencyKey,
+        }),
       });
       const result = (await response.json().catch(() => null)) as {
-        version?: { versionNumber?: number };
+        version?: {
+          draftId?: string;
+          versionNumber?: number;
+          idempotencyKey?: string;
+        };
       } | null;
       const number = result?.version?.versionNumber;
-      if (!response.ok || typeof number !== "number") {
-        setState({ kind: "error" });
+      if (
+        !response.ok ||
+        typeof number !== "number" ||
+        result?.version?.draftId !== draftId ||
+        result.version.idempotencyKey !== request.idempotencyKey
+      ) {
+        setAttempt({ ...request, kind: "error" });
         return;
       }
-      key.current = null;
-      setState({ kind: "saved", number });
-      router.refresh();
+      setAttempt({ ...request, kind: "saved", number });
     } catch {
-      setState({ kind: "error" });
+      setAttempt({ ...request, kind: "error" });
     }
   }
 
@@ -63,17 +88,19 @@ export function SaveVersionButton({
       <Button
         type="button"
         onClick={save}
-        disabled={state.kind === "pending" || reason !== null}
-        aria-busy={state.kind === "pending"}
+        disabled={pending || current?.kind === "saved" || reason !== null}
+        aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
         className="min-h-10 rounded-[9px] px-4"
       >
-        {state.kind === "pending" ? t("saving") : t("saveVersion")}
+        {pending ? t("saving") : t("saveVersion")}
       </Button>
       <p role="status" className="text-xs text-pretty text-ink-2 empty:hidden">
-        {state.kind === "saved"
-          ? t("saved", { number: state.number })
-          : state.kind === "error"
+        {!dirty &&
+        current?.kind === "saved" &&
+        unchangedSince === current.number
+          ? t("saved", { number: current.number })
+          : !dirty && current?.kind === "error" && unchangedSince === null
             ? t("saveError")
             : null}
       </p>
