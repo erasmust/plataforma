@@ -106,7 +106,7 @@ export function ExplorerSearchForm({
       onSubmit={handleSubmit}
       className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap"
     >
-      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] border border-border-strong bg-background px-3.5 focus-within:border-burgundy focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-ring">
+      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] border border-border-strong bg-background px-3.5 focus-within:border-action focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-ring">
         <svg
           width="17"
           height="17"
@@ -158,7 +158,7 @@ export function ExplorerSearchForm({
             </svg>
           </Link>
         ) : (
-          <kbd className="hidden shrink-0 rounded border border-border-strong bg-surface px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline-block">
+          <kbd className="hidden shrink-0 rounded border border-border-strong bg-surface px-1.5 py-0.5 font-data text-xs text-muted-foreground sm:inline-block">
             {shortcutHint}
           </kbd>
         )}

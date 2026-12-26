@@ -38,7 +38,7 @@ export async function HomeSince({
   const ago = formatAge(ageOf(view.since, now));
   return (
     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px] leading-relaxed text-ink-2">
-      <span className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+      <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
         {t("title")}
       </span>
       {ago ? (

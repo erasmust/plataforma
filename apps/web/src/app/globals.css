@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /*
- * erasmust brand tokens (MA-03), light and dark.
- * Source of truth: brand/tokens.json (values taken from the approved prototype).
- * Generated from that file: change both together.
+ * erasmust brand tokens (MA-04, Albaricoque 1.0), light and dark.
+ * Source of truth: brand/tokens.json. Change both together: a test compares
+ * them (app/brand-tokens.test.ts).
  *
  * Theme: follows the operating system by default; `data-theme="light"` or
  * `data-theme="dark"` on <html> forces one mode.
@@ -23,69 +23,93 @@
 
 :root {
   /* Neutrals */
-  --brand-background: light-dark(#f7f4ee, #161618);
-  --surface: light-dark(#fffdf9, #1f1f22);
-  --stone: light-dark(#efece4, #2a2a2e);
-  --brand-border: light-dark(#e2ddd2, #3a3a3e);
-  --border-strong: light-dark(#d5cfc2, #585450);
-  --border-control: light-dark(#8f897e, #8f897e);
-  --brand-foreground: light-dark(#161618, #f7f4ee);
-  --ink-2: light-dark(#3c3935, #d9d4ca);
-  --ink-quote: light-dark(#2a2826, #e2ddd2);
-  --ink-muted: light-dark(#585450, #bdb7ac);
+  --brand-background: light-dark(#fff9f2, #211612);
+  --surface: light-dark(#ffffff, #30211a);
+  --stone: light-dark(#f8ede3, #402b20);
+  --brand-border: light-dark(#e8d3c4, #5b4233);
+  --border-strong: light-dark(#927260, #bd987f);
+  --border-control: light-dark(#927260, #bd987f);
+  --brand-foreground: light-dark(#391e14, #fff3df);
+  --ink-2: light-dark(#391e14, #fff3df);
+  --ink-quote: light-dark(#391e14, #fff3df);
+  --ink-muted: light-dark(#704f41, #ddbfa7);
 
   /* Brand */
-  --burgundy: light-dark(#6b1d2f, #6b1d2f);
-  --burgundy-hover: light-dark(#561726, #8e2a40);
-  --on-burgundy: light-dark(#fffdf9, #fffdf9);
-  --burgundy-soft: light-dark(#f3e6e8, #4e1422);
-  --accent-text: light-dark(#6b1d2f, #e6cf9e);
-  --accent-hover: light-dark(#4e1422, #f4e7c9);
-  --focus: light-dark(#6b1d2f, #c9a256);
-  --gold: light-dark(#b58943, #c9a256);
-  --gold-text: light-dark(#7c5715, #c9a256);
-  --gold-accent: light-dark(#c9a256, #c9a256);
-  --logo-cap: light-dark(#161618, #f7f4ee);
-  --logo-gold: light-dark(#b58943, #c9a256);
+  --action: light-dark(#b33f10, #ffac6d);
+  --action-hover: light-dark(#9a3309, #ffc592);
+  --action-active: light-dark(#802803, #f89a55);
+  --on-action: light-dark(#ffffff, #2b140c);
+  --accent-soft: light-dark(#ffebda, #4b2d1e);
+  --tint: light-dark(#ffe1c6, #59301e);
+  --accent-text: light-dark(#883916, #ffd0a0);
+  --accent-hover: light-dark(#9a3309, #ffc592);
+  --focus: light-dark(#b33f10, #ffac6d);
+  --label: light-dark(#704f41, #ddbfa7);
+  --art: light-dark(#ffb16b, #d17a41);
+  --sun: light-dark(#ff7437, #ff8448);
+  --coral: light-dark(#f57c53, #f57c53);
+  --logo: light-dark(#a82e1b, #fff7ed);
+  --logo-coral: light-dark(#f57c53, #f57c53);
 
   /* Academic statuses: always paired with an icon and a text label */
-  --status-recommended-text: light-dark(#1e5a3a, #8ccfa6);
-  --status-recommended-bg: light-dark(#e4f0e8, #1c2e24);
-  --status-recommended-border: light-dark(#bfd9c8, #2e7d4f);
-  --status-recommended-bar: light-dark(#2e7d4f, #2e7d4f);
-  --status-conditional-text: light-dark(#7a4d00, #e6c27a);
-  --status-conditional-bg: light-dark(#faefd7, #33280f);
-  --status-conditional-border: light-dark(#ebd3a2, #7a4d00);
-  --status-conditional-bar: light-dark(#b07a12, #b07a12);
-  --status-not-evaluated-text: light-dark(#4e4a43, #cfc9be);
-  --status-not-evaluated-bg: light-dark(#f3f0e9, #26262a);
-  --status-not-evaluated-border: light-dark(#dad5ca, #4e4a43);
-  --status-not-evaluated-bar: light-dark(#8f897e, #8f897e);
-  --status-needs-review-text: light-dark(#1f3f78, #9db8e8);
-  --status-needs-review-bg: light-dark(#e5ecf7, #1a2438);
-  --status-needs-review-border: light-dark(#c3d1ea, #1f3f78);
-  --status-needs-review-bar: light-dark(#3563b0, #9db8e8);
-  --status-unconfirmed-text: light-dark(#7e1f2d, #f0a3b1);
-  --status-unconfirmed-bg: light-dark(#f8e5e8, #34161d);
-  --status-unconfirmed-border: light-dark(#ebc3ca, #7e1f2d);
-  --status-unconfirmed-bar: light-dark(#a83246, #f0a3b1);
+  --status-recommended-text: light-dark(#17593f, #99e9c0);
+  --status-recommended-bg: light-dark(#e0f3e9, #123c30);
+  --status-recommended-bar: light-dark(#448369, #58b688);
+  --status-recommended-border: color-mix(
+    in srgb,
+    var(--status-recommended-bar) 45%,
+    var(--status-recommended-bg)
+  );
+  --status-conditional-text: light-dark(#704100, #ffda89);
+  --status-conditional-bg: light-dark(#fff0cb, #43321c);
+  --status-conditional-bar: light-dark(#a96a16, #dba84c);
+  --status-conditional-border: color-mix(
+    in srgb,
+    var(--status-conditional-bar) 45%,
+    var(--status-conditional-bg)
+  );
+  --status-not-evaluated-text: light-dark(#4d4d54, #d8d6de);
+  --status-not-evaluated-bg: light-dark(#f0eff2, #33323a);
+  --status-not-evaluated-bar: light-dark(#757581, #9e9daa);
+  --status-not-evaluated-border: color-mix(
+    in srgb,
+    var(--status-not-evaluated-bar) 45%,
+    var(--status-not-evaluated-bg)
+  );
+  --status-needs-review-text: light-dark(#194577, #aed4ff);
+  --status-needs-review-bg: light-dark(#e6f0ff, #182f50);
+  --status-needs-review-bar: light-dark(#3f71a9, #6da1e0);
+  --status-needs-review-border: color-mix(
+    in srgb,
+    var(--status-needs-review-bar) 45%,
+    var(--status-needs-review-bg)
+  );
+  --status-unconfirmed-text: light-dark(#703567, #ebc0e5);
+  --status-unconfirmed-bg: light-dark(#f8e7f5, #46263f);
+  --status-unconfirmed-bar: light-dark(#a15d95, #c88dbd);
+  --status-unconfirmed-border: color-mix(
+    in srgb,
+    var(--status-unconfirmed-bar) 45%,
+    var(--status-unconfirmed-bg)
+  );
 
   /* Feedback */
-  --error: light-dark(#7e1f2d, #f0a3b1);
+  --error: light-dark(#902039, #ffbac8);
+  --error-bg: light-dark(#fde5ea, #4d202d);
 
   /* shadcn/ui semantic variables mapped to the brand */
   --background: var(--brand-background);
   --foreground: var(--brand-foreground);
   --card: var(--surface);
   --card-foreground: var(--brand-foreground);
-  --primary: var(--burgundy);
-  --primary-foreground: var(--on-burgundy);
+  --primary: var(--action);
+  --primary-foreground: var(--on-action);
   --secondary: var(--stone);
   --secondary-foreground: var(--brand-foreground);
   --muted: var(--stone);
   --muted-foreground: var(--ink-muted);
   --destructive: var(--error);
-  --destructive-foreground: light-dark(#fffdf9, #161618);
+  --destructive-foreground: light-dark(#ffffff, #2b140c);
   --border: var(--brand-border);
   --input: var(--border-control);
   --ring: var(--focus);
@@ -113,17 +137,21 @@
   --color-border-strong: var(--border-strong);
   --color-ink-2: var(--ink-2);
   --color-ink-quote: var(--ink-quote);
-  --color-burgundy: var(--burgundy);
-  --color-burgundy-hover: var(--burgundy-hover);
-  --color-on-burgundy: var(--on-burgundy);
-  --color-burgundy-soft: var(--burgundy-soft);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-on-action: var(--on-action);
+  --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
   --color-accent-hover: var(--accent-hover);
-  --color-gold: var(--gold);
-  --color-gold-text: var(--gold-text);
-  --color-gold-accent: var(--gold-accent);
-  --color-logo-cap: var(--logo-cap);
-  --color-logo-gold: var(--logo-gold);
+  --color-art: var(--art);
+  --color-label: var(--label);
+  --color-coral: var(--coral);
+  --color-logo: var(--logo);
+  --color-logo-coral: var(--logo-coral);
+  --color-action-active: var(--action-active);
+  --color-tint: var(--tint);
+  --color-sun: var(--sun);
+  --color-error-bg: var(--error-bg);
 
   --color-status-recommended: var(--status-recommended-text);
   --color-status-recommended-bg: var(--status-recommended-bg);
@@ -147,28 +175,33 @@
   --color-status-unconfirmed-bar: var(--status-unconfirmed-bar);
 
   /* Fonts are loaded with next/font in app/layout.tsx */
-  --font-sans: var(--font-lexend), system-ui, sans-serif;
-  --font-serif: var(--font-vollkorn), Georgia, serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: var(--font-nunito-sans), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
 
-  /* Type scale: six steps, nothing below 12px */
-  --text-xs: 12px;
-  --text-xs--line-height: 1.5;
-  --text-sm: 13px;
-  --text-sm--line-height: 1.5;
-  --text-base: 14px;
-  --text-base--line-height: 1.5;
-  --text-md: 16px;
-  --text-md--line-height: 1.5;
+  /* Type scale (Escala, Albaricoque 1.0): nothing below 13px */
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-md: 18px;
+  --text-md--line-height: 28px;
   --text-lg: 20px;
-  --text-lg--line-height: 1.3;
-  --text-display: clamp(30px, 3.4vw, 42px);
-  --text-display--line-height: 1.15;
+  --text-lg--line-height: 26px;
+  --text-display: clamp(30px, 3.4vw, 40px);
+  --text-display--line-height: 1.12;
 
   /* Radii: three steps */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+}
+
+/* Credits, dates and codes: aligned figures in the interface typeface. */
+@utility font-data {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {
@@ -185,7 +218,10 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
   :focus-visible {
     outline-color: var(--ring);
@@ -193,28 +229,28 @@
 }
 
 /* Editorial landing interactions (M6-06): GPU-only, 1px borders, zero shadows/gradients */
-/* Scoped MA-03 dark-surface tokens for photography-backed hero and transparent header over hero. */
+/* Scoped MA-04 dark-surface tokens for photography-backed hero and transparent header over hero. */
 .landing-hero-surface {
   color-scheme: dark;
-  --brand-background: #161618;
-  --surface: #1f1f22;
-  --stone: #2a2a2e;
-  --brand-border: #3a3a3e;
-  --border-strong: #585450;
-  --brand-foreground: #f7f4ee;
-  --ink-2: #d9d4ca;
-  --ink-muted: #bdb7ac;
-  --burgundy: #6b1d2f;
-  --burgundy-hover: #8e2a40;
-  --on-burgundy: #fffdf9;
-  --accent-text: #e6cf9e;
-  --accent-hover: #f4e7c9;
-  --focus: #c9a256;
-  --gold: #c9a256;
-  --gold-text: #c9a256;
-  --gold-accent: #c9a256;
-  --logo-cap: #f7f4ee;
-  --logo-gold: #c9a256;
+  --brand-background: #211612;
+  --surface: #30211a;
+  --stone: #402b20;
+  --brand-border: #5b4233;
+  --border-strong: #bd987f;
+  --brand-foreground: #fff3df;
+  --ink-2: #fff3df;
+  --ink-muted: #ddbfa7;
+  --action: #ffac6d;
+  --action-hover: #ffc592;
+  --on-action: #2b140c;
+  --accent-text: #ffd0a0;
+  --accent-hover: #ffc592;
+  --focus: #ffac6d;
+  --art: #d17a41;
+  --label: #ddbfa7;
+  --coral: #f57c53;
+  --logo: #fff7ed;
+  --logo-coral: #f57c53;
   --background: var(--brand-background);
   --foreground: var(--brand-foreground);
   --muted-foreground: var(--ink-muted);
@@ -229,7 +265,7 @@
 }
 
 .landing-hero-heading {
-  font-size: clamp(2rem, min(10.7vw, 9.5svh), 6.25rem);
+  font-size: clamp(1.5rem, min(8.2vw, 9svh), 6.25rem);
   letter-spacing: -0.035em;
   line-height: 1.04;
   text-wrap: balance;
@@ -845,7 +881,7 @@ html:has(.home-sheet[open]) {
 
 /*
  * Student profile onboarding (M6-12, #220): gentle stage entrance that respects
- * prefers-reduced-motion, plus native confirmation modal styled with MA-03 tokens.
+ * prefers-reduced-motion, plus native confirmation modal styled with MA-04 tokens.
  */
 @keyframes profile-stage-appear {
   from {
@@ -880,7 +916,7 @@ html:has(.home-sheet[open]) {
 
 /*
  * Student origin course selector (M6-13, #221): bounded-height catalog panel
- * with independent vertical scrolling, high-visibility search box, MA-03 tokens
+ * with independent vertical scrolling, high-visibility search box, MA-04 tokens
  * in both light and dark modes, and sticky mobile summary bar.
  */
 .courses-panel {
@@ -907,7 +943,7 @@ html:has(.home-sheet[open]) {
 }
 
 .courses-searchbox:focus-within {
-  box-shadow: 0 0 0 4px var(--burgundy-soft);
+  box-shadow: 0 0 0 4px var(--accent-soft);
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
@@ -941,7 +977,7 @@ html:has(.home-sheet[open]) {
 
 .courses-row:has(input:checked) {
   border-left-color: var(--accent-text);
-  background: var(--burgundy-soft);
+  background: var(--accent-soft);
 }
 
 .courses-row:has(input:focus-visible) {
@@ -965,8 +1001,8 @@ html:has(.home-sheet[open]) {
 }
 
 .courses-seg:has(:checked) {
-  background: var(--burgundy);
-  color: var(--on-burgundy);
+  background: var(--action);
+  color: var(--on-action);
 }
 
 .courses-seg:has(:focus-visible) {

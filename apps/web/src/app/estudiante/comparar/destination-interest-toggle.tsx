@@ -86,7 +86,7 @@ export function DestinationInterestToggle({
               strokeLinejoin="round"
             />
             {interestId ? (
-              <path d="M20 0l8 8h-6a2 2 0 0 1-2-2z" fill="var(--color-gold)" />
+              <path d="M20 0l8 8h-6a2 2 0 0 1-2-2z" fill="var(--color-art)" />
             ) : null}
           </svg>
         </button>

@@ -101,7 +101,7 @@ export async function BlockTimeline({
     <section aria-labelledby="cambios" className="flex flex-col gap-2.5">
       <h3
         id="cambios"
-        className="font-serif text-[19px] font-semibold text-foreground"
+        className="font-display text-[19px] font-semibold text-foreground"
       >
         {t("timelineTitle")}
       </h3>
@@ -114,7 +114,7 @@ export async function BlockTimeline({
               key={`${e.kind}:${e.at}:${i}`}
               className="grid grid-cols-[84px_10px_minmax(0,1fr)] gap-x-2.5 py-1.5 text-[13px] leading-[1.45]"
             >
-              <span className="font-mono text-[11.5px] text-muted-foreground [font-variant-numeric:tabular-nums]">
+              <span className="font-data text-[11.5px] text-muted-foreground [font-variant-numeric:tabular-nums]">
                 {formatDay(e.at)}
               </span>
               <span aria-hidden="true" className={DOT[warn ? "warn" : "ok"]} />

@@ -110,7 +110,7 @@ function SidebarContent({
       <nav aria-label={t("navLabel")} className="flex flex-col gap-6">
         {STUDENT_NAV_GROUPS.map((group) => (
           <div key={group} className="flex flex-col gap-0.5">
-            <p className="px-2.5 pb-1.5 font-mono text-xs uppercase tracking-[0.1em] text-gold-text">
+            <p className="px-2.5 pb-1.5 font-data text-xs uppercase tracking-[0.1em] text-label">
               {t(GROUP_LABEL[group])}
             </p>
             <ul className="flex flex-col gap-0.5">
@@ -154,7 +154,7 @@ function SidebarContent({
               : "border-dashed border-border-strong hover:bg-stone",
           )}
         >
-          <span className="font-mono text-xs uppercase tracking-[0.08em] text-gold-text">
+          <span className="font-data text-xs uppercase tracking-[0.08em] text-label">
             {context ? t("contextTitle") : t("contextMissingTitle")}
           </span>
           {context ? (
@@ -182,7 +182,7 @@ function SidebarContent({
         <div className="flex items-center gap-2.5 px-1">
           <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-burgundy text-on-burgundy"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-action text-on-action"
           >
             <svg
               width="16"

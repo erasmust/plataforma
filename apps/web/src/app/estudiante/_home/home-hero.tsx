@@ -54,8 +54,8 @@ function Bookmark() {
       aria-hidden="true"
       className="absolute -top-px right-[22px]"
     >
-      <path d="M0 0h28v39l-14-8.4L0 39z" style={{ fill: "var(--burgundy)" }} />
-      <path d="M20 0l8 8h-8z" style={{ fill: "var(--logo-gold)" }} />
+      <path d="M0 0h28v39l-14-8.4L0 39z" style={{ fill: "var(--action)" }} />
+      <path d="M20 0l8 8h-8z" style={{ fill: "var(--art)" }} />
     </svg>
   );
 }
@@ -165,12 +165,12 @@ async function NextStepCard({ home }: { home: StudentHome }) {
       className="relative flex max-w-[440px] flex-[1_1_300px] flex-col gap-2 overflow-hidden rounded-lg border bg-surface px-[22px] pt-5 pb-[18px]"
     >
       <Bookmark />
-      <p className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+      <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
         {t("label")}
       </p>
       <h2
         id="proximo-paso"
-        className="pr-8 font-serif text-xl leading-tight font-semibold text-balance text-foreground [font-variant-numeric:lining-nums]"
+        className="pr-8 font-display text-xl leading-tight font-semibold text-balance text-foreground [font-variant-numeric:lining-nums]"
       >
         {t(`${view.rule}Title`, values)}
       </h2>
@@ -224,12 +224,12 @@ export async function HomeHero({
         </p>
         <h1
           id="titular"
-          className="max-w-[19em] font-serif text-[clamp(30px,3.6vw,48px)] leading-[1.12] font-semibold tracking-[-0.01em] text-balance text-foreground [font-variant-numeric:lining-nums]"
+          className="max-w-[19em] font-display text-[clamp(30px,3.6vw,48px)] leading-[1.12] font-semibold tracking-[-0.01em] text-balance text-foreground [font-variant-numeric:lining-nums]"
         >
           {title}
         </h1>
         {sub.length > 0 ? (
-          <p className="max-w-[34em] font-serif text-[clamp(18px,1.6vw,22px)] leading-[1.4] text-pretty text-ink-2 [font-variant-numeric:lining-nums]">
+          <p className="max-w-[34em] font-display text-[clamp(18px,1.6vw,22px)] leading-[1.4] text-pretty text-ink-2 [font-variant-numeric:lining-nums]">
             {sub.join(" ")}
           </p>
         ) : null}

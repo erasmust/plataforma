@@ -2,7 +2,7 @@
 
 Esta carpeta es la **única fuente de verdad** de marca e identidad visual del proyecto ([PR-15](../docs/DECISIONES.md), [MA-01](../docs/DECISIONES.md)).
 
-> **Estado actual (08/12/2026):** la identidad visual y los tokens están aprobados ([MA-03](../docs/DECISIONES.md)), en **modo claro y modo oscuro**, y se aplican en `apps/web` sección a sección ([PLAN.md](../docs/PLAN.md), apartado 7.3). Los valores salen del prototipo aprobado (canvas «Erasmust · Propuesta de portada»): si el prototipo y este archivo no coinciden, se corrige aquí. El nombre público es **Erasmust** (M1, MA-02). En el logotipo se escribe «erasmust».
+> **Estado actual (26/12/2026):** la identidad **Albaricoque 1.0** ([MA-04](../docs/DECISIONES.md)) sustituye a MA-03 en modo claro y oscuro. El nombre público es **Erasmust** (MA-02). En el logotipo se escribe «erasmust».
 
 ## Reglas de gobierno
 
@@ -28,82 +28,79 @@ El propósito sin ánimo de lucro y la aspiración de acompañar hasta el regres
 | Ruta | Qué contiene | Paquete |
 | --- | --- | --- |
 | `brand/README.md` | Esta guía | M0 · M2 · M3 |
-| `brand/logo/isotipo.svg` | Marcapáginas sin birrete. Favicon e iconos de menos de 24 px | M3 |
-| `brand/logo/isotipo-birrete.svg` | Marcapáginas con birrete (variante A). Desde 24 px | M3 |
-| `brand/logo/logotipo.svg` | Isotipo con birrete y palabra «erasmust» en horizontal | M3 |
-| `brand/logo/*-oscuro.svg` | Las tres piezas para fondo oscuro: birrete `#F7F4EE`, oro `#C9A256` y palabra `#F7F4EE` | M3 |
+| `brand/logo/logotipo.svg` | Firma completa: símbolo Lazo y palabra «erasmust». Desde 128 px de ancho | M3 |
+| `brand/logo/isotipo.svg` | Símbolo Lazo. Favicon y espacios reducidos, desde 24 px | M3 |
+| `brand/logo/*-oscuro.svg` | Las dos piezas para fondo oscuro | M3 |
+| `brand/logo/*-monocromo.svg`, `*-blanco.svg` | Las dos piezas a una tinta | M3 |
 | `brand/tokens.json` | Tokens de diseño en formato DTCG: colores en claro y oscuro, estados académicos, tipos, escala, radios, espaciado y bordes | M4 |
 
 Los SVG están **trazados** (las letras son curvas), así que no dependen de tener la fuente instalada.
 
-## Identidad visual (MA-03)
+## Identidad visual (MA-04, Albaricoque 1.0)
 
 ### Logo
 
-- **Isotipo:** marcapáginas burdeos con la esquina doblada en oro y una «e» blanca en Space Grotesk Bold.
-- **Con birrete desde 24 px.** Por debajo, y siempre en el favicon, el isotipo sin birrete, que se lee limpio a 16 px.
-- **Logotipo:** «eras» en Space Grotesk 400 y «must» en 700, con una barra dorada sobre «must».
-- **Sobre fondo oscuro:** birrete claro (`#F7F4EE`), oro `#C9A256` y palabra `#F7F4EE`.
-- Pendiente: versión sobre burdeos (explorada en el prototipo) y área de respeto.
+- Usar los SVG de `brand/logo/`. La palabra está trazada y no se recompone con una fuente.
+- Firma completa desde 128 px de ancho. Por debajo, el símbolo Lazo, con un mínimo de 24 px.
+- Sobre fondo oscuro, la versión `-oscuro`. A una tinta, la monocroma o la blanca.
 
 ### Color
 
-Cada token tiene un valor en claro y otro en oscuro (`brand/tokens.json`, `color.light` y `color.dark`). El modo oscuro parte de la barra lateral oscura y del logo sobre oscuro del prototipo.
+Cada token tiene un valor en claro y otro en oscuro (`brand/tokens.json`).
 
 | Token | Claro | Oscuro | Uso |
 | --- | --- | --- | --- |
-| `background` | `#F7F4EE` | `#161618` | Fondo de la aplicación |
-| `surface` | `#FFFDF9` | `#1F1F22` | Tarjetas, paneles y campos |
-| `stone` | `#EFECE4` | `#2A2A2E` | Superficie secundaria |
-| `border` | `#E2DDD2` | `#3A3A3E` | Bordes decorativos (nunca como único límite de un control) |
-| `border-strong` | `#D5CFC2` | `#585450` | Bordes discontinuos |
-| `border-control` | `#8F897E` | `#8F897E` | Borde de campos y controles (3,42:1 y 4,73:1) |
-| `foreground` | `#161618` | `#F7F4EE` | Texto principal (16,46:1 y 14,98:1) |
-| `ink-2` | `#3C3935` | `#D9D4CA` | Texto de apoyo |
-| `ink-quote` | `#2A2826` | `#E2DDD2` | Citas literales |
-| `ink-muted` | `#585450` | `#BDB7AC` | Texto secundario (6,83:1 y 8,25:1) |
-| `burgundy` | `#6B1D2F` | `#6B1D2F` | Fondo de acciones principales |
-| `on-burgundy` | `#FFFDF9` | `#FFFDF9` | Texto sobre burdeos (11,22:1) |
-| `burgundy-hover` | `#561726` | `#8E2A40` | Acción principal al pasar el ratón |
-| `burgundy-soft` | `#F3E6E8` | `#4E1422` | Fondo de números de cita |
-| `accent-text` | `#6B1D2F` | `#E6CF9E` | Enlaces y texto de acento (en oscuro el burdeos no se lee: 1,59:1) |
-| `focus` | `#6B1D2F` | `#C9A256` | Contorno de foco |
-| `gold` | `#B58943` | `#C9A256` | **Solo decorativo**, nunca texto |
-| `gold-text` | `#7C5715` | `#C9A256` | Texto dorado pequeño (5,92:1 y 6,88:1) |
-| `error` | `#7E1F2D` | `#F0A3B1` | Errores y acciones destructivas (9,02:1 y 9,10:1) |
+| `background` | `#FFF9F2` | `#211612` | Fondo de la aplicación |
+| `surface` | `#FFFFFF` | `#30211A` | Tarjetas, paneles y campos |
+| `stone` | `#F8EDE3` | `#402B20` | Superficie secundaria |
+| `border` | `#E8D3C4` | `#5B4233` | Bordes decorativos |
+| `border-control` | `#927260` | `#BD987F` | Borde de campos y controles |
+| `foreground` | `#391E14` | `#FFF3DF` | Texto principal |
+| `ink-muted` | `#704F41` | `#DDBFA7` | Texto secundario |
+| `action` | `#B33F10` | `#FFAC6D` | Acción principal y foco |
+| `action-hover` | `#9A3309` | `#FFC592` | Acción principal al pasar el ratón |
+| `action-active` | `#802803` | `#F89A55` | Acción principal al pulsar |
+| `on-action` | `#FFFFFF` | `#2B140C` | Texto sobre la acción principal |
+| `accent-soft` | `#FFEBDA` | `#4B2D1E` | Selección y fondos de énfasis |
+| `tint` | `#FFE1C6` | `#59301E` | Fondos de ilustración |
+| `accent-text` | `#883916` | `#FFD0A0` | Enlaces y texto de acento |
+| `art` | `#FFB16B` | `#D17A41` | **Solo decorativo** |
+| `sun` | `#FF7437` | `#FF8448` | **Solo decorativo** |
+| `coral` | `#F57C53` | `#F57C53` | Segundo tono del símbolo, decorativo |
+| `logo` | `#A82E1B` | `#FFF7ED` | Palabra y primer tono del símbolo |
+
+Los colores de las ilustraciones no se usan en controles ni en textos.
 
 ### Estados académicos
 
-Siempre **icono + texto + color**; el color nunca va solo. Son los colores que usan todas las pantallas del prototipo.
+Siempre **icono + texto + color**. El color nunca va solo.
 
 | Estado | Texto (claro / oscuro) | Fondo (claro / oscuro) | Barra (claro / oscuro) |
 | --- | --- | --- | --- |
-| Recomendada | `#1E5A3A` / `#8CCFA6` | `#E4F0E8` / `#1C2E24` | `#2E7D4F` / `#2E7D4F` |
-| Condicional | `#7A4D00` / `#E6C27A` | `#FAEFD7` / `#33280F` | `#B07A12` / `#B07A12` |
-| Sin evaluar | `#4E4A43` / `#CFC9BE` | `#F3F0E9` / `#26262A` | `#8F897E` (rayada) |
-| A revisar | `#1F3F78` / `#9DB8E8` | `#E5ECF7` / `#1A2438` | `#3563B0` / `#9DB8E8` |
-| No confirmado | `#7E1F2D` / `#F0A3B1` | `#F8E5E8` / `#34161D` | `#A83246` / `#F0A3B1` |
+| Recomendada | `#17593F` / `#99E9C0` | `#E0F3E9` / `#123C30` | `#448369` / `#58B688` |
+| Condicional | `#704100` / `#FFDA89` | `#FFF0CB` / `#43321C` | `#A96A16` / `#DBA84C` |
+| Sin evaluar | `#4D4D54` / `#D8D6DE` | `#F0EFF2` / `#33323A` | `#757581` / `#9E9DAA` |
+| A revisar | `#194577` / `#AED4FF` | `#E6F0FF` / `#182F50` | `#3F71A9` / `#6DA1E0` |
+| No confirmado | `#703567` / `#EBC0E5` | `#F8E7F5` / `#46263F` | `#A15D95` / `#C88DBD` |
 
-Todos los textos de estado superan 7:1 sobre la superficie en los dos modos, y todas las barras superan 3:1 (WCAG 1.4.11).
+`apps/web/src/app/brand-tokens.test.ts` comprueba el contraste AA de estos textos y de los principales pares de la interfaz.
 
 ### Tipografía
 
-Todas con licencia abierta (OFL), cargadas con `next/font`.
+Las dos con licencia abierta (OFL), cargadas con `next/font`.
 
 | Familia | Uso |
 | --- | --- |
-| Vollkorn | Titulares y títulos de bloque |
-| Lexend | Interfaz y texto |
-| JetBrains Mono | Códigos de asignatura, créditos y fechas |
-| Space Grotesk | Solo en el logotipo |
+| Bricolage Grotesque | Titulares y títulos de bloque |
+| Nunito Sans | Interfaz y texto. Cifras tabulares en códigos, créditos y fechas |
 
-**Escala:** 12, 13, 14, 16 y 20 px, más el titular de página (`clamp(30px, 3.4vw, 42px)`). Nada por debajo de 12 px.
+**Escala:** 13, 14, 16, 18 y 20 px, más el titular de página (`clamp(30px, 3.4vw, 40px)`). Nada por debajo de 13 px.
 
 ### Forma
 
 - **Radios:** 6 px (insignias), 10 px (botones, campos y celdas) y 14 px (tarjetas y paneles).
 - **Espaciado:** base de 4 px.
-- **Bordes en lugar de sombras.** El foco es un contorno de 2 px (burdeos en claro, oro en oscuro).
+- **Bordes en lugar de sombras.** El foco es un contorno de 2 px con el color de acción.
 
 ### Lo que no se hace
 
@@ -111,11 +108,11 @@ Degradados, emojis, destellos, mascotas, etiquetas «IA», rejillas de tarjetas 
 
 ## Cómo se usan los tokens en la web
 
-`apps/web/src/app/globals.css` declara cada token con `light-dark(claro, oscuro)` y lo expone a Tailwind (`bg-surface`, `text-accent-text`, `text-status-recommended`, `bg-status-conditional-bg`, `font-serif`, `rounded-lg`…). Las variables de shadcn/ui (`--primary`, `--muted`…) apuntan a estos tokens, así que los componentes existentes heredan la marca en los dos modos.
+`apps/web/src/app/globals.css` declara cada token con `light-dark(claro, oscuro)` y lo expone a Tailwind (`bg-surface`, `text-accent-text`, `text-status-recommended`, `bg-status-conditional-bg`, `font-display`, `font-data`, `rounded-lg`…). Las variables de shadcn/ui (`--primary`, `--muted`…) apuntan a estos tokens, así que los componentes existentes heredan la marca en los dos modos.
 
-- **Modo:** sigue al sistema operativo. `data-theme="light"` o `data-theme="dark"` en `<html>` fuerza uno; el selector visible llega con el marco de `/estudiante` (M6-02).
+- **Modo:** sigue al sistema operativo. `data-theme="light"` o `data-theme="dark"` en `<html>` fuerza uno.
 - **Regla:** las pantallas usan solo tokens, nunca colores fijos (`text-green-700`, `#fff`…). Así el modo oscuro funciona sin tocar cada pantalla.
-- **Cambios:** si cambia un valor, se cambia en el prototipo, en `tokens.json` y en `globals.css` en la misma PR.
+- **Cambios:** si cambia un valor, se cambia en `tokens.json` y en `globals.css` en la misma PR. Una prueba lo comprueba.
 
 ## Organización del espacio de trabajo en Figma
 
@@ -127,13 +124,11 @@ El trabajo de diseño se realiza en un equipo compartido de **Figma Education** 
 | `01 · Identidad` | Exploración de marca, logotipo, paleta, tipografía e iconografía |
 | `02 · Flujos y pantallas` | Recorridos de usuario, bocetos y pantallas clave |
 
-Pendiente: llevar a `Aprobado` el logo con birrete y el modo oscuro para que Figma y `brand/` coincidan.
-
 ## Índice de la guía
 
 1. **Nombre** (M1 · `#58`): Erasmust, ratificado por Fernán y Juan (MA-02).
 2. **Estrategia y voz** (M2 · `#59`): [base narrativa](#cómo-explicar-el-proyecto) disponible, voz final pendiente. Palabras prohibidas ya vigentes: «aprobado», «convalidado», «reconocido» y «garantizado». Aviso fijo: «Esto es una recomendación. Decide tu universidad.»
-3. **Identidad visual** (M3 · `#60`): logo (claro y oscuro), color y tipografía aprobados (MA-03). Pendiente: iconografía, versión sobre burdeos y área de respeto.
-4. **Sistema de diseño** (M4 · `#61`): tokens en claro y oscuro en `brand/tokens.json` y estados académicos (MA-03). Pendiente: inventario de componentes.
-5. **Experiencia de usuario** (M5 · `#62`): en curso con la propuesta de UI y UX (#148).
+3. **Identidad visual** (M3 · `#60`): logo, color y tipografía aprobados (MA-04).
+4. **Sistema de diseño** (M4 · `#61`): tokens en `brand/tokens.json` y estados académicos (MA-04).
+5. **Experiencia de usuario** (M5 · `#62`): recorrido de cinco secciones (M6-17 a M6-22).
 6. **Acabado visual** (M6 · `#63`): en curso, sección a sección (PLAN.md, apartado 7.3).

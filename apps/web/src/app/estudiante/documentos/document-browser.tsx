@@ -106,7 +106,7 @@ export function DocumentBrowser({
           aria-disabled={!!busy}
           title={label}
           onClick={() => download(item, source)}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-md aria-disabled:cursor-wait ${focus} ${source === "row" ? "w-11 text-accent-text hover:bg-burgundy-soft" : "w-full bg-burgundy px-3 py-3 text-base font-medium text-on-burgundy hover:bg-burgundy-hover"}`}
+          className={`flex min-h-11 items-center justify-center gap-2 rounded-md aria-disabled:cursor-wait ${focus} ${source === "row" ? "w-11 text-accent-text hover:bg-accent-soft" : "w-full bg-action px-3 py-3 text-base font-medium text-on-action hover:bg-action-hover"}`}
         >
           <DownloadIcon />
           {source === "detail" ? <span>{text}</span> : null}
@@ -158,7 +158,7 @@ export function DocumentBrowser({
                     key={c.id}
                     aria-pressed={destination === c.id}
                     onClick={() => setDestination(c.id)}
-                    className={`min-h-10 rounded-full border bg-surface px-3.5 py-2 text-sm text-ink-2 hover:border-accent-text aria-pressed:border-burgundy aria-pressed:bg-burgundy aria-pressed:text-on-burgundy ${focus}`}
+                    className={`min-h-10 rounded-full border bg-surface px-3.5 py-2 text-sm text-ink-2 hover:border-accent-text aria-pressed:border-action aria-pressed:bg-action aria-pressed:text-on-action ${focus}`}
                   >
                     {c.label}
                   </button>
@@ -197,7 +197,7 @@ export function DocumentBrowser({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2
               id="document-results"
-              className="font-serif text-[25px] font-semibold leading-tight tracking-tight"
+              className="font-display text-[25px] font-semibold leading-tight tracking-tight"
               aria-live="polite"
             >
               {t("count", { count: items.length })}
@@ -210,7 +210,9 @@ export function DocumentBrowser({
           </div>
           {!selected ? (
             <div className="rounded-lg border bg-surface p-5">
-              <h3 className="font-serif text-xl font-semibold">{t("none")}</h3>
+              <h3 className="font-display text-xl font-semibold">
+                {t("none")}
+              </h3>
               <p className="mt-1 text-base text-ink-2">{t("noneHelp")}</p>
               <button
                 type="button"
@@ -244,21 +246,21 @@ export function DocumentBrowser({
                       >
                         <span
                           aria-hidden="true"
-                          className="relative grid h-11 w-9 shrink-0 place-items-end justify-center rounded-sm bg-burgundy-soft pb-1.5 font-mono text-xs font-semibold text-accent-text [clip-path:polygon(0_0,68%_0,100%_26%,100%_100%,0_100%)] after:absolute after:top-0 after:right-0 after:size-3 after:rounded-bl-sm after:bg-gold-accent group-aria-current:bg-burgundy group-aria-current:text-on-burgundy"
+                          className="relative grid h-11 w-9 shrink-0 place-items-end justify-center rounded-sm bg-accent-soft pb-1.5 font-data text-xs font-semibold text-accent-text [clip-path:polygon(0_0,68%_0,100%_26%,100%_100%,0_100%)] after:absolute after:top-0 after:right-0 after:size-3 after:rounded-bl-sm after:bg-coral group-aria-current:bg-action group-aria-current:text-on-action"
                         >
                           {t("pdf")}
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
                           <span className="text-base leading-snug font-semibold group-aria-current:text-accent-text sm:text-md">
                             {item.label}{" "}
-                            <span className="inline-block rounded bg-stone px-1.5 py-0.5 align-middle font-mono text-xs font-medium text-ink-2 group-aria-current:bg-burgundy-soft group-aria-current:text-accent-text">
+                            <span className="inline-block rounded bg-stone px-1.5 py-0.5 align-middle font-data text-xs font-medium text-ink-2 group-aria-current:bg-accent-soft group-aria-current:text-accent-text">
                               {t("version", { number: item.number })}
                             </span>
                           </span>
                           <span className="text-sm leading-snug text-ink-2">
                             {item.title}
                           </span>
-                          <span className="font-mono text-xs text-muted-foreground">
+                          <span className="font-data text-xs text-muted-foreground">
                             <SavedDate item={item} />
                           </span>
                         </span>

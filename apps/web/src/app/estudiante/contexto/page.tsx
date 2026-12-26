@@ -183,7 +183,7 @@ export default async function StudentContextPage() {
         >
           <h1
             id="empty-catalog-heading"
-            className="font-serif text-[clamp(28px,3.4vw,42px)] leading-[1.13] font-medium tracking-[-0.025em] text-foreground"
+            className="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.13] font-medium tracking-[-0.025em] text-foreground"
           >
             {t("noInstitutionsTitle")}
           </h1>

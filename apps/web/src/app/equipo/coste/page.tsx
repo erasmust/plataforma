@@ -199,7 +199,7 @@ export default async function AiCostPage() {
                       {t("operation", { value: row.operation })}
                     </th>
                     <td className="p-3">{row.provider}</td>
-                    <td className="p-3 font-mono text-xs">{row.model}</td>
+                    <td className="p-3 font-data text-xs">{row.model}</td>
                     <td className="p-3 text-end tabular-nums">
                       {format.number(row.runsCount)}
                     </td>
@@ -291,7 +291,7 @@ export default async function AiCostPage() {
                       {t("operation", { value: run.operation })}
                     </td>
                     <td className="p-3">{run.provider}</td>
-                    <td className="p-3 font-mono text-xs">{run.model}</td>
+                    <td className="p-3 font-data text-xs">{run.model}</td>
                     <td className="p-3">
                       {t("status", { value: run.status })}
                     </td>
@@ -312,7 +312,7 @@ export default async function AiCostPage() {
                     <td className="p-3 text-end tabular-nums">
                       {t("durationMs", { ms: run.durationMs })}
                     </td>
-                    <td className="p-3 font-mono text-xs">
+                    <td className="p-3 font-data text-xs">
                       <code>{run.inputHash.slice(0, 12)}</code>
                     </td>
                   </tr>

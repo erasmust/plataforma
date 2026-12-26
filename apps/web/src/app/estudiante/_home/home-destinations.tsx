@@ -52,7 +52,7 @@ async function Tab({ tab }: { tab: DestinationTab }) {
           <>
             <span
               aria-hidden="true"
-              className={`font-mono text-xs font-normal [font-variant-numeric:tabular-nums] ${m.review ? "text-status-needs-review" : "text-muted-foreground"}`}
+              className={`font-data text-xs font-normal [font-variant-numeric:tabular-nums] ${m.review ? "text-status-needs-review" : "text-muted-foreground"}`}
             >
               {t("metricResultado", {
                 recommended: formatCredits(m.recommended),
@@ -69,7 +69,7 @@ async function Tab({ tab }: { tab: DestinationTab }) {
             </span>
           </>
         ) : (
-          <span className="font-mono text-xs font-normal text-muted-foreground">
+          <span className="font-data text-xs font-normal text-muted-foreground">
             {t(`metric_${m.kind}`)}
           </span>
         )}
@@ -89,7 +89,7 @@ async function Ticks({ ticks, system }: { ticks: string[]; system: string }) {
   return (
     <div
       aria-hidden="true"
-      className="hidden justify-between font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums] sm:flex"
+      className="hidden justify-between font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums] sm:flex"
     >
       {ticks.map((tick, i) =>
         i === ticks.length - 1 ? (
@@ -164,7 +164,7 @@ async function CourseBalance({
               <span className="text-[13px] leading-[1.3] font-medium text-foreground">
                 {c.title}
               </span>
-              <span className="font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+              <span className="font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
                 <span aria-hidden="true">
                   {t("coursePair", {
                     origin: credits(c.origin),
@@ -354,7 +354,7 @@ export async function HomeDestinations({
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <h2
             id="balanza"
-            className="font-serif text-[22px] leading-tight font-semibold text-foreground [font-variant-numeric:lining-nums]"
+            className="font-display text-[22px] leading-tight font-semibold text-foreground [font-variant-numeric:lining-nums]"
           >
             {t("title")}{" "}
             <span className="text-[17px] font-normal text-muted-foreground">
@@ -362,7 +362,7 @@ export async function HomeDestinations({
             </span>
           </h2>
           {balance.kind === "resultado" ? (
-            <dl className="flex flex-wrap gap-x-[18px] gap-y-1.5 font-mono text-[13px] text-ink-2 [font-variant-numeric:tabular-nums]">
+            <dl className="flex flex-wrap gap-x-[18px] gap-y-1.5 font-data text-[13px] text-ink-2 [font-variant-numeric:tabular-nums]">
               <div className="flex gap-1.5">
                 <dt>{t("origin")}</dt>
                 <dd className="font-semibold text-foreground">

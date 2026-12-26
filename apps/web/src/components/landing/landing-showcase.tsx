@@ -24,10 +24,10 @@ function StepCaption({
   const Title = decorative ? "p" : "h3";
   return (
     <div className="max-w-md">
-      <p className="mb-2 font-mono text-xs font-medium uppercase tracking-[0.12em] text-accent-text">
+      <p className="mb-2 font-data text-xs font-medium uppercase tracking-[0.12em] text-accent-text">
         {t(scene.tagKey)}
       </p>
-      <Title className="font-serif text-[clamp(1.75rem,3.2vw,3rem)] leading-[1.07] tracking-[-0.025em] text-foreground">
+      <Title className="font-display text-[clamp(1.75rem,3.2vw,3rem)] leading-[1.07] tracking-[-0.025em] text-foreground">
         {t(scene.titleKey)}
       </Title>
       <p className="mt-3 max-w-sm text-base leading-relaxed text-ink-2">
@@ -77,12 +77,12 @@ export function LandingShowcase() {
       className="relative border-t border-border-strong bg-background text-foreground"
     >
       <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 md:py-24 lg:px-10">
-        <p className="mb-4 font-mono text-xs uppercase tracking-[0.14em] text-accent-text">
+        <p className="mb-4 font-data text-xs uppercase tracking-[0.14em] text-accent-text">
           {t("showcaseIntroLabel")}
         </p>
         <h2
           id="journey-title"
-          className="max-w-3xl font-serif text-[clamp(2.5rem,5.3vw,5rem)] leading-none tracking-[-0.04em]"
+          className="max-w-3xl font-display text-[clamp(2.5rem,5.3vw,5rem)] leading-none tracking-[-0.04em]"
         >
           {t("showcaseIntroTitle")}
         </h2>
@@ -97,7 +97,7 @@ export function LandingShowcase() {
                 <div className="h-px bg-border-strong">
                   <div
                     ref={progress}
-                    className="h-full origin-left scale-x-0 bg-burgundy"
+                    className="h-full origin-left scale-x-0 bg-action"
                   />
                 </div>
                 <div

@@ -142,10 +142,10 @@ export default async function StudentProposalsPage({
   return (
     <div className="flex flex-col gap-7">
       <header className="flex flex-col gap-4">
-        <p className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
           {tf("routeRoot")}
         </p>
-        <h1 className="font-serif text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
+        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
           {showDeleted
             ? t("orphanVersionsHeading")
             : drafts.length > 0
@@ -191,7 +191,7 @@ export default async function StudentProposalsPage({
           >
             <h2
               id="nueva-propuesta"
-              className="font-serif text-[20px] font-semibold text-foreground"
+              className="font-display text-[20px] font-semibold text-foreground"
             >
               {drafts.length > 0
                 ? t("createDetailsHeading")
@@ -234,7 +234,7 @@ export default async function StudentProposalsPage({
           </section>
 
           <p className="text-xs text-pretty text-muted-foreground">
-            <span className="font-mono tracking-[0.06em] text-accent-text">
+            <span className="font-data tracking-[0.06em] text-accent-text">
               {t("unofficialMark")}
             </span>{" "}
             · {t("unofficialNote")}

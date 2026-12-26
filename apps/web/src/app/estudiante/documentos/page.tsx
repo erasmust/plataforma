@@ -34,7 +34,7 @@ export default async function DocumentsPage({
   return (
     <>
       <header className="mb-6">
-        <h1 className="font-serif text-[clamp(42px,5vw,60px)] leading-none font-semibold tracking-tight">
+        <h1 className="font-display text-[clamp(42px,5vw,60px)] leading-none font-semibold tracking-tight">
           {t("title")}
         </h1>
         <p className="mt-2 text-base text-ink-2 sm:text-[15px]">{t("intro")}</p>
@@ -47,7 +47,7 @@ export default async function DocumentsPage({
         />
       ) : (
         <section className="flex max-w-[60ch] flex-col items-start gap-3 rounded-lg border bg-surface p-6">
-          <h2 className="font-serif text-[26px] font-semibold">
+          <h2 className="font-display text-[26px] font-semibold">
             {t(unavailable ? "unknown" : "empty")}
           </h2>
           {!unavailable ? <p className="text-ink-2">{t("emptyHelp")}</p> : null}

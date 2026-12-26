@@ -1,6 +1,6 @@
 {
   "Common": {
-    "appName": "Erasmus Academic",
+    "appName": "Erasmust",
     "emailLabel": "Correo electrónico",
     "passwordLabel": "Contraseña",
     "code6Label": "Código de 6 dígitos",
@@ -14,7 +14,7 @@
     "checking": "Comprobando…"
   },
   "Layout": {
-    "titleTemplate": "%s · Erasmus Academic",
+    "titleTemplate": "%s · Erasmust",
     "description": "Plataforma para estudiantes universitarios que preparan una movilidad internacional saliente.",
     "skipToContent": "Saltar al contenido"
   },

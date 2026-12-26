@@ -16,7 +16,7 @@ type Copy = Awaited<ReturnType<typeof copy>>;
 const link =
   "rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const title =
-  "font-serif text-[26px] leading-tight font-semibold tracking-tight";
+  "font-display text-[26px] leading-tight font-semibold tracking-tight";
 const fullDate = new Intl.DateTimeFormat("es-ES", {
   dateStyle: "long",
   timeZone: "UTC",
@@ -60,8 +60,8 @@ function timing(t: Copy, e: AgendaEvent, today: string) {
 function Citation({ text, url, t }: { text: string; url: string; t: Copy }) {
   const href = publicSourceLink(url);
   return (
-    <blockquote className="flex flex-col gap-2 border-l-2 border-gold pl-3.5">
-      <q className="font-serif text-[17px] leading-snug text-ink-quote [quotes:'«'_'»']">
+    <blockquote className="flex flex-col gap-2 border-l-2 border-art pl-3.5">
+      <q className="font-display text-[17px] leading-snug text-ink-quote [quotes:'«'_'»']">
         {text}
       </q>
       {href ? (
@@ -93,7 +93,7 @@ function DateStamp({
       <span
         aria-label={t("dateMissing")}
         role="img"
-        className="grid aspect-square place-items-center rounded-xl border border-dashed border-status-conditional bg-status-conditional-bg font-serif text-3xl text-status-conditional"
+        className="grid aspect-square place-items-center rounded-xl border border-dashed border-status-conditional bg-status-conditional-bg font-display text-3xl text-status-conditional"
       >
         ?
       </span>
@@ -102,21 +102,21 @@ function DateStamp({
     <time
       dateTime={iso}
       aria-hidden="true"
-      className={`relative flex flex-col items-center rounded-[12px] pt-3 pb-2 sm:pt-4 sm:pb-3 ${featured ? "bg-burgundy text-on-burgundy" : "bg-stone text-ink-2"}`}
+      className={`relative flex flex-col items-center rounded-[12px] pt-3 pb-2 sm:pt-4 sm:pb-3 ${featured ? "bg-action text-on-action" : "bg-stone text-ink-2"}`}
     >
       {featured ? (
         <span
           className="absolute -top-1.5 flex w-full justify-evenly"
           aria-hidden="true"
         >
-          <span className="h-3 w-1.5 rounded-full bg-gold-accent" />
-          <span className="h-3 w-1.5 rounded-full bg-gold-accent" />
+          <span className="h-3 w-1.5 rounded-full bg-coral" />
+          <span className="h-3 w-1.5 rounded-full bg-coral" />
         </span>
       ) : null}
-      <span className="font-mono text-[11px] font-medium tracking-widest uppercase sm:text-xs">
+      <span className="font-data text-[11px] font-medium tracking-widest uppercase sm:text-xs">
         {month.format(new Date(iso)).replace(".", "")}
       </span>
-      <span className="mt-1 font-serif text-[34px] leading-none font-semibold tracking-tighter sm:text-[46px]">
+      <span className="mt-1 font-display text-[34px] leading-none font-semibold tracking-tighter sm:text-[46px]">
         {iso.slice(-2)}
       </span>
     </time>
@@ -148,18 +148,18 @@ function Entry({
       id={id}
       tabIndex={-1}
       aria-labelledby={`${id}-label`}
-      className={`grid scroll-mt-24 grid-cols-[52px_minmax(0,1fr)] items-start gap-3 [overflow-wrap:anywhere] target:ring-2 target:ring-gold-text focus-visible:outline-ring sm:grid-cols-[76px_minmax(0,1fr)] sm:gap-6 ${featured ? "rounded-[18px] border bg-surface px-3 py-6 sm:p-7" : "border-t py-6"}`}
+      className={`grid scroll-mt-24 grid-cols-[52px_minmax(0,1fr)] items-start gap-3 [overflow-wrap:anywhere] target:ring-2 target:ring-label focus-visible:outline-ring sm:grid-cols-[76px_minmax(0,1fr)] sm:gap-6 ${featured ? "rounded-[18px] border bg-surface px-3 py-6 sm:p-7" : "border-t py-6"}`}
     >
       <DateStamp iso={e.date} featured={featured} t={t} />
       <div className="min-w-0">
         <p
-          className={`mb-1.5 font-mono text-xs font-medium tracking-wide ${e.conflict || !e.date ? "text-status-conditional" : "text-gold-text"}`}
+          className={`mb-1.5 font-data text-xs font-medium tracking-wide ${e.conflict || !e.date ? "text-status-conditional" : "text-label"}`}
         >
           {timing(t, e, today)}
         </p>
         <h3
           id={`${id}-label`}
-          className={`font-serif leading-[1.14] font-semibold tracking-tight text-balance ${featured ? "text-[26px] sm:text-[34px]" : "text-[22px] sm:text-[26px]"}`}
+          className={`font-display leading-[1.14] font-semibold tracking-tight text-balance ${featured ? "text-[26px] sm:text-[34px]" : "text-[22px] sm:text-[26px]"}`}
         >
           {e.application ? t("application") : e.label}
         </h3>
@@ -274,7 +274,7 @@ export default async function DeadlinesPage({
   const heading = (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-serif text-[clamp(42px,5vw,60px)] leading-none font-semibold tracking-tight">
+        <h1 className="font-display text-[clamp(42px,5vw,60px)] leading-none font-semibold tracking-tight">
           {t("title")}
         </h1>
         <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-ink-2 sm:text-[15px]">
@@ -282,7 +282,7 @@ export default async function DeadlinesPage({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-        <time dateTime={today} className="font-medium text-gold-text">
+        <time dateTime={today} className="font-medium text-label">
           {t("today", { date: day(today) })}
         </time>
         <span>· {t("zone")}</span>
@@ -372,7 +372,7 @@ export default async function DeadlinesPage({
                   ? `${STUDENT_DEADLINES_PATH}?destino=${encodeURIComponent(d.id)}`
                   : STUDENT_DEADLINES_PATH
               }
-              className={`inline-flex min-h-10 items-center rounded-full border px-3.5 py-1 text-[13px] [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${active ? "border-accent-text bg-burgundy-soft font-medium text-accent-text" : "bg-surface text-ink-2 hover:bg-stone"}`}
+              className={`inline-flex min-h-10 items-center rounded-full border px-3.5 py-1 text-[13px] [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${active ? "border-accent-text bg-accent-soft font-medium text-accent-text" : "bg-surface text-ink-2 hover:bg-stone"}`}
             >
               {d.name || t("unknown")}
             </Link>
@@ -392,7 +392,7 @@ export default async function DeadlinesPage({
               key={view.selected?.id ?? ""}
               className="min-w-0 flex-1 sm:hidden"
             >
-              <summary className="w-fit cursor-pointer rounded-2xl border border-accent-text bg-burgundy-soft px-3 py-2.5 text-[13px] font-medium text-accent-text [overflow-wrap:anywhere] focus-visible:outline-ring">
+              <summary className="w-fit cursor-pointer rounded-2xl border border-accent-text bg-accent-soft px-3 py-2.5 text-[13px] font-medium text-accent-text [overflow-wrap:anywhere] focus-visible:outline-ring">
                 <span className="sr-only">{t("filter")} </span>
                 {view.selected ? view.selected.name || t("unknown") : t("all")}
               </summary>
@@ -434,7 +434,7 @@ export default async function DeadlinesPage({
                   key={JSON.stringify(issue)}
                   className="rounded-xl border bg-surface p-5 [overflow-wrap:anywhere]"
                 >
-                  <h2 className="font-serif text-xl font-semibold">
+                  <h2 className="font-display text-xl font-semibold">
                     {issue.name || t("unknown")}
                   </h2>
                   <p className="my-2 text-sm text-ink-2">{t(issue.reason)}</p>

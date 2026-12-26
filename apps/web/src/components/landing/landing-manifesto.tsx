@@ -15,7 +15,7 @@ export function LandingManifesto() {
         <div className="lg:col-span-4">
           <h2
             id="presentation-heading"
-            className="max-w-[22ch] text-balance font-serif text-[clamp(2rem,4vw,3.5rem)] font-normal leading-[1.08] tracking-[-0.02em] text-foreground"
+            className="max-w-[22ch] text-balance font-display text-[clamp(2rem,4vw,3.5rem)] font-normal leading-[1.08] tracking-[-0.02em] text-foreground"
           >
             {t.rich("presentationHeading", {
               em: (text) => <em className="text-accent-text">{text}</em>,

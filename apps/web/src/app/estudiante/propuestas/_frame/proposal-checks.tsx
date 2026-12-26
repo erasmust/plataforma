@@ -97,7 +97,7 @@ async function Row({ check }: { check: DraftCheck }) {
         {check.kind === "norma"
           ? check.sources.map((s) => (
               <span key={s.url} className="flex flex-col gap-0.5">
-                <span className="font-serif text-ink-quote italic">
+                <span className="font-display text-ink-quote italic">
                   «{s.quote}»
                 </span>
                 <a
@@ -131,7 +131,7 @@ export async function ProposalChecks({ checks }: { checks: DraftCheck[] }) {
     >
       <h2
         id="comprobaciones"
-        className="font-serif text-[20px] font-semibold text-foreground"
+        className="font-display text-[20px] font-semibold text-foreground"
       >
         {t("title")}
       </h2>

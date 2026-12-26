@@ -89,7 +89,7 @@ async function Figure({ row }: { row: ExplorerRow }) {
       <span className="flex min-w-[9rem] flex-col gap-1">
         <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
           {t("recommended")}
-          <span className="font-mono text-[13px] text-foreground [font-variant-numeric:tabular-nums]">
+          <span className="font-data text-[13px] text-foreground [font-variant-numeric:tabular-nums]">
             {t("figure", {
               recommended: formatCredits(a.recommended),
               total: formatCredits(a.total),
@@ -102,7 +102,7 @@ async function Figure({ row }: { row: ExplorerRow }) {
           className="h-1.5 overflow-hidden rounded-full bg-stone"
         >
           <span
-            className="block h-full rounded-full bg-burgundy"
+            className="block h-full rounded-full bg-action"
             style={{ width: `${Math.round(ratio * 100)}%` }}
           />
         </span>
@@ -125,7 +125,7 @@ async function Card({ row }: { row: ExplorerRow }) {
   ].filter(Boolean);
   return (
     <li
-      className={`scroll-my-2 flex items-start gap-1 rounded-[12px] border py-3 pr-4 pl-1.5 ${row.selected ? "border-burgundy bg-background shadow-[inset_3px_0_0_var(--color-burgundy)]" : "bg-surface"}`}
+      className={`scroll-my-2 flex items-start gap-1 rounded-[12px] border py-3 pr-4 pl-1.5 ${row.selected ? "border-action bg-background shadow-[inset_3px_0_0_var(--color-action)]" : "bg-surface"}`}
     >
       <DestinationInterestToggle
         destinationInstitutionId={row.id}
@@ -148,7 +148,7 @@ async function Card({ row }: { row: ExplorerRow }) {
           <span className="text-[15px] leading-[1.3] font-semibold text-foreground">
             {row.name}
           </span>
-          <span className="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          <span className="font-data text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
             {row.country} · {row.code}
           </span>
           {meta.length ? (
@@ -266,7 +266,7 @@ export async function RulesSection({ rules }: { rules: ExplorerRule[] }) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+      <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
         {t("rulesTitle")}
       </h3>
       <ul className="flex flex-col gap-2.5 text-[13px]">
@@ -542,7 +542,7 @@ export async function OffersSection({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+      <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
         {t("offersTitle")}
       </h3>
       <ul className="flex flex-col gap-2.5 text-[13px]">
@@ -599,13 +599,13 @@ async function Detail({ row }: { row: ExplorerRow }) {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <span className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
           {t("selected")}
         </span>
         <h2
           id={DETAIL_HEADING_ID}
           tabIndex={-1}
-          className="scroll-mt-6 font-serif text-[22px] leading-[1.2] font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="scroll-mt-6 font-display text-[22px] leading-[1.2] font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {row.name}
         </h2>
@@ -702,7 +702,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
 
       {row.deadlines.length ? (
         <div className="flex flex-col gap-1.5">
-          <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+          <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
             {t("deadlinesTitle")}
           </h3>
           <ul className="flex flex-col gap-2 text-[13px]">
@@ -756,7 +756,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
 
       {row.notes ? (
         <div className="flex flex-col gap-1 rounded-[10px] bg-background px-3.5 py-3">
-          <h3 className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase">
+          <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
             {t("notesTitle")}
           </h3>
           <p className="text-[13px] text-pretty text-foreground">{row.notes}</p>
@@ -775,7 +775,7 @@ async function Detail({ row }: { row: ExplorerRow }) {
         ) : (
           <Link
             href={a.href}
-            className="inline-flex min-h-10 items-center rounded-[9px] bg-burgundy px-4 text-sm font-medium text-on-burgundy hover:bg-burgundy-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-10 items-center rounded-[9px] bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("openMotor")}
           </Link>
@@ -817,7 +817,7 @@ export async function ExplorerViewSection({
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        <p className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
           {t("route", {
             hasYear: view.academicYear ? "yes" : "no",
             year: view.academicYear?.replace("-", "/") ?? "",
@@ -826,7 +826,7 @@ export async function ExplorerViewSection({
             hasDegree: summary.degree ? "yes" : "no",
           })}
         </p>
-        <h1 className="font-serif text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
+        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
           {t("title")}
         </h1>
         <p className="max-w-[62ch] text-[15px] text-pretty text-ink-2">
@@ -923,7 +923,7 @@ export async function ExplorerViewSection({
                       <Link
                         href={toggle(f)}
                         scroll={false}
-                        className={`${chip} ${on ? "border-burgundy bg-burgundy text-on-burgundy" : "bg-background text-ink-2 hover:text-foreground"}`}
+                        className={`${chip} ${on ? "border-action bg-action text-on-action" : "bg-background text-ink-2 hover:text-foreground"}`}
                       >
                         {on ? (
                           <span className="sr-only">{t("filterOn")} </span>
@@ -940,7 +940,7 @@ export async function ExplorerViewSection({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-stone px-4 py-2.5 sm:px-5">
             <h2
               id="resultados"
-              className="font-serif text-[18px] font-semibold text-foreground"
+              className="font-display text-[18px] font-semibold text-foreground"
             >
               {t("count", { count: view.rows.length })}
             </h2>
@@ -979,7 +979,7 @@ export async function ExplorerViewSection({
             </div>
           ) : view.emptyKind === "sin_oferta" ? (
             <div className="flex flex-col items-start gap-2.5 p-5 text-sm text-ink-2 sm:p-6">
-              <p className="font-serif text-[18px] font-semibold text-foreground">
+              <p className="font-display text-[18px] font-semibold text-foreground">
                 {t("emptyNoOfferTitle")}
               </p>
               <p className="max-w-[58ch] text-pretty">
@@ -996,7 +996,7 @@ export async function ExplorerViewSection({
             </div>
           ) : view.emptyKind === "sin_estudio" ? (
             <div className="flex flex-col items-start gap-2.5 p-5 text-sm text-ink-2 sm:p-6">
-              <p className="font-serif text-[18px] font-semibold text-foreground">
+              <p className="font-display text-[18px] font-semibold text-foreground">
                 {t("emptyNoStudyTitle")}
               </p>
               <p className="max-w-[58ch] text-pretty">
@@ -1012,7 +1012,7 @@ export async function ExplorerViewSection({
             </div>
           ) : (
             <div className="flex flex-col items-start gap-2.5 p-5 text-sm text-ink-2 sm:p-6">
-              <p className="font-serif text-[18px] font-semibold text-foreground">
+              <p className="font-display text-[18px] font-semibold text-foreground">
                 {t("empty")}
               </p>
               <p className="max-w-[58ch] text-pretty">

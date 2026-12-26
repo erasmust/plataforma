@@ -67,7 +67,7 @@ export function ProposalExportButton({
           ) : (
             <>
               {t("exportPdfShort")}{" "}
-              <span className="font-mono text-xs tracking-[0.06em] text-accent-text">
+              <span className="font-data text-xs tracking-[0.06em] text-accent-text">
                 {t("exportPdfUnofficial")}
               </span>
             </>

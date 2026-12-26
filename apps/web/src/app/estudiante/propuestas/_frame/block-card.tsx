@@ -25,7 +25,7 @@ function Courses({
   const t = useTranslations("StudentProposals");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
+      <span className="font-data text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
         {label}
       </span>
       <ul className="flex flex-col gap-1.5">
@@ -41,7 +41,7 @@ function Courses({
                 {item.title}
               </span>
               <span className="flex items-baseline gap-2.5">
-                <span className="font-mono text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
+                <span className="font-data text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
                   {formatCredits(item.creditsValue)} {item.creditsSystem}
                 </span>
                 {href ? (
@@ -94,7 +94,7 @@ export function BlockCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3
           id={titleId}
-          className="font-mono text-xs font-normal tracking-[0.08em] text-gold-text uppercase"
+          className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase"
         >
           {t("blockTitle", { number })}
         </h3>
@@ -125,7 +125,7 @@ export function BlockCard({
         <Courses label={t("originCoursesHeading")} items={block.originItems} />
         <span
           aria-hidden="true"
-          className="hidden pt-5 font-serif text-lg text-gold sm:block"
+          className="hidden pt-5 font-display text-lg text-art sm:block"
         >
           ↔
         </span>

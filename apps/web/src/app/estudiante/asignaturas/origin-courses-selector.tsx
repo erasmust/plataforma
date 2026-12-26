@@ -506,7 +506,7 @@ export function OriginCoursesSelector({
                 </span>
               ) : null}
             </div>
-            <small className="shrink-0 font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+            <small className="shrink-0 font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
               {item.creditsText}
             </small>
             <button
@@ -554,13 +554,13 @@ export function OriginCoursesSelector({
       </nav>
 
       <section aria-labelledby="courses-page-title" className="space-y-1.5">
-        <p className="font-mono text-xs font-semibold tracking-[0.11em] text-accent-text uppercase">
+        <p className="font-data text-xs font-semibold tracking-[0.11em] text-accent-text uppercase">
           {t("kicker")}
         </p>
         <h1
           id="courses-page-title"
           tabIndex={-1}
-          className="font-serif text-[clamp(30px,3.3vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-foreground focus:outline-none"
+          className="font-display text-[clamp(30px,3.3vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-foreground focus:outline-none"
         >
           {t("title")}
         </h1>
@@ -665,7 +665,7 @@ export function OriginCoursesSelector({
                   {!query ? (
                     <span
                       aria-hidden="true"
-                      className="hidden rounded border border-border-strong px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline-block"
+                      className="hidden rounded border border-border-strong px-1.5 py-0.5 font-data text-xs text-muted-foreground sm:inline-block"
                     >
                       /
                     </span>
@@ -778,7 +778,7 @@ export function OriginCoursesSelector({
           >
             {isEmptyCatalog ? (
               <div className="space-y-3 p-5 sm:p-7">
-                <h2 className="font-serif text-2xl font-medium text-foreground">
+                <h2 className="font-display text-2xl font-medium text-foreground">
                   {studyPlanCode
                     ? t("emptyCatalogPlanHeading")
                     : t("emptyCatalogHeading")}
@@ -842,7 +842,7 @@ export function OriginCoursesSelector({
                                   event.target.checked,
                                 )
                               }
-                              className="m-0 size-[19px] shrink-0 accent-[var(--burgundy)]"
+                              className="m-0 size-[19px] shrink-0 accent-[var(--action)]"
                             />
                             <span className="min-w-0">
                               <strong className="block text-sm leading-snug font-medium text-foreground sm:text-[15px]">
@@ -852,7 +852,7 @@ export function OriginCoursesSelector({
                                 />
                               </strong>
                               <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                                <span className="font-mono [font-variant-numeric:tabular-nums]">
+                                <span className="font-data [font-variant-numeric:tabular-nums]">
                                   <HighlightedText
                                     text={course.code}
                                     query={query}
@@ -879,7 +879,7 @@ export function OriginCoursesSelector({
                           </label>
 
                           <div className="flex items-center gap-1 sm:gap-2">
-                            <span className="courses-credits-pill rounded-[5px] bg-stone px-1.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap text-foreground [font-variant-numeric:tabular-nums] sm:px-2">
+                            <span className="courses-credits-pill rounded-[5px] bg-stone px-1.5 py-0.5 font-data text-xs font-semibold whitespace-nowrap text-foreground [font-variant-numeric:tabular-nums] sm:px-2">
                               {t("creditsAmount", {
                                 value: formatCredits(course.creditsValue),
                                 system: course.creditsSystem,
@@ -906,7 +906,7 @@ export function OriginCoursesSelector({
                     })
                   ) : (
                     <div className="space-y-2 p-5">
-                      <h3 className="font-serif text-xl font-medium text-foreground">
+                      <h3 className="font-display text-xl font-medium text-foreground">
                         {t("noMatchesHeading")}
                       </h3>
                       <p className="text-sm text-muted-foreground">
@@ -931,32 +931,32 @@ export function OriginCoursesSelector({
           aria-label={t("summaryAsideLabel")}
           className="courses-summary hidden self-start overflow-hidden rounded-[14px] border border-border-strong bg-surface md:flex md:flex-col"
         >
-          <div className="flex-none bg-burgundy px-6 py-5 text-on-burgundy">
-            <h2 className="font-serif text-[26px] leading-tight font-medium text-on-burgundy">
+          <div className="flex-none bg-action px-6 py-5 text-on-action">
+            <h2 className="font-display text-[26px] leading-tight font-medium text-on-action">
               {t("summaryTitle")}
             </h2>
             <div className="mt-2 flex flex-wrap items-baseline gap-2">
               {creditsSummary.count === 0 ? (
                 <>
-                  <strong className="font-serif text-[38px] leading-[1.08] font-medium [font-variant-numeric:tabular-nums]">
+                  <strong className="font-display text-[38px] leading-[1.08] font-medium [font-variant-numeric:tabular-nums]">
                     0
                   </strong>
-                  <span className="text-sm text-on-burgundy/90">
+                  <span className="text-sm text-on-action/90">
                     {creditsSummary.defaultCatalogSystem ??
                       t("summaryZeroCredits")}
                   </span>
                 </>
               ) : creditsSummary.exact ? (
                 <>
-                  <strong className="font-serif text-[38px] leading-[1.08] font-medium [font-variant-numeric:tabular-nums]">
+                  <strong className="font-display text-[38px] leading-[1.08] font-medium [font-variant-numeric:tabular-nums]">
                     {formatCredits(creditsSummary.exact.total)}
                   </strong>
-                  <span className="text-sm text-on-burgundy/90">
+                  <span className="text-sm text-on-action/90">
                     {creditsSummary.exact.system}
                   </span>
                 </>
               ) : (
-                <span className="text-base font-medium text-on-burgundy [font-variant-numeric:tabular-nums]">
+                <span className="text-base font-medium text-on-action [font-variant-numeric:tabular-nums]">
                   {creditsInlineText ?? t("summaryUnverifiableCredits")}
                 </span>
               )}
@@ -1034,17 +1034,17 @@ export function OriginCoursesSelector({
       >
         {modal?.kind === "detail" ? (
           <div className="space-y-3">
-            <p className="font-mono text-xs font-semibold tracking-[0.11em] text-accent-text uppercase">
+            <p className="font-data text-xs font-semibold tracking-[0.11em] text-accent-text uppercase">
               {t("detailKicker")}
             </p>
             <h2
               id="courses-modal-title"
-              className="font-serif text-2xl leading-tight font-medium text-foreground"
+              className="font-display text-2xl leading-tight font-medium text-foreground"
             >
               {modal.course.title}
             </h2>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-mono">{modal.course.code}</span>
+              <span className="font-data">{modal.course.code}</span>
               {modal.course.yearOfStudy !== null ? (
                 <>
                   <span aria-hidden="true">·</span>
@@ -1068,7 +1068,7 @@ export function OriginCoursesSelector({
                 <dt className="text-xs text-muted-foreground">
                   {t("detailCreditsLabel")}
                 </dt>
-                <dd className="font-mono font-medium text-foreground [font-variant-numeric:tabular-nums]">
+                <dd className="font-data font-medium text-foreground [font-variant-numeric:tabular-nums]">
                   {t("creditsAmount", {
                     value: formatCredits(modal.course.creditsValue),
                     system: modal.course.creditsSystem,
@@ -1079,7 +1079,7 @@ export function OriginCoursesSelector({
                 <dt className="text-xs text-muted-foreground">
                   {t("detailAcademicYearLabel")}
                 </dt>
-                <dd className="font-mono text-foreground">
+                <dd className="font-data text-foreground">
                   {modal.course.academicYear}
                 </dd>
               </div>
@@ -1168,7 +1168,7 @@ export function OriginCoursesSelector({
           <div className="flex max-h-[75dvh] flex-col gap-3">
             <h2
               id="courses-modal-title"
-              className="font-serif text-2xl font-medium text-foreground"
+              className="font-display text-2xl font-medium text-foreground"
             >
               {t("summaryTitle")}
             </h2>
@@ -1207,7 +1207,7 @@ export function OriginCoursesSelector({
           <div className="space-y-3">
             <h2
               id="courses-modal-title"
-              className="font-serif text-2xl font-medium text-foreground"
+              className="font-display text-2xl font-medium text-foreground"
             >
               {t("confirmEmptyTitle")}
             </h2>
@@ -1241,7 +1241,7 @@ export function OriginCoursesSelector({
           <div className="space-y-3">
             <h2
               id="courses-modal-title"
-              className="font-serif text-2xl font-medium text-foreground"
+              className="font-display text-2xl font-medium text-foreground"
             >
               {t("confirmLeaveTitle")}
             </h2>

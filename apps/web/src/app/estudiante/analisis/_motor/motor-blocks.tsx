@@ -41,7 +41,7 @@ const KNOWN_REASONS = new Set([
 const linkClass =
   "rounded-sm text-[12.5px] font-medium text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-const eyebrow = "font-mono text-xs tracking-[0.08em] text-gold-text uppercase";
+const eyebrow = "font-data text-xs tracking-[0.08em] text-label uppercase";
 
 const captured = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
@@ -75,7 +75,7 @@ async function ExternalLink({
 
 function CitationNumber({ n }: { n: number }) {
   return (
-    <span className="shrink-0 rounded-[5px] bg-burgundy-soft px-1.5 font-mono text-xs font-semibold text-accent-text">
+    <span className="shrink-0 rounded-[5px] bg-accent-soft px-1.5 font-data text-xs font-semibold text-accent-text">
       {n}
     </span>
   );
@@ -111,10 +111,10 @@ async function Row({ row }: { row: MotorRow }) {
         data-select=""
         data-sheet=""
         aria-current={row.selected ? "true" : undefined}
-        className={`flex w-full flex-col items-start gap-1.5 rounded-xl border bg-surface px-4 py-3.5 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${row.selected ? "border-burgundy shadow-[inset_3px_0_0_var(--color-burgundy)]" : ""} ${bloque ? "" : "border-dashed"}`}
+        className={`flex w-full flex-col items-start gap-1.5 rounded-xl border bg-surface px-4 py-3.5 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${row.selected ? "border-action shadow-[inset_3px_0_0_var(--color-action)]" : ""} ${bloque ? "" : "border-dashed"}`}
       >
         <span className="flex w-full items-center justify-between gap-2">
-          <span className="font-mono text-[11px] tracking-[0.06em] text-gold-text uppercase">
+          <span className="font-data text-[11px] tracking-[0.06em] text-label uppercase">
             {bloque
               ? t("blockTag", { index: row.index, shape: row.shape ?? "none" })
               : t("noBlockTag")}
@@ -125,14 +125,14 @@ async function Row({ row }: { row: MotorRow }) {
           {bloque ? row.origin.join(" + ") : row.course}
         </span>
         <span className="flex gap-1.5 text-[13px] leading-[1.35] text-ink-2">
-          <span aria-hidden="true" className="text-gold">
+          <span aria-hidden="true" className="text-art">
             ↳
           </span>
           <span className="sr-only">{t("versus")} </span>
           <span>{bloque ? row.destination.join(" + ") : t("noCandidate")}</span>
         </span>
         <span className="flex w-full flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-muted-foreground [font-variant-numeric:tabular-nums]">
+          <span className="font-data text-[11px] text-muted-foreground [font-variant-numeric:tabular-nums]">
             {bloque
               ? t("credits", {
                   origin: credits(row.credits.origin),
@@ -186,7 +186,7 @@ async function Quotes({ citations }: { citations: MotorCitation[] }) {
             <CitationNumber n={c.n} />
           </span>
           <span className="flex flex-col gap-1">
-            <blockquote className="font-serif text-[15.5px] leading-[1.55] text-ink-quote italic">
+            <blockquote className="font-display text-[15.5px] leading-[1.55] text-ink-quote italic">
               {t("quote", { text: c.quotedText })}
             </blockquote>
             {c.href ? (
@@ -217,7 +217,7 @@ async function Guide({ side }: { side: MotorSide }) {
               className="flex flex-wrap justify-between gap-x-3"
             >
               <span>{course.title}</span>
-              <span className="font-mono [font-variant-numeric:tabular-nums]">
+              <span className="font-data [font-variant-numeric:tabular-nums]">
                 {metas[i]}
               </span>
             </li>
@@ -281,7 +281,7 @@ export async function RuleList({ rules }: { rules: MotorRule[] }) {
             </span>
           ) : null}
           {r.quote ? (
-            <span className="font-serif text-ink-quote italic">
+            <span className="font-display text-ink-quote italic">
               {t("quote", { text: r.quote })}
             </span>
           ) : null}
@@ -319,10 +319,10 @@ async function BlockDetail({
           <h2
             id={DETAIL_HEADING_ID}
             tabIndex={-1}
-            className="scroll-mt-6 font-serif text-[26px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="scroll-mt-6 font-display text-[26px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {detail.origin.join(" + ")}{" "}
-            <span aria-hidden="true" className="font-normal text-gold">
+            <span aria-hidden="true" className="font-normal text-art">
               ↔
             </span>
             <span className="sr-only">{t("versus")}</span>{" "}
@@ -354,7 +354,7 @@ async function BlockDetail({
         <div className="grid gap-x-4 gap-y-1.5 border-t border-stone px-4 py-3 text-[13px] sm:grid-cols-[150px_minmax(0,1fr)]">
           <span className="flex flex-col items-start gap-1">
             <span className="font-semibold">{t("rulesLayer")}</span>
-            <span className="rounded-[4px] bg-status-needs-review-bg px-1.5 font-mono text-[10px] tracking-[0.06em] text-status-needs-review uppercase">
+            <span className="rounded-[4px] bg-status-needs-review-bg px-1.5 font-data text-[10px] tracking-[0.06em] text-status-needs-review uppercase">
               {t("rulesKind")}
             </span>
           </span>
@@ -367,7 +367,7 @@ async function BlockDetail({
         <div className="grid gap-x-4 gap-y-1.5 border-t border-stone px-4 py-3 text-[13px] sm:grid-cols-[150px_minmax(0,1fr)]">
           <span className="flex flex-col items-start gap-1">
             <span className="font-semibold">{t("readingLayer")}</span>
-            <span className="rounded-[4px] bg-burgundy-soft px-1.5 font-mono text-[10px] tracking-[0.06em] text-accent-text uppercase">
+            <span className="rounded-[4px] bg-accent-soft px-1.5 font-data text-[10px] tracking-[0.06em] text-accent-text uppercase">
               {t("readingKind")}
             </span>
           </span>
@@ -458,12 +458,12 @@ export async function MotorBlocksView({
         <div className="flex items-baseline justify-between gap-3">
           <h2
             id="bloques"
-            className="font-serif text-[22px] font-semibold text-foreground"
+            className="font-display text-[22px] font-semibold text-foreground"
           >
             {t("title")}
           </h2>
           {view.coverage ? (
-            <span className="font-mono text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
+            <span className="font-data text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
               {view.coverage.total
                 ? t("coverage", {
                     covered: credits(view.coverage.covered),
@@ -511,7 +511,7 @@ export async function MotorBlocksView({
                   <h2
                     id={DETAIL_HEADING_ID}
                     tabIndex={-1}
-                    className="scroll-mt-6 font-serif text-[26px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="scroll-mt-6 font-display text-[26px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {t("noBlockTitle", {
                       course: d.course,

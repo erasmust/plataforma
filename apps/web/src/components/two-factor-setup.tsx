@@ -260,7 +260,7 @@ export function TwoFactorSetup({
             </Alert>
             <ul
               aria-label={t("TwoFactorSetup.backupCodesLabel")}
-              className="grid grid-cols-2 gap-2 font-mono text-sm"
+              className="grid grid-cols-2 gap-2 font-data text-sm"
             >
               {phase.backupCodes.map((code) => (
                 <li key={code}>{code}</li>
@@ -447,7 +447,7 @@ function ScanStep({
           <p className="text-sm font-medium">{t("TwoFactorSetup.manualKey")}</p>
           <code
             data-testid="totp-secret"
-            className="select-all break-all rounded-md bg-muted px-3 py-2 font-mono text-sm"
+            className="select-all break-all rounded-md bg-muted px-3 py-2 font-data text-sm"
           >
             {enrollment.secret}
           </code>
