@@ -3,6 +3,7 @@
 import type { listPublicEditions } from "@ea/catalog";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
+import { formatAcademicYear } from "../estudiante/_home/hero";
 import {
   CatalogNoResults,
   CatalogSearch,
@@ -10,6 +11,7 @@ import {
   useSearchReset,
 } from "./catalog-search";
 import { filterByText } from "./filter";
+import { unmatchedPeriod } from "./period";
 
 type Edition = Awaited<ReturnType<typeof listPublicEditions>>[number];
 type Plan = { id: string; code: string; editions: readonly Edition[] };
@@ -29,7 +31,7 @@ function Guide({ edition }: { edition: Edition }) {
     {
       label: t("period"),
       value:
-        edition.periodRaw ??
+        unmatchedPeriod(edition) ??
         t("normalizedPeriod", { value: edition.periodNormalized }),
     },
     {
@@ -38,7 +40,10 @@ function Guide({ edition }: { edition: Edition }) {
         ? format.list(edition.languages)
         : t("notDeclared"),
     },
-    { label: t("academicYear"), value: edition.academicYear },
+    {
+      label: t("academicYear"),
+      value: formatAcademicYear(edition.academicYear),
+    },
   ];
   return (
     <li className="py-5 wrap-anywhere">

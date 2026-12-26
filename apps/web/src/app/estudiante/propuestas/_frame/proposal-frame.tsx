@@ -2,7 +2,7 @@ import type { MobilityPeriod } from "@ea/mobility";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatBalanceCredits } from "../../_home/destinations";
-import { formatCredits } from "../../_home/hero";
+import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { ProposalExportButton } from "../proposal-export-button";
 import type { DraftCheck } from "./checks";
 import type { ProposalFrame } from "./frame";
@@ -76,7 +76,9 @@ export async function ProposalHeader({
         </h1>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
           <span>{frame.destination}</span>
-          {frame.academicYear ? <span>{frame.academicYear}</span> : null}
+          {frame.academicYear ? (
+            <span>{formatAcademicYear(frame.academicYear)}</span>
+          ) : null}
           {period !== "desconocido" ? (
             <span>{t("period", { value: period })}</span>
           ) : null}

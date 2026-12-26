@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useMemo, useState } from "react";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { formatAcademicYear } from "../_home/hero";
 import {
   ACADEMIC_YEAR_OTHER,
   ACADEMIC_YEAR_UNKNOWN,
@@ -251,7 +252,7 @@ function DegreeFields({
               }
               options={cohorts.map(({ id, academicYear }) => ({
                 id,
-                label: academicYear,
+                label: formatAcademicYear(academicYear),
               }))}
               disabled={disabled}
             />
@@ -271,7 +272,10 @@ function AcademicYearFields({
 }: StepFieldsProps) {
   const t = useTranslations("StudentContext");
   const choices = [
-    ...yearPresets.map((year) => ({ value: year, label: year })),
+    ...yearPresets.map((year) => ({
+      value: year,
+      label: formatAcademicYear(year),
+    })),
     { value: ACADEMIC_YEAR_OTHER, label: t("academicYearOther") },
     { value: ACADEMIC_YEAR_UNKNOWN, label: t("academicYearUnknown") },
   ];
@@ -345,7 +349,6 @@ function PeriodFields({ draft, onAnswer, disabled }: StepFieldsProps) {
             }))
           }
           disabled={disabled}
-          detail={t("periodOptionCode", { value })}
         >
           {t("periodOption", { value })}
         </Option>
