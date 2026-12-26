@@ -4,6 +4,19 @@ import { type EntryKind, saveEntry } from "@ea/institutions";
 import { expect, type Page, test } from "@playwright/test";
 import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
 
+import { newEmail, signUpAndVerify } from "./helpers.ts";
+
+test("a student can return to their area from the public catalog", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await page.goto("/catalogo");
+  const link = page.getByRole("link", { name: "Volver a mi área" });
+  await expect(link).toHaveAttribute("href", "/estudiante");
+  await link.click();
+  await expect(page).toHaveURL("/estudiante");
+});
+
 test("a visitor can browse current editions and their original guides", async ({
   page,
 }) => {
@@ -19,6 +32,9 @@ test("a visitor can browse current editions and their original guides", async ({
     await expect(
       page.getByRole("heading", { name: heading, level: 1, exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Volver a mi área" }),
+    ).toHaveCount(0);
     const { violations } = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
