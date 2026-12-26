@@ -274,6 +274,36 @@ describe("FU-06 · single-course PDF credits", () => {
     }
   });
 
+  it("bounds coordinated credit units by words and the current sentence", () => {
+    const rules = pazmanyExtractionProfile.pdfCreditRows;
+    expect.assert(rules);
+    const continued = (line: string) =>
+      rules.continuations.some((pattern) => pattern.test(line));
+    for (const unit of [
+      "ECTS",
+      "credits",
+      "credit points",
+      "CFU",
+      "LP",
+      "CP",
+      "hp",
+      "CATS",
+      "Leistungspunkte",
+      "högskolepoäng",
+    ]) {
+      const start = "and 4-6 hours or (−2.5 extra (optional) regional ";
+      expect(continued(`${start}${unit}) for another track`), unit).toBe(true);
+      expect(continued(`${start}non${unit})`), unit).toBe(false);
+      expect(continued(`${start}${unit}é)`), unit).toBe(false);
+    }
+    const qualifiers = "(optional) local ".repeat(2_000);
+    expect(continued(`or +4 ${qualifiers}CP`)).toBe(true);
+    expect(continued(`or +4 ${qualifiers}CPD`)).toBe(false);
+    expect(
+      continued(`and 40 hours${" or 4 hours".repeat(2_000)}. or 4 CP`),
+    ).toBe(false);
+  });
+
   it("recognizes the same pending operators with and without a final note", () => {
     const rules = pazmanyExtractionProfile.pdfCreditRows;
     expect.assert(rules);
@@ -390,6 +420,11 @@ describe("FU-06 · single-course PDF credits", () => {
     "and 40 CFU LECTURER: FICTICIO",
     "and 40 CFU for the optional track LECTURER: FICTICIO",
     "and 4 local credits LECTURER: FICTICIO",
+    "and 4 additional local credits LECTURER: FICTICIO",
+    "and 4 (local) credits LECTURER: FICTICIO",
+    "and 40 study hours or 4 CFU LECTURER: FICTICIO",
+    "or -4,5 (extra) regional credit points COORDINATOR: FICTICIO",
+    "and 40 study hours / (+4 transferable CP) LECTURER: FICTICIO",
   ])(
     "records a removed continuation as a physical break for %s",
     async (line) => {
@@ -403,6 +438,9 @@ describe("FU-06 · single-course PDF credits", () => {
       expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
       const text = await normalize(pages(line));
       expect(text).toBe(await normalize(pages("/ TBD LECTURER: OTRO")));
+      expect(text).toBe(
+        await normalize(pages(line.replace("FICTICIO", "OTRO (ALIAS)"))),
+      );
       expect(text).not.toBe(await normalize(pages("LECTURER: OTRO")));
       expect(JSON.stringify(result) + text).not.toMatch(/FICTICIO|LECTURER/);
     },
@@ -578,13 +616,23 @@ describe("FU-06 · single-course PDF credits", () => {
     "or 3.5 hours of training count.",
     "and 4-6 study hours",
     "+ 40 study hours",
+    "and 40 study hours per ECTS credit",
+    "and 40 hours. The other option is 4 CFU.",
+    "and 4 additional local creditworthy projects",
+    "and 4 (local) noncredits",
+    "and 4 CPD hours",
+    "and 4 CFUé",
   ])("keeps the original credit span immediately before %s", async (row) => {
     const pages = (...lines: string[]) => [
       [...course, credit, ...lines, description],
     ];
     const clean = await normalize(pages());
     const startOffset = [...course, credit].join("\n").lastIndexOf("3");
-    for (const staff of ["", " LECTURER: FICTICIO (FICTICIO_ALIAS)"]) {
+    for (const staff of [
+      "",
+      " LECTURER: FICTICIO (FICTICIO_ALIAS)",
+      " COORDINATOR: FICTICIO or 4 CFU",
+    ]) {
       const input = pages(row + staff);
       const result = await extractPages(input);
       expect(result.fields.credits?.value).toBe("3");
@@ -810,6 +858,11 @@ describe("FU-06 · single-course PDF credits", () => {
     ["+ 4", false, credit],
     ["and 40 CFU", false, credit],
     ["and 4 local credits", false, credit],
+    ["and 4 additional local credits", false, credit],
+    ["and 4 (local) credits", false, credit],
+    ["and 40 study hours or 4 CFU", false, credit],
+    ["or -4,5 (extra) regional credit points", true, credit],
+    ["and 40 study hours / (+4 transferable CP)", false, credit],
     ["or 4 US credits for another track", true, credit],
     ["or 4 CP for another track", false, credit],
     ["and (4 ECTS)", true, credit],

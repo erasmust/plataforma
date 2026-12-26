@@ -325,6 +325,17 @@ describe("private FU-06 course boundaries", () => {
     ["and 40 CFU", true],
     ["and 40 CFU for the optional track", true],
     ["and 4 local credits", true],
+    ["and 4 additional local credits", true],
+    ["and 4 (local) credits", true],
+    ["and 40 study hours or 4 CFU", true],
+    ["or -4,5 (extra) regional credit points", true],
+    ["and 40 study hours / (+4 transferable CP)", true],
+    ["and 40 study hours per ECTS credit", false],
+    ["and 40 hours. The other option is 4 CFU.", false],
+    ["and 4 additional local creditworthy projects", false],
+    ["and 4 (local) noncredits", false],
+    ["and 4 CPD hours", false],
+    ["and 4 CFUé", false],
   ] as const)(
     "checks the operand in the row after A's credit: %s",
     async (row, review) => {
@@ -344,10 +355,16 @@ describe("private FU-06 course boundaries", () => {
           url: "https://example.test/catalogue.pdf",
         });
       const clean = await normalize();
-      for (const staff of ["", " LECTURER: FICTICIO (FICTICIO_ALIAS)"]) {
+      const sibling = (await extract(pages())).privateCourseCards?.[1];
+      for (const staff of [
+        "",
+        " LECTURER: FICTICIO (FICTICIO_ALIAS)",
+        " COORDINATOR: FICTICIO or 4 CFU",
+      ]) {
         const result = await extract(pages(row + staff));
         expect(result.fields.credits).toBeNull();
         expect(result.fragments).toEqual([]);
+        expect(result.privateCourseCards?.[1]).toEqual(sibling);
         expect(
           result.privateCourseCards?.map((card) => [
             card.quality.needsReview,
@@ -369,6 +386,8 @@ describe("private FU-06 course boundaries", () => {
           const text = await normalize(row + staff);
           expect(JSON.stringify(result) + text).not.toContain("FICTICIO");
           expect(text === clean).toBe(!review);
+          if (review)
+            expect(text).toBe(await normalize("and 4 CP LECTURER: OTRO"));
           expect(text).toBe(await normalize(`${row} LECTURER: OTRO`));
         }
       }
