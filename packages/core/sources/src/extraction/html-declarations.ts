@@ -87,6 +87,33 @@ export function explicitLanguageList(text: string): string | null {
     : null;
 }
 
+// Subheadings can introduce a staff record just as easily as a condition.
+// Only retain complete, bounded academic expressions. A familiar prefix
+// cannot make an arbitrary continuation safe to quote.
+function isLanguageQualifier(text: string): boolean {
+  const literal = declarationTextKey(text);
+  if (explicitLanguageList(literal) !== null) return true;
+  const condition =
+    /(?:^| )(?:(?:only )?(?:(?:on|upon|at) request|if (?:approved|requested|required|necessary|needed|available)|subject to (?:approval|demand|availability))|(?:classes|lectures|sessions) require (?:prior )?approval)\.?$/.exec(
+      literal,
+    );
+  return (
+    !!condition &&
+    (condition.index === 0 ||
+      explicitLanguageList(literal.slice(0, condition.index)) !== null)
+  );
+}
+
+export function isCitableLanguageSubdivision(
+  heading: string,
+  body: string,
+): boolean {
+  return (
+    (/^details$/i.test(heading) || isLanguageQualifier(heading)) &&
+    (!body || isLanguageQualifier(body))
+  );
+}
+
 function languageListKey(text: string): string {
   return JSON.stringify(
     [...new Set(parseLanguagesList(text).map(declarationTextKey))].sort(),
@@ -220,7 +247,8 @@ export function resolveHtmlDeclarations(
   const details: Declaration[] = [];
   const conditionalLabels: Citation[] = [];
   const nestedQualifiers: Citation[] = [];
-  let missingQualifier = false;
+  let missingQualifier =
+    !!options.parseLanguage && !!document.withheldLanguageSubdivision;
   const citedAncestors = new Map<string, Citation>();
   let ancestors: { section: StructuredSection; heading: string }[] = [];
   const { field, conditionalPattern } = options;
@@ -248,6 +276,16 @@ export function resolveHtmlDeclarations(
         path.every((part, index) => section.path[index] === part),
     );
     const detailHeading = heading && isDetailHeading(heading) ? heading : null;
+    const subdivision =
+      options.parseLanguage &&
+      heading &&
+      section.path.slice(0, -1).some(isDetailHeading);
+    // Validate the final literal too, before even a labelled pair could
+    // promote part of an unverified subsection into a fragment.
+    if (subdivision && !isCitableLanguageSubdivision(heading, text)) {
+      missingQualifier = true;
+      continue;
+    }
     const pairs = section.pairs.filter(({ label }) =>
       rules.some(
         ({ labelPattern }) => labelPattern && matches(label, labelPattern),
@@ -269,14 +307,9 @@ export function resolveHtmlDeclarations(
       }
     }
     const hasDetail = detailHeading && text && !isWrapped(section, pairs);
-    // Unknown subdivisions of a language block may limit the offer. Keep
-    // their heading and body as context, never as standalone language names.
-    if (
-      options.parseLanguage &&
-      heading &&
-      !detailHeading &&
-      section.path.slice(0, -1).some(isDetailHeading)
-    ) {
+    // The HTML privacy pass retains only bounded academic subdivisions.
+    // They qualify the offer but never assert a language on their own.
+    if (subdivision && !detailHeading) {
       nestedQualifiers.push(headingCitation(section, heading));
       if (text && !isWrapped(section, pairs))
         nestedQualifiers.push({

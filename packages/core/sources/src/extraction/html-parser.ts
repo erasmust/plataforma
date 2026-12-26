@@ -1,10 +1,12 @@
 import { HTMLElement, type Node, NodeType, parse } from "node-html-parser";
 import { originalHtmlSelectors } from "./html-anchors.ts";
+import { isCitableLanguageSubdivision } from "./html-declarations.ts";
 import {
   isBarePiiLabel,
   isInlinePiiLine,
   isWrappedNamePart,
   normalizePiiLabel,
+  scrubPiiText,
 } from "./pii.ts";
 import { normalizeLine } from "./text.ts";
 import type {
@@ -175,15 +177,19 @@ function assertHtmlDepth(root: HTMLElement): void {
   }
 }
 
+function headingLevel(element: HTMLElement, custom: ReadonlySet<HTMLElement>) {
+  if (HEADING_TAGS.has(element.tagName))
+    return Number(element.tagName.slice(1));
+  return custom.has(element) ? 2 : null;
+}
+
 /** Redacts heading ranges in document order, including across nested wrappers. */
-function stripPiiHeadings(
+function stripHeadingRanges(
   root: HTMLElement,
-  patterns?: RegExp[],
-  customHeadings: ReadonlySet<HTMLElement> = new Set(),
-  structuredFields?: StructuredFields,
-  excludeLinePatterns?: RegExp[],
+  customHeadings: ReadonlySet<HTMLElement>,
+  shouldStrip: (element: HTMLElement, title: string) => boolean,
+  ignoredTables?: ReadonlySet<HTMLElement>,
 ): number {
-  if (!patterns?.length) return 0;
   let blockedLevel: number | null = null;
   let dropped = 0;
 
@@ -195,21 +201,15 @@ function stripPiiHeadings(
       }
 
       const element = node as HTMLElement;
-      const isHeading =
-        HEADING_TAGS.has(element.tagName) || customHeadings.has(element);
-      if (isHeading) {
+      if (ignoredTables?.has(element)) return blockedLevel === null;
+      const level = headingLevel(element, customHeadings);
+      if (level !== null) {
         const title = normalizeLine(element.text);
         if (title) {
-          const level = HEADING_TAGS.has(element.tagName)
-            ? Number(element.tagName.slice(1))
-            : 2;
           if (blockedLevel !== null && level <= blockedLevel) {
             blockedLevel = null;
           }
-          const matchedHeading = structuredFields
-            ? structuredFields.classify(element, patterns, excludeLinePatterns)
-                .privateField
-            : matchesAny(title, patterns);
+          const matchedHeading = shouldStrip(element, title);
           if (blockedLevel === null && matchedHeading) {
             blockedLevel = level;
           }
@@ -1757,6 +1757,54 @@ function customHeadings({ scopedRoot, profile }: HtmlWalk) {
   );
 }
 
+// Check every heading before a table or definition list can flatten it into
+// prose. A range rejected here is absent from selectors, fragments and AR-13.
+function stripUnverifiedLanguageRanges(
+  walk: HtmlWalk,
+  headings: ReadonlySet<HTMLElement>,
+): number {
+  const { profile, scopedRoot, programmeTables } = walk;
+  if (typeof profile.collectLanguageEvidence !== "function") return 0;
+  const patterns = profile.fields.languages?.flatMap(
+    ({ sectionHeadingPattern }) =>
+      sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
+  const ids = new Map<HTMLElement | null, string>();
+  const sections = readHtmlSections(walk, headings, {
+    ids,
+    omitProgrammes: true,
+  });
+  const languageHeadings = new Set<string>();
+  for (const { heading } of sections) {
+    // Redaction can expose a previously obscured language label.
+    if (
+      heading &&
+      (matchesAny(heading, patterns) ||
+        matchesAny(scrubPiiText(heading, profile.pii).text, patterns))
+    )
+      languageHeadings.add(heading);
+  }
+  if (!languageHeadings.size) return 0;
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  let inLanguage = false;
+  return stripHeadingRanges(
+    scopedRoot,
+    headings,
+    (node, title) => {
+      const section = byId.get(ids.get(node) ?? "");
+      // A heading flattened into a row cannot close a private range or
+      // establish an independent public section.
+      if (!section) return inLanguage;
+      const nested = section.path
+        .slice(0, -1)
+        .some((part) => languageHeadings.has(part));
+      inLanguage = nested || languageHeadings.has(title);
+      return nested && !isCitableLanguageSubdivision(title, section.text);
+    },
+    programmeTables,
+  );
+}
+
 // FU-09 removes rows, tables and inline nodes before building sections.
 // Compare node identities under each actual heading. Heading strings alone
 // cannot disambiguate a repeated heading that disappears altogether.
@@ -2507,13 +2555,20 @@ export function parseHtmlDocument(
     nameRoles,
     structuredInlineFields,
   );
-  droppedPiiSectionsCount += stripPiiHeadings(
-    scopedRoot,
-    profile.pii?.sectionHeadingPatterns,
-    customHeadingSet,
-    structuredInlineFields,
-    profile.excludeLinePatterns,
-  );
+  const staffHeadings = profile.pii?.sectionHeadingPatterns;
+  if (staffHeadings?.length)
+    droppedPiiSectionsCount += stripHeadingRanges(
+      scopedRoot,
+      customHeadingSet,
+      (element, title) =>
+        structuredInlineFields
+          ? structuredInlineFields.classify(
+              element,
+              staffHeadings,
+              profile.excludeLinePatterns,
+            ).privateField
+          : matchesAny(title, staffHeadings),
+    );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =
@@ -2557,6 +2612,10 @@ export function parseHtmlDocument(
       row.remove();
       droppedPiiInlineZonesCount++;
     }
+  }
+  const withheld = stripUnverifiedLanguageRanges(walk, customHeadingSet);
+  droppedPiiSectionsCount += withheld;
+  if (courseRows) {
     // Save the general text before removing plans. Both purposes then use
     // the same DOM, sections and coverage checks for academic evidence.
     if (purpose === "normalize" && courseRows.programmeTables.size) {
@@ -2592,6 +2651,7 @@ export function parseHtmlDocument(
       droppedPiiSectionsCount,
       droppedPiiTableColumnsCount,
       droppedPiiInlineZonesCount,
+      ...(withheld ? { withheldLanguageSubdivision: true } : {}),
       ...(ambiguousNameBoundary ? { ambiguousNameBoundary: true } : {}),
     },
     querySelectorAll: (
@@ -2648,10 +2708,12 @@ function readHtmlSections(
     textAnchors,
     ids,
     observePair,
+    omitProgrammes,
   }: {
     textAnchors?: Map<string, RawHtmlSectionAnchors>;
     ids?: Map<HTMLElement | null, string>;
     observePair?: ObservePair;
+    omitProgrammes?: boolean;
   },
 ) {
   // Course identity and credit guards compare original row selectors. Opting
@@ -2920,6 +2982,7 @@ function readHtmlSections(
   };
 
   const visitElement = (el: HTMLElement) => {
+    if (omitProgrammes && programmeTables?.has(el)) return;
     const tag = (el.tagName ?? "").toUpperCase();
 
     if (HEADING_TAGS.has(tag) || customHeadingSet.has(el)) {

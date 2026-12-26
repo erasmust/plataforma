@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
 import { computeFingerprints } from "../../normalizer.ts";
 import {
+  aghConnector,
   brnoFitConnector,
   brnoFitExtractionProfile,
   lodzConnector,
@@ -103,6 +104,7 @@ describe.each([
     ["<p>English</p>", "On request", "Classes require prior approval."],
     ["", "Only on request", other],
     ["<p>English</p>", "Details", "Only if approved."],
+    ["<p>English</p>", "Details", `${other} only on request.`],
   ])(
     "retains the child heading %s %s and its scope",
     async (initial, title, body) => {
@@ -137,6 +139,122 @@ describe.each([
     expect(result.qualityReport.needsReview).toBe(true);
     expect(citations.sort()).toEqual(["Details", "English", "On request"]);
   });
+
+  const offer =
+    connector === polimiConnector
+      ? `${international}<p>Course offered in English.</p>`
+      : `${heading}<p>English</p>`;
+  it.each([
+    "<h3>Course Lecturer(s)</h3><p>MARKER</p>",
+    "<h3>Course Lecturer(s)</h3><table><tr><td><h3>Name</h3></td></tr><tr><td>MARKER</td></tr></table>",
+    "<table><tr><td><h3>Unknown</h3></td></tr><tr><td>MARKER</td></tr></table>",
+    "<table><tr><td><h2>Unrelated</h2></td></tr></table><h3>Unknown</h3><p>MARKER</p>",
+    "<h3>Unknown</h3><table><tr><td><h2>Name</h2></td></tr></table><p>MARKER</p>",
+    "<h3>Unknown subdivision</h3><div><h4>Other</h4><p>MARKER</p></div>",
+    "<h3>Details</h3><p>Only on request from MARKER.</p>",
+    "<h3>On request</h3><p>MARKER</p>",
+    "<h3>Only if approved by MARKER</h3><p>English</p>",
+    "<h3>Unknown division</h3><p>Teaching language: MARKER</p>",
+    "<h3>Teaching language contact</h3><p>MARKER</p>",
+    '<h3>Unverified</h3><p class="course-code b-detail__abstract">MARKER</p>',
+    "<h3>Unknown</h3><h4>On request</h4><p>MARKER</p>",
+  ])("withholds unverified subsection %s from all evidence", async (html) => {
+    const sample = (name: string) =>
+      input(english, offer + html.replace("MARKER", name));
+    const first = sample("StaffMarkerA Fictitious");
+    const second = sample("StaffMarkerB Fictitious");
+    const result = await extractDocument(first, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    expect(JSON.stringify(result.fragments)).not.toContain("StaffMarker");
+    expect(JSON.stringify(result.document)).not.toContain("StaffMarker");
+    const projection = await normalizer.normalize(first);
+    expect(projection).not.toContain("StaffMarker");
+    expect(projection).toContain("unlocatable_evidence");
+    const a = await computeFingerprints(first, normalizer);
+    const b = await computeFingerprints(second, normalizer);
+    const clean = await computeFingerprints(input(english, offer), normalizer);
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    expect(a.normalizedTextSha256).not.toBe(clean.normalizedTextSha256);
+  });
+
+  const knownRole =
+    connector === brnoFitConnector
+      ? "Course Guarantor"
+      : connector === polimiConnector
+        ? "Titolare (Co-titolari)"
+        : "Chair of the Programme Board";
+  it.each(["Lecturers", knownRole])(
+    "still excludes %s without losing the offer",
+    async (role) => {
+      const source = input(
+        english,
+        `${offer}<h3>${role}</h3><p>StaffMarkerA Fictitious</p>`,
+      );
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(source)]),
+      ).not.toContain("StaffMarker");
+    },
+  );
+
+  it("retains a separate reservation after a withheld range", async () => {
+    const source = input(
+      english,
+      `${offer}<h3>Unknown</h3><p>StaffMarkerA Fictitious</p>
+        <h3>On request</h3><p>Classes require prior approval.</p>`,
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(evidence(result)).toEqual([
+      "English",
+      connector === polimiConnector ? "Course offered in English." : "English",
+      "On request",
+      "Classes require prior approval.",
+    ]);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(source)]),
+    ).not.toContain("StaffMarker");
+  });
+
+  it("protects the language scope revealed by text redaction", async () => {
+    const source = input(
+      english,
+      "<h2>tag@example.invalid Language of instruction</h2><p>English</p><h3>Unknown</h3><p>StaffMarkerA Fictitious</p>",
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(source)]),
+    ).not.toContain("StaffMarker");
+  });
+});
+
+it("preserves the independent AGH syllabus contract for a nested heading", async () => {
+  const source = card(
+    false,
+    english,
+    `${heading}<p>English</p><h3>Details</h3><p>Only on request.</p>`,
+  );
+  const result = await extractDocument(source, aghConnector.extractionProfile);
+  expect(result.extractorVersion).toBe("rules@1.0.0+agh-sylabus-html@1.4.1");
+  expect(result.fields.languages).toEqual(["English"]);
+  expect(result.qualityReport.needsReview).toBe(false);
+  expect(evidence(result)).toEqual(["English"]);
+  expect(
+    await computeFingerprints(source, aghConnector.normalizer),
+  ).toMatchObject({
+    normalizerVersion: "agh-sylabus-html-norm@1.3.0",
+    normalizedTextSha256:
+      "0faf52a4367cf59ca25a0f4f1ffd9ea605e5a60d657a1914e60513511481e67e",
+  });
 });
 
 it("keeps conflicting labelled periods distinct from the same words in a heading in FU-10", async () => {
@@ -169,7 +287,7 @@ describe("FU-09 language evidence", () => {
   ])(
     "distinguishes plan text from a condition under %s",
     async (title, language) => {
-      const prefix = title + `<p>${language}</p>`;
+      const prefix = `${title}<p>${language}</p>`;
       const plan = (note: string) =>
         card(
           true,
@@ -181,7 +299,7 @@ describe("FU-09 language evidence", () => {
       const paragraphs = card(
         true,
         english,
-        prefix + "<p>Programme: Course</p><p>Note: Only on request</p>",
+        `${prefix}<p>Programme: Course</p><p>Note: Only on request</p>`,
       );
       const confirmed = await extractDocument(table, extractionProfile);
       const conditional = await extractDocument(paragraphs, extractionProfile);
@@ -234,7 +352,7 @@ describe("FU-09 language evidence", () => {
     const plain = card(
       true,
       english,
-      international + "<p>Course offered in English.</p>",
+      `${international}<p>Course offered in English.</p>`,
     );
     expect(first.normalizedTextSha256).toBe(
       (await computeFingerprints(plain, normalizer)).normalizedTextSha256,
@@ -374,10 +492,10 @@ describe("FU-03 · Brno FIT conditional language", () => {
       );
 
       expect(extracted.extractorVersion).toBe(
-        "rules@1.0.0+brno-fit-html@1.1.3",
+        "rules@1.0.0+brno-fit-html@1.1.4",
       );
       expect(brnoFitConnector.normalizer.version).toBe(
-        "brno-fit-html-norm@1.1.3",
+        "brno-fit-html-norm@1.1.4",
       );
       expect(extracted.fields.languages).toEqual([]);
       expect(extracted.qualityReport.needsReview).toBe(true);

@@ -80,6 +80,8 @@ export type StructuredDocument = {
   droppedPiiInlineZonesCount?: number;
   /** A possible personal continuation was withheld without a structural end marker. */
   ambiguousNameBoundary?: boolean;
+  /** A language subsection could not be separated from possible staff data. */
+  withheldLanguageSubdivision?: true;
   /** Transient candidate text for a repeated interior top-margin header. */
   pdfRunningHeaderCandidate?: string;
 };
