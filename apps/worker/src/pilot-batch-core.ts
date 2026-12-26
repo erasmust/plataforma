@@ -1,4 +1,13 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DbTransaction } from "@ea/db";
 import type { FileStore } from "@ea/files";
@@ -30,7 +39,10 @@ import {
   URJC_CONNECTOR_ID,
 } from "@ea/sources";
 import { z } from "zod";
-import { parseAcademicYearArg } from "./commands/pilot-batch-args-common.ts";
+import {
+  type BatchMode,
+  parseAcademicYearArg,
+} from "./commands/pilot-batch-args-common.ts";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const CAPTURE_FILE_KEY_PATTERN = /^captures\/[0-9a-f]{64}$/;
@@ -1937,13 +1949,54 @@ export async function enqueueBatchGuides(input: {
   return results;
 }
 
-export function writeOptionalBatchOutputs(input: {
-  mode: "preflight" | "enqueue" | "run" | "verify";
+type BatchOutputPaths = {
+  mode: BatchMode;
   manifestPath?: string;
   summaryMarkdownPath?: string;
-  payload: unknown;
-  summaryMarkdown: string | null;
-}): void {
+};
+
+function enqueueOutputKey(path: string): string {
+  const file = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  if (file && (!file.isFile() || file.nlink !== 1n)) {
+    failPilotBatch("Enqueue reports require regular files without links");
+  }
+  if (file) return `${file.dev}:${file.ino}`;
+  // For new files, compare the actual directory and allow for volumes
+  // that ignore case or normalize Unicode in file names.
+  const parent = statSync(dirname(path), { bigint: true });
+  return `${parent.dev}:${parent.ino}:${basename(path).normalize().toLowerCase()}`;
+}
+
+export function validateEnqueueOutputs(options: BatchOutputPaths): void {
+  if (options.mode !== "enqueue" || !options.summaryMarkdownPath) return;
+  const summary = enqueueOutputKey(options.summaryMarkdownPath);
+  if (
+    options.manifestPath &&
+    enqueueOutputKey(options.manifestPath) === summary
+  ) {
+    failPilotBatch("--manifest and --summary-markdown require separate files");
+  }
+}
+
+function writeEnqueueSummary(path: string, markdown: string): void {
+  // Replacing a previous report must not inherit its potentially wider mode.
+  const directory = mkdtempSync(join(dirname(path), ".enqueue-"));
+  const temp = join(directory, "summary.md");
+  try {
+    writeFileSync(temp, markdown, { flag: "wx", mode: 0o600 });
+    renameSync(temp, path);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+export function writeOptionalBatchOutputs(
+  input: BatchOutputPaths & {
+    payload: unknown;
+    summaryMarkdown: string;
+  },
+): void {
+  validateEnqueueOutputs(input);
   if (input.manifestPath && input.mode !== "verify") {
     writeFileSync(
       input.manifestPath,
@@ -1951,7 +2004,9 @@ export function writeOptionalBatchOutputs(input: {
       { encoding: "utf8", mode: 0o600 },
     );
   }
-  if (input.summaryMarkdownPath && input.summaryMarkdown) {
+  if (input.summaryMarkdownPath && input.mode === "enqueue") {
+    writeEnqueueSummary(input.summaryMarkdownPath, input.summaryMarkdown);
+  } else if (input.summaryMarkdownPath) {
     writeFileSync(input.summaryMarkdownPath, input.summaryMarkdown, {
       encoding: "utf8",
       mode: 0o600,
@@ -1971,6 +2026,17 @@ export function renderVerificationMarkdown(input: {
   guides: readonly GuideInspection[];
   extraHeaderLines?: readonly string[];
 }): string {
+  // Listing fields may come from free text in a manifest. Only echo bounded
+  // formats, without interpreting the unit or mapping periods to each other.
+  function listingCell(value: string | null, format: RegExp): string {
+    const text = value?.trim();
+    if (!text) return "—";
+    return format.test(text) ? text : "Omitido";
+  }
+  const listingCredits = /^\d{1,3}(?:[.,]\d{1,3})?(?: ?ECTS)?$/i;
+  const listingPeriod =
+    /^(?:S?[12]|anual|(?:primer|segundo|[12]º?) (?:semestre|cuatrimestre))$/i;
+
   const lines: string[] = [
     input.heading,
     "",
@@ -1983,8 +2049,10 @@ export function renderVerificationMarkdown(input: {
     `- Cola \`/equipo/revision\`: **${input.counts.inReviewQueue}/${input.counts.discovered}** presentes · Duplicados/mezclas: **${input.duplicates.hasDuplicates ? "SÍ" : "0"}** · PII eliminada: **${input.qualitySummary.totalPiiRemoved}** · Fugas PII: **${input.qualitySummary.totalPiiLeaks}**`,
     `- Calidad: \`needsReview=false\`: **${input.qualitySummary.cleanQualityCount}** · \`needsReview=true\`: **${input.qualitySummary.needsReviewCount}**${input.qualitySummary.fragmentCountRange ? ` · Fragmentos/guía: **${input.qualitySummary.fragmentCountRange.min}–${input.qualitySummary.fragmentCountRange.max}**` : ""}`,
     "",
-    "| Código | Estado | Título extraído | Créditos | Periodo | Idiomas | Frag. | PII | `captureId` | Incidencias |",
-    "| --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |",
+    "En créditos y periodo, «—» indica que falta el dato. «Omitido» indica que el formato del listado no permite mostrarlo aquí.",
+    "",
+    "| Código | Estado | Título extraído | Créditos (listado) | Periodo (listado) | Créditos (extracción) | Periodo (extracción) | Idiomas | Frag. | PII | `captureId` | Incidencias |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |",
   ];
 
   for (const g of input.guides) {
@@ -1992,6 +2060,8 @@ export function renderVerificationMarkdown(input: {
       "|",
       "/",
     );
+    const listedCredits = listingCell(g.discoveredCredits, listingCredits);
+    const listedPeriod = listingCell(g.discoveredPeriod, listingPeriod);
     const credits = g.extraction?.credits
       ? `${g.extraction.credits.value} ${g.extraction.credits.system}`
       : "—";
@@ -2008,7 +2078,7 @@ export function renderVerificationMarkdown(input: {
         ? g.blockingReasons.join(", ").replaceAll("|", "/")
         : "—";
     lines.push(
-      `| \`${g.code}\` | \`${g.batchStatus}\` | ${title} | ${credits} | ${period} | ${langs} | ${frags} | ${pii} | ${captureId} | ${reasons} |`,
+      `| \`${g.code}\` | \`${g.batchStatus}\` | ${title} | ${listedCredits} | ${listedPeriod} | ${credits} | ${period} | ${langs} | ${frags} | ${pii} | ${captureId} | ${reasons} |`,
     );
   }
 
