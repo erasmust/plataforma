@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { StatusIcon } from "../_home/status-icon";
 
 const POLL_INTERVAL_MS = 4_000;
 
@@ -62,10 +63,13 @@ export function AnalysisProgressWatcher({
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-surface px-5 py-4 text-sm"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-sm"
     >
       <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
-        <span className="font-medium text-foreground">
+        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+          <span className="motion-safe:animate-pulse">
+            <StatusIcon status="analizando" />
+          </span>
           {t("progressTitle")}
         </span>
         <span className="text-pretty text-muted-foreground">

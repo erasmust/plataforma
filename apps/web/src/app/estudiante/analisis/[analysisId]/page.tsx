@@ -20,7 +20,7 @@ import { motorHeader } from "../_motor/header";
 import { MotorBlocksView } from "../_motor/motor-blocks";
 import { MotorCommands } from "../_motor/motor-commands";
 import { MotorHeaderView } from "../_motor/motor-header";
-import { MotorPipelineView } from "../_motor/motor-pipeline";
+import { MotorPipelineView, MotorStepsView } from "../_motor/motor-pipeline";
 import { MotorReviewBand } from "../_motor/motor-review";
 import {
   MotorFailed,
@@ -247,11 +247,15 @@ async function AnalysisDetail({
         />
       ) : null}
 
-      <AnalysisProgressWatcher
-        analysisId={analysis.id}
-        initialStatus={analysis.status}
-      />
-      {running ? <MotorSkeleton /> : null}
+      {running ? (
+        <div className="flex flex-col divide-y rounded-lg border bg-surface">
+          <AnalysisProgressWatcher
+            analysisId={analysis.id}
+            initialStatus={analysis.status}
+          />
+          <MotorStepsView />
+        </div>
+      ) : null}
       {analysis.status === "failed" ? <MotorFailed /> : null}
 
       {blocks ? (

@@ -9,11 +9,11 @@ function Step({
   figure,
 }: {
   n: number;
-  /** Who does the step: the sources, a fixed check, the AI or a change. */
-  tag: string;
+  /** Who does it: the sources, a fixed check, the reading or a change. */
+  tag?: string;
   title: string;
   body: string;
-  figure: string | null;
+  figure?: string | null;
 }) {
   return (
     <li className="flex gap-3 border-t py-4 md:flex-col md:gap-2">
@@ -24,7 +24,9 @@ function Step({
         {n}
       </span>
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-xs text-muted-foreground">{tag}</span>
+        {tag ? (
+          <span className="text-xs text-muted-foreground">{tag}</span>
+        ) : null}
         <span className="text-sm font-semibold text-foreground">{title}</span>
         <span className="text-xs text-pretty text-muted-foreground">
           {body}
@@ -36,6 +38,45 @@ function Step({
         ) : null}
       </span>
     </li>
+  );
+}
+
+/**
+ * What an analysis does, while it is queued or running. The page only knows
+ * that it has not finished, so no step is marked as the current one.
+ */
+export async function MotorStepsView() {
+  const t = await getTranslations("StudentMotorPipeline");
+  return (
+    <section
+      aria-labelledby="pasos"
+      className="flex flex-col gap-4 px-5 pt-4 pb-1"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h2
+          id="pasos"
+          className="font-display text-lg font-semibold text-foreground"
+        >
+          {t("stepsTitle")}
+        </h2>
+        <p className="text-sm text-pretty text-muted-foreground">
+          {t("stepsNote")}
+        </p>
+      </div>
+      <ol
+        aria-labelledby="pasos"
+        className="grid gap-x-5 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]"
+      >
+        <Step n={1} title={t("stepSources")} body={t("stepSourcesBody")} />
+        <Step
+          n={2}
+          title={t("stepCandidates")}
+          body={t("stepCandidatesBody")}
+        />
+        <Step n={3} title={t("stepRules")} body={t("stepRulesBody")} />
+        <Step n={4} title={t("stepReading")} body={t("stepReadingBody")} />
+      </ol>
+    </section>
   );
 }
 

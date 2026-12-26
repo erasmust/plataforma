@@ -365,6 +365,19 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     }),
   ).toBeVisible();
   await expect(page.getByText("Analizando destino…")).toBeVisible();
+  // The steps are listed, but the page does not know which one it is in.
+  const steps = page.getByRole("list", { name: "Qué hace el análisis" });
+  await expect(steps.getByRole("listitem")).toHaveText([
+    /Guías/,
+    /Candidatas/,
+    /Normas/,
+    /Lectura y citas/,
+  ]);
+  await expect(steps.locator("[aria-current]")).toHaveCount(0);
+  await expect(
+    page.getByText("No podemos decirte en cuál está ahora."),
+  ).toBeVisible();
+  await checkAxe(page);
   await expectRecommendationNotice(page, ANALYSIS_DISCLAIMER);
 
   // Execute the queued analysis deterministically with FakeAiAdapter.
