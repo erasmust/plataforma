@@ -2,6 +2,7 @@ import { HTMLElement, type Node, NodeType, parse } from "node-html-parser";
 import { originalHtmlSelectors } from "./html-anchors.ts";
 import {
   type CourseCreditRow,
+  courseCreditHeadingsInterrupted,
   proveCourseCreditAnchor,
 } from "./html-course-credit-anchor.ts";
 import { htmlCreditRules } from "./html-credit-declarations.ts";
@@ -2945,7 +2946,20 @@ export function parseHtmlDocument(
     ids: courseSections?.ids,
     courseCredit: courseRows?.creditRow,
   });
-  const creditEvidenceInterrupted = checkCredits?.();
+  const creditEvidenceInterrupted =
+    checkCredits?.() ||
+    Boolean(
+      courseRows &&
+        originalAnchors &&
+        creditRules &&
+        courseCreditHeadingsInterrupted(
+          scopedRoot,
+          html,
+          finalizedSections,
+          creditRules,
+          MAX_HTML_DEPTH,
+        ),
+    );
   const courseCreditAnchor =
     courseRows?.creditRow &&
     originalAnchors &&

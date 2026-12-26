@@ -50,6 +50,8 @@ describe.each(["", "<noscript></noscript>"])(
       ["a different unit", "<caption>Cfu: 5.00 ECTS</caption>", ""],
       ["an operand", "", "<h2>Cfu: 5.00 + 3.00</h2>"],
       ["a split operand", "<caption>Cfu: 5<br>0</caption>", ""],
+      ["a reconstructed decimal", "<caption>Cfu: 5.<br>00</caption>", ""],
+      ["a reconstructed unit boundary", "", "<h2>Cfu: <b>5.00</b>CFU</h2>"],
       [
         "a redacted amount",
         '<caption>Cfu: 5.00<span class="lecturers"> + 3 STAFFMARK</span></caption>',
@@ -184,8 +186,9 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
   it.each([
     ["<noscript><h2>C<br>fu: 8.00</h2></noscript>", ""],
     ["", "<h2>Cfu: 5.00<noscript> + 3.00</noscript></h2>"],
+    [`<noscript><table>${credit}</table></noscript>`, ""],
   ])(
-    "rejects a contradiction in the inert reading with a stable row (%s, %s)",
+    "rejects a competing declaration only in the inert reading with a stable row (%s, %s)",
     async (before, after) => {
       const input = guide({ before, after });
       const result = await extractDocument(input, polimiExtractionProfile);
