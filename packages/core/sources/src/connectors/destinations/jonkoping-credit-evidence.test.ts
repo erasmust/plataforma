@@ -28,6 +28,7 @@ async function inspect(body: string) {
   const projection = await normalizer.normalizeForCapture?.(input);
   if (!projection) throw new Error("Missing credit projection");
   const fingerprint = await computeFingerprints(input, normalizer);
+  expect(fingerprint.fileSha256).toBe(sha256Hex(input.bytes));
   expect(fingerprint.normalizedTextSha256).toBe(sha256Hex(projection.text));
   expect(fingerprint.normalizerVersion).toBe(
     normalizer.version + (projection.partial ? "+partial" : ""),
@@ -85,6 +86,195 @@ function withheld(reason?: string, ...quotes: string[]) {
 }
 
 describe("FU-04 · bilingual credit evidence", () => {
+  const subtitle = "Nätverk: grundkurs, 9 högskolepoäng";
+  const second = translation("Nätverk, 7,250 högskolepoäng");
+
+  it.each([
+    "+ 2 hp",
+    "<div>+ 2 hp<p>Detail</p></div>",
+    "<div><strong>+</strong> 2 hp<p>Detail</p></div>",
+    "+ 2 hp<section><p>Detail</p></section>",
+  ])(
+    "includes an adjacent operand before any later block in %s",
+    async (tail) => {
+      const observed = await inspect(marked() + tail);
+      expect(observed.evidence).toEqual(
+        withheld("unparseable_credits", `${amount}\n+ 2 hp`),
+      );
+      expect(observed.sources[0]?.tagName).toBe("H1");
+    },
+  );
+
+  it("checks loose declarations without borrowing an adjacent unit", async () => {
+    for (const tail of [
+      "Nätverk, 9 högskolepoäng",
+      "<div>Nätverk, 9 högskolepoäng<p>Detail</p></div>",
+    ]) {
+      expect((await inspect(marked() + tail)).evidence).toEqual(
+        withheld("conflicting_values", amount, "9 högskolepoäng"),
+      );
+    }
+    for (const unit of [
+      "hp",
+      "<div>hp<p>Detail</p></div>",
+      "<section><p>hp</p></section>",
+    ]) {
+      expect((await inspect(marked(`${name}, 7,25`) + unit)).evidence).toEqual(
+        withheld(),
+      );
+    }
+  });
+
+  it("uses the nearest language, including a replacement on a descendant", async () => {
+    const local = await inspect(marked() + translation(subtitle));
+    const unmarked = await inspect(marked() + plain(subtitle));
+    expect(local.evidence).toEqual(
+      withheld("conflicting_values", amount, "9 högskolepoäng"),
+    );
+    expect(unmarked.evidence).toEqual(retained());
+    expect(local.hash).not.toBe(unmarked.hash);
+    for (const text of [
+      `<div lang="sv">${plain(subtitle)}</div>`,
+      `<div lang="en"><div lang="sv-SE">${plain(subtitle)}</div></div>`,
+      `<div lang="sv">${subtitle}<p>Detail</p></div>`,
+      `<div lang="en"><p><span lang="sv">${subtitle}</span></p></div>`,
+    ]) {
+      const observed = await inspect(marked() + text);
+      expect(observed.evidence).toEqual(local.evidence);
+      if (!text.includes("Detail")) expect(observed.hash).toBe(local.hash);
+    }
+    for (const text of [
+      `<div lang="en">${plain(subtitle)}</div>`,
+      `<p lang="en">${subtitle}</p>`,
+      `<p><span lang="en">${subtitle}</span></p>`,
+      `<p lang="">${subtitle}</p>`,
+    ]) {
+      const observed = await inspect(`${marked()}<div lang="sv">${text}</div>`);
+      expect(observed.evidence).toEqual(unmarked.evidence);
+      expect(observed.hash).toBe(unmarked.hash);
+    }
+  });
+
+  it.each([
+    'section aria-label="Illustrative example"',
+    "section",
+    "article",
+    'div role="note"',
+  ])(
+    "keeps a separate %s outside the title even if its language and units match",
+    async (element) => {
+      const wrap = (text: string) =>
+        `<${element}>${text}</${element.split(" ")[0]}>`;
+      const line = translation("Nätverk, 9 högskolepoäng");
+      const separate = await inspect(marked() + wrap(line));
+      expect(separate.evidence).toEqual(retained());
+      expect(separate.hash).not.toBe((await inspect(marked() + line)).hash);
+      const damaged = await inspect(
+        marked() +
+          wrap(
+            translation(
+              'Nätverk, 9 högskolepoäng<span class="examiner"> + 2 hp office@example.invalid</span>',
+            ),
+          ),
+      );
+      expect(damaged.evidence).toEqual(retained());
+      expect(damaged.hash).toBe(separate.hash);
+      expect(damaged.result.pii.totalRemoved).toBeGreaterThan(0);
+    },
+  );
+
+  it("accepts a marked inline title only when it covers the entire line", async () => {
+    const inline = `<span class="huvudBenamning">${title}</span>`;
+    const actual = await inspect(plain(inline));
+    expect(actual.evidence).toEqual(retained());
+    expect(actual.sources[0]?.tagName).toBe("SPAN");
+    expect(
+      (await inspect(plain(`Prefix ${inline}`))).evidence.credits,
+    ).toBeNull();
+    expect(
+      (await inspect(plain(`${inline} + 2 hp`))).evidence.credits,
+    ).toBeNull();
+  });
+
+  it("compares every adjacent declaration up to independent prose", async () => {
+    const prefix = marked() + second;
+    const third = await inspect(
+      `${prefix}<div lang="sv">${plain(subtitle)}</div>`,
+    );
+    expect(third.evidence).toEqual(
+      withheld(
+        "conflicting_values",
+        amount,
+        "7,250 högskolepoäng",
+        "9 högskolepoäng",
+      ),
+    );
+    expect(third.projection.text).toContain(
+      JSON.stringify(third.evidence.quotes),
+    );
+    const same = await inspect(prefix + plain(title));
+    expect(same.evidence).toEqual(
+      retained(amount, "7,250 högskolepoäng", amount),
+    );
+    expect((await inspect(`${prefix}${plain(title)}+ 2 hp`)).evidence).toEqual(
+      withheld(
+        "unparseable_credits",
+        amount,
+        "7,250 högskolepoäng",
+        `${amount}\n+ 2 hp`,
+      ),
+    );
+    for (const tail of [
+      plain("Notes follow.") + translation(subtitle),
+      `<section>${translation(subtitle)}</section>`,
+    ]) {
+      expect((await inspect(prefix + tail)).evidence).toEqual(
+        retained(amount, "7,250 högskolepoäng"),
+      );
+    }
+    for (const tail of [
+      translation("Nätverk, 9"),
+      plain(`${name}, 9`),
+      translation('Nätverk, <a href="/fixture">9</a> högskolepoäng'),
+    ]) {
+      expect((await inspect(prefix + tail)).evidence).toEqual(
+        withheld("unlocatable_evidence"),
+      );
+    }
+  });
+
+  it("protects the third line while keeping staff-only changes out of the hash", async () => {
+    const prefix = marked() + second;
+    const intact = await inspect(prefix + translation(subtitle));
+    const staff = (part: string) =>
+      `<span class="examiner">${part}@example.invalid</span>`;
+    const damaged = (part: string) =>
+      inspect(
+        prefix +
+          translation(
+            `${subtitle}<span class="examiner"> + 2 hp ${part}@example.invalid</span>`,
+          ),
+      );
+    const first = await damaged("first");
+    const last = await damaged("last");
+    for (const observed of [first, last]) {
+      expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+      expect(observed.result.pii.totalRemoved).toBeGreaterThan(0);
+      expect(
+        observed.projection.text + JSON.stringify(observed.result.fragments),
+      ).not.toMatch(/example\.invalid|\+ 2/);
+      expect(observed.hash).not.toBe(intact.hash);
+    }
+    expect(first.hash).toBe(last.hash);
+    for (const part of ["first", "last"]) {
+      const separate = await inspect(
+        prefix + translation(subtitle) + staff(part),
+      );
+      expect(separate.evidence).toEqual(intact.evidence);
+      expect(separate.hash).toBe(intact.hash);
+    }
+  });
+
   it.each([
     [
       "9 högskolepoäng",
