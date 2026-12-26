@@ -58,19 +58,13 @@ describe("saved offer conditions (M7-07)", () => {
   it("isolates reviews by site, type and semester within a single catalog row", () => {
     const south = { ...scope, siteId: "south" };
     const resolve = createSavedOfferConditions({
-      reviews: [
-        review(),
-        review({
-          scope: south,
-          deadlines: [{ ...independent, relation: null }],
-        }),
-      ],
+      reviews: [review(), review({ scope: south, scopeCitation: null })],
       captures: [capture()],
     });
     expect(resolve(scope, data).status).toBe("accredited");
     expect(resolve(south, data)).toStrictEqual({
       status: "not_analyzed",
-      reason: "unknown_deadline_relation",
+      reason: "missing_citation",
     });
     expect(resolve({ ...scope, siteType: "centre" }, data)).toStrictEqual({
       status: "not_analyzed",
