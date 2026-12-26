@@ -337,6 +337,10 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // Staff lists can continue under a reprinted heading. Within the list
     // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
+    pdfGuardedLanguageField: {
+      heading: GERMAN_LANGUAGE_HEADING,
+      value: new RegExp(`^${LANGUAGE_LIST}\\.?$`, "i"),
+    },
     pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "iu")],
     pdfInlineNameSuffix: new RegExp(
       String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,

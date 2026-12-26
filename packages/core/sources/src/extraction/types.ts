@@ -266,6 +266,8 @@ export type PiiProfileRules = {
   pdfNameLabels?: RegExp[];
   /** Staff label and separator following other text in a PDF row. Requires pdfNameLabels. */
   pdfInlineNameSuffix?: RegExp;
+  /** A language heading inside a staff list certifies only its first, complete value. */
+  pdfGuardedLanguageField?: { heading: RegExp; value: RegExp };
   /** Preserve punctuation on intact language rows before joining a wrapped declaration. */
   pdfLanguageLine?: (
     heading: string | null,

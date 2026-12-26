@@ -213,6 +213,7 @@ type NameBoundary = {
   cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
   suffix?: RegExp;
+  guardedFieldValue?: RegExp;
   academicPrefix?: PiiProfileRules["pdfAcademicPrefix"];
   prefix?: RegExp;
   embeddedPrefix?: RegExp;
@@ -515,7 +516,16 @@ export function stripInlinePiiLines(
         if (!/[:：]$/.test(suffix[0])) name.ambiguous = true;
         removed.add(line);
         count++;
-      } else if (awaitingValue || (name?.active && continuesName(line, name))) {
+      } else if (
+        awaitingValue ||
+        (name?.active &&
+          !(
+            lineIndex === 0 &&
+            rawLine === line &&
+            name.guardedFieldValue?.test(line)
+          ) &&
+          continuesName(line, name))
+      ) {
         if (!awaitingValue && name) name.ambiguous = true;
         else if (awaitingValue && context && name) {
           if (isSingleBareWord(line)) name.ambiguous = true;
@@ -943,6 +953,19 @@ export function sanitizeDocumentPii(
         (languageSection && continuesPdfLanguageSection(previous, section)) ||
         languageLine(section.heading, section.text);
     }
+    // The parser separates the heading from the value. Preserve the staff
+    // boundary across this field just as for an inline language declaration.
+    if (name?.suffix && rules?.pdfGuardedLanguageField) {
+      const field = rules.pdfGuardedLanguageField;
+      name.guardedFieldValue =
+        section.headingOnPage &&
+        section.heading &&
+        field.heading.test(section.heading)
+          ? field.value
+          : undefined;
+      if (name.guardedFieldValue && previous && isPiiSection(previous))
+        name.active = true;
+    }
     const reprinted =
       (literalRules &&
         previous &&
@@ -983,6 +1006,7 @@ export function sanitizeDocumentPii(
       name &&
       section.headingOnPage &&
       !reprinted &&
+      !name.guardedFieldValue &&
       !repeatedAssignment &&
       !unknownHeading
     ) {

@@ -46,6 +46,17 @@ export function resolvePdfLanguages(
     const declarations = select(first.heading, text, sections[index]?.heading);
     if (!declarations.length) continue;
 
+    // A continuation lost at a staff boundary can hide a qualification
+    // even on the page after an apparently complete declaration.
+    const interrupted =
+      sanitized.document.ambiguousNameBoundary &&
+      pages.some((page) => {
+        const source = originals.get(page.id);
+        return (
+          source === undefined || parsed.sections[source]?.text !== page.text
+        );
+      });
+
     let offset = 0;
     const runs = pages.flatMap((section) => {
       const base = offset;
@@ -89,12 +100,6 @@ export function resolvePdfLanguages(
           ? undefined
           : parsed.sections[sourceIndex + 1];
       const declaration = text.slice(startOffset, endOffset);
-      // An uncertain staff continuation can hide a qualification on either
-      // side, even when the remaining row ends in a period.
-      const interrupted =
-        sanitized.document.ambiguousNameBoundary &&
-        sourceIndex !== undefined &&
-        parsed.sections[sourceIndex]?.text !== intact?.section.text;
       const closed =
         /\.$/.test(declaration) ||
         (sourceIndex !== undefined &&
