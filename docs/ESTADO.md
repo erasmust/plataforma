@@ -12,7 +12,7 @@
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
 
-**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Tras el ensayo de dos estancias en memoria (#320 a #322), comprobar si al retomar una incidencia o el regreso se distingue la tarea personal de lo que debe confirmar el centro. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. En el ensayo de dos estancias en memoria (#320 a #322), comprobar con estudiantes si al retomar una incidencia o el regreso distinguen qué tarea han completado, qué queda por confirmar con el centro y qué canal pueden consultar cuando falta la cita vigente. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Mostrar el curso académico de cada edición en el catálogo. Verificar como visitante el curso, la fecha de captura, la fuente y el plan de la edición, y su ausencia en planes ajenos. La investigación de cohortes de #19 sigue separada.
 
@@ -159,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M5-05 (#320 a #322). En el ensayo ficticio, cada reintento conserva la estancia, la etapa, la revisión y el cambio original. Al retomar la tarea solo se muestra la cita si coinciden su ámbito, su fecha y su versión. El trámite del centro sigue pendiente.
 - 26/12/2026 · M6-16 y M6-22 (#541). Una dirección que no existe lo dice en español, con la identidad y un enlace para volver. En el área del estudiante conserva el menú. El mapa de pruebas enlaza la ruta con el caso que verifica la redirección sin sesión y el 404 con sesión.
 - 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
@@ -168,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-17 (#541). El estudiante conserva su menú en Fuentes y en Seguridad de la cuenta. Cada periodo y cada curso tienen un solo nombre, y «A revisar» estrena icono propio.
 - 26/12/2026 · M6-21 y M6-22 (#541). El motor distingue lo no leído y lo no evaluado de «Sin candidata». El catálogo público ofrece a estudiantes la vuelta a su área.
 - 26/12/2026 · M6-19 y M6-20 (#541). Inicio y Destinos comparten la regla de qué prueba un análisis. «Sin candidata» exige haber leído la guía, y un análisis anterior a la selección no se enseña como vigente.
-- 26/12/2026 · M6-22 (#541). El perfil explica para qué se usa cada dato y marca lo cambiado antes de guardar. El catálogo público se puede buscar y enseña el curso y la fecha de lectura de cada guía.
