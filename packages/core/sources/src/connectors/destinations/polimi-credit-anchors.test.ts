@@ -9,6 +9,14 @@ const course = row("Course", "012345 - FIRST<br>MODULE");
 const credit = row("Cfu", "5.00");
 const shift = "<noscript><table></noscript>";
 const programme = `<table><caption>Cfu: 8.00</caption><tr><th>Programme</th><th>Course</th></tr>${row("Plan A", "045678 - OTHER MODULE")}</table>`;
+const planGrid = `<thead><tr><th>Programme</th><th>Course</th></tr></thead><tbody>${row("Plan B", "045678 - OTHER MODULE")}</tbody>`;
+const inertPlan = (rows: string, caption = "Programme overview") =>
+  `<section><header><noscript><table><caption>${caption}</caption>${rows}</table></noscript></header>`;
+const ownFacts = `<tbody>${row("Course", "012345 - FIRST MODULE")}${row("Cfu", "8.00")}</tbody>`;
+const site =
+  '<section aria-label="Site information"><header><h2>Site</h2><p>Cfu: 8.00</p></header>';
+const ownSection =
+  '<section aria-labelledby="own-title"><header><h2 id="own-title">012345 - FIRST MODULE</h2>';
 const courseHeader = (amount: string) =>
   `<article aria-labelledby="course-title"><header><h2 id="course-title">012345 - FIRST MODULE</h2><p>Cfu: ${amount}</p></header><section aria-label="Course facts">`;
 
@@ -185,6 +193,31 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         ["<section><header><h2>Cfu: 8.00</h2></header>", "</section>"],
         [courseHeader("8.00"), "</section></article>"],
         [
+          '<section><header><p>Cfu: 8.00</p></header><section aria-labelledby="facts"><header><h2 id="facts">Details</h2></header>',
+          "</section></section>",
+        ],
+        [inertPlan(planGrid + ownFacts), "</section>"],
+        [inertPlan(planGrid + ownFacts.replace("8.00", "5.00")), "</section>"],
+        [
+          inertPlan(planGrid.replace("</tbody>", `${course}${credit}</tbody>`)),
+          "</section>",
+        ],
+        [inertPlan(ownFacts + planGrid, "Cfu: 8.00"), "</section>"],
+        [
+          inertPlan(
+            `${planGrid}<tbody>${row("ID Code", "012345")}${row("Credits (CFU)", "7.25")}</tbody>`,
+          ),
+          "</section>",
+        ],
+        [
+          `${site.replace("<p>Cfu: 8.00</p>", "")}${ownSection}<p>Cfu: 7.25</p></header><section aria-label="Details">`,
+          "</section></section></section>",
+        ],
+        [
+          `${site.replace("Site</h2>", "012345 - FIRST MODULE</h2>")}${ownSection}</header>`,
+          "</section></section>",
+        ],
+        [
           courseHeader("8.00")
             .replace("<header>", "<header><h3>045678 - OTHER MODULE</h3><div>")
             .replace("</h2>", "</h2></div>"),
@@ -251,6 +284,11 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
 
       it.each([
         ["<header><h2>Cfu: 8.00</h2></header>", ""],
+        [`${site}${ownSection}</header>`, "</section></section>"],
+        [
+          `${site}${ownSection.replace("FIRST MODULE", "<em>FIRST</em> MODULE")}</header><section aria-label="Details">`,
+          "</section></section></section>",
+        ],
         ["<section><header><h2>Cfu: 8.00</h2></header></section>", ""],
         ["<section><header><nav>Cfu: 8.00</nav></header>", "</section>"],
         [
@@ -304,6 +342,11 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     "<section><header><h2>Credits (CFU / ECTS): 5.0 / 5.00</h2></header>",
     `<section><header>${programme}</header>`,
     `<section><header><noscript>${programme}</noscript></header>`,
+    inertPlan(
+      `${planGrid}<tbody>${row("Course", "045678 - OTHER MODULE")}${row("Cfu", "8.00")}</tbody>`,
+      "Cfu: 8.00",
+    ),
+    inertPlan(`${planGrid}<tbody>${course}</tbody>`, "Cfu: 8.00"),
     `<section><noscript>${programme}</noscript>`,
     "<section><header><textarea>Cfu: 8.00</textarea></header>",
     "<section><noscript><textarea>Cfu: 8.00</textarea></noscript>",
