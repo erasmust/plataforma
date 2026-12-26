@@ -144,24 +144,65 @@ describe("FU-04 · bilingual credit evidence", () => {
     },
   );
 
+  const inline = (value: string) => plain(`Credits: ${value}`);
+  const standalone = [inline, credits, selected];
+  const intact = "7,25 <span>hp</span>";
+  const interrupted = [
+    '7,25 <span role="note">hp</span>',
+    '7,<span role="note">25</span> hp',
+    '7,25 hp <span role="note">+ 2 hp</span>',
+  ];
+
+  it.each(standalone)(
+    "retains independently cited credits and flags only the missing title (%s)",
+    async (render) => {
+      const neutral = await inspect(render(intact));
+      expect(neutral.result.fields.title).toBeNull();
+      expect(
+        neutral.result.fragments.filter((f) => f.field === "title"),
+      ).toEqual([]);
+      expect(neutral.result.qualityReport.reasons).toEqual(["missing:title"]);
+      expect(neutral.evidence).toEqual({ ...retained(), review: true });
+
+      const titled = await inspect(marked(name) + render(intact));
+      expect(titled.hash).not.toBe(neutral.hash);
+      expect(
+        titled.result.fragments
+          .filter((f) => f.field === "title")
+          .map((f) => f.text),
+      ).toEqual([name]);
+      expect(titled.evidence).toEqual(retained());
+
+      for (const mixed of interrupted) {
+        const observed = await inspect(render(mixed));
+        expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+        if (render === selected) expect(observed.hash).not.toBe(neutral.hash);
+        else if (!mixed.includes("+")) expect(observed.hash).toBe(neutral.hash);
+      }
+    },
+  );
+
   it("requires the actual inline contributors of a credit to belong to its declaration", async () => {
-    const inline = (value: string) => plain(`Credits: ${value}`);
     for (const render of [
       (value: string) => marked(`${name}, ${value}`),
       (value: string) => plain(`${name}, ${value}`) + label(),
-      inline,
-      credits,
-      selected,
+      ...standalone,
     ]) {
-      const neutral = await inspect(render("7,25 <span>hp</span>"));
+      const prefix = standalone.includes(render) ? marked(name) : "";
+      const neutral = await inspect(prefix + render(intact));
+      expect(neutral.result.fields.title).toBe(name);
+      expect(neutral.result.qualityReport.reasons).toEqual([]);
       expect(neutral.evidence).toEqual(retained());
-      for (const mixed of [
-        '7,25 <span role="note">hp</span>',
-        '7,<span role="note">25</span> hp',
-        '7,25 hp <span role="note">+ 2 hp</span>',
-      ]) {
-        const observed = await inspect(render(mixed));
+      for (const mixed of interrupted) {
+        const observed = await inspect(prefix + render(mixed));
         expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+        if (prefix) {
+          expect(observed.result.fields.title).toBe(name);
+          expect(observed.result.qualityReport.reasons).toEqual([
+            "missing:credits",
+            "doubtful:credits:unlocatable_evidence",
+          ]);
+        }
         // A single, explicit label already in the clean text has no appended
         // JSON evidence. Its fingerprint distinguishes damage via +partial.
         if (render !== credits && render !== inline) {
