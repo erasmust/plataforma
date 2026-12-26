@@ -2119,6 +2119,17 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 
+  it("keeps the example and the dedicated value on their own pages", async () => {
+    const example = "Consider this example, CF.";
+    await checkConditionalLanguage(
+      [[englishMethods, example], ["Lehrsprache: Englisch"]],
+      [
+        { page: 1, text: example },
+        { page: 2, text: "Englisch" },
+      ],
+    );
+  });
+
   it.each([
     [
       "Content",
@@ -2212,6 +2223,14 @@ describe("FU-08 · qualified teaching language", () => {
   it.each(
     [
       [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
+      [[englishMethods, "The lab lasts 30 min.", `${englishDeclaration}.`]],
+      [
+        [
+          englishMethods,
+          "Lectures include examples.",
+          `${englishDeclaration}.`,
+        ],
+      ],
       [
         [englishMethods, `${englishDeclaration}.`],
         ["If English materials are unavailable, the lab runs online."],

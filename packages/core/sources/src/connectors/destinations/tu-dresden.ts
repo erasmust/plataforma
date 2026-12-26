@@ -156,14 +156,16 @@ function mentionsLanguage(text: string) {
   );
 }
 
-// A dotted abbreviation can introduce an example or qualify a declaration,
-// even if the PDF wraps between its initials or after the final stop.
+// In an introduction, a short dotted word after a separator or example
+// marker can carry the lead across the line break, irrespective of spelling.
 const ABBREVIATION =
-  /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$/iu;
+  /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$|(?:^|[,;:]|\b(?:examples?|Beispiele?)\b)\s*\p{L}{1,5}\.$/iu;
 function openLead(before: string) {
   const tail = before.trimEnd();
-  if (ABBREVIATION.test(tail)) return 0;
   const lead = LANGUAGE_CONDITION.exec(before);
+  // A measured duration can close a separate activity on the preceding row.
+  if (!lead && /\d\s*min\.\n$/i.test(before)) return;
+  if (ABBREVIATION.test(tail)) return 0;
   if (lead && !/[.!?]$/.test(tail)) return lead.index;
 }
 
