@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { RegisterCommands } from "../../shell/command-palette";
 import type { Command } from "../../shell/commands";
-import type { MotorBlocks } from "./blocks";
+import { type MotorBlocks, shownStatus } from "./blocks";
 
 /**
  * What the Motor adds to the command palette (M6-09, block 5): each block
@@ -41,9 +41,7 @@ export async function MotorCommands({
             })
           : t("noBlockLabel", { course: row.course }),
       hint: t("blockHint", {
-        status: status("status", {
-          value: row.kind === "bloque" ? row.status : "sin_cubrir",
-        }),
+        status: status("status", { value: shownStatus(row) }),
         destination,
       }),
       href: row.href,

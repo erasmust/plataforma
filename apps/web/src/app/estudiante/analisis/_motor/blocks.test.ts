@@ -4,7 +4,7 @@ import type {
   AnalysisRuleVerdict,
 } from "@ea/engine";
 import { describe, expect, it } from "vitest";
-import { type MotorBlocksInput, motorBlocks } from "./blocks";
+import { type MotorBlocksInput, motorBlocks, shownStatus } from "./blocks";
 
 const verdict = (
   value: AnalysisRuleVerdict["verdict"] = "cumple",
@@ -294,6 +294,17 @@ describe("motorBlocks (M6-09, block 3)", () => {
       expect(view?.detail).toMatchObject({ kind: "sin_bloque", result });
     },
   );
+
+  it("says «sin candidata» only of a course that was read and evaluated", () => {
+    const shown = (result: "sin_candidata" | "sin_evaluar" | "sin_leer") =>
+      shownStatus({ kind: "sin_bloque", result });
+    expect(shown("sin_candidata")).toBe("sin_cubrir");
+    expect(shown("sin_evaluar")).toBe("sin_evaluar");
+    expect(shown("sin_leer")).toBe("sin_leer");
+    expect(shownStatus({ kind: "bloque", status: "condicional" })).toBe(
+      "condicional",
+    );
+  });
 
   it("shows a course without a block with no invented candidate", () => {
     expect(
