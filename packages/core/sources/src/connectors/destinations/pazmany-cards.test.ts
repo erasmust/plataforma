@@ -26,6 +26,8 @@ function extract(pages: string[][]) {
 describe("private FU-06 course boundaries", () => {
   it.each([
     "Credits are awarded after submitting the project.",
+    "Credits and 40 study hours are listed in the annex.",
+    "Credit points or 3 group projects are required.",
     "Credit transfer requires 2 reports.",
     "ECTS credits support mobility.",
   ])("quotes %s as contents without losing either card", async (text) => {
@@ -55,6 +57,9 @@ describe("private FU-06 course boundaries", () => {
     ["(hp)", true],
     ["4 LP", false],
     ["/ ficticio@example.test", true],
+    ["/ 4 CFU LECTURER: FICTICIO", true],
+    ["ECTS CREDIT VALUE: 4 LECTURER: FICTICIO", false],
+    ["/ 4 CFU (contacto: ficticio@example.test)", false],
   ] as const)(
     "withholds a short declaration before %s (page break: %s)",
     async (next, pageBreak) => {
@@ -65,6 +70,7 @@ describe("private FU-06 course boundaries", () => {
       );
       const cards = result.privateCourseCards;
       expect(JSON.stringify(result)).not.toContain("@example.test");
+      expect(JSON.stringify(result)).not.toContain("FICTICIO");
       expect(result.qualityReport.privateCourseCatalogue).toBe(true);
       expect(result.fields.credits).toBeNull();
       expect(result.fragments).toEqual([]);
@@ -160,7 +166,13 @@ describe("private FU-06 course boundaries", () => {
     expect(result.fragments).toEqual([]);
   });
 
-  it.each(["+ 4 ECTS", "or 4", "/ 4.5 CREDITS", "/ 4 CFU"])(
+  it.each([
+    "+ 4 ECTS",
+    "or 4",
+    "/ 4.5 CREDITS",
+    "/ 4 CFU",
+    "/ 4 CFU LECTURER: FICTICIO",
+  ])(
     "does not quote a credit prefix before %s on the next page",
     async (continuation) => {
       const result = await extract([

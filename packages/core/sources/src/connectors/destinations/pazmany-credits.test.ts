@@ -35,6 +35,10 @@ describe("FU-06 · single-course PDF credits", () => {
 
   it.each([
     "Credits are awarded after submitting the project.",
+    "Credits and 40 study hours are listed in the annex.",
+    "ECTS credits or 2 projects may be required.",
+    "Credit points and 3.5 hours of training count.",
+    "Credits and 4 ECTS are mentioned in the summary.",
     "Credit transfer requires 2 reports.",
     "ECTS credits depend on the final project.",
     "CREDITS AND ASSESSMENT",
@@ -53,6 +57,10 @@ describe("FU-06 · single-course PDF credits", () => {
 
   it.each([
     "Credits 3 or 4 ECTS",
+    "Credits and 4 ECTS",
+    "Credit points or (4 CFU)",
+    "ECTS CREDITS and 4",
+    "Credits or -0,5 ECTS",
     "ECTS CREDIT VALUE -2",
     "ECTS CREDITS N/A",
     "Credits: variable",
@@ -150,6 +158,64 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fields.credits).toBeNull();
     expect(result.qualityReport.needsReview).toBe(true);
     expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+  });
+
+  it.each([
+    ["/ 4 CFU LECTURER: FICTICIO", true],
+    ["/ 4 CFU LECTURERS FICTICIO", false],
+    ["4 CFU COORDINATOR: FICTICIO", true],
+    ["ECTS CREDIT VALUE: 4 LECTURER: FICTICIO", true],
+    ["/ 4 CFU (contacto: FICTICIO@example.test)", true],
+    ["/ FICTICIO@example.test 4 local credits", false],
+  ] as const)(
+    "withholds a prefix after partial or full removal of %s (page break: %s)",
+    async (row, pageBreak) => {
+      const start = [...course, shortCredit];
+      const pages = (next: string[]) =>
+        pageBreak
+          ? [start, [...next, description]]
+          : [[...start, ...next, description]];
+      const input = pages([row]);
+      const result = await extractPages(input);
+      const normalized = await normalize(input);
+      expect(JSON.stringify(result) + normalized).not.toMatch(
+        /FICTICIO|@example\.test/,
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+      expect(normalized).not.toBe(await normalize(pages([])));
+      expect(normalized).toBe(
+        await normalize(pages([row.replace("FICTICIO", "OTRO")])),
+      );
+    },
+  );
+
+  it.each([
+    ["LECTURER: FICTICIO"],
+    ["LECTURER", "FICTICIO"],
+    ["COORDINATORS: FICTICIO 4 CFU"],
+  ])("ignores a staff-only row starting with %s", async (...staff) => {
+    const start = [...course, shortCredit];
+    const pages = [start, [...staff, description]];
+    const result = await extractPages(pages);
+    expect(result.fields.credits?.value).toBe("3");
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("FICTICIO");
+    expect(await normalize(pages)).toBe(
+      await normalize([start, [description]]),
+    );
+  });
+
+  it("does not bridge a blank page to a removed continuation", async () => {
+    const result = await extractPages([
+      [...course, credit],
+      [],
+      ["/ 4 CFU LECTURER: FICTICIO", description],
+    ]);
+    expect(result.fields.credits?.value).toBe("3");
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("FICTICIO");
   });
 
   it("distinguishes hidden continuation from clean evidence in AR-13 without encoding the contact", async () => {
