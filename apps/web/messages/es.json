@@ -318,9 +318,9 @@
     "fallidoSub": "Puedes volver a intentarlo desde el motor de equivalencias.",
     "parcial": "En <dest>{destination}</dest> hay candidatas para <num>{notEvaluated}</num> de {total} créditos, todavía sin evaluar",
     "parcialSub": "La IA está desactivada: ves parecidos de temario y las normas de tu centro con su cita, sin recomendación.",
-    "resultado": "En <dest>{destination}</dest> tienes <num>{recommended}</num> de {total} créditos",
+    "resultado": "En <dest>{destination}</dest> hay <num>{recommended}</num> de {total} créditos recomendados",
     "resultadoNone": "En <dest>{destination}</dest> todavía no cuadra ninguna de tus asignaturas",
-    "resultadoReview": "En <dest>{destination}</dest> tenías <num>{recommended}</num> de {total} créditos, pero una guía ha cambiado",
+    "resultadoReview": "En <dest>{destination}</dest> había <num>{recommended}</num> de {total} créditos recomendados, pero una guía ha cambiado",
     "resultadoReviewSub": "Revisa el análisis antes de seguir con tu propuesta.",
     "conditional": "Otros {credits} ECTS son condicionales y conviene hablarlos con tu coordinación.",
     "uncovered": "Quedan {credits} ECTS por cuadrar: {courses}.",
@@ -331,8 +331,7 @@
     "sin_comparar": "{destination}: vuelve a analizar con tus asignaturas de hoy",
     "sin_compararSub": "El último análisis no se puede comparar con tus créditos de ahora: tu selección o sus guías han cambiado desde entonces. Sus bloques y citas siguen en el motor.",
     "sin_guias": "{destination}: {count, plural, one {falta la guía de {courses}} other {faltan las guías de {courses}}}",
-    "sin_guiasSub": "Sin {count, plural, one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Sus bloques y citas siguen en el motor.",
-    "recommendedNote": "Son los que tienen una equivalencia recomendada."
+    "sin_guiasSub": "Sin {count, plural, one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Sus bloques y citas siguen en el motor."
   },
   "StudentHomeJourney": {
     "label": "Tu recorrido",

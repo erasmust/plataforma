@@ -302,7 +302,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: "En Bolonia (demostración) tienes 18 de 30 créditos",
+        name: "En Bolonia (demostración) hay 18 de 30 créditos recomendados",
       }),
     ).toBeVisible();
     await expect(page.locator("main .bg-primary")).toHaveCount(1);

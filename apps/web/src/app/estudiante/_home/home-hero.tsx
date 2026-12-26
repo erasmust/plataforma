@@ -106,11 +106,6 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         };
       // Canvas Main order: what is left to cover, then what is conditional.
       const sub: string[] = [];
-      if (
-        !details.noneRecommended &&
-        (details.uncovered || details.conditional || details.notEvaluated)
-      )
-        sub.push(t("recommendedNote"));
       if (details.uncovered)
         sub.push(
           t("uncovered", {
