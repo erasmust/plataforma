@@ -1255,6 +1255,18 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     [[`${topic} Dozent: Prof. Ficticio Uno`], []],
     [[`${topic} Dozentin:`, "Prof. Ficticio Uno", "Ficticio Dos"], []],
     [[topic, "Dozent/in", "Prof. Ficticio Uno", "Prof. Ficticio Dos"], []],
+    [
+      [
+        topic,
+        "Dozent/in",
+        "Ficticio Uno",
+        "Ficticio Dos, ficticio@example.test",
+      ],
+      [],
+    ],
+    [[topic, "Dozent/in", "Prof. Ficticio Uno", "- Prof. Ficticio Dos"], []],
+    [[topic, "Dozent/in", "Ficticio Uno", "Ficticio Dos;"], []],
+    [[topic, "Prof. Ficticio Uno. Dozent: Ficticio Dos"], []],
     [[topic, "Dozentin: Ficticio Uno", "Ficticio Dos"], []],
     [
       [topic, "Dozent(in):"],
