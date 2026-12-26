@@ -23,6 +23,7 @@ import { displayPdfTitle, pdfLocatorCheck } from "./pdf-evidence.ts";
 import { resolvePdfLanguages } from "./pdf-language-evidence.ts";
 import { parsePdfDocument } from "./pdf-parser.ts";
 import {
+  pdfNoticeRows,
   sanitizeDocumentPii,
   scrubPiiText,
   stripInlinePiiLines,
@@ -420,10 +421,13 @@ function findRuleMatches(
         // A trailing public notice is supplementary evidence, never
         // part of the frequency. An interior cut was vetoed earlier.
         if (pdfPeriod && profile.pii?.pdfStaffNotice) {
-          const firstNotice = section.lines.findIndex((line) =>
-            profile.pii?.pdfStaffNotice?.test(line),
-          );
-          if (firstNotice >= 0)
+          const firstNotice = pdfNoticeRows(
+            section.lines,
+            profile.pii.pdfStaffNotice,
+          )
+            .keys()
+            .next().value;
+          if (firstNotice !== undefined)
             bodyText = section.lines.slice(0, firstNotice).join("\n");
         }
         if (bodyText.length === 0) {
@@ -955,34 +959,59 @@ export function checkPdfPeriodEvidence(
   let continued = false;
   for (const [index, original] of parsed.sections.entries()) {
     const next = parsed.sections[index + 1];
-    // A period can also be the last key-value row under a different
-    // heading. Its qualifier on the next page has no pair of its own.
-    if (
-      next &&
-      (!next.headingOnPage || !retained.has(next.id)) &&
-      original.pairs.some((pair) =>
-        profile.fields.period?.some(
-          (rule) =>
-            rule.labelPattern && matchesRegex(pair.label, rule.labelPattern),
-        ),
-      )
-    )
-      continued = true;
+    const notices = pdfNoticeRows(
+      original.lines,
+      profile.pii?.pdfStaffNotice,
+      original.pdfLineBreaks,
+    );
+    // The parser builds pairs from individual rows. Check the original
+    // block before redaction so a missing row cannot close a period.
+    const periodLabels = new Set(
+      original.pairs
+        .filter(({ label }) =>
+          profile.fields.period?.some(
+            (rule) =>
+              rule.labelPattern && matchesRegex(label, rule.labelPattern),
+          ),
+        )
+        .map(({ label }) => label),
+    );
+    if (periodLabels.size) {
+      // An unknown label can itself be a condition ("Except: ...").
+      const labels = new Set(
+        original.pairs
+          .filter(({ label }) =>
+            Object.values(profile.fields).some((rules) =>
+              rules?.some(
+                (rule) =>
+                  rule.labelPattern && matchesRegex(label, rule.labelPattern),
+              ),
+            ),
+          )
+          .map(({ label }) => label),
+      );
+      let open = false;
+      for (const [row, line] of original.lines.entries()) {
+        const colon = line.indexOf(":");
+        const label = colon > 0 ? line.slice(0, colon).trim() : "";
+        if (labels.has(label)) open = periodLabels.has(label);
+        else if (open && !notices.has(row)) continued = true;
+      }
+      if (open && next && (!next.headingOnPage || !retained.has(next.id)))
+        continued = true;
+    }
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
     const section = retained.get(original.id);
     if (!section) continue;
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
-    const notice = profile.pii?.pdfStaffNotice;
-    const firstNotice = notice
-      ? original.lines.findIndex((line) => notice.test(line))
-      : -1;
+    const firstNotice = notices.keys().next().value;
     if (
       original.text !== section.text ||
       (next && !retained.has(next.id)) ||
       firstNotice === 0 ||
-      (firstNotice > 0 &&
-        original.lines.slice(firstNotice).some((line) => !notice?.test(line)))
+      (firstNotice !== undefined &&
+        original.lines.length - firstNotice !== notices.size)
     ) {
       interrupted.add(section);
     }

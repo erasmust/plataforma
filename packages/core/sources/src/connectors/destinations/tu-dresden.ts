@@ -160,7 +160,7 @@ const MODULE_TOPIC = new RegExp(
   "i",
 );
 const GERMAN_NOTICE =
-  /^(?:Only )?the German (?:text|version)(?: of (?:this|the) (?:module )?description(?: as part of the study regulations)?)?(?: alone)? (?:takes precedence|is legally binding)\.$/i;
+  /^(?:Only\s)?the\sGerman\s(?:text|version)(?:\sof\s(?:this|the)\s(?:module\s)?description(?:\sas\spart\sof\sthe\sstudy\sregulations)?)?(?:\salone)?\s(?:takes\sprecedence|is\slegally\sbinding)\.$/i;
 
 const OUTCOME = new RegExp(
   `^(?:${STUDY_OBJECT} ${STUDY_ACTION.source}|Analyse von ${STUDY_OBJECT})\\.$`,
@@ -441,12 +441,28 @@ const CLOSED_ALTERNATIVE = new RegExp(
   String.raw`^${LANGUAGE_TOKEN.source} ${MEDIUM_PREDICATE}\.$`,
   "iu",
 );
-function teachingAlternative(rest: string) {
+// A schedule can state the teaching medium directly. Match a language,
+// never a room, date or reference to course materials.
+const SCHEDULED_MEDIUM =
+  /\b(?:finde[tn]\s+(?:nicht\s+)?auf\s+(\p{L}+)\s+statt|takes?\s+place\s+in\s+(\p{L}+))(?=[.!?,;]|\s|$)/giu;
+
+function teachingAlternative(rest: string, declared?: string) {
   if (DELIVERY_CHANGE.test(rest)) return false;
   if (/^(?:or|oder)\b/i.test(rest)) return true;
   // An optional exercise or a reference to English materials does not
   // change the medium. Require the language itself as the subject.
   const clause = rest.replace(TEMPORAL_LEAD, "");
+  if (DELIVERY_SUBJECT.test(clause)) {
+    for (const [, german, english] of clause.matchAll(SCHEDULED_MEDIUM)) {
+      const medium = german ?? english;
+      if (
+        medium &&
+        mentionsLanguage(medium) &&
+        medium.toLowerCase() !== declared?.toLowerCase()
+      )
+        return true;
+    }
+  }
   const subject =
     NEGATED_MEDIUM.exec(clause)?.[1] ??
     /^entfällt\s+(\p{L}+)[.!?]?$/iu.exec(clause)?.[1] ??
@@ -487,7 +503,12 @@ function teachingAlternative(rest: string) {
 }
 
 // Keep each relevant sentence at its own offsets, even on one page.
-function alternativeRanges(text: string, base = 0, dedicated = false) {
+function alternativeRanges(
+  text: string,
+  base = 0,
+  dedicated = false,
+  declared?: string,
+) {
   const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;
   return Array.from(text.matchAll(sentences))
     .filter(([sentence], index, matches) => {
@@ -499,7 +520,7 @@ function alternativeRanges(text: string, base = 0, dedicated = false) {
           POSSIBLE_LANGUAGE_LIST.test(sentence))
       )
         return true;
-      if (teachingAlternative(sentence)) return true;
+      if (teachingAlternative(sentence, declared)) return true;
       // Two successive switches describe the change together.
       const next = matches[index + 1]?.[0];
       return (
@@ -520,6 +541,7 @@ function selectLanguages(
   text: string,
   nextHeading?: string | null,
   previousHeading?: string | null,
+  adjacent?: { previous: string | undefined; next: string | undefined },
 ) {
   let previousLabel = 0;
   const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
@@ -555,8 +577,15 @@ function selectLanguages(
     if (
       TEACHING_HEADING.test(heading ?? "") &&
       (beforeField || GERMAN_LANGUAGE_HEADING.test(previousHeading ?? ""))
-    )
-      return alternativeRanges(text);
+    ) {
+      const field = beforeField ? adjacent?.next : adjacent?.previous;
+      return alternativeRanges(
+        text,
+        0,
+        false,
+        field?.trim().replace(/\.$/, ""),
+      );
+    }
     return [];
   }
 
@@ -597,8 +626,10 @@ function selectLanguages(
         const endOffset = end + (stop?.[0].length ?? 0);
         const rest = suffix.slice(endOffset - end);
         const leading =
-          index === 0 ? alternativeRanges(text.slice(0, startOffset)) : [];
-        const trailing = alternativeRanges(rest, endOffset, dedicated);
+          index === 0
+            ? alternativeRanges(text.slice(0, startOffset), 0, false, token)
+            : [];
+        const trailing = alternativeRanges(rest, endOffset, dedicated, token);
         if (leading.length || trailing.length)
           return [...leading, { startOffset, endOffset }, ...trailing];
         // A localized name alone cannot vouch for unclassified prose.
@@ -721,6 +752,13 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     continueInlineAcrossPages: true,
     pdfStaffNotice: GERMAN_NOTICE,
     pdfStaffBoundary: endsStaffSection,
+    pdfStaffHeadingGroups: [
+      /^(?:Contents?|Inhalte(?: und Qualifikationsziele)?)$/i,
+      /^(?:Qualification(?: goals| objectives| objec-)?|Qualifikationsziele)$/i,
+      /^(?:Leistungspunkte(?: und Noten)?|Credit(?:s| points) and grades)$/i,
+      /^(?:Arbeitsaufwand|Workload)$/i,
+      PERIOD_HEADING,
+    ],
     pdfGuardedTeachingField: {
       heading: TEACHING_HEADING,
       value: new RegExp(

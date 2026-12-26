@@ -64,6 +64,200 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     };
   }
 
+  it.each([true, false])(
+    "guards a translated contents heading after a verified block (new page %s)",
+    async (newPage) => {
+      const start = [
+        "Responsible lecturer",
+        "MarkerX",
+        "Inhalte",
+        "Das Modul behandelt Algorithmen.",
+      ];
+      const end = ["Content", "MarkerY", "Studierende testen Modelle."];
+      const input = newPage ? guide(start, end) : guide([...start, ...end]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toMatch(/Marker[XY]/);
+      expect(text).toContain(end[2]);
+      expect(
+        result.fragments.some(
+          (f) => f.text === end[2] && f.locator.page === (newPage ? 2 : 1),
+        ),
+      ).toBe(true);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    },
+  );
+
+  const wrappedNotice = [
+    "Only the German version of the module description",
+    "as part of the study regulations is legally binding.",
+  ] as const;
+  const legend = wrappedNotice.join("\n");
+
+  it.each([true, false])(
+    "preserves wrapped public notices without releasing staff (new page %s)",
+    async (newPage) => {
+      const start = ["Responsible lecturer", "MarkerX"];
+      const end = [...wrappedNotice, ...wrappedNotice, "MarkerY"];
+      const input = newPage ? guide(start, end) : guide([...start, ...end]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toMatch(/Marker[XY]/);
+      expect(text).toContain(legend);
+      const citations = result.fragments.filter(
+        (f) => f.field === "section" && f.text === legend,
+      );
+      expect(citations).toHaveLength(2);
+      expect(new Set(citations.map((f) => f.locator.startOffset)).size).toBe(2);
+      for (const { locator } of citations) {
+        expect(locator.page).toBe(newPage ? 2 : 1);
+        expect(
+          result.document.sections.filter(
+            (s) =>
+              s.page === locator.page &&
+              s.heading === locator.section &&
+              s.text.slice(locator.startOffset, locator.endOffset) === legend,
+          ),
+        ).toHaveLength(1);
+      }
+    },
+  );
+
+  it.each(["contact", "page", "suffix"])(
+    "never assembles a private notice across a %s",
+    async (cut) => {
+      const [first, last] = wrappedNotice;
+      const start = ["Responsible lecturer", "MarkerX", first];
+      const input =
+        cut === "page"
+          ? guide(start, [last])
+          : guide([
+              ...start,
+              ...(cut === "contact"
+                ? ["hidden@example.test", last]
+                : [`${last} MarkerY`]),
+            ]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toMatch(
+        /Marker[XY]|hidden@example/,
+      );
+      expect(text).not.toContain(legend);
+      expect(result.fragments.some((f) => f.text === legend)).toBe(false);
+    },
+  );
+
+  it.each([
+    [[`Module frequency ${sentence}`], sentence],
+    [[`Frequency of the ${sentence}`, "module"], sentence],
+    [["Häufigkeit des Moduls: Jedes Semester."], "Jedes Semester."],
+    [["Semester: Winter"], "Winter"],
+  ] as const)(
+    "isolates a wrapped notice following %s",
+    async (rows, period) => {
+      const input = guide([...rows, ...wrappedNotice]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.period).toBe(period);
+      expect(
+        result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+      ).toEqual([period]);
+      expect(result.fragments.some((f) => f.text === legend)).toBe(true);
+      expect(await normalizer.normalize(input)).toContain(legend);
+    },
+  );
+
+  it("keeps a wrapped notice after an interrupted period", async () => {
+    const result = await readInterruptedGuide([
+      `Module frequency ${sentence}`,
+      "hidden@example.test",
+      ...wrappedNotice,
+    ]);
+    expect(
+      result.fragments.some((f) => f.field === "section" && f.text === legend),
+    ).toBe(true);
+  });
+
+  it.each([
+    [
+      "Frequency: Every winter semester",
+      "hidden@example.test",
+      "except in 2032.",
+    ],
+    ["Semester: Winter", "hidden@example.test", "or summer by arrangement."],
+    ["Semester: Winter", "or summer by arrangement."],
+    ["Semester: Winter", "Except: 2032."],
+  ])("never truncates the period pair %s before %s", async (...rows) => {
+    await readInterruptedGuide(rows);
+  });
+
+  it.each([
+    [
+      ["Unterrichtssprache: Deutsch.", "Lehr- und Lernformen"],
+      "Deutsch",
+      "Die Vorlesung findet auf Englisch statt.",
+    ],
+    [
+      [
+        "Teaching and learning methods",
+        "The language of instruction is English.",
+      ],
+      "The language of instruction is English.",
+      "The lectures take place in German.",
+    ],
+    [
+      ["Unterrichtssprache: Deutsch."],
+      "Deutsch.",
+      "Die Vorlesung findet nicht auf Deutsch statt.",
+    ],
+    [
+      ["Unterrichtssprache: Deutsch."],
+      "Deutsch.",
+      "Die Vorlesung findet auf Deutsch statt, die Seminare finden auf Englisch statt.",
+    ],
+  ] as const)(
+    "cites both sides of conflicting teaching statements in %s",
+    async (rows, claim, contradiction) => {
+      const result = await extractDocument(
+        guide([...rows, contradiction]),
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual([claim, contradiction]);
+    },
+  );
+
+  it.each([
+    ["Unterrichtssprache: Deutsch", ...wrappedNotice],
+    ["Unterrichtssprache: Deutsch.", "Die Vorlesung findet auf Deutsch statt."],
+    [
+      "Unterrichtssprache: Deutsch.",
+      "Lehr- und Lernformen",
+      "Die Vorlesung findet auf Deutsch statt.",
+    ],
+    ["Unterrichtssprache: Deutsch.", "Die Vorlesung findet im Mai statt."],
+    ["Unterrichtssprache: Deutsch.", "Die Vorlesung findet im Raum A15 statt."],
+    ["Unterrichtssprache: Deutsch.", "English materials are optional."],
+  ])("keeps a supported medium in %s before %s", async (...rows) => {
+    const result = await extractDocument(
+      guide(rows),
+      tuDresdenExtractionProfile,
+    );
+    expect(result.fields.languages).toEqual(["Deutsch"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map((f) => f.text),
+    ).toEqual(["Deutsch"]);
+  });
+
   const attributedRows = [
     "Die Vorlesung wird am 1. Mai von MarkerX gehalten.",
     "Vorlesung - Dozent MarkerX",

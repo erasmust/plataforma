@@ -209,7 +209,38 @@ export function isWrappedNamePart(text: string): boolean {
 
 type PrivateCell = { pending: boolean; wrappedRole?: boolean };
 
+/** Identify complete public notices on one original page. Map each row to
+ * the first row of its own notice so duplicates retain separate locators. */
+export function pdfNoticeRows(
+  lines: readonly string[],
+  pattern?: RegExp,
+  breaks?: readonly number[],
+) {
+  const rows = new Map<number, number>();
+  if (!pattern) return rows;
+  const interrupted = new Set(breaks);
+  const matches = lines
+    .join("\n")
+    .matchAll(new RegExp(pattern.source, pattern.ignoreCase ? "gim" : "gm"));
+  let first = 0;
+  let offset = 0;
+  for (const match of matches) {
+    while (offset < match.index) offset += (lines[first++]?.length ?? 0) + 1;
+    const parts = match[0].split("\n");
+    if (
+      parts.some(
+        (part, i) =>
+          lines[first + i] !== part || (i > 0 && interrupted.has(first + i)),
+      )
+    )
+      continue;
+    for (let i = 0; i < parts.length; i++) rows.set(first + i, first);
+  }
+  return rows;
+}
+
 type NameBoundary = {
+  noticeRows?: ReadonlyMap<number, number>;
   cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
   suffix?: RegExp;
@@ -438,6 +469,12 @@ export function stripInlinePiiLines(
           name.ambiguous = true;
         }
         removed.add(line);
+        continue;
+      }
+      if (name?.noticeRows?.has(lineIndex) && rawLine === line) {
+        // A public notice never releases a following private continuation.
+        kept.push(line);
+        keptOrigins?.push({ lineIndex, column });
         continue;
       }
       const suffix = name?.suffix?.exec(line);
@@ -873,7 +910,10 @@ export type SanitizedDocumentResult = {
   /** A possible qualification was withheld with private text. */
   interruptedPdfLanguage?: true;
   /** Resolve continuations once, without changing headings used in locators. */
-  pdfLanguageSections?: Map<string, { continued: boolean; guarded: boolean }>;
+  pdfLanguageSections?: Map<
+    string,
+    { continued: boolean; guarded: boolean; noticeStart?: number }
+  >;
   /** Start offset of body text after an excluded repeated cover-title header. */
   pdfRunningHeaderOffsets?: Map<StructuredSection, number>;
   /** Complete, sanitized PDF declarations and coverage of the original spans. */
@@ -1012,8 +1052,8 @@ export function sanitizeDocumentPii(
     ? new Map<string, { continued: boolean; guarded: boolean }>()
     : undefined;
   let staffHeading: string | null = null;
-  // A verified field can interrupt a private list, but the parser may
-  // carry its heading over to later pages that were never verified.
+  // Verification covers this field only. The next block can inherit,
+  // reprint or translate its heading without establishing a safe boundary.
   let verifyContinuation = false;
   let languageSection = false;
   const cells = new Map<string, Map<number, PrivateCell>>();
@@ -1089,16 +1129,22 @@ export function sanitizeDocumentPii(
     },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
+    const noticeRows = pdfNoticeRows(
+      section.lines,
+      rules?.pdfStaffNotice,
+      pdfLineBreaks,
+    );
+    if (name) name.noticeRows = noticeRows;
     const inheritsProtectedField =
       verifyContinuation &&
       previous &&
       (!section.headingOnPage ||
-        (section.page !== previous.page &&
-          sameLanguageHeading(
-            previous.heading,
-            section.heading,
-            rules?.pdfLanguageHeadingGroups,
-          )));
+        previous.page !== section.page ||
+        sameLanguageHeading(
+          previous.heading,
+          section.heading,
+          rules?.pdfStaffHeadingGroups,
+        ));
     if (name && inheritsProtectedField) name.active = true;
     verifyContinuation = false;
     // The parser separates the heading from the value. Preserve the staff
@@ -1207,7 +1253,10 @@ export function sanitizeDocumentPii(
     if (unknownHeading || isPiiSection(section)) {
       omitSection();
       if (document.format === "pdf" && rules?.pdfHiddenLanguage)
-        interruptedPdfLanguage ||= section.lines.some(rules.pdfHiddenLanguage);
+        interruptedPdfLanguage ||= section.lines.some(
+          (line, row) =>
+            !noticeRows.has(row) && rules.pdfHiddenLanguage?.(line),
+        );
       // Retain only complete public notices. Never copy a staff heading,
       // pair, path or neighbouring row into the supplementary evidence.
       if (
@@ -1216,9 +1265,10 @@ export function sanitizeDocumentPii(
         rules?.pdfStaffNotice
       ) {
         for (const [row, line] of section.lines.entries()) {
-          if (!rules.pdfStaffNotice.test(line)) continue;
+          const first = noticeRows.get(row);
+          if (first === undefined) continue;
           // Identical notices on one page need different offsets, not
-          // identical anonymous locators. Each row remains a separate run.
+          // identical anonymous locators. Each notice is a separate run.
           let notice = notices.get(section.page);
           if (!notice) {
             notice = {
@@ -1239,9 +1289,10 @@ export function sanitizeDocumentPii(
           const startOffset = notice.text.length;
           notice.lines.push(line);
           notice.text += line;
-          pdfTextRanges
-            .get(notice)
-            ?.push({ startOffset, endOffset: notice.text.length });
+          const ranges = pdfTextRanges.get(notice);
+          const last = ranges?.at(-1);
+          if (first !== row && last) last.endOffset = notice.text.length;
+          else ranges?.push({ startOffset, endOffset: notice.text.length });
         }
       }
       // A standalone staff label opens the same guard as an inline one.
@@ -1278,9 +1329,14 @@ export function sanitizeDocumentPii(
         grouped ||
         (languageSection && continued) ||
         languageLine(section.heading, section.text);
+      const noticeStart = noticeRows.keys().next().value;
       pdfLanguageSections.set(section.id, {
         continued,
         guarded: !!(dedicated && name?.active),
+        ...(noticeStart !== undefined &&
+        noticeStart + noticeRows.size === section.lines.length
+          ? { noticeStart }
+          : {}),
       });
     }
 
@@ -1539,17 +1595,13 @@ export function sanitizeDocumentPii(
           }
           // A redacted line, or even punctuation removed at a line break,
           // prevents a single literal citation spanning both sides.
-          // A damaged period can include a binding notice. Keep its stricter
-          // rule: a notice is retained only as a complete literal row.
+          // Keep the entire binding notice independent of the field and
+          // neighbouring notices, without changing its original line breaks.
           const splitContacts =
             languageSection ||
             (!!rules?.pdfTrackContactSpans &&
               !literalPdfHeading?.test(section.heading ?? ""));
           const pieces = literalPieces(line, scrubbed, splitContacts, rules);
-          const periodNotice =
-            literalPdfHeading?.test(section.heading ?? "") &&
-            sourceLine === line &&
-            rules?.pdfStaffNotice?.test(line);
           for (const piece of pieces) {
             const column = origin.column + piece.column;
             if (!sourceLine?.startsWith(piece.text, column)) continue;
@@ -1558,7 +1610,7 @@ export function sanitizeDocumentPii(
             const previous = ranges.at(-1);
             if (
               previous &&
-              !periodNotice &&
+              noticeRows.get(row) === noticeRows.get(row - 1) &&
               column === 0 &&
               !breaks?.has(row) &&
               previousEndLine + 1 === origin.lineIndex
@@ -1566,7 +1618,7 @@ export function sanitizeDocumentPii(
               previous.endOffset = endOffset;
             else ranges.push({ startOffset, endOffset });
             previousEndLine =
-              !periodNotice && column + piece.text.length === sourceLine.length
+              column + piece.text.length === sourceLine.length
                 ? origin.lineIndex
                 : -2;
           }

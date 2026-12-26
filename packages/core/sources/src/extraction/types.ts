@@ -357,6 +357,8 @@ export type PiiProfileRules = {
   pdfStaffNotice?: RegExp;
   /** A heading alone need not end a staff list. Require a proven field. */
   pdfStaffBoundary?: (heading: string, lines: readonly string[]) => boolean;
+  /** Translations of the same field do not certify a new section. */
+  pdfStaffHeadingGroups?: RegExp[];
   /** Detect a possible teaching-language condition without retaining it. */
   pdfHiddenLanguage?: (line: string) => boolean;
   /** Track literal PDF runs even when a contact is removed without a staff label. */
@@ -557,6 +559,7 @@ export type ConnectorExtractionProfile = {
       text: string,
       nextHeading?: string | null,
       previousHeading?: string | null,
+      adjacent?: { previous: string | undefined; next: string | undefined },
     ) => {
       startOffset: number;
       endOffset: number;

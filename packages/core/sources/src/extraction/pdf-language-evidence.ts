@@ -52,12 +52,29 @@ export function resolvePdfLanguages(
       pages.push(next);
       index++;
     }
-    const text = pages.map((s) => s.text).join("\n");
+    // Exclude only an intact, trailing public notice. A gap or another
+    // declaration after the notice cannot close a language field.
+    const last = pages.at(-1) ?? first;
+    const notice = sanitized.pdfLanguageSections?.get(last.id)?.noticeStart;
+    const source = originals.get(last.id);
+    const beforeNotice =
+      notice !== undefined &&
+      source !== undefined &&
+      parsed.sections[source]?.text === last.text
+        ? last.lines.slice(0, notice).join("\n")
+        : undefined;
+    const text = pages
+      .map((s) => (s === last ? (beforeNotice ?? s.text) : s.text))
+      .join("\n");
     const declarations = select(
       first.heading,
       text,
       sections[index]?.heading,
       previousHeading,
+      {
+        previous: sections[index - pages.length - 1]?.text,
+        next: sections[index]?.text,
+      },
     );
     if (!declarations.length) continue;
 
@@ -120,7 +137,10 @@ export function resolvePdfLanguages(
       const closed =
         /\.$/.test(declaration) ||
         (sourceIndex !== undefined &&
-          parsed.sections[sourceIndex]?.text.endsWith(declaration) &&
+          (intact?.section === last && beforeNotice !== undefined
+            ? beforeNotice
+            : parsed.sections[sourceIndex]?.text
+          )?.endsWith(declaration) &&
           (!next || (next.headingOnPage && retained.has(next.id))));
       if (value && intact && closed && !interrupted) {
         const literal = text.slice(value.startOffset, value.endOffset);
