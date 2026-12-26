@@ -144,6 +144,60 @@ describe.each([
     connector === polimiConnector
       ? `${international}<p>Course offered in English.</p>`
       : `${heading}<p>English</p>`;
+  it.each(["section", "article", "div"])(
+    "ends the language declaration at its %s boundary",
+    async (tag) => {
+      const peer =
+        "<h3>Course materials</h3><p>Materials are available in English.</p>";
+      const source = input(
+        english,
+        `<${tag}>${offer}</${tag}><${tag}>${peer}</${tag}>`,
+      );
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(evidence(result)).toEqual([
+        "English",
+        connector === polimiConnector
+          ? "Course offered in English."
+          : "English",
+      ]);
+      expect(await normalizer.normalize(source)).toContain(
+        "Materials are available in English.",
+      );
+    },
+  );
+  it.each([
+    "<section>OFFER<section><h3>Course Lecturer(s)</h3><div>MARKER</div></section></section>",
+    "<section>OFFER<div><h3>Study period</h3></div><div>MARKER</div></section>",
+    "<section>OFFER</section><section><h3>Course Lecturer(s)</h3><p>MARKER</p></section>",
+    "<section>OFFER</section><section><h3>Unknown</h3><p>MARKER</p></section>",
+    "<section>OFFER</section><section><h3>Study period</h3><p>Semester: MARKER</p></section>",
+    "<section>OFFER</section><section><h3>Teaching language MARKER</h3><p>English</p></section>",
+    "<section>OFFER</section><section><h3>Only if approved by MARKER</h3></section>",
+    "<section>OFFER</section><section><table><tr><td><h3>Unknown</h3></td></tr><tr><td>MARKER</td></tr></table></section>",
+    "<section>OFFER<div><h3>Unknown</h3><p>Initial</p></div><p>MARKER</p></section>",
+    "<section>OFFER<section><h3>Unknown</h3></section><section><p>MARKER</p></section></section>",
+    "<section>OFFER<div><h3>Details</h3><p>Only if approved by MARKER.</p></div></section>",
+  ])(
+    "keeps doubtful staff headings private across containers %s",
+    async (html) => {
+      const sample = (name: string) =>
+        input(english, html.replace("OFFER", offer).replace("MARKER", name));
+      const source = sample("StaffMarkerA Fictitious");
+      const result = await extractDocument(source, extractionProfile);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(source)]),
+      ).not.toContain("StaffMarker");
+      const a = await computeFingerprints(source, normalizer);
+      const b = await computeFingerprints(
+        sample("StaffMarkerB Fictitious"),
+        normalizer,
+      );
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    },
+  );
   it.each([
     "<h3>Course Lecturer(s)</h3><p>MARKER</p>",
     "<h3>Course Lecturer(s)</h3><table><tr><td><h3>Name</h3></td></tr><tr><td>MARKER</td></tr></table>",
@@ -188,6 +242,19 @@ describe.each([
       : connector === polimiConnector
         ? "Titolare (Co-titolari)"
         : "Chair of the Programme Board";
+  it("compares a sibling language chapter instead of dropping a contradictory offer", async () => {
+    const source = input(
+      english,
+      `<section>${offer}</section>
+      <section><h3>Teaching language</h3><p>${other}</p></section>`,
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conflicting_values",
+    );
+    expect(evidence(result)).toContain(other);
+  });
   it.each(["Lecturers", knownRole])(
     "still excludes %s without losing the offer",
     async (role) => {
@@ -279,8 +346,213 @@ it("keeps conflicting labelled periods distinct from the same words in a heading
   expect(changed.normalizedTextSha256).not.toBe(original.normalizedTextSha256);
 });
 
+const independentBlocks = [
+  ["language first", "<section>OFFER</section><section>OTHER</section>"],
+  ["language last", "<section>OTHER</section><section>OFFER</section>"],
+  [
+    "nested siblings",
+    "<article><section><div>OFFER</div></section><section><div>OTHER</div></section></article>",
+  ],
+  ["nested language", "<section><article>OFFER</article>OTHER</section>"],
+  ["sibling blocks", "<div>OFFER</div><div>OTHER</div>"],
+] as const;
+
+describe("FU-10 period coverage across language boundaries", () => {
+  const { extractionProfile, normalizer } = lodzConnector;
+  const rows = english + row("Period", "Semester 3");
+  const offer = `${heading}<p>English</p>`;
+  it.each(independentBlocks)(
+    "compares both declarations with %s",
+    async (_, layout) => {
+      const sample = (n: number) =>
+        card(
+          false,
+          rows,
+          layout
+            .replace("OFFER", offer)
+            .replace(
+              "OTHER",
+              `<h3>Study period</h3><p>Semester: Semester ${n}</p>`,
+            ),
+        );
+      const source = sample(4);
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.period).toBeNull();
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.reasons).toEqual([
+        "doubtful:period:conflicting_values",
+      ]);
+      const quotes = result.fragments.filter((f) => f.field === "period");
+      expect(quotes.map((f) => f.text)).toEqual(["Semester 3", "Semester 4"]);
+      for (const { locator, text } of quotes) {
+        expect(locator.selector).toBeTruthy();
+        expect(
+          result.document.sections
+            .find((s) => s.heading === locator.section)
+            ?.text.slice(locator.startOffset, locator.endOffset),
+        ).toBe(text);
+      }
+      const same = sample(3);
+      expect(
+        (await extractDocument(same, extractionProfile)).fields.period,
+      ).toBe("Semester 3");
+      const a = await computeFingerprints(source, normalizer);
+      const b = await computeFingerprints(sample(5), normalizer);
+      expect(a.normalizerVersion).toBe(normalizer.version);
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    `<table>${row("Period", "Semester 4")}</table>`,
+    "<dl><dt>Semester</dt><dd>Semester 4</dd></dl>",
+  ])(
+    "separates a structured period from the preceding free heading %s",
+    async (block) => {
+      const source = card(
+        false,
+        rows,
+        `<section>${offer}</section>
+      <section><h4>StaffMarkerA Fictitious</h4>${block}</section>`,
+      );
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.period).toBeNull();
+      expect(result.qualityReport.reasons).toEqual([
+        "doubtful:period:conflicting_values",
+      ]);
+      expect(
+        result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+      ).toEqual(["Semester 3", "Semester 4"]);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(source)]),
+      ).not.toContain("StaffMarker");
+    },
+  );
+  it.each([
+    "<h3>Study period</h3><p>Semester: MARKER</p>",
+    `<section><h3>Course Lecturer(s)</h3><table>${row("Period", "MARKER")}</table></section>`,
+    "<h3>Unknown</h3><div><h4>Study period</h4><dl><dt>Semester</dt><dd>MARKER</dd></dl></div>",
+  ])(
+    "withholds the period if redaction interrupted comparison %s",
+    async (html) => {
+      const sample = (value: string) =>
+        card(
+          false,
+          rows,
+          `<section>${offer}${html.replace("MARKER", value)}</section>`,
+        );
+      const source = sample("Semester 4");
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.period).toBeNull();
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:period:unlocatable_evidence",
+      );
+      expect(
+        result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+      ).toEqual(["Semester 3"]);
+      const other = sample("StaffMarkerA Fictitious");
+      expect(
+        JSON.stringify([
+          result,
+          await normalizer.normalize(source),
+          await extractDocument(other, extractionProfile),
+          await normalizer.normalize(other),
+        ]),
+      ).not.toMatch(/Semester 4|StaffMarker/);
+      const a = await computeFingerprints(source, normalizer);
+      const b = await computeFingerprints(other, normalizer);
+      expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    },
+  );
+  it("does not confirm the surviving period after a known staff section is removed", async () => {
+    const source = card(
+      false,
+      rows,
+      `<section>${offer}<h3>Lecturers</h3><p>Semester: StaffMarkerA Fictitious</p></section>`,
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+    expect(
+      JSON.stringify([result, await normalizer.normalize(source)]),
+    ).not.toContain("StaffMarker");
+  });
+});
+
 describe("FU-09 language evidence", () => {
   const { extractionProfile, normalizer } = polimiConnector;
+  it("does not restore a programme inside the private range", async () => {
+    const sample = (value: string) =>
+      card(
+        true,
+        english,
+        `<section>${international}<p>Course offered in English.</p>
+        <h3>Unverified</h3><table><tr><th>Programme</th><th>Course</th></tr>
+        ${row("Note", value)}</table></section>`,
+      );
+    const source = sample("StaffMarkerA Fictitious");
+    const projection = await normalizer.normalize(source);
+    expect(projection).not.toContain("StaffMarker");
+    const a = await computeFingerprints(source, normalizer);
+    const b = await computeFingerprints(
+      sample("StaffMarkerB Fictitious"),
+      normalizer,
+    );
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+  });
+  it.each([
+    ...independentBlocks,
+    [
+      "headed plan",
+      "<section>OFFER</section><section><h3>Plans</h3>OTHER</section>",
+    ] as const,
+  ])(
+    "retains only clean programme text in AR-13 with %s",
+    async (_, layout) => {
+      const sample = (plan: string, marker: string) =>
+        card(
+          true,
+          english,
+          layout
+            .replace(
+              "OFFER",
+              `${international}<p>Course offered in English.</p><h3>Course Lecturer(s)</h3><p>${marker} Fictitious</p>`,
+            )
+            .replace(
+              "OTHER",
+              `<table><tbody><tr><th>Programme</th><th>Course</th></tr>${row("Note", plan)}${row("Contact", "staff@example.invalid")}</tbody></table>`,
+            ),
+        );
+      const source = sample("Alpha plan", "StaffMarkerA");
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:unlocatable_evidence",
+      );
+      expect(JSON.stringify(result)).not.toMatch(
+        /Alpha plan|Programme|StaffMarker|example.invalid/,
+      );
+      const projection = await normalizer.normalize(source);
+      expect(projection).toContain("Note: Alpha plan");
+      expect(projection).not.toMatch(/StaffMarker|example.invalid/);
+      const a = await computeFingerprints(source, normalizer);
+      const b = await computeFingerprints(
+        sample("Beta plan", "StaffMarkerA"),
+        normalizer,
+      );
+      const c = await computeFingerprints(
+        sample("Alpha plan", "StaffMarkerB"),
+        normalizer,
+      );
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+      expect(a.normalizedTextSha256).toBe(c.normalizedTextSha256);
+    },
+  );
   it.each([
     [heading, "English"],
     [international, "Course offered in English."],
