@@ -764,10 +764,10 @@ describe("FU-03 · Brno FIT conditional language", () => {
       );
 
       expect(extracted.extractorVersion).toBe(
-        "rules@1.0.0+brno-fit-html@1.1.4",
+        "rules@1.0.0+brno-fit-html@1.1.5",
       );
       expect(brnoFitConnector.normalizer.version).toBe(
-        "brno-fit-html-norm@1.1.4",
+        "brno-fit-html-norm@1.1.5",
       );
       expect(extracted.fields.languages).toEqual([]);
       expect(extracted.qualityReport.needsReview).toBe(true);
