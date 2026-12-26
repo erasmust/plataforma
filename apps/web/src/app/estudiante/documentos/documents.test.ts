@@ -20,6 +20,7 @@ function version(
     code: "CS-401",
     sourceUrl: "omitted",
     creditsValue: "4.35",
+    creditsSystem: "ECTS",
   });
   return {
     id,
@@ -73,7 +74,10 @@ describe("M6-15 · immutable proposal index", () => {
       questions: [{ id: "q1", text: "¿Hay laboratorio?" }],
       blocks: [
         {
-          origin: [{ title: "Álgebra" }, { title: "Cálculo" }],
+          origin: [
+            { title: "Álgebra", credits: "4.35", system: "ECTS" },
+            { title: "Cálculo" },
+          ],
           destination: [{ title: "Łódź" }],
         },
       ],

@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
-import { formatAcademicYear } from "../_home/hero";
+import type { ReactNode } from "react";
+import { formatAcademicYear, formatCredits } from "../_home/hero";
 import type { SavedDocument } from "./documents";
 
 const date = new Intl.DateTimeFormat("es-ES", {
@@ -21,6 +22,7 @@ function Subjects({
   items: SavedDocument["blocks"][number]["origin"];
   label: string;
 }) {
+  const t = useTranslations("StudentProposals");
   return (
     <div className="min-w-0">
       {/* The column heading covers wide sheets; stacked ones repeat it. */}
@@ -33,8 +35,16 @@ function Subjects({
       <ul aria-label={label} className="space-y-2.5">
         {items.map((item) => (
           <li key={item.position}>
-            <span className="block leading-snug font-semibold">
-              {item.title}
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 leading-snug font-semibold">
+                {item.title}
+              </span>
+              <span className="shrink-0 font-data text-sm [font-variant-numeric:tabular-nums]">
+                {t("courseCredits", {
+                  amount: formatCredits(item.credits),
+                  system: item.system,
+                })}
+              </span>
             </span>
             <span className="font-data text-sm text-muted-foreground">
               {item.code}
@@ -47,7 +57,14 @@ function Subjects({
 }
 
 /** The frozen version as a sheet. It never recalculates with today's data. */
-export function DocumentDetail({ item }: { item: SavedDocument }) {
+export function DocumentDetail({
+  item,
+  action,
+}: {
+  item: SavedDocument;
+  /** Its download, in the band at the top of the sheet. */
+  action: ReactNode;
+}) {
   const t = useTranslations("StudentDocuments");
   const context = useTranslations("StudentShell");
   const proposal = useTranslations("StudentProposals");
@@ -65,19 +82,22 @@ export function DocumentDetail({ item }: { item: SavedDocument }) {
   ].filter((fact) => fact !== null);
   const columns = "@lg:grid @lg:grid-cols-2 @lg:gap-8";
   return (
-    <div className="@container rounded-sm border bg-surface shadow-md [overflow-wrap:anywhere]">
-      <div className="px-5 py-6 @lg:px-10 @lg:py-10">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+    <div className="@container overflow-hidden rounded-lg border border-border-strong bg-surface [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b bg-stone px-5 py-3 @lg:px-10">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-sm text-muted-foreground">
             {t("kind", { number: item.number })}
           </p>
-          <p className="rounded-sm border border-border-strong px-2 text-sm font-semibold tracking-wide whitespace-nowrap">
+          <p className="rounded-sm border border-border-strong bg-surface px-2 text-sm font-semibold tracking-wide whitespace-nowrap">
             {proposal("exportPdfUnofficial")}
           </p>
         </div>
+        {action}
+      </div>
+      <div className="px-5 py-6 @lg:px-10 @lg:py-8">
         <h2
           id="document-heading"
-          className="mt-2 text-[clamp(26px,3vw,34px)] leading-[1.12] font-semibold"
+          className="text-[clamp(26px,3vw,34px)] leading-[1.12] font-semibold"
         >
           {item.label}{" "}
           <span className="sr-only">
