@@ -54,13 +54,13 @@ type SignedIn = Extract<Actor, { kind: "user" }>;
 const TEAM = "demo-seed";
 const ACADEMIC_YEAR = "2026-27";
 const PERIOD = "S2";
-let run = "";
-let host = "";
-const source = (path: string) => ({
-  sourceUrl: `https://${host}/${path}`,
-  sourceQuote:
-    "Dato ficticio de demostración: no describe ninguna institución real.",
-});
+
+// Preserve every UUID digit without creating phone-like numbers in demo data.
+function demoId() {
+  return Array.from(randomUUID().replaceAll("-", ""), (digit) =>
+    "ABCDEFGHIJKLMNOP".charAt(Number.parseInt(digit, 16)),
+  ).join("");
+}
 
 const profile: ConnectorExtractionProfile = {
   profileId: "demo-seed-guide",
@@ -100,32 +100,43 @@ function okId(
   return result.id;
 }
 
-async function institution(
-  key: string,
-  name: string,
-  country: string,
-): Promise<string> {
-  return okId(
-    `institution ${key}`,
-    await saveEntry(
-      "institution",
-      null,
-      {
-        code: `DEMO-${key}-${run}`,
-        name,
-        country,
-        website: `https://${host}/${key.toLowerCase()}`,
-        ...source(key.toLowerCase()),
-      },
-      TEAM,
-    ),
-  );
+function scenarioSources(run: string) {
+  const host = `demo-${run.toLowerCase()}.example.test`;
+  const source = (path: string) => ({
+    sourceUrl: `https://${host}/${path}`,
+    sourceQuote:
+      "Dato ficticio de demostración: no describe ninguna institución real.",
+  });
+
+  async function institution(
+    key: string,
+    name: string,
+    country: string,
+  ): Promise<string> {
+    return okId(
+      `institution ${key}`,
+      await saveEntry(
+        "institution",
+        null,
+        {
+          code: `DEMO-${key}-${run}`,
+          name,
+          country,
+          website: `https://${host}/${key.toLowerCase()}`,
+          ...source(key.toLowerCase()),
+        },
+        TEAM,
+      ),
+    );
+  }
+
+  return { source, institution, publish: publishGuide.bind(null, host) };
 }
 
-async function capture(institutionId: string, guide: GuideInput) {
+async function capture(host: string, institutionId: string, guide: GuideInput) {
   const registered = await registerSource({
     institutionId,
-    url: `https://${host}/guides/${randomUUID()}`,
+    url: `https://${host}/guides/${demoId()}`,
     kind: "html",
     connector: profile.profileId,
   });
@@ -155,7 +166,8 @@ async function capture(institutionId: string, guide: GuideInput) {
   return extracted;
 }
 
-async function publish(
+async function publishGuide(
+  host: string,
   institutionId: string,
   guide: GuideInput,
 ): Promise<Published> {
@@ -163,7 +175,7 @@ async function publish(
     { institutionId, code: guide.code, title: guide.title },
     TEAM,
   );
-  const extracted = await capture(institutionId, guide);
+  const extracted = await capture(host, institutionId, guide);
   const refs: FieldFragmentRefs = {};
   for (const fragment of extracted.fragments) {
     if (fragment.field === "section") continue;
@@ -280,8 +292,8 @@ export async function seedDemo(
 }> {
   const guard = checkSeedEnvironment(env);
   if (!guard.ok) throw new Error(`seed refused: ${guard.reason}`);
-  run = randomUUID().slice(0, 4).toUpperCase();
-  host = `demo-${run.toLowerCase()}.example.test`;
+  const run = demoId();
+  const { source, institution, publish } = scenarioSources(run);
 
   const actor = await loadUserActorByEmail(email);
   const existing = await getStudentContext(actor);

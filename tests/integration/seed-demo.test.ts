@@ -1,8 +1,9 @@
+import { randomUUID, type UUID } from "node:crypto";
 import { closeDb } from "@ea/db";
 import { getDestinationAnalysis } from "@ea/engine";
 import { getAuth, loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { alertsView } from "../../apps/web/src/app/estudiante/_home/alerts.ts";
 import {
   balanceFor,
@@ -18,11 +19,74 @@ import {
   closeSql,
   newEmail,
   PASSWORD,
+  sql,
   verificationTokenFor,
 } from "./helpers.ts";
 
 // The local demo seed (M6-03b) builds the prototype scenario of the student
 // home for a fictitious account; nothing here is real.
+
+vi.mock(import("node:crypto"), async (importOriginal) => {
+  const crypto = await importOriginal();
+  return { ...crypto, randomUUID: vi.fn(crypto.randomUUID) };
+});
+
+function seedWithUuid(email: string, uuid: UUID) {
+  // Only the run ID is fixed. Guide URLs still get their own UUIDs.
+  vi.mocked(randomUUID).mockReturnValueOnce(uuid);
+  return seedDemo(email);
+}
+
+async function checkScenario(
+  email: string,
+  seeded: Awaited<ReturnType<typeof seedDemo>>,
+) {
+  const { run, origin, destinations } = seeded;
+  expect(run).toMatch(/^[A-P]{32}$/);
+  const host = `demo-${run.toLowerCase()}.example.test`;
+  expect(host.split(".")[0]?.length).toBeLessThanOrEqual(63);
+  const ids = [origin, ...destinations];
+  const { rows } = await sql().query(
+    `SELECT code, website, source_url FROM institutions.institution
+     WHERE id = ANY($1::uuid[]) ORDER BY array_position($1::uuid[], id)`,
+    [ids],
+  );
+  expect(rows).toEqual(
+    ["ORIG", "BO", "BR", "LO", "DR"].map((key) => ({
+      code: `DEMO-${key}-${run}`,
+      website: `https://${host}/${key.toLowerCase()}`,
+      source_url: `https://${host}/${key.toLowerCase()}`,
+    })),
+  );
+  const codes = await sql().query(
+    `SELECT p.code AS programme, s.code AS plan
+     FROM institutions.call c
+     JOIN institutions.programme p ON p.id = c.programme_id
+     JOIN institutions.degree d ON d.institution_id = c.institution_id
+     JOIN institutions.study_plan s ON s.degree_id = d.id
+     WHERE c.institution_id = $1`,
+    [origin],
+  );
+  expect(codes.rows).toEqual([
+    { programme: `DEMO-PROG-${run}`, plan: `DEMO-PLAN-${run}` },
+  ]);
+  const guides = await sql().query(
+    "SELECT url FROM sources.source WHERE institution_id = ANY($1::uuid[])",
+    [ids],
+  );
+  expect(guides.rows).toHaveLength(21);
+  for (const { url } of guides.rows) {
+    expect(new URL(url).hostname).toBe(host);
+    expect(new URL(url).pathname).toMatch(/^\/guides\/[A-P]{32}$/);
+  }
+  const home = await getStudentHome(await loadUserActorByEmail(email));
+  expect(home.state).toBe("en_marcha");
+  expect(home.destinations.map((d) => d.institutionId)).toEqual(destinations);
+  expect(home.deadlines[0]?.sourceUrl).toBe(
+    `https://${host}/convocatoria#learning-agreement`,
+  );
+  expect(home.proposal?.versions).toHaveLength(1);
+}
 
 async function verifiedAccount(): Promise<string> {
   const email = newEmail();
@@ -42,6 +106,37 @@ afterAll(async () => {
 });
 
 describe("seed:demo (M6-03b)", () => {
+  it("distinguishes UUIDs that differ only in the last digit", async () => {
+    const first = await verifiedAccount();
+    const second = await verifiedAccount();
+    const uuid = "61234567-8901-4234-8567-890123456780";
+    const a = await seedWithUuid(first, uuid);
+    await expect(seedWithUuid(second, uuid)).rejects.toThrow(
+      "institution ORIG: conflict",
+    );
+    const b = await seedWithUuid(
+      second,
+      "61234567-8901-4234-8567-890123456781",
+    );
+    expect(a.run).not.toBe(b.run);
+    await checkScenario(first, a);
+    await checkScenario(second, b);
+  });
+
+  it("keeps overlapping runs with distinct prefixes isolated in one process", async () => {
+    const first = await verifiedAccount();
+    const second = await verifiedAccount();
+    const [a, b] = await Promise.allSettled([
+      seedWithUuid(first, "abcd0000-0000-4000-8000-000000000000"),
+      seedWithUuid(second, "fedc0000-0000-4000-8000-000000000000"),
+    ]);
+    if (a.status === "rejected") throw a.reason;
+    if (b.status === "rejected") throw b.reason;
+    expect(a.value.run).not.toBe(b.value.run);
+    await checkScenario(first, a.value);
+    await checkScenario(second, b.value);
+  });
+
   it("builds the prototype scenario of the student home", async () => {
     const email = await verifiedAccount();
     const seeded = await seedDemo(email, new Date());
