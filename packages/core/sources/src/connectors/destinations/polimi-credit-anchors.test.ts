@@ -3,8 +3,8 @@ import { extractDocument } from "../../extraction/extractor.ts";
 import { computeFingerprints } from "../../normalizer.ts";
 import { polimiExtractionProfile, polimiHtmlNormalizer } from "./polimi.ts";
 
-const row = (label: string, value: string) =>
-  `<tr><td>${label}</td><td>${value}</td></tr>`;
+const row = (...cells: string[]) =>
+  `<tr><td>${cells.join("</td><td>")}</td></tr>`;
 const course = row("Course", "012345 - FIRST<br>MODULE");
 const credit = row("Cfu", "5.00");
 const shift = "<noscript><table></noscript>";
@@ -63,12 +63,13 @@ function guide({
   before = shift,
   identity = course,
   credits = credit,
+  language = row("Teaching language", "English"),
   end = "</table>",
   after = "",
 } = {}) {
   const html = `<!doctype html><html><body>${before}
     <table class="BoxInfoCard">${identity}
-      ${credits}${row("Teaching language", "English")}
+      ${credits}${language}
     ${end}${after}<h2>Topics</h2><p>Synthetic models.</p></body></html>`;
   return {
     bytes: Buffer.from(html),
@@ -76,6 +77,133 @@ function guide({
     url: "https://fixture.invalid/",
   };
 }
+
+describe("FU-09 · ordinal period in a mixed credit row", () => {
+  const cfu = ["Cfu", "5.00"];
+  const period = ["Period", "1st semester"];
+  const language = ["Teaching language", "English"];
+  const mixed = (credits: string, before = "") =>
+    guide({
+      before,
+      identity: course + row("Note", "5.00"),
+      credits,
+      language: "",
+    });
+
+  describe.each(["", "<noscript></noscript>"])("prefix %j", (before) => {
+    it.each([
+      [row(...cfu, ...period), 47, false],
+      [row(...period, ...cfu), 71, false],
+      [row(...cfu, ...period, ...language), 47, true],
+      [row(...period, ...cfu, ...language), 71, true],
+    ] as const)(
+      "cites the original credit pair in %s",
+      async (html, start, hasLanguage) => {
+        const input = mixed(html, before);
+        const { fields, fragments, document } = await extractDocument(
+          input,
+          polimiExtractionProfile,
+        );
+        expect(fields).toMatchObject({
+          code: "012345",
+          title: "FIRST MODULE",
+          period: "1st semester",
+          credits: { value: "5.00", system: "CFU", raw: "5.00" },
+        });
+        if (hasLanguage) expect(fields.languages).toEqual(["English"]);
+        const section = document.sections[0];
+        const selector = `body > :nth-child(${before ? 2 : 1}) > :nth-child(1) > :nth-child(3)`;
+        expect(section?.text.indexOf("5.00")).toBe(36);
+        expect(section?.text.slice(start, start + 4)).toBe("5.00");
+        expect(
+          section?.pairs.find(({ label }) => label === "Cfu"),
+        ).toMatchObject({
+          selector,
+          valueOffset: start,
+        });
+        expect(
+          fragments.filter(({ field }) => field === "credits"),
+        ).toMatchObject([
+          {
+            text: "5.00",
+            locator: { selector, startOffset: start, endOffset: start + 4 },
+          },
+        ]);
+        const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        expect(capture?.partial).toBe(false);
+        expect(await polimiHtmlNormalizer.normalize(input)).toBe(capture?.text);
+      },
+    );
+  });
+
+  it.each([
+    row(...cfu, "Note", "1st semester"),
+    row(...cfu, "Period", "1 semester"),
+    row(...cfu, "Period", "1st semester + 2 CFU"),
+    row(...cfu, "Period", "1st semester;"),
+    row(...cfu, "Period", "2 CFU"),
+    row(...cfu, ...period, "+", "2 CFU"),
+    row("+", "2 CFU", ...period, ...cfu),
+    row("Cfu", "5.00 6.00", ...period),
+    row("Cfu", '5.00<span class="lecturers">STAFFMARK</span>', ...period),
+    row(
+      ...cfu,
+      "Period",
+      '1st <span class="lecturers">STAFFMARK</span>semester',
+    ),
+  ])(
+    "withholds the amount for an incomplete or ambiguous row %s",
+    async (html) => {
+      const input = mixed(html);
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.credits).toBeNull();
+      expect(
+        result.fragments.filter(({ field }) => field === "credits"),
+      ).toEqual([]);
+      const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(capture?.partial).toBe(true);
+      expect(JSON.stringify([result, capture])).not.toContain("STAFFMARK");
+    },
+  );
+
+  it.each([shift, `<noscript><table>${credit}</table></noscript>`])(
+    "requires a stable selector and no competing inert credit with %s",
+    async (before) => {
+      const input = mixed(row(...cfu, ...period, ...language), before);
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.credits).toBeNull();
+      expect(
+        result.fragments.filter(({ field }) => field === "credits"),
+      ).toEqual([]);
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(true);
+    },
+  );
+
+  it("keeps both citations when a separate declaration disagrees", async () => {
+    const input = mixed(
+      row(...cfu, ...period, ...language) +
+        row("Credits (CFU / ECTS)", "6.00 / 6.00"),
+    );
+    const { fields, fragments, qualityReport } = await extractDocument(
+      input,
+      polimiExtractionProfile,
+    );
+    expect(fields.credits).toBeNull();
+    expect(qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+    expect(
+      fragments
+        .filter(({ field }) => field === "credits")
+        .map(({ text }) => text),
+    ).toEqual(["5.00", "6.00 / 6.00"]);
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(false);
+  });
+});
 
 describe.each(["", "<noscript></noscript>"])(
   "FU-09 · absolute credit rows with prefix %j",
