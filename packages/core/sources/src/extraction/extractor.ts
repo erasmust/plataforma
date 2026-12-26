@@ -1341,6 +1341,13 @@ export async function extractDocument(
     pushDeclaration(field, first);
   }
 
+  // FU-09 can veto the whole card before visiting any fields. Preserve
+  // independent losses recorded during redaction without reading candidates.
+  if (hasMultipleCourseCodes && courseSections) {
+    for (const field of courseSections.fields) unlocatable.add(field);
+    if (cleanDoc.withheldLanguageSubdivision) unlocatable.add("languages");
+  }
+
   // Keep all candidates for contradiction checks, but only publish
   // evidence that passed both the source-row and locator checks.
   for (const field of unlocatable) {
