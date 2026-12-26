@@ -894,11 +894,9 @@ html:has(.home-sheet[open]) {
  */
 @keyframes profile-stage-appear {
   from {
-    opacity: 0.65;
     transform: translateX(6px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }

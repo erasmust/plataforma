@@ -8,6 +8,7 @@ import {
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { formatAcademicYear, formatCredits } from "./hero";
+import { CheckMark, HomeLazo } from "./home-lazo";
 import type { StudentHome } from "./types";
 import { BLOCK_TITLE, TEXT_LINK } from "./ui";
 
@@ -26,24 +27,6 @@ function ArrowIcon() {
       className="shrink-0"
     >
       <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.1"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3.5 8.4l3 3 6-6.4" />
     </svg>
   );
 }
@@ -139,16 +122,19 @@ export async function HomeOnboarding({
       key: "profile",
       title: t("routeStep1Title"),
       desc: t("routeStep1Desc"),
+      gain: t("routeStep1Gain"),
     },
     {
       key: "courses",
       title: t("routeStep2Title"),
       desc: t("routeStep2Desc"),
+      gain: t("routeStep2Gain"),
     },
     {
       key: "destinations",
       title: t("routeStep3Title"),
       desc: t("routeStep3Desc"),
+      gain: t("routeStep3Gain"),
     },
   ];
 
@@ -177,7 +163,7 @@ export async function HomeOnboarding({
 
       <section
         aria-labelledby="titular"
-        className="profile-stage-enter grid grid-cols-1 overflow-hidden rounded-lg border bg-surface md:grid-cols-[1.6fr_1fr]"
+        className="profile-stage-enter grid grid-cols-1 overflow-hidden rounded-lg border bg-surface md:grid-cols-[1.35fr_1fr]"
       >
         <div className="flex min-w-0 flex-col justify-center p-5 sm:p-8 lg:p-10">
           <p className="text-xs font-semibold text-accent-text">
@@ -303,50 +289,61 @@ export async function HomeOnboarding({
           )}
         </div>
 
+        <div className="flex items-center justify-center bg-accent-soft px-6 py-7 sm:p-8">
+          <HomeLazo current={activeStepIndex} />
+        </div>
+
         <aside
           aria-labelledby="recorrido"
-          className="flex flex-col justify-center bg-accent-soft p-5 sm:p-8"
+          className="border-t p-5 sm:p-8 md:col-span-2 lg:px-10"
         >
-          <h2 id="recorrido" className={`mb-5 ${BLOCK_TITLE}`}>
+          <h2 id="recorrido" className={BLOCK_TITLE}>
             {t("routeHeading")}
           </h2>
-          <ol className="flex flex-col">
+          <ol className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-3">
             {routeSteps.map((step, index) => {
               const isDone = index < activeStepIndex;
               const isCurrent = index === activeStepIndex;
-              const isLast = index === routeSteps.length - 1;
               return (
                 <li
                   key={step.key}
                   aria-current={isCurrent ? "step" : undefined}
-                  className={`relative flex items-start gap-3.5 ${isLast ? "" : "pb-6"}`}
+                  className="flex items-start gap-3.5"
                 >
-                  {!isLast ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-[31px] bottom-0 left-[15px] border-l border-border-strong"
-                    />
-                  ) : null}
                   <span
                     aria-hidden="true"
-                    className={`flex size-[31px] shrink-0 items-center justify-center rounded-full border font-data text-[13px] ${
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full border font-data text-sm font-semibold ${
                       isCurrent
-                        ? "border-action bg-action font-semibold text-on-action"
+                        ? "border-action bg-action text-on-action"
                         : "border-border-strong bg-surface text-accent-text"
                     }`}
                   >
-                    {isDone ? <CheckIcon /> : index + 1}
+                    {isDone ? (
+                      <svg
+                        aria-hidden="true"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                      >
+                        <CheckMark />
+                      </svg>
+                    ) : (
+                      index + 1
+                    )}
                   </span>
-                  <div className="min-w-0 pt-0.5">
+                  <div className="min-w-0">
                     <span className="block font-semibold text-foreground">
                       {step.title}
                       {isDone ? (
                         <span className="sr-only"> {t("routeStepDoneSr")}</span>
                       ) : null}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-sm text-muted-foreground">
                       {step.desc}
                     </span>
+                    <p className="mt-2 text-sm text-pretty text-foreground">
+                      {step.gain}
+                    </p>
                   </div>
                 </li>
               );
