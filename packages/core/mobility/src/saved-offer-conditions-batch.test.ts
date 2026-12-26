@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { Actor } from "@ea/identity";
+import type { RuleRecord } from "@ea/institutions";
 import { expect, it, vi } from "vitest";
 import {
   application,
@@ -6,11 +8,27 @@ import {
   context,
   independent,
   offer,
+  ref,
   review,
   scope,
 } from "../../../../tests/fixtures/offer-conditions.ts";
-import { createSavedOfferService } from "./saved-offer.ts";
+import {
+  createOfferConditionsVerifier,
+  type OfferConditionReview,
+} from "./offer-conditions.ts";
+import {
+  createOfferEditionVerifier,
+  type OfferEditionData,
+} from "./offer-edition.ts";
+import { createOfferRuleEvidenceVerifier } from "./offer-rule-evidence.ts";
+import type { OfferReference } from "./offer-scope.ts";
+import {
+  createSavedOfferService,
+  createSavedOfferTrial,
+} from "./saved-offer.ts";
+import type { savedOffer } from "./schema.ts";
 
+vi.mock("@ea/audit", () => ({ recordAuditEvent: vi.fn() }));
 const mocks = vi.hoisted(() => ({ getDb: vi.fn(), listOffers: vi.fn() }));
 vi.mock("@ea/db", async (load) => ({
   ...(await load<typeof import("@ea/db")>()),
@@ -104,3 +122,399 @@ it("reads one batch for two sites and preserves the legacy missing_scope respons
     );
   }
 });
+
+const before = new Date("2026-09-20T12:00:00Z");
+const midnight = new Date("2026-09-30T22:00:00Z");
+const identified = {
+  ...independent,
+  citation: { ...independent.citation, procedureId: "registration" },
+};
+const selector = {
+  ...scope,
+  originInstitutionId: randomUUID(),
+  destinationInstitutionId: randomUUID(),
+  degreeId: randomUUID(),
+  offerId: randomUUID(),
+  siteId: randomUUID(),
+};
+const institutionId = selector.originInstitutionId;
+const profile = { ...context, institutionId, degreeId: selector.degreeId };
+const call = "Solicitud desde el 1 de septiembre. Plazos en el anexo.";
+const snapshot = {
+  ...offer(),
+  id: selector.offerId,
+  originInstitutionId: institutionId,
+  destinationInstitutionId: selector.destinationInstitutionId,
+  degreeId: selector.degreeId,
+  destinationCentreId: selector.siteId,
+  applicationClosesAt: null,
+  callSourceQuote: call,
+};
+const source = { ...capture(), institutionId };
+for (const fragment of source.fragments)
+  if (fragment.id === "call") fragment.text = call;
+
+function readers(
+  deadline: OfferConditionReview["deadlines"][number],
+  current = snapshot,
+  trial = createSavedOfferTrial(),
+) {
+  const conditions = {
+    reviews: [
+      review({
+        scope: selector,
+        offer: current,
+        callCitation: { ...ref("call"), sourceQuote: call },
+        deadlines: [deadline],
+      }),
+    ],
+    captures: [source],
+  };
+  const verify = createOfferConditionsVerifier(
+    conditions.reviews,
+    conditions.captures,
+  );
+  const data = { context: profile, offers: [current], asOf: "2026-09-20" };
+  const checked = verify(selector, data);
+  if (checked.status !== "accredited") throw Error(checked.reason);
+  return {
+    trial,
+    conditions,
+    data,
+    reference: checked.reference,
+    full: trial(conditions),
+    // Project exactly the same accredited citation, without deadline evidence.
+    partial: trial(async () => [
+      {
+        scope: selector,
+        evidence: {
+          ...checked.citation,
+          excerpt: checked.citation.sourceQuote,
+          reviewed: true,
+          public: true,
+        },
+      },
+    ]),
+  };
+}
+
+type Row = typeof savedOffer.$inferSelect;
+type Service = ReturnType<typeof createSavedOfferService>;
+
+// One selected row per transaction. Keep the actual insert payload across
+// readers and model ON CONFLICT DO NOTHING on every retry.
+function storage(rows: Row[] = []) {
+  const tx = {
+    select: () => ({
+      from: () => ({
+        where: () =>
+          Object.assign([...rows], {
+            for: () => [profile],
+            orderBy: () => rows,
+          }),
+      }),
+    }),
+    insert: () => ({
+      values: (values: Omit<Row, "id">) => ({
+        onConflictDoNothing: () => ({
+          returning: () => {
+            if (rows.length) return [];
+            rows.push({ ...values, id: randomUUID() });
+            return rows;
+          },
+        }),
+      }),
+    }),
+  };
+  mocks.getDb.mockReturnValue({
+    transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+  });
+  mocks.listOffers.mockResolvedValue([snapshot]);
+  return rows;
+}
+
+async function save(service: Service, actor = owner) {
+  const result = await service.save(actor, selector, before);
+  if (!result.ok) throw Error(result.error);
+  expect(result.selection.reason).toBeNull();
+  return result.selection;
+}
+
+async function check(
+  service: Service,
+  saved: { id: string; original: OfferReference },
+  reason: string | null,
+  date = before,
+  actor = owner,
+) {
+  const selection = { ...saved, reason };
+  expect
+    .soft(await service.get(actor, saved.id, date))
+    .toStrictEqual({ ok: true, selection });
+  expect
+    .soft(await service.list(actor, date))
+    .toStrictEqual({ ok: true, selections: [selection] });
+  expect
+    .soft(await service.save(actor, selector, date))
+    .toStrictEqual(
+      reason === "expired"
+        ? { ok: false, error: "unavailable" }
+        : { ok: true, selection },
+    );
+}
+
+it.each([application, identified])(
+  "distinguishes partial evidence from a changed $relation deadline in both directions",
+  async (deadline) => {
+    const { full, partial, reference } = readers(deadline);
+    const rows = storage();
+    const complete = await save(full);
+    expect(complete.original).toStrictEqual(reference);
+    await check(partial, complete, "unknown_deadline_relation");
+    await check(full, complete, null);
+    expect(rows[0]?.revision).toBe(reference.revision);
+
+    storage();
+    const limited = await save(partial);
+    await check(full, limited, "unknown_saved_deadline_relation");
+    await check(partial, limited, null);
+  },
+);
+
+it("preserves both directions of reassignment and gives current expiry priority", async () => {
+  const binding = readers(application);
+  const separate = readers(independent, snapshot, binding.trial);
+  expect(binding.reference).toEqual(separate.reference);
+  const first = storage();
+  const original = await save(binding.full);
+  await check(separate.full, original, "changed", midnight);
+  await check(binding.full, original, "expired", midnight);
+
+  const other = { ...owner, userId: "other" };
+  storage();
+  const second = await save(separate.full, other);
+  await check(binding.full, second, "changed", before, other);
+  await check(separate.full, second, null, midnight, other);
+  storage(first);
+  await check(binding.full, original, null);
+  await check(separate.full, original, "changed");
+  await check(
+    readers(identified, snapshot, binding.trial).full,
+    original,
+    "changed",
+  );
+  // A new trial sees the persisted row only. Even a matching assignment
+  // cannot recreate the evidence of the original insertion.
+  await check(
+    readers(application).full,
+    original,
+    "unknown_saved_deadline_relation",
+  );
+  await check(
+    readers(independent).full,
+    original,
+    "unknown_saved_deadline_relation",
+  );
+  await check(binding.full, original, null);
+});
+
+it("does not backfill a historical relation from a matching citation or new identity", async () => {
+  const { reference, full, partial } = readers(application);
+  const id = randomUUID();
+  storage([
+    {
+      ...selector,
+      revision: reference.revision,
+      userId: owner.userId,
+      id,
+      createdAt: before,
+    },
+  ]);
+  const saved = { id, original: reference };
+  for (const service of [
+    full,
+    readers(independent).full,
+    readers(identified).full,
+    partial,
+  ])
+    await check(service, saved, "unknown_saved_deadline_relation");
+  await check(full, saved, "expired", midnight);
+
+  const changed = { ...snapshot, places: 3 };
+  mocks.listOffers.mockResolvedValue([changed]);
+  await check(readers(application, changed).full, saved, "changed");
+});
+
+it("compares the shared fields even when a partial reader cannot check procedure IDs", async () => {
+  storage();
+  const initial = readers(identified);
+  const saved = await save(initial.full);
+  await check(
+    readers(independent, snapshot, initial.trial).full,
+    saved,
+    "changed",
+  );
+  const changed = { ...snapshot, places: 3 };
+  mocks.listOffers.mockResolvedValue([changed]);
+  const { full, partial } = readers(identified, changed, initial.trial);
+  await check(full, saved, "changed");
+  await check(partial, saved, "changed");
+});
+
+it("still compares historical procedure identities when D39 recorded them", async () => {
+  const { full, partial, reference } = readers(identified);
+  const id = randomUUID();
+  storage([
+    {
+      ...selector,
+      revision: reference.revision,
+      userId: owner.userId,
+      id,
+      createdAt: before,
+    },
+  ]);
+  const saved = { id, original: reference };
+  await check(partial, saved, "unknown_deadline_relation");
+  await check(full, saved, null);
+  const other = {
+    ...identified,
+    citation: { ...identified.citation, procedureId: "other" },
+  };
+  await check(readers(other).full, saved, "changed");
+  await check(readers(independent).full, saved, "changed");
+});
+
+it("denies a foreign selection before consulting deadline evidence", async () => {
+  storage();
+  const { full, partial } = readers(application);
+  const saved = await save(full);
+  mocks.listOffers.mockClear();
+  const other = { ...owner, userId: "other" };
+  for (const service of [full, partial]) {
+    expect(await service.get(other, saved.id, before)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(await service.list(other, before)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+  }
+  expect(mocks.listOffers).not.toHaveBeenCalled();
+});
+
+it.each([independent, identified])(
+  "keeps the original usable as both an edition and a rule reference (%#)",
+  async (deadline) => {
+    storage();
+    const { full, conditions, data } = readers(deadline);
+    const { original: reference } = await save(full);
+
+    const guide = {
+      ...capture(),
+      institutionId: selector.destinationInstitutionId,
+      sourceId: "guide-source",
+      captureId: "guide-copy",
+      extractionId: "guide",
+      sourceUrl: "https://example.org/guide",
+      fragments: [
+        { id: "code", field: "code", text: "M1" },
+        { id: "title", field: "title", text: "Materia de ensayo" },
+      ],
+    };
+    const version = {
+      courseId: "course",
+      editionId: "edition",
+      institutionId: guide.institutionId,
+      academicYear: selector.academicYear,
+      periodNormalized: selector.period,
+      status: "published",
+      code: "M1",
+      title: "Materia de ensayo",
+      publishedAt: new Date("2026-08-08"),
+      extractionId: guide.extractionId,
+      sourceUrl: guide.sourceUrl,
+      fieldFragmentRefs: { code: ["code"], title: ["title"] },
+    } satisfies OfferEditionData["editions"][number];
+    const citation = {
+      ...ref("scope"),
+      fragmentId: "entry",
+      sourceQuote:
+        "Grado A, sede Norte, S1. Incluye la edición de M1 y exige acreditar todos los idiomas.",
+    };
+    const listing = {
+      ...source,
+      fragments: [
+        ...source.fragments,
+        {
+          id: citation.fragmentId,
+          field: "section",
+          text: citation.sourceQuote,
+        },
+      ],
+    };
+    const evidence = {
+      conditions: conditions.reviews,
+      captures: [listing, guide],
+    };
+    const result = createOfferEditionVerifier({
+      ...evidence,
+      editions: [version],
+      publications: [
+        {
+          version,
+          supersededByEditionId: null,
+          citation: {
+            reviewed: true,
+            sourceUrl: guide.sourceUrl,
+            extractionId: guide.extractionId,
+            fragmentId: "code",
+            sourceQuote: version.code,
+          },
+        },
+      ],
+      links: [
+        {
+          reference,
+          courseId: version.courseId,
+          editionId: version.editionId,
+          guideExtractionId: guide.extractionId,
+          citation,
+        },
+      ],
+    })(selector, data);
+    if (result.status !== "ready") throw Error(result.reason);
+    expect(result.resolve(version.editionId)).toMatchObject({
+      status: "accredited",
+      reference,
+    });
+
+    const rule: RuleRecord = {
+      id: "languages",
+      institutionId,
+      centreId: null,
+      degreeId: selector.degreeId,
+      studyPlanId: null,
+      previousId: null,
+      status: "published",
+      type: "language",
+      params: { evidence: "accredited", match: "all" },
+      validFrom: "2026-09-01",
+      validUntil: null,
+      sourceUrl: citation.sourceUrl,
+      sourceQuote: citation.sourceQuote,
+    };
+    const verify = createOfferRuleEvidenceVerifier({
+      ...evidence,
+      reviews: [{ reference, rule, citation, linkCitation: citation }],
+    });
+    expect(
+      verify(
+        selector,
+        { ...data, context: { ...profile, centreId: null, studyPlanId: null } },
+        rule,
+        { ruleIds: [rule.id], asOf: data.asOf, replacements: [] },
+      ),
+    ).toMatchObject({ status: "accredited", reference });
+  },
+);
