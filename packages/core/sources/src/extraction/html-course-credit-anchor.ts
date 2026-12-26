@@ -1,10 +1,34 @@
 import type { HTMLElement } from "node-html-parser";
 import { type DefaultTreeAdapterTypes, html, parse } from "parse5";
 import type { HtmlCreditRule } from "./html-credit-declarations.ts";
-import { normalizePiiLabel } from "./pii.ts";
+import { matchesEmbeddedLabel, normalizePiiLabel } from "./pii.ts";
 import type { KeyValuePair } from "./types.ts";
 
 type Element = DefaultTreeAdapterTypes.Element;
+
+// Keep inline wrappers transparent, but never combine a label with the
+// preceding cell, heading or block when looking for competing declarations.
+const declarationBoundary =
+  /^(?:address|article|aside|blockquote|br|caption|dd|div|dt|figcaption|footer|h[1-6]|header|hr|li|main|nav|p|pre|section|table|td|th|tr)$/;
+
+function hasCreditDeclaration(text: string, rules: readonly HtmlCreditRule[]) {
+  // A standalone label can scope the following block. Else check only text
+  // before a separator or number, not a trailing unit in e.g. "Note: 5 CFU".
+  const parts = text.split(/[:：=–—\d-]+/);
+  const delimited = parts.length > 1;
+  if (delimited) parts.pop();
+  return parts.some((part) => {
+    const label = part.trim();
+    return (
+      label &&
+      rules.some(
+        ({ labelPattern }) =>
+          labelPattern?.test(label) ||
+          (delimited && matchesEmbeddedLabel(label, labelPattern)),
+      )
+    );
+  });
+}
 
 export type CourseCreditRow = {
   table: HTMLElement;
@@ -74,6 +98,20 @@ function inspect(
   let absolutePath = "";
   let labels = 0;
   let invalid = false;
+  const line: string[] = [];
+
+  // Captions and headings need not produce a structured pair. Inline
+  // elements may split a word or separate adjacent fields. Neither reading
+  // supplies evidence for the value, but either can veto the fallback.
+  function finishLine() {
+    if (!line.length) return;
+    if (
+      hasCreditDeclaration(line.join(""), rules) ||
+      (line.length > 1 && hasCreditDeclaration(line.join(" "), rules))
+    )
+      invalid = true;
+    line.length = 0;
+  }
 
   function visit(
     node: Element | DefaultTreeAdapterTypes.Document,
@@ -87,6 +125,8 @@ function inspect(
     let text = "";
     for (const child of node.childNodes) {
       if ("tagName" in child) {
+        const boundary = declarationBoundary.test(child.tagName);
+        if (boundary) finishLine();
         path.push(++ordinal);
         text += visit(
           child,
@@ -94,11 +134,19 @@ function inspect(
             (child.tagName === "body" && child.namespaceURI === html.NS.HTML),
         );
         path.pop();
+        if (boundary) finishLine();
       } else if (
         "value" in child &&
         !(scriptingEnabled && node.nodeName === "noscript")
       ) {
         text += child.value;
+        // The original label cell is checked separately against the row.
+        if (
+          node.nodeName !== "script" &&
+          node.nodeName !== "style" &&
+          !("tagName" in node && sameElement(node, original.label))
+        )
+          line.push(child.value);
         if (!child.value.trim()) continue;
         const location = child.sourceCodeLocation;
         if (!location) invalid = true;
@@ -176,6 +224,7 @@ function inspect(
     return text;
   }
   visit(tree, false);
+  finishLine();
   if (invalid || labels !== 1 || !candidate || counts.get(candidate) !== 1)
     return;
   return { selector: candidate, absolutePath, positions: literals };
