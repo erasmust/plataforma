@@ -806,8 +806,8 @@ html:has(.home-sheet[open]) {
 
 /*
  * Command palette of the student area (M6-07): a native modal dialog near
- * the top, as in most work tools, with a short fade that respects
- * prefers-reduced-motion.
+ * the top. Keep text and surface opaque throughout the entrance so the
+ * contrast never depends on the page behind the dialog.
  */
 .student-palette {
   position: fixed;
@@ -824,23 +824,11 @@ html:has(.home-sheet[open]) {
   background: var(--surface);
   color: var(--foreground);
   box-shadow: 0 24px 64px rgb(22 22 24 / 0.22);
-  opacity: 0;
-  transform: translateY(-6px) scale(0.99);
-  transition:
-    opacity 0.16s ease,
-    transform 0.16s ease,
-    overlay 0.16s allow-discrete,
-    display 0.16s allow-discrete;
-}
-
-.student-palette[open] {
-  opacity: 1;
-  transform: none;
+  transition: transform 0.16s ease;
 }
 
 @starting-style {
   .student-palette[open] {
-    opacity: 0;
     transform: translateY(-6px) scale(0.99);
   }
 }

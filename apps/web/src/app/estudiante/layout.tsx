@@ -1,5 +1,5 @@
 import { getActor } from "@ea/identity";
-import { listEntries, listInstitutionsByIds } from "@ea/institutions";
+import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
@@ -8,6 +8,7 @@ import {
   type StudentContextSummary,
   summarizeStudentContext,
 } from "./shell/context-summary";
+import { studentNavigation } from "./shell/navigation";
 import { StudentMain } from "./shell/student-main";
 import { StudentSidebar } from "./shell/student-sidebar";
 
@@ -23,15 +24,11 @@ async function loadContextSummary(): Promise<StudentContextSummary | null> {
   const result = await getStudentContext(actor);
   if (!result.ok || !result.context) return null;
   const { context } = result;
-  const [institutions, degrees] = await Promise.all([
+  const [institutions, degree] = await Promise.all([
     listInstitutionsByIds([context.institutionId]),
-    listEntries("degree"),
+    getPublicDegree(context.institutionId, context.degreeId),
   ]);
-  return summarizeStudentContext(
-    context,
-    institutions[0],
-    degrees.find((row) => row.id === context.degreeId),
-  );
+  return summarizeStudentContext(context, institutions[0], degree);
 }
 
 export default async function StudentLayout({
@@ -40,10 +37,11 @@ export default async function StudentLayout({
   children: ReactNode;
 }) {
   const context = await loadContextSummary();
+  const navigation = studentNavigation(context?.degreePath);
   return (
-    <CommandPaletteProvider>
+    <CommandPaletteProvider navigation={navigation}>
       <div className="min-h-screen lg:flex">
-        <StudentSidebar context={context} />
+        <StudentSidebar context={context} navigation={navigation} />
         <StudentMain
           course={
             context?.academicYear

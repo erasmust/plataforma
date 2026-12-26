@@ -204,6 +204,52 @@ describe("D39 reviewed links for exact editions", () => {
     ).toEqual(pending("missing_link"));
   });
 
+  it.each([
+    ["missing_link", []],
+    ["accredited", [link]],
+    [
+      "unreviewed_assertion",
+      [{ ...link, citation: { ...link.citation, reviewed: false } }],
+    ],
+    [
+      "link_version_mismatch",
+      [{ ...link, reference: { scope, revision: "old" } }],
+    ],
+  ] as const)(
+    "preserves %s when other site IDs differ only in case",
+    (reason, local) => {
+      const expected = reason === "accredited" ? resolve() : pending(reason);
+      const otherSites = ["NORTH", "North"].map((siteId) => ({
+        ...link,
+        reference: { ...link.reference, scope: { ...scope, siteId } },
+      }));
+      for (const others of [
+        otherSites.slice(0, 1),
+        otherSites,
+        otherSites.toReversed(),
+      ]) {
+        const lastPosition = local.length ? others.length : 0;
+        for (let i = 0; i <= lastPosition; i++) {
+          expect(resolve({ links: others.toSpliced(i, 0, ...local) })).toEqual(
+            expected,
+          );
+        }
+      }
+    },
+  );
+
+  it("detects edition ID collisions only within the literal scope", () => {
+    const variant = { ...link, editionId: "EDITION" };
+    expect(resolve({ links: [variant] })).toEqual(pending("missing_link"));
+    const collision = { ...variant, citation: null };
+    for (const links of [
+      [link, collision],
+      [collision, link],
+    ]) {
+      expect(resolve({ links })).toEqual(pending("ambiguous_link"));
+    }
+  });
+
   it("never infers a link from a name, course or another edition", () => {
     expect(resolve({ links: [] })).toEqual(pending("missing_link"));
     const sibling = { ...edition, editionId: "sibling" };
