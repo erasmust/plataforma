@@ -5,6 +5,7 @@ import {
 import { listDestinationAnalyses } from "@ea/engine";
 import {
   getDegreeCentreId,
+  getPublicDegree,
   listInstitutionsByIds,
   listPublishedRulesForInstitution,
 } from "@ea/institutions";
@@ -13,6 +14,7 @@ import {
   getStudentContext,
   listProposalDrafts,
   listProposalVersions,
+  PROPOSAL_RECOMMENDATION_NOTICE,
 } from "@ea/mobility";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -20,14 +22,19 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { madridDate } from "../../_home/build-home";
-import { HomeNotice } from "../../_home/home-proposal";
+import { Icon } from "../../_home/icons";
 import { getOriginSelection } from "../../_home/origin-selection";
 import { latestByDestination } from "../../analisis/_motor/list";
+import { loadPlan, planHref } from "../../plan/_plan/load-plan";
 import { draftChecks } from "../_frame/checks";
+import { EditDisclosure } from "../_frame/edit-disclosure";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
+import { proposalPaper } from "../_frame/paper";
 import { ProposalChecks } from "../_frame/proposal-checks";
 import { ProposalCommands } from "../_frame/proposal-commands";
-import { ProposalHeader, ProposalSummary } from "../_frame/proposal-frame";
+import { ProposalSummary, ProposalTabs } from "../_frame/proposal-frame";
+import { ProposalOutside } from "../_frame/proposal-outside";
+import { ProposalPaper } from "../_frame/proposal-paper";
 import { ProposalSkeleton } from "../_frame/proposal-skeleton";
 import { ProposalVersions } from "../_frame/proposal-versions";
 import { versionChanges, versionList } from "../_frame/versions";
@@ -75,12 +82,16 @@ async function Proposal({
     { ok: true }
   >["draft"];
 }) {
-  const [versionsResult, draftsResult, contextResult, analysesResult] =
+  const [versionsResult, draftsResult, contextResult, analysesResult, plan] =
     await Promise.all([
       listProposalVersions(actor),
       listProposalDrafts(actor),
       getStudentContext(actor),
       listDestinationAnalyses(actor),
+      loadPlan(actor, {
+        destination: draft.destinationInstitutionId,
+        course: null,
+      }),
     ]);
   // Blocks whose analysis changed since (needs review), and the Motor of
   // this destination to add blocks from it.
@@ -116,16 +127,21 @@ async function Proposal({
 
   // «Comprobaciones» (block 3): the centre's rules in force evaluated on the
   // saved draft, against today's selection and declared languages.
-  const [rules, centreId, destinationSnapshots] = await Promise.all([
+  const [rules, centreId, snapshots, degree] = await Promise.all([
     listPublishedRulesForInstitution(draft.originInstitutionId),
     sameOrigin
       ? getDegreeCentreId(draft.originInstitutionId, context.degreeId)
       : Promise.resolve(null),
     listEditionSnapshotsByIds(
       draft.blocks.flatMap((b) =>
-        b.destinationItems.flatMap((i) => (i.editionId ? [i.editionId] : [])),
+        [...b.originItems, ...b.destinationItems].flatMap((i) =>
+          i.editionId ? [i.editionId] : [],
+        ),
       ),
     ),
+    sameOrigin
+      ? getPublicDegree(draft.originInstitutionId, context.degreeId)
+      : null,
   ]);
   const checks = draftChecks({
     blocks: draft.blocks,
@@ -140,9 +156,7 @@ async function Proposal({
     },
     asOf: madridDate(new Date()),
     declaredLanguages: sameOrigin ? context.languages : [],
-    editionLanguages: new Map(
-      destinationSnapshots.map((e) => [e.editionId, e.languages]),
-    ),
+    editionLanguages: new Map(snapshots.map((e) => [e.editionId, e.languages])),
     selection: sameOrigin
       ? context.originCourseIds.map((courseId) => {
           const e = selection?.selected.find((x) => x.courseId === courseId);
@@ -157,6 +171,7 @@ async function Proposal({
       : [],
   });
 
+  const t = await getTranslations("StudentProposalPaper");
   const versions = versionsOfDraft(draft, allVersions);
   const frame = proposalFrame({
     draft,
@@ -165,46 +180,114 @@ async function Proposal({
     institutions,
   });
 
-  return (
-    <div className="flex flex-col gap-8">
-      <ProposalHeader frame={frame} period={draft.period} />
+  const origin = institutions.find((i) => i.id === draft.originInstitutionId);
+  const destination = institutions.find(
+    (i) => i.id === draft.destinationInstitutionId,
+  );
+  const paper = proposalPaper({
+    blocks: draft.blocks,
+    academicYear: draft.academicYear,
+    editions: snapshots,
+  });
 
-      {/* On phones the credits and the main action come before the blocks. */}
-      <div className="grid gap-9 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr] xl:gap-x-10">
-        <div className="min-w-0 xl:col-start-2">
+  return (
+    <div className="@container/page">
+      <div className="min-h-[calc(100dvh-52px)] @min-[980px]/page:grid @min-[980px]/page:grid-cols-[minmax(0,1fr)_348px] lg:min-h-dvh">
+        <div className="min-w-0 px-4 pt-5 pb-8 sm:px-7 lg:px-9 lg:pt-7 lg:pb-12">
+          <div className="mx-auto flex max-w-[760px] flex-col gap-5">
+            <ProposalTabs frame={frame} />
+            {draft.blocks.length > 0 ? (
+              // On a phone what is left to check comes after the document.
+              <a
+                href="#comprobaciones"
+                className="flex min-h-14 items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[980px]/page:hidden"
+              >
+                <span className="flex flex-col">
+                  <span className="font-semibold">{t("before")}</span>
+                  <span className="text-sm text-pretty text-muted-foreground">
+                    {t("beforeNote", {
+                      count: checks.filter((c) => c.verdict === "no_cumple")
+                        .length,
+                    })}
+                  </span>
+                </span>
+                <Icon
+                  name="chevron"
+                  size={18}
+                  className="shrink-0 text-muted-foreground"
+                />
+              </a>
+            ) : null}
+            <ProposalPaper
+              frame={frame}
+              paper={paper}
+              period={draft.period}
+              origin={origin?.name ?? ""}
+              destination={destination?.name ?? ""}
+              degree={degree?.name ?? null}
+              erasmusCode={destination?.erasmusCode ?? null}
+              doubts={draft.doubts.filter((d) => !d.resolved)}
+              planHref={planHref(draft.destinationInstitutionId)}
+            />
+            <EditDisclosure
+              key={draft.id}
+              label={t("edit")}
+              note={t("editNote")}
+              initiallyOpen={draft.blocks.length === 0}
+            >
+              <ProposalDraftEditor
+                draft={{
+                  id: draft.id,
+                  title: draft.title,
+                  academicYear: draft.academicYear,
+                  period: draft.period,
+                  revision: draft.revision,
+                  blocks: draft.blocks,
+                  doubts: draft.doubts,
+                }}
+                originOptions={(selection?.editions ?? []).map(
+                  itemFromCurrentEdition,
+                )}
+                destinationOptions={destinationEditions.map(
+                  itemFromCurrentEdition,
+                )}
+                reviewAnalysisIds={reviewAnalysisIds}
+                motorHref={motorHref}
+              />
+            </EditDisclosure>
+          </div>
+        </div>
+        <aside
+          aria-label={t("aside")}
+          className="flex min-w-0 flex-col gap-8 border-t bg-surface px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:px-[26px] @min-[980px]/page:pb-8"
+        >
+          <ProposalChecks checks={checks} empty={draft.blocks.length === 0} />
           <ProposalSummary
             frame={frame}
-            checks={checks}
             draftId={draft.id}
             revision={draft.revision}
+            openDoubts={draft.doubts.filter((d) => !d.resolved).length}
           />
-        </div>
-        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-          <ProposalDraftEditor
-            key={draft.id}
-            draft={{
-              id: draft.id,
-              title: draft.title,
-              academicYear: draft.academicYear,
-              period: draft.period,
-              revision: draft.revision,
-              blocks: draft.blocks,
-              doubts: draft.doubts,
-            }}
-            originOptions={(selection?.editions ?? []).map(
-              itemFromCurrentEdition,
-            )}
-            destinationOptions={destinationEditions.map(itemFromCurrentEdition)}
-            reviewAnalysisIds={reviewAnalysisIds}
-            motorHref={motorHref}
-          />
-        </div>
-        <aside className="grid min-w-0 content-start gap-9 md:max-xl:grid-cols-2 xl:col-start-2">
-          <ProposalChecks checks={checks} />
+          {plan.kind === "plan" && plan.draft?.id === draft.id ? (
+            <ProposalOutside
+              courses={plan.view.origins.filter(
+                (o) => !o.outside && o.blockId === null,
+              )}
+            />
+          ) : null}
           <ProposalVersions
             versions={versionList(versions)}
             changes={versionChanges(draft.blocks, versions)}
+            draftId={draft.id}
+            revision={draft.revision}
+            unsaved={frame.state.kind === "sin_guardar"}
           />
+          <p className="text-xs text-pretty text-muted-foreground">
+            {t("notOfficialProcess")}
+          </p>
+          <div role="note" className="-mt-6 text-xs text-muted-foreground">
+            <p>{PROPOSAL_RECOMMENDATION_NOTICE}</p>
+          </div>
         </aside>
       </div>
 
@@ -213,8 +296,6 @@ async function Proposal({
         draftId={draft.id}
         blocks={draft.blocks}
       />
-
-      <HomeNotice />
     </div>
   );
 }

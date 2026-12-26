@@ -1,0 +1,117 @@
+import type { ProposalBlock } from "@ea/mobility";
+import { safeSourceHref } from "../proposal-ui";
+
+/**
+ * The proposal as a document (M6-25): its table and where its courses come
+ * from, always read from the stored draft. Pure.
+ */
+
+type Item = ProposalBlock["originItems"][number];
+
+type Edition = {
+  editionId: string;
+  academicYear: string;
+  sourceUrl: string | null;
+  capturedAt: Date | null;
+};
+
+export type PaperCourse = {
+  key: string;
+  title: string;
+  credits: string;
+  system: string;
+  href: string | null;
+};
+
+export type PaperRow = {
+  id: string;
+  status: ProposalBlock["status"];
+  byHand: boolean;
+  origin: PaperCourse[];
+  destination: PaperCourse[];
+};
+
+export type PaperSource = {
+  side: "origen" | "destino";
+  year: string;
+  /** First and last day its guides were read; null when it is not known. */
+  read: { from: string; to: string } | null;
+  guides: { title: string; href: string }[];
+};
+
+export type Paper = {
+  rows: PaperRow[];
+  sources: PaperSource[];
+  /** Courses without a public guide to cite. */
+  unsourced: string[];
+  /** Years of the guides that are not the one of the proposal. */
+  otherYears: string[];
+};
+
+export function proposalPaper(input: {
+  blocks: readonly ProposalBlock[];
+  academicYear: string | null;
+  editions: readonly Edition[];
+}): Paper {
+  const byId = new Map(input.editions.map((e) => [e.editionId, e]));
+  const facts = (item: Item) => {
+    const edition = item.editionId ? byId.get(item.editionId) : undefined;
+    return {
+      href: safeSourceHref(item.sourceUrl ?? edition?.sourceUrl ?? null),
+      year: item.academicYear ?? edition?.academicYear ?? null,
+      read: item.sourceDate ?? edition?.capturedAt?.toISOString() ?? null,
+    };
+  };
+  const course = (item: Item, i: number): PaperCourse => ({
+    key: `${item.editionId ?? item.code}:${i}`,
+    title: item.title,
+    credits: item.creditsValue,
+    system: item.creditsSystem,
+    href: facts(item).href,
+  });
+
+  const sources = new Map<string, PaperSource>();
+  const unsourced = new Set<string>();
+  const years = new Set<string>();
+  for (const side of ["destino", "origen"] as const)
+    for (const item of input.blocks.flatMap((b) =>
+      side === "origen" ? b.originItems : b.destinationItems,
+    )) {
+      const { href, year, read } = facts(item);
+      if (year) years.add(year);
+      if (!href || !year) {
+        unsourced.add(item.title);
+        continue;
+      }
+      const key = `${side}:${year}`;
+      const source = sources.get(key) ?? {
+        side,
+        year,
+        read: null,
+        guides: [],
+      };
+      if (!source.guides.some((g) => g.href === href && g.title === item.title))
+        source.guides.push({ title: item.title, href });
+      if (read) {
+        // ISO dates: their text order is their order in time.
+        const days = [read, ...Object.values(source.read ?? {})].sort();
+        source.read = { from: days[0] ?? read, to: days.at(-1) ?? read };
+      }
+      sources.set(key, source);
+    }
+
+  return {
+    rows: input.blocks.map((b) => ({
+      id: b.id,
+      status: b.status,
+      byHand: b.analysisId === null,
+      origin: b.originItems.map(course),
+      destination: b.destinationItems.map(course),
+    })),
+    sources: [...sources.values()],
+    unsourced: [...unsourced],
+    otherYears: input.academicYear
+      ? [...years].filter((y) => y !== input.academicYear).sort()
+      : [],
+  };
+}

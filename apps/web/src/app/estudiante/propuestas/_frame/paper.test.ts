@@ -1,0 +1,102 @@
+import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import { describe, expect, it } from "vitest";
+import { proposalPaper } from "./paper";
+
+const item = (
+  id: string,
+  over: Partial<ProposalBlockItem> = {},
+): ProposalBlockItem => ({
+  editionId: id,
+  courseId: null,
+  code: id,
+  title: `Curso ${id}`,
+  creditsValue: "6",
+  creditsSystem: "ECTS",
+  period: "S1",
+  academicYear: null,
+  sourceUrl: null,
+  sourceDate: null,
+  extractionId: null,
+  ...over,
+});
+const block = (over: Partial<ProposalBlock> = {}): ProposalBlock => ({
+  id: "b",
+  status: "recomendada",
+  originItems: [item("a")],
+  destinationItems: [item("x"), item("y")],
+  analysisId: "an",
+  ruleIds: [],
+  citations: [],
+  notes: null,
+  ...over,
+});
+const edition = (editionId: string, academicYear: string, day: string) => ({
+  editionId,
+  academicYear,
+  sourceUrl: `https://example.test/${editionId}`,
+  capturedAt: new Date(`${day}T10:00:00Z`),
+});
+
+describe("proposalPaper", () => {
+  it("cites the guides by year with the days they were read", () => {
+    const paper = proposalPaper({
+      blocks: [block()],
+      academicYear: "2026-27",
+      editions: [
+        edition("x", "2026-27", "2026-12-12"),
+        edition("y", "2026-27", "2026-11-02"),
+      ],
+    });
+    expect(paper.sources).toEqual([
+      {
+        side: "destino",
+        year: "2026-27",
+        read: {
+          from: "2026-11-02T10:00:00.000Z",
+          to: "2026-12-12T10:00:00.000Z",
+        },
+        guides: [
+          { title: "Curso x", href: "https://example.test/x" },
+          { title: "Curso y", href: "https://example.test/y" },
+        ],
+      },
+    ]);
+    // Nothing is cited for a course without a public guide.
+    expect(paper.unsourced).toEqual(["Curso a"]);
+    expect(paper.otherYears).toEqual([]);
+  });
+
+  it("warns about guides of another year, only when the year is known", () => {
+    const editions = [edition("x", "2025-26", "2026-01-01")];
+    expect(
+      proposalPaper({ blocks: [block()], academicYear: "2026-27", editions })
+        .otherYears,
+    ).toEqual(["2025-26"]);
+    expect(
+      proposalPaper({ blocks: [block()], academicYear: null, editions })
+        .otherYears,
+    ).toEqual([]);
+  });
+
+  it("keeps the status and says what was added by hand", () => {
+    const [row] = proposalPaper({
+      blocks: [block({ status: "sin_evaluar", analysisId: null })],
+      academicYear: null,
+      editions: [],
+    }).rows;
+    expect(row).toMatchObject({ status: "sin_evaluar", byHand: true });
+  });
+
+  it("never links to an address that is not a web page", () => {
+    const [row] = proposalPaper({
+      blocks: [
+        block({
+          destinationItems: [item("x", { sourceUrl: "javascript:alert(1)" })],
+        }),
+      ],
+      academicYear: null,
+      editions: [],
+    }).rows;
+    expect(row?.destination[0]?.href).toBeNull();
+  });
+});

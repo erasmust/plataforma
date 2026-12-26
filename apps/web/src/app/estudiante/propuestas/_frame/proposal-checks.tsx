@@ -83,19 +83,32 @@ async function Row({ check }: { check: DraftCheck }) {
     }
   }
   return (
-    <li className="flex gap-2.5 py-3">
-      <span className={`pt-[3px] ${VERDICT_TEXT[check.verdict]}`}>
+    <li className="flex gap-3 py-2.5">
+      <span
+        aria-hidden="true"
+        className={`mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full ${
+          check.verdict === "cumple"
+            ? "bg-status-recommended-bar text-surface"
+            : check.verdict === "no_cumple"
+              ? `border-[1.5px] border-current ${VERDICT_TEXT.no_cumple}`
+              : VERDICT_TEXT.no_se_puede_comprobar
+        }`}
+      >
         <VerdictIcon verdict={check.verdict} />
       </span>
       <span className="flex min-w-0 flex-col gap-1 text-sm">
-        <span className="text-pretty text-foreground">
-          <b className="font-semibold">{label}</b> {text}
+        <span className="text-pretty text-muted-foreground">
+          <b className="font-semibold text-foreground">{label}</b> {text}
         </span>
         <span className="sr-only">
           {t("verdictSr", { verdict: check.verdict })}
         </span>
-        {check.kind === "norma"
-          ? check.sources.map((s) => (
+        {check.kind === "norma" && check.sources.length > 0 ? (
+          <details>
+            <summary className={`${linkClass} cursor-pointer`}>
+              {t("ruleQuote", { count: check.sources.length })}
+            </summary>
+            {check.sources.map((s) => (
               <span key={s.url} className="flex flex-col gap-0.5">
                 <span className="text-muted-foreground">«{s.quote}»</span>
                 <a
@@ -108,8 +121,9 @@ async function Row({ check }: { check: DraftCheck }) {
                   <span className="sr-only"> {external}</span>
                 </a>
               </span>
-            ))
-          : null}
+            ))}
+          </details>
+        ) : null}
         {check.kind === "dudas" && check.open > 0 ? (
           <a href="#draft-doubts-heading" className={linkClass}>
             {t("doubtsLink")}
@@ -120,17 +134,32 @@ async function Row({ check }: { check: DraftCheck }) {
   );
 }
 
-export async function ProposalChecks({ checks }: { checks: DraftCheck[] }) {
+export async function ProposalChecks({
+  checks,
+  empty,
+}: {
+  checks: DraftCheck[];
+  empty: boolean;
+}) {
   const t = await getTranslations("StudentProposalChecks");
+  // What cannot be checked is not a pending task, but it is said.
+  const summary = empty
+    ? "vacia"
+    : checks.some((c) => c.verdict === "no_cumple")
+      ? "pendiente"
+      : checks.some((c) => c.verdict === "no_se_puede_comprobar")
+        ? "sin_comprobar"
+        : "lista";
   return (
-    <section aria-labelledby="comprobaciones" className="flex flex-col gap-3">
+    <section aria-labelledby="comprobaciones" className="flex flex-col">
       <h2
         id="comprobaciones"
-        className="font-display text-lg font-bold text-foreground"
+        className="scroll-mt-24 font-display text-[21px] leading-[1.25] font-semibold tracking-[-0.02em] text-foreground"
       >
-        {t("title")}
+        <span className="sr-only">{t("title")}: </span>
+        {t("summary", { value: summary })}
       </h2>
-      <ul className="flex flex-col divide-y border-y">
+      <ul className="mt-3 flex flex-col divide-y">
         {checks.map((check) => (
           <Row
             key={check.kind === "norma" ? check.type : check.kind}
@@ -138,7 +167,9 @@ export async function ProposalChecks({ checks }: { checks: DraftCheck[] }) {
           />
         ))}
       </ul>
-      <p className="text-xs text-pretty text-muted-foreground">{t("note")}</p>
+      <p className="mt-2 text-xs text-pretty text-muted-foreground">
+        {t("note")}
+      </p>
     </section>
   );
 }
