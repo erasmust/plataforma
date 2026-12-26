@@ -468,6 +468,34 @@ describe("FU-09 programme boundaries", () => {
       "<table><caption><span>Lecturer(s)</span></caption>GRID</table>",
     ],
     ["accessible name", '<table aria-label="Lecturer(s)">GRID</table>'],
+    [
+      "a table named by a later heading",
+      '<table aria-labelledby="staff-title">GRID</table><h2 id="staff-title">Lecturer(s)</h2><p>Synthetic group</p>',
+    ],
+    [
+      "a section named by its original heading",
+      '<section aria-labelledby="staff-title"><h2 id="staff-title">Lecturer(s)</h2><p>Synthetic group</p><h2>Group A</h2><table>GRID</table></section>',
+    ],
+    [
+      "multiple references on a staff ancestor",
+      '<section aria-labelledby="prefix staff:title"><span id="prefix">Other</span><h2 id="staff:title">Course staff</h2><section><h2>Study plans</h2><table>GRID</table></section></section>',
+    ],
+    [
+      "a top-level ARIA heading and a subordinate group",
+      '<div role="heading" aria-level="1">Lecturer(s)</div><p>Synthetic group</p><h2>Group A</h2><table>GRID</table>',
+    ],
+    [
+      "a subordinate ARIA group",
+      `${teaching}<div role="heading" aria-level="3">Group A</div><table>GRID</table>`,
+    ],
+    [
+      "a subordinate academic heading",
+      `${teaching}<section><h3>Study plans</h3><table>GRID</table></section>`,
+    ],
+    [
+      "a nested group after a wrapped staff block",
+      `<div>${teaching}</div><section><h2>Group</h2><table>GRID</table></section>`,
+    ],
   ])("excludes the original staff grid with %s", async (_, layout) => {
     const sample = (marker: string) =>
       probeBody(`<section>${layout.replace("GRID", grid(marker))}</section>`);
@@ -482,22 +510,48 @@ describe("FU-09 programme boundaries", () => {
     expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
   });
 
-  it("keeps a separately headed academic section after staff", async () => {
-    const sample = (title: string) =>
-      probeBody(
-        `<section>${teaching}</section><section><h2>Study plans</h2><table>${grid(title)}</table></section>`,
-      );
-    const a = await sample("Networks");
-    const b = await sample("Graph theory");
-    expect(a.projection).toContain("045678 - Networks");
-    expect(b.projection).toContain("045678 - Graph theory");
-    for (const { projection } of [a, b]) {
-      expect(projection).toContain(unit);
-      expect(projection).toContain("045679 - Systems design");
-      expect(projection).not.toContain("Synthetic group");
-    }
-    expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
-  });
+  it.each([
+    ["section", `<section>${teaching}</section>`],
+    ["flat", teaching],
+    ["wrapped", `<div>${teaching}</div>`],
+  ])(
+    "keeps a separately headed academic section after %s staff",
+    async (_, before) => {
+      const sample = (title: string) =>
+        probeBody(
+          `${before}<section><h2>Study plans</h2><table>${grid(title)}</table></section>`,
+        );
+      const a = await sample("Networks");
+      const b = await sample("Graph theory");
+      expect(a.projection).toContain("045678 - Networks");
+      expect(b.projection).toContain("045678 - Graph theory");
+      for (const { projection } of [a, b]) {
+        expect(projection).toContain(unit);
+        expect(projection).toContain("045679 - Systems design");
+        expect(projection).not.toContain("Synthetic group");
+      }
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    ["a note", row("Note", "MARKER")],
+    ["an unlabelled group", data("MARKER", "045678 - Group A")],
+  ])(
+    "does not end staff scope on a plan heading with only %s",
+    async (_, rows) => {
+      const sample = (marker: string) =>
+        probeBody(
+          `${teaching}<section><h2>Study plans</h2><table>${header}${rows.replace("MARKER", marker)}</table></section>`,
+        );
+      const a = await sample("StaffMarkerB");
+      const b = await sample("StaffMarkerC");
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+      expect(a.projection).not.toMatch(/StaffMarker|045678/);
+      expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    },
+  );
 
   it.each([
     ["a complete course", data("Programme C", "045680 - Distinct course")],
@@ -525,6 +579,60 @@ describe("FU-09 programme boundaries", () => {
       }
     },
   );
+
+  it.each([
+    ["a note", row("Note", "Unverified note")],
+    ["nested formatting", spanning("<div><span>&nbsp;</span></div>")],
+    ["a note and a rule", row("Note", "Unverified note") + spanning("<hr>")],
+  ])(
+    "recovers only the labelled course across a unit and %s",
+    async (_, gap) => {
+      const sample = (marker: string, title: string, start = staff + header) =>
+        probe(
+          header +
+            start +
+            data(unit, `045678 - ${marker}`) +
+            gap.replace("Unverified note", marker) +
+            data("Programme B", `045679 - ${title}`),
+        );
+      const a = await sample("StaffMarkerB", "Systems");
+      const b = await sample("StaffMarkerC", "Systems");
+      const c = await sample("StaffMarkerB", "Networks");
+      const initial = await sample("StaffMarkerB", "Systems", "");
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+      expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
+      for (const { projection, normalizerVersion } of [a, b, c, initial]) {
+        expect(projection).not.toMatch(
+          /StaffMarker|045678|Faculty of|Group A|Note:/,
+        );
+        expect(projection).toContain("045679 - ");
+        expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+
+  it.each([
+    ["an unlabelled group", data("Group", "045679 - MARKER")],
+    ["a new staff heading", staff + data("Programme B", "045679 - MARKER")],
+    ["a shared course cell", spanning("045679 - MARKER")],
+  ])("withholds %s after a unit and note", async (_, continuation) => {
+    const sample = (marker: string) =>
+      probe(
+        header +
+          staff +
+          header +
+          data(unit, "045678 - Uncertain unit") +
+          row("Note", "Unverified note") +
+          continuation.replace("MARKER", marker),
+      );
+    const a = await sample("StaffMarkerB");
+    const b = await sample("StaffMarkerC");
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    expect(a.projection).not.toMatch(/StaffMarker|04567[89]|Faculty of|Note:/);
+    expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+  });
 
   it.each([
     ["unit", header + data("Faculty of MARKER", "045678 - Teaching group")],
