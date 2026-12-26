@@ -18,6 +18,10 @@ import {
   createOfferConditionsVerifier,
   type OfferConditionReview,
 } from "./offer-conditions.ts";
+import {
+  createOfferEditionVerifier,
+  type OfferEditionData,
+} from "./offer-edition.ts";
 import type { OfferScopeData } from "./offer-scope.ts";
 
 const data = { asOf: "2026-10-01", context, offers: [offer()] } satisfies Omit<
@@ -114,6 +118,78 @@ describe("D39 independent deadlines within a call", () => {
     expect(reference(check([item, changed], [first, b])).revision).not.toBe(
       split.revision,
     );
+  });
+
+  it("requires a fresh edition link after correcting a procedure identity", () => {
+    const corrected = {
+      ...first,
+      citation: { ...first.citation, procedureId: "B" },
+    };
+    const original = reference(check([item], [first]));
+    const current = reference(check([item], [corrected]));
+    const edition = {
+      courseId: "course",
+      editionId: "edition",
+      institutionId: scope.destinationInstitutionId,
+      academicYear: scope.academicYear,
+      periodNormalized: scope.period,
+      status: "published",
+      code: "M1",
+      title: "Materia de ensayo",
+      publishedAt: new Date("2026-08-08"),
+      extractionId: "guide",
+      sourceUrl: "https://example.org/guide",
+      fieldFragmentRefs: { title: ["title"] },
+    } satisfies OfferEditionData["editions"][number];
+    const guide = {
+      ...capture(),
+      institutionId: edition.institutionId,
+      sourceId: "guide-source",
+      captureId: "guide-copy",
+      extractionId: edition.extractionId,
+      sourceUrl: edition.sourceUrl,
+      fragments: [{ id: "title", field: "title", text: edition.title }],
+    };
+    const listing = capture();
+    const sourceQuote =
+      "La oferta de la sede Norte incluye M1 en S1 de 2026-27.";
+    listing.fragments.push({ id: "link", field: "section", text: sourceQuote });
+    const resolve = (linked: typeof original) => {
+      const result = createOfferEditionVerifier({
+        conditions: [review({ deadlines: [corrected] })],
+        captures: [listing, guide],
+        editions: [edition],
+        publications: [
+          {
+            version: edition,
+            supersededByEditionId: null,
+            citation: {
+              reviewed: true,
+              extractionId: guide.extractionId,
+              sourceUrl: guide.sourceUrl,
+              fragmentId: "title",
+              sourceQuote: edition.title,
+            },
+          },
+        ],
+        links: [
+          {
+            reference: linked,
+            courseId: edition.courseId,
+            editionId: edition.editionId,
+            guideExtractionId: edition.extractionId,
+            citation: { ...ref("scope"), fragmentId: "link", sourceQuote },
+          },
+        ],
+      })(scope, data);
+      if (result.status !== "ready") throw new Error(result.reason);
+      return result.resolve(edition.editionId);
+    };
+    expect(resolve(original)).toStrictEqual(pending("link_version_mismatch"));
+    expect(resolve(current)).toMatchObject({
+      status: "accredited",
+      reference: current,
+    });
   });
 
   it("keeps distinct reviewed procedures with identical labels and different closing dates", () => {
