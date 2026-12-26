@@ -36,7 +36,7 @@
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.2` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.9, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.10, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
@@ -151,7 +151,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.9 conserva el campo bilingüe y retira datos de personal incluso con rótulos partidos. Distingue las declaraciones de los ejemplos y pide revisión si la página siguiente ofrece otro idioma.
+- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.10 distingue el campo bilingüe de una alternativa entre idiomas. Conserva la cita de esa alternativa para revisión y retira datos de personal incluso dentro de una frase.
 - 26/12/2026 · I1-01 (#495). La cola cuenta cada intento una sola vez. Si falla el aviso síncrono, el error llega a quien ejecutó la cola y se conserva el resultado del trabajo.
 - 26/12/2026 · M7-01 (#415). En pruebas ficticias, movilidad distingue localizar un texto de acreditar la cita completa de una afirmación revisada. Si el fragmento es ambiguo, devuelve el motivo.
 - 26/12/2026 · S-21 (#493). El resumen del perfil se prueba por separado con el catálogo de mensajes vigente. Se comprueban los pasos de edición y la diferencia entre una opción sin elegir y una que ya no está disponible.
