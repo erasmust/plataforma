@@ -163,14 +163,27 @@ function mentionsLanguage(text: string) {
 
 // In an introduction, a short dotted word after a separator or example
 // marker can carry the lead across the line break, irrespective of spelling.
-const ABBREVIATION =
-  /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$|(?:^|[,;:]|\b(?:examples?|Beispiele?)\b)\s*\p{L}{1,5}\.$/iu;
+const EXAMPLE_MARKER = /\b(?:examples?|Beispiele?)\b/i;
+function endsInAbbreviation(text: string) {
+  if (
+    /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$/iu.test(text)
+  )
+    return true;
+  const word = /(?<!\p{L})\p{L}{1,5}\.$/u.exec(text);
+  if (!word) return false;
+  const intro = text.slice(0, word.index).trimEnd();
+  return (
+    !intro ||
+    /[,;:\p{Dash}]$/u.test(intro) ||
+    EXAMPLE_MARKER.test(intro.split(/[.!?]/).at(-1) ?? "")
+  );
+}
 function openLead(before: string) {
   const tail = before.trimEnd();
   const lead = LANGUAGE_CONDITION.exec(before);
   // A measured duration can close a separate activity on the preceding row.
   if (!lead && /\d\s*min\.\n$/i.test(before)) return;
-  if (ABBREVIATION.test(tail)) return 0;
+  if (endsInAbbreviation(tail)) return 0;
   if (lead && !/[.!?]$/.test(tail)) return lead.index;
 }
 
@@ -424,7 +437,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfLanguageLine: (heading, line, inLanguageSection) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       /^Language\s*:/im.test(line) ||
-      ((LANGUAGE_CONDITION.test(line) || ABBREVIATION.test(line)) &&
+      ((LANGUAGE_CONDITION.test(line) ||
+        endsInAbbreviation(line) ||
+        EXAMPLE_MARKER.test(line)) &&
         (inLanguageSection || !heading || TEACHING_HEADING.test(heading))) ||
       LANGUAGE_DECLARATION.test(line),
     sectionHeadingPatterns: [

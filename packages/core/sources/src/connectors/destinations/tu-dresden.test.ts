@@ -1990,6 +1990,18 @@ describe("FU-08 · qualified teaching language", () => {
       englishMethods,
       "Consider this example viz.\nThe teaching language is English.",
     ],
+    [
+      englishMethods,
+      "Consider the example – viz. the teaching language is English.",
+    ],
+    [
+      englishMethods,
+      "Consider the example above cf. The teaching language is English.",
+    ],
+    [
+      englishMethods,
+      "Consider the example,\nviz. the teaching language is English.",
+    ],
     [methods, "Beispiel: vgl.\ndie Unterrichtssprache ist Englisch."],
     [methods, "Beispiel, z. B. die Unterrichtssprache ist Englisch."],
     [methods, "Beispiel, bspw. die Lehrsprache ist Englisch."],
