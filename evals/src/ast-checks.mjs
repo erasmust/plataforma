@@ -236,12 +236,59 @@ function resolveResult(expression, bindings) {
   if (
     node?.type === "CallExpression" &&
     node.callee.type === "Identifier" &&
-    (node.callee.value === "addDays" ||
+    (node.callee.value === "parseEvalEngineArgs" ||
+      node.callee.value === "addDays" ||
       node.callee.value === "checkSeedEnvironment")
   ) {
     return { call: node, property: null };
   }
   return null;
+}
+
+function isLiteralArray(value, bindings, readLiteral) {
+  return (
+    value.type === "ArrayExpression" &&
+    value.elements.every(
+      (item) =>
+        item &&
+        !item.spread &&
+        readLiteral(resolveExpected(item.expression, bindings)) !== null,
+    )
+  );
+}
+
+// A throw matcher runs its subject. Only credit a direct parser invocation.
+function readParserThrow(callback, bindings) {
+  if (
+    (callback.type !== "ArrowFunctionExpression" &&
+      callback.type !== "FunctionExpression") ||
+    callback.async ||
+    callback.generator ||
+    callback.params.length
+  )
+    return null;
+  let call = callback.body;
+  if (call.stmts) {
+    if (call.stmts.length !== 1) return null;
+    const [statement] = call.stmts;
+    call =
+      statement.type === "ReturnStatement"
+        ? statement.argument
+        : statement.expression;
+  }
+  call = unwrap(call);
+  if (
+    call?.type !== "CallExpression" ||
+    call.callee.type !== "Identifier" ||
+    call.callee.value !== "parseEvalEngineArgs" ||
+    call.arguments.length !== 1 ||
+    call.arguments[0].spread
+  )
+    return null;
+  // An expression evaluated to build argv could throw before the parser runs.
+  const argv = resolveExpected(call.arguments[0].expression, bindings);
+  if (!isLiteralArray(argv, bindings, readStringLiteral)) return null;
+  return { call, property: null, expected: null };
 }
 
 function readAssertion(node, bindings) {
@@ -259,10 +306,15 @@ function readAssertion(node, bindings) {
     return null;
   const [subject] = expectCall.arguments;
   if (!subject || subject.spread) return null;
+  const matcher = readMemberPropName(node.callee);
+  if (matcher === "toThrow" || matcher === "toThrowError")
+    return readParserThrow(
+      resolveExpected(subject.expression, bindings),
+      bindings,
+    );
   const actual = resolveResult(subject.expression, bindings);
   if (!actual) return null;
 
-  const matcher = readMemberPropName(node.callee);
   const [first, second] = node.arguments;
   if (VALUE_MATCHERS.has(matcher) && first && !first.spread) {
     return { ...actual, expected: resolveExpected(first.expression, bindings) };
@@ -285,21 +337,53 @@ function readAssertion(node, bindings) {
   return null;
 }
 
-function recordGuardControls(summary, { property, expected, call }, bindings) {
-  const input = guardInput(call.arguments[0]?.expression, bindings);
-  const fields =
-    property === null
-      ? (expected.type === "ObjectExpression"
-          ? expected.properties
-          : []
-        ).flatMap((item) =>
-          item.type === "KeyValueProperty"
-            ? [[item.key.value, resolveExpected(item.value, bindings)]]
-            : [],
-        )
-      : [[property, expected]];
+function checksParserField(property, value, bindings) {
+  switch (property) {
+    case "suitePath":
+    case "validateCsvPath":
+      return value.type === "NullLiteral" || readStringLiteral(value) !== null;
+    case "primaryK":
+    case "maxP95LatencyMs":
+      return readIntegerLiteral(value) !== null;
+    case "minRecallAtK":
+      return (
+        value.type === "NumericLiteral" ||
+        (value.type === "Identifier" && value.value === "undefined")
+      );
+    case "aiDisabled":
+    case "json":
+      return value.type === "BooleanLiteral";
+    case "kValues":
+      return (
+        isLiteralArray(value, bindings, readIntegerLiteral) &&
+        value.elements.length > 0
+      );
+    default:
+      return false;
+  }
+}
+
+function assertedFields({ property, expected }, bindings) {
+  if (property !== null) return [[property, expected]];
+  if (expected.type !== "ObjectExpression") return [];
+  return expected.properties.flatMap((item) =>
+    item.type === "KeyValueProperty"
+      ? [[item.key.value, resolveExpected(item.value, bindings)]]
+      : [],
+  );
+}
+
+function checksParserResult(assertion, bindings) {
+  if (assertion.expected === null) return true; // direct throw assertion
+  return assertedFields(assertion, bindings).some(([key, value]) =>
+    checksParserField(key, value, bindings),
+  );
+}
+
+function recordGuardControls(summary, assertion, bindings) {
+  const input = guardInput(assertion.call.arguments[0]?.expression, bindings);
   let checked = false;
-  for (const [key, value] of fields) {
+  for (const [key, value] of assertedFields(assertion, bindings)) {
     if (key === "ok" && value.type === "BooleanLiteral") {
       checked = true;
       summary.hasPositiveOkTrue ||= value.value;
@@ -345,6 +429,7 @@ function guardInput(expression, bindings) {
 }
 
 function recordAssertedCalls(summary, body, scope) {
+  const parserCalls = new Set();
   const seedCalls = new Set();
   walkStatements(
     unwrap(body),
@@ -352,7 +437,13 @@ function recordAssertedCalls(summary, body, scope) {
       const assertion = readAssertion(node, bindings);
       if (!assertion) return;
       const { call, property, expected } = assertion;
-      if (call.callee.value === "checkSeedEnvironment") {
+      if (call.callee.value === "parseEvalEngineArgs") {
+        if (
+          call.span.start >= body.span.start &&
+          checksParserResult(assertion, bindings)
+        )
+          parserCalls.add(call);
+      } else if (call.callee.value === "checkSeedEnvironment") {
         if (recordGuardControls(summary, assertion, bindings))
           seedCalls.add(call);
       } else if (
@@ -375,24 +466,11 @@ function recordAssertedCalls(summary, body, scope) {
     },
     scope,
   );
+  summary.parseEvalEngineArgsCalls += parserCalls.size;
   if (seedCalls.size > 0) {
     summary.checkSeedEnvironmentTestCount += 1;
     summary.checkSeedEnvironmentCalls += seedCalls.size;
   }
-}
-
-function countEngineArgsCalls(body) {
-  let hasExpect = false;
-  let calls = 0;
-  function visit(node) {
-    if (node.type === "CallExpression" && node.callee?.type === "Identifier") {
-      if (node.callee.value === "expect") hasExpect = true;
-      if (node.callee.value === "parseEvalEngineArgs") calls += 1;
-    }
-    forEachAstChild(node, visit);
-  }
-  visit(body);
-  return hasExpect ? calls : 0;
 }
 
 function createEmptyAstResult(parseError) {
@@ -440,7 +518,6 @@ export function inspectTestFileAst(source) {
     const test = getTestCallback(node, ACTIVE_TEST_NAMES);
     if (!test) return;
     summary.activeTestCount += 1;
-    summary.parseEvalEngineArgsCalls += countEngineArgsCalls(test.body);
     recordAssertedCalls(summary, test.body, scope);
   }
   checkModifiers(ast);
