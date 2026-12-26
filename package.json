@@ -28,6 +28,7 @@
     "admin:prune-identity": "pnpm --filter @ea/worker run admin:prune-identity",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "test:e2e:parallel": "node scripts/e2e-parallel.mjs",
     "jobs:smoke": "pnpm --filter @ea/worker run jobs:smoke",
     "jobs:status": "pnpm --filter @ea/worker run jobs:status",
     "jobs:value-indicators": "pnpm --filter @ea/worker run jobs:value-indicators",
