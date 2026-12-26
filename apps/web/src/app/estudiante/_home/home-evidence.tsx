@@ -14,6 +14,7 @@ import {
   VerdictIcon,
 } from "./status-icon";
 import type { StudentHome } from "./types";
+import { BUTTON } from "./ui";
 
 const KNOWN_REASONS = new Set([
   "no_applicable_sourced_rule",
@@ -24,7 +25,7 @@ const KNOWN_REASONS = new Set([
 ]);
 
 const linkClass =
-  "rounded-sm text-xs font-medium text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-sm text-xs font-medium md:min-h-6 text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 async function SourceLink({ href, label }: { href: string; label: string }) {
   const t = await getTranslations("StudentHomeEvidence");
@@ -87,7 +88,7 @@ async function BlockEvidence({
                   <span className="shrink-0 rounded-sm bg-accent-soft px-1.5 font-data font-semibold text-accent-text">
                     {c.n}
                   </span>
-                  <span className="flex flex-wrap gap-x-1.5">
+                  <span className="flex flex-wrap items-baseline gap-x-1.5">
                     <b className="font-medium text-ink-2">
                       {t("side", {
                         side: c.side ?? "other",
@@ -107,8 +108,8 @@ async function BlockEvidence({
         <p className="text-[13px] text-muted-foreground">{t("noCitations")}</p>
       )}
 
-      <div className="flex flex-col overflow-hidden rounded-md border border-stone">
-        <h4 className="bg-background px-3 py-2 font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
+      <div className="flex flex-col border-t pt-4">
+        <h4 className="pb-1 text-sm font-semibold text-foreground">
           {t("rulesTitle")}
         </h4>
         {ev.rules.length > 0 ? (
@@ -117,7 +118,7 @@ async function BlockEvidence({
               <li
                 // biome-ignore lint/suspicious/noArrayIndexKey: verdicts have no id and keep their order
                 key={`${r.type}:${i}`}
-                className="grid grid-cols-[92px_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 border-t border-stone px-3 py-2.5 text-[13px] leading-[1.45]"
+                className="grid grid-cols-[92px_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 border-t py-2.5 text-[13px] leading-[1.45] first:border-t-0"
               >
                 <span className="font-semibold">
                   {t("ruleType", { value: r.type })}
@@ -149,15 +150,13 @@ async function BlockEvidence({
             ))}
           </ul>
         ) : (
-          <p className="border-t border-stone px-3 py-2.5 text-[13px] text-ink-2">
-            {t("noRules")}
-          </p>
+          <p className="py-1 text-[13px] text-ink-2">{t("noRules")}</p>
         )}
       </div>
 
       {ev.doubts.length > 0 ? (
-        <div className="flex flex-col gap-1 rounded-md bg-background px-3.5 py-3">
-          <h4 className="font-data text-xs tracking-[0.08em] text-label uppercase">
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <h4 className="text-sm font-semibold text-foreground">
             {t("doubtsTitle")}
           </h4>
           <ul className="flex flex-col gap-1.5">
@@ -185,11 +184,7 @@ async function BlockEvidence({
           blockIndex={ev.blockIndex}
           originTitles={ev.originTitles}
         >
-          <Button
-            asChild
-            variant={ev.add ? "outline" : "default"}
-            className="min-h-10 rounded-[9px] px-4"
-          >
+          <Button asChild variant="outline" className={BUTTON}>
             <Link href={ev.engineHref}>{t("openEngine")}</Link>
           </Button>
         </AddToProposal>
@@ -238,7 +233,11 @@ async function OtherEvidence({
     <div className="flex flex-col gap-3">
       <p className="text-sm text-pretty text-ink-2">{body}</p>
       <div>
-        <Button asChild className="min-h-10 rounded-[9px] px-4">
+        <Button
+          asChild
+          variant="outline"
+          className={`h-auto whitespace-normal ${BUTTON}`}
+        >
           <Link href={href}>{cta}</Link>
         </Button>
       </div>
@@ -264,11 +263,11 @@ export async function HomeEvidence({
   return (
     <EvidenceRegion
       selection={`${home.focus.destinationId}:${home.focus.courseId}`}
-      className="home-evidence box-border min-w-0 flex-[1_1_340px] scroll-mt-6 rounded-lg border bg-surface p-[22px]"
+      className="home-evidence box-border min-w-0 flex-[1_1_340px] scroll-mt-6 rounded-lg border bg-surface p-5 sm:p-6"
       innerClassName="flex flex-col gap-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
+        <span className="text-xs text-muted-foreground">
           {t("eyebrow", { destination: ev.destination })}
         </span>
         {status ? (
@@ -285,7 +284,7 @@ export async function HomeEvidence({
       <h3
         id="evidencia"
         tabIndex={-1}
-        className="scroll-mt-6 font-display text-[22px] leading-[1.2] font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="scroll-mt-6 font-display text-lg font-semibold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {ev.kind === "bloque" ? (
           <>
