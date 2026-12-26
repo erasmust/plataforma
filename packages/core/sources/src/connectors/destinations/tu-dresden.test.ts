@@ -2208,7 +2208,9 @@ describe("FU-08 · qualified teaching language", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     const text = await normalizer.normalize(input);
     expect(JSON.stringify([result, text])).not.toMatch(/hidden|example\.test/i);
-    expect(text).toContain("Inhalte\nDatenmodelle\nWenn die Übung stattfindet\nLehr- und Lernformen");
+    expect(text).toContain(
+      "Inhalte\nDatenmodelle\nWenn die Übung stattfindet\nLehr- und Lernformen",
+    );
     expect(text).toContain("Die Unterrichtssprache ist Englisch,\nwenn");
     expect(text).toMatch(/Die Lehrsprache ist Deutsch$/);
     expect(result.fields.languages).toEqual([]);

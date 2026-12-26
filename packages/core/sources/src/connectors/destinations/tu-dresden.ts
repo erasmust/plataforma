@@ -56,8 +56,12 @@ const LANGUAGE_CONDITION = new RegExp(
 );
 // In a two-column row the second half of the heading can precede the
 // language in the value column, even when the verb falls outside the page.
-const LANGUAGE_PREFIX =
-  /^(?:\s*:\s*|(?:\s+(?:for|of the)\s+[a-z\s]{1,60}?)?(?:\s+(?:ist|is|(?:may|can)\s+be)\s+(?:learning methods\s+)?|\nlearning methods\s+))/i;
+const TEACHING_ACTIVITY =
+  /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
+const LANGUAGE_PREFIX = new RegExp(
+  String.raw`^(?:\s*:\s*|(?:\s+(?:for|of)\s+(?:the\s+)?${TEACHING_ACTIVITY.source}(?:\s+and\s+${TEACHING_ACTIVITY.source})?)?(?:\s+(?:ist|is|(?:may|can)\s+be)\s+(?:learning methods\s+)?|\nlearning methods\s+))`,
+  "i",
+);
 const LANGUAGE_TOKEN = /(?:Deutsch|Englisch|English|German|GER|ENG)\b/;
 const LANGUAGE_LIST = String.raw`${LANGUAGE_TOKEN.source}(?:\s*(?:\/|und\b|oder\b|and\b|or\b|,)\s*${LANGUAGE_TOKEN.source})*`;
 const LANGUAGE_VALUE = new RegExp(`^${LANGUAGE_LIST}`, "i");
@@ -332,7 +336,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       /^Language\s*:/im.test(line) ||
-      LANGUAGE_CONDITION.test(line) ||
+      (LANGUAGE_CONDITION.test(line) &&
+        (!heading ||
+          GERMAN_TEACHING_METHODS.test(heading) ||
+          /^(?:Teaching and(?: learning methods)?|Forms of teaching):?$/i.test(
+            heading,
+          ))) ||
       LANGUAGE_DECLARATION.test(line),
     sectionHeadingPatterns: [
       /^Responsible\s+lecturer\b/i,
