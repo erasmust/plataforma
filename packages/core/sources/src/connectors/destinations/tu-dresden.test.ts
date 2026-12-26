@@ -377,6 +377,53 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   });
 
   it.each([
+    ["Module frequency", "The module is offered every winter semester."],
+    ["Häufigkeit des Moduls:", "Jedes Wintersemester."],
+  ])("separates trailing notices from %s", async (label, period) => {
+    const input = guide([`${label} ${period}`, notice, notice]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBe(period);
+    expect(
+      result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+    ).toEqual([period]);
+    expect(result.fragments.filter((f) => f.text === notice)).toHaveLength(2);
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(normalizer.version);
+  });
+
+  it("does not truncate a frequency at an internal notice", async () => {
+    const input = guide([
+      "Module frequency In winter",
+      notice,
+      "only in odd years.",
+    ]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(`${normalizer.version}+partial`);
+  });
+
+  it("quotes conflicting frequencies in source order across languages", async () => {
+    const input = guide(
+      ["Module frequency Every summer."],
+      ["Häufigkeit des Moduls: Im Winter."],
+    );
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:conflicting_values",
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+    ).toEqual(["Every summer.", "Im Winter."]);
+  });
+
+  it.each([
     "Häufigkeit des Moduls: Im Sommersemester",
     "Module frequency In summer",
   ])("reports conflicting periods across headings with %s", async (second) => {

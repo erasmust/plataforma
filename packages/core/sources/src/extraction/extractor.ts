@@ -415,8 +415,17 @@ function findRuleMatches(
         section.text.length > 0
       ) {
         const startFrom = runningHeaderOffsets?.get(section) ?? 0;
-        const bodyText =
+        let bodyText =
           startFrom > 0 ? section.text.slice(startFrom) : section.text;
+        // A trailing public notice is supplementary evidence, never
+        // part of the frequency. An interior cut was vetoed earlier.
+        if (pdfPeriod && profile.pii?.pdfStaffNotice) {
+          const firstNotice = section.lines.findIndex((line) =>
+            profile.pii?.pdfStaffNotice?.test(line),
+          );
+          if (firstNotice >= 0)
+            bodyText = section.lines.slice(0, firstNotice).join("\n");
+        }
         if (bodyText.length === 0) {
           if (startFrom > 0) onRunningHeaderOnly?.();
           continue;
@@ -964,7 +973,17 @@ export function checkPdfPeriodEvidence(
     if (!section) continue;
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
-    if (original.text !== section.text || (next && !retained.has(next.id))) {
+    const notice = profile.pii?.pdfStaffNotice;
+    const firstNotice = notice
+      ? original.lines.findIndex((line) => notice.test(line))
+      : -1;
+    if (
+      original.text !== section.text ||
+      (next && !retained.has(next.id)) ||
+      firstNotice === 0 ||
+      (firstNotice > 0 &&
+        original.lines.slice(firstNotice).some((line) => !notice?.test(line)))
+    ) {
       interrupted.add(section);
     }
     // An inherited heading can carry a condition on the next page. Keep

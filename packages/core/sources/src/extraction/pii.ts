@@ -1522,6 +1522,10 @@ export function sanitizeDocumentPii(
             (!!rules?.pdfTrackContactSpans &&
               !literalPdfHeading?.test(section.heading ?? ""));
           const pieces = literalPieces(line, scrubbed, splitContacts, rules);
+          const periodNotice =
+            literalPdfHeading?.test(section.heading ?? "") &&
+            sourceLine === line &&
+            rules?.pdfStaffNotice?.test(line);
           for (const piece of pieces) {
             const column = origin.column + piece.column;
             if (!sourceLine?.startsWith(piece.text, column)) continue;
@@ -1530,6 +1534,7 @@ export function sanitizeDocumentPii(
             const previous = ranges.at(-1);
             if (
               previous &&
+              !periodNotice &&
               column === 0 &&
               !breaks?.has(row) &&
               previousEndLine + 1 === origin.lineIndex
@@ -1537,7 +1542,7 @@ export function sanitizeDocumentPii(
               previous.endOffset = endOffset;
             else ranges.push({ startOffset, endOffset });
             previousEndLine =
-              column + piece.text.length === sourceLine.length
+              !periodNotice && column + piece.text.length === sourceLine.length
                 ? origin.lineIndex
                 : -2;
           }

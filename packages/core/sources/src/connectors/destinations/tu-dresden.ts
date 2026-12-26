@@ -85,6 +85,8 @@ const GERMAN_CONTENTS_AND_OUTCOMES =
 const GERMAN_CREDITS =
   /^Leistungspunkte(?:\s+und\s+Noten)?(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_FREQUENCY = /^Häufigkeit\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i;
+const PERIOD_HEADING =
+  /^(?:Frequency of the|Module\s+frequency|Häufigkeit\s+des\s+Moduls)$/i;
 const LANGUAGE_QUALIFIER =
   /\b(?:not|never|if|when|unless|except|depending\s+on|subject\s+to|(?:upon|on)\s+request|nicht|kein(?:e|en|er|es|em)?|weder|je\s+nach|nach\s+Bedarf|auf\s+(?:Anfrage|Wunsch)|falls|sofern|wenn|vorausgesetzt|abhängig\s+von)\b/i;
 const LANGUAGE_DECLARATION =
@@ -633,8 +635,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   // A full stop alone could end an abbreviation. Require the frequency
   // sentence and the isolated label tail, with no trailing continuation.
   pdfPeriodEvidence: {
-    heading:
-      /^(?:Frequency of the|Module\s+frequency|Häufigkeit\s+des\s+Moduls)$/i,
+    heading: PERIOD_HEADING,
     splitHeading: /^Frequency of the$/,
     valuePattern:
       /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,
@@ -824,9 +825,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     period: [
-      { sectionHeadingPattern: GERMAN_FREQUENCY },
+      { sectionHeadingPattern: PERIOD_HEADING },
       { labelPattern: /^(?:Module\s+frequency|Semester|Frequency)$/i },
-      { sectionHeadingPattern: /^(?:Module\s+frequency|Frequency of the)\b/i },
     ],
     learningOutcomes: [
       { sectionHeadingPattern: /^Qualifikationsziele$/i },
