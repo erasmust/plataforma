@@ -31,6 +31,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
   it.each([
     ["the original row", course, "5.00"],
     ["an earlier equal literal", course + row("Note", "7.25"), "7.25"],
+    ["an unrelated caption", "<caption>Note: 5.00</caption>" + course, "5.00"],
     [
       "a separate removed row",
       row("Lecturer(s)", "STAFFMARK") + course,
@@ -101,6 +102,48 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
       result.fragments.find(({ field }) => field === "credits")?.locator
         .selector,
     ).toBe("body > :nth-child(2) > :nth-child(1) > :nth-child(2)");
+  });
+
+  it.each([
+    ["a caption", { identity: "<caption>Cfu: 8.00</caption>" + course }],
+    ["a heading", { after: "<h2>Cfu: 8.00</h2>" }],
+    [
+      "a wrapped caption with the same amount",
+      {
+        identity:
+          "<caption><span>Cre<b>dits</b> (CFU)</span>: <em>5.00</em></caption>" +
+          course,
+      },
+    ],
+    [
+      "a wrapped dual label",
+      {
+        after:
+          "<div><h4><b>Credits (CFU / ECTS)</b>：<span>8.00 / 8.00</span></h4></div>",
+      },
+    ],
+    ["a split heading", { after: "<h3><span>C</span>fu<br>8.00</h3>" }],
+    ["a heading above its amount", { after: "<h2>Cfu</h2><p>8.00</p>" }],
+    ["a single cell", { credits: credit + "<tr><th>Cfu: 8.00</th></tr>" }],
+    [
+      "a heading visible only with scripting disabled",
+      { before: `<noscript><h2>Cfu: 8.00</h2></noscript>${shift}` },
+    ],
+  ] as const)("vetoes a second declaration in %s", async (_, options) => {
+    const input = guide(options);
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments.some(({ field }) => field === "credits")).toBe(
+      false,
+    );
+    const normalized = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+    expect(normalized?.partial).toBe(true);
+    expect(normalized?.text).not.toContain('"field":"credits","credits":{');
+    expect(
+      (await computeFingerprints(input, polimiHtmlNormalizer))
+        .normalizerVersion,
+    ).toBe(`${polimiHtmlNormalizer.version}+partial`);
   });
 
   it.each([
