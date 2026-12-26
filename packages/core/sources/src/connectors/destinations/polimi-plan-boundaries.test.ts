@@ -18,6 +18,7 @@ const wrappedSeparators = [
   ["an empty paragraph", spanning("<p>&nbsp;</p>")],
   ["an empty icon", spanning('<span aria-hidden="true"></span>')],
   ["nested formatting", spanning("<div><p><em>&nbsp;</em></p></div>")],
+  ["a wrapped rule", spanning("<div><strong><br></strong><hr></div>")],
 ];
 const offer =
   "<h2>Information in English to support internationalization</h2><p>Course offered in English.</p>";
@@ -162,6 +163,17 @@ describe("FU-09 programme boundaries", () => {
       data("Faculty contact", "045678 - MARKER") + row("Note", "MARKER"),
     ],
     [
+      "a personal faculty value in a reordered grid",
+      reversed,
+      data("045678 - Group A", "Faculty: MARKER") + row("Note", "MARKER"),
+    ],
+    [
+      "a faculty staff label embedded in a programme cell",
+      header,
+      data("Faculty of Science staff", "045678 - MARKER") +
+        row("Note", "MARKER"),
+    ],
+    [
       "inline heading",
       header,
       spanning("<span>Faculty contacts</span>") + spanning("MARKER Fictitious"),
@@ -199,6 +211,29 @@ describe("FU-09 programme boundaries", () => {
       expect(c.projection).toContain("Beta plan");
       expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
       expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    ["course staff", spanning("<h3>Course staff</h3>") + spanning("Group A")],
+    [
+      "faculty contacts",
+      spanning("<div><h4><span>Faculty contacts</span></h4></div>") +
+        row("Label", "Group A"),
+    ],
+  ])(
+    "keeps a unique note after the first %s value private",
+    async (_, block) => {
+      const sample = (value: string) =>
+        probe(header + block + row("Note", value));
+      const a = await sample("StaffMarkerB");
+      const b = await sample("StaffMarkerC");
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+      for (const { projection, normalizerVersion } of [a, b]) {
+        expect(projection).not.toMatch(/Group A|StaffMarker/);
+        expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
     },
   );
 
