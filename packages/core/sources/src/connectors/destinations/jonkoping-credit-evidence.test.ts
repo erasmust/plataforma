@@ -1,0 +1,250 @@
+import { parse } from "node-html-parser";
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../../extraction/extractor.ts";
+import { computeFingerprints, sha256Hex } from "../../normalizer.ts";
+import { jonkopingConnector } from "./jonkoping.ts";
+
+const { extractionProfile, normalizer } = jonkopingConnector;
+const heading = "Course syllabus";
+const name = "Synthetic Networks";
+const amount = "7,25 hp";
+const title = `${name}, ${amount}`;
+const marked = (text = title) => `<p class="huvudBenamning">${text}</p>`;
+const plain = (text = title) => `<p>${text}</p>`;
+const label = (text = name) =>
+  `<h2>Identity</h2><dl><dt>Course title</dt><dd>${text}</dd></dl>`;
+const translation = (text: string) => `<p lang="sv">${text}</p>`;
+
+async function inspect(body: string) {
+  const html = `<!doctype html><html><body><main><h1>${heading}</h1>${body}
+    <h2>Details</h2><p>Course code: SYN801</p>
+    <h2>Content</h2><p>Synthetic graph traversal.</p></main></body></html>`;
+  const input = {
+    bytes: Buffer.from(html),
+    contentType: "text/html; charset=utf-8",
+    url: "https://fixture.invalid/syllabus",
+  };
+  const result = await extractDocument(input, extractionProfile);
+  const projection = await normalizer.normalizeForCapture?.(input);
+  if (!projection) throw new Error("Missing credit projection");
+  const fingerprint = await computeFingerprints(input, normalizer);
+  expect(fingerprint.normalizedTextSha256).toBe(sha256Hex(projection.text));
+  expect(fingerprint.normalizerVersion).toBe(
+    normalizer.version + (projection.partial ? "+partial" : ""),
+  );
+  const { qualityReport, document } = result;
+  const section = document.sections.find((s) => s.heading === heading);
+  const root = parse(html);
+  const quotes = result.fragments.filter(({ field }) => field === "credits");
+  const sources = quotes.map(({ text, locator }) => {
+    expect(locator.section).toBe(heading);
+    expect(section?.text.slice(locator.startOffset, locator.endOffset)).toBe(
+      text,
+    );
+    if (!locator.selector) throw new Error("Missing original credit selector");
+    const node = root.querySelector(locator.selector);
+    if (node?.tagName !== "H1") expect(node?.text).toContain(text);
+    return node;
+  });
+  const reason = qualityReport.doubtfulFields.find(
+    (d) => d.field === "credits",
+  )?.reason;
+  return {
+    result,
+    sources,
+    projection,
+    hash: fingerprint.normalizedTextSha256,
+    evidence: {
+      credits: result.fields.credits,
+      review: qualityReport.needsReview,
+      reason,
+      partial: projection.partial,
+      quotes: quotes.map(({ text }) => text),
+    },
+  };
+}
+
+function retained(raw = amount, ...other: string[]) {
+  return {
+    credits: { value: "7.25", system: "hp", raw },
+    review: false,
+    reason: undefined,
+    partial: false,
+    quotes: [raw, ...other],
+  };
+}
+
+function withheld(reason?: string, ...quotes: string[]) {
+  return {
+    credits: null,
+    review: true,
+    reason,
+    partial: reason === "unlocatable_evidence",
+    quotes,
+  };
+}
+
+describe("FU-04 · bilingual credit evidence", () => {
+  it.each([
+    [
+      "9 högskolepoäng",
+      withheld("conflicting_values", amount, "9 högskolepoäng"),
+    ],
+    ["-9 högskolepoäng", withheld("non_positive_credits")],
+    ["9 ECTS", withheld("unlocatable_evidence")],
+    ["7,250 högskolepoäng", retained(amount, "7,250 högskolepoäng")],
+  ] as const)(
+    "checks a translated subtitle with %s",
+    async (suffix, expected) => {
+      const text = `Syntetiska nätverk: grundkurs, ${suffix}`;
+      const observed = await inspect(marked() + translation(text));
+      expect(observed.evidence).toEqual(expected);
+    },
+  );
+
+  it.each(["9", "7,25"])(
+    "distinguishes an illustration from a translation of %s hp",
+    async (value) => {
+      const raw = `${value} högskolepoäng`;
+      const text = `Syntetiska nätverk, ${raw}`;
+      const illustration = await inspect(
+        marked() +
+          `<aside lang="en" aria-label="Illustrative example">${plain(text)}</aside>`,
+      );
+      const adjacent = await inspect(marked() + translation(text));
+      expect(illustration.evidence).toEqual(retained());
+      expect(adjacent.evidence).toEqual(
+        value === "9"
+          ? withheld("conflicting_values", amount, raw)
+          : retained(amount, raw),
+      );
+      expect(adjacent.sources[1]?.tagName).toBe("H1");
+      expect(adjacent.hash).not.toBe(illustration.hash);
+      expect(adjacent.projection.text).toContain(JSON.stringify([amount, raw]));
+    },
+  );
+
+  it("binds the selector to the first occurrence even when the literal recurs", async () => {
+    const example =
+      plain("Independent illustration follows.") +
+      `<blockquote>${title}</blockquote>`;
+    const actual = await inspect(marked() + example);
+    expect(actual.evidence).toEqual(retained());
+    expect(actual.sources[0]?.getAttribute("class")).toBe("huvudBenamning");
+    expect((await inspect(plain() + example + marked())).evidence).toEqual(
+      withheld("unlocatable_evidence"),
+    );
+    expect((await inspect(title + marked())).evidence.credits).toBeNull();
+  });
+
+  it("keeps internal commas without swallowing an operand or a decimal comma", async () => {
+    const subject = `${name}, Level II`;
+    const actual = await inspect(marked(`${subject}, ${amount}`));
+    expect(actual.evidence).toEqual(retained());
+    expect(
+      actual.result.fragments.find((f) => f.field === "credits")?.locator
+        .startOffset,
+    ).toBe(subject.length + 2);
+    for (const raw of ["7,25 / 9 hp", "7,25 hp, 9 hp", "7, 9 hp", "−7,25 hp"]) {
+      expect(
+        (await inspect(marked(`${subject}, ${raw}`))).evidence.credits,
+      ).toBeNull();
+    }
+  });
+
+  it("compares the identical adjacent title with or without a separate label", async () => {
+    for (const suffix of ["", label()]) {
+      const actual = await inspect(
+        marked() + plain(`${name}, 9 ECTS`) + suffix,
+      );
+      expect(actual.evidence).toEqual(
+        withheld("conflicting_values", amount, "9 ECTS"),
+      );
+      expect(actual.projection.text).toContain(
+        JSON.stringify([amount, "9 ECTS"]),
+      );
+    }
+  });
+
+  it("scopes numeric links to the source of each declaration", async () => {
+    const later =
+      '<h2>Illustration</h2><p><a href="/fixture">Exercise 25</a></p>';
+    for (const body of [
+      marked(),
+      plain() + label(),
+      marked() + translation("Nätverk, 7,25 högskolepoäng"),
+    ]) {
+      expect((await inspect(body + later)).evidence).toEqual(
+        (await inspect(body)).evidence,
+      );
+    }
+    const link = '<a href="tel:725">7,25</a>';
+    for (const body of [
+      marked(`${name}, ${link} hp`),
+      marked() + translation(`Nätverk, ${link} högskolepoäng`),
+    ]) {
+      expect((await inspect(body)).evidence).toEqual(
+        withheld("unlocatable_evidence"),
+      );
+    }
+  });
+
+  it.each([true, false])(
+    "requires the unit to belong to the same title block (marked=%s)",
+    async (selected) => {
+      const block = selected ? marked : plain;
+      const suffix = selected ? "" : label();
+      const part = `${name}, 7,25`;
+      const inside = await inspect(block(`${part}<br>hp`) + suffix);
+      expect(inside.evidence).toEqual(retained("7,25\nhp"));
+      for (const outside of [
+        '<aside aria-label="Glossary"><p>hp</p></aside>',
+        "<p>hp</p>",
+        "<blockquote>hp</blockquote>",
+      ]) {
+        const separate = await inspect(block(part) + outside + suffix);
+        expect(separate.evidence).toEqual(withheld());
+        expect(separate.hash).not.toBe(inside.hash);
+      }
+      expect(
+        (await inspect(block(`${title}<br>CP`) + suffix)).evidence,
+      ).toEqual(withheld("unparseable_credits", `${amount}\nCP`));
+    },
+  );
+
+  it("stops at independent prose and preserves doubt for an adjacent expression", async () => {
+    for (const tail of [
+      plain("Example: Other, 9 hp"),
+      plain("Valid From: February 08, 2031") +
+        translation("Nätverk, 9 högskolepoäng"),
+      "<aside><p>+ 2 hp</p></aside>",
+    ]) {
+      expect((await inspect(marked() + tail)).evidence).toEqual(retained());
+    }
+    expect((await inspect(marked() + plain("+ 2 hp"))).evidence).toEqual(
+      withheld("unparseable_credits", `${amount}\n+ 2 hp`),
+    );
+    expect(
+      (await inspect(marked() + translation("Nätverk, 9 hp"))).evidence,
+    ).toEqual(withheld("unlocatable_evidence"));
+  });
+
+  it("keeps a removed translated operand out of the quotes and fingerprints", async () => {
+    const clean = await inspect(
+      marked() + translation("Nätverk: grundkurs, 7,25 högskolepoäng"),
+    );
+    const removed = await inspect(
+      marked() +
+        translation(
+          'Nätverk: grundkurs, 7,25 högskolepoäng<span class="examiner"> + 2 hp sample@example.invalid</span>',
+        ),
+    );
+    expect(removed.evidence).toEqual(withheld("unlocatable_evidence"));
+    expect(removed.result.pii.totalRemoved).toBeGreaterThan(0);
+    expect(removed.projection.text).not.toMatch(/example\.invalid|\+ 2/);
+    expect(JSON.stringify(removed.result.fragments)).not.toMatch(
+      /example\.invalid|\+ 2/,
+    );
+    expect(removed.hash).not.toBe(clean.hash);
+  });
+});
