@@ -23,7 +23,7 @@ import type { CourseFit } from "./fit";
 /**
  * Two or three destinations side by side (M6-20). One native table: every
  * destination is a column and every fact a row. On a phone the name of the
- * fact goes above its values, so the columns still fit at 320 px. It never
+ * fact goes above its values, with local scrolling for narrow screens. It never
  * says which one is better: it shows the same facts of each.
  */
 
@@ -33,6 +33,7 @@ type Fact = {
   /** Same text in every column means the row does not change. */
   values: string[];
   cells: ReactNode[];
+  shared?: boolean;
 };
 
 /** What a deadline shows. Its internal key is not a difference. */
@@ -40,14 +41,15 @@ const shownDeadline = (d: OfferDeadline) => [
   d.applicationWindow ? "" : d.label,
   d.callTitle,
   d.conflict,
-  d.startsAt?.slice(0, 10) ?? null,
-  d.endsAt?.slice(0, 10) ?? null,
+  d.startsAt,
+  d.endsAt,
+  d.sourceUrl,
   d.sourceQuote,
 ];
 
 const COLUMNS: Record<number, string> = {
   2: "grid-cols-2",
-  3: "grid-cols-3 max-sm:gap-x-2",
+  3: "grid-cols-3",
 };
 
 export async function ExplorerComparison({
@@ -174,14 +176,27 @@ export async function ExplorerComparison({
     };
   });
 
+  // The evidence key includes the call ID. Matching titles alone are insufficient.
+  const firstDates = rows[0]?.deadlines ?? [];
+  const shared =
+    firstDates.length > 0 &&
+    firstDates.every(
+      (d) => !d.conflict && (d.startsAt || d.endsAt) && d.sourceQuote.trim(),
+    ) &&
+    new Set(
+      rows.map((row) =>
+        JSON.stringify(row.deadlines.map((d) => [d.key, ...shownDeadline(d)])),
+      ),
+    ).size === 1;
   const own: Fact[] = [
     {
       key: "deadlines",
+      shared,
       label: t("deadlinesTitle"),
       values: rows.map((row) =>
         JSON.stringify(row.deadlines.map(shownDeadline)),
       ),
-      cells: rows.map((row) =>
+      cells: (shared ? rows.slice(0, 1) : rows).map((row) =>
         row.deadlines.length ? (
           <DeadlineList key={row.id} deadlines={row.deadlines} />
         ) : (
@@ -233,81 +248,106 @@ export async function ExplorerComparison({
 
       <UnreadNotice {...unread} />
 
-      <table
-        aria-label={t("comparisonTitle")}
-        className="block w-full md:table md:table-fixed"
-      >
-        <thead className="block md:table-header-group">
-          <tr className={`grid ${columns} gap-x-4 border-b md:table-row`}>
-            <td className="hidden w-44 md:table-cell" />
-            {rows.map((row) => (
-              <th
-                key={row.id}
-                scope="col"
-                className="min-w-0 pb-4 text-left align-top font-normal md:pr-6"
-              >
-                <span className="flex flex-col items-start gap-0.5">
-                  <Link
-                    href={row.href}
-                    className="font-display text-md leading-snug font-semibold [overflow-wrap:anywhere] hyphens-auto text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-[24px]"
-                  >
-                    {row.name}
-                  </Link>
-                  <span className="text-sm text-muted-foreground">
-                    {row.country}
+      {rows.length === 3 ? (
+        <p className="text-sm text-muted-foreground min-[560px]:hidden">
+          {t("swipe")}
+        </p>
+      ) : null}
+      <div className="min-w-0 snap-x snap-proximity overflow-x-auto p-1">
+        <table
+          aria-label={t("comparisonTitle")}
+          className={`block w-full md:table md:table-fixed ${rows.length === 3 ? "min-w-[524px]" : "min-w-[344px]"}`}
+        >
+          <thead className="block md:table-header-group">
+            <tr className={`grid ${columns} gap-x-4 border-b md:table-row`}>
+              <td className="hidden w-44 md:table-cell" />
+              {rows.map((row) => (
+                <th
+                  key={row.id}
+                  scope="col"
+                  className="min-w-0 snap-start pb-4 text-left align-top font-normal md:pr-6"
+                >
+                  <span className="flex flex-col items-start gap-0.5">
+                    <Link
+                      href={row.href}
+                      className="min-h-11 min-w-11 font-display text-md leading-snug font-semibold [overflow-wrap:anywhere] text-accent-text underline decoration-border-strong underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-[24px]"
+                    >
+                      {row.name}
+                    </Link>
+                    <span className="text-sm text-muted-foreground">
+                      {row.country}
+                    </span>
+                    <ViewLink
+                      href={explorerHref(path, q, {
+                        compare: q.compare.filter((id) => id !== row.id),
+                        faceToFace: rows.length > MIN_COMPARED,
+                      })}
+                      aria-label={t("compareRemove", { destination: row.name })}
+                      className={`${targetLink} min-w-11 text-sm`}
+                    >
+                      {t("compareRemoveShort")}
+                    </ViewLink>
                   </span>
-                  <ViewLink
-                    href={explorerHref(path, q, {
-                      compare: q.compare.filter((id) => id !== row.id),
-                      faceToFace: rows.length > MIN_COMPARED,
-                    })}
-                    aria-label={t("compareRemove", { destination: row.name })}
-                    className={`${targetLink} text-sm`}
-                  >
-                    {t("compareRemoveShort")}
-                  </ViewLink>
-                </span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.map((group) => (
-          <tbody key={group.key} className="block md:table-row-group">
-            {group.title ? (
-              <tr className="block md:table-row">
-                <th
-                  scope="rowgroup"
-                  colSpan={rows.length + 1}
-                  className="block pt-8 pb-2 text-left font-display text-lg font-semibold text-foreground md:table-cell"
-                >
-                  {group.title}
                 </th>
-              </tr>
-            ) : null}
-            {group.facts.map((fact) => (
-              <tr
-                key={fact.key}
-                className={`grid ${columns} gap-x-4 border-b py-3 md:table-row md:py-0`}
-              >
-                <th
-                  scope="row"
-                  className="col-span-full pb-1 text-left align-top text-sm font-normal text-pretty text-muted-foreground md:py-4 md:pr-6"
-                >
-                  {fact.label}
-                </th>
-                {fact.cells.map((content, i) => (
-                  <td
-                    key={rows[i]?.id}
-                    className="min-w-0 align-top text-sm [overflow-wrap:anywhere] hyphens-auto text-foreground md:py-4 md:pr-6"
+              ))}
+            </tr>
+          </thead>
+          {groups.map((group) => (
+            <tbody key={group.key} className="block md:table-row-group">
+              {group.title ? (
+                <tr className="block md:table-row">
+                  <th
+                    scope="rowgroup"
+                    colSpan={rows.length + 1}
+                    className="block max-md:sticky max-md:left-0 max-md:w-fit pt-8 pb-2 text-left font-display text-lg font-semibold text-foreground md:table-cell"
                   >
-                    {content}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
+                    {group.title}
+                  </th>
+                </tr>
+              ) : null}
+              {group.facts.map((fact) => (
+                <tr
+                  key={fact.key}
+                  className={`grid ${columns} gap-x-4 border-b py-3 md:table-row md:py-0`}
+                >
+                  <th
+                    scope="row"
+                    className="col-span-full max-md:sticky max-md:left-0 max-md:w-fit max-md:max-w-[calc(100vw-4rem)] pb-1 text-left align-top text-sm font-normal text-pretty text-muted-foreground md:py-4 md:pr-6"
+                  >
+                    {fact.label}
+                  </th>
+                  {fact.cells.map((content, i) => (
+                    <td
+                      key={rows[i]?.id}
+                      colSpan={fact.shared ? rows.length : 1}
+                      className={`min-w-0 align-top text-sm [overflow-wrap:anywhere] text-foreground md:py-4 md:pr-6 ${fact.shared ? "col-span-full" : ""}`}
+                    >
+                      {fact.key === "deadlines" ? (
+                        <div
+                          className={
+                            fact.shared
+                              ? "sticky left-0 max-w-[min(100%,calc(100vw-4rem))] rounded-md bg-accent-soft p-3"
+                              : "border-l-2 border-accent-text pl-3"
+                          }
+                        >
+                          {fact.shared ? (
+                            <p className="mb-2 font-semibold">
+                              {t("sharedDeadlines", { count: rows.length })}
+                            </p>
+                          ) : null}
+                          {content}
+                        </div>
+                      ) : (
+                        content
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
       {groups.length === 0 ? (
         <p className="text-sm text-ink-2">{t("nothingChanges")}</p>
       ) : null}

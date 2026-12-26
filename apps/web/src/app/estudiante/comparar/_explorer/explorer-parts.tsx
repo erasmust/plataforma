@@ -109,7 +109,10 @@ export async function Figure({
     );
   const ratio = Math.min(
     1,
-    Math.max(0, Number(a.recommended) / Math.max(Number(a.total), 1)),
+    Math.max(
+      0,
+      Number(a.total) > 0 ? Number(a.recommended) / Number(a.total) : 0,
+    ),
   );
   return (
     <span className="flex flex-col gap-1.5">
@@ -129,7 +132,7 @@ export async function Figure({
       >
         <span
           className="block h-full rounded-full bg-status-recommended-bar"
-          style={{ width: `${Math.round(ratio * 100)}%` }}
+          style={{ width: `${ratio * 100}%` }}
         />
       </span>
     </span>

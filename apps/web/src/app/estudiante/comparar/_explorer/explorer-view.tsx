@@ -933,13 +933,16 @@ export async function ExplorerViewSection({
 
         <section aria-labelledby="resultados" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <h2
-              id="resultados"
-              tabIndex={-1}
-              className="font-display text-lg font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-            >
-              {t("count", { count: view.rows.length })}
-            </h2>
+            <div className="flex flex-col gap-1">
+              <h2
+                id="resultados"
+                tabIndex={-1}
+                className="font-display text-lg font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              >
+                {t("count", { count: view.rows.length })}
+              </h2>
+              <AnalysisCoverageSummary coverage={view.analysisCoverage} />
+            </div>
             {view.rows.length || q.compare.length ? (
               <CompareAction view={view} path={path} />
             ) : null}
@@ -974,7 +977,6 @@ export async function ExplorerViewSection({
                   <UnanalyzedList rows={pending} view={view} path={path} />
                 ) : null}
               </DestinationRows>
-              <AnalysisCoverageSummary coverage={view.analysisCoverage} />
             </>
           ) : (
             <EmptyResults view={view} path={path} unread={unread.offer} />

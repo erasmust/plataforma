@@ -9,6 +9,7 @@ import {
   explorerView,
   parseExplorerQuery,
 } from "./explorer";
+import { Figure } from "./explorer-parts";
 import { ExplorerViewSection } from "./explorer-view";
 import type { CourseFit } from "./fit";
 
@@ -179,6 +180,34 @@ describe("destinations chosen to compare (M6-20)", () => {
     expect(await render({ q: "zzz" })).not.toContain("Marca dos o tres");
   });
 
+  it("shares only fully matching sourced dates from the same call", async () => {
+    const shared = await render(both);
+    expect(shared).toContain("Plazos comunes a los 2 destinos");
+    expect(shared.match(/Hasta el 20 de diciembre/g)).toHaveLength(1);
+    for (const override of [
+      { callId: "different" },
+      { callTitle: "Otra" },
+      ...[
+        { endsAt: "2026-12-21" },
+        { sourceQuote: "Otra cita" },
+        { sourceUrl: "https://other.example" },
+      ].map((change) => ({ callDeadlines: [deadline(change)] })),
+    ]) {
+      const other = item("br", "Brno");
+      const html = await render(both, {
+        screening: [
+          item("bo", "Bolonia"),
+          {
+            ...other,
+            offers: other.offers.map((o) => ({ ...o, ...override })),
+          },
+        ],
+      });
+      expect(html).not.toContain("Plazos comunes");
+      expect(html.match(/<q /g)).toHaveLength(2);
+    }
+  });
+
   it("hides equal deadlines in «Solo lo que cambia», whatever their key", async () => {
     const changes = (over: object) =>
       render(
@@ -224,4 +253,21 @@ describe("an attempt older than the selection (M6-20)", () => {
       "no se pudo completar y es anterior a tu selección actual",
     );
   });
+});
+
+it("keeps fractional proportions in the credit bar even below one credit", async () => {
+  const figure = await Figure({
+    row: {
+      analysis: {
+        kind: "resultado",
+        recommended: "0.125",
+        total: "0.8",
+        system: "ECTS",
+        href: "/",
+      },
+    },
+    size: "large",
+  });
+  const html = await new Response(await renderToReadableStream(figure)).text();
+  expect(html).toContain("width:15.625%");
 });
