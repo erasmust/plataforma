@@ -1,15 +1,27 @@
 /**
- * Student area navigation (M6-02). Only sections with real data are listed;
- * new ones are added here when their package in PLAN.md is done.
+ * The sidebar, drawer and command palette share the same routes (M7-04).
  */
 export type StudentNavKey =
-  "home" | "explorer" | "engine" | "proposals" | "deadlines" | "documents";
-export type StudentNavGroup = "prepare" | "process";
+  | "home"
+  | "explorer"
+  | "courses"
+  | "deadlines"
+  | "sources"
+  | "engine"
+  | "proposals"
+  | "documents";
+export type StudentNavGroup = "mobility" | "tools";
 
 export type StudentNavItem = {
   key: StudentNavKey;
   href: string;
   group: StudentNavGroup;
+  keywords?:
+    | "explorerKeywords"
+    | "coursesSectionKeywords"
+    | "deadlinesKeywords"
+    | "sourcesKeywords"
+    | "engineKeywords";
 };
 
 export const STUDENT_DOCUMENTS_PATH = "/estudiante/documentos";
@@ -18,18 +30,49 @@ export const STUDENT_HOME_PATH = "/estudiante";
 export const STUDENT_CONTEXT_PATH = "/estudiante/contexto";
 export const STUDENT_COURSES_PATH = "/estudiante/asignaturas";
 
-export const STUDENT_NAV: readonly StudentNavItem[] = [
-  { key: "home", href: STUDENT_HOME_PATH, group: "prepare" },
-  { key: "explorer", href: "/estudiante/comparar", group: "prepare" },
-  { key: "engine", href: "/estudiante/analisis", group: "prepare" },
-  { key: "proposals", href: "/estudiante/propuestas", group: "process" },
-  { key: "deadlines", href: STUDENT_DEADLINES_PATH, group: "process" },
-  { key: "documents", href: STUDENT_DOCUMENTS_PATH, group: "process" },
-];
+export function studentNavigation(
+  degreePath?: string | null,
+): readonly StudentNavItem[] {
+  return [
+    { key: "home", href: STUDENT_HOME_PATH, group: "mobility" },
+    {
+      key: "explorer",
+      href: "/estudiante/comparar",
+      group: "mobility",
+      keywords: "explorerKeywords",
+    },
+    {
+      key: "courses",
+      href: STUDENT_COURSES_PATH,
+      group: "mobility",
+      keywords: "coursesSectionKeywords",
+    },
+    {
+      key: "deadlines",
+      href: STUDENT_DEADLINES_PATH,
+      group: "mobility",
+      keywords: "deadlinesKeywords",
+    },
+    {
+      key: "sources",
+      href: degreePath ?? "/catalogo",
+      group: "mobility",
+      keywords: "sourcesKeywords",
+    },
+    {
+      key: "engine",
+      href: "/estudiante/analisis",
+      group: "tools",
+      keywords: "engineKeywords",
+    },
+    { key: "proposals", href: "/estudiante/propuestas", group: "tools" },
+    { key: "documents", href: STUDENT_DOCUMENTS_PATH, group: "tools" },
+  ];
+}
 
 export const STUDENT_NAV_GROUPS: readonly StudentNavGroup[] = [
-  "prepare",
-  "process",
+  "mobility",
+  "tools",
 ];
 
 function normalize(pathname: string): string {

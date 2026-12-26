@@ -14,8 +14,8 @@ import {
   isNavItemActive,
   STUDENT_CONTEXT_PATH,
   STUDENT_HOME_PATH,
-  STUDENT_NAV,
   STUDENT_NAV_GROUPS,
+  type StudentNavItem,
   type StudentNavKey,
 } from "./navigation";
 
@@ -40,6 +40,16 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
     <svg {...ICON_PROPS} aria-hidden="true">
       <circle cx="10" cy="10" r="7" />
       <path d="M12.8 7.2 11.2 11.2 7.2 12.8 8.8 8.8z" />
+    </svg>
+  ),
+  courses: (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12" />
+    </svg>
+  ),
+  sources: (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <path d="M3 3h4v14H3zM7 5h4v12H7zM11 5l4-1 3 12-4 1z" />
     </svg>
   ),
   engine: (
@@ -67,23 +77,31 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
 };
 
 const GROUP_LABEL = {
-  prepare: "groupPrepare",
-  process: "groupProcess",
+  mobility: "groupMobility",
+  tools: "groupTools",
 } as const;
+
+type SidebarProps = {
+  context: StudentContextSummary | null;
+  navigation: readonly StudentNavItem[];
+};
 
 function SidebarContent({
   context,
+  navigation,
   pathname,
-}: {
-  context: StudentContextSummary | null;
+  onNavigate,
+}: SidebarProps & {
   pathname: string;
+  onNavigate?: () => void;
 }) {
   const t = useTranslations("StudentShell");
-  const contextActive = pathname.startsWith(STUDENT_CONTEXT_PATH);
+  const contextActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
   return (
     <div className="flex min-h-full flex-col gap-6 px-4 pt-7 pb-6">
       <Link
         href={STUDENT_HOME_PATH}
+        onNavigate={onNavigate}
         className="self-start rounded-md px-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Logotipo label={t("logoLabel")} />
@@ -96,13 +114,15 @@ function SidebarContent({
               {t(GROUP_LABEL[group])}
             </p>
             <ul className="flex flex-col gap-0.5">
-              {STUDENT_NAV.filter((item) => item.group === group).map(
-                (item) => {
+              {navigation
+                .filter((item) => item.group === group)
+                .map((item) => {
                   const active = isNavItemActive(pathname, item.href);
                   return (
                     <li key={item.key}>
                       <Link
                         href={item.href}
+                        onNavigate={onNavigate}
                         aria-current={active ? "page" : undefined}
                         className={cn(
                           "flex min-h-10 items-center gap-3 rounded-md border px-2.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -116,8 +136,7 @@ function SidebarContent({
                       </Link>
                     </li>
                   );
-                },
-              )}
+                })}
             </ul>
           </div>
         ))}
@@ -126,6 +145,7 @@ function SidebarContent({
       <div className="mt-auto flex flex-col gap-4 border-t pt-4">
         <Link
           href={STUDENT_CONTEXT_PATH}
+          onNavigate={onNavigate}
           aria-current={contextActive ? "page" : undefined}
           className={cn(
             "flex flex-col gap-0.5 rounded-md border px-3 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -139,7 +159,7 @@ function SidebarContent({
           </span>
           {context ? (
             <>
-              <span className="text-sm">
+              <span className="text-sm [overflow-wrap:anywhere]">
                 {[context.institution, context.degree]
                   .filter(Boolean)
                   .join(" · ")}
@@ -187,6 +207,7 @@ function SidebarContent({
         </div>
         <Link
           href="/cuenta/seguridad"
+          onNavigate={onNavigate}
           className="px-1 text-sm text-accent-text underline underline-offset-2 hover:text-accent-hover"
         >
           {t("accountSecurity")}
@@ -202,14 +223,54 @@ function SidebarContent({
  * Student frame navigation: a fixed sidebar from 1024 px and a top bar with a
  * modal drawer below it. Both render the same content.
  */
-export function StudentSidebar({
-  context,
-}: {
-  context: StudentContextSummary | null;
-}) {
+export function StudentSidebar(props: SidebarProps) {
   const t = useTranslations("StudentShell");
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const focusScrollTop = useRef(0);
+
+  useEffect(() => {
+    const desktop = sidebar.current;
+    const panel = drawer.current;
+    if (!desktop || !panel) return;
+    const observer = new ResizeObserver(() => {
+      if (!panel.open) return;
+      // Hiding a modal with CSS alone leaves the rest of the page inert.
+      if (desktop.clientWidth) {
+        panel.close();
+        desktop
+          .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+          ?.focus();
+        return;
+      }
+
+      const focused = panel.querySelector(":focus-visible");
+      if (!focused) return;
+      // Respect scrolling since focus. A taller drawer can itself clamp
+      // scrollTop, and a passive wheel event can arrive after the scroll.
+      const maxScroll = panel.scrollHeight - panel.clientHeight;
+      if (panel.scrollTop !== Math.min(focusScrollTop.current, maxScroll))
+        return;
+      focusScrollTop.current = panel.scrollTop;
+      const box = focused.getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      // The visible part of a zoomed page can be shorter than the dialog.
+      const view = window.visualViewport;
+      const top = view ? Math.max(bounds.top, view.offsetTop) : bounds.top;
+      const bottom = view
+        ? Math.min(bounds.bottom, view.offsetTop + view.height)
+        : bounds.bottom;
+      if (box.height > bottom - top) return;
+      if (box.bottom > bottom)
+        panel.scrollTop += Math.ceil(box.bottom - bottom);
+      else if (box.top < top) panel.scrollTop -= Math.ceil(top - box.top);
+      focusScrollTop.current = panel.scrollTop;
+    });
+    observer.observe(desktop);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
 
   // Close the drawer after navigating.
   useEffect(() => {
@@ -254,11 +315,14 @@ export function StudentSidebar({
       <dialog
         ref={drawer}
         aria-label={t("navLabel")}
+        onFocusCapture={(event) => {
+          focusScrollTop.current = event.currentTarget.scrollTop;
+        }}
         onClick={(event) => {
           // A click on the backdrop (the dialog itself) closes it.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-0 h-full max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
+        className="m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
       >
         <div className="flex justify-end px-3 pt-3">
           <button
@@ -281,11 +345,18 @@ export function StudentSidebar({
             </svg>
           </button>
         </div>
-        <SidebarContent context={context} pathname={pathname} />
+        <SidebarContent
+          {...props}
+          pathname={pathname}
+          onNavigate={() => drawer.current?.close()}
+        />
       </dialog>
 
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block">
-        <SidebarContent context={context} pathname={pathname} />
+      <aside
+        ref={sidebar}
+        className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block"
+      >
+        <SidebarContent {...props} pathname={pathname} />
       </aside>
     </>
   );
