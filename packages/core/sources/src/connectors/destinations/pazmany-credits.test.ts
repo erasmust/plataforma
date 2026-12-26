@@ -1480,9 +1480,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.17");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.18");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.17",
+      "pazmany-itk-pdf-norm@1.3.18",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

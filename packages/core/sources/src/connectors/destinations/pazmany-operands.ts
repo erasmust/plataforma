@@ -18,13 +18,23 @@ const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}$
 export const annotatedAlternative = `${conjunction} ?(?:(?:ECTS|${otherUnit})${unitEnd}|${initialOperand}(?<operands>.*))`;
 
 const unit = new RegExp(`^${creditUnit}$`, "iu");
-const terminalCredit = new RegExp(`^${unitToken}$`, "iu");
+// Short labels also occur in descriptions. Only credit modifiers can
+// intervene between an amount and its unit in this form.
+const creditAdjective =
+  /(?:optional|elective|additional|extra|transferable|local|regional|foreign|performance|US)/
+    .source;
+const creditModifier = new RegExp(`^${creditAdjective}$`, "i");
+const creditPrefix = new RegExp(
+  String.raw`^(?:${creditUnit}${unitEnd}|\( ?((?:${creditAdjective} ){0,3})${creditUnit} ?\))`,
+  "iu",
+);
 const hours = /^(?:hours?|hrs?|h)$/i;
 const workloadUnit =
   /^(?:sessions?|days?|lectures?|workshops?|activit(?:y|ies))$/i;
 const distributive = /for (?:each|every)/.source;
 const rateWord = new RegExp(`^(?:per|for|${distributive})$`, "i");
-const separator = new RegExp(`^(?:${conjunction}|${operatorChar}|[,:])$`, "iu");
+const separatorToken = `(?:${conjunction}|${operatorChar}|[,:])`;
+const separator = new RegExp(`^${separatorToken}$`, "iu");
 const punctuation = /^[.;!?]$/;
 // Consume both ends of a range together. Its dash cannot start an alternative.
 const range = `${number}(?: ?(?:[-−‐‑‒–—]|to|bis) ?${number})*`;
@@ -82,60 +92,87 @@ const modifier = new RegExp(
 
 // Allow a short qualifier between the first amount and its unit, counting
 // each word even inside parentheses or compounds.
-function hasQualifiedUnit(
+function qualifiedUnitEnd(
   phrase: string,
   kind: "workload" | "credit",
-): boolean {
+): number | undefined {
   const amount = firstAmount.exec(phrase);
-  if (!amount) return false;
+  if (!amount) return;
   let rest = phrase.slice(amount[0].length).trimStart();
   let count = 0;
   while (rest) {
-    if (kind === "credit" && terminalCredit.test(rest)) return true;
+    const offset = phrase.length - rest.length;
+    if (kind === "credit") {
+      const credit = creditPrefix.exec(rest);
+      if (credit) {
+        const enclosed = credit[1]?.match(words)?.length ?? 0;
+        if (count + enclosed > 3) return;
+        return offset + credit[0].length;
+      }
+    }
     const token = modifier.exec(rest)?.[0];
-    if (!token) return false;
-    if (hours.test(token) || workloadUnit.test(token))
-      return kind === "workload";
+    if (!token) return;
+    if (kind === "workload" && (hours.test(token) || workloadUnit.test(token)))
+      return offset + token.length;
     for (const [part] of token.matchAll(words)) {
       if (
         ++count > 3 ||
+        (kind === "credit" && !creditModifier.test(part)) ||
         unit.test(part) ||
         period.test(part) ||
         rateWord.test(part) ||
         separator.test(part)
       )
-        return false;
+        return;
     }
     rest = rest.slice(token.length).trimStart();
   }
-  return false;
 }
 
 function detachedSlash(phrase: string, index: number) {
   return phrase[index - 1] === " " && phrase[index + 1] === " ";
 }
 
-// For a short label, look only beyond the complete group. A coordination
-// inside a denominator or a sentence mentioning credits is not enough.
+// Each outer separator must introduce a complete credit amount. Skip the
+// initial group and balanced notes without reading their inner coordinations.
 function hasExternalCredit(phrase: string) {
   const ends = groupEnds(phrase);
   const end = ends.get(0);
   if (end === undefined) return false;
-  const tail = phrase.slice(end + 1);
-  const [join] = tail.matchAll(tokens);
-  if (!join || !separator.test(join[0])) return false;
-  if (join[0] === "/" && !detachedSlash(tail, join.index)) return false;
-  let amount = tail.slice(join.index + join[0].length).trimStart();
-  if (amount.startsWith("(") || amount.startsWith("[")) {
-    const open = phrase.length - amount.length;
-    if (ends.get(open) !== phrase.length - 1) return false;
-    amount = amount.slice(1, -1).trim();
-  }
-  return hasQualifiedUnit(amount, "credit");
+  const join = new RegExp(separatorToken, "iuy");
+  const skipSpace = (i: number) => (phrase[i] === " " ? i + 1 : i);
+  const closes: number[] = [];
+  let cursor = skipSpace(end + 1);
+  do {
+    join.lastIndex = cursor;
+    if (!join.test(phrase)) return false;
+    if (phrase[cursor] === "/" && !detachedSlash(phrase, cursor)) return false;
+    cursor = skipSpace(join.lastIndex);
+    while (phrase[cursor] === "(" || phrase[cursor] === "[") {
+      const close = ends.get(cursor);
+      if (close === undefined) return false;
+      closes.push(close);
+      cursor = skipSpace(cursor + 1);
+    }
+
+    const length = qualifiedUnitEnd(phrase.slice(cursor), "credit");
+    if (length === undefined) return false;
+    cursor = skipSpace(cursor + length);
+    // A group can enclose one amount or several joined amounts.
+    for (;;) {
+      const note = ends.get(cursor);
+      if (note !== undefined) cursor = skipSpace(note + 1);
+      if (cursor !== closes.at(-1)) break;
+      closes.pop();
+      cursor = skipSpace(cursor + 1);
+    }
+  } while (cursor < phrase.length);
+  return closes.length === 0;
 }
 
 function vetoesCredit(phrase: string, pending: boolean): boolean {
-  if (pending && !hasQualifiedUnit(phrase, "workload")) return true;
+  if (pending && qualifiedUnitEnd(phrase, "workload") === undefined)
+    return true;
   const nextAmount = new RegExp(` ?${signedAmount}`, "iy");
   const ends = groupEnds(phrase);
   const notes: Group[] = [];
