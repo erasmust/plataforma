@@ -215,6 +215,7 @@ describe("FU-04 · bilingual credit evidence", () => {
   it("stops at independent prose and preserves doubt for an adjacent expression", async () => {
     for (const tail of [
       plain("Example: Other, 9 hp"),
+      plain("A note about the course"),
       plain("Valid From: February 08, 2031") +
         translation("Nätverk, 9 högskolepoäng"),
       "<aside><p>+ 2 hp</p></aside>",
@@ -227,6 +228,33 @@ describe("FU-04 · bilingual credit evidence", () => {
     expect(
       (await inspect(marked() + translation("Nätverk, 9 hp"))).evidence,
     ).toEqual(withheld("unlocatable_evidence"));
+    const continued = translation("Nätverk, 7,25 högskolepoäng") + plain("+ 2 hp");
+    expect((await inspect(marked() + continued)).evidence).toEqual(
+      withheld("unparseable_credits", amount, "7,25 högskolepoäng\n+ 2 hp"),
+    );
+  });
+
+  it("does not use a title or a unit inside an independent nested block", async () => {
+    for (const body of [
+      `<aside>${plain()}</aside>${label()}`,
+      `<div class="huvudBenamning">${name}, 7,25<aside><p>hp</p></aside></div>`,
+      `<div class="huvudBenamning"><p>${name}, 7,25</p><p>hp</p></div>`,
+    ]) {
+      const observed = await inspect(body);
+      expect(observed.evidence.credits).toBeNull();
+      expect(observed.evidence.quotes).toEqual([]);
+    }
+  });
+
+  it("checks a continuation of a translated title even when its unit wraps", async () => {
+    const text = "Nätverk: grundkurs, 9<br>högskolepoäng";
+    const intact = await inspect(marked() + translation(text));
+    expect(intact.evidence).toEqual(withheld("conflicting_values", amount, "9\nhögskolepoäng"));
+    const removed = await inspect(marked() + translation(
+      `${text}<span class="examiner"> + 2 hp sample@example.invalid</span>`,
+    ));
+    expect(removed.evidence).toEqual(withheld("unlocatable_evidence"));
+    expect(removed.projection.text).not.toMatch(/example\.invalid|\+ 2/);
   });
 
   it("keeps a removed translated operand out of the quotes and fingerprints", async () => {
