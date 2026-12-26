@@ -159,7 +159,7 @@ function SidebarContent({
           </span>
           {context ? (
             <>
-              <span className="text-sm">
+              <span className="text-sm [overflow-wrap:anywhere]">
                 {[context.institution, context.degree]
                   .filter(Boolean)
                   .join(" · ")}
@@ -228,19 +228,47 @@ export function StudentSidebar(props: SidebarProps) {
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   const sidebar = useRef<HTMLElement>(null);
+  const focusScrollTop = useRef(0);
 
-  // CSS can hide a modal without releasing the rest of the page from inertness.
   useEffect(() => {
     const desktop = sidebar.current;
-    if (!desktop) return;
+    const panel = drawer.current;
+    if (!desktop || !panel) return;
     const observer = new ResizeObserver(() => {
-      if (!drawer.current?.open || !desktop.clientWidth) return;
-      drawer.current.close();
-      desktop
-        .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
-        ?.focus();
+      if (!panel.open) return;
+      // Hiding a modal with CSS alone leaves the rest of the page inert.
+      if (desktop.clientWidth) {
+        panel.close();
+        desktop
+          .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+          ?.focus();
+        return;
+      }
+
+      const focused = panel.querySelector(":focus-visible");
+      if (!focused) return;
+      // Respect scrolling since focus. A taller drawer can itself clamp
+      // scrollTop, and a passive wheel event can arrive after the scroll.
+      const maxScroll = panel.scrollHeight - panel.clientHeight;
+      if (panel.scrollTop !== Math.min(focusScrollTop.current, maxScroll))
+        return;
+      focusScrollTop.current = panel.scrollTop;
+      const box = focused.getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      // The visible part of a zoomed page can be shorter than the dialog.
+      const view = window.visualViewport;
+      const top = view ? Math.max(bounds.top, view.offsetTop) : bounds.top;
+      const bottom = view
+        ? Math.min(bounds.bottom, view.offsetTop + view.height)
+        : bounds.bottom;
+      if (box.height > bottom - top) return;
+      if (box.bottom > bottom)
+        panel.scrollTop += Math.ceil(box.bottom - bottom);
+      else if (box.top < top) panel.scrollTop -= Math.ceil(top - box.top);
+      focusScrollTop.current = panel.scrollTop;
     });
     observer.observe(desktop);
+    observer.observe(panel);
     return () => observer.disconnect();
   }, []);
 
@@ -287,11 +315,14 @@ export function StudentSidebar(props: SidebarProps) {
       <dialog
         ref={drawer}
         aria-label={t("navLabel")}
+        onFocusCapture={(event) => {
+          focusScrollTop.current = event.currentTarget.scrollTop;
+        }}
         onClick={(event) => {
           // A click on the backdrop (the dialog itself) closes it.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-0 h-full max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
+        className="m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
       >
         <div className="flex justify-end px-3 pt-3">
           <button
