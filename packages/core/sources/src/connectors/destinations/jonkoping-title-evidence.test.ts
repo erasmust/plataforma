@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { parse as parseHtml, serialize } from "parse5";
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
 import { jonkopingConnector } from "./jonkoping.ts";
@@ -25,7 +26,8 @@ async function inspect(body: string, title = heading) {
   };
   const result = await extractDocument(input, extractionProfile);
   const quotes = result.fragments.filter(({ field }) => field === "title");
-  return { result, quotes, root: parse(html), input };
+  // Original CSS paths include browser-inserted elements such as tbody.
+  return { result, quotes, root: parse(serialize(parseHtml(html))), input };
 }
 
 function expectMissing({
@@ -87,6 +89,8 @@ describe("FU-04 · course title evidence", () => {
     [example + marked(), ".huvudBenamning"],
     [labelled(), "dd"],
     [example + labelled(), "dd"],
+    [`<h2>Metadata</h2><p>Course code: SYN401</p>${labelled()}`, "dd"],
+    [`<p>${subject}, 6 hp</p><h2>Metadata</h2>${labelled()}`, "dd"],
     [`<p>Course title: ${subject}</p>`, "p"],
     [`<table><tr><th>Course title</th><td>${subject}</td></tr></table>`, "td"],
     [
@@ -109,12 +113,30 @@ describe("FU-04 · course title evidence", () => {
     `<div lang="sv-SE">${marked()}</div>`,
     labelled('<span role="note">Other</span>'),
     marked('<span lang="sv">Modeller</span>'),
+    "<dl><dt>Course title</dt><dd>Graphs</dd><dd>Models</dd></dl>",
+    '<p class="huvudBenamning">Graphs  and Models, 6 hp</p>',
+    "<p>Course title: Course</p>",
+    '<p class="huvudBenamning">Graphs, 6</p><aside>hp</aside>',
+    `<p>See <span class="huvudBenamning">${subject}, 6 hp</span></p>`,
+    `<h2>Course literature</h2>${labelled()}`,
     `<h2>Course literature</h2>${marked()}`,
+    `<h1>${subject}</h1>`,
     marked() + marked("Other"),
     labelled() + labelled("Other"),
     marked() + labelled("Other"),
   ])("withholds ambiguous or unrelated evidence in %s", async (body) => {
     expectMissing(await inspect(body));
+  });
+
+  it("ignores independent labels and translated headings around a real title", async () => {
+    const body = `<aside>${labelled("Other")}</aside>
+      <p lang="sv" class="huvudBenamning">Modeller, 6 hp</p>
+      ${marked()}<h2>Course literature</h2>${labelled("Book")}`;
+    expectLocated(await inspect(body), "main > p:not([lang])");
+  });
+
+  it("withholds conflicting primary headings and labelled titles", async () => {
+    expectMissing(await inspect(labelled("Other"), subject));
   });
 
   it("does not borrow a title from a removed staff block", async () => {
