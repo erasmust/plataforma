@@ -110,7 +110,7 @@ const STUDENT_WORK = new RegExp(
   "i",
 );
 const MODULE_TOPIC = new RegExp(
-  `^(?:(?:Thema|Topic): |The module (?:covers|includes|introduces) |Das Modul (?:vermittelt|behandelt|umfasst) )${STUDY_OBJECT}(?: durch ${ACTIVITY.source})?\\.$`,
+  `^(?:(?:Thema|Topic): |(?:Unterricht|Vorlesung|Übungen) über |The module (?:covers|includes|introduces) |Das Modul (?:vermittelt|behandelt|umfasst) )${STUDY_OBJECT}(?: durch ${ACTIVITY.source})?\\.$`,
   "i",
 );
 const GERMAN_NOTICE =

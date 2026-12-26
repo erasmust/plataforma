@@ -1615,6 +1615,28 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     expect(projection?.partial).toBe(true);
   });
 
+  it("GuardBrief requires a complete topic after a teaching activity", async () => {
+    const lesson = "Unterricht über Algorithmen.";
+    const { result, projection } = await checkPdfEvidence(
+      [
+        [
+          ...base,
+          "Dozent/-in: Ficticio Uno",
+          lesson,
+          "Unterricht über Ficticio.",
+          "Unterricht über Datenmodelle mit Ficticio.",
+          "Ficticio Dos (Vertretung)",
+          ...next,
+        ],
+      ],
+      "contents",
+      [{ page: 1, text: lesson }],
+    );
+    expect(result.fields.contents).toBe(lesson);
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(projection?.partial).toBe(true);
+  });
+
   it("withholds an ambiguous continuation but preserves a subsequent academic sentence", async () => {
     const more = "Studierende validieren die Modelle.";
     const input = {
@@ -1850,7 +1872,7 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       expect(result.fields.languages).toEqual([]);
       expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
       expect(fingerprint.normalizerVersion).toBe(
-        normalizer.version + "+partial",
+        `${normalizer.version}+partial`,
       );
       const renamed = await computeFingerprints(
         {
@@ -2188,7 +2210,7 @@ describe("FU-08 · qualified teaching language", () => {
     const rows = lead.split("\n");
     await checkConditionalLanguage(
       [[englishMethods, ...rows, statement]],
-      [{ page: 1, text: lead + "\n" + statement }],
+      [{ page: 1, text: `${lead}\n${statement}` }],
     );
     await checkConditionalLanguage(
       [
@@ -2296,7 +2318,7 @@ describe("FU-08 · qualified teaching language", () => {
   ])("%s keeps both pages of a teaching alternative", async (id, tail) => {
     const german = id.endsWith("DE");
     const opening = german
-      ? declaration + "."
+      ? `${declaration}.`
       : "The teaching language is English.";
     await checkConditionalLanguage(
       [
