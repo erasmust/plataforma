@@ -680,8 +680,7 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   box-shadow: none;
 }
 
-.home-evidence,
-.home-course {
+.home-evidence {
   transition: opacity 0.18s ease;
 }
 
@@ -689,8 +688,37 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   opacity: 0.55;
 }
 
-[data-hl-active] .home-course:not([data-hl]) {
-  opacity: 0.4;
+/*
+ * Credit ring of «Tu semestre»: the arcs move to the new destination, and the
+ * course under the pointer or the focus grows. The rows carry the same mark as
+ * a bar, so the link never depends on colour.
+ */
+.home-arc {
+  stroke-width: 11px;
+}
+
+.home-arc[data-hl] {
+  stroke-width: 15px;
+}
+
+[data-hl-active] .home-arc:not([data-hl]) {
+  opacity: 0.35;
+}
+
+.home-course[data-hl] {
+  background: var(--background);
+  box-shadow: inset 3px 0 0 var(--action);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-arc {
+    transition:
+      stroke-dasharray 0.36s cubic-bezier(0.2, 0.8, 0.2, 1),
+      stroke-dashoffset 0.36s cubic-bezier(0.2, 0.8, 0.2, 1),
+      stroke 0.36s ease,
+      stroke-width 0.18s ease,
+      opacity 0.18s ease;
+  }
 }
 
 .home-row-head[data-hl],

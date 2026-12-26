@@ -13,8 +13,11 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  *   the highlight and dims the evidence at once (`data-home-pending`), until
  *   the new render arrives with the new URL.
  * - Linked courses: hovering or focusing a course in the balance, a matrix
- *   row or a cell marks the same course everywhere (`data-hl`), and the
- *   column of the cell.
+ *   row, a cell or an arc of the ring marks the same course everywhere
+ *   (`data-hl`), and the column of the cell.
+ * - Legend of the ring (`data-link-status`): hovering or focusing a status
+ *   marks its courses, and pressing it keeps them marked (`aria-pressed`), so
+ *   it also works by touch.
  */
 
 /** If the render never arrives (network error), stop pretending after this. */
@@ -44,6 +47,11 @@ export function HomeInteractions({
     if (!el) return;
     el.removeAttribute("data-home-pending");
     clearMarks(el, "data-pending-on");
+    // The courses of a status change with the destination.
+    for (const key of el.querySelectorAll("[data-link-status]"))
+      key.setAttribute("aria-pressed", "false");
+    clearMarks(el, "data-hl");
+    el.removeAttribute("data-hl-active");
     setPending(false);
   }, [search]);
 
@@ -67,6 +75,14 @@ export function HomeInteractions({
     const home = el;
 
     function onClick(event: MouseEvent) {
+      const key = (event.target as Element).closest("[data-link-status]");
+      if (key) {
+        const press = key.getAttribute("aria-pressed") !== "true";
+        for (const other of home.querySelectorAll("[data-link-status]"))
+          other.setAttribute("aria-pressed", String(press && other === key));
+        highlight(null);
+        return;
+      }
       if (
         event.defaultPrevented ||
         event.button !== 0 ||
@@ -91,17 +107,29 @@ export function HomeInteractions({
     function highlight(from: EventTarget | null) {
       clearMarks(home, "data-hl");
       const source =
-        from instanceof HTMLElement
-          ? from.closest<HTMLElement>("[data-link-row]")
-          : null;
+        (from instanceof Element
+          ? from.closest<HTMLElement | SVGElement>(
+              "[data-link-row], [data-link-status]",
+            )
+          : null) ??
+        home.querySelector<HTMLElement>(
+          '[data-link-status][aria-pressed="true"]',
+        );
       if (!source) {
         home.removeAttribute("data-hl-active");
         return;
       }
-      const row = source.dataset.linkRow;
-      for (const item of home.querySelectorAll(`[data-link-row="${row}"]`))
-        item.setAttribute("data-hl", "");
-      const col = source.dataset.col;
+      const { linkRow, linkStatus, col } = source.dataset;
+      const rows = linkStatus
+        ? [
+            ...home.querySelectorAll<HTMLElement>(
+              `li[data-course-status="${linkStatus}"]`,
+            ),
+          ].map((item) => item.dataset.linkRow)
+        : [linkRow];
+      for (const row of rows)
+        for (const item of home.querySelectorAll(`[data-link-row="${row}"]`))
+          item.setAttribute("data-hl", "");
       if (col !== undefined)
         for (const head of home.querySelectorAll(`[data-link-col="${col}"]`))
           head.setAttribute("data-hl", "");
