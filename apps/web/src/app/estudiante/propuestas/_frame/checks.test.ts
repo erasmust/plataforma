@@ -101,6 +101,175 @@ const find = (
       c.kind === kind && (!type || (c.kind === "norma" && c.type === type)),
   );
 
+describe("coverage of today's selection (M6-11)", () => {
+  const est = {
+    courseId: "est",
+    editionId: "e-est",
+    title: "Estadística II",
+    credits: "6",
+    system: "ECTS",
+  };
+  const ia = {
+    ...est,
+    courseId: "ia",
+    editionId: "e-ia",
+    title: "Inteligencia Artificial",
+  };
+  const coverage = (
+    selection: DraftChecksInput["selection"],
+    origins = [item("est", "6"), item("red", "6")],
+  ) =>
+    find(
+      draftChecks(
+        input({
+          selection,
+          blocks: origins.map((origin) => ({
+            originItems: [origin],
+            destinationItems: [item("ia", "6")],
+          })),
+        }),
+      ),
+      "seleccion",
+    );
+  const unknown = {
+    verdict: "no_se_puede_comprobar",
+    inBlocks: null,
+    total: null,
+    system: null,
+  };
+
+  it.each([
+    ["exact", input().selection.slice(0, 2), "12", "12", []],
+    ["surplus", [est], "6", "6", []],
+    ["partial", [est, ia], "6", "12", [ia.title]],
+    ["destination only", [ia], "0", "6", [ia.title]],
+    ["new edition", [{ ...est, editionId: "new" }], "0", "6", [est.title]],
+    [
+      "course id equals a block edition",
+      [{ ...ia, courseId: "e-est" }],
+      "0",
+      "6",
+      [ia.title],
+    ],
+    [
+      "edition id equals a block course",
+      [{ ...ia, editionId: "est" }],
+      "0",
+      "6",
+      [ia.title],
+    ],
+  ] as const)(
+    "counts only current origin editions: %s",
+    (_, selection, inBlocks, total, missing) => {
+      expect(coverage(selection)).toEqual({
+        kind: "seleccion",
+        verdict: missing.length ? "no_cumple" : "cumple",
+        system: "ECTS",
+        inBlocks,
+        total,
+        missing,
+      });
+    },
+  );
+
+  it("counts duplicates once on both sides, including edition-only items", () => {
+    expect(
+      coverage(
+        [est, { ...est, credits: "6.00" }, ia, ia],
+        [
+          item("est", "6.0", { courseId: null }),
+          item("est", "6"),
+          item("red", "15", { creditsSystem: "other" }),
+        ],
+      ),
+    ).toMatchObject({
+      verdict: "no_cumple",
+      inBlocks: "6",
+      total: "12",
+      missing: [ia.title],
+    });
+  });
+
+  it("preserves exact units in a different credit system beyond safe integers", () => {
+    const credits = "9007199254740993.000000000000000001";
+    expect(
+      coverage(
+        [
+          { ...est, credits, system: "hp" },
+          { ...ia, credits: "0.000000000000000001", system: "hp" },
+        ],
+        [item("est", credits, { creditsSystem: "hp" })],
+      ),
+    ).toMatchObject({
+      verdict: "no_cumple",
+      inBlocks: credits,
+      total: "9007199254740993.000000000000000002",
+      system: "hp",
+      missing: [ia.title],
+    });
+  });
+
+  it.each([
+    ["empty", []],
+    [
+      "missing guide",
+      [est, { ...ia, editionId: null, credits: null, system: null }],
+    ],
+    ["no current edition", [{ ...est, editionId: null }]],
+    ["no course", [{ ...est, courseId: "" }]],
+    ["two current editions", [est, { ...est, editionId: "second" }]],
+    ["shared edition", [est, { ...ia, editionId: est.editionId }]],
+    ["contradictory credits", [est, { ...est, credits: "5" }]],
+    ["mixed systems", [est, { ...ia, system: "hp" }]],
+  ] as const)(
+    "withholds a number for an ambiguous selection: %s",
+    (_, selection) => {
+      expect(coverage(selection)).toMatchObject(unknown);
+    },
+  );
+
+  it.each([null, "", "0", "0.00", "-1", "1e2", "6,0", "6.0000000000000000001"])(
+    "rejects invalid current credits %s",
+    (credits) => {
+      expect(coverage([{ ...est, credits }])).toMatchObject(unknown);
+    },
+  );
+  it.each(["", " ", "\u200B", "unknown", "mixed"])(
+    "rejects an unusable system %s even on both sides",
+    (system) => {
+      expect(
+        coverage(
+          [{ ...est, system }],
+          [item("est", "6", { creditsSystem: system })],
+        ),
+      ).toMatchObject(unknown);
+    },
+  );
+  it.each([
+    ["course only", item("est", "6", { editionId: null })],
+    ["another course", item("est", "6", { courseId: "red" })],
+    ["another system", item("est", "6", { creditsSystem: "hp" })],
+    ["another amount", item("est", "6.000000000000000001")],
+    ["excess scale", item("est", "6.0000000000000000001")],
+    ["invalid amount", item("est", "-6")],
+  ] as const)(
+    "does not hide conflicting evidence behind a valid block: %s",
+    (_, conflict) => {
+      expect(coverage([est], [item("est", "6"), conflict])).toMatchObject(
+        unknown,
+      );
+    },
+  );
+  it("reports all selected editions missing from an empty draft", () => {
+    expect(coverage([ia, est], [])).toMatchObject({
+      verdict: "no_cumple",
+      inBlocks: "0",
+      total: "12",
+      missing: [ia.title, est.title],
+    });
+  });
+});
+
 describe("draftChecks (M6-11, block 3)", () => {
   it("compares the blocks with today's selection", () => {
     expect(find(draftChecks(input()), "seleccion")).toEqual({
