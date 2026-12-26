@@ -44,16 +44,17 @@ function expectMissing({
 function expectLocated(
   { result, quotes, root }: Awaited<ReturnType<typeof inspect>>,
   selector: string,
+  name = subject,
 ) {
-  expect(result.fields.title).toBe(subject);
-  expect(quotes.map(({ text }) => text)).toEqual([subject]);
+  expect(result.fields.title).toBe(name);
+  expect(quotes.map(({ text }) => text)).toEqual([name]);
   const locator = quotes[0]?.locator;
   if (!locator?.selector) throw new Error("Missing original title selector");
   const matches = root.querySelectorAll(locator.selector);
   expect(matches).toHaveLength(1);
   expect(matches[0] === root.querySelector(selector)).toBe(true);
   expect(matches[0]?.text.slice(locator.startOffset, locator.endOffset)).toBe(
-    subject,
+    name,
   );
 }
 
@@ -275,6 +276,97 @@ describe("FU-04 · course title evidence", () => {
         expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
         expect(fp.fileSha256).not.toBe(baseline.fileSha256);
       }
+    },
+  );
+
+  const contact =
+    '<p class="examiner">Synthetic Reviewer audit-synth@example.invalid</p>';
+  const numericTitle = "A 2027 cohort: Graphs";
+  const numericParagraph = `<p class="huvudBenamning">${numericTitle}</p>`;
+  const wholeCopy = '<p class="course-credits examiner">8 hp</p>';
+
+  it.each([
+    numericParagraph,
+    '<p><span class="huvudBenamning">A <em>2027 cohort</em>: Graphs</span></p>',
+  ])(
+    "keeps both original citations after a separate contact before %s",
+    async (title) => {
+      const clean = await inspect(title);
+      const projection = await expectPublicCredit(clean, "dd");
+      const baseline = await computeFingerprints(clean.input, normalizer);
+      for (const prefix of [
+        contact,
+        contact + wholeCopy,
+        wholeCopy + contact,
+        contact + splitCopy,
+        splitCopy + contact,
+      ]) {
+        const observed = await inspect(prefix + title);
+        const { result, input } = observed;
+        expectLocated(observed, ".huvudBenamning", numericTitle);
+        expect(result.pii.totalRemoved).toBeGreaterThan(0);
+        expect(JSON.stringify(result)).not.toMatch(
+          /Synthetic Reviewer|audit-synth|8 hp/,
+        );
+        expect(await expectPublicCredit(observed, "dd")).toBe(projection);
+        expect(result.qualityReport.reasons).toEqual([]);
+        const fp = await computeFingerprints(input, normalizer);
+        expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+        expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+        expect(fp.normalizerVersion).toBe(normalizer.version);
+      }
+    },
+  );
+
+  it.each([
+    '<p class="huvudBenamning">and: extra component</p><p>+ 2 hp</p>',
+    '<p class="huvudBenamning">and: extra component</p><p>)</p><p>+</p><p>2 hp</p>',
+    `${numericParagraph}<p>+ 2 hp</p>`,
+    `<p>+ 2 hp</p>${numericParagraph}`,
+    `<p>)</p><p>+</p><p>2 hp</p>${numericParagraph}`,
+    '<p class="huvudBenamning">A 2027: Graphs</p>',
+    '<p><span class="huvudBenamning">A 2027 cohort</span>: Graphs</p>',
+    '<p><span class="huvudBenamning">A</span>: Graphs</p>',
+  ])(
+    "does not let a removed contact settle a possible cut before %s",
+    async (body) => {
+      const clean = await inspect(body);
+      const baseline = await computeFingerprints(clean.input, normalizer);
+      for (const prefix of [
+        wholeCopy + contact,
+        contact + splitCopy,
+        splitCopy + contact,
+      ]) {
+        const observed = await inspect(prefix + body);
+        const { result, input } = observed;
+        if (clean.result.fields.title === null) expectMissing(observed);
+        expect(result.fields.credits).toBeNull();
+        expect(result.fragments.filter((f) => f.field === "credits")).toEqual(
+          [],
+        );
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:credits:unlocatable_evidence",
+        );
+        const fp = await computeFingerprints(input, normalizer);
+        expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+      }
+    },
+  );
+
+  it.each(["8 hp", "8<br>hp", "+ 2 hp"])(
+    "keeps loose staff material %s under review before a numeric title",
+    async (value) => {
+      const { result, input } = await inspect(
+        `<p class="examiner">${value}</p>${numericParagraph}`,
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      expect(
+        (await computeFingerprints(input, normalizer)).normalizerVersion,
+      ).toBe(`${normalizer.version}+partial`);
     },
   );
 
