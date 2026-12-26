@@ -72,21 +72,38 @@ function compare(
     offers: conditions.map((row) => row.offer),
     asOf: "2026-10-01",
   };
-  const inventories = compareOfferInventories(
-    data,
-    conditions.map(({ scope }) => ({ scope, selection })),
-    current,
-  );
+  const requests = conditions.map(({ scope }) => ({ scope, selection }));
+  const inventories = compareOfferInventories(data, requests, current);
   return inventories.map((inventory, index) => {
-    if (inventory.status === "not_analyzed") return inventory;
+    const request = requests[index];
+    if (!request) throw Error("Unexpected inventory");
+    if (inventory.status === "not_analyzed") return { ...inventory, request };
     const filter = sites[index]?.[2];
     if (!filter || filter === "expired") throw Error("Unexpected inventory");
-    return { ...inventory, filter };
+    return { ...inventory, request, filter };
   });
+}
+
+function unreviewed(selection?: readonly string[]) {
+  const request = { scope, selection };
+  const [inventory] = compareOfferInventories(
+    {
+      conditions: [],
+      captures: [],
+      editions: [],
+      publications: [],
+      links: [],
+    },
+    [request],
+    { context, offers: [offer()], asOf: "2026-10-01" },
+  );
+  if (inventory?.status !== "not_analyzed") throw Error("Unexpected review");
+  return { ...inventory, request };
 }
 
 describe("D39 destinations hidden by the applied filter", () => {
   it("accepts identical duplicates but rejects conflicting filters on one reference", () => {
+    const request = { scope };
     const inventories = compareOfferInventories(
       {
         conditions: [review()],
@@ -95,7 +112,7 @@ describe("D39 destinations hidden by the applied filter", () => {
         publications: [],
         links: [],
       },
-      [{ scope }, { scope }],
+      [request, request],
       { context, offers: [offer()], asOf: "2026-10-01" },
     );
     const [first, repeated] = inventories;
@@ -106,8 +123,8 @@ describe("D39 destinations hidden by the applied filter", () => {
     for (const filter of filters) {
       for (const other of filters) {
         const rows = [
-          { ...first, filter },
-          { ...repeated, filter: other },
+          { ...first, request, filter },
+          { ...repeated, request, filter: other },
         ];
         if (filter === other)
           expect(countDestinationsHiddenByMissingData(rows)).toBe(
@@ -149,27 +166,42 @@ describe("D39 destinations hidden by the applied filter", () => {
     ]);
   });
 
-  it("does not count the requested destination without an accredited scope", () => {
-    const offers = compareOfferInventories(
-      {
-        conditions: [],
-        captures: [],
-        editions: [],
-        publications: [],
-        links: [],
-      },
-      [{ scope }],
-      { context, offers: [offer()], asOf: "2026-10-01" },
-    );
-    const pending = offers.map((row) => {
-      if (row.status === "ready") throw Error("Unexpected review");
-      return row;
+  it("distinguishes no accredited scope from a batch with zero hidden destinations", () => {
+    const pending = unreviewed();
+    expect(pending).toEqual({
+      status: "not_analyzed",
+      reason: "missing_review",
+      request: { scope, selection: undefined },
     });
-    expect(countDestinationsHiddenByMissingData(pending)).toBe(0);
-    expect(pending).toEqual([
-      { status: "not_analyzed", reason: "missing_review" },
-    ]);
+    expect(countDestinationsHiddenByMissingData([])).toBeNull();
+    expect(countDestinationsHiddenByMissingData([pending])).toBeNull();
+    const ruledOut = compare([["third", "north", "excluded_by_rule"]]);
+    expect(countDestinationsHiddenByMissingData([pending, ...ruledOut])).toBe(
+      0,
+    );
   });
+
+  it.each([{ selection: [] }, { selection: ["one"] }])(
+    "rejects an unreviewed selection $selection even alongside a countable batch",
+    ({ selection }) => {
+      const batch = compare([
+        ["first", "north", "missing_data"],
+        ["third", "north", "excluded_by_rule"],
+      ]);
+      const pending = unreviewed(selection);
+      expect(pending.reason).toBe("missing_review");
+      expect(
+        countDestinationsHiddenByMissingData([unreviewed(), ...batch]),
+      ).toBe(1);
+      expect(countDestinationsHiddenByMissingData([pending])).toBeNull();
+      expect(
+        countDestinationsHiddenByMissingData([pending, ...batch]),
+      ).toBeNull();
+      expect(
+        countDestinationsHiddenByMissingData([...batch, pending]),
+      ).toBeNull();
+    },
+  );
 
   it("does not promote empty or partial selections to batch evidence", () => {
     const missing = (selection?: readonly string[]) =>
@@ -180,6 +212,20 @@ describe("D39 destinations hidden by the applied filter", () => {
     expect(
       countDestinationsHiddenByMissingData([...missing(), ...missing([])]),
     ).toBeNull();
+  });
+
+  it("rejects a result paired with the wrong scope or request basis", () => {
+    const [batch] = compare([["first", "north", "missing_data"]]);
+    const [selected] = compare([["first", "north", "missing_data"]], []);
+    const [other] = compare([["first", "south", "missing_data"]]);
+    if (!batch || !selected || !other) throw Error("Missing inventory");
+    for (const row of [
+      { ...batch, request: other.request },
+      { ...batch, request: selected.request },
+      { ...selected, request: batch.request },
+    ]) {
+      expect(countDestinationsHiddenByMissingData([row])).toBeNull();
+    }
   });
 
   it("keeps exact destination identifiers and refuses to merge different periods", () => {
