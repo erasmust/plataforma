@@ -175,6 +175,48 @@ describe("FU-04 · course title evidence", () => {
     },
   );
 
+  const independentFields = [
+    ["Networks 2 A", '<p class="huvudBenamning">Networks 2 A</p>', ""],
+    ["Networks 2 A", labelled("Networks 2 A"), ""],
+    ["A", '<p class="huvudBenamning">A</p>', ""],
+    [subject, publicTitle, "<dl><dt>A 2027 cohort</dt><dd>Graphs</dd></dl>"],
+  ] as const;
+
+  it.each(
+    independentFields.flatMap(([name, title, metadata]) =>
+      ["6 hp", "8 hp", "6<br>hp", "8<br>hp"].map((copy) => ({
+        name,
+        title,
+        metadata,
+        copy,
+      })),
+    ),
+  )(
+    "keeps the public credit across $copy between $title and $metadata",
+    async ({ name, title, metadata, copy }) => {
+      const clean = await inspect(title + metadata);
+      const selector = "dl:last-of-type dd";
+      const projection = await expectPublicCredit(clean, selector);
+      const baseline = await computeFingerprints(clean.input, normalizer);
+      const observed = await inspect(
+        title + `<p class="course-credits examiner">${copy}</p>` + metadata,
+      );
+      const { result, input } = observed;
+      expect(result.fields.title).toBe(name);
+      expect(observed.quotes.map(({ text }) => text)).toEqual([name]);
+      expect(result.pii.totalRemoved).toBeGreaterThan(0);
+      expect(result.document.sections.map((s) => s.text)).toEqual(
+        clean.result.document.sections.map((s) => s.text),
+      );
+      expect(await expectPublicCredit(observed, selector)).toBe(projection);
+      expect(result.qualityReport.reasons).toEqual([]);
+      const fp = await computeFingerprints(input, normalizer);
+      expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+      expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+      expect(fp.normalizerVersion).toBe(normalizer.version);
+    },
+  );
+
   it.each([
     [publicTitle + credits, removedOperand],
     [
