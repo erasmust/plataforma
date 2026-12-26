@@ -23,7 +23,7 @@ export const STATUS_CELL: Record<CellStatus, string> = {
   fallido: "border-status-unconfirmed-border bg-status-unconfirmed-bg",
 };
 
-const PATHS: Record<CellStatus, React.ReactNode> = {
+const PATHS: Record<CellStatus | "a_revisar", React.ReactNode> = {
   recomendada: (
     <>
       <circle cx="8" cy="8" r="6.4" />
@@ -35,6 +35,13 @@ const PATHS: Record<CellStatus, React.ReactNode> = {
       <path d="M8 2.3l6 10.6H2z" />
       <path d="M8 6.6v3" />
       <path d="M8 11.6h.01" />
+    </>
+  ),
+  // An analysis to look at again: never the warning of «Condicional».
+  a_revisar: (
+    <>
+      <path d="M13.7 8.6a5.8 5.8 0 1 1-1.6-4.7l1.6 1.6" />
+      <path d="M13.8 2v3.6h-3.6" />
     </>
   ),
   sin_evaluar: (
@@ -69,7 +76,7 @@ export function StatusIcon({
   status,
   size = 13,
 }: {
-  status: CellStatus;
+  status: keyof typeof PATHS;
   size?: number;
 }) {
   return (

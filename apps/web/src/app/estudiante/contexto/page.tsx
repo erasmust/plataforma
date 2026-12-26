@@ -17,7 +17,7 @@ import type {
   ContextSelectedCourseSummary,
   ContextStudyPlanOption,
 } from "./profile-model";
-import { PrivacySection } from "./profile-sections";
+import { CRUMB_CLASS, PrivacySection } from "./profile-sections";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("StudentContext");
@@ -163,10 +163,7 @@ export default async function StudentContextPage() {
           aria-label={t("breadcrumbLabel")}
           className="flex items-center gap-2 text-sm text-muted-foreground"
         >
-          <Link
-            href="/estudiante"
-            className="rounded-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
+          <Link href="/estudiante" className={CRUMB_CLASS}>
             {t("breadcrumbHome")}
           </Link>
           <span aria-hidden="true">/</span>

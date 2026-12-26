@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
+import { SharedPageFrame } from "../../../estudiante/shell/student-frame";
 import { CatalogHeader } from "../../catalog-header";
 import { CourseGuides } from "../../course-guides";
 
@@ -60,23 +61,24 @@ export default async function CatalogDegreePage({
   if (!degree) notFound();
 
   return (
-    <div className="space-y-8">
-      <CatalogHeader
-        actor={actor}
-        title={degree.name}
-        parents={[
-          { href: "/catalogo", name: t("title") },
-          {
-            href: `/catalogo/${degree.institution.id}`,
-            name: degree.institution.name,
-          },
-        ]}
-      >
-        {t("coursesIntro")}
-      </CatalogHeader>
-      <Suspense fallback={<GuidesSkeleton />}>
-        <Guides plans={degree.plans} />
-      </Suspense>
-    </div>
+    <SharedPageFrame actor={actor}>
+      <div className="space-y-8">
+        <CatalogHeader
+          title={degree.name}
+          parents={[
+            { href: "/catalogo", name: t("title") },
+            {
+              href: `/catalogo/${degree.institution.id}`,
+              name: degree.institution.name,
+            },
+          ]}
+        >
+          {t("coursesIntro")}
+        </CatalogHeader>
+        <Suspense fallback={<GuidesSkeleton />}>
+          <Guides plans={degree.plans} />
+        </Suspense>
+      </div>
+    </SharedPageFrame>
   );
 }

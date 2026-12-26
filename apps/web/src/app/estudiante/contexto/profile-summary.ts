@@ -1,4 +1,5 @@
 import type { useTranslations } from "next-intl";
+import { formatAcademicYear } from "../_home/hero";
 import {
   type ContextDegreeOption,
   type ContextInstitutionOption,
@@ -32,7 +33,9 @@ export function buildProfileSummaryRows({
       (draft.degreeId ? t("summaryUnavailableValue") : ""),
     selectedPlan ? t("summaryPlanDetail", { plan: selectedPlan.code }) : null,
     selectedCohort
-      ? t("summaryCohortDetail", { cohort: selectedCohort.academicYear })
+      ? t("summaryCohortDetail", {
+          cohort: formatAcademicYear(selectedCohort.academicYear),
+        })
       : null,
   ].filter((part): part is string => Boolean(part));
 
@@ -55,7 +58,9 @@ export function buildProfileSummaryRows({
     {
       step: 2,
       label: t("stepLabel_academicYear"),
-      value: resolvedYear ?? t("academicYearUnknown"),
+      value: resolvedYear
+        ? formatAcademicYear(resolvedYear)
+        : t("academicYearUnknown"),
     },
     {
       step: 3,

@@ -1,16 +1,13 @@
-import { type Actor, authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-/** Route back through the catalogue, title and one line of context. */
+/** Route through the catalogue, title and one line of context. */
 export function CatalogHeader({
-  actor,
   title,
   parents = [],
   children,
 }: {
-  actor: Actor;
   title: string;
   parents?: readonly { href: string; name: string }[];
   children: ReactNode;
@@ -18,14 +15,6 @@ export function CatalogHeader({
   const t = useTranslations("PublicCatalog");
   return (
     <header>
-      {authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
-        <Link
-          href="/estudiante"
-          className="inline-block rounded-sm py-3 text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {t("backToStudent")}
-        </Link>
-      ) : null}
       {parents.length ? (
         <nav aria-label={t("breadcrumb")} className="mb-3">
           <ol className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">

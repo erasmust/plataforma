@@ -10,6 +10,7 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { formatAcademicYear } from "../_home/hero";
 import {
   type AccreditedPeriod,
   availablePeriodFilters,
@@ -1094,7 +1095,7 @@ export function OriginCoursesSelector({
                   {t("detailAcademicYearLabel")}
                 </dt>
                 <dd className="font-data text-foreground">
-                  {modal.course.academicYear}
+                  {formatAcademicYear(modal.course.academicYear)}
                 </dd>
               </div>
               <div>

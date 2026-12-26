@@ -2,6 +2,7 @@ import { getPublicInstitution } from "@ea/institutions";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
+import { SharedPageFrame } from "../../estudiante/shell/student-frame";
 import { CatalogHeader } from "../catalog-header";
 import { CatalogLinks } from "../catalog-links";
 
@@ -24,21 +25,22 @@ export default async function CatalogInstitutionPage({
   if (!institution) notFound();
 
   return (
-    <div className="space-y-8">
-      <CatalogHeader
-        actor={actor}
-        title={institution.name}
-        parents={[{ href: "/catalogo", name: t("title") }]}
-      >
-        {t("degreesIntro")}
-      </CatalogHeader>
-      <CatalogLinks
-        kind="degrees"
-        items={institution.degrees.map(({ id, name }) => ({
-          href: `/catalogo/${institution.id}/${id}`,
-          name,
-        }))}
-      />
-    </div>
+    <SharedPageFrame actor={actor}>
+      <div className="space-y-8">
+        <CatalogHeader
+          title={institution.name}
+          parents={[{ href: "/catalogo", name: t("title") }]}
+        >
+          {t("degreesIntro")}
+        </CatalogHeader>
+        <CatalogLinks
+          kind="degrees"
+          items={institution.degrees.map(({ id, name }) => ({
+            href: `/catalogo/${institution.id}/${id}`,
+            name,
+          }))}
+        />
+      </div>
+    </SharedPageFrame>
   );
 }

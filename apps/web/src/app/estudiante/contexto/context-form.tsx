@@ -46,10 +46,11 @@ import {
 } from "./profile-model";
 import { readProfileSaveResponse } from "./profile-save";
 import {
-  LINK_CLASS,
+  CRUMB_CLASS,
   PrivacySection,
   ProfileAnswers,
   ProfileCourses,
+  TOUCH_LINK_CLASS,
 } from "./profile-sections";
 import { buildProfileSummaryRows } from "./profile-summary";
 import { StepFields } from "./step-fields";
@@ -514,7 +515,7 @@ export function StudentContextForm({
         aria-label={t("breadcrumbLabel")}
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
-        <Link href="/estudiante" className={LINK_CLASS}>
+        <Link href="/estudiante" className={CRUMB_CLASS}>
           {t("breadcrumbHome")}
         </Link>
         <span aria-hidden="true">/</span>
@@ -535,13 +536,10 @@ export function StudentContextForm({
             <p>{statusMessage}</p>
             {saved ? (
               <div className="mt-1 flex flex-wrap gap-x-5">
-                <Link href="/estudiante" className={`py-2 ${LINK_CLASS}`}>
+                <Link href="/estudiante" className={TOUCH_LINK_CLASS}>
                   {t("backToStudent")}
                 </Link>
-                <Link
-                  href="/estudiante/comparar"
-                  className={`py-2 ${LINK_CLASS}`}
-                >
+                <Link href="/estudiante/comparar" className={TOUCH_LINK_CLASS}>
                   {t("nextCompareLink")}
                 </Link>
               </div>

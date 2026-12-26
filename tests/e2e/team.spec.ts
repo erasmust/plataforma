@@ -145,7 +145,7 @@ test("regenerating backup codes invalidates the previous ones (S-06)", async ({
   await expect(
     page.getByRole("heading", {
       name: "Nuevos códigos de respaldo generados",
-      level: 1,
+      level: 2,
     }),
   ).toBeVisible();
   await expect(

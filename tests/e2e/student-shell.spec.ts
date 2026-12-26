@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
+import { grantTeamRole } from "@ea/identity";
 import { expect, type Page } from "@playwright/test";
+import pg from "pg";
 import {
   expectPath,
   newEmail,
@@ -239,6 +241,112 @@ test.describe("student frame (M6-02)", () => {
     await input.fill("fuentes");
     await page.keyboard.press("Enter");
     await expectPath(page, "/catalogo");
+  });
+});
+
+test.describe("one frame for the whole student product", () => {
+  test("a student keeps the menu, the search and the left edge in every section", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signUpAndVerify(page, newEmail());
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+    for (const path of [
+      "/estudiante/comparar",
+      "/estudiante/asignaturas",
+      "/estudiante/analisis",
+      "/estudiante/propuestas",
+      "/estudiante/documentos",
+      "/estudiante/plazos",
+      "/catalogo",
+      "/cuenta/seguridad",
+    ]) {
+      await page.goto(path);
+      await expect(nav).toBeVisible();
+      await expect(page.getByRole("main")).toHaveCount(1);
+      await expect(page.getByRole("banner")).toHaveCount(0);
+      await expect(heading).toBeVisible();
+      // The page itself, not its title: an empty state can be a padded card.
+      const content = page.locator("main > div > div:last-child > :visible");
+      expect((await content.first().boundingBox())?.x, path).toBe(280);
+    }
+
+    const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });
+    expect((await logo.boundingBox())?.x).toBe(12);
+    const security = page.getByRole("link", { name: "Seguridad de la cuenta" });
+    await expect(security).toHaveAttribute("aria-current", "page");
+    await expect(heading).toHaveText("Seguridad de la cuenta");
+    await expectNoAxeViolations(page);
+    for (const width of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          ),
+        )
+        .toBeLessThanOrEqual(0);
+    }
+    const confirm = page.getByRole("checkbox");
+    const box = await confirm.boundingBox();
+    expect(box?.width).toBe(20);
+    expect(box?.height).toBe(20);
+    const label = await page.locator("label", { has: confirm }).boundingBox();
+    expect(label?.height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(
+      page.getByRole("dialog", { name: "Buscar en tu área" }),
+    ).toBeVisible();
+  });
+
+  test("a visitor never sees the student menu", async ({ page }) => {
+    await page.goto("/catalogo");
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Catálogo público", level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(page.locator('a[href^="/estudiante"]')).toHaveCount(0);
+    await page.goto("/cuenta/seguridad");
+    await expectPath(page, "/entrar");
+  });
+
+  test("someone in the team who is not a student never sees the student menu", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await grantTeamRole({ email });
+    const db = new pg.Pool({
+      connectionString: process.env.DATABASE_ADMIN_URL,
+    });
+    try {
+      const { rowCount } = await db.query(
+        `UPDATE identity.membership SET revoked_at = now()
+         WHERE role = 'student' AND user_id =
+           (SELECT id FROM identity."user" WHERE email = $1)`,
+        [email],
+      );
+      expect(rowCount).toBe(1);
+    } finally {
+      await db.end();
+    }
+    for (const [path, title] of [
+      ["/catalogo", "Catálogo público"],
+      ["/cuenta/seguridad", "Seguridad de la cuenta"],
+    ] as const) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("heading", { name: title, level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByRole("banner")).toBeVisible();
+      await expect(
+        page.getByRole("navigation", { name: "Principal" }),
+      ).toHaveCount(0);
+      await expect(page.locator('a[href^="/estudiante"]')).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /Busca/ })).toHaveCount(0);
+    }
   });
 });
 

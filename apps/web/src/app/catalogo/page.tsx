@@ -1,6 +1,7 @@
 import { listPublicInstitutions } from "@ea/institutions";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../lib/access";
+import { SharedPageFrame } from "../estudiante/shell/student-frame";
 import { CatalogHeader } from "./catalog-header";
 import { CatalogLinks } from "./catalog-links";
 
@@ -16,17 +17,17 @@ export default async function CatalogPage() {
     getTranslations("PublicCatalog"),
   ]);
   return (
-    <div className="space-y-8">
-      <CatalogHeader actor={actor} title={t("title")}>
-        {t("intro")}
-      </CatalogHeader>
-      <CatalogLinks
-        kind="institutions"
-        items={institutions.map(({ id, name }) => ({
-          href: `/catalogo/${id}`,
-          name,
-        }))}
-      />
-    </div>
+    <SharedPageFrame actor={actor}>
+      <div className="space-y-8">
+        <CatalogHeader title={t("title")}>{t("intro")}</CatalogHeader>
+        <CatalogLinks
+          kind="institutions"
+          items={institutions.map(({ id, name }) => ({
+            href: `/catalogo/${id}`,
+            name,
+          }))}
+        />
+      </div>
+    </SharedPageFrame>
   );
 }
