@@ -1,6 +1,5 @@
 import type { HTMLElement } from "node-html-parser";
 import type { StructuredTextItem } from "unpdf";
-import type { HtmlCreditFormat } from "./html-credit-values.ts";
 
 export type DocumentFormat = "html" | "pdf" | "xlsx";
 
@@ -215,6 +214,45 @@ export type GuardedHtmlSelector = {
   /** Use the preceding heading when HTML5 splits the matched block across siblings. */
   citePreviousHeading?: boolean;
 };
+
+export type SelectorMatch = {
+  text: string;
+  selector: string | null;
+  section: string | null;
+};
+
+export type SoleCredit = { text: string; locator: FragmentLocator };
+
+export type ParsedHtmlResult = {
+  creditEvidenceInterrupted?: boolean;
+  codeEvidenceInterrupted?: boolean;
+  /** FU-09 only. Internal proof for one retained pair, never a public path. */
+  courseCreditAnchor?: { pair: KeyValuePair; selector: string };
+  document: StructuredDocument;
+  /** FU-09 only. Include the plan in the general text, never in field decisions. */
+  sectionsWithProgrammes?: StructuredSection[];
+  checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
+  /** FU-09 only. A relative credit anchor cannot repair a damaged identity. */
+  hasCreditIdentity?: (clean: StructuredDocument, sole?: SoleCredit) => boolean;
+  checkCourseSections?: (clean: StructuredDocument) => {
+    interrupted: Set<string>;
+    fields: Set<ExtractedFieldName>;
+    partial: boolean;
+    evidence: StructuredDocument;
+  };
+  querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
+  textAnchors?: Map<string, RawHtmlSectionAnchors>;
+};
+
+/**
+ * Select by profile rule before parsing. A dedicated field can use "single"
+ * (unit optional), while a mixed annotation requires "unit_required".
+ * "with_workload" also permits parenthesized hours after a credit unit.
+ * Reserve "equal_pair" for a dual label that explicitly warrants two
+ * equivalent bare numbers. The slash alone never establishes equivalence.
+ */
+export type HtmlCreditFormat =
+  "single" | "unit_required" | "with_workload" | "equal_pair";
 
 export type HtmlCreditOptions = {
   htmlCreditFormat: HtmlCreditFormat;

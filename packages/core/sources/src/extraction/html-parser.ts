@@ -28,16 +28,20 @@ import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
   ExtractedFieldName,
-  FragmentLocator,
   GuardedHtmlSelector,
   HtmlTextAnchor,
   KeyValuePair,
+  ParsedHtmlResult,
   PiiProfileRules,
   QualityIssue,
   RawHtmlSectionAnchors,
+  SelectorMatch,
+  SoleCredit,
   StructuredDocument,
   StructuredSection,
 } from "./types.ts";
+
+export type { ParsedHtmlResult, SelectorMatch } from "./types.ts";
 
 const HEADING_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6"]);
 const BLOCK_TAGS = new Set([
@@ -91,35 +95,6 @@ export const MAX_HTML_DEPTH = 128;
 
 const CHARSET_FROM_HEADER = /charset\s*=\s*["']?([a-z0-9._-]+)["']?/i;
 const META_CHARSET = /<meta[^>]+charset\s*=\s*["']?([a-z0-9._-]+)["']?/i;
-
-export type SelectorMatch = {
-  text: string;
-  selector: string | null;
-  section: string | null;
-};
-
-type SoleCredit = { text: string; locator: FragmentLocator };
-
-export type ParsedHtmlResult = {
-  creditEvidenceInterrupted?: boolean;
-  codeEvidenceInterrupted?: boolean;
-  /** FU-09 only. Internal proof for one retained pair, never a public path. */
-  courseCreditAnchor?: { pair: KeyValuePair; selector: string };
-  document: StructuredDocument;
-  /** FU-09 only. Include the plan in the general text, never in field decisions. */
-  sectionsWithProgrammes?: StructuredSection[];
-  checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
-  /** FU-09 only. A relative credit anchor cannot repair a damaged identity. */
-  hasCreditIdentity?: (clean: StructuredDocument, sole?: SoleCredit) => boolean;
-  checkCourseSections?: (clean: StructuredDocument) => {
-    interrupted: Set<string>;
-    fields: Set<ExtractedFieldName>;
-    partial: boolean;
-    evidence: StructuredDocument;
-  };
-  querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
-  textAnchors?: Map<string, RawHtmlSectionAnchors>;
-};
 
 function normalizeEncodingLabel(
   raw: string | null | undefined,

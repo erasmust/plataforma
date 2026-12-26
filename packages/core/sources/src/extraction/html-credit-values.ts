@@ -3,16 +3,9 @@ import {
   parseBareCreditValue,
   type UnitBoundCreditParseResult,
 } from "./credits.ts";
+import type { HtmlCreditFormat } from "./types.ts";
 
-/**
- * Select by profile rule before parsing. A dedicated field can use "single"
- * (unit optional), while a mixed annotation requires "unit_required".
- * "with_workload" also permits parenthesized hours after a credit unit.
- * Reserve "equal_pair" for a dual label that explicitly warrants two
- * equivalent bare numbers. The slash alone never establishes equivalence.
- */
-export type HtmlCreditFormat =
-  "single" | "unit_required" | "with_workload" | "equal_pair";
+export type { HtmlCreditFormat } from "./types.ts";
 
 // Keep everything through the last digit of the amount for parseBareCreditValue.
 // In particular, never strip a sign, an operator or a preceding operand.

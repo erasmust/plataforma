@@ -4,7 +4,6 @@ import {
   isReviewableHtmlCredit,
   parseHtmlCreditValue,
 } from "./html-credit-values.ts";
-import type { ParsedHtmlResult, SelectorMatch } from "./html-parser.ts";
 import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
@@ -12,6 +11,8 @@ import type {
   FragmentLocator,
   HtmlCreditOptions,
   KeyValuePair,
+  ParsedHtmlResult,
+  SelectorMatch,
   StructuredDocument,
   StructuredSection,
 } from "./types.ts";
