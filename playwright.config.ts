@@ -2,7 +2,10 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { e2eSlot, testDatabaseEnv } from "./tests/test-database.ts";
 
-const { id, port: PORT, database, suffix } = e2eSlot();
+const { id, port: PORT, database } = e2eSlot();
+
+// Emails and stored files of this run, next to its report.
+const files = join(import.meta.dirname, ".tmp", id === 0 ? "" : `e2e/${id}`);
 
 // Set here so the web server, global setup and the test workers all see the
 // same values. Emails go to a file the tests read; all addresses used in the
@@ -13,13 +16,9 @@ Object.assign(process.env, {
     process.env.BETTER_AUTH_SECRET ?? "e2e-test-secret-0123456789abcdef01234",
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
   EMAIL_TRANSPORT: "file",
-  EMAIL_OUTBOX_FILE: join(
-    import.meta.dirname,
-    ".tmp",
-    `e2e-outbox${suffix}.jsonl`,
-  ),
+  EMAIL_OUTBOX_FILE: join(files, "e2e-outbox.jsonl"),
   FILES_DRIVER: "local",
-  FILES_LOCAL_DIR: join(import.meta.dirname, ".tmp", `e2e-files${suffix}`),
+  FILES_LOCAL_DIR: join(files, "e2e-files"),
 });
 
 export default defineConfig({
