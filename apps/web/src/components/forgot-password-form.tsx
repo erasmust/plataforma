@@ -1,18 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { AuthLink } from "./auth/auth-link";
+import { AuthPanel } from "./auth/auth-panel";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Button } from "./ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
@@ -62,66 +56,56 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{t("ForgotPassword.sentTitle")}</CardTitle>
-          <CardDescription>
-            {t("ForgotPassword.sentDescription")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <AuthPanel
+        title={t("ForgotPassword.sentTitle")}
+        description={t("ForgotPassword.sentDescription")}
+      >
+        <div className="flex flex-col gap-4">
           <p>{t("ForgotPassword.sentBody")}</p>
           <p className="text-sm">
-            <Link href="/entrar" className="underline">
+            <AuthLink href="/entrar">
               {t("ForgotPassword.backToSignIn")}
-            </Link>
+            </AuthLink>
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </AuthPanel>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("ForgotPassword.title")}</CardTitle>
-        <CardDescription>{t("ForgotPassword.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={onSubmit}
-          noValidate
-          className="flex flex-col gap-5"
-          aria-label={t("ForgotPassword.title")}
-        >
-          <FormErrorSummary errors={errors} id="recuperar-errores" />
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email">{t("Common.emailLabel")}</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              aria-invalid={errors?.fields?.email ? true : undefined}
-              aria-describedby={
-                errors?.fields?.email ? "email-error" : undefined
-              }
-            />
-            <FieldError id="email-error" message={errors?.fields?.email} />
-          </div>
-          <Button type="submit" disabled={pending}>
-            {pending
-              ? t("ForgotPassword.submitting")
-              : t("ForgotPassword.submit")}
-          </Button>
-          <p className="text-sm">
-            <Link href="/entrar" className="underline">
-              {t("ForgotPassword.backToSignIn")}
-            </Link>
-          </p>
-        </form>
-      </CardContent>
-    </Card>
+    <AuthPanel
+      title={t("ForgotPassword.title")}
+      description={t("ForgotPassword.description")}
+    >
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="flex flex-col gap-5"
+        aria-label={t("ForgotPassword.title")}
+      >
+        <FormErrorSummary errors={errors} id="recuperar-errores" />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">{t("Common.emailLabel")}</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            aria-invalid={errors?.fields?.email ? true : undefined}
+            aria-describedby={errors?.fields?.email ? "email-error" : undefined}
+          />
+          <FieldError id="email-error" message={errors?.fields?.email} />
+        </div>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending
+            ? t("ForgotPassword.submitting")
+            : t("ForgotPassword.submit")}
+        </Button>
+        <p className="text-sm">
+          <AuthLink href="/entrar">{t("ForgotPassword.backToSignIn")}</AuthLink>
+        </p>
+      </form>
+    </AuthPanel>
   );
 }
