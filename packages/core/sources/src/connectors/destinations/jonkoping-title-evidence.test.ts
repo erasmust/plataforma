@@ -92,6 +92,7 @@ describe("FU-04 · course title evidence", () => {
   const publicTitle = `<p class="huvudBenamning">${subject}</p>`;
   const bareAmount = '<p class="course-credits">6</p>';
   const removedOperand = '<p class="course-credits examiner">+ 2 hp</p>';
+  const splitCopy = '<p class="course-credits examiner">6<br>hp</p>';
 
   it.each([
     [publicTitle + credits, removedOperand],
@@ -106,6 +107,23 @@ describe("FU-04 · course title evidence", () => {
     [marked().replace("6 hp", "7,25 hp"), removedOperand],
     [publicTitle + bareAmount, '<p class="examiner course-credits">hp</p>'],
     [publicTitle + bareAmount, '<p class="examiner course-credits">CFU</p>'],
+    [
+      publicTitle + credits,
+      '<div class="examiner"><p class="course-credits">6</p><p class="course-credits">hp</p></div>',
+    ],
+    [
+      publicTitle + credits,
+      '<div class="course-credits examiner"><p data-field="course-code">6</p><p>hp</p></div>',
+    ],
+    [
+      publicTitle + credits,
+      '<div class="course-credits examiner"><p>6</p><p class="course-credits">hp</p></div>',
+    ],
+    [
+      publicTitle + credits,
+      '<p class="course-credits examiner">6<br>+ 2 hp</p>',
+    ],
+    [publicTitle + credits, splitCopy + removedOperand],
   ])(
     "withholds a cut credit in %s even when the removed part is marked as %s",
     async (body, removed) => {
@@ -213,6 +231,11 @@ describe("FU-04 · course title evidence", () => {
   });
 
   it.each([
+    splitCopy,
+    '<div class="examiner"><p class="course-credits">6<br>hp</p></div>',
+    '<div class="examiner"><div class="course-credits"><p>6</p><p>hp</p></div></div>',
+    '<div class="examiner"><div class="course-credits"><span>6</span><br><span>hp</span></div></div>',
+    '<div class="examiner"><p data-field="credits">8,5<br>högskolepoäng</p></div>',
     '<dl class="examiner"><dt>Credits</dt><dd>6 hp</dd></dl>',
     '<dl data-section="contact"><dt>Credits</dt><dd>8 hp</dd></dl>',
     '<p class="course-credits examiner">6 hp</p>',
@@ -228,6 +251,7 @@ describe("FU-04 · course title evidence", () => {
       const title = `<p class="huvudBenamning">${subject}</p>`;
       const clean = await inspect(title + credits, heading, "");
       const original = await expectPublicCredit(clean, "dd");
+      const baseline = await computeFingerprints(clean.input, normalizer);
       for (const body of [staff + title + credits, title + credits + staff]) {
         const observed = await inspect(body, heading, "");
         expectLocated(observed, "main > p.huvudBenamning");
@@ -237,6 +261,11 @@ describe("FU-04 · course title evidence", () => {
             "main > dl:not([class]):not([data-section]) dd",
           ),
         ).toBe(original);
+        const fp = await computeFingerprints(observed.input, normalizer);
+        expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+        expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+        expect(fp.normalizerVersion).toBe(normalizer.version);
+        expect(observed.result.pii.totalRemoved).toBeGreaterThan(0);
         expect(observed.result.qualityReport.reasons).toEqual([]);
       }
       const alone = await inspect(`${staff}${title}<p>6 hp</p>`, heading, "");
@@ -246,6 +275,36 @@ describe("FU-04 · course title evidence", () => {
       ).toEqual([]);
     },
   );
+
+  it("keeps both public citations around a removed split copy", async () => {
+    const observed = await inspect(publicTitle + credits + splitCopy);
+    const clean = await inspect(publicTitle + credits);
+    const { result, root } = observed;
+    expect(result.qualityReport.reasons).toEqual([]);
+    expect(result.fields.credits?.raw).toBe("6 hp");
+    const quotes = result.fragments.filter((f) => f.field === "credits");
+    expect(quotes.map((f) => f.text)).toEqual(["6 hp", "6 hp"]);
+    const fields = root.querySelectorAll("dd");
+    for (const [index, { locator, text }] of quotes.entries()) {
+      if (!locator.selector) throw new Error("Missing credit selector");
+      const nodes = root.querySelectorAll(locator.selector);
+      expect(nodes).toHaveLength(1);
+      expect(nodes[0] === fields[index]).toBe(true);
+      const section = result.document.sections.find(
+        (s) => s.heading === locator.section,
+      );
+      expect(section?.text.slice(locator.startOffset, locator.endOffset)).toBe(
+        text,
+      );
+    }
+    expect(quotes[0]?.locator.startOffset).not.toBe(
+      quotes[1]?.locator.startOffset,
+    );
+    expect(await normalizer.normalizeForCapture?.(observed.input)).toEqual({
+      text: await normalizer.normalize(clean.input),
+      partial: false,
+    });
+  });
 
   it.each([marked(), marked("Other").replace("6 hp", "9 hp")])(
     "keeps the original marked credit before a bibliographic copy %s",
@@ -258,6 +317,9 @@ describe("FU-04 · course title evidence", () => {
   );
 
   it.each([
+    `${credits}<p>+</p>${splitCopy}`,
+    `${credits}<p>+</p><p class="examiner">2</p>`,
+    `${credits}<p class="course-credits">6 <span class="examiner">2</span> hp</p>`,
     '<dl><dt>Credits</dt><dd>6 hp<span class="examiner"> + 2 hp</span></dd></dl>',
     '<p class="course-credits">6 <span class="examiner">hp</span></p>',
     `${credits}<p class="examiner">+ 2 hp</p>`,
