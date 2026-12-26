@@ -75,10 +75,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.9");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.9");
+    expect(lodzExtractionProfile.version).toBe("1.3.10");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.10");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.9",
+      "lodz-sylabus-html-norm@1.3.10",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,7 +95,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.9",
+      "rules@1.0.0+lodz-sylabus-html@1.3.10",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
@@ -2661,10 +2661,12 @@ describe("FU-10 · conditional languages and conflicting period evidence", () =>
   const buildLodzGuide = (options: {
     language?: string;
     periodCells?: string;
+    beforeBasics?: string;
     afterTable?: string;
   }) =>
     lodzInput(`<html><body><main>
       <div class="syllabus-name">Synthetic Software Verification</div>
+      ${options.beforeBasics ?? ""}
       <h2>Basic information</h2>
       <dl>
         <dt>Course code</dt><dd>W02-SYN-001</dd>
@@ -2757,20 +2759,81 @@ describe("FU-10 · conditional languages and conflicting period evidence", () =>
     expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
   });
 
-  it("keeps a public period when the lecturer section contains only staff", async () => {
-    const input = buildLodzGuide({
-      afterTable:
-        "<section><h2>Course Lecturer(s)</h2><p>PRIVATE_MARKER</p></section>",
-    });
-    const result = await extractDocument(input, lodzExtractionProfile);
-    assertStaffExcluded(
-      result,
-      await lodzConnector.normalizer.normalize(input),
-      ["PRIVATE_MARKER"],
-    );
-    expect(result.fields.period).toBe("Semester 3");
-    expect(result.qualityReport.needsReview).toBe(false);
-  });
+  it.each([
+    ["beforeBasics", ""],
+    ["afterTable", ""],
+    [
+      "afterTable",
+      "<section><h3>Teaching language</h3><p>English</p></section>",
+    ],
+  ] as const)(
+    "keeps uncertainty for a lecturer subsection at %s after %j",
+    async (position, preceding) => {
+      const sample = (marker: string) =>
+        buildLodzGuide({
+          [position]: `<section><h2>Teaching language</h2><p>English</p>
+            ${preceding}<section><h3>Course Lecturer(s)</h3>
+              <dl><dt>Period</dt><dd>${marker}</dd></dl>
+            </section></section>`,
+        });
+      const input = sample("PRIVATE_MARKER_A");
+      const result = await extractDocument(input, lodzExtractionProfile);
+      const { normalizer } = lodzConnector;
+      assertStaffExcluded(result, await normalizer.normalize(input), [
+        "PRIVATE_MARKER_A",
+        "Course Lecturer(s)",
+      ]);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.fields.period).toBeNull();
+      expect(result.qualityReport.reasons.toSorted()).toEqual([
+        "doubtful:languages:unlocatable_evidence",
+        "doubtful:period:unlocatable_evidence",
+      ]);
+      const first = await computeFingerprints(input, normalizer);
+      const second = await computeFingerprints(
+        sample("PRIVATE_MARKER_B"),
+        normalizer,
+      );
+      expect(first.normalizerVersion).toBe(
+        `${LODZ_NORMALIZER_VERSION}+partial`,
+      );
+      expect(first.fileSha256).not.toBe(second.fileSha256);
+      expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    ["language first", "OFFER STAFF"],
+    ["language last", "STAFF OFFER"],
+    [
+      "peer heading",
+      "<section><h2>Teaching language</h2><p>English</p><h2>Course Lecturer</h2><p>PRIVATE_MARKER</p></section>",
+    ],
+  ])(
+    "keeps independent language and period evidence with %s",
+    async (_, layout) => {
+      const offer =
+        "<section><h2>Teaching language</h2><p>English</p></section>";
+      const staff =
+        "<section><h3>Course Lecturer(s)</h3><p>PRIVATE_MARKER</p></section>";
+      const input = buildLodzGuide({
+        afterTable: layout.replace("OFFER", offer).replace("STAFF", staff),
+      });
+      const result = await extractDocument(input, lodzExtractionProfile);
+      assertStaffExcluded(
+        result,
+        await lodzConnector.normalizer.normalize(input),
+        ["PRIVATE_MARKER"],
+      );
+      expect(result.fields.period).toBe("Semester 3");
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(
+        (await computeFingerprints(input, lodzConnector.normalizer))
+          .normalizerVersion,
+      ).toBe(LODZ_NORMALIZER_VERSION);
+    },
+  );
 
   it("fails closed on conflicting period declarations with parity to AGH", async () => {
     const sample = buildLodzGuide({

@@ -29,7 +29,7 @@ export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 export const LODZ_MIN_INTERVAL_SECONDS = 5;
 export const LODZ_DEFAULT_BASE_URL = "https://sylabus.p.lodz.pl";
 export const LODZ_LEGAL_NOTICE_URL = "https://p.lodz.pl/en/node/595";
-const LODZ_PROFILE_VERSION = "1.3.9";
+const LODZ_PROFILE_VERSION = "1.3.10";
 export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
 const LODZ_LANGUAGE_LABEL =
   /^(?:lecture\s+languages?|language\s+of\s+instruction|teaching\s+language)\b/i;
@@ -39,8 +39,9 @@ const LODZ_PROGRAMME_BOARD_EN =
 const LODZ_PROGRAMME_BOARD_PL =
   "przewodnicz(?:ący|ąca|acy|aca)(?:\\s*\\/\\s*(?:a|przewodnicz(?:ący|ąca|acy|aca))|\\s*\\(\\s*a\\s*\\))?\\s+rady\\s+(?:(?:programowej\\s+)?kierunku(?:\\s+studi[oó]w)?|programowej(?:\\s+studi[oó]w)?)";
 const LODZ_PROGRAMME_BOARD_ATOM = `(?:${LODZ_PROGRAMME_BOARD_EN}|${LODZ_PROGRAMME_BOARD_PL})`;
+const LODZ_TEACHING_ROLE = String.raw`(?:(?:course\s+)?(?:lecturer|instructor)|course\s+coordinator)(?:\s*\(\s*s\s*\)|s)?`;
 
-const LODZ_STAFF_ROLE_ATOM = `(?:${LODZ_PROGRAMME_BOARD_ATOM}|course\\s+coordinator(?:s)?|koordynator(?:zy)?\\s+(?:przedmiotu|kursu|modu[łl]u)|person\\s+responsible(?:\\s+for\\s+(?:the\\s+)?(?:course|subject|module|syllabus))?|osob[ay]\\s+odpowiedzialn(?:a|e)(?:\\s+za\\s+(?:przedmiot|kurs|modu[łl]|sylabus))?|academic\\s+teacher(?:s)?|nauczyciel(?:e)?\\s+akademic(?:ki|cy)|course\\s+instructor(?:\\(s\\)|s)?|prowadz(?:ący|ąca|acy|aca)(?:\\s+(?:przedmiot|zaj[ęe]cia|kurs|modu[łl]))?|lecturer(?:s)?|wyk[łl]adowc(?:a|y)|teaching\\s+staff|kadra\\s+dydaktyczna)`;
+const LODZ_STAFF_ROLE_ATOM = `(?:${LODZ_PROGRAMME_BOARD_ATOM}|${LODZ_TEACHING_ROLE}|koordynator(?:zy)?\\s+(?:przedmiotu|kursu|modu[łl]u)|person\\s+responsible(?:\\s+for\\s+(?:the\\s+)?(?:course|subject|module|syllabus))?|osob[ay]\\s+odpowiedzialn(?:a|e)(?:\\s+za\\s+(?:przedmiot|kurs|modu[łl]|sylabus))?|academic\\s+teacher(?:s)?|nauczyciel(?:e)?\\s+akademic(?:ki|cy)|prowadz(?:ący|ąca|acy|aca)(?:\\s+(?:przedmiot|zaj[ęe]cia|kurs|modu[łl]))?|wyk[łl]adowc(?:a|y)|teaching\\s+staff|kadra\\s+dydaktyczna)`;
 
 // Match the complete label first, including roles separated across line breaks.
 // For inline values only the first role and its delimiter are needed.
@@ -64,7 +65,7 @@ const LODZ_METHOD_COMPLEMENT = `(?:in (?:small )?groups|(?:on|of|about) ${LODZ_S
 const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?(?![\s\S])`;
 const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
 const LODZ_GENERIC_STAFF_HEADING = new RegExp(
-  `^(?:course\\s+coordinators?|lecturers?|course\\s+instructor(?:\\(s\\)|s)?|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,
+  `^(?:${LODZ_TEACHING_ROLE}|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,
   "iu",
 );
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
@@ -351,6 +352,9 @@ export const lodzExtractionProfile: ConnectorExtractionProfile = {
   },
   pii: {
     ...lodzBase.pii,
+    htmlAmbiguousLanguageStaffHeadings: [
+      /^(?:course\s+lecturers?|instructors?)\b/iu,
+    ],
     preserveCleanHtmlPunctuation: {
       labelPatterns: [LODZ_LANGUAGE_LABEL],
       sectionHeadingPatterns: [LODZ_LANGUAGE_LABEL],
