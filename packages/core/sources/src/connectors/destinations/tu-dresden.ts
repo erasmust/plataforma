@@ -221,16 +221,19 @@ const LANGUAGE_SWITCH = new RegExp(
   String.raw`\b(?:it\s+(?:(?:${MODAL.source}|is)\s+)?(?:also\s+)?(?:be\s+)?(?:switch(?:es|ed)?|change[sd]?)\s+to|sie\s+(?:wechselt\s+(?:zu|auf)|wird\s+auf\s+[^.!?]+\s+umgestellt))\b`,
   "i",
 );
-// A multiword subject must itself look like a name. An activity such as
-// "The lab will be used ..." is independent of the language declaration.
 const SUBSTITUTE_USE = new RegExp(
-  String.raw`(?:^|[.!?]\s+)[\p{L}\p{M}’'-]+\s+(?:\p{Lu}[\p{L}\p{M}’'-]*\s+){0,2}(?:${PASSIVE_USE}|(?:wird|kann)\s+[^.!?]*?verwendet)\b`,
-  "u",
+  String.raw`(?:^|[.!?]\s+)((?:[\p{L}\p{M}’'-]+\s+){1,3})(?:${PASSIVE_USE}|(?:wird|kann)\s+[^.!?]*?verwendet)\b`,
+  "giu",
 );
 
 function continuesStatement(rest: string) {
   if (!rest) return false;
-  if (LANGUAGE_SWITCH.test(rest) || SUBSTITUTE_USE.test(rest)) return true;
+  if (LANGUAGE_SWITCH.test(rest)) return true;
+  // Only the subject needs a case check. A multiword activity such as
+  // "The lab will be used ..." is independent of the language declaration.
+  for (const [, subject] of rest.matchAll(SUBSTITUTE_USE)) {
+    if (subject && !/\s\p{Ll}/u.test(subject)) return true;
+  }
   // Resolve an explicit alternative even in a sentence of its own.
   const alternative =
     /\b(?:it|sie)\s+(?:switches|changes|wechselt|(?:may|can)\s+(?:also\s+)?be|is|ist)\b/i;

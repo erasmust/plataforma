@@ -2039,6 +2039,7 @@ describe("FU-08 · qualified teaching language", () => {
     "French is used on request.",
     "Scots is used on request.",
     "Scots will be used on request.",
+    "SCOTS WILL BE USED ON REQUEST.",
     "Scots may also be used.",
     "Scots can be used instead.",
     "Scots will be\nused upon request.",
