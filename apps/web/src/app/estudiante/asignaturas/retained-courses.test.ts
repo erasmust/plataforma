@@ -34,6 +34,82 @@ afterEach(() => {
 const current = { id: "current", code: "CUR" };
 const other = { id: "other", code: "ALT" };
 
+it("distinguishes an unidentified retained choice from a choice outside the known plan", async () => {
+  vi.stubGlobal("React", React);
+  data.context.mockResolvedValue({
+    ok: true,
+    context: {
+      institutionId: "issuer",
+      degreeId: "degree",
+      studyPlanId: current.id,
+      originCourseIds: ["unknown", "outside", "member"],
+      academicYear: "2031-32",
+      updatedAt: new Date(0),
+    },
+  });
+  data.plans.mockResolvedValue({
+    plans: [current, other],
+    institution: { name: "Universidad de Ejemplo" },
+  });
+  data.choices.mockResolvedValue([]);
+  data.members.mockImplementation(async (planId: string) =>
+    planId === current.id
+      ? [{ course: { id: "member" } }]
+      : [{ course: { id: "outside" } }],
+  );
+  data.summaries.mockResolvedValue([
+    {
+      courseId: "member",
+      code: "M",
+      title: "Ejemplo del plan",
+      creditsValue: "3",
+      creditsSystem: "ECTS",
+    },
+    {
+      courseId: "outside",
+      code: "O",
+      title: "Ejemplo de otro plan",
+      creditsValue: "6",
+      creditsSystem: "ECTS",
+    },
+  ]);
+
+  const result = await StudentOriginCoursesPage();
+
+  expect(result.props.courses).toEqual([]);
+  expect(result.props.initialSelection).toEqual([
+    "unknown",
+    "outside",
+    "member",
+  ]);
+  expect(result.props.unavailableCourses).toEqual([
+    {
+      courseId: "unknown",
+      code: null,
+      title: null,
+      outsidePlan: false,
+      creditsValue: null,
+      creditsSystem: null,
+    },
+    {
+      courseId: "outside",
+      code: "O",
+      title: "Ejemplo de otro plan",
+      outsidePlan: true,
+      creditsValue: null,
+      creditsSystem: null,
+    },
+    {
+      courseId: "member",
+      code: "M",
+      title: "Ejemplo del plan",
+      outsidePlan: false,
+      creditsValue: null,
+      creditsSystem: null,
+    },
+  ]);
+});
+
 for (const creditsValue of ["6", null]) {
   it.each([
     {
