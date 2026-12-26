@@ -45,4 +45,9 @@ describe("StudentAnalysis copy guard (I2-09, D05, M5)", () => {
       "No hubo lectura automática",
     );
   });
+
+  it("never counts the guides of a block: it may join several, or quote only one side", () => {
+    const { readingLayer, readingKind } = messages.StudentMotorBlocks;
+    expect(`${readingLayer} ${readingKind}`).not.toMatch(/\bdos\b|ambas/i);
+  });
 });

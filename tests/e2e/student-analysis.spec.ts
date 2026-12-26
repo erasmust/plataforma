@@ -493,10 +493,10 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(rules).toContainText("Comprobación automática");
   await expect(rules.getByRole("listitem")).toHaveCount(3);
   await expect(
-    detail.getByRole("heading", { name: "Qué enlaza las dos guías" }),
+    detail.getByRole("heading", { name: "Qué relaciona la lectura" }),
   ).toBeVisible();
   await expect(detail).toContainText(
-    "Lectura automática de las dos guías. Sus citas están comprobadas en el texto original.",
+    "Lectura automática. Las citas mostradas están comprobadas en el texto original.",
   );
   await expect(steps).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/\bIA\b/);
