@@ -48,13 +48,12 @@ import {
   type PresetLanguage,
   type ProfileDraft,
   type ProfileStep,
-  resolveAcademicYear,
-  resolveLanguages,
   type StepValidationError,
   suggestedAcademicYears,
   validateStep,
 } from "./profile-model";
 import { readProfileSaveResponse } from "./profile-save";
+import { buildProfileSummaryRows } from "./profile-summary";
 
 export type {
   ContextDegreeOption,
@@ -536,61 +535,25 @@ export function StudentContextForm({
     ? planCohortById.get(draft.planCohortId)
     : undefined;
 
-  const summaryRows = useMemo(() => {
-    const degreeParts = [
-      selectedDegree?.name ??
-        (draft.degreeId ? t("summaryUnavailableValue") : ""),
-      selectedPlan ? t("summaryPlanDetail", { plan: selectedPlan.code }) : null,
-      selectedCohort
-        ? t("summaryCohortDetail", { cohort: selectedCohort.academicYear })
-        : null,
-    ].filter((part): part is string => Boolean(part));
-
-    const resolvedYear = resolveAcademicYear(draft);
-    const resolvedLangs = resolveLanguages(draft);
-
-    return [
-      {
-        step: 0 as ProfileStep,
-        label: t("stepLabel_institution"),
-        value:
-          selectedInstitution?.name ??
-          (draft.institutionId ? t("summaryUnavailableValue") : ""),
-      },
-      {
-        step: 1 as ProfileStep,
-        label: t("stepLabel_degree"),
-        value: degreeParts.join(" · "),
-      },
-      {
-        step: 2 as ProfileStep,
-        label: t("stepLabel_academicYear"),
-        value: resolvedYear ?? t("academicYearUnknown"),
-      },
-      {
-        step: 3 as ProfileStep,
-        label: t("stepLabel_period"),
-        value: draft.period
-          ? t("periodOption", { value: draft.period })
-          : t("optionalUnselected"),
-      },
-      {
-        step: 4 as ProfileStep,
-        label: t("stepLabel_languages"),
-        value:
-          resolvedLangs.length > 0
-            ? resolvedLangs.join(", ")
-            : t("languagesEmpty"),
-      },
-    ];
-  }, [
-    draft,
-    selectedCohort,
-    selectedDegree,
-    selectedInstitution,
-    selectedPlan,
-    t,
-  ]);
+  const summaryRows = useMemo(
+    () =>
+      buildProfileSummaryRows({
+        draft,
+        selectedInstitution,
+        selectedDegree,
+        selectedPlan,
+        selectedCohort,
+        t,
+      }),
+    [
+      draft,
+      selectedCohort,
+      selectedDegree,
+      selectedInstitution,
+      selectedPlan,
+      t,
+    ],
+  );
 
   const showSubmitAsReview =
     (fromReview && !(step === 0 && !draft.degreeId)) || step === 4;
