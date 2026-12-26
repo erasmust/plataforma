@@ -212,8 +212,26 @@ test.describe("student drawer resizing", () => {
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
       await expect(profile).toContainText(`DEMO-ORIG-${run}`);
       await panel.getByRole("link", { name: "Documentos" }).press("Tab");
-      await expect(profile).toBeFocused();
-      await expect(profile).toBeInViewport({ ratio: 1 });
+      async function expectProfileInView() {
+        await expect(profile).toBeFocused();
+        await expect(profile).toBeInViewport({ ratio: 1 });
+        // Rotation can zoom the page while the loading placeholder is wide.
+        // IntersectionObserver alone only checks the layout viewport.
+        await expect
+          .poll(() =>
+            profile.evaluate((link) => {
+              const { top, bottom } = link.getBoundingClientRect();
+              const view = window.visualViewport;
+              if (!view) return false;
+              return (
+                top >= view.offsetTop && bottom <= view.offsetTop + view.height
+              );
+            }),
+          )
+          .toBe(true);
+        expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+      }
+      await expectProfileInView();
 
       // A wheel event at the top edge does not move the drawer.
       if (!loading) await panel.dispatchEvent("wheel", { deltaY: -1 });
@@ -222,16 +240,13 @@ test.describe("student drawer resizing", () => {
         { width: 844, height: 390 },
       ]) {
         await page.setViewportSize(viewport);
-        await expect(profile).toBeInViewport({ ratio: 1 });
-        await expect(profile).toBeFocused();
-        expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+        await expectProfileInView();
       }
       if (loading) {
         await expect(placeholder).toBeVisible();
         await page.clock.resume();
         await expect(placeholder).toHaveCount(0);
-        await expect(profile).toBeInViewport({ ratio: 1 });
-        await expect(profile).toBeFocused();
+        await expectProfileInView();
       } else {
         // Scrolling away deliberately takes precedence until focus changes.
         await page.mouse.move(100, 100);
@@ -244,7 +259,7 @@ test.describe("student drawer resizing", () => {
         await page.keyboard.press("Tab");
         await expect(profile).toBeFocused();
         await page.setViewportSize({ width: 844, height: 320 });
-        await expect(profile).toBeInViewport({ ratio: 1 });
+        await expectProfileInView();
       }
       await page.keyboard.press("Escape");
       await expect(open).toBeFocused();
