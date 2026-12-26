@@ -291,7 +291,7 @@ export function StudentSidebar(props: SidebarProps) {
           // A click on the backdrop (the dialog itself) closes it.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-0 h-full max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
+        className="m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-background p-0 text-foreground backdrop:bg-black/40 lg:hidden"
       >
         <div className="flex justify-end px-3 pt-3">
           <button
