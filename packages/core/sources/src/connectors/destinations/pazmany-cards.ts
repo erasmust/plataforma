@@ -26,7 +26,8 @@ function extensionAfter(operator: string, value: string) {
 const symbolExtension = extensionAfter(symbol, operand);
 const extension = `(?:${symbolExtension}|${extensionAfter(conjunction, operand)})`;
 const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
-const amount = String.raw`\d+(?:[.,]\d+)?(?: ?${unitToken})?`;
+const quantity = String.raw`\d+(?:[.,]\d+)?`;
+const amount = `${quantity}(?: ?${unitToken})?`;
 const valueEnd = String.raw` ?(?:\.?$|${extension})`;
 
 // A detached unit or a second amount can invalidate the preceding line even
@@ -35,6 +36,9 @@ export const pazmanyCreditContinuations = [
   new RegExp(`^${extension}`, "i"),
   /^[.,]\s*(?:$|\d)/,
   new RegExp(String.raw`^${otherUnit} ?\d`, "i"),
+  // An annotation after a second amount with its own unit cannot make
+  // the preceding number conclusive, even if the annotation is scrubbed.
+  new RegExp(String.raw`^${quantity} ?${unitToken} ?\(`, "i"),
   new RegExp(String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`, "i"),
   new RegExp(
     String.raw`^(?:ECTS|credit points?|${otherUnit}|\( ?${creditUnit} ?\))${valueEnd}`,

@@ -91,6 +91,28 @@ describe("private FU-06 course boundaries", () => {
   );
 
   it.each([true, false])(
+    "isolates a lost declaration within its own course (hidden first: %s)",
+    async (hiddenFirst) => {
+      const hidden = "ECTS CREDIT VALUE: 4 LECTURER: FICTICIO";
+      const damaged = [
+        ...first.slice(0, 3),
+        hidden,
+        "ASSESSMENT TYPE EXAM",
+        ...first.slice(3),
+      ];
+      const result = await extract([
+        hiddenFirst ? [...damaged, ...second] : [...second, ...damaged],
+      ]);
+      const cards = result.privateCourseCards;
+      expect(cards).toHaveLength(2);
+      expect(cards?.[hiddenFirst ? 0 : 1]?.quality.needsReview).toBe(true);
+      expect(cards?.[hiddenFirst ? 1 : 0]?.quality.needsReview).toBe(false);
+      expect(JSON.stringify(result)).not.toContain("FICTICIO");
+      expect(result.fragments).toEqual([]);
+    },
+  );
+
+  it.each([true, false])(
     "keeps identical credit rows separate on one page (redacted first: %s)",
     async (redactFirst) => {
       const page = (redact: boolean) =>

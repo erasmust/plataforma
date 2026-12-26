@@ -849,8 +849,34 @@ function pdfRowEvidence(
   if (!rules || parsed.format !== "pdf") return;
   const rows = new Map<StructuredSection, PdfRowEvidence[]>();
   const sections = new Map(clean.sections.map((s) => [s.id, s]));
+  const identity = [
+    ...(profile.fields.title ?? []),
+    ...(profile.fields.code ?? []),
+    ...(profile.fields.period ?? []),
+  ];
+  const startsCourse = (text: string) => {
+    const label = text.split(":", 1)[0]?.trim() ?? "";
+    return identity.some(
+      ({ labelPattern }) => labelPattern && matchesRegex(label, labelPattern),
+    );
+  };
+  // A staff row can start in a later column. Only the part preceding
+  // the first role can signal lost evidence, never the role's value.
+  const beforeRole = (line: string) => {
+    let end = line.length;
+    for (const pattern of profile.pii?.inlineLinePatterns ?? []) {
+      const start = line.search(pattern);
+      if (start >= 0) end = Math.min(end, start);
+    }
+    return line.slice(0, end).trimEnd();
+  };
   let pending = false;
-  let credit: { row: PdfRowEvidence; page: number } | undefined;
+  // A null row records a lost declaration within the current course.
+  // Only an adjacent row can extend a number, but a second declaration
+  // can contradict it across intervening fields in either order.
+  let credit:
+    | { row: PdfRowEvidence | null; page: number; adjacent: boolean }
+    | undefined;
   for (const section of parsed.sections) {
     const target = sections.get(section.id);
     // The parser omits private pages. Only the declaration's own page
@@ -871,43 +897,59 @@ function pdfRowEvidence(
       pending = false;
       continue;
     }
-    const { kept, awaitingValue } = stripInlinePiiLines(
-      section.lines,
-      profile.pii?.inlineLabelPatterns,
-      profile.pii?.inlineLinePatterns,
-      pending && !section.headingOnPage,
-    );
-    pending = !!profile.pii?.continueInlineAcrossPages && awaitingValue;
+    pending = pending && !section.headingOnPage;
     const evidence: PdfRowEvidence[] = [];
-    for (const line of kept) {
-      const { text, breakdown } = scrubPiiText(line, profile.pii);
-      // A fully scrubbed row may hide an operator. Record the interruption
-      // without matching against the contact or retaining its position.
-      const redacted = sumPiiBreakdown(breakdown) > 0;
-      if (redacted && !text) {
-        if (credit) credit.row.continued = true;
+    // Replay by occurrence, including suppressed rows in their physical order.
+    for (const line of section.text.split("\n")) {
+      const { kept, count, awaitingValue } = stripInlinePiiLines(
+        [line],
+        profile.pii?.inlineLabelPatterns,
+        profile.pii?.inlineLinePatterns,
+        pending,
+      );
+      pending = awaitingValue;
+      const removed = kept.length === 0;
+      const prefix = removed ? beforeRole(line) : line;
+      if (!prefix) continue;
+      const { text, breakdown } = scrubPiiText(prefix, profile.pii);
+      // Wrapped staff names or initials may themselves spell a unit.
+      if (removed && !count && /^[\p{L}\p{M}. ]+$/u.test(text)) continue;
+      const declaration = matchesRegex(text, rules.declaration);
+      if (removed && declaration && page !== null) {
+        if (credit?.row) credit.row.continued = true;
+        credit = { row: null, page, adjacent: false };
         continue;
       }
-      // Check original edge punctuation only on rows without private data.
-      const punctuationOnly = text !== line && !redacted;
-      if (
-        credit &&
-        rules.continuations.some(
-          (pattern) =>
-            matchesRegex(text, pattern) ||
-            (punctuationOnly && matchesRegex(line, pattern)),
+      if (credit?.row && credit.adjacent) {
+        const redacted = sumPiiBreakdown(breakdown) > 0;
+        // Shield operators at both edges from trimming during the contact
+        // scrub. The alternate view is only used to invalidate a prefix.
+        const untrimmed = redacted
+          ? scrubPiiText(`# ${prefix} #`, profile.pii).text.slice(2, -2)
+          : prefix;
+        if (
+          (!removed && redacted && !text) ||
+          rules.continuations.some(
+            (pattern) =>
+              matchesRegex(text, pattern) ||
+              (text !== untrimmed && matchesRegex(untrimmed, pattern)),
+          )
         )
-      )
-        credit.row.continued = true;
-      if (!text) continue;
+          credit.row.continued = true;
+      }
+      if (removed || !text) continue;
       if (!target || target.lines[evidence.length] !== text) return new Map();
-      const row = { intact: text === line, continued: false };
+      const row = {
+        intact: text === line,
+        continued: declaration && credit?.row === null,
+      };
       evidence.push(row);
-      credit =
-        page !== null && matchesRegex(text, rules.declaration)
-          ? { row, page }
-          : undefined;
+      if (page !== null && declaration) {
+        credit = { row, page, adjacent: true };
+      } else if (credit && !startsCourse(text)) credit.adjacent = false;
+      else credit = undefined;
     }
+    pending = !!profile.pii?.continueInlineAcrossPages && pending;
     if (target) {
       if (target.lines.length !== evidence.length) return new Map();
       rows.set(target, evidence);

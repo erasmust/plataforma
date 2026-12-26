@@ -166,7 +166,9 @@ describe("FU-06 · single-course PDF credits", () => {
     ["4 CFU COORDINATOR: FICTICIO", true],
     ["ECTS CREDIT VALUE: 4 LECTURER: FICTICIO", true],
     ["/ 4 CFU (contacto: FICTICIO@example.test)", true],
+    ["4 CFU (contacto: FICTICIO@example.test)", true],
     ["/ FICTICIO@example.test 4 local credits", false],
+    ["/ FICTICIO@example.test LECTURER: FICTICIO", true],
   ] as const)(
     "withholds a prefix after partial or full removal of %s (page break: %s)",
     async (row, pageBreak) => {
@@ -194,6 +196,8 @@ describe("FU-06 · single-course PDF credits", () => {
   it.each([
     ["LECTURER: FICTICIO"],
     ["LECTURER", "FICTICIO"],
+    ["LECTURER", "LP"],
+    ["LECTURER", "FICTICIO@example.test"],
     ["COORDINATORS: FICTICIO 4 CFU"],
   ])("ignores a staff-only row starting with %s", async (...staff) => {
     const start = [...course, shortCredit];
@@ -217,6 +221,34 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.qualityReport.needsReview).toBe(false);
     expect(JSON.stringify(result)).not.toContain("FICTICIO");
   });
+
+  it("keeps a wrapped continuation distinct from a wrapped staff name", async () => {
+    const start = [...course, shortCredit, "LECTURER"];
+    const pages = [start, ["/ 4 CFU FICTICIO", description]];
+    const result = await extractPages(pages);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+    expect(JSON.stringify(result) + (await normalize(pages))).not.toContain(
+      "FICTICIO",
+    );
+  });
+
+  it.each([true, false])(
+    "compares a removed declaration across other fields (hidden first: %s)",
+    async (hiddenFirst) => {
+      const hidden = "ECTS CREDIT VALUE: 4 LECTURER: FICTICIO";
+      const result = await extract(
+        hiddenFirst ? hidden : credit,
+        "ASSESSMENT TYPE EXAM",
+        hiddenFirst ? credit : hidden,
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+      expect(JSON.stringify(result)).not.toContain("FICTICIO");
+    },
+  );
 
   it("distinguishes hidden continuation from clean evidence in AR-13 without encoding the contact", async () => {
     const start = [...course, shortCredit];
@@ -425,9 +457,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.1");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.2");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.1",
+      "pazmany-itk-pdf-norm@1.3.2",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({
