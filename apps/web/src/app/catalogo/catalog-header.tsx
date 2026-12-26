@@ -20,13 +20,15 @@ export function CatalogHeader({
           <ol className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             {parents.map(({ href, name }, index) => (
               <li key={href} className="flex min-w-0 items-center gap-x-2">
-                {index ? <span aria-hidden="true">/</span> : null}
                 <Link
                   href={href}
                   className="inline-block min-w-0 rounded-sm py-3 font-semibold text-accent-text underline underline-offset-4 wrap-anywhere hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:py-1"
                 >
                   {name}
                 </Link>
+                {index < parents.length - 1 ? (
+                  <span aria-hidden="true">/</span>
+                ) : null}
               </li>
             ))}
           </ol>

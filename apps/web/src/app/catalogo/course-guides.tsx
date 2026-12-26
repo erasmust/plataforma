@@ -62,9 +62,9 @@ function Guide({ edition }: { edition: Edition }) {
           href={edition.sourceUrl}
           rel="noopener noreferrer"
           aria-label={t("originalFor", { code, title })}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
         >
-          {t("original")}
+          <span className="underline underline-offset-4">{t("original")}</span>
           <span aria-hidden="true">↗</span>
         </a>
         <p className="text-muted-foreground">
@@ -102,7 +102,7 @@ export function CourseGuides({ plans }: { plans: readonly Plan[] }) {
     ? filtered.filter((plan) => plan.visible.length)
     : filtered;
   return (
-    <section aria-labelledby="courses-title" className="space-y-4">
+    <section aria-labelledby="courses-title" className="space-y-6">
       {total >= SEARCH_FROM ? (
         <CatalogSearch
           label={t("coursesSearch")}

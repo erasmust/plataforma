@@ -25,7 +25,7 @@ export function CatalogLinks({
   const visible = filterByText(items, query, ({ name }) => name);
   const titleId = `${kind}-title`;
   return (
-    <section aria-labelledby={titleId} className="space-y-4">
+    <section aria-labelledby={titleId} className="space-y-6">
       {items.length >= SEARCH_FROM ? (
         <CatalogSearch
           label={t(`${kind}Search`)}
