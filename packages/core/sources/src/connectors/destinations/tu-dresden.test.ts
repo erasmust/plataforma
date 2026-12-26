@@ -64,7 +64,108 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     };
   }
 
+  const attributedRows = [
+    "Die Vorlesung wird am 1. Mai von MarkerX gehalten.",
+    "Vorlesung - Dozent MarkerX",
+    "Lehrperson: MarkerX",
+    "Modul: Dozent MarkerX",
+    "The module is taught in English by MarkerX.",
+  ];
+
+  it.each([...attributedRows, "MarkerX", "Unlisted role: MarkerX"])(
+    "rechecks inherited contents after a staff block for %s",
+    async (row) => {
+      const input = (marker: string, subject = "Algorithmen") => ({
+        ...source,
+        bytes: buildSyntheticPdf({
+          pages: [
+            [
+              "Module number: SYN42",
+              "Module name: Fictional Systems",
+              "Credits and grades 4 credit points.",
+              "Content A synthetic experiment.",
+              "Responsible lecturer",
+              marker,
+              "Inhalte",
+              `Das Modul behandelt ${subject}.`,
+            ],
+            [row.replace("MarkerX", marker), "Studierende testen Modelle."],
+          ],
+        }),
+      });
+      const original = input("MarkerX");
+      const result = await extractDocument(
+        original,
+        tuDresdenExtractionProfile,
+      );
+      const text = await normalizer.normalize(original);
+      expect(JSON.stringify([result, text])).not.toContain("MarkerX");
+      expect(result.fields.contents).toContain(
+        "Das Modul behandelt Algorithmen.",
+      );
+      expect(result.fields.contents).toContain("Studierende testen Modelle.");
+      expect(
+        result.fragments.some(
+          (f) =>
+            f.field === "contents" &&
+            f.locator.page === 2 &&
+            f.text === "Studierende testen Modelle.",
+        ),
+      ).toBe(true);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      const before = await computeFingerprints(original, normalizer);
+      const renamed = await computeFingerprints(input("MarkerY"), normalizer);
+      const changed = await computeFingerprints(
+        input("MarkerX", "Datenmodelle"),
+        normalizer,
+      );
+      expect(before.fileSha256).not.toBe(renamed.fileSha256);
+      expect(before.normalizedTextSha256).toBe(renamed.normalizedTextSha256);
+      expect(before.normalizedTextSha256).not.toBe(
+        changed.normalizedTextSha256,
+      );
+      expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(renamed.normalizerVersion).toBe(before.normalizerVersion);
+    },
+  );
+
   it.each([
+    "Qualification objectives\nStudents can test data models.",
+    "Leistungspunkte und Noten: 6 Leistungspunkte",
+    "Workload 180 hours.",
+  ])(
+    "does not extend the certification of %s to a later page",
+    async (field) => {
+      const input = guide(
+        ["Responsible lecturer", "MarkerX", ...field.split("\n")],
+        ["MarkerY"],
+      );
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(input)]),
+      ).not.toMatch(/Marker[XY]/);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(
+        (await computeFingerprints(input, normalizer)).normalizerVersion,
+      ).toBe(`${normalizer.version}+partial`);
+    },
+  );
+
+  it.each([
+    ...attributedRows,
+    "Vorlesung (Dozent MarkerX)",
+    "Die Vorlesung wird z. B. von MarkerX gehalten.",
+    "Die Vorlesung wird u.a. von MarkerX gehalten.",
+    "Die Vorlesung wird am 1.\nMai von MarkerX gehalten.",
+    "The lecture is given each winter by MarkerX.",
+    "MarkerX unterrichtet dieses Modul.",
+    "MarkerX hält im Winter die Vorlesung.",
+    "MarkerX teaches the course.",
+    "Modulverantwortlichen: MarkerX",
+    "Modulbetreuer: MarkerX",
+    "Modulleitung: MarkerX",
+    "Tutor: MarkerX",
+    "Betreuer: MarkerX",
     "Dozent(innen): MarkerX",
     "Dozent(inn)en: MarkerX",
     "Verantwortlich: MarkerX",
@@ -223,7 +324,7 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     async (role, row) => {
       const base = ["Unterrichtssprache: Deutsch."];
       const clean = await computeFingerprints(guide(base), normalizer);
-      const input = guide([...base, role + ": MarkerX", row]);
+      const input = guide([...base, `${role}: MarkerX`, row]);
       const result = await extractDocument(input, tuDresdenExtractionProfile);
       const projection = await normalizer.normalizeForCapture?.(input);
       const cut = await computeFingerprints(input, normalizer);
@@ -728,7 +829,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.19");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.20");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -754,7 +855,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.19");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.20");
   });
 
   it.each([

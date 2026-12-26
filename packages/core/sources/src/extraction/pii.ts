@@ -1012,6 +1012,9 @@ export function sanitizeDocumentPii(
     ? new Map<string, { continued: boolean; guarded: boolean }>()
     : undefined;
   let staffHeading: string | null = null;
+  // A verified field can interrupt a private list, but the parser may
+  // carry its heading over to later pages that were never verified.
+  let verifyContinuation = false;
   let languageSection = false;
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
@@ -1086,6 +1089,18 @@ export function sanitizeDocumentPii(
     },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
+    const inheritsProtectedField =
+      verifyContinuation &&
+      previous &&
+      (!section.headingOnPage ||
+        (section.page !== previous.page &&
+          sameLanguageHeading(
+            previous.heading,
+            section.heading,
+            rules?.pdfLanguageHeadingGroups,
+          )));
+    if (name && inheritsProtectedField) name.active = true;
+    verifyContinuation = false;
     // The parser separates the heading from the value. Preserve the staff
     // boundary across this field just as for an inline language declaration.
     const field = name?.suffix && rules?.pdfGuardedLanguageField;
@@ -1158,6 +1173,7 @@ export function sanitizeDocumentPii(
         name.ambiguous = true;
         name.hiddenBeforeEnd = false;
       }
+      verifyContinuation = name.active && !!rules?.pdfStaffBoundary;
       name.active = false;
       name.assignment = undefined;
       name.bareTutor = undefined;
@@ -1411,8 +1427,7 @@ export function sanitizeDocumentPii(
     const guardedHeading =
       name?.active &&
       rules?.pdfStaffBoundary &&
-      section.headingOnPage &&
-      !reprinted &&
+      (inheritsProtectedField || (section.headingOnPage && !reprinted)) &&
       !dedicated;
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
