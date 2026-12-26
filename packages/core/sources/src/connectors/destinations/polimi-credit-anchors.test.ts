@@ -185,6 +185,13 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         ["<section><header><h2>Cfu: 8.00</h2></header>", "</section>"],
         [courseHeader("8.00"), "</section></article>"],
         [
+          courseHeader("8.00").replace(
+            "<header>",
+            "<header><h3>045678 - OTHER MODULE</h3>",
+          ),
+          "</section></article>",
+        ],
+        [
           "<article><header><h2>012345 - FIRST MODULE</h2><p>Cfu: 8.00</p></header><section><section>",
           "</section></section></article>",
         ],
@@ -243,6 +250,10 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         ["<header><h2>Cfu: 8.00</h2></header>", ""],
         ["<section><header><h2>Cfu: 8.00</h2></header></section>", ""],
         ["<section><header><nav>Cfu: 8.00</nav></header>", "</section>"],
+        [
+          "<section><header><h2>Site</h2><p>Cfu: 8.00</p></header><article><header><h2>012345 - FIRST MODULE</h2></header>",
+          "</article></section>",
+        ],
         [
           "<article><header><h2>045678 - OTHER MODULE</h2><p>Cfu: 8.00</p></header><section>",
           "</section></article>",
