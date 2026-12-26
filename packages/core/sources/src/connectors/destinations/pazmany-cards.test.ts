@@ -340,6 +340,13 @@ describe("private FU-06 course boundaries", () => {
     ],
     ["or 4 workshops for every local credit", false],
     ["and 4 lab sessions/ECTS credit", false],
+    ["and 4 (optional for exchange) local credits", true],
+    ["and 40 study hours or 4 (optional for exchange) local credits", true],
+    ["and 4 lab sessions/1 ECTS credit", false],
+    ["and 4 lab sessions per 1–2 ECTS credits", false],
+    ["and 4 lab sessions/1–2 (ECTS credits)", false],
+    ["and 4 lab sessions/1 ECTS credit or 2 (optional for exchange) CP", true],
+    ["and 4 lab sessions per 1–2 ECTS credits or 2 (CFU)", true],
     ["and 4 ECTS per term", true],
     ["and 4 hours or 2 ECTS", true],
     ["and 4 lectures per credit or 4 CFU", true],
@@ -398,8 +405,13 @@ describe("private FU-06 course boundaries", () => {
             [{ field: "credits", page: 2, text: "ECTS CREDIT VALUE: 6" }],
           ],
         ]);
+        const text = await normalize(row + staff);
+        expect.assert(text);
+        const [, , , lines, flags] = JSON.parse(text.split("\n")[0] ?? "");
+        expect(lines[3]).toBe("ECTS CREDIT VALUE: 3");
+        expect(flags[3]).toEqual([true, review]);
+        if (!staff) expect(lines[4]).toBe(row);
         if (staff) {
-          const text = await normalize(row + staff);
           expect(JSON.stringify(result) + text).not.toContain("FICTICIO");
           expect(text === clean).toBe(!review);
           if (review)

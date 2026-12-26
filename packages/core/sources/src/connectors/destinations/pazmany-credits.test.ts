@@ -320,6 +320,34 @@ describe("FU-06 · single-course PDF credits", () => {
     ).toBe(false);
   });
 
+  it("checks the same coordinated operands after a full label and on a new row", () => {
+    const rules = pazmanyExtractionProfile.pdfCreditRows;
+    expect.assert(rules);
+    for (const [phrase, alternative] of [
+      ["4 (optional for exchange) local credits", true],
+      ["4 [optional per semester] (local credits)", true],
+      ["4 (local credits) per term", true],
+      ["4 lab sessions/1 ECTS credit", false],
+      ["4 lab sessions per 1–2 ECTS credits", false],
+      ["4 lab sessions (per 1–2 ECTS credits)", false],
+      ["4 lab sessions/1–2 (ECTS credits) or 2 (transferable CP)", true],
+      ["4 lab sessions per 1–2 ECTS credits. Or 2 CP.", false],
+    ] as const) {
+      for (const prefix of ["and ", "and 40 study hours or "]) {
+        const row = prefix + phrase;
+        const label = "ECTS CREDIT VALUE";
+        const declaration = rules.declaration.exec(
+          `${label} (elective) ${row}`,
+        );
+        expect(declaration?.[0], row).toBe(alternative ? label : undefined);
+        expect(
+          rules.continuations.some((pattern) => pattern.test(row)),
+          row,
+        ).toBe(alternative);
+      }
+    }
+  });
+
   it("recognizes the same pending operators with and without a final note", () => {
     const rules = pazmanyExtractionProfile.pdfCreditRows;
     expect.assert(rules);
@@ -682,6 +710,66 @@ describe("FU-06 · single-course PDF credits", () => {
       }
     }
   });
+
+  it.each([
+    ["and 4 (optional for exchange) local credits", true],
+    ["and 40 study hours or 4 (optional for exchange) local credits", true],
+    ["and 4 lab sessions/1 ECTS credit", false],
+    ["and 4 lab sessions per 1–2 ECTS credits", false],
+    ["and 4 lab sessions/1–2 (ECTS credits)", false],
+    ["and 4 lab sessions/1 ECTS credit or 2 (optional for exchange) CP", true],
+    ["and 4 lab sessions per 1–2 ECTS credits or 2 (CFU)", true],
+  ] as const)(
+    "tracks the guide operand and its AR-13 flag for %s",
+    async (row, review) => {
+      const pages = (...lines: string[]) => [
+        [...course, credit, ...lines, description],
+      ];
+      const startOffset = [...course, credit].join("\n").lastIndexOf("3");
+      const removed = await normalize(
+        pages(...(review ? ["and 4 CP LECTURER: OTRO"] : [])),
+      );
+      for (const staff of [
+        "",
+        " LECTURER: FICTICIO (ALIAS)",
+        " COORDINATOR: FICTICIO or 4 CFU",
+      ]) {
+        const input = pages(row + staff);
+        const result = await extractPages(input);
+        expect(result.qualityReport.needsReview).toBe(review);
+        const quotes = result.fragments.filter((f) => f.field === "credits");
+        if (review) {
+          expect(result.fields.credits).toBeNull();
+          expect(quotes).toEqual([]);
+        } else {
+          expect(result.fields.credits).toMatchObject({
+            value: "3",
+            system: "ECTS",
+          });
+          expect(quotes).toMatchObject([
+            {
+              text: "3",
+              locator: {
+                page: 1,
+                section: null,
+                startOffset,
+                endOffset: startOffset + 1,
+              },
+            },
+          ]);
+        }
+        const text = await normalize(input);
+        expect.assert(text);
+        const [, , , lines, flags] = JSON.parse(text.split("\n")[0] ?? "");
+        expect(lines[course.length]).toBe(credit);
+        expect(flags[course.length]).toEqual([true, review]);
+        if (staff) {
+          expect(text).toBe(removed);
+          expect(JSON.stringify(result) + text).not.toMatch(/FICTICIO|ALIAS/);
+        } else expect(lines[course.length + 1]).toBe(row);
+      }
+    },
+  );
 
   it.each([
     "4 hours",
