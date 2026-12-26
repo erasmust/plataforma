@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.13";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.14";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -42,8 +42,14 @@ const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECT
 const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|Lecturers?|Module[ \t]+responsible)`;
 const TEACHING_ACTIVITY =
   /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
-const GERMAN_TEACHING_ACTIVITY =
-  /(?:Modul|Kurs|Vorlesung(?:en)?|Lehrveranstaltung(?:en)?|Unterricht|Seminar(?:e)?)/;
+const ACTIVITY =
+  /(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)/;
+// Use the same activity vocabulary for teaching conditions and staff
+// attributions. A German verb can also govern a loanword such as Workshop.
+const DELIVERY_SUBJECT = new RegExp(
+  String.raw`(?<!\p{L})(?:${TEACHING_ACTIVITY.source}|${ACTIVITY.source}|class(?:es)?|sessions?|workshops?|laboratories|instruction|teaching|Modul|Kurs|Vorlesung(?:en)?|(?:Lehr)?Veranstaltung(?:en)?|Unterricht|Seminar(?:e)?|Praktika|Tutori(?:um|en)|Übung)(?!\p{L})`,
+  "iu",
+);
 // A role or attribution can start a private block in any section. Match the
 // introduction, never the shape or number of names that follow it.
 const STAFF_ROLE =
@@ -52,13 +58,13 @@ const STAFF_ROLE =
 const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source})\s*\)(?:\s*[:：\p{Dash}]|$)`;
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
-const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
+const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|betreut|leitet|koordiniert|unterrichtet)/;
-const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|(?:wird|werden)\s+von)\b`;
+const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|(?:wird|werden)\s+von)\b`;
 // In subject-first order the private span starts before the verb. Anchor it
 // at the sentence boundary and require a teaching activity as its object.
-const GERMAN_SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s${GERMAN_TEACHING_VERB.source}\s+(?:das|die|den)\s+(?=${GERMAN_TEACHING_ACTIVITY.source}\b)`;
+const GERMAN_SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s${GERMAN_TEACHING_VERB.source}\s+(?:das|die|den)\s+(?=${DELIVERY_SUBJECT.source}\b)`;
 const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
@@ -107,8 +113,6 @@ const GUARDED_CONDITION = new RegExp(
 // names by shape alone. Require a complete phrase of known academic terms.
 const TOPIC =
   /(?:Entwurfsmuster|Testverfahren|Datenmodelle|Algorithmen|Datenstrukturen)/;
-const ACTIVITY =
-  /(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)/;
 const ACTIVITY_CONDITION = new RegExp(
   String.raw`,\s+(?:(?:the|die|das)\s+)?${ACTIVITY.source}\b`,
   "i",
@@ -266,10 +270,6 @@ const LANGUAGE_SWITCH =
   /\b(?:(?:replac|substitut)(?:e[sd]?|ing)|umgestellt|ersetzt)\b/i;
 const TEACHING_MEDIUM =
   /\b(?:language|medium)\s+of\s+(?:teaching|instruction|delivery)\b/i;
-const DELIVERY_SUBJECT = new RegExp(
-  String.raw`(?<!\p{L})(?:${TEACHING_ACTIVITY.source}|${GERMAN_TEACHING_ACTIVITY.source}|${ACTIVITY.source}|class(?:es)?|sessions?|workshops?|laboratories|instruction|teaching|Praktika|Tutori(?:um|en)|Übung|Veranstaltung(?:en)?)(?!\p{L})`,
-  "iu",
-);
 const DELIVERY_CONDITION = new RegExp(
   String.raw`${LANGUAGE_QUALIFIER.source}|\b(?:bei\s+Bedarf|as\s+(?:needed|required|necessary))\b`,
   "i",
@@ -591,7 +591,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`${PARENTHESIZED_ROLE}|${GERMAN_SUBJECT_FIRST}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`${PARENTHESIZED_ROLE}|${GERMAN_SUBJECT_FIRST}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>

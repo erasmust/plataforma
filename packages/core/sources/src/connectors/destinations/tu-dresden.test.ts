@@ -242,7 +242,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.13");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.14");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -268,7 +268,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.13");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.14");
   });
 
   it.each([
@@ -1920,6 +1920,12 @@ describe("FU-08 · language field inside a guarded staff block", () => {
         "vised by Ficticio Dos.",
       ],
       ["GermanSubjectFirst", "Ficticio Dos unterrichtet das Modul."],
+      ["GermanSubjectFirstTutorial", "Ficticio Dos leitet das Tutorium."],
+      ["GermanObjectFirstTutorial", "Das Tutorium leitet Ficticio Dos."],
+      ["GermanPluralTutorial", "Ficticio Dos betreut die Tutorien."],
+      ["GermanPractice", "Übungen leitet Ficticio Dos."],
+      ["GermanPractical", "Ficticio Dos leitet das Praktikum."],
+      ["GermanEvent", "Die Veranstaltung koordiniert Ficticio Dos."],
       ["GermanSubjectSplit", "Ficticio Dos", "leitet die Vorlesung."],
       ["GermanSubjectSplitObject", "Ficticio Dos unterrichtet", "das Modul."],
       ["GermanSubjectSplitArticle", "Ficticio Dos unterrichtet das", "Modul."],
