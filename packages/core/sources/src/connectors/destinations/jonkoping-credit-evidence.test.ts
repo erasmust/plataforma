@@ -15,8 +15,9 @@ const label = (text = name) =>
   `<h2>Identity</h2><dl><dt>Course title</dt><dd>${text}</dd></dl>`;
 const translation = (text: string) => `<p lang="sv">${text}</p>`;
 
-async function inspect(body: string) {
-  const html = `<!doctype html><html><body><main><h1>${heading}</h1>${body}
+async function inspect(body: string, wrap = false) {
+  const header = `<h1>${heading}</h1>${body}`;
+  const html = `<!doctype html><html><body><main>${wrap ? `<section>${header}</section>` : header}
     <h2>Details</h2><p>Course code: SYN801</p>
     <h2>Content</h2><p>Synthetic graph traversal.</p></main></body></html>`;
   const input = {
@@ -88,6 +89,24 @@ function withheld(reason?: string, ...quotes: string[]) {
 describe("FU-04 · bilingual credit evidence", () => {
   const subtitle = "Nätverk: grundkurs, 9 högskolepoäng";
   const second = translation("Nätverk, 7,250 högskolepoäng");
+
+  it("allows an enclosing section and ignores the language of a nested example", async () => {
+    const body = `${marked()}<div lang="sv">${subtitle}<aside lang="en">${subtitle}</aside></div>`;
+    const observed = await inspect(body, true);
+    expect(observed.evidence).toEqual(
+      withheld("conflicting_values", amount, "9 högskolepoäng"),
+    );
+    expect(observed.hash).toBe((await inspect(body)).hash);
+  });
+
+  it("does not mistake loose text for an identical line inside an illustration", async () => {
+    for (const loose of ["+ 2 hp", "Nätverk, 9 högskolepoäng"]) {
+      const observed = await inspect(
+        `${marked()}${loose}<aside>${loose}</aside>`,
+      );
+      expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+    }
+  });
 
   it("stops at the next heading inside a wrapper without losing earlier lines", async () => {
     const tail = "<h2>Other</h2><p>+ 2 hp</p>";
