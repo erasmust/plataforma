@@ -870,6 +870,8 @@ export type SanitizedDocumentResult = {
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
   /** A scrubbed contact broke the continuous text of a retained PDF section. */
   interruptedPdfContact?: true;
+  /** A possible qualification was withheld with private text. */
+  interruptedPdfLanguage?: true;
   /** Resolve continuations once, without changing headings used in locators. */
   pdfLanguageSections?: Map<string, { continued: boolean; guarded: boolean }>;
   /** Start offset of body text after an excluded repeated cover-title header. */
@@ -965,6 +967,9 @@ export function sanitizeDocumentPii(
   breakdown.inlineZones = document.droppedPiiInlineZonesCount ?? 0;
 
   const cleanSections: StructuredSection[] = [];
+  const notices = new Map<number | null, StructuredSection>();
+  let priorAcademic: StructuredSection | undefined;
+  let interruptedPdfLanguage = false;
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
   let interruptedPdfContact = false;
   const runningHeaderCandidates = new Map<StructuredSection, number>();
@@ -1176,6 +1181,8 @@ export function sanitizeDocumentPii(
     if (unknownHeading && name) name.ambiguous = true;
     if (unknownHeading || isPiiSection(section)) {
       omitSection();
+      if (document.format === "pdf" && rules?.pdfHiddenLanguage)
+        interruptedPdfLanguage ||= section.lines.some(rules.pdfHiddenLanguage);
       // Retain only complete public notices. Never copy a staff heading,
       // pair, path or neighbouring row into the supplementary evidence.
       if (
@@ -1185,20 +1192,31 @@ export function sanitizeDocumentPii(
       ) {
         for (const [row, line] of section.lines.entries()) {
           if (!rules.pdfStaffNotice.test(line)) continue;
-          const notice: StructuredSection = {
-            id: `${section.id}:notice:${row}`,
-            page: section.page,
-            selector: null,
-            heading: null,
-            path: [],
-            lines: [line],
-            text: line,
-            pairs: [],
-          };
-          cleanSections.push(notice);
-          pdfTextRanges.set(notice, [
-            { startOffset: 0, endOffset: line.length },
-          ]);
+          // Identical notices on one page need different offsets, not
+          // identical anonymous locators. Each row remains a separate run.
+          let notice = notices.get(section.page);
+          if (!notice) {
+            notice = {
+              id: `${section.id}:notice:${row}`,
+              page: section.page,
+              selector: null,
+              heading: null,
+              path: [],
+              lines: [],
+              text: "",
+              pairs: [],
+            };
+            notices.set(section.page, notice);
+            cleanSections.push(notice);
+            pdfTextRanges.set(notice, []);
+          }
+          if (notice.lines.length) notice.text += "\n";
+          const startOffset = notice.text.length;
+          notice.lines.push(line);
+          notice.text += line;
+          pdfTextRanges
+            .get(notice)
+            ?.push({ startOffset, endOffset: notice.text.length });
         }
       }
       // A standalone staff label opens the same guard as an inline one.
@@ -1209,7 +1227,7 @@ export function sanitizeDocumentPii(
     if (name?.suffix && !dedicated) staffHeading = section.heading;
 
     if (languageLine && pdfLanguageSections) {
-      const prior = cleanSections.at(-1);
+      const prior = priorAcademic;
       // The first page may contain only an alternative. Track its literal
       // ranges before a later page supplies the declaration.
       const grouped = !!rules?.pdfLanguageHeadingGroups?.some((group) =>
@@ -1410,6 +1428,8 @@ export function sanitizeDocumentPii(
     );
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
     if (guardedHeading && name && removed.size) name.ambiguous = true;
+    if (guardedHeading && rules?.pdfHiddenLanguage)
+      interruptedPdfLanguage ||= [...removed].some(rules.pdfHiddenLanguage);
     // Staff may interrupt an otherwise continuous academic section. Do not
     // cite across an omitted row or the missing end of a mixed row.
     // A language condition may continue on a page with no label or staff
@@ -1631,8 +1651,10 @@ export function sanitizeDocumentPii(
         text,
         pairs: cleanPairs,
       };
-      if (cleanHeading.text || text.length > 0)
+      if (cleanHeading.text || text.length > 0) {
         cleanSections.push(cleanSection);
+        priorAcademic = cleanSection;
+      }
       if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
       // Separate fields around a discarded role can remain intact. Only
       // mark a contact gap in the rows that actually fed the projection.
@@ -1758,6 +1780,7 @@ export function sanitizeDocumentPii(
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
     ...(interruptedPdfContact ? { interruptedPdfContact } : {}),
+    ...(interruptedPdfLanguage ? { interruptedPdfLanguage } : {}),
     ...(pdfLanguageSections ? { pdfLanguageSections } : {}),
     ...(pdfRunningHeaderOffsets ? { pdfRunningHeaderOffsets } : {}),
     document: {

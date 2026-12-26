@@ -357,6 +357,8 @@ export type PiiProfileRules = {
   pdfStaffNotice?: RegExp;
   /** A heading alone need not end a staff list. Require a proven field. */
   pdfStaffBoundary?: (heading: string, lines: readonly string[]) => boolean;
+  /** Detect a possible teaching-language condition without retaining it. */
+  pdfHiddenLanguage?: (line: string) => boolean;
   /** Track literal PDF runs even when a contact is removed without a staff label. */
   pdfTrackContactSpans?: boolean;
   /** A language heading inside a staff list certifies only its first, complete value. */

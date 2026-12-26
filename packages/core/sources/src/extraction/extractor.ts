@@ -945,12 +945,25 @@ export function checkPdfPeriodEvidence(
   const interrupted = new Set<StructuredSection>();
   let continued = false;
   for (const [index, original] of parsed.sections.entries()) {
+    const next = parsed.sections[index + 1];
+    // A period can also be the last key-value row under a different
+    // heading. Its qualifier on the next page has no pair of its own.
+    if (
+      next &&
+      (!next.headingOnPage || !retained.has(next.id)) &&
+      original.pairs.some((pair) =>
+        profile.fields.period?.some(
+          (rule) =>
+            rule.labelPattern && matchesRegex(pair.label, rule.labelPattern),
+        ),
+      )
+    )
+      continued = true;
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
     const section = retained.get(original.id);
     if (!section) continue;
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
-    const next = parsed.sections[index + 1];
     if (original.text !== section.text || (next && !retained.has(next.id))) {
       interrupted.add(section);
     }

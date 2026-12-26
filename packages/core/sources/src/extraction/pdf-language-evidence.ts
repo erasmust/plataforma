@@ -20,14 +20,19 @@ export function resolvePdfLanguages(
   sanitized: SanitizedDocumentResult,
   { select, startsNewField }: SelectDeclarations,
 ) {
-  const { sections } = sanitized.document;
   const ranges = sanitized.pdfTextRanges;
   const canCite = pdfLocatorCheck(ranges ?? new Map());
-  const retained = new Set(sections.map((s) => s.id));
   const originals = new Map(parsed.sections.map((s, i) => [s.id, i]));
+  // Supplementary notices are citable but cannot introduce a field or
+  // separate a teaching condition from an adjacent language declaration.
+  const sections = sanitized.document.sections.filter((s) =>
+    originals.has(s.id),
+  );
+  const retained = new Set(sections.map((s) => s.id));
   const citations: { text: string; locator: FragmentLocator }[] = [];
   const values = new Map<string, string[]>();
   const reasons = new Set<string>();
+  if (sanitized.interruptedPdfLanguage) reasons.add("unlocatable_evidence");
 
   for (let index = 0; index < sections.length; ) {
     const previousHeading = sections[index - 1]?.heading;

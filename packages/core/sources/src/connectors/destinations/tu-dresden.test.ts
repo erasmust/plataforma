@@ -204,8 +204,76 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ).not.toMatch(/MarkerX|alias@example/);
   });
 
+  it.each(["Englisch ist optional.", "Deutsch entfällt im Wintersemester."])(
+    "invalidates an apparently closed language when a staff block hides %s",
+    async (row) => {
+      const base = ["Unterrichtssprache: Deutsch."];
+      const clean = await computeFingerprints(guide(base), normalizer);
+      const input = guide([...base, "Verantwortliche: MarkerX", row]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const projection = await normalizer.normalizeForCapture?.(input);
+      const cut = await computeFingerprints(input, normalizer);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:unlocatable_evidence",
+      );
+      expect(JSON.stringify([result, projection])).not.toContain(row);
+      expect(JSON.stringify([result, projection])).not.toContain("MarkerX");
+      expect(clean.normalizedTextSha256).toBe(cut.normalizedTextSha256);
+      expect(clean.normalizerVersion).toBe(normalizer.version);
+      expect(cut.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    },
+  );
+
+  it.each([0, 1, 2])(
+    "preserves language context across %i private-block notices",
+    async (copies) => {
+      const request = "Englisch auf Anfrage.";
+      const input = guide([
+        "Unterrichtssprache: Deutsch.",
+        "Verantwortlicher: MarkerX",
+        ...Array<string>(copies).fill(notice),
+        "Lehr- und Lernformen",
+        request,
+      ]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual(["Deutsch", request]);
+      const notices = result.fragments.filter((f) => f.text === notice);
+      expect(notices).toHaveLength(copies);
+      expect(new Set(notices.map((f) => f.locator.startOffset)).size).toBe(
+        copies,
+      );
+      for (const { locator } of notices) {
+        expect(
+          result.document.sections.filter(
+            (s) =>
+              s.heading === locator.section &&
+              s.page === locator.page &&
+              s.text.slice(locator.startOffset, locator.endOffset) === notice,
+          ),
+        ).toHaveLength(1);
+      }
+      expect(
+        JSON.stringify([result, await normalizer.normalize(input)]),
+      ).not.toContain("MarkerX");
+    },
+  );
+
   it.each([
     "Englisch ist optional.",
+    "Englisch ist ebenfalls möglich.",
+    "Im Sommer entfällt Deutsch.",
+    "In winter, no English.",
+    "No English lectures in winter.",
+    "During the summer term, no English tutorials.",
     "Englisch ist auch möglich.",
     "Englisch ist eine Alternative.",
     "Deutsch entfällt im Wintersemester.",
@@ -213,7 +281,7 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   ])(
     "quotes and withholds a language qualified by %s",
     async (qualification) => {
-      const english = qualification.startsWith("No ");
+      const english = qualification.includes("English");
       const claim = english ? "The teaching language is English." : "Deutsch.";
       const result = await extractDocument(
         guide([
@@ -237,7 +305,12 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     },
   );
 
-  it.each(["Das Seminar ist optional.", "No English materials in winter."])(
+  it.each([
+    "Das Seminar ist optional.",
+    "No English materials in winter.",
+    "In winter, no English lecture notes.",
+    "No English textbooks.",
+  ])(
     "keeps the language when a separate condition concerns resources or attendance: %s",
     async (row) => {
       const result = await extractDocument(
@@ -252,6 +325,8 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   it.each([
     "Häufigkeit des Moduls: Im Wintersemester",
     "Module frequency In winter",
+    "Semester: Winter",
+    "Frequency: Winter",
   ])("withholds a split period after %s", async (row) => {
     const input = guide([row], ["nur bei Bedarf."]);
     const result = await extractDocument(input, tuDresdenExtractionProfile);
@@ -282,6 +357,21 @@ describe("FU-08 · independent review of sanitized evidence", () => {
       second.replace(/^.*?: |^Module frequency /, ""),
     ]);
   });
+
+  it.each(["Semester", "Frequency"])(
+    "keeps a closed %s pair before a separate field",
+    async (label) => {
+      const input = guide([`${label}: Winter`], ["Arbeitsaufwand: 90 Stunden"]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.period).toBe("Winter");
+      expect(
+        result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+      ).toEqual(["Winter"]);
+      expect(
+        (await computeFingerprints(input, normalizer)).normalizerVersion,
+      ).toBe(normalizer.version);
+    },
+  );
 
   it.each([
     ["Modulname: Vorher alias@example.test Nachher.", "title"],

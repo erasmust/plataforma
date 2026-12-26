@@ -409,17 +409,26 @@ const SUBSTITUTE_USE = new RegExp(
   "giu",
 );
 
+// A time adjunct can precede either the negation or the verb. Restrict
+// the noun after a negated medium to teaching activities, so that e.g.
+// the absence of English materials does not qualify the declaration.
+const TEMPORAL_LEAD =
+  /^(?:in|im|during|for|this|on)\s+(?:the\s+)?(?:winter|summer|spring|autumn|fall|Sommer)(?:\s*(?:semester|term))?,?\s+/i;
+const NEGATED_MEDIUM = new RegExp(
+  String.raw`^(?:no|kein(?:e|en|er|es|em)?)\s+(\p{L}+)(?:\s+${DELIVERY_SUBJECT.source})?(?=\s+(?:in|im|during|for|this|on)\b|[.!?]?$)`,
+  "iu",
+);
 function teachingAlternative(rest: string) {
   if (DELIVERY_CHANGE.test(rest)) return false;
   if (/^(?:or|oder)\b/i.test(rest)) return true;
   // An optional exercise or a reference to English materials does not
   // change the medium. Require the language itself as the subject.
+  const clause = rest.replace(TEMPORAL_LEAD, "");
   const subject =
-    /^(?:no|kein(?:e|en|er|es|em)?)\s+(\p{L}+)(?=\s+(?:in|im|during|for|this|on)\b|[.!?]?$)/iu.exec(
-      rest,
-    )?.[1] ??
-    /^(\p{L}+)\s+(?:entfällt|(?:ist|is)\s+(?:auch\s+|also\s+)?(?:optional|möglich|possible|(?:eine|an)\s+Alternative))\b/iu.exec(
-      rest,
+    NEGATED_MEDIUM.exec(clause)?.[1] ??
+    /^entfällt\s+(\p{L}+)[.!?]?$/iu.exec(clause)?.[1] ??
+    /^(\p{L}+)\s+(?:entfällt|(?:ist|is)\s+(?:(?:auch|ebenfalls|also)\s+)?(?:optional|möglich|possible|(?:eine|an)\s+Alternative))\b/iu.exec(
+      clause,
     )?.[1];
   if (subject && mentionsLanguage(subject)) return true;
   if (conditionalMedium(rest) || specifiesTeachingMedium(rest)) return true;
@@ -689,6 +698,11 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     continueInlineAcrossPages: true,
     pdfStaffNotice: GERMAN_NOTICE,
     pdfStaffBoundary: endsStaffSection,
+    pdfHiddenLanguage: (line) =>
+      !GERMAN_NOTICE.test(line) &&
+      (mentionsLanguage(line) ||
+        LANGUAGE_DECLARATION.test(line) ||
+        LANGUAGE_CONDITION.test(line)),
     pdfTrackContactSpans: true,
     pdfLanguageHeadingGroups: [TEACHING_HEADING, GERMAN_LANGUAGE_HEADING],
     pdfGuardedLanguageField: {
