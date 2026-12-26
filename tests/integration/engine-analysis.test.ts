@@ -66,6 +66,18 @@ const extractionProfile: ConnectorExtractionProfile = {
   },
 };
 
+// Keep all 32 random bits without producing phone-like course codes in prompts.
+function syntheticSuffix(hex: string) {
+  return Array.from(hex, (digit) =>
+    "abcdefghijklmnop".charAt(Number.parseInt(digit, 16)),
+  ).join("");
+}
+
+// A random UUID can start with one of the fixed regression seeds.
+function randomSyntheticSuffix(hex = randomUUID().slice(0, 8)) {
+  return `r${syntheticSuffix(hex)}`;
+}
+
 function makeActor(
   userId: string,
   memberships: ActiveMembership[],
@@ -451,7 +463,7 @@ describe("published origin editions from the student selector (I1-17)", () => {
 
 describe("engine analysis core end-to-end (I2-06a)", () => {
   it("runs partial mode when AI is off, never reuses partial as complete, verifies literal citations, prevents double counting, reuses complete via @ea/memory, and enforces UserResource authorization", async () => {
-    const suffix = randomUUID().slice(0, 8);
+    const suffix = randomSyntheticSuffix();
     const academicYear = "2026-27";
     const asOf = "2026-10-15";
 
@@ -1244,8 +1256,7 @@ describe("engine analysis core end-to-end (I2-06a)", () => {
   });
 });
 
-async function seedSingleAnalysisPair() {
-  const suffix = randomUUID().slice(0, 8);
+async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
   const academicYear = "2026-27";
   const asOf = "2026-10-15";
 
@@ -1339,6 +1350,86 @@ async function seedSingleAnalysisPair() {
     },
   };
 }
+
+it("maps each hexadecimal fixture digit to a distinct letter", () => {
+  expect(syntheticSuffix("01234567")).toBe("abcdefgh");
+  expect(syntheticSuffix("89abcdef")).toBe("ijklmnop");
+});
+
+async function prepareCodeAnalysis(suffix: string) {
+  const { input, profile } = await seedSingleAnalysisPair(suffix);
+  const student = makeActor(`synthetic-code-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error(`Fixture context failed: ${saved.error}`);
+
+  const adapter = new FakeAiAdapter({
+    onGenerateStructured: () => ({ blocks: [] }),
+  });
+  const aiPort = createAiPort({
+    adapter,
+    config: {
+      aiEnabled: true,
+      monthlyBudgetMicroEur: 1_000_000,
+      budgetWarningRatio: 0.8,
+    },
+  });
+  const request = await requestDestinationAnalysis(student, input, {
+    aiPort,
+    now,
+    enqueueJob: false,
+  });
+  if (!request.ok || request.reused)
+    throw new Error("Expected a fresh analysis");
+  const run = () =>
+    runDestinationAnalysis(request.analysis.id, {
+      aiPort,
+      now,
+      academicYear: input.academicYear,
+      asOf: input.asOf,
+    });
+  return { adapter, run };
+}
+
+it.each([
+  ["00123456", "aabcdefg"],
+  ["0012345a", "aabcdefk"],
+])(
+  "sends both synthetic course codes seeded with %s to analysis",
+  async (hex, expected) => {
+    const suffix = syntheticSuffix(hex);
+    expect(suffix).toBe(expected);
+    expect(randomSyntheticSuffix(hex)).toBe(`r${expected}`);
+    const { adapter, run } = await prepareCodeAnalysis(suffix);
+    const { analysis } = await run();
+    expect(analysis).toMatchObject({ status: "completed", isPartial: false });
+    expect(adapter.structuredCalls).toHaveLength(1);
+    const payload = adapter.structuredCalls[0]?.prompt.userPayload;
+    expect(payload).toContain(`origin:ORG-${expected}`);
+    expect(payload).toContain(`code: ORG-${expected}`);
+    expect(payload).toContain(`destination:DST-${expected}`);
+    expect(payload).toContain(`code: DST-${expected}`);
+  },
+);
+
+it.each(["00123456", "0012345a"])(
+  "blocks unencoded course codes containing %s before calling the adapter",
+  async (hex) => {
+    const { adapter, run } = await prepareCodeAnalysis(hex);
+    await expect(run()).rejects.toMatchObject({
+      code: "AI_PII_DETECTED",
+      violations: [
+        { kind: "phone", path: "structured_generation.documents[0].label" },
+        { kind: "phone", path: "structured_generation.documents[0].content" },
+        { kind: "phone", path: "structured_generation.documents[1].label" },
+        { kind: "phone", path: "structured_generation.documents[1].content" },
+      ],
+    });
+    expect(adapter.callCount).toBe(0);
+  },
+);
 
 it.each(["i2-06a.v3", "i2-06a.v2", "i2-06a.v1"])(
   "runs a queued %s analysis with the current default prompt and keeps the historical result",
