@@ -31,7 +31,7 @@ export default async function CatalogInstitutionPage({
           title={institution.name}
           parents={[{ href: "/catalogo", name: t("title") }]}
         >
-          {t("degreesIntro")}
+          {institution.degrees.length ? t("degreesIntro") : null}
         </CatalogHeader>
         <CatalogLinks
           kind="degrees"

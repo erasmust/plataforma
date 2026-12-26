@@ -150,6 +150,24 @@ async function save(kind: EntryKind, values: object): Promise<string> {
   return result.id;
 }
 
+test("an institution without degrees never asks to choose one", async ({
+  page,
+}) => {
+  const name = "Institución ficticia sin titulaciones";
+  const id = await save("institution", {
+    code: crypto.randomUUID(),
+    name,
+    country: "País ficticio",
+    website: "https://example.test/registro",
+  }).finally(closeDb);
+  await page.goto(`/catalogo/${id}`);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(
+    page.getByText("Todavía no hay titulaciones en esta institución."),
+  ).toBeVisible();
+  await expect(page.getByText(/^Elige una titulación/)).toHaveCount(0);
+});
+
 test("a visitor can search a long list and recover from no matches", async ({
   page,
 }) => {
