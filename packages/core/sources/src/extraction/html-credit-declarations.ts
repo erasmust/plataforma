@@ -27,7 +27,7 @@ export type HtmlCreditRule = Pick<
       excludedMetadata?: (
         query: HtmlSource["querySelectorAll"],
         includes: (selector: string) => boolean,
-      ) => ReadonlySet<string>;
+      ) => (selector: string) => boolean;
     };
   };
 
@@ -454,10 +454,7 @@ function titleScope(html: HtmlSource, rules: readonly HtmlCreditRule[]) {
     query,
     local,
   );
-  const includes = (path: string) =>
-    local(path) &&
-    (!excludedMetadata?.size ||
-      (!excludedMetadata.has(path) && !enclosingScope(path, excludedMetadata)));
+  const includes = (path: string) => local(path) && !excludedMetadata?.(path);
 
   // Index boundaries in DOM order. The first excluded line stops an
   // expansion even when the heading and selected field remain in scope.
@@ -509,7 +506,7 @@ function titleScope(html: HtmlSource, rules: readonly HtmlCreditRule[]) {
     if (!path) continue;
     for (const ancestor of ancestorsOf(path)) mixed.add(ancestor);
   }
-  return { root, title, includes, limit, mixed, outside };
+  return { root, title, includes, limit, mixed, outside, excludedMetadata };
 }
 
 // A language applies down the tree until any new lang (even an empty
@@ -609,6 +606,20 @@ function titleBlocks(
     }
   };
   const headingPaths = new Set(query(headings).map((hit) => hit.selector));
+  // The table visitor serializes rows only. Align an excluded table to
+  // those rows before testing a loose line against its first occurrence.
+  if (boundaries.size && scope.excludedMetadata) {
+    const captions = new Map<string, string>();
+    for (const { selector, text } of query("table > caption")) {
+      const table = selector && ancestorsOf(selector).next().value;
+      if (table && scope.excludedMetadata(table)) captions.set(table, text);
+    }
+    for (const [index, node] of nodes.entries()) {
+      const caption = node.selector && captions.get(node.selector);
+      if (caption && node.text.startsWith(`${caption}\n`))
+        nodes[index] = { ...node, text: node.text.slice(caption.length + 1) };
+    }
+  }
   let i = heading + 1;
   while (offset < text.length) {
     const node = nodes[i];

@@ -90,6 +90,34 @@ describe("FU-04 · course title evidence", () => {
   const literature = "<h2>Course literature</h2>";
   const inline = `<span class="huvudBenamning">${subject}</span>`;
 
+  it("does not borrow a flattened label from a wrapper around a reading list", async () => {
+    const observed = await inspect(
+      `${firstLine}<div><div role="heading">Reading list</div><p>Course title: ${subject}</p></div>`,
+      heading,
+      "",
+    );
+    expectMissing(observed);
+    expect(observed.result.fields.credits).toBeNull();
+  });
+
+  it("resumes metadata at a peer heading inside a neutral wrapper", async () => {
+    const section = `<div role="heading">Reading list</div>${labelled("Book")}
+      <div><h2>Metadata</h2>${code}${labelled()}</div>`;
+    const observed = await inspect(firstLine + section, heading, "");
+    expectLocated(observed, "div > dl dd");
+    expect(observed.result.fields.credits?.raw).toBe("9 hp");
+  });
+
+  it("stops a marked amount before the first row of a captioned bibliography", async () => {
+    const observed = await inspect(
+      `${marked()}<table><caption>Course literature</caption><tr><td>${marked("Book")}</td></tr></table>`,
+      heading,
+      "",
+    );
+    expectLocated(observed, "main > p");
+    await expectPublicCredit(observed, "main > p");
+  });
+
   it.each([
     '<dl class="examiner"><dt>Credits</dt><dd>6 hp</dd></dl>',
     '<dl data-section="contact"><dt>Credits</dt><dd>8 hp</dd></dl>',

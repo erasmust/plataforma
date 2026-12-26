@@ -71,15 +71,24 @@ function excludedMetadata<T>(
   includes: (node: T) => boolean,
   parent: (node: T) => T | null,
 ) {
+  const containers = new Set<T>();
   const excluded = new Set<T>();
+  const outside = (node: T) => {
+    if (excluded.has(node)) return true;
+    if (!containers.size) return false;
+    for (let current: T | null = node; current; current = parent(current)) {
+      if (containers.has(current)) return true;
+    }
+    return false;
+  };
   for (const { selector, text } of query(LOCAL_HEADING)) {
     if (!selector || !includes(selector)) continue;
     const container = parent(selector);
     if (container && !acceptsLabelPath([normalizeLine(text)]))
-      excluded.add(container);
+      containers.add(container);
   }
   const aria = new Set(query(ARIA_HEADING).map((hit) => hit.selector));
-  if (!aria.size) return excluded;
+  if (!aria.size) return outside;
   const levels = new Map<T, number>();
   for (let level = 1; level <= 6; level++) {
     for (const { selector } of query(
@@ -92,17 +101,24 @@ function excludedMetadata<T>(
   for (const { selector, text } of query(
     `h1,h2,h3,h4,h5,h6,${ARIA_HEADING},${TITLE_NODES},${CODE_NODE},dt,dd,th,td,[data-field='credits'],.course-credits`,
   )) {
-    if (!selector || !includes(selector)) continue;
+    if (!selector || !includes(selector) || outside(selector)) continue;
     const level = levels.get(selector) ?? (aria.has(selector) ? 2 : undefined);
     if (level) {
       while ((headings.at(-1) ?? 0) >= level) headings.pop();
       if (aria.has(selector) && !acceptsLabelPath([normalizeLine(text)]))
         headings.push(level);
     }
-    if (headings.length && (!level || aria.has(selector)))
+    if (headings.length && (!level || aria.has(selector))) {
       excluded.add(selector);
+      // An inline pair may be anchored at an enclosing block. Reject that
+      // anchor itself, but allow a peer heading to start inside the block.
+      if (aria.has(selector)) {
+        for (let node = parent(selector); node; node = parent(node))
+          excluded.add(node);
+      }
+    }
   }
-  return excluded;
+  return outside;
 }
 
 const titleEvidence = {
@@ -191,12 +207,7 @@ function courseTitle(root: HTMLElement) {
   const headings: { level: number; text: string }[] = [];
   let section: HTMLElement | null = null;
   for (const node of nodes) {
-    if (!local(node)) continue;
-    if (outside.size) {
-      let ancestor: HTMLElement | null = node;
-      while (ancestor && !outside.has(ancestor)) ancestor = ancestor.parentNode;
-      if (ancestor) continue;
-    }
+    if (!local(node) || outside(node)) continue;
     if (/^H[2-6]$/.test(node.tagName)) {
       const level = Number(node.tagName.slice(1));
       while ((headings.at(-1)?.level ?? 0) >= level) headings.pop();
