@@ -29,7 +29,7 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-const VERSION = "1.1.13";
+const VERSION = "1.1.14";
 export const BRNO_FIT_NORMALIZER_VERSION = `brno-fit-html-norm@${VERSION}`;
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
@@ -53,13 +53,9 @@ function isPrivateLink(node: HTMLElement) {
   );
   return /(?:^|[/\\])person(?:[/\\]|$)/i.test(decoded);
 }
-const STAFF_LABELS = [
-  /^(?:course\s+)?guarantor(?:s)?$/i,
-  /^(?:course\s+)?coordinator(?:s)?$/i,
-  /^lecturer(?:s)?$/i,
-  /^instructor(?:s)?$/i,
-  /^teacher(?:s)?$/i,
-];
+const STAFF_ROLE =
+  /(?:(?:course\s+)?(?:guarantor|coordinator)|lecturer|instructor|teacher)s?/i;
+const STAFF_LABELS = [new RegExp(`^${STAFF_ROLE.source}$`, "i")];
 
 // Only the first slot of the complete FIT summary identifies an abbreviation.
 // Check the same structure before and after redaction so removing a staff
@@ -159,6 +155,9 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
     ],
     tableColumnPatterns: STAFF_LABELS,
     inlineLabelPatterns: STAFF_LABELS,
+    inlineLinePatterns: [
+      new RegExp(String.raw`\b${STAFF_ROLE.source}\s*[:：]\s*\S`, "i"),
+    ],
     personalUrlPatterns: [
       /https?:\/\/www\.fit\.vut\.cz\/person\/[^\s"'<>)]*/i,
       /\/person\/\d+[^\s"'<>)]*/i,

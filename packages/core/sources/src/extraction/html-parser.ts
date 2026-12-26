@@ -2737,6 +2737,7 @@ function extractInlineKeyValue(
 function capturePrivateGaps(
   walk: HtmlWalk,
   headings: ReadonlySet<HTMLElement>,
+  embedded: { nodes: Set<Node>; lines: number; language: boolean },
 ) {
   const { scopedRoot, profile, privateElements } = walk;
   const noise = [...NOISE_TAGS, ...(profile.excludeSelectors ?? [])];
@@ -2746,7 +2747,8 @@ function capturePrivateGaps(
   if (sections?.length)
     for (const node of scopedRoot.querySelectorAll(sections.join(", ")))
       privateNodes.add(node);
-  if (!privateNodes.size && !excluded.size) return;
+  const inlinePatterns = profile.pii?.inlineLinePatterns;
+  if (!privateNodes.size && !excluded.size && !inlinePatterns?.length) return;
   const runs = new WeakMap<Node, number>();
   const damaged = new WeakSet<Node>();
   const interruptedParagraph = new WeakSet<Node>();
@@ -2763,9 +2765,42 @@ function capturePrivateGaps(
   let lineStart = 0;
   let paragraphCut = false;
   let cut = false;
+  function damageAncestors(node: Node) {
+    for (
+      let parent = node.parentNode;
+      parent && !damaged.has(parent);
+      parent = parent.parentNode
+    )
+      damaged.add(parent);
+  }
   function flush(softBreak = false) {
+    const line = paragraph.slice(lineStart);
+    // Test both literal text and inline boundaries. Markup can split a role
+    // or insert it in the middle of a word. A standalone role is handled by
+    // the structured pass, including its continuation on the following line.
+    if (
+      inlinePatterns?.length &&
+      line.some((node) => /[:：]/.test(node.text))
+    ) {
+      const parts = line.map((node) => node.text);
+      const literal = normalizeLine(parts.join(""));
+      if (
+        !isInlinePiiLine(literal, profile.pii?.inlineLabelPatterns) &&
+        (matchesAny(literal, inlinePatterns) ||
+          matchesAny(normalizeLine(parts.join(" ")), inlinePatterns))
+      ) {
+        embedded.lines++;
+        embedded.language ||=
+          !!declaration || matchesAny(literal, languageHeadings);
+        for (const node of line) {
+          embedded.nodes.add(node);
+          damageAncestors(node);
+        }
+        cut = true;
+        lostText = true;
+      }
+    }
     if (cut) {
-      const line = paragraph.slice(lineStart);
       for (const node of line) damaged.add(node);
       // A qualifier can wrap at BR. An explicit role on its own line
       // identifies an independent contact instead of an offer condition.
@@ -2813,12 +2848,7 @@ function capturePrivateGaps(
           else lostText = true;
         }
       }
-      for (
-        let parent = node.parentNode;
-        parent && !damaged.has(parent);
-        parent = parent.parentNode
-      )
-        damaged.add(parent);
+      damageAncestors(node);
     } else for (const child of node.childNodes) visit(child);
     if (boundary) flush();
     if (heading && matchesAny(normalizeLine(node.text), languageHeadings))
@@ -2859,7 +2889,8 @@ function captureCodePairs(walk: HtmlWalk) {
     labelPattern ? [labelPattern] : [],
   );
   const headings = customHeadings(walk);
-  const crossesGap = capturePrivateGaps(walk, headings);
+  const embedded = { nodes: new Set<Node>(), lines: 0, language: false };
+  const crossesGap = capturePrivateGaps(walk, headings, embedded);
   const originals = new Map<
     Node,
     {
@@ -2871,7 +2902,7 @@ function captureCodePairs(walk: HtmlWalk) {
       nodes?: readonly Node[];
     }
   >();
-  let interrupted = false;
+  let interrupted = embedded.lines > 0;
   readHtmlSections(walk, headings, {
     observePair(selector, source, label, value, labelSelector, nodes) {
       if (!matchesAny(label, labels)) return;
@@ -2891,7 +2922,7 @@ function captureCodePairs(walk: HtmlWalk) {
       });
     },
   });
-  let languageInterrupted = false;
+  let languageInterrupted = embedded.language;
   const acceptLine = (nodes: readonly Node[], language = false) => {
     if (!crossesGap?.(nodes, language ? "language" : "line")) return true;
     interrupted = true;
@@ -2961,6 +2992,16 @@ function captureCodePairs(walk: HtmlWalk) {
     accept,
     acceptLine,
     acceptElement,
+    redactEmbedded() {
+      const parents = new Set<HTMLElement>();
+      for (const node of embedded.nodes)
+        if (node.parentNode) parents.add(node.parentNode);
+      for (const parent of parents)
+        parent.childNodes = parent.childNodes.filter(
+          (node) => !embedded.nodes.has(node),
+        );
+      return embedded.lines;
+    },
     languageInterrupted: () => languageInterrupted,
     interrupted: () => interrupted || originals.size > 0,
   };
@@ -3260,6 +3301,7 @@ export function parseHtmlDocument(
       courseRows.privateTables.delete(table);
     }
   }
+  const embeddedZones = codePairs?.redactEmbedded() ?? 0;
   for (const el of privateElements ?? []) {
     el.remove();
     droppedPiiSectionsCount++;
@@ -3341,6 +3383,7 @@ export function parseHtmlDocument(
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =
+    embeddedZones +
     droppedNames.dropped +
     stripPiiLabeledGroups(
       scopedRoot,

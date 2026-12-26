@@ -50,13 +50,18 @@ async function check(body: string, name = title) {
 }
 
 describe("I1-11 · Brno FIT original declaration boundaries", () => {
+  const offer = `${heading}<p>English</p>`;
   it.each([
-    '<p><a href="mailto:test@fixture.invalid">only if requested</a></p>',
-    '<p class="course-staff">only if requested</p>',
-    '<div><p><a href="tel:+0000000000">only if requested</a></p></div><h2>Course materials</h2><p>Read notes.</p>',
-    '<p><span class="course-staff">only if requested</span></p>',
-  ])("withholds a language whose next paragraph was lost #%#", async (body) => {
-    const result = await check(`${heading}<p>English</p>${body}`);
+    `${offer}<p><a href="mailto:test@fixture.invalid">only if requested</a></p>`,
+    `${offer}<p class="course-staff">only if requested</p>`,
+    `${offer}<div><p><a href="tel:+0000000000">only if requested</a></p></div><h2>Course materials</h2><p>Read notes.</p>`,
+    `${offer}<p><span class="course-staff">only if requested</span></p>`,
+    "<p>Teaching language: English <small>Teacher: FictitiousMarker</small></p>",
+    `${heading}<p>English <small>Teacher: FictitiousMarker</small></p>`,
+    `${heading}<p class="course-staff">only if requested</p><p>English</p>`,
+    '<div class="b-detail__subtitle">Teaching language</div><p>English</p><p class="course-staff">only if requested</p>',
+  ])("keeps a damaged language declaration under review #%#", async (body) => {
+    const result = await check(body);
     expect(result.fields.languages).toEqual([]);
     expect(result.qualityReport.needsReview).toBe(true);
     expect(result.qualityReport.reasons).toContain(
@@ -215,5 +220,59 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
     expect(result.fragments.some((f) => f.field === "learningOutcomes")).toBe(
       false,
     );
+  });
+
+  it.each([
+    "Study sym<small>Teacher: NAME</small>bolic maps.",
+    "Study symbolic maps. <small>Teacher: NAME</small>",
+    "Study sym<small><span>Teacher:</span> NAME</small>bolic maps.",
+    "<span>Study sym Teacher: NAME</span>bolic maps.",
+    "<span>Study symbolic maps. Teacher: NAME</span>",
+    "Study symbolic maps. <mark>Course Coordinator： NAME</mark>",
+    "Study symbolic maps. <span>Lecturer:</span> <b>NAME</b>",
+    "Study symbolic maps. Instr<em>uctor</em>: NAME",
+    "Study symbolic maps. Course Guarantor: NAME",
+  ])("excludes embedded staff across inline wrappers #%#", async (text) => {
+    const hashes = new Set<string>();
+    const files = new Set<string>();
+    for (const name of ["FictitiousAlpha", "FictitiousBeta"]) {
+      const result = await check(
+        `${heading}<p>English</p><h2>Learning objectives</h2><p>${text.replace("NAME", name)}</p>`,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.fields.learningOutcomes).toBeNull();
+      expect(result.fragments.some((f) => f.field === "learningOutcomes")).toBe(
+        false,
+      );
+      expect(
+        JSON.stringify([result.document, result.projection]),
+      ).not.toContain("Study sym");
+      hashes.add(result.fp.normalizedTextSha256);
+      files.add(result.fp.fileSha256);
+    }
+    expect(hashes.size).toBe(1);
+    expect(files.size).toBe(2);
+  });
+
+  it("preserves academic inline markup and literal objectives", async () => {
+    const input = {
+      bytes: Buffer.from(`<html><body><main><h1>${title}</h1>
+      ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}
+      <h2>Learning objectives</h2><p>Study <small>teacher training</small> and <span>instructor feedback</span>.</p>
+      <h2>Syllabus</h2><p>Symbolic maps.</p></main></body></html>`),
+      contentType: "text/html",
+      url: "https://fixture.invalid/",
+    };
+    const result = await extractDocument(input, brnoFitExtractionProfile);
+    const literal = "Study teacher training and instructor feedback.";
+    expect(result.fields.learningOutcomes).toBe(literal);
+    expect(
+      result.fragments
+        .filter((f) => f.field === "learningOutcomes")
+        .map((f) => f.text),
+    ).toEqual([literal]);
+    expect(
+      (await computeFingerprints(input, normalizer)).normalizerVersion,
+    ).toBe(normalizer.version);
   });
 });
