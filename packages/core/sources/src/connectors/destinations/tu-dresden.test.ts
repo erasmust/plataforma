@@ -156,6 +156,18 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     },
   );
 
+  it.each(["Das Seminar ist optional.", "No English materials in winter."])(
+    "keeps the language when a separate condition concerns resources or attendance: %s",
+    async (row) => {
+      const result = await extractDocument(
+        guide(["Unterrichtssprache: Deutsch.", row]),
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.languages).toEqual(["Deutsch"]);
+      expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
   it.each([
     "Häufigkeit des Moduls: Im Wintersemester",
     "Module frequency In winter",
@@ -211,9 +223,7 @@ describe("FU-08 · independent review of sanitized evidence", () => {
       expect(section?.text.slice(locator.startOffset, locator.endOffset)).toBe(
         text,
       );
-      expect(("Das Modul behandelt Algorithmen.\n" + row).includes(text)).toBe(
-        true,
-      );
+      expect(`Das Modul behandelt Algorithmen.\n${row}`).toContain(text);
     }
   });
 
@@ -222,7 +232,7 @@ describe("FU-08 · independent review of sanitized evidence", () => {
       "Verantwortlicher: MarkerX",
       notice,
       "MarkerY",
-      notice + " MarkerZ",
+      `${notice} MarkerZ`,
     ]);
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     const normalized = await normalizer.normalize(input);
@@ -495,10 +505,10 @@ describe("FU-08 · split frequency heading", () => {
     );
   });
 
-  it("preserves document order when both styles of frequency heading occur", async () => {
+  it("preserves document order when both styles of frequency heading agree", async () => {
     const bytes = buildSyntheticPdf({
       pages: [
-        [`${heading} ${sentence}`, "module", "Module frequency Another value."],
+        [`${heading} ${sentence}`, "module", `Module frequency ${sentence}`],
       ],
     });
     const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
@@ -506,6 +516,22 @@ describe("FU-08 · split frequency heading", () => {
     expect(
       result.fragments.find((f) => f.field === "period")?.locator.section,
     ).toBe(heading);
+  });
+
+  it("requires review when both styles of frequency heading disagree", async () => {
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [`${heading} ${sentence}`, "module", "Module frequency Another value."],
+      ],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:conflicting_values",
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+    ).toEqual([sentence, "Another value."]);
   });
 
   it("does not quote a period without a condition on the next page", async () => {

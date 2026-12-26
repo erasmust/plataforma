@@ -422,7 +422,7 @@ function findRuleMatches(
           continue;
         }
         const literal =
-          pdfPeriod && matchesRegex(section.heading, pdfPeriod.heading)
+          pdfPeriod && matchesRegex(section.heading, pdfPeriod.splitHeading)
             ? applyValuePattern(bodyText, pdfPeriod.valuePattern)
             : null;
         const extracted =
@@ -1456,7 +1456,7 @@ export async function extractDocument(
         } else {
           matches = [...matches, ...found];
         }
-        if (field !== "code") break;
+        if (field !== "code" && !(field === "period" && pdfPeriods)) break;
       }
     }
 
@@ -1611,6 +1611,18 @@ export async function extractDocument(
           else doubtfulFields.push({ field, reason: "unlocatable_evidence" });
         }
       }
+      continue;
+    }
+
+    // Compare every explicit frequency heading before selecting a single
+    // value. A second language or layout must not mask a disagreement.
+    if (
+      field === "period" &&
+      pdfPeriods &&
+      new Set(matches.map((m) => m.text)).size > 1
+    ) {
+      doubtfulFields.push({ field, reason: "conflicting_values" });
+      for (const match of matches) pushDeclaration(field, match);
       continue;
     }
 

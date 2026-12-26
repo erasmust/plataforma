@@ -1,6 +1,7 @@
 import { parse } from "node-html-parser";
 import { checkPdfPeriodEvidence } from "../../extraction/extractor.ts";
 import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
+import { resolvePdfLanguages } from "../../extraction/pdf-language-evidence.ts";
 import { parsePdfDocument } from "../../extraction/pdf-parser.ts";
 import { sanitizeDocumentPii, scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
@@ -348,6 +349,16 @@ const SUBSTITUTE_USE = new RegExp(
 function teachingAlternative(rest: string) {
   if (DELIVERY_CHANGE.test(rest)) return false;
   if (/^(?:or|oder)\b/i.test(rest)) return true;
+  // An optional exercise or a reference to English materials does not
+  // change the medium. Require the language itself as the subject.
+  const subject =
+    /^(?:no|kein(?:e|en|er|es|em)?)\s+(\p{L}+)(?=\s+(?:in|im|during|for|this|on)\b|[.!?]?$)/iu.exec(
+      rest,
+    )?.[1] ??
+    /^(\p{L}+)\s+(?:entfällt|(?:ist|is)\s+(?:auch\s+|also\s+)?(?:optional|(?:eine|an)\s+Alternative))\b/iu.exec(
+      rest,
+    )?.[1];
+  if (subject && mentionsLanguage(subject)) return true;
   if (conditionalMedium(rest) || specifiesTeachingMedium(rest)) return true;
   // Only the subject needs a case check. A multiword activity such as
   // "The lab will be used ..." is independent of the language declaration.
@@ -532,7 +543,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   // A full stop alone could end an abbreviation. Require the frequency
   // sentence and the isolated label tail, with no trailing continuation.
   pdfPeriodEvidence: {
-    heading: /^Frequency of the$/,
+    heading:
+      /^(?:Frequency of the|Module\s+frequency|Häufigkeit\s+des\s+Moduls)$/i,
+    splitHeading: /^Frequency of the$/,
     valuePattern:
       /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,
     supplementaryStart: ({ text, headingOnPage }) => {
@@ -612,6 +625,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
     pdfStaffNotice: GERMAN_NOTICE,
+    pdfTrackContactSpans: true,
     pdfLanguageHeadingGroups: [TEACHING_HEADING, GERMAN_LANGUAGE_HEADING],
     pdfGuardedLanguageField: {
       heading: GERMAN_LANGUAGE_HEADING,
@@ -753,7 +767,13 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
   try {
     const profile = tuDresdenExtractionProfile;
     const parsed = await parsePdfDocument(bytes, profile);
-    const { document } = sanitizeDocumentPii(parsed, profile.pii);
+    const sanitized = sanitizeDocumentPii(
+      parsed,
+      profile.pii,
+      undefined,
+      profile.pdfPeriodEvidence?.heading,
+    );
+    const { document } = sanitized;
     // Hash the same sanitized projection used for extraction.
     const text = document.pages.flatMap((page) => page.lines).join("\n");
     if (!text) return null;
@@ -761,7 +781,13 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
       text,
       partial: Boolean(
         document.ambiguousNameBoundary ||
-          checkPdfPeriodEvidence(parsed, document, profile)?.partial,
+          checkPdfPeriodEvidence(parsed, document, profile)?.partial ||
+          (profile.selectPdfLanguageDeclarations &&
+            resolvePdfLanguages(
+              parsed,
+              sanitized,
+              profile.selectPdfLanguageDeclarations,
+            ).reasons.has("unlocatable_evidence")),
       ),
     };
   } catch {

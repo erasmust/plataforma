@@ -355,6 +355,8 @@ export type PiiProfileRules = {
   pdfInlineNameSuffix?: RegExp;
   /** Full, standalone public notice allowed inside an otherwise private PDF section. */
   pdfStaffNotice?: RegExp;
+  /** Track literal PDF runs even when a contact is removed without a staff label. */
+  pdfTrackContactSpans?: boolean;
   /** A language heading inside a staff list certifies only its first, complete value. */
   pdfGuardedLanguageField?: { heading: RegExp; value: RegExp };
   /** Headings in each group can reprint the same section on a later page. */
@@ -564,6 +566,8 @@ export type ConnectorExtractionProfile = {
    * Keep the full value when the pattern cannot isolate a narrower span. */
   pdfPeriodEvidence?: {
     heading: RegExp;
+    /** Only this layout can leave a second half of the label in the value. */
+    splitHeading: RegExp;
     valuePattern: RegExp;
     /** First offset after an interrupted field eligible for separate literal fragments. */
     supplementaryStart: (section: StructuredSection) => number;
