@@ -2960,6 +2960,83 @@ describe("FU-08 · qualified teaching language", () => {
     },
   );
 
+  it.each([
+    [
+      "Deutsch und Englisch",
+      "Englisch und Deutsch",
+      2,
+      ["Deutsch", "Englisch"],
+    ],
+    ["Englisch / Deutsch", "DEUTSCH und englisch", 1, ["Englisch", "Deutsch"]],
+    ["GER / ENG", "ger and eng", 2, ["GER", "ENG"]],
+    ["Deutsch und Englisch", "Englisch / German", 1, []],
+    ["German and English", "ENG / GER", 2, []],
+    ["Deutsch und Englisch", "Englisch", 2, []],
+  ] as const)(
+    "compares complete lists %s and %s on page %i without changing their citations",
+    async (first, last, page, expected) => {
+      const start = [...moduleFields, `Unterrichtssprache: ${first}.`];
+      const end = [`Lehrsprache: ${last}.`, "Arbeitsaufwand: 90 Stunden"];
+      const evidence = [
+        { page: 1, section: "Unterrichtssprache", text: first },
+        { page, section: "Lehrsprache", text: last },
+      ];
+      const { result } = await checkPdfEvidence(
+        page === 1 ? [[...start, ...end]] : [start, end],
+        "languages",
+        evidence,
+      );
+      expect(
+        result.fragments.filter((f) => f.field === "languages"),
+      ).toMatchObject(
+        evidence.map(({ page, section, text }) => ({
+          text,
+          locator: { page, section, startOffset: 0, endOffset: text.length },
+        })),
+      );
+      expect(result.qualityReport.reasons).toEqual(
+        expected.length ? [] : ["doubtful:languages:conflicting_values"],
+      );
+      expect(result.qualityReport.needsReview).toBe(!expected.length);
+      expect(result.fields.languages).toEqual(expected);
+    },
+  );
+
+  it.each([
+    "Englisch und Deutsch, wenn genügend Anfragen vorliegen.",
+    "Englisch und nicht Deutsch.",
+    "Englisch oder Deutsch.",
+    "Englisch or Deutsch.",
+  ])("withholds a complete list beside the qualified list %s", async (last) => {
+    await checkConditionalLanguage(
+      [["Unterrichtssprache: Deutsch und Englisch."], [`Lehrsprache: ${last}`]],
+      [
+        { page: 1, text: "Deutsch und Englisch" },
+        { page: 2, text: last },
+      ],
+    );
+  });
+
+  it("withholds a complete list when the reversed list crosses a removed contact", async () => {
+    const { result } = await checkPdfEvidence(
+      [
+        [...moduleFields, "Unterrichtssprache: Deutsch und Englisch."],
+        ["Lehrsprache: Englisch und ficticio@example.test Deutsch."],
+      ],
+      "languages",
+      [
+        { page: 1, text: "Deutsch und Englisch" },
+        { page: 2, text: "Englisch und" },
+        { page: 2, text: "Deutsch." },
+      ],
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+  });
+
   it("keeps a reprinted field separate from a preceding open list and a following condition", async () => {
     const alternative = "Bei Bedarf findet das Tutorium auf Scots statt.";
     const evidence = [
