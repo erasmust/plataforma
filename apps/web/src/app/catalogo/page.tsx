@@ -10,14 +10,16 @@ export async function generateMetadata() {
 }
 
 export default async function CatalogPage() {
-  await requireAccess("catalog.public.read", "/catalogo");
+  const actor = await requireAccess("catalog.public.read", "/catalogo");
   const [institutions, t] = await Promise.all([
     listPublicInstitutions(),
     getTranslations("PublicCatalog"),
   ]);
   return (
     <div className="space-y-8">
-      <CatalogHeader title={t("title")}>{t("intro")}</CatalogHeader>
+      <CatalogHeader actor={actor} title={t("title")}>
+        {t("intro")}
+      </CatalogHeader>
       <CatalogLinks
         kind="institutions"
         items={institutions.map(({ id, name }) => ({

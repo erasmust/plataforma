@@ -157,6 +157,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-21 y M6-22 (#541). El motor distingue lo no leído y lo no evaluado de «Sin candidata». El catálogo público ofrece a estudiantes la vuelta a su área.
 - 26/12/2026 · M6-19 y M6-20 (#541). Inicio y Destinos comparten la regla de qué prueba un análisis. «Sin candidata» exige haber leído la guía, y un análisis anterior a la selección no se enseña como vigente.
 - 26/12/2026 · M6-22 (#541). El perfil explica para qué se usa cada dato y marca lo cambiado antes de guardar. El catálogo público se puede buscar y enseña el curso y la fecha de lectura de cada guía.
 - 26/12/2026 · M6-21 (#541). Mis propuestas ordena créditos, bloques, citas y dudas, con guardar versión como acción principal. La comparación con la última versión reconoce el mismo bloque.
@@ -166,4 +167,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-19 (#541). Inicio reúne el destino en foco, el próximo paso, las etapas con datos y las próximas fechas. El titular dice que los créditos son recomendados.
 - 26/12/2026 · M6-18 (#541, #177). Entrar, registro y recuperación comparten un marco propio. La contraseña se puede mostrar antes de enviarla. La autenticación y sus mensajes no cambian.
 - 26/12/2026 · M6-17 (#541). El área del estudiante agrupa las herramientas bajo Plan de estudios. En el móvil, una barra inferior da acceso a las secciones y al menú.
-- 26/12/2026 · M6-16 (#541). La web incorpora la identidad MA-04 en claro y oscuro. Una prueba compara los colores con `brand/tokens.json` y mide su contraste.
