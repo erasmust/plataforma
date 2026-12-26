@@ -752,9 +752,12 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(page).toHaveURL(/\?bloque=curso-/);
   await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
   await expect(page.locator("#detalle")).toBeFocused();
-  await expect(page.locator("section[aria-labelledby=detalle]")).toContainText(
-    `El motor no propone ninguna asignatura de ${scenario.destinationName} con cita suficiente.`,
-  );
+  await expect(rows.nth(1)).toContainText("Sin evaluar");
+  await expect(rows.nth(1)).not.toContainText("Sin candidata");
+  const uncoveredDetail = page.locator("section[aria-labelledby=detalle]");
+  await expect(uncoveredDetail).toContainText(scenario.destinationName);
+  await expect(uncoveredDetail).toContainText("El análisis se hizo sin IA.");
+  await expect(uncoveredDetail).not.toContainText("Sin candidata");
   await checkAxe(page);
   await page.goBack();
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
