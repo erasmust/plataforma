@@ -1588,12 +1588,16 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
   it("preserves academic topics and practical work without trusting arbitrary nouns or names", async () => {
     const topics = "Entwurfsmuster und Testverfahren.";
     const practical = "Im Praktikum werden Datenmodelle geprüft.";
+    const activity = "Studierende lernen durch Übungen.";
     const { result, projection } = await checkPdfEvidence(
       [
         [
           ...base,
           `${topics} Dozent: Ficticio Uno`,
           practical,
+          activity,
+          "Studierende lernen durch Ficticio.",
+          "Studierende lernen durch Übungen mit Ficticio.",
           "Ficticio und Fabulado.",
           "Im Praktikum werden Ficticio Dos geprüft.",
           ...next,
@@ -1603,9 +1607,10 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       [
         { page: 1, text: topics },
         { page: 1, text: practical },
+        { page: 1, text: activity },
       ],
     );
-    expect(result.fields.contents).toBe(`${topics}\n${practical}`);
+    expect(result.fields.contents).toBe(`${topics}\n${practical}\n${activity}`);
     expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
     expect(projection?.partial).toBe(true);
   });

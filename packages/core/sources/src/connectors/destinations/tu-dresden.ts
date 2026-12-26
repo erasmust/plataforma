@@ -87,6 +87,18 @@ const GUARDED_CONDITION = new RegExp(
 // names by shape alone. Require a complete phrase of known academic terms.
 const TOPIC =
   /(?:Entwurfsmuster|Testverfahren|Datenmodelle|Algorithmen|Datenstrukturen)/;
+const ACTIVITY =
+  /(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)/;
+const ACTIVITY_CONDITION = new RegExp(
+  String.raw`,\s+(?:(?:the|die|das)\s+)?${ACTIVITY.source}\b`,
+  "i",
+);
+// "durch" can also introduce a method. Require a known activity to
+// complete the sentence, with no free text after it.
+const ATTRIBUTION = new RegExp(
+  String.raw`\b(?:by|von|durch(?!\s+${ACTIVITY.source}\.$))\b`,
+  "i",
+);
 const ACADEMIC_TOPICS = new RegExp(
   String.raw`^${TOPIC.source}(?:, ${TOPIC.source})* und ${TOPIC.source}\.$`,
 );
@@ -104,8 +116,7 @@ function independentAcademicSentence(line: string) {
   // Keep attribution clauses and possible personal names under the guard.
   const body = line.slice(subject[0].length);
   return (
-    !/\b(?:by|von|durch)\b/i.test(body) &&
-    !/\p{Lu}[\p{L}\p{M}'’-]*\s+\p{Lu}/u.test(body)
+    !ATTRIBUTION.test(body) && !/\p{Lu}[\p{L}\p{M}'’-]*\s+\p{Lu}/u.test(body)
   );
 }
 
@@ -242,10 +253,8 @@ function continuesStatement(rest: string) {
   if (LANGUAGE_CONDITION.exec(rest)?.index === 0) {
     // Both clauses matter. A language modifying "materials" alone does
     // not make an independent lab condition a teaching alternative.
-    const activity =
-      /,\s+(?:(?:the|die|das)\s+)?(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)\b/i;
     return (
-      !activity.test(rest) ||
+      !ACTIVITY_CONDITION.test(rest) ||
       mentionsLanguage(rest.replace(/\p{L}+(?=\s+materials\b)/giu, ""))
     );
   }
