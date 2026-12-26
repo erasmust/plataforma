@@ -118,13 +118,13 @@ function addOtherOffers(
   }
 }
 
-export function inventoryOfferEditions(
+function inventoryForScope(
   data: OfferEditionData,
+  verify: Verify,
   scope: OfferScope,
   current: Current,
   selection?: readonly string[],
 ) {
-  const verify = createOfferEditionVerifier(data);
   const target = verify(scope, current);
   if (target.status !== "ready") return target;
   const ids = inventoryIds(data, scope, selection);
@@ -137,4 +137,26 @@ export function inventoryOfferEditions(
     citations: target.citations,
     entries,
   } as const;
+}
+
+export function inventoryOfferEditions(
+  data: OfferEditionData,
+  scope: OfferScope,
+  current: Current,
+  selection?: readonly string[],
+) {
+  const verify = createOfferEditionVerifier(data);
+  return inventoryForScope(data, verify, scope, current, selection);
+}
+
+export function compareOfferInventories(
+  data: OfferEditionData,
+  requests: readonly { scope: OfferScope; selection?: readonly string[] }[],
+  current: Current,
+) {
+  if (!requests.length) return [];
+  const verify = createOfferEditionVerifier(data);
+  return requests.map(({ scope, selection }) =>
+    inventoryForScope(data, verify, scope, current, selection),
+  );
 }
