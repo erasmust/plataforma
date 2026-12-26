@@ -457,8 +457,8 @@ function protectLines(
         // credit suffix still needs the same before/after privacy check.
         const subtitle =
           !!heading.titleEvidence?.blocks && /,\s*[\d\p{Sm}\p{Pd}]/u.test(text);
+        const marked = titles.get(heading);
         if (!sameSection) {
-          const marked = titles.get(heading);
           // A loose text node can precede an identical selected paragraph
           // without appearing in querySelectorAll. Check actual contributors.
           if (
@@ -476,6 +476,17 @@ function protectLines(
               !independentContact(line)) ||
             (!!marked && line.nodes.some((node) => hasAncestor(node, marked)));
         } else {
+          // A standalone staff block may precede a marked name. Track
+          // that name in both inventories even when it moves up a line.
+          // Never promote a later amount or start a continuation here.
+          if (
+            heading.titleEvidence?.blocks &&
+            marked?.size &&
+            !/\d/.test(text) &&
+            !matches(heading.creditMarker, text) &&
+            line.nodes.some((node) => hasAncestor(node, marked))
+          )
+            line.evidence = true;
           title =
             title &&
             (!line.labelled || subtitle) &&
