@@ -33,13 +33,13 @@ type ModalState =
 type SaveErrorKind = "generic" | "reference" | "conflict" | null;
 
 const LINK_CLASS =
-  "rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 md:min-h-6 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function SearchIcon() {
   return (
     <svg
-      width="22"
-      height="22"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -47,7 +47,7 @@ function SearchIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="shrink-0 text-accent-text"
+      className="shrink-0 text-muted-foreground"
     >
       <circle cx="10.5" cy="10.5" r="6.8" />
       <path d="m16 16 5 5" />
@@ -483,55 +483,73 @@ export function OriginCoursesSelector({
     [draftSelection, availableById, unavailableById, t],
   );
 
+  // What the plan can count on, and what still has no guide or credits.
+  const confirmedEntries = chosenEntries.filter((item) => !item.unavailable);
+  const pendingEntries = chosenEntries.filter((item) => item.unavailable);
+
+  const chosenItem = (item: (typeof chosenEntries)[number]) => (
+    <li
+      key={item.courseId}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 py-1"
+    >
+      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5">
+        <span className="min-w-0 text-sm leading-snug font-medium wrap-break-word text-foreground">
+          {item.title}
+        </span>
+        <span className="font-data text-xs whitespace-nowrap text-muted-foreground">
+          {item.creditsText}
+        </span>
+        {item.unavailable ? (
+          <span className="rounded-sm bg-status-conditional-bg px-1.5 py-0.5 text-xs font-medium text-status-conditional">
+            {t(item.outsidePlan ? "outsidePlanBadge" : "unavailableBadge")}
+          </span>
+        ) : null}
+      </span>
+      <button
+        type="button"
+        data-remove-course={item.courseId}
+        aria-label={t("removeCourseAria", { title: item.title })}
+        onClick={() => removeFromSummary(item.courseId)}
+        disabled={saving}
+        className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-lg leading-none text-accent-text hover:bg-stone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:size-9"
+      >
+        ×
+      </button>
+    </li>
+  );
+
   const chosenListNode =
     chosenEntries.length > 0 ? (
-      <ul
-        aria-label={t("chosenListLabel")}
-        className="mb-3 min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain pr-1"
-      >
-        {chosenEntries.map((item) => (
-          <li
-            key={item.courseId}
-            className="flex items-center justify-between gap-2 py-2 text-sm"
-          >
-            <div className="min-w-0 flex-1">
-              <span className="block leading-snug text-foreground">
-                {item.title}
-              </span>
-              {item.unavailable ? (
-                <span className="mt-0.5 inline-block rounded bg-status-conditional-bg px-1.5 py-0.5 text-xs font-medium text-status-conditional">
-                  {t(
-                    item.outsidePlan ? "outsidePlanBadge" : "unavailableBadge",
-                  )}
-                </span>
-              ) : null}
-            </div>
-            <small className="shrink-0 font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
-              {item.creditsText}
-            </small>
-            <button
-              type="button"
-              data-remove-course={item.courseId}
-              aria-label={t("removeCourseAria", { title: item.title })}
-              onClick={() => removeFromSummary(item.courseId)}
-              disabled={saving}
-              className="grid size-8 shrink-0 place-items-center rounded-full text-lg leading-none text-accent-text hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+        {confirmedEntries.length > 0 ? (
+          <ul aria-label={t("chosenListLabel")} className="divide-y">
+            {confirmedEntries.map(chosenItem)}
+          </ul>
+        ) : null}
+        {pendingEntries.length > 0 ? (
+          <section aria-label={t("pendingHeading")}>
+            <h3 className="font-sans text-sm font-semibold tracking-normal text-foreground">
+              {t("pendingHeading")}
+            </h3>
+            <ul className="divide-y">{pendingEntries.map(chosenItem)}</ul>
+          </section>
+        ) : null}
+      </div>
     ) : (
-      <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
-        {t("summaryEmptyHelp")}
-      </p>
+      <p className="text-sm text-muted-foreground">{t("summaryEmptyHelp")}</p>
     );
+
+  const saveStateNode =
+    hasUnsavedChanges || savedSelection.length > 0 ? (
+      <p className="text-xs text-muted-foreground">
+        {t(hasUnsavedChanges ? "unsavedChanges" : "noChanges")}
+      </p>
+    ) : null;
 
   const showMobileBar = !isEmptyCatalog || savedSelection.length > 0;
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
+    <div className="flex flex-col gap-6">
       <nav
         aria-label={t("breadcrumbLabel")}
         className="flex items-center gap-2 text-sm text-muted-foreground"
@@ -553,36 +571,39 @@ export function OriginCoursesSelector({
         <span aria-current="page">{t("breadcrumbCurrent")}</span>
       </nav>
 
-      <section aria-labelledby="courses-page-title" className="space-y-1.5">
-        <p className="font-data text-xs font-semibold tracking-[0.11em] text-accent-text uppercase">
-          {t("kicker")}
-        </p>
+      <section
+        aria-labelledby="courses-page-title"
+        className="flex flex-col gap-2"
+      >
         <h1
           id="courses-page-title"
           tabIndex={-1}
-          className="font-display text-[clamp(30px,3.3vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-foreground focus:outline-none"
+          className="font-display text-display font-semibold text-foreground focus:outline-none"
         >
           {t("title")}
         </h1>
-        <p className="max-w-[72ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
+        <p className="max-w-[68ch] text-pretty text-muted-foreground">
           {t("description")}
         </p>
         {degreeName || institutionName || studyPlanCode ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-sm text-muted-foreground">
+          <p className="text-sm wrap-anywhere text-muted-foreground">
             {degreeName ? (
-              <strong className="font-semibold text-ink-2">{degreeName}</strong>
+              <strong className="font-semibold text-foreground">
+                {degreeName}
+              </strong>
             ) : null}
-            {degreeName && institutionName ? (
-              <span aria-hidden="true">·</span>
-            ) : null}
-            {institutionName ? <span>{institutionName}</span> : null}
-            {studyPlanCode ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{t("contextPlan", { plan: studyPlanCode })}</span>
-              </>
-            ) : null}
-          </div>
+            {[
+              institutionName,
+              studyPlanCode ? t("contextPlan", { plan: studyPlanCode }) : null,
+            ]
+              .filter((part) => part !== null)
+              .map((part, i) => (
+                <span key={part}>
+                  {i > 0 || degreeName ? " · " : ""}
+                  {part}
+                </span>
+              ))}
+          </p>
         ) : null}
       </section>
 
@@ -606,7 +627,7 @@ export function OriginCoursesSelector({
                 type="button"
                 variant="outline"
                 onClick={() => window.location.reload()}
-                className="min-h-10 rounded-[8px]"
+                className="min-h-11 md:min-h-10"
               >
                 {t("reloadButton")}
               </Button>
@@ -632,23 +653,21 @@ export function OriginCoursesSelector({
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-[minmax(0,1.9fr)_minmax(270px,0.87fr)] md:gap-6">
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)] md:gap-8">
         <section
           aria-label={t("catalogRegionLabel")}
-          className={`courses-panel rounded-[14px] border border-border-strong bg-surface ${
-            isEmptyCatalog ? "courses-panel--empty" : ""
-          }`}
+          className="min-w-0 overflow-hidden rounded-lg border bg-surface"
         >
           {!isEmptyCatalog ? (
-            <div className="grid gap-3 border-b border-border bg-surface px-3.5 pt-3 pb-2.5 sm:px-5 sm:pt-4 sm:pb-3">
+            <div className="grid gap-3 border-b p-4 sm:px-5">
               <div className="grid gap-1.5">
                 <label
                   htmlFor="courses-search"
-                  className="text-[15px] font-semibold text-foreground"
+                  className="text-sm font-semibold text-foreground"
                 >
                   {t("searchLabel")}
                 </label>
-                <div className="courses-searchbox flex items-center gap-3 rounded-[10px] px-3">
+                <div className="flex items-center gap-3 rounded-md border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
                   <SearchIcon />
                   <input
                     ref={searchInputRef}
@@ -660,7 +679,7 @@ export function OriginCoursesSelector({
                     autoComplete="off"
                     aria-controls="courses-list"
                     aria-keyshortcuts="/"
-                    className="min-h-11 w-full min-w-0 border-0 bg-transparent py-2.5 text-base font-normal text-foreground placeholder:text-muted-foreground focus:outline-none"
+                    className="min-h-11 w-full min-w-0 border-0 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
                   />
                   {!query ? (
                     <span
@@ -677,7 +696,7 @@ export function OriginCoursesSelector({
                         setQuery("");
                         searchInputRef.current?.focus();
                       }}
-                      className="grid size-8 shrink-0 place-items-center rounded-full text-xl leading-none text-accent-text hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="-mr-3 grid size-11 shrink-0 place-items-center rounded-full text-xl leading-none text-accent-text hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       ×
                     </button>
@@ -686,15 +705,15 @@ export function OriginCoursesSelector({
               </div>
 
               {yearOptions.length > 0 || periodOptions.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:text-sm">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
                   {yearOptions.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <span aria-hidden="true">{t("yearFilterLabel")}</span>
-                      <fieldset className="flex min-w-0 flex-wrap gap-0.5 rounded-[8px] border border-border bg-background p-0.5">
+                      <fieldset className="flex min-w-0 flex-wrap gap-0.5 rounded-md bg-stone p-1">
                         <legend className="sr-only">
                           {t("yearFilterLabel")}
                         </legend>
-                        <label className="courses-seg text-xs sm:text-sm">
+                        <label className="courses-seg text-sm max-md:min-h-11!">
                           <input
                             type="radio"
                             name="courseYear"
@@ -709,7 +728,7 @@ export function OriginCoursesSelector({
                         {yearOptions.map((year) => (
                           <label
                             key={year}
-                            className="courses-seg text-xs sm:text-sm"
+                            className="courses-seg text-sm max-md:min-h-11!"
                           >
                             <input
                               type="radio"
@@ -730,11 +749,11 @@ export function OriginCoursesSelector({
                   {periodOptions.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <span aria-hidden="true">{t("periodFilterLabel")}</span>
-                      <fieldset className="flex min-w-0 flex-wrap gap-0.5 rounded-[8px] border border-border bg-background p-0.5">
+                      <fieldset className="flex min-w-0 flex-wrap gap-0.5 rounded-md bg-stone p-1">
                         <legend className="sr-only">
                           {t("periodFilterLabel")}
                         </legend>
-                        <label className="courses-seg text-xs sm:text-sm">
+                        <label className="courses-seg text-sm max-md:min-h-11!">
                           <input
                             type="radio"
                             name="coursePeriod"
@@ -749,7 +768,7 @@ export function OriginCoursesSelector({
                         {periodOptions.map((period) => (
                           <label
                             key={period}
-                            className="courses-seg text-xs sm:text-sm"
+                            className="courses-seg text-sm max-md:min-h-11!"
                           >
                             <input
                               type="radio"
@@ -778,12 +797,12 @@ export function OriginCoursesSelector({
           >
             {isEmptyCatalog ? (
               <div className="space-y-3 p-5 sm:p-7">
-                <h2 className="font-display text-2xl font-medium text-foreground">
+                <h2 className="font-display text-lg font-semibold text-foreground">
                   {studyPlanCode
                     ? t("emptyCatalogPlanHeading")
                     : t("emptyCatalogHeading")}
                 </h2>
-                <p className="max-w-[58ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <p className="max-w-[58ch] text-pretty text-muted-foreground">
                   {t("emptyCatalogBody")}
                 </p>
                 <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -797,8 +816,8 @@ export function OriginCoursesSelector({
               </div>
             ) : (
               <>
-                <div className="flex min-h-[37px] flex-none items-baseline justify-between gap-3 bg-background px-3.5 py-1.5 text-xs text-muted-foreground sm:px-5 sm:text-sm">
-                  <strong role="status" className="font-semibold text-ink-2">
+                <div className="flex min-h-11 items-center justify-between gap-3 px-4 text-sm text-muted-foreground sm:px-5">
+                  <strong role="status" className="font-medium">
                     {t("courseCount", { count: visibleCourses.length })}
                   </strong>
                   {hasActiveFilters ? (
@@ -816,7 +835,7 @@ export function OriginCoursesSelector({
                   aria-label={t("listRegionLabel")}
                   // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable (WCAG 2.1.1 / axe scrollable-region-focusable).
                   tabIndex={0}
-                  className="courses-scroller"
+                  className="courses-scroller max-h-[56dvh] border-t [scrollbar-gutter:auto]! md:max-h-[max(420px,calc(100dvh-320px))]"
                 >
                   {visibleCourses.length > 0 ? (
                     visibleCourses.map((course) => {
@@ -828,9 +847,9 @@ export function OriginCoursesSelector({
                       return (
                         <div
                           key={course.courseId}
-                          className="courses-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-border py-0.5 pr-1.5 pl-2.5 sm:pr-3 sm:pl-4"
+                          className="courses-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t pr-1.5 pl-3 first:border-t-0 sm:pr-3 sm:pl-4"
                         >
-                          <label className="flex min-w-0 cursor-pointer items-center gap-2.5 py-2.5 sm:gap-3">
+                          <label className="flex min-w-0 cursor-pointer items-center gap-3 py-3">
                             <input
                               type="checkbox"
                               data-course-id={course.courseId}
@@ -842,10 +861,10 @@ export function OriginCoursesSelector({
                                   event.target.checked,
                                 )
                               }
-                              className="m-0 size-[19px] shrink-0 accent-[var(--action)]"
+                              className="m-0 size-5 shrink-0 accent-[var(--action)]"
                             />
                             <span className="min-w-0">
-                              <strong className="block text-sm leading-snug font-medium text-foreground sm:text-[15px]">
+                              <strong className="block leading-snug font-semibold wrap-break-word text-foreground">
                                 <HighlightedText
                                   text={course.title}
                                   query={query}
@@ -879,7 +898,7 @@ export function OriginCoursesSelector({
                           </label>
 
                           <div className="flex items-center gap-1 sm:gap-2">
-                            <span className="courses-credits-pill rounded-[5px] bg-stone px-1.5 py-0.5 font-data text-xs font-semibold whitespace-nowrap text-foreground [font-variant-numeric:tabular-nums] sm:px-2">
+                            <span className="font-data text-sm font-medium whitespace-nowrap text-foreground">
                               {t("creditsAmount", {
                                 value: formatCredits(course.creditsValue),
                                 system: course.creditsSystem,
@@ -896,7 +915,7 @@ export function OriginCoursesSelector({
                                   event.currentTarget,
                                 )
                               }
-                              className="grid size-9 place-items-center rounded-full text-accent-text hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="grid size-11 place-items-center rounded-full text-accent-text hover:bg-surface md:size-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               <GuideFileIcon />
                             </button>
@@ -906,7 +925,7 @@ export function OriginCoursesSelector({
                     })
                   ) : (
                     <div className="space-y-2 p-5">
-                      <h3 className="font-display text-xl font-medium text-foreground">
+                      <h3 className="font-display text-lg font-semibold text-foreground">
                         {t("noMatchesHeading")}
                       </h3>
                       <p className="text-sm text-muted-foreground">
@@ -929,68 +948,62 @@ export function OriginCoursesSelector({
 
         <aside
           aria-label={t("summaryAsideLabel")}
-          className="courses-summary hidden self-start overflow-hidden rounded-[14px] border border-border-strong bg-surface md:flex md:flex-col"
+          className="sticky top-6 hidden max-h-[calc(100dvh-48px)] flex-col gap-4 rounded-lg border bg-surface p-5 md:flex"
         >
-          <div className="flex-none bg-action px-6 py-5 text-on-action">
-            <h2 className="font-display text-[26px] leading-tight font-medium text-on-action">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display text-lg font-semibold text-foreground">
               {t("summaryTitle")}
             </h2>
-            <div className="mt-2 flex flex-wrap items-baseline gap-2">
-              {creditsSummary.count === 0 ? (
+            <p className="flex flex-wrap items-baseline gap-x-2 text-foreground">
+              {creditsSummary.count === 0 || creditsSummary.exact ? (
                 <>
-                  <strong className="font-display text-[38px] leading-[1.08] font-medium [font-variant-numeric:tabular-nums]">
-                    0
+                  <strong className="font-display text-display font-semibold [font-variant-numeric:tabular-nums]">
+                    {creditsSummary.exact
+                      ? formatCredits(creditsSummary.exact.total)
+                      : "0"}
                   </strong>
-                  <span className="text-sm text-on-action/90">
-                    {creditsSummary.defaultCatalogSystem ??
+                  <span>
+                    {creditsSummary.exact?.system ??
+                      creditsSummary.defaultCatalogSystem ??
                       t("summaryZeroCredits")}
                   </span>
                 </>
-              ) : creditsSummary.exact ? (
-                <>
-                  <strong className="font-display text-[38px] leading-[1.08] font-medium [font-variant-numeric:tabular-nums]">
-                    {formatCredits(creditsSummary.exact.total)}
-                  </strong>
-                  <span className="text-sm text-on-action/90">
-                    {creditsSummary.exact.system}
-                  </span>
-                </>
               ) : (
-                <span className="text-base font-medium text-on-action [font-variant-numeric:tabular-nums]">
+                <strong className="font-data text-md font-semibold">
                   {creditsInlineText ?? t("summaryUnverifiableCredits")}
-                </span>
+                </strong>
               )}
-            </div>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col p-5">
-            <p className="mb-2.5 text-sm font-medium text-foreground">
+            </p>
+            <p className="text-sm text-muted-foreground">
               {t("courseCount", { count: creditsSummary.count })}
             </p>
-            {chosenListNode}
+          </div>
+          {chosenListNode}
+          <div className="flex flex-col gap-2">
             <Button
               type="button"
               onClick={(event) => handleSaveClick(event.currentTarget)}
               disabled={saveDisabled}
-              className="mt-auto min-h-11 w-full flex-none rounded-[8px] text-[15px] font-semibold"
+              className="min-h-11 w-full font-semibold"
             >
               {saving ? t("savingButton") : t("saveButton")}
             </Button>
+            {saveStateNode}
           </div>
         </aside>
       </div>
 
       {showMobileBar ? (
-        <div className="sticky bottom-0 z-20 flex items-center justify-between gap-2 rounded-[10px] border border-border-strong bg-surface px-3 py-2 shadow-sm md:hidden">
+        <div className="flex flex-col gap-2 rounded-lg border bg-surface p-4 md:hidden">
           <button
             ref={mobileBarTriggerRef}
             type="button"
             onClick={(event) =>
               openModal({ kind: "summary" }, event.currentTarget)
             }
-            className="min-w-0 rounded-sm text-left text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <span className="block truncate">
+            <span className="font-data font-semibold text-foreground">
               {creditsInlineText
                 ? t("mobileBarSummary", {
                     count: creditsSummary.count,
@@ -998,18 +1011,19 @@ export function OriginCoursesSelector({
                   })
                 : t("mobileBarCountOnly", { count: creditsSummary.count })}
             </span>
-            <small className="block text-xs font-normal text-muted-foreground no-underline">
+            <span className="text-sm font-semibold text-accent-text underline underline-offset-4">
               {t("mobileViewSelection")}
-            </small>
+            </span>
           </button>
           <Button
             type="button"
             onClick={(event) => handleSaveClick(event.currentTarget)}
             disabled={saveDisabled}
-            className="min-h-11 shrink-0 rounded-[8px] px-3.5 text-sm font-semibold"
+            className="min-h-11 w-full font-semibold"
           >
             {saving ? t("savingButton") : t("saveButton")}
           </Button>
+          {saveStateNode}
         </div>
       ) : null}
 
@@ -1034,12 +1048,12 @@ export function OriginCoursesSelector({
       >
         {modal?.kind === "detail" ? (
           <div className="space-y-3">
-            <p className="font-data text-xs font-semibold tracking-[0.11em] text-accent-text uppercase">
+            <p className="text-sm font-semibold text-accent-text">
               {t("detailKicker")}
             </p>
             <h2
               id="courses-modal-title"
-              className="font-display text-2xl leading-tight font-medium text-foreground"
+              className="font-display text-lg font-semibold text-foreground"
             >
               {modal.course.title}
             </h2>
@@ -1063,7 +1077,7 @@ export function OriginCoursesSelector({
               ) : null}
             </p>
 
-            <dl className="grid grid-cols-1 gap-2.5 rounded-[10px] border border-border bg-background p-3.5 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-3 border-y py-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-muted-foreground">
                   {t("detailCreditsLabel")}
@@ -1156,7 +1170,7 @@ export function OriginCoursesSelector({
                 variant="outline"
                 data-modal-close=""
                 onClick={closeModal}
-                className="min-h-11 rounded-[8px]"
+                className="min-h-11"
               >
                 {t("detailClose")}
               </Button>
@@ -1168,7 +1182,7 @@ export function OriginCoursesSelector({
           <div className="flex max-h-[75dvh] flex-col gap-3">
             <h2
               id="courses-modal-title"
-              className="font-display text-2xl font-medium text-foreground"
+              className="font-display text-lg font-semibold text-foreground"
             >
               {t("summaryTitle")}
             </h2>
@@ -1187,7 +1201,7 @@ export function OriginCoursesSelector({
                 variant="outline"
                 data-modal-close=""
                 onClick={closeModal}
-                className="min-h-11 rounded-[8px]"
+                className="min-h-11"
               >
                 {t("summaryModalContinue")}
               </Button>
@@ -1195,7 +1209,7 @@ export function OriginCoursesSelector({
                 type="button"
                 onClick={(event) => handleSaveClick(event.currentTarget)}
                 disabled={saveDisabled}
-                className="min-h-11 rounded-[8px] font-semibold"
+                className="min-h-11 font-semibold"
               >
                 {saving ? t("savingButton") : t("saveButton")}
               </Button>
@@ -1207,11 +1221,11 @@ export function OriginCoursesSelector({
           <div className="space-y-3">
             <h2
               id="courses-modal-title"
-              className="font-display text-2xl font-medium text-foreground"
+              className="font-display text-lg font-semibold text-foreground"
             >
               {t("confirmEmptyTitle")}
             </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {t("confirmEmptyBody")}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -1221,7 +1235,7 @@ export function OriginCoursesSelector({
                 data-modal-close=""
                 onClick={closeModal}
                 disabled={saving}
-                className="min-h-11 rounded-[8px]"
+                className="min-h-11"
               >
                 {t("confirmEmptyKeep")}
               </Button>
@@ -1229,7 +1243,7 @@ export function OriginCoursesSelector({
                 type="button"
                 onClick={() => void persistSelection([])}
                 disabled={saving}
-                className="min-h-11 rounded-[8px] font-semibold"
+                className="min-h-11 font-semibold"
               >
                 {saving ? t("savingButton") : t("confirmEmptyAccept")}
               </Button>
@@ -1241,11 +1255,11 @@ export function OriginCoursesSelector({
           <div className="space-y-3">
             <h2
               id="courses-modal-title"
-              className="font-display text-2xl font-medium text-foreground"
+              className="font-display text-lg font-semibold text-foreground"
             >
               {t("confirmLeaveTitle")}
             </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {t("confirmLeaveBody")}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -1254,7 +1268,7 @@ export function OriginCoursesSelector({
                 variant="outline"
                 data-modal-close=""
                 onClick={closeModal}
-                className="min-h-11 rounded-[8px]"
+                className="min-h-11"
               >
                 {t("confirmLeaveKeep")}
               </Button>
@@ -1265,7 +1279,7 @@ export function OriginCoursesSelector({
                   setModal(null);
                   router.push("/estudiante");
                 }}
-                className="min-h-11 rounded-[8px] font-semibold"
+                className="min-h-11 font-semibold"
               >
                 {t("confirmLeaveDiscard")}
               </Button>

@@ -1,44 +1,79 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
 import { ageOf, formatAge } from "../../_home/freshness";
 import { formatCredits } from "../../_home/hero";
 import { StatusIcon } from "../../_home/status-icon";
-import type { MotorHeader as Header } from "./header";
+import type { MotorHeader as Header, MotorStatus } from "./header";
 import { ReanalyzeButton } from "./reanalyze-button";
 
+const STATUS: Record<
+  MotorStatus["kind"],
+  { icon: Parameters<typeof StatusIcon>[0]["status"]; text: string }
+> = {
+  completado: { icon: "recomendada", text: "text-status-recommended" },
+  a_revisar: { icon: "condicional", text: "text-status-needs-review" },
+  en_curso: { icon: "analizando", text: "" },
+  fallido: { icon: "fallido", text: "text-status-unconfirmed" },
+};
+
+const crumb =
+  "inline-flex min-h-11 items-center rounded-sm wrap-anywhere hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6";
+
+const courseList = new Intl.ListFormat("es", { type: "conjunction" });
+
 /**
- * Header of the Motor (M6-09, block 1): route, headline, what the analysis
- * rests on, and «Volver a analizar» and «Pasar a mi propuesta» (canvas Motor).
+ * Header of the Motor (M6-09, M6-21): the question the page answers, what
+ * the analysis rests on, and «Volver a analizar» and «Pasar a mi propuesta».
  */
 export async function MotorHeaderView({
   header,
+  courses,
+  mainAction,
   analysisId,
   now,
 }: {
   header: Header;
+  /** Origin courses of the row in view; empty when there is none. */
+  courses: string[];
+  /** The one filled button of the header; null when the block has it. */
+  mainAction: "reanalyze" | "proposal" | null;
   analysisId: string;
   now: Date;
 }) {
   const t = await getTranslations("StudentMotor");
   const h = header.headline;
+  const hl = (chunks: ReactNode) => (
+    <span className="text-accent-text">{chunks}</span>
+  );
   const title =
     h.kind !== "resultado"
       ? t(h.kind, { destination: h.destination })
-      : h.total
-        ? t("headlineTotal", {
+      : courses.length > 0
+        ? t.rich("question", {
             destination: h.destination,
-            blocks: h.blocks,
-            credits: formatCredits(h.total.credits),
-            system: h.total.system,
+            courses: courseList.format(courses),
+            hl,
           })
-        : t("headline", { destination: h.destination, blocks: h.blocks });
+        : t.rich("questionOpen", { destination: h.destination, hl });
   const s = header.status;
+  const status = STATUS[s.kind];
   const ago =
     s.kind === "completado" || s.kind === "a_revisar"
       ? formatAge(s.at ? ageOf(s.at, now) : null)
       : null;
   const facts: string[] = [];
+  if (h.kind === "resultado")
+    facts.push(
+      h.total
+        ? t("headlineTotal", {
+            blocks: h.blocks,
+            credits: formatCredits(h.total.credits),
+            system: h.total.system,
+          })
+        : t("headline", { blocks: h.blocks }),
+    );
   if (header.guideYears.length > 0)
     facts.push(t("guides", { years: header.guideYears.join(" · ") }));
   if (header.ai) facts.push(t(header.ai === "activa" ? "aiOn" : "aiOff"));
@@ -46,88 +81,71 @@ export async function MotorHeaderView({
     facts.push(t("rules", { count: header.rules }));
 
   return (
-    <>
+    <div className="flex flex-col gap-2">
       <nav
         aria-label={t("routeLabel")}
-        className="font-data text-xs tracking-[0.06em] text-muted-foreground uppercase"
+        className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
       >
-        <Link
-          href="/estudiante/analisis"
-          className="rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
+        <Link href="/estudiante/analisis" className={crumb}>
           {t("routeRoot")}
         </Link>
-        <span aria-hidden="true"> · </span>
-        <Link
-          href={header.route.href}
-          className="rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {header.route.code
-            ? t("routeDestination", {
-                destination: header.route.destination,
-                code: header.route.code,
-              })
-            : header.route.destination}
-        </Link>
+        <span className="flex min-w-0 items-center gap-x-2">
+          <span aria-hidden="true">/</span>
+          <Link href={header.route.href} className={crumb}>
+            {header.route.code
+              ? t("routeDestination", {
+                  destination: header.route.destination,
+                  code: header.route.code,
+                })
+              : header.route.destination}
+          </Link>
+        </span>
       </nav>
 
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="max-w-[22em] font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground [font-variant-numeric:lining-nums]">
-            {title}
-          </h1>
-          <p className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted-foreground">
+      <header className="flex flex-col gap-4">
+        <h1 className="max-w-[26em] font-display text-display font-semibold text-pretty wrap-break-word text-foreground">
+          {title}
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+          <p className="flex min-w-0 flex-[1_1_320px] flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span
-              className={`inline-flex items-center gap-1.5 ${
-                s.kind === "completado"
-                  ? "text-status-recommended"
-                  : s.kind === "a_revisar"
-                    ? "text-status-needs-review"
-                    : s.kind === "fallido"
-                      ? "text-status-unconfirmed"
-                      : ""
-              }`}
+              className={`inline-flex items-center gap-1.5 font-medium ${status.text}`}
             >
-              <StatusIcon
-                status={
-                  s.kind === "completado"
-                    ? "recomendada"
-                    : s.kind === "a_revisar"
-                      ? "condicional"
-                      : s.kind === "fallido"
-                        ? "fallido"
-                        : "analizando"
-                }
-              />
+              <StatusIcon status={status.icon} />
               {t(`status_${s.kind}`, { ago: ago ?? "" }).trim()}
             </span>
             {facts.map((fact) => (
               <span key={fact}>{fact}</span>
             ))}
           </p>
+          {header.reanalyze || header.proposal ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {header.reanalyze ? (
+                <ReanalyzeButton
+                  destinationId={header.reanalyze.destinationId}
+                  currentId={analysisId}
+                  main={mainAction === "reanalyze"}
+                />
+              ) : null}
+              {header.proposal ? (
+                <Button
+                  asChild
+                  variant={mainAction === "proposal" ? "default" : "outline"}
+                  className={`min-h-11 md:min-h-10 ${mainAction === "proposal" ? "" : "bg-surface"}`}
+                >
+                  <Link href={header.proposal.href}>
+                    {t(
+                      header.proposal.kind === "abrir"
+                        ? "proposalOpen"
+                        : "proposalCreate",
+                    )}
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
-        {header.reanalyze || header.proposal ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {header.reanalyze ? (
-              <ReanalyzeButton
-                destinationId={header.reanalyze.destinationId}
-                currentId={analysisId}
-              />
-            ) : null}
-            {header.proposal ? (
-              <Button asChild className="min-h-10 rounded-[9px] px-4">
-                <Link href={header.proposal.href}>
-                  {t(
-                    header.proposal.kind === "abrir"
-                      ? "proposalOpen"
-                      : "proposalCreate",
-                  )}
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
       </header>
-    </>
+    </div>
   );
 }

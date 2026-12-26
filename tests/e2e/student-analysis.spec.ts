@@ -415,10 +415,15 @@ test("student launches an analysis, sees progress, reads verified evidence and d
 
   await page.reload();
 
-  // Motor header (M6-09): headline, status and the two actions.
+  // Motor header (M6-21): the question, the result, status and two actions.
   await expect(
-    page.getByRole("heading", { level: 1, name: /: 1 bloque( para tus|$)/ }),
+    page.getByRole("heading", {
+      level: 1,
+      name: `¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia?`,
+      exact: true,
+    }),
   ).toBeVisible();
+  await expect(page.getByText(/^1 bloque( para tus|$)/)).toBeVisible();
   await expect(page.getByText(/^Análisis completado/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Volver a analizar" }),
@@ -463,7 +468,19 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   ).toBeVisible();
   await expect(detail.getByText("Recomendada", { exact: true })).toBeVisible();
   await expect(detail.getByText(scenario.destinationQuote)).toBeVisible();
-  await expect(detail).toContainText("Las dos capas del veredicto");
+  // The two layers of the verdict stay apart: fixed rules and AI reading.
+  const rules = detail.getByRole("region", { name: "Normas que se aplican" });
+  await expect(rules).toContainText("Comprobación automática");
+  await expect(rules.getByRole("listitem")).toHaveCount(3);
+  await expect(
+    detail.getByRole("heading", { name: "Qué enlaza las dos guías" }),
+  ).toBeVisible();
+  await expect(detail).toContainText("Lectura con IA");
+  await expect(
+    detail.getByText(
+      "El temario del destino cubre el modelo relacional, SQL y transacciones ACID.",
+    ),
+  ).toBeVisible();
   await expect(detail).toContainText("Recomendada: hay citas verificadas");
   await expect(
     detail.getByText(
@@ -488,15 +505,11 @@ test("student launches an analysis, sees progress, reads verified evidence and d
 
   await checkAxe(page);
 
-  // Regression (#178): while the context matches the analysis, the headline
+  // Regression (#178): while the context matches the analysis, the header
   // shows the verified 6 ECTS total; after modifying the context to 18 ECTS,
   // reopening the historical analysis shows only the block count.
   await expect(
-    page.getByRole("heading", {
-      level: 1,
-      name: `${scenario.destinationName}: 1 bloque para tus 6 ECTS`,
-      exact: true,
-    }),
+    page.getByText("1 bloque para tus 6 ECTS", { exact: true }),
   ).toBeVisible();
   const updatedContextRes = await page.request.put("/api/estudiante/contexto", {
     data: {
@@ -535,13 +548,8 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(reading).not.toContainText(
     /\d+ (?:asignaturas? sin bloque|abstenci)/,
   );
-  await expect(
-    page.getByRole("heading", {
-      level: 1,
-      name: `${scenario.destinationName}: 1 bloque`,
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.getByText("1 bloque", { exact: true })).toBeVisible();
+  await expect(page.getByText(/para tus/)).toHaveCount(0);
 
   // A new version of the destination guide puts the analysis under review
   // (block 4): the band names the guide, the block is marked «A revisar»,
