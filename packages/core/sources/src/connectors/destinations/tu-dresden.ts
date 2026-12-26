@@ -18,14 +18,14 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.16";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.17";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
 const SLASH_SUFFIX = String.raw`\s*[/⁄∕／]\s*(?:[\p{Dash}\u00ad]\s*)?`;
-const FEMININE_SUFFIX = String.raw`(?:in|\(in\)|${SLASH_SUFFIX}in(?:nen)?)?`;
+const FEMININE_SUFFIX = String.raw`(?:(?:${SLASH_SUFFIX})?in(?:nen)?|\(in\))?`;
 const RESPONSIBLE_SUFFIX = String.raw`(?:er(?:${SLASH_SUFFIX}e)?|e(?:\(r\)|${SLASH_SUFFIX}r)?)`;
-const GERMAN_LECTURER_LABEL = `Dozent${FEMININE_SUFFIX}`;
+const GERMAN_LECTURER_LABEL = `Dozent(?:en|${FEMININE_SUFFIX})`;
 const GERMAN_STAFF_LABEL = new RegExp(
   String.raw`(?:Verantwortlich${RESPONSIBLE_SUFFIX}(?:\s+${GERMAN_LECTURER_LABEL})?|Modulverantwortlich${RESPONSIBLE_SUFFIX}|Ansprechpartner${FEMININE_SUFFIX})`,
   "u",
