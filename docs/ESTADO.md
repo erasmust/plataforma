@@ -6,6 +6,8 @@
 
 ## Siguiente paso
 
+**Tema oscuro (#559).** Comprobar en CI que el buscador cumple el contraste al terminar la transición de tema.
+
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
@@ -157,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-02 (#559). La prueba de accesibilidad espera a que termine el cambio de tema antes de medir el contraste del buscador.
 - 26/12/2026 · M6-21 y M6-22 (#541). Las citas encabezan el análisis, que dice que la lectura es automática sin insignias «IA». Guardar una versión ofrece descargarla y abrirla en Documentos.
 - 26/12/2026 · M6-20 a M6-22 (#541). La comparación se desliza en el móvil y agrupa un plazo solo si coinciden convocatoria, fechas y cita. Asignaturas enseña los créditos sin guardar.
 - 26/12/2026 · M6-19 (#541). La primera visita se lee como un recorrido sobre el Lazo. El anillo de créditos cambia con el destino y su leyenda resalta las asignaturas de cada estado.
@@ -166,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-22 (#541). El perfil explica para qué se usa cada dato y marca lo cambiado antes de guardar. El catálogo público se puede buscar y enseña el curso y la fecha de lectura de cada guía.
 - 26/12/2026 · M6-21 (#541). Mis propuestas ordena créditos, bloques, citas y dudas, con guardar versión como acción principal. La comparación con la última versión reconoce el mismo bloque.
 - 26/12/2026 · M6-22 (#541). El calendario enseña los plazos en una línea temporal con la cita de cada fecha. Documentos muestra cada versión como una hoja no oficial.
-- 26/12/2026 · M6-21 (#541, #61). La selección de asignaturas y el análisis se leen de principio a fin. El análisis abre con la pregunta, la recomendación y las dos guías citadas.
