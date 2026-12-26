@@ -242,7 +242,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.11");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.12");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -268,7 +268,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.11");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.12");
   });
 
   it.each([
@@ -1888,6 +1888,10 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       ["GuardWrappedPair", "Module coordinator:", "Ficticio Dos"],
       ["GuardGermanPassive", "Das Modul wird von Ficticio Dos unterrichtet."],
       ["GuardSupervision", "Students are supervised by Ficticio Dos."],
+      ["SplitTaughtByFresh", "The module is taught", "by Ficticio Dos."],
+      ["SplitTaughtByPair", "The module is taught", "by: Ficticio Dos."],
+      ["SplitPassive", "Das Modul", "wird", "von Ficticio Dos betreut."],
+      ["SplitWord", "The module is super-", "vised by Ficticio Dos."],
     ].map(([id, ...attribution]) => ({
       id,
       prior: priorLanguage,
@@ -1937,6 +1941,63 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       }
     },
   );
+
+  it.each([
+    ["The module is taught", "by Ficticio Dos."],
+    ["The module is taught", "by", "Ficticio Dos."],
+    ["Die Vorlesung wird", "von Ficticio Dos gehalten."],
+  ])(
+    "guards a wrapped attribution across reprinted headings in %s",
+    async (...rows) => {
+      const first = "Students study models.";
+      const last = "Students analyse algorithms.";
+      const { result, projection } = await checkPdfEvidence(
+        [
+          [...start.slice(0, -1), objectives, `${first} ${rows[0]}`],
+          [objectives, ...rows.slice(1), last, "Team: Ficticio Tres", ...end],
+        ],
+        "learningOutcomes",
+        [
+          { page: 1, text: first },
+          { page: 2, text: last },
+        ],
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "learningOutcomes")
+          .map((f) => f.text),
+      ).toEqual([first, last]);
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
+  it("keeps literal work on either side of a wrapped attribution without joining rows", async () => {
+    const first = "Students study models.";
+    const last = "Students analyse algorithms.";
+    const { result } = await checkPdfEvidence(
+      [
+        [
+          ...start.slice(0, -1),
+          objectives,
+          first,
+          "The module is taught",
+          "by Ficticio Dos.",
+          last,
+          ...end,
+        ],
+      ],
+      "learningOutcomes",
+      [
+        { page: 1, text: first },
+        { page: 1, text: last },
+      ],
+    );
+    expect(
+      result.fragments
+        .filter((f) => f.field === "learningOutcomes")
+        .map((f) => f.text),
+    ).toEqual([first, last]);
+  });
 
   it.each([
     ["GuardNamedCoordinator", "The module coordinator is Ficticio."],

@@ -213,6 +213,7 @@ type NameBoundary = {
   cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
   suffix?: RegExp;
+  wrappedSuffixes?: ReadonlyMap<number, TextRange>;
   guardedFieldValue?: RegExp;
   academicPrefix?: PiiProfileRules["pdfAcademicPrefix"];
   prefix?: RegExp;
@@ -440,6 +441,7 @@ export function stripInlinePiiLines(
         continue;
       }
       const suffix = name?.suffix?.exec(line);
+      const wrapped = name?.wrappedSuffixes?.get(lineIndex);
       if (matchesAny(line, linePatterns)) {
         awaitingValue = false;
         if (name) name.active = isInlinePiiLine(line, name.labels);
@@ -496,10 +498,18 @@ export function stripInlinePiiLines(
         }
         removed.add(line);
         count++;
-      } else if (name && suffix) {
+      } else if (name && (suffix || wrapped)) {
         // Retire the entire original row (including its key-value pair).
         // A pending value cannot be certified by its own prefix.
-        const prefix = line.slice(0, suffix.index).trimEnd();
+        const start = Math.min(
+          suffix?.index ?? line.length,
+          wrapped?.startOffset ?? line.length,
+        );
+        const end = Math.max(
+          suffix ? suffix.index + suffix[0].length : 0,
+          wrapped?.endOffset ?? 0,
+        );
+        const prefix = line.slice(0, start).trimEnd();
         if (
           !awaitingValue &&
           (!name.active || name.academicPrefix) &&
@@ -512,8 +522,9 @@ export function stripInlinePiiLines(
           name.ambiguous = true;
         }
         name.active = true;
-        awaitingValue = !line.slice(suffix.index + suffix[0].length).trim();
-        if (!/[:：]$/.test(suffix[0])) name.ambiguous = true;
+        awaitingValue = !line.slice(end).trim();
+        if (wrapped || !/[:：]$/.test(line.slice(start, end)))
+          name.ambiguous = true;
         removed.add(line);
         count++;
       } else if (
@@ -555,6 +566,77 @@ export function stripInlinePiiLines(
 
 type CleanLine = { text: string; offset: number };
 type TextRange = { startOffset: number; endOffset: number };
+
+// Match an attribution before deciding which physical rows can survive.
+// Only row-local boundaries go back to the sanitizer. Neither version of
+// the search text can supply a value, a pair or a quote.
+function wrappedNameSuffixes(
+  sections: StructuredSection[],
+  suffix: RegExp,
+  groups?: RegExp[],
+) {
+  const found = new Map<string, Map<number, TextRange>>();
+  const pattern = new RegExp(
+    suffix.source,
+    [...new Set(suffix.flags + "gm")].join(""),
+  );
+  for (let i = 0; i < sections.length; ) {
+    const first = sections[i++];
+    if (!first) break;
+    const block = [first];
+    while (i < sections.length) {
+      const next = sections[i];
+      if (!next || !sameLanguageHeading(first.heading, next.heading, groups))
+        break;
+      block.push(next);
+      i++;
+    }
+    const rows = block.flatMap(({ id, lines }) =>
+      lines.map((line, index) => ({ id, index, line })),
+    );
+    if (rows.length < 2) continue;
+    const scan = (unwrap: boolean) => {
+      let text = "";
+      const starts = rows.map(({ line }, index) => {
+        const start = text.length;
+        text +=
+          unwrap &&
+          /\p{L}-$/u.test(line) &&
+          /^\p{L}/u.test(rows[index + 1]?.line ?? "")
+            ? line.slice(0, -1)
+            : `${line}\n`;
+        return start;
+      });
+      let row = 0;
+      for (const match of text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        while ((starts[row + 1] ?? Infinity) <= match.index) row++;
+        if ((starts[row + 1] ?? Infinity) >= end) continue;
+        for (let j = row; (starts[j] ?? Infinity) < end; j++) {
+          const current = rows[j];
+          const start = starts[j];
+          if (!current || start === undefined) break;
+          const spans = found.get(current.id) ?? new Map<number, TextRange>();
+          const previous = spans.get(current.index);
+          spans.set(current.index, {
+            startOffset: Math.min(
+              previous?.startOffset ?? Infinity,
+              Math.max(0, match.index - start),
+            ),
+            endOffset: Math.max(
+              previous?.endOffset ?? 0,
+              Math.min(current.line.length, end - start),
+            ),
+          });
+          found.set(current.id, spans);
+        }
+      }
+    };
+    scan(false);
+    if (rows.some(({ line }) => line.endsWith("-"))) scan(true);
+  }
+  return found;
+}
 
 // Inspect the row as it will be displayed *before* admitting any part of
 // it to the clean document, including the pairs and the literal ranges.
@@ -909,6 +991,13 @@ export function sanitizeDocumentPii(
     }
   }
   const privateHeadings = new Set<string>();
+  const wrapped = name?.suffix
+    ? wrappedNameSuffixes(
+        document.sections,
+        name.suffix,
+        rules?.pdfLanguageHeadingGroups,
+      )
+    : undefined;
   const contacts =
     document.format === "pdf" && rules?.pdfWrappedContacts
       ? wrappedPdfContacts(
@@ -1208,6 +1297,7 @@ export function sanitizeDocumentPii(
         }
       }
       name.cells = personal;
+      name.wrappedSuffixes = wrapped?.get(section.id);
     }
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
