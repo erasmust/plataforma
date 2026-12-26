@@ -1378,7 +1378,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.21");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.22");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1404,7 +1404,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.21");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.22");
   });
 
   it.each([
@@ -5155,5 +5155,147 @@ it("quotes the winter term sentence without the isolated frequency label tail", 
   expect(result.fields.period).toBe(winterTerm);
   expect(result.fragments.find((f) => f.field === "period")?.text).toBe(
     winterTerm,
+  );
+});
+
+describe("FU-08 · staff protection after independent evidence", () => {
+  const header = [
+    "Module number: SYN42",
+    "Module name: Fictional Systems",
+    "Credits and grades 4 credit points.",
+    "Content A synthetic experiment.",
+  ];
+  const staff = ["Responsible lecturer", "PrivateX"];
+  const topic = ["Inhalte", "Das Modul behandelt Algorithmen."];
+  const frequency = ["Häufigkeit des Moduls: Im Wintersemester"];
+  const activity = ["Lehr- und Lernformen", "Übungen"];
+  const workload = ["Arbeitsaufwand: 80 Stunden"];
+
+  async function check(pages: string[][]) {
+    const input = (from: string, to: string) => ({
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: pages.map((rows) => rows.map((row) => row.replaceAll(from, to))),
+      }),
+    });
+    const initial = input("MarkerX", "MarkerX");
+    const result = await extractDocument(initial, tuDresdenExtractionProfile);
+    const text = await normalizer.normalize(initial);
+    const before = await computeFingerprints(initial, normalizer);
+    const after = await computeFingerprints(
+      input("MarkerX", "ChangedPerson"),
+      normalizer,
+    );
+    expect(JSON.stringify([result, text])).not.toMatch(/PrivateX|MarkerX/);
+    expect(after.fileSha256).not.toBe(before.fileSha256);
+    expect(after.normalizedTextSha256).toBe(before.normalizedTextSha256);
+    expect(after.normalizerVersion).toBe(before.normalizerVersion);
+    return { result, text, before, input };
+  }
+
+  it.each(
+    [
+      [topic, frequency],
+      [topic, activity],
+      [workload, frequency],
+      [workload, topic, frequency],
+      [topic, workload, activity],
+      [activity, topic, workload],
+      [frequency, workload, topic],
+    ].flatMap((blocks) => [false, true].map((split) => ({ blocks, split }))),
+  )(
+    "checks a later continuation after $blocks with page break $split",
+    async ({ blocks, split }) => {
+      const first = [...header, ...staff, ...blocks.flat()];
+      const tail = ["Inhalte", "MarkerX", "Das Modul behandelt Datenmodelle."];
+      const { result, text, before, input } = await check(
+        split ? [first, tail] : [[...first, ...tail]],
+      );
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(text).toContain("Das Modul behandelt Datenmodelle.");
+      if (blocks.includes(topic)) expect(text).toContain(topic[1]);
+      const changed = await computeFingerprints(
+        input("Datenmodelle", "Datenstrukturen"),
+        normalizer,
+      );
+      expect(changed.normalizedTextSha256).not.toBe(
+        before.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    "MarkerX is the lecturer.",
+    "MarkerX ist der Dozent.",
+    "Teaching staff: MarkerX",
+    "The module is taught on Mon. by MarkerX.",
+    "MarkerX is the course instructor.",
+    "Die Dozentin ist MarkerX.",
+    "Lectures by MarkerX.",
+    "MarkerX teaches mathematics.",
+  ])(
+    "removes a staff assignment with and without a prior directory in %s",
+    async (line) => {
+      await check([[...header, line]]);
+      await check([
+        [...header, ...staff, ...topic, ...frequency],
+        ["Inhalte", line],
+      ]);
+    },
+  );
+
+  it.each([
+    "Teaching staff: MarkerX",
+    "MarkerX",
+    "Prof. MarkerX",
+    "MarkerX is the lecturer.",
+    "MarkerX ist der Dozent.",
+  ])(
+    "requires a complete academic title after a verified code for %s",
+    async (value) => {
+      const { result } = await check([
+        [
+          ...staff,
+          "Modulnummer: SYN42",
+          `Modulname: ${value}`,
+          ...header.slice(2),
+        ],
+      ]);
+      expect(result.fields.title).toBeNull();
+      expect(result.fragments.some((f) => f.field === "title")).toBe(false);
+      expect(result.fields.contents).toBe("A synthetic experiment.");
+    },
+  );
+
+  it("keeps academic text without an agent or a teaching predicate", async () => {
+    const topic = "The module teaches algorithms.";
+    const outcome = "By the end of the course, students can test models.";
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          [...header, topic],
+          ["Qualifikationsziele", outcome],
+        ],
+      }),
+    };
+    const text = await normalizer.normalize(input);
+    expect(text).toContain(topic);
+    expect(text).toContain(outcome);
+  });
+
+  it.each(["Lehr- und Lernformen", "Workload", "Qualifikationsziele"])(
+    "detects a detached teaching agent after %s",
+    async (heading) => {
+      await check([
+        [...header, "Content", "The module is taught"],
+        [heading, "by MarkerX."],
+      ]);
+      await check([
+        [...header, "Inhalte", "Die Vorlesung wird um 10:30 Uhr"],
+        [heading, "von Dr. MarkerX gehalten."],
+      ]);
+    },
   );
 });

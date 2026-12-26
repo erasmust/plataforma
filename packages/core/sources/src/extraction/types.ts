@@ -353,6 +353,8 @@ export type PiiProfileRules = {
   pdfNameLabels?: RegExp[];
   /** Staff label and separator following other text in a PDF row. Requires pdfNameLabels. */
   pdfInlineNameSuffix?: RegExp;
+  /** Teaching predicates whose agent may appear beyond a different header. */
+  pdfStaffAttribution?: RegExp;
   /** Full, standalone public notice allowed inside an otherwise private PDF section. */
   pdfStaffNotice?: RegExp;
   /** A heading alone need not end a staff list. Require a proven field. */

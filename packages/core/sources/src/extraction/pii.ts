@@ -616,8 +616,9 @@ function wrappedNameSuffixes(
   sections: StructuredSection[],
   suffix: RegExp,
   rules: PiiProfileRules,
+  acrossHeadings = false,
+  found = new Map<string, Map<number, TextRange>>(),
 ) {
-  const found = new Map<string, Map<number, TextRange>>();
   const pattern = new RegExp(
     suffix.source,
     [...new Set(`${suffix.flags}gm`)].join(""),
@@ -631,6 +632,7 @@ function wrappedNameSuffixes(
       if (
         !next ||
         !(
+          acrossHeadings ||
           sameLanguageHeading(
             first.heading,
             next.heading,
@@ -647,9 +649,16 @@ function wrappedNameSuffixes(
       block.push(next);
       i++;
     }
-    const original = block.flatMap(({ id, lines }) =>
-      lines.map((line, index) => ({ id, index, line, source: line })),
-    );
+    const original = block.flatMap(({ id, lines, pdfLineBreaks }) => {
+      // Only a predicate plus its agent can span different headers. Public
+      // notices remain independent evidence, never part of a redaction.
+      const notices = acrossHeadings
+        ? pdfNoticeRows(lines, rules.pdfStaffNotice, pdfLineBreaks)
+        : undefined;
+      return lines.flatMap((line, index) =>
+        notices?.has(index) ? [] : [{ id, index, line, source: line }],
+      );
+    });
     const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
     const scan = (rows: typeof original, unwrap: boolean) => {
       let text = "";
@@ -717,6 +726,14 @@ function wrappedNameSuffixes(
       if (rows.some(({ line }) => wrap.test(line))) scan(rows, true);
     }
   }
+  if (!acrossHeadings && rules.pdfStaffAttribution)
+    wrappedNameSuffixes(
+      sections,
+      rules.pdfStaffAttribution,
+      rules,
+      true,
+      found,
+    );
   return found;
 }
 
@@ -1059,9 +1076,10 @@ export function sanitizeDocumentPii(
     ? new Map<string, { continued: boolean; guarded: boolean }>()
     : undefined;
   let staffHeading: string | null = null;
-  // Verification covers this field only. The next block can inherit,
-  // reprint or translate its heading without establishing a safe boundary.
-  let verifyContinuation = false;
+  // Once a staff block has begun, approval is scoped to a single field.
+  // name.active controls row filtering inside it, not whether later fields
+  // on this page or the next still require independent evidence.
+  let guardFollowingFields = false;
   let languageSection = false;
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
@@ -1143,7 +1161,7 @@ export function sanitizeDocumentPii(
     );
     if (name) name.noticeRows = noticeRows;
     const inheritsProtectedField =
-      verifyContinuation &&
+      guardFollowingFields &&
       previous &&
       (!section.headingOnPage ||
         previous.page !== section.page ||
@@ -1158,8 +1176,7 @@ export function sanitizeDocumentPii(
           section.lines,
           previous.heading,
         ));
-    if (name && inheritsProtectedField) name.active = true;
-    verifyContinuation = false;
+    if (name && guardFollowingFields) name.active = !!inheritsProtectedField;
     // The parser separates the heading from the value. Preserve the staff
     // boundary across this field just as for an inline language declaration.
     const field = name?.suffix && rules?.pdfGuardedLanguageField;
@@ -1232,7 +1249,7 @@ export function sanitizeDocumentPii(
         name.ambiguous = true;
         name.hiddenBeforeEnd = false;
       }
-      verifyContinuation = name.active && !!rules?.pdfStaffBoundary;
+      guardFollowingFields ||= name.active && !!rules?.pdfStaffBoundary;
       name.active = false;
       name.assignment = undefined;
       name.bareTutor = undefined;

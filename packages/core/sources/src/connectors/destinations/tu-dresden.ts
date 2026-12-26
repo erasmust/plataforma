@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.21";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.22";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -37,14 +37,14 @@ const GERMAN_STAFF_HEADING = new RegExp(
 );
 // Role stems can be uninflected labels or inflected nouns. Keep the
 // delimiters outside the stem so unrelated compounds remain intact.
-const TEACHING_ROLE = `(?:(?:(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end|Lehrbeauftragt)(?:en|${RESPONSIBLE_SUFFIX})|Lehr(?:kraft|kräfte|personal|verantwortlich${RESPONSIBLE_SUFFIX})|(?:Lehr|Ansprech)person(?:en|\\(en\\))?|(?:Modul)?(?:verantwortlich(?:en)?|betreuer${FEMININE_SUFFIX}|leitung|tutor(?:en|${FEMININE_SUFFIX})))`;
+const TEACHING_ROLE = `(?:Gast${GERMAN_LECTURER_LABEL}|(?:Seminar|Kurs|Vorlesungs)leiter${FEMININE_SUFFIX}|(?:(?:Lehr|Dozier|Betreu|Prüf|Unterricht|Vortrag)end|Lehrbeauftragt)(?:en|${RESPONSIBLE_SUFFIX})|Lehr(?:kraft|kräfte|personal|verantwortlich${RESPONSIBLE_SUFFIX})|(?:Lehr|Ansprech)person(?:en|\\(en\\))?|(?:Modul)?(?:verantwortlich(?:en)?|betreuer${FEMININE_SUFFIX}|leitung|tutor(?:en|${FEMININE_SUFFIX})))`;
 // A row ending at the separator (or its dash) is a bare label awaiting
 // continuation. Keep the two source rows separate for literal citations.
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL}|${TEACHING_ROLE})(?:${STAFF_SEPARATOR}$)?`;
 // Both "Responsible" and "Lecturer" guard their own rows. Do not consume
 // the tail of a different field (e.g. "module") on the preceding row.
 const LECTURER_LABEL = /Lecturer(?:s|\(s\))?/;
-const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|${LECTURER_LABEL.source}|Module[ \t]+responsible)`;
+const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|${LECTURER_LABEL.source}|(?:Teaching|Academic)[ \t]+staff|Module[ \t]+responsible)`;
 const TEACHING_ACTIVITY =
   /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
 const ACTIVITY =
@@ -58,30 +58,34 @@ const DELIVERY_SUBJECT = new RegExp(
 // A role or attribution can start a private block in any section. Match the
 // introduction, never the shape or number of names that follow it.
 const STAFF_ROLE =
-  /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b/;
+  /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?|convenors?|leaders?)\b/;
 // A PDF can leave just a space between the parenthesized role and its value.
 const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source})\s*\)(?:\s*[:：\p{Dash}]|(?=[ \t]+\S)|$)`;
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
-// Permit internal punctuation in clocks, dates, initials and consonant
-// abbreviations only. A plain sentence end or label colon remains a stop.
+// Clocks, dates and abbreviations can precede an agent, even when they
+// include punctuation. Do not treat arbitrary field separators as adjuncts.
 const INTERNAL_PUNCTUATION =
-  /(?<=\d):(?=\s*\d{2}\b)|(?<=\d|(?<!\p{L})\p{L}|(?<!\p{L})[bcdfghjklmnpqrstvwxyz]{2,5}|\d\.\s\p{L}{2,4})\.|(?<=(?<!\p{L})\p{L}{2,4})\.(?=\s+\d)/u;
+  /(?<=\d):(?=\s*\d{2}(?:[ap]m)?\b)|(?<=\d|(?<!\p{L})\p{L}|(?<!\p{L})[bcdfghjklmnpqrstvwxyz]{2,5}|\d\.\s\p{L}{2,4})\.|(?<=(?<!\p{L})\p{L}{2,4})\.(?=\s+(?:\d|by\b|von\b|durch\b))/iu;
 const ADJUNCT = String.raw`(?:(?:[^.!?;:]|${INTERNAL_PUNCTUATION.source})*?\s)?`;
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given|run)\s+${ADJUNCT}by\b`;
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|gibt|geben|betreut|leitet|koordiniert|unterrichtet)/;
 // In a teaching assignment the agent precedes the final participle. It
 // may be on another row, beyond an adverbial or missing from the PDF.
-const GERMAN_PASSIVE = String.raw`(?:(?:wird|werden)\s+${ADJUNCT}(?:von|durch)|finde[tn]\s+${ADJUNCT}unter\s+(?:der\s+)?Leitung\s+von)`;
+const GERMAN_PASSIVE = String.raw`(?:(?:wird|werden|wurde|wurden)\s+${ADJUNCT}(?:von|durch)|finde[tn]\s+${ADJUNCT}unter\s+(?:der\s+)?Leitung\s+von)`;
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE})\b`;
 // The predicate may be separated from its subject by another heading.
 // Require a teaching participle so that "Von Datenmodellen ..." survives.
-const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))(?:von|durch)\s+[^.!?;:]+?\s+(?:gehalten|geleitet|betreut|unterrichtet|veranstaltet|durchgeführt|angeboten)\b`;
+const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))(?:von|durch)\s+(?:(?:Prof|Dr|Dipl|Ing)\.\s+)*[^.!?;:]+?\s+(?:gehalten|geleitet|betreut|unterrichtet|veranstaltet|durchgeführt|angeboten)\b`;
 const ACTIVE_MEDIUM = String.raw`(?:^|(?<=[.!?]\s))[^.!?:]+?\s(?:teaches|unterrichtet)\s+(?:in|auf)\s+\p{L}+`;
 // In subject-first order the private span starts before the verb. Anchor it
 // at the sentence boundary and require a teaching activity as its object.
 const SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
+// Either side of a role assignment can contain the person. Redact from
+// the subject boundary even when the predicate starts on the next line.
+const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b)(?:(?:Prof|Dr|Dipl|Ing)\.\s+)*[^.!?;:\n]+?\s+(?:(?:is|are)\s+(?:${STAFF_ROLE.source}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b)`;
+const NOMINAL_ATTRIBUTION = String.raw`(?:^|(?<=[.!?]\s))(?:(?:the|die|das|der)\s+)?${DELIVERY_SUBJECT.source}\s+(?:by|von)\b`;
 const EMBEDDED_ROLE = String.raw`(?:\(\s*|(?<=[:：;|\p{Dash}])\s*)${STAFF_LABEL}(?=\s)`;
 const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
 const RESPONSIBLE_LECTURER_HEADING = /^Responsible\s+lecturer\s*:?$/i;
@@ -205,11 +209,11 @@ function endsStaffSection(heading: string, lines: readonly string[]) {
   if (/^Modulnummer$/i.test(heading))
     return /^(?=.*\d)[A-Z0-9][A-Z0-9.-]*$/i.test(value);
   if (
-    /^(?:Leistungspunkte(?: und Noten)?|Credit(?:s| points) and grades)$/i.test(
+    /^(?:Leistungspunkte(?: und Noten)?|Credit(?:s| points) and(?: grades)?)$/i.test(
       heading,
     )
   )
-    return /^\d+(?:[.,]\d+)? (?:Leistungspunkte|credit points|ECTS|CP)\.?$/i.test(
+    return /^(?:(?:Klausurdauer: \d+ Minuten\. )?Das Modul ergibt )?\d+(?:[.,]\d+)? (?:Leistungspunkte|credit points|ECTS|CP)(?: can be earned(?: through the module)?)?\.?$/i.test(
       value,
     );
   if (/^(?:Arbeitsaufwand|Workload)$/i.test(heading))
@@ -223,6 +227,11 @@ function endsStaffSection(heading: string, lines: readonly string[]) {
       OUTCOME.test(value))
   );
 }
+
+const TEACHING_STATEMENT = new RegExp(
+  String.raw`^(?:The module (?:comprises|includes) \d+ SWS ${TEACHING_ACTIVITY.source}\. )?(?:and learning )?${LANGUAGE_DECLARATION.source}(?: (?:of|for) (?:the )?${TEACHING_ACTIVITY.source}(?: and ${TEACHING_ACTIVITY.source})*)?(?: (?:is|may be)(?:\nlearning methods)?|\nlearning methods) ${LANGUAGE_LIST}\.$`,
+  "iu",
+);
 
 // After one independently verified field, an adjacent different heading
 // can still introduce a private continuation. Require the complete value
@@ -240,21 +249,57 @@ function independentFollowUp(
       lines[1] === "module" &&
       OFFERING.test(scrubPiiText(first).text)
     );
-  if (TEACHING_HEADING.test(heading) && lines.length === 1)
-    return first.match(ACTIVITY)?.[0] === first;
+  if (TEACHING_HEADING.test(heading))
+    return (
+      TEACHING_STATEMENT.test(lines.join("\n")) ||
+      lines.every(
+        (line) =>
+          line.match(ACTIVITY)?.[0] === line ||
+          GUARDED_LANGUAGE_FIELD.test(line) ||
+          TEACHING_STATEMENT.test(line) ||
+          /^The module (?:includes|requires) (?:[a-z-]+ ){0,3}(?:work|exercises|practice)\.$/.test(
+            line,
+          ),
+      )
+    );
   if (/^Contents?$/i.test(heading))
-    return lines.every((line) =>
-      /^[A-Za-z][a-z-]+(?:,? [a-z-]+){3,}\.$/.test(line),
+    return lines.every(
+      (line) =>
+        endsStaffSection(heading, [line]) ||
+        // An enumerated syllabus or a sentence about its organization.
+        // Free prose and arbitrary capitalized words are not a boundary.
+        /^(?:[A-Z][a-z-]+(?: [a-z-]+)*, (?:[a-z-]+,? )+and (?:[a-z-]+ )*[a-z-]+|(?:The module (?:includes|covers|introduces)|Contents of the module include) (?:[a-z-]+,? )*[a-z-]+|contents are (?:arranged|organized|grouped) by [a-z-]+)\.$/.test(
+          line,
+        ),
     );
   if (lines.length !== 1) return false;
+  if (
+    /^Voraussetzungen für die (?:Teilnahme|Vergabe von Leistungspunkten)$/i.test(
+      heading,
+    )
+  )
+    return /^(?:\p{Lu}\p{Ll}+(?:ik|wissenschaften?)|Klausur|Praktikum)$/u.test(
+      first,
+    );
+  if (/^Verwendbarkeit$/i.test(heading))
+    return /^(?:Wahl)?Pflichtbereich$/i.test(first);
+  if (/^Dauer des Moduls$/i.test(heading))
+    return /^(?:Ein|Zwei|\d+) Semester\.?$/i.test(first);
   if (
     /^Modulnummer$/i.test(previousHeading ?? "") &&
     /^Modulname$/i.test(heading)
   )
-    return true;
-  if (PERIOD_HEADING.test(heading))
-    return /^(?:(?:Winter|Summer) semester|(?:Das Modul wird )?(?:jedes |im )?(?:Winter|Sommer)semester(?: angeboten)?)\.?$/i.test(
+    // A module code does not authenticate arbitrary title text. Within
+    // a staff list require the whole value to denote an academic module.
+    return /^(?:\p{Lu}\p{Ll}+modul|(?:\p{Lu}\p{Ll}+(?:es|er|e) )?Modul)(?: [IVX]+)?$/u.test(
       first,
+    );
+  if (PERIOD_HEADING.test(heading))
+    return (
+      OFFERING.test(first) ||
+      /^(?:(?:Winter|Summer) semester|(?:Das Modul wird )?(?:jedes |im )?(?:Winter|Sommer)semester(?: angeboten)?)\.?$/i.test(
+        first,
+      )
     );
   return false;
 }
@@ -831,8 +876,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfNameLabels: [
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
+    pdfStaffAttribution: new RegExp(
+      String.raw`(?<!\w)(?:${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      "iu",
+    ),
     pdfInlineNameSuffix: new RegExp(
-      String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|${PASSIVE_TAIL}|${ACTIVE_MEDIUM}|${SUBJECT_FIRST}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_PREDICATE}|${NOMINAL_ATTRIBUTION}|${PASSIVE_TAIL}|${ACTIVE_MEDIUM}|${SUBJECT_FIRST}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>
