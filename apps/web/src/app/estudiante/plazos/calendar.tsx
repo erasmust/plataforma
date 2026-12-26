@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { monthGrid } from "./agenda";
+import { calendarMonths } from "./timeline";
 
 const title = new Intl.DateTimeFormat("es-ES", {
   month: "long",
@@ -15,87 +16,49 @@ const full = new Intl.DateTimeFormat("es-ES", {
 });
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+/** Months drawn before asking for the rest. */
+const PHONE = 2;
+const WIDE = 4;
 
 export type CalendarTarget = {
   date: string;
   id: string;
-  label: string;
   opens: boolean;
 };
 
-export function Calendar({
+const mark = {
+  closing: "bg-action text-on-action hover:bg-action-hover",
+  opening: "border-2 border-action text-accent-text hover:bg-accent-soft",
+  past: "border border-border-strong text-muted-foreground hover:bg-stone",
+};
+
+function Month({
+  month,
   today,
   targets,
-  initial,
+  selected,
+  onSelect,
 }: {
+  month: string;
   today: string;
-  targets: CalendarTarget[];
-  initial: string;
+  targets: ReadonlyMap<string, CalendarTarget[]>;
+  selected: string;
+  onSelect: (id: string) => void;
 }) {
   const t = useTranslations("StudentDeadlines");
-  const months = [
-    ...new Set(targets.map(({ date }) => date.slice(0, 7))),
-  ].sort();
-  const [selected, setSelected] = useState(initial);
-  const month = months.includes(selected) ? selected : initial;
-  const index = months.indexOf(month);
-  const items = targets
-    .filter((item) => item.date.startsWith(month))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const links = new Map<string, string>();
-  for (const item of items) {
-    if (!links.has(item.date)) links.set(item.date, item.id);
-  }
   const weekdays = t("weekdays").split(" ");
-  function turn(direction: -1 | 1) {
-    const next = months[index + direction];
-    return (
-      <button
-        type="button"
-        aria-label={t(direction === -1 ? "previous" : "next")}
-        disabled={!next}
-        onClick={() => next && setSelected(next)}
-        className={`grid size-9 place-items-center rounded-full border text-ink-2 enabled:cursor-pointer enabled:hover:bg-stone disabled:opacity-40 ${focus}`}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          aria-hidden="true"
-        >
-          <path d={direction === 1 ? "m6 3 5 5-5 5" : "m10 3-5 5 5 5"} />
-        </svg>
-      </button>
-    );
-  }
+  const heading = `mes-${month}`;
   return (
-    <section
-      aria-label={t("month")}
-      id="calendario"
-      tabIndex={-1}
-      className="scroll-mt-24 rounded-[18px] border bg-surface px-4 py-5 focus-visible:outline-ring sm:px-5"
-    >
-      <div className="flex items-center justify-between gap-1">
-        <h2
-          id="mes"
-          aria-live="polite"
-          className="font-display text-[22px] font-semibold tracking-tight first-letter:uppercase"
-        >
-          {title.format(new Date(`${month}-01T00:00:00Z`))}
-        </h2>
-        {months.length > 1 ? (
-          <div className="flex shrink-0 gap-1">
-            {turn(-1)}
-            {turn(1)}
-          </div>
-        ) : null}
-      </div>
+    <>
+      <h3
+        id={heading}
+        className="text-base font-semibold tracking-tight first-letter:uppercase"
+      >
+        {title.format(new Date(`${month}-01T00:00:00Z`))}
+      </h3>
       <table
-        aria-labelledby="mes"
-        className="my-3 w-full table-fixed text-center text-sm"
+        aria-labelledby={heading}
+        className="mt-2 w-full table-fixed text-center font-data text-sm"
       >
         <thead>
           <tr>
@@ -103,7 +66,7 @@ export function Calendar({
               <th
                 key={day}
                 scope="col"
-                className="h-8 text-xs font-medium text-muted-foreground"
+                className="h-8 text-xs font-normal text-muted-foreground"
               >
                 {day}
               </th>
@@ -115,31 +78,49 @@ export function Calendar({
             <tr key={week.join("")}>
               {week.map((date, i) => {
                 if (!date) return <td key={weekdays[i]} />;
-                const id = links.get(date);
+                const items = targets.get(date);
                 const day = Number(date.slice(-2));
-                const active = date === today;
-                const style = `mx-auto grid aspect-square w-full max-w-9 place-items-center rounded-full font-data ${active ? "outline-2 outline-offset-1 outline-label" : ""}`;
-                return (
-                  <td className="py-1" key={date}>
-                    {id ? (
-                      <a
-                        href={`#${id}`}
-                        aria-current={active ? "date" : undefined}
-                        aria-label={t("calendarLink", {
-                          date: full.format(new Date(date)),
-                        })}
-                        className={`${style} font-semibold ring-1 ring-accent-text ${date < today ? "text-accent-text hover:bg-stone" : "bg-action text-on-action hover:bg-action-hover"} ${focus}`}
-                      >
-                        {day}
-                      </a>
-                    ) : (
+                const now = date === today;
+                const shape =
+                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:h-8 sm:max-w-8";
+                if (!items)
+                  return (
+                    <td key={date}>
                       <span
-                        aria-current={active ? "date" : undefined}
-                        className={style}
+                        aria-current={now ? "date" : undefined}
+                        className={`${shape} ${now ? "bg-tint font-bold" : date < today ? "text-muted-foreground" : ""}`}
                       >
                         {day}
                       </span>
-                    )}
+                    </td>
+                  );
+                const current = items.some((item) => item.id === selected);
+                const kind =
+                  date < today
+                    ? "past"
+                    : items.every((item) => item.opens)
+                      ? "opening"
+                      : "closing";
+                return (
+                  <td key={date}>
+                    <button
+                      type="button"
+                      aria-controls="plazo-detalle"
+                      aria-pressed={current}
+                      aria-current={now ? "date" : undefined}
+                      aria-label={t("calendarLink", {
+                        date: full.format(new Date(date)),
+                      })}
+                      onClick={() => {
+                        // Several steps can share a day: each press moves on.
+                        const index = items.findIndex((i) => i.id === selected);
+                        const next = items[(index + 1) % items.length];
+                        if (next) onSelect(next.id);
+                      }}
+                      className={`${shape} cursor-pointer font-bold ${mark[kind]} ${current ? "ring-2 ring-accent-text ring-offset-2 ring-offset-background" : ""} ${focus}`}
+                    >
+                      {day}
+                    </button>
                   </td>
                 );
               })}
@@ -147,55 +128,98 @@ export function Calendar({
           ))}
         </tbody>
       </table>
-      <div className="flex flex-wrap gap-x-4 gap-y-2 border-t pt-4 text-xs text-ink-2">
-        {today.startsWith(month) ? (
-          <span className="flex items-center gap-2">
-            <span className="size-3 rounded-full border-2 border-label" />
-            {t("monthToday")}
-          </span>
-        ) : null}
-        {items.some((item) => item.date >= today) ? (
-          <span className="flex items-center gap-2">
-            <span className="size-3 rounded-full border border-accent-text bg-action" />
-            {t("marked")}
-          </span>
-        ) : null}
-        {items.some((item) => item.date < today) ? (
-          <span className="flex items-center gap-2">
-            <span className="size-3 rounded-full border border-accent-text" />
-            {t("ended")}
-          </span>
+    </>
+  );
+}
+
+export function Calendar({
+  today,
+  targets,
+  selected,
+  onSelect,
+}: {
+  today: string;
+  targets: readonly CalendarTarget[];
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  const t = useTranslations("StudentDeadlines");
+  const [all, setAll] = useState(false);
+  const { past, ahead } = calendarMonths(
+    today,
+    targets.map((item) => item.date),
+  );
+  const byDate = new Map<string, CalendarTarget[]>();
+  for (const item of targets)
+    byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
+  const visibility = (index: number) =>
+    all || index < PHONE ? "" : index < WIDE ? "max-sm:hidden" : "hidden";
+  const months = [
+    ...past.map((month) => ({ month, className: all ? "" : "hidden" })),
+    ...ahead.map((month, i) => ({ month, className: visibility(i) })),
+  ];
+  const more = past.length > 0 || ahead.length > WIDE;
+  const legend = [
+    { key: "monthToday", show: true, className: "bg-tint" },
+    {
+      key: "closing",
+      show: targets.some((i) => !i.opens && i.date >= today),
+      className: "bg-action",
+    },
+    {
+      key: "opening",
+      show: targets.some((i) => i.opens && i.date >= today),
+      className: "border-2 border-action",
+    },
+    {
+      key: "ended",
+      show: all && past.length > 0,
+      className: "border border-border-strong",
+    },
+  ] as const;
+  return (
+    <section aria-labelledby="calendario" className="@container min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id="calendario" className="text-lg font-semibold">
+          {t("month")}
+        </h2>
+        {more || ahead.length > PHONE ? (
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            className={`min-h-11 cursor-pointer rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover ${more ? "" : "sm:hidden"} ${focus}`}
+          >
+            {t(all ? "fewerMonths" : "allMonths")}
+          </button>
         ) : null}
       </div>
-      <ul className="mt-4 divide-y">
-        {items.map(({ date, id, label, opens }) => (
-          <li key={date + id}>
-            <a
-              href={`#${id}`}
-              className={`group flex items-baseline gap-3 rounded-sm py-2.5 text-sm hover:text-accent-text ${focus}`}
-            >
-              <time
-                dateTime={date}
-                className="font-data font-medium text-accent-text"
-              >
-                {date.slice(-2)}
-              </time>
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] group-hover:underline">
-                {label}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {t(opens ? "opening" : "closing")}
-              </span>
-            </a>
-          </li>
+      <div className="mt-4 grid gap-x-8 gap-y-7 @lg:grid-cols-2 @3xl:grid-cols-3">
+        {months.map(({ month, className }) => (
+          <div key={month} className={`min-w-0 ${className}`}>
+            <Month
+              month={month}
+              today={today}
+              targets={byDate}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          </div>
         ))}
+      </div>
+      <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
+        {legend.map(({ key, show, className }) =>
+          show ? (
+            <li key={key} className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`size-3.5 rounded-full ${className}`}
+              />
+              {t(key)}
+            </li>
+          ) : null,
+        )}
       </ul>
-      <a
-        className={`mt-3 inline-block rounded-sm text-sm text-accent-text underline underline-offset-4 xl:hidden ${focus}`}
-        href="#agenda"
-      >
-        {t("back")}
-      </a>
     </section>
   );
 }
