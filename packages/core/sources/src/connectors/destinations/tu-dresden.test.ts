@@ -453,11 +453,15 @@ describe("FU-08 · independent review of sanitized evidence", () => {
       "only",
       "every week",
       "throughout winter",
+      "at 8 p.m.",
+      "on Tues.",
       "from September",
       "at 10:30",
     ].flatMap((time) => [
       [`The lectures take place ${time} in German.`],
-      [`The lectures take place in German ${time}.`],
+      [
+        `The lectures take place in German ${time}${time.endsWith(".") ? "" : "."}`,
+      ],
     ]),
   ])("examines the whole scheduling clause in %s", async (clause) => {
     const english = clause.startsWith("The");
@@ -669,6 +673,48 @@ describe("FU-08 · independent review of sanitized evidence", () => {
         .normalizedTextSha256,
     );
   });
+
+  it.each([
+    ["MarkerX", "is the lecturer."],
+    ["MarkerX", "ist der Dozent."],
+    ["Teaching", "staff: MarkerX"],
+    ["Academic", "staff: MarkerX"],
+    ["The module is taught on Mon.", "by MarkerX."],
+  ] as const)(
+    "tracks split staff predicates across fields starting with %s",
+    async (start, end) => {
+      for (const heading of [
+        "Teaching and learning methods",
+        "Qualification goals",
+        "Workload",
+      ]) {
+        const input = (person: string) =>
+          guide(
+            ["Content", start.replace("MarkerX", person)],
+            [
+              heading,
+              end.replace("MarkerX", person),
+              "Studierende testen Modelle.",
+            ],
+          );
+        const original = input("MarkerX");
+        const result = await extractDocument(
+          original,
+          tuDresdenExtractionProfile,
+        );
+        const text = await normalizer.normalize(original);
+        expect(JSON.stringify([result, text])).not.toContain("MarkerX");
+        expect(text).toContain("Studierende testen Modelle.");
+        expect(
+          (await computeFingerprints(original, normalizer))
+            .normalizedTextSha256,
+        ).toBe(
+          (await computeFingerprints(input("MarkerY"), normalizer))
+            .normalizedTextSha256,
+        );
+      }
+    },
+  );
 
   it.each(["Inhalte", "Contents", "Lehr- und Lernformen"])(
     "checks an agent after a new page under %s",

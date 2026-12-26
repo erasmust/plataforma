@@ -44,7 +44,8 @@ const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECT
 // Both "Responsible" and "Lecturer" guard their own rows. Do not consume
 // the tail of a different field (e.g. "module") on the preceding row.
 const LECTURER_LABEL = /Lecturer(?:s|\(s\))?/;
-const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|${LECTURER_LABEL.source}|(?:Teaching|Academic)[ \t]+staff|Module[ \t]+responsible)`;
+const STAFF_GROUP = /(?:Teaching|Academic)\s+staff\b/;
+const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|${LECTURER_LABEL.source}|${STAFF_GROUP.source}|Module[ \t]+responsible)`;
 const TEACHING_ACTIVITY =
   /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
 const ACTIVITY =
@@ -610,10 +611,10 @@ function alternativeRanges(
   dedicated = false,
   declared?: string,
 ) {
-  // Ordinal dates and abbreviated weekdays following "am" stay in
-  // the schedule. Keep the original punctuation for the evidence.
+  // Keep ordinals, abbreviated weekdays and clock suffixes inside
+  // the schedule. Cite the original punctuation, including internal dots.
   const sentences =
-    /\S.*?(?:(?:[!?]|(?<!\bam\s(?:\d{1,2}|\p{L}{2,3}))\.)(?=\s|$)|$)/gisu;
+    /\S.*?(?:(?:[!?]|(?<!\b(?:am|on)\s(?:\d{1,2}|\p{L}{2,4})|\b[ap]\.m)\.)(?=\s|$)|$)/gisu;
   return Array.from(text.matchAll(sentences))
     .filter(([sentence], index, matches) => {
       // Another bare value without its own heading does not establish
@@ -886,7 +887,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(
-      String.raw`(?<!\w)(?:${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`${STAFF_PREDICATE}|(?<!\w)(?:${STAFF_GROUP.source}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfInlineNameSuffix: new RegExp(
