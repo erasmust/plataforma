@@ -157,6 +157,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-21 (#541). Mis propuestas ordena créditos, bloques, citas y dudas, con guardar versión como acción principal. La comparación con la última versión reconoce el mismo bloque.
 - 26/12/2026 · M6-22 (#541). El calendario enseña los plazos en una línea temporal con la cita de cada fecha. Documentos muestra cada versión como una hoja no oficial.
 - 26/12/2026 · M6-21 (#541, #61). La selección de asignaturas y el análisis se leen de principio a fin. El análisis abre con la pregunta, la recomendación y las dos guías citadas.
 - 26/12/2026 · M6-20 (#541, #63). Destinos muestra cómo encaja cada asignatura, separa lo que falta por analizar y compara dos o tres destinos. La comparación se guarda en la URL.
@@ -166,4 +167,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-16 (#541). La web incorpora la identidad MA-04 en claro y oscuro. Una prueba compara los colores con `brand/tokens.json` y mide su contraste.
 - 26/12/2026 · S-27 (#542). Las pruebas de extremo a extremo y de integración pueden repartirse en local en fragmentos aislados. La prueba de caída de la base limita solo su propia base.
 - 26/12/2026 · I1-11 (#21). Brno, Milán y Łódź contrastan los idiomas. Brno mantiene separadas las citas académicas de las continuaciones de los datos docentes. Łódź excluye los bloques docentes al cotejar las citas del periodo. Jönköping distingue el título de la cifra de créditos y deja sin afirmar las sumas interrumpidas. Milán conserva las citas de importes contradictorios solo si puede atribuirlos a la misma ficha. Si los códigos discrepan, descarta la atribución y mantiene los avisos independientes de pérdida de evidencia. Solo se usaron fichas ficticias.
-- 26/12/2026 · M7-01 (#415). El ensayo de normas contrasta la fuente y el vínculo con la oferta. Se abstiene si faltan datos sobre sustituciones o fallan los parámetros.
