@@ -8,15 +8,16 @@ import type {
   QualityIssue,
   StructuredDocument,
 } from "../../extraction/types.ts";
+import {
+  annotatedAlternative,
+  conjunction,
+  creditUnit,
+  operatorChar,
+  otherUnit,
+  PazmanyCreditPattern,
+} from "./pazmany-operands.ts";
 
-// PDF lines have normalized spaces. These units signal ambiguity, never a
-// conversion to ECTS. Only exactCreditPattern can admit a value.
-const otherUnit = /(?:CFU|CP|LP|hp|CATS|leistungspunkte?|h[oö]gskolepo[aä]ng)/
-  .source;
-const creditUnit = `(?:ECTS(?: credits?)?|credit points?|credits?|${otherUnit})`;
-const operatorChar = /[-−‐‑‒–—/=~∼…±≥≤≈×÷*<>]/.source;
 const symbol = `(?:[<>]=|${operatorChar})`;
-const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
 const note = String.raw`(?:\([^()]+\)|\[[^\]]+\])`;
 const trailingNote = String.raw`${note}\.?$`;
@@ -37,31 +38,6 @@ export const pazmanyStaffLine =
 const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
 const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
 const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
-// Only veto an exact value here. A later operand can carry its own unit
-// even if the first one measures time. Stop at a sentence boundary and
-// restart only at a coordinating operator, never at an arbitrary number.
-const unitStart = String.raw`(?<![\p{L}\p{M}_])`;
-const unitEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
-const signedStart = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?[.,]?\d`;
-const initialOperand = String.raw`(?:${signedStart}|(?:\( ?)?${creditUnit}${unitEnd})`;
-const timeUnit = `${unitStart}(?:hours?|hrs?|h)${unitEnd}`;
-// Bind a number to a unit before the denominator ("4 ECTS per term").
-// A slash after a word divides a rate, while "4 / local credits" still
-// joins alternatives. A coordinated number starts its own search.
-const rateWord = `${unitStart}(?:per|for)${unitEnd}`;
-const denominator = String.raw`(?:${rateWord}|(?<=[\p{L}\p{M})\]] ?)/)`;
-// A parenthetical rate can qualify the numerator: "4 (per term) credits".
-// Cross its boundary only by consuming the whole note, never binding
-// the number to a unit inside it ("4 sessions (per credit)").
-const rateNote = String.raw`(?<=[(\[] ?)${rateWord} [\p{L}\p{M} ]+[)\]]`;
-// Neither path crosses a digit, so attempts at later operands cannot
-// repeatedly scan the rest of the sentence.
-const qualifier = String.raw`(?:${rateNote}|(?!${timeUnit}|${denominator})(?:[\p{L}\p{M} ()\[\],:+&]|${operatorChar}))`;
-const firstValue = String.raw`${initialOperand}(?:${qualifier}|\d|\.(?=\d))*`;
-const earlierOperands = String.raw`(?=${initialOperand})(?:[^.;!?]|\.(?=\d))*(?:${conjunction}|${symbol}|[,:]) ?`;
-const laterValue = String.raw`${earlierOperands}${signedStart}\d*(?:[.,]\d+)?${qualifier}*`;
-const explicitAmount = `(?:${firstValue}|${laterValue})${unitStart}${creditUnit}`;
-const annotatedAlternative = `${conjunction} ?(?:${explicitAmount}|ECTS|${otherUnit})${unitEnd}`;
 
 function extensionAfter(operator: string, value: string) {
   return `${operator}(?:${pendingEnd}| ?(?:${value}|${missingValue}))`;
@@ -77,14 +53,17 @@ const valueEnd = String.raw` ?(?:\.?$|${extension})`;
 // A detached unit or a second amount can invalidate the preceding line even
 // without a visible separator. A new labelled declaration is compared separately.
 export const pazmanyCreditContinuations = [
-  new RegExp(`^${extension}`, "iu"),
+  new PazmanyCreditPattern(`^${extension}`, "iu"),
   /^[.,]\s*(?:$|\d)/,
   new RegExp(String.raw`^${otherUnit} ?\d`, "i"),
   // An annotation after a second amount with its own unit cannot make
   // the preceding number conclusive, even if the annotation is scrubbed.
   new RegExp(String.raw`^${quantity} ?${unitToken} ?\(`, "i"),
-  new RegExp(String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`, "iu"),
-  new RegExp(
+  new PazmanyCreditPattern(
+    String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`,
+    "iu",
+  ),
+  new PazmanyCreditPattern(
     String.raw`^(?:ECTS|credit points?|${otherUnit}|\( ?${creditUnit} ?\))${valueEnd}`,
     "iu",
   ),
@@ -100,7 +79,7 @@ const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative})`
 // entire declaration, even if a different row supplies a valid number.
 export const pazmanyCreditRule = {
   // Keep VALUE and POINTS in the label even if cleanup trimmed a trailing dash.
-  labelPattern: new RegExp(
+  labelPattern: new PazmanyCreditPattern(
     String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?: (?:VALUE|POINTS?))?(?=$| ?${valueStart}))`,
     "iu",
   ),

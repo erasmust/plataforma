@@ -328,6 +328,11 @@ describe("FU-06 · single-course PDF credits", () => {
       ["4 [optional per semester] (local credits)", true],
       ["4 (local credits) per term", true],
       ["4 lab sessions/1 ECTS credit", false],
+      ["4 lab sessions / ECTS credit", false],
+      ["4 lab sessions /1–2 local credits", false],
+      ["4 lab sessions per +1 ECTS credit", false],
+      ["4 lab sessions/(+1 ECTS credit) or 2 CP", true],
+      ["4 lab sessions per 1 - 2 (ECTS credits) / 3 CP", true],
       ["4 lab sessions per 1–2 ECTS credits", false],
       ["4 lab sessions (per 1–2 ECTS credits)", false],
       ["4 lab sessions/1–2 (ECTS credits) or 2 (transferable CP)", true],
@@ -1182,9 +1187,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.10");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.11");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.10",
+      "pazmany-itk-pdf-norm@1.3.11",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({
