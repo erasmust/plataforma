@@ -241,9 +241,6 @@ export function resolveOfferScope(
     !offer.callDeadlines.every((d) => usableSource(d.sourceUrl, d.sourceQuote))
   )
     return unavailable("invalid_offer_source");
-  const reason = availability(offer, asOf);
-  if (reason) return unavailable(reason);
-
   const matches = claims.filter(
     (claim) =>
       claim.editionId === undefined && offerScopeKey(claim.scope) === key,
@@ -253,6 +250,9 @@ export function resolveOfferScope(
   if (matches.length !== 1) return unavailable("ambiguous_scope");
   const citation = literalCitation(claim.evidence);
   if (!citation) return unavailable("invalid_scope_evidence");
+
+  const reason = availability(offer, asOf);
+  if (reason) return unavailable(reason);
   const reference: OfferReference = {
     scope: scopeSchema.parse(claim.scope),
     revision: revision(offer, citation),

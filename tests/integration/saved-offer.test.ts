@@ -710,6 +710,7 @@ describe("saved offers in PostgreSQL (M7-07)", () => {
     const saved = await saveSelection(service, owner, centre);
     const claim = scopeClaim(centre);
     const revisedQuote = "El Centro figura en la oferta ficticia para S1.";
+    const afterClose = new Date("2026-11-01T12:00:00Z");
     const checks = [
       [
         [{ ...claim, evidence: { ...claim.evidence, reviewed: false } }],
@@ -744,6 +745,13 @@ describe("saved offers in PostgreSQL (M7-07)", () => {
       // Keep the sibling claims available when the exact one is withdrawn.
       claims.splice(0, 1, ...currentClaims);
       await expectReview(service, owner, saved, reason);
+      await expectReview(
+        service,
+        owner,
+        saved,
+        reason === null || reason === "changed" ? "expired" : reason,
+        afterClose,
+      );
       await expectDestinationUnchanged();
       claims.splice(0, currentClaims.length, claim);
     }
