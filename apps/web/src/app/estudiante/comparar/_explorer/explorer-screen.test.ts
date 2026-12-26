@@ -1,0 +1,199 @@
+import type { DestinationScreeningItem } from "@ea/engine";
+import { createTranslator } from "next-intl";
+import { createElement } from "react";
+import { renderToReadableStream } from "react-dom/server.edge";
+import { describe, expect, it, vi } from "vitest";
+import es from "../../../../../messages/es.json";
+import {
+  type ExplorerInput,
+  explorerView,
+  parseExplorerQuery,
+} from "./explorer";
+import { ExplorerViewSection } from "./explorer-view";
+import type { CourseFit } from "./fit";
+
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: keyof typeof es) =>
+    createTranslator({ locale: "es", messages: es, namespace }),
+}));
+vi.mock("next-intl", async (original) => {
+  const actual = await original<typeof import("next-intl")>();
+  return {
+    ...actual,
+    useTranslations: (namespace: keyof typeof es) =>
+      actual.createTranslator({ locale: "es", messages: es, namespace }),
+  };
+});
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({}),
+  usePathname: () => "/estudiante/comparar",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const deadline = (over: object = {}) => ({
+  key: "k",
+  label: "Aceptación",
+  startsAt: null,
+  endsAt: "2026-12-20",
+  sourceUrl: "https://convocatoria.example/plazos",
+  sourceQuote: "Hasta el 20 de diciembre.",
+  ...over,
+});
+
+const item = (id: string, name: string, callDeadlines = [deadline()]) =>
+  ({
+    destinationInstitutionId: id,
+    destinationInstitutionCode: id,
+    destinationInstitutionName: name,
+    destinationInstitutionCountry: "Italia",
+    screeningStatus: "disponible",
+    notice: "",
+    coverage: {
+      status: "disponible",
+      totalCurrentEditions: 1,
+      editionsWithContents: 1,
+    },
+    period: { status: "compatible", citations: [] },
+    language: { status: "compatible", citations: [] },
+    candidateCount: 1,
+    confirmedCandidateCount: 1,
+    unconfirmedCount: 0,
+    excludedByRuleCount: 0,
+    totalPlaces: 2,
+    offers: [
+      {
+        offerId: `of-${id}`,
+        programmeName: "Erasmus+",
+        callId: "call",
+        callTitle: "Convocatoria",
+        academicYear: "2026-27",
+        places: 2,
+        months: "5",
+        languages: ["Inglés"],
+        languageRequirement: null,
+        applicationOpensAt: null,
+        applicationClosesAt: null,
+        callDeadlines,
+      },
+    ],
+    courses: [],
+  }) as unknown as DestinationScreeningItem;
+
+async function render(
+  params: Parameters<typeof parseExplorerQuery>[0],
+  {
+    unread = {},
+    ...over
+  }: Partial<ExplorerInput> & {
+    unread?: { offer?: boolean; own?: boolean };
+  } = {},
+) {
+  const path = "/estudiante/comparar";
+  const view = explorerView({
+    screening: [item("bo", "Bolonia"), item("br", "Brno")],
+    interests: [],
+    extraInstitutions: [],
+    analyses: [],
+    totals: new Map(),
+    query: parseExplorerQuery(params),
+    path,
+    ...over,
+  });
+  const fit: CourseFit = {
+    courses: [{ courseId: "net", title: "Redes I", code: "N1" }],
+    byDestination: new Map(),
+    outdated: new Map(),
+  };
+  const stream = await renderToReadableStream(
+    createElement(ExplorerViewSection as never, {
+      view,
+      path,
+      fit,
+      summary: {
+        degree: "Informática",
+        period: "S2",
+        courseCount: 1,
+        credits: null,
+        system: null,
+        withoutGuide: 0,
+        outsidePlan: 0,
+        withoutCredits: 0,
+      },
+      unread: { offer: false, own: false, ...unread },
+    }),
+  );
+  await stream.allReady;
+  return new Response(stream).text();
+}
+
+const OFFER = es.StudentExplorer.unreadOffer;
+const OWN = es.StudentExplorer.unreadOwn;
+const both = { elegidos: "bo,br", vista: "comparar" };
+
+describe("what could not be read (M6-20)", () => {
+  it("is said face to face, where a course would just look unanalysed", async () => {
+    const html = await render(both, { unread: { own: true, offer: true } });
+    expect(html).toContain("Frente a frente");
+    expect(html).toContain("Sin analizar");
+    expect(html).toContain(OWN);
+    expect(html).toContain(OFFER);
+    const fine = await render(both);
+    expect(fine).not.toContain(OWN);
+    expect(fine).not.toContain(OFFER);
+  });
+
+  it("is said above the saved destinations when the offer fails", async () => {
+    const saved = {
+      screening: [],
+      interests: [
+        {
+          id: "i",
+          destinationInstitutionId: "bo",
+          offerId: null,
+          priority: null,
+          notes: null,
+        },
+      ],
+      extraInstitutions: [
+        { id: "bo", code: "BO", name: "Bolonia", country: "Italia" },
+      ],
+    };
+    const html = await render({}, { ...saved, unread: { offer: true } });
+    expect(html).toContain("Bolonia");
+    expect(html).toContain(OFFER);
+    // With nothing to show, the empty state says it once.
+    const empty = await render({}, { screening: [], unread: { offer: true } });
+    expect(empty).toContain(es.StudentExplorer.unreadOfferTitle);
+    expect(empty).not.toContain(OFFER);
+  });
+});
+
+describe("destinations chosen to compare (M6-20)", () => {
+  it("can still be compared or cleared when the search finds nothing", async () => {
+    const html = await render({ q: "zzz", elegidos: "bo,br" });
+    expect(html).toContain("Ningún destino cumple todos los filtros.");
+    expect(html).toContain("Comparar 2 destinos");
+    expect(html).toContain("Quitar selección");
+    expect(await render({ q: "zzz" })).not.toContain("Marca dos o tres");
+  });
+
+  it("hides equal deadlines in «Solo lo que cambia», whatever their key", async () => {
+    const changes = (over: object) =>
+      render(
+        { ...both, cambios: "1" },
+        {
+          screening: [
+            item("bo", "Bolonia"),
+            item("br", "Brno", [deadline(over)]),
+          ],
+        },
+      );
+    expect(await changes({ key: "other" })).not.toContain("Plazos con fuente");
+    for (const over of [
+      { endsAt: "2026-12-21" },
+      { sourceQuote: "Otra cita." },
+      { label: "Renuncia" },
+    ])
+      expect(await changes(over)).toContain("Plazos con fuente");
+  });
+});

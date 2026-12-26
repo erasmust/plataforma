@@ -33,6 +33,7 @@ import {
   quietButton,
   Status,
   targetLink,
+  UnreadNotice,
 } from "./explorer-parts";
 import { ExplorerSearchForm } from "./explorer-search";
 import { FitTable, OutsideList, UnanalyzedList } from "./explorer-table";
@@ -863,14 +864,15 @@ async function CompareAction({
           : t("compareHint", { count })}
       </p>
       {count > 0 ? (
-        <Link
+        <ViewLink
+          focus="resultados"
           href={explorerHref(path, q, { compare: [] })}
           replace
           scroll={false}
           className={`${targetLink} text-sm`}
         >
           {t("compareClear")}
-        </Link>
+        </ViewLink>
       ) : null}
       {count >= MIN_COMPARED ? (
         <ViewLink
@@ -901,7 +903,9 @@ export async function ExplorerViewSection({
   const t = await getTranslations("StudentExplorer");
   const q = view.query;
   if (q.faceToFace)
-    return <ExplorerComparison view={view} path={path} fit={fit} />;
+    return (
+      <ExplorerComparison view={view} path={path} fit={fit} unread={unread} />
+    );
 
   const analyzed = view.rows.filter((r) => r.analysis.kind !== "sin_analisis");
   const pending = view.rows.filter((r) => r.analysis.kind === "sin_analisis");
@@ -909,21 +913,20 @@ export async function ExplorerViewSection({
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
-        <ViewTitle key="table">{t("title")}</ViewTitle>
+        <ViewTitle key="table" view="table">
+          {t("title")}
+        </ViewTitle>
         <p className="max-w-[62ch] text-base text-pretty text-ink-2">
           {t("lede")}
         </p>
         <ContextSummary summary={summary} />
       </header>
 
-      {unread.own ? (
-        <p
-          role="alert"
-          className="rounded-md border border-status-conditional-border bg-status-conditional-bg px-4 py-3 text-sm text-status-conditional"
-        >
-          {t("unreadOwn")}
-        </p>
-      ) : null}
+      {/* With no rows, the empty state already says the offer was not read. */}
+      <UnreadNotice
+        offer={unread.offer && view.rows.length > 0}
+        own={unread.own}
+      />
 
       <HomeInteractions className="flex flex-col gap-8">
         <Toolbar view={view} path={path} />
@@ -932,11 +935,12 @@ export async function ExplorerViewSection({
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <h2
               id="resultados"
-              className="font-display text-lg font-semibold text-foreground"
+              tabIndex={-1}
+              className="font-display text-lg font-semibold text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               {t("count", { count: view.rows.length })}
             </h2>
-            {view.rows.length ? (
+            {view.rows.length || q.compare.length ? (
               <CompareAction view={view} path={path} />
             ) : null}
           </div>

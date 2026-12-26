@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Fragment, type ReactNode } from "react";
+import type { OfferDeadline } from "../../offer-deadlines";
 import {
   type ExplorerRow,
   type ExplorerView,
@@ -15,6 +16,7 @@ import {
   FitStatus,
   Status,
   targetLink,
+  UnreadNotice,
 } from "./explorer-parts";
 import type { CourseFit } from "./fit";
 
@@ -33,6 +35,16 @@ type Fact = {
   cells: ReactNode[];
 };
 
+/** What a deadline shows. Its internal key is not a difference. */
+const shownDeadline = (d: OfferDeadline) => [
+  d.applicationWindow ? "" : d.label,
+  d.callTitle,
+  d.conflict,
+  d.startsAt?.slice(0, 10) ?? null,
+  d.endsAt?.slice(0, 10) ?? null,
+  d.sourceQuote,
+];
+
 const COLUMNS: Record<number, string> = {
   2: "grid-cols-2",
   3: "grid-cols-3 max-sm:gap-x-2",
@@ -42,10 +54,12 @@ export async function ExplorerComparison({
   view,
   path,
   fit,
+  unread,
 }: {
   view: ExplorerView;
   path: string;
   fit: CourseFit;
+  unread: { offer: boolean; own: boolean };
 }) {
   const t = await getTranslations("StudentExplorer");
   const tc = await getTranslations("StudentComparison");
@@ -164,7 +178,9 @@ export async function ExplorerComparison({
     {
       key: "deadlines",
       label: t("deadlinesTitle"),
-      values: rows.map((row) => JSON.stringify(row.deadlines)),
+      values: rows.map((row) =>
+        JSON.stringify(row.deadlines.map(shownDeadline)),
+      ),
       cells: rows.map((row) =>
         row.deadlines.length ? (
           <DeadlineList key={row.id} deadlines={row.deadlines} />
@@ -198,7 +214,9 @@ export async function ExplorerComparison({
           {t("comparisonBack")}
         </ViewLink>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <ViewTitle key="comparison">{t("comparisonTitle")}</ViewTitle>
+          <ViewTitle key="comparison" view={q.compare.join()}>
+            {t("comparisonTitle")}
+          </ViewTitle>
           <Link
             href={explorerHref(path, q, { onlyChanges: !q.onlyChanges })}
             replace
@@ -212,6 +230,8 @@ export async function ExplorerComparison({
           </Link>
         </div>
       </header>
+
+      <UnreadNotice {...unread} />
 
       <table
         aria-label={t("comparisonTitle")}
@@ -236,7 +256,7 @@ export async function ExplorerComparison({
                   <span className="text-sm text-muted-foreground">
                     {row.country}
                   </span>
-                  <Link
+                  <ViewLink
                     href={explorerHref(path, q, {
                       compare: q.compare.filter((id) => id !== row.id),
                       faceToFace: rows.length > MIN_COMPARED,
@@ -245,7 +265,7 @@ export async function ExplorerComparison({
                     className={`${targetLink} text-sm`}
                   >
                     {t("compareRemoveShort")}
-                  </Link>
+                  </ViewLink>
                 </span>
               </th>
             ))}

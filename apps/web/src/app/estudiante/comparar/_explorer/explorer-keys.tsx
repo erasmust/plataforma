@@ -130,25 +130,44 @@ export function DestinationRows({
 
 let focusTitleOnRender = false;
 
-/** Link between the table and the side-by-side view: focus follows it. */
-export function ViewLink(props: ComponentProps<typeof Link>) {
+/**
+ * Link that changes the view or disappears when used: focus follows to the
+ * title of the next view, or at once to the element `focus` names.
+ */
+export function ViewLink({
+  focus,
+  ...props
+}: ComponentProps<typeof Link> & { focus?: string }) {
   return (
     <Link
       {...props}
-      onClick={() => {
-        focusTitleOnRender = true;
+      onClick={(event) => {
+        // A new tab leaves this one as it was.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        if (focus)
+          document.getElementById(focus)?.focus({ preventScroll: true });
+        else focusTitleOnRender = true;
       }}
     />
   );
 }
 
-export function ViewTitle({ children }: { children: ReactNode }) {
+/** `view` names what is on screen: a new one can take the focus. */
+export function ViewTitle({
+  view,
+  children,
+}: {
+  view: string;
+  children: ReactNode;
+}) {
   const title = useRef<HTMLHeadingElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per view
   useEffect(() => {
     if (!focusTitleOnRender) return;
     focusTitleOnRender = false;
     title.current?.focus();
-  }, []);
+  }, [view]);
   return (
     <h1
       ref={title}
