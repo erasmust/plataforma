@@ -61,10 +61,59 @@ function acceptsLabelPath(headings: readonly string[]) {
   );
 }
 
+const ARIA_HEADING = '[role~="heading" i]';
+const LOCAL_HEADING = "fieldset > legend, table > caption";
+
+// The section parser flattens ARIA headings and omits table captions. Walk
+// these boundaries both on the DOM and on its original selector paths.
+function excludedMetadata<T>(
+  query: (css: string) => { selector: T | null; text: string }[],
+  includes: (node: T) => boolean,
+  parent: (node: T) => T | null,
+) {
+  const excluded = new Set<T>();
+  for (const { selector, text } of query(LOCAL_HEADING)) {
+    if (!selector || !includes(selector)) continue;
+    const container = parent(selector);
+    if (container && !acceptsLabelPath([normalizeLine(text)]))
+      excluded.add(container);
+  }
+  const aria = new Set(query(ARIA_HEADING).map((hit) => hit.selector));
+  if (!aria.size) return excluded;
+  const levels = new Map<T, number>();
+  for (let level = 1; level <= 6; level++) {
+    for (const { selector } of query(
+      `h${level}, ${ARIA_HEADING}[aria-level="${level}"]`,
+    )) {
+      if (selector) levels.set(selector, level);
+    }
+  }
+  const headings: number[] = [];
+  for (const { selector, text } of query(
+    `h1,h2,h3,h4,h5,h6,${ARIA_HEADING},${TITLE_NODES},${CODE_NODE},dt,dd,th,td,[data-field='credits'],.course-credits`,
+  )) {
+    if (!selector || !includes(selector)) continue;
+    const level = levels.get(selector) ?? (aria.has(selector) ? 2 : undefined);
+    if (level) {
+      while ((headings.at(-1) ?? 0) >= level) headings.pop();
+      if (aria.has(selector) && !acceptsLabelPath([normalizeLine(text)]))
+        headings.push(level);
+    }
+    if (headings.length && (!level || aria.has(selector)))
+      excluded.add(selector);
+  }
+  return excluded;
+}
+
 const titleEvidence = {
   selector: ".huvudBenamning",
   labelPattern: /^course\s+title$/i,
   acceptsLabelPath,
+  excludedMetadata: (query, includes) =>
+    excludedMetadata(query, includes, (path) => {
+      const end = path.lastIndexOf(" > ");
+      return end < 0 ? null : path.slice(0, end);
+    }),
   translatedCreditMarker: /\bh[oö]gskolepo[aä]ng\b/i,
   blocks: {
     selector: "p, div, span[lang]:not(p *, div *)",
@@ -124,6 +173,16 @@ function courseTitle(root: HTMLElement) {
   const owner = heading
     ? heading.closest(TITLE_SCOPE)
     : main.closest(TITLE_SCOPE);
+  const local = (node: HTMLElement) =>
+    node.closest(TITLE_SCOPE) === owner && !node.closest(excluded);
+  const outside = excludedMetadata<HTMLElement>(
+    (css) =>
+      main
+        .querySelectorAll(css)
+        .map((selector) => ({ selector, text: selector.text })),
+    local,
+    (node) => node.parentNode,
+  );
   const nodes = main.querySelectorAll(
     `${TITLE_NODES}, h2, h3, h4, h5, h6, dt, th, td, ${CODE_NODE}`,
   );
@@ -132,7 +191,12 @@ function courseTitle(root: HTMLElement) {
   const headings: { level: number; text: string }[] = [];
   let section: HTMLElement | null = null;
   for (const node of nodes) {
-    if (node.closest(TITLE_SCOPE) !== owner || node.closest(excluded)) continue;
+    if (!local(node)) continue;
+    if (outside.size) {
+      let ancestor: HTMLElement | null = node;
+      while (ancestor && !outside.has(ancestor)) ancestor = ancestor.parentNode;
+      if (ancestor) continue;
+    }
     if (/^H[2-6]$/.test(node.tagName)) {
       const level = Number(node.tagName.slice(1));
       while ((headings.at(-1)?.level ?? 0) >= level) headings.pop();

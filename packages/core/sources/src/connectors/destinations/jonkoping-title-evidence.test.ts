@@ -63,6 +63,60 @@ describe("FU-04 · course title evidence", () => {
   const literature = "<h2>Course literature</h2>";
   const inline = `<span class="huvudBenamning">${subject}</span>`;
 
+  const semanticSections = [
+    (name: string) =>
+      `<div role="heading" aria-level="2">${name}</div>${code}${labelled()}`,
+    (name: string) =>
+      `<fieldset><legend>${name}</legend>${code}${labelled()}</fieldset>`,
+    (name: string) => `<table><caption>${name}</caption>
+      <tr><th>Course code</th><td>SYN401</td></tr>
+      <tr><th>Course title</th><td>${subject}</td></tr></table>`,
+  ];
+
+  it.each(semanticSections)(
+    "checks semantic metadata scope %s",
+    async (render) => {
+      const observed = await inspect(
+        firstLine + render("Course literature"),
+        heading,
+        "",
+      );
+      expectMissing(observed);
+      expect(observed.result.fields.credits).toBeNull();
+      expect(
+        observed.result.fragments.filter((f) => f.field === "credits"),
+      ).toEqual([]);
+      const valid = await inspect(firstLine + render("Identity"), heading, "");
+      expectLocated(valid, "dd, tr:last-child td");
+      expect(valid.result.fields.credits?.raw).toBe("9 hp");
+      expect(valid.result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it("keeps a nested ARIA heading subordinate and resets at a peer", async () => {
+    const section = `<div role="heading" aria-level="2">Course literature</div>
+      <div role="heading" aria-level="3">Identity</div>${labelled("Book")}`;
+    const observed = await inspect(
+      firstLine + section + `<h2>Metadata</h2>${labelled()}`,
+      heading,
+      "",
+    );
+    expectLocated(observed, "dl:last-of-type dd");
+    expect(observed.result.fields.credits?.raw).toBe("9 hp");
+  });
+
+  it.each([
+    '<div role="heading">Reading list</div><p class="course-credits">8 hp</p>',
+    `<fieldset><legend>Course literature</legend>${credits}</fieldset>`,
+    "<table><caption>Course literature</caption><tr><th>Credits</th><td>8 hp</td></tr></table>",
+  ])("rejects explicit bibliographic credits inside %s", async (body) => {
+    const observed = await inspect(body, heading, "");
+    expect(observed.result.fields.credits).toBeNull();
+    expect(
+      observed.result.fragments.filter((f) => f.field === "credits"),
+    ).toEqual([]);
+  });
+
   it.each([
     '<p data-field="course-code">SYN402</p>',
     "<dl><dt>Course code</dt><dd>SYN402</dd></dl>",

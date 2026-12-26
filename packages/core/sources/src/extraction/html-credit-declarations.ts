@@ -24,6 +24,10 @@ export type HtmlCreditRule = Pick<
     /** Restrict corroborating title labels to the course's own metadata. */
     titleEvidence?: HtmlCreditOptions["titleEvidence"] & {
       acceptsLabelPath?: (headings: readonly string[]) => boolean;
+      excludedMetadata?: (
+        query: HtmlSource["querySelectorAll"],
+        includes: (selector: string) => boolean,
+      ) => ReadonlySet<string>;
     };
   };
 
@@ -423,10 +427,18 @@ function titleScope(html: HtmlSource, rules: readonly HtmlCreditRule[]) {
   const owner = root?.selector
     ? enclosingScope(root.selector, scopes)
     : undefined;
-  const includes = (path: string) =>
+  const local = (path: string) =>
     !independent(path) &&
     !scopes.has(path) &&
     enclosingScope(path, scopes) === owner;
+  const excludedMetadata = title.titleEvidence?.excludedMetadata?.(
+    query,
+    local,
+  );
+  const includes = (path: string) =>
+    local(path) &&
+    (!excludedMetadata?.size ||
+      (!excludedMetadata.has(path) && !enclosingScope(path, excludedMetadata)));
 
   // Index boundaries in DOM order. The first excluded line stops an
   // expansion even when the heading and selected field remain in scope.
