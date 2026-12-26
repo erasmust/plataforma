@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { extractDocument } from "../../extraction/extractor.ts";
+import {
+  extractDocument,
+  projectHtmlEvidence,
+} from "../../extraction/extractor.ts";
 import { parseHtmlDocument } from "../../extraction/html-parser.ts";
 import { computeFingerprints } from "../../normalizer.ts";
 import { polimiExtractionProfile, polimiHtmlNormalizer } from "./polimi.ts";
@@ -352,6 +355,10 @@ describe.each(["", "<noscript></noscript>"])(
         row("Cfu", "5.00 + 2.00", ...period, ...dual),
         row(...cfu, ...period, dual[0], "6.00 / 7.00"),
         row(...cfu, ...period, ...cfu),
+        row(...cfu, ...period, ...period, ...dual),
+        row(...cfu, "Note", "Semester 1", ...dual),
+        row(...cfu, "Period", "2nd semester", ...dual),
+        row(...cfu, ...period, "Note", "2 CFU", ...dual),
         row(
           ...cfu,
           "Period",
@@ -363,10 +370,19 @@ describe.each(["", "<noscript></noscript>"])(
         row("Course", "045678 - OTHER MODULE") + chain,
         row("Course Title", "OTHER MODULE") + chain,
         row("Course Title", "OTHER MODULE") + agreement,
-        "</table><table>" + chain,
+        `</table><table>${chain}`,
       ]
         .map((html) => fixture(html))
-        .concat(fixture(chain, ""), fixture(agreement, "")),
+        .concat(
+          fixture(chain, ""),
+          fixture(agreement, ""),
+          guide({
+            before,
+            credits: agreement,
+            after:
+              '<h2>Expected learning outcomes</h2><p>Start.<span class="lecturers">STAFFMARK</span>End.</p>',
+          }),
+        ),
     )("rejects interrupted or ambiguous evidence %#", async (input) => {
       const result = await extractDocument(input, polimiExtractionProfile);
       expect(result.fields.credits).toBeNull();
@@ -377,6 +393,33 @@ describe.each(["", "<noscript></noscript>"])(
       expect(capture?.partial).toBe(true);
       expect(capture?.text).not.toContain('"field":"credits"');
       expect(JSON.stringify([result, capture])).not.toContain("STAFFMARK");
+    });
+
+    it("cannot substitute a different column under the same row selector", async () => {
+      const input = fixture(chain);
+      const { document } = await extractDocument(
+        input,
+        polimiExtractionProfile,
+      );
+      const parsed = parseHtmlDocument(
+        input.bytes,
+        polimiExtractionProfile,
+        input.contentType,
+        true,
+        "extract",
+      );
+      const project = () =>
+        projectHtmlEvidence("", document, polimiExtractionProfile, parsed);
+      expect(project().partial).toBe(false);
+      const pairs = parsed.document.sections[0]?.pairs.slice(3);
+      if (pairs?.length !== 3) throw new Error("Missing credit row");
+      for (const pair of pairs) {
+        const anchor = pair.htmlValueAnchor;
+        if (!anchor) throw new Error("Missing column");
+        anchor.column++;
+        expect(project()).toEqual({ text: "", partial: true });
+        anchor.column--;
+      }
     });
   },
 );

@@ -635,6 +635,7 @@ function independentPeers(
   section: StructuredSection,
   original: StructuredSection,
   spans: Span[],
+  completeCourse: () => boolean,
 ) {
   // A digit normally continues the amount. Only a complete credit can
   // delimit a profile's literal ordinal on its own verified row.
@@ -721,7 +722,87 @@ function independentPeers(
     )
       starts.add(start);
   }
-  return { starts, ends };
+  const peers = { starts, ends };
+
+  // FU-09 can bound a period and its peers by two complete declarations.
+  // Never seed the general row walks with a credit or bridge a partial card.
+  const [left, right] = spans;
+  const ordinal = left?.selector && ordinals.get(left.selector);
+  if (
+    !ordinal ||
+    spans.length !== 2 ||
+    !left?.pair ||
+    !right?.pair ||
+    left.selector !== right.selector ||
+    !spans.some(({ rule }) => rule.htmlCreditFormat === "equal_pair") ||
+    original.text !== text ||
+    original.pairs.length !== section.pairs.length
+  )
+    return peers;
+  const first = section.pairs.indexOf(left.pair);
+  const last = section.pairs.indexOf(right.pair);
+  const lineIndex = original.pairs[first]?.htmlValueAnchor?.lineIndex;
+  if (
+    lineIndex === undefined ||
+    !section.pairs
+      .slice(first + 1, last)
+      .some(
+        (pair) =>
+          pair.label === ordinal.label && pair.selector === left.selector,
+      ) ||
+    !spans.every(
+      ({ pair, start, rule }) =>
+        pair?.valueOffset === start &&
+        parseHtmlCreditValue(
+          pair.value,
+          rule.defaultCreditSystem,
+          rule.htmlCreditFormat,
+        ).ok,
+    ) ||
+    !completeCourse()
+  )
+    return peers;
+
+  // The selector is shared. Match each original column to its own clean
+  // offset, including metadata with a more specific value-cell selector.
+  const line = original.lines[lineIndex];
+  const base = original.lines
+    .slice(0, lineIndex)
+    .reduce((sum, item) => sum + item.length + 1, 0);
+  const independent = new Set(fields.map(({ start }) => start));
+  const labels = new Set<string>();
+  const gap = " | ";
+  let column = left.start - base - left.pair.label.length - gap.length;
+  for (let i = first; i <= last; i++) {
+    const pair = section.pairs[i];
+    const source = original.pairs[i];
+    const anchor = source?.htmlValueAnchor;
+    if (
+      !pair ||
+      !source ||
+      !anchor ||
+      column < 0 ||
+      anchor.lineIndex !== lineIndex ||
+      anchor.column !== column + pair.label.length + gap.length ||
+      pair.valueOffset !== base + anchor.column ||
+      pair.selector !== source.selector ||
+      pair.labelSelector !== source.labelSelector ||
+      pair.label !== source.label ||
+      pair.value !== source.value ||
+      labels.has(pair.label.toLowerCase()) ||
+      (i !== first && i !== last && !independent.has(base + column)) ||
+      !line?.startsWith(
+        pair.label + gap + pair.value + (i === last ? "" : gap),
+        column,
+      )
+    )
+      return peers;
+    labels.add(pair.label.toLowerCase());
+    column = anchor.column + pair.value.length + gap.length;
+  }
+  starts.add(left.end + gap.length);
+  ends.add(right.start - right.pair.label.length - 2 * gap.length);
+  return peers;
 }
 
 function sectionCitations(
@@ -729,10 +810,19 @@ function sectionCitations(
   spans: Span[],
   locate: ReturnType<typeof expansionLocator>,
   original: StructuredSection,
+  html: ParsedHtmlResult,
+  document: StructuredDocument,
 ) {
   const declarations = [];
   const peers = spans.some(({ pair }) => pair)
-    ? independentPeers(section, original, spans)
+    ? independentPeers(
+        section,
+        original,
+        spans,
+        () =>
+          html.checkCourseRows?.(document) === null &&
+          html.checkCourseSections?.(document).partial === false,
+      )
     : undefined;
   for (const [index, span] of spans.entries()) {
     const next = spans[index + 1];
@@ -816,7 +906,8 @@ function collect(
       { html, index, clean, isPlaceholder },
     );
     const declarations =
-      spans && sectionCitations(section, spans, locate, original);
+      spans &&
+      sectionCitations(section, spans, locate, original, html, document);
     if (!declarations) return null;
 
     for (const declaration of declarations) all.push(declaration);
