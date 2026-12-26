@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { PlacementScope } from "../../apps/web/src/app/estudiante/placement.ts";
 import {
   type OfferScope,
@@ -91,6 +92,14 @@ function validFact(fact: Fact) {
     : Number.isFinite(fact.x) && Number.isFinite(fact.y);
 }
 
+const uuid = z.uuid();
+
+// Only UUIDs have case-insensitive identity. Preserve opaque fixture IDs
+// and the original spelling in the citation.
+function sourceKey(id: string) {
+  return uuid.safeParse(id).success ? id.toLowerCase() : id;
+}
+
 function reader({ asOf, events, sources }: LocationSnapshot) {
   const captures = indexCaptures(sources.map((source) => source.capture));
   const byExtraction = new Map(
@@ -99,7 +108,7 @@ function reader({ asOf, events, sources }: LocationSnapshot) {
   const inactive = new Set(
     sources
       .filter(({ capture }) => capture.sourceStatus !== "active")
-      .map(({ capture }) => capture.sourceId),
+      .map(({ capture }) => sourceKey(capture.sourceId)),
   );
   function read(site: Site, field: Fact["field"]) {
     const history = events.filter(
@@ -120,7 +129,7 @@ function reader({ asOf, events, sources }: LocationSnapshot) {
     const source = byExtraction.get(citation.extractionId);
     if (
       !source ||
-      inactive.has(citation.sourceId) ||
+      inactive.has(sourceKey(citation.sourceId)) ||
       !sameSite(source.site, site) ||
       source.fact.field !== field ||
       citation.fragmentField !== field ||
@@ -133,7 +142,13 @@ function reader({ asOf, events, sources }: LocationSnapshot) {
     )
       return { warning: `invalid_${field}` } as const;
     const { fact, attribution, licence } = source;
-    return { warning: null, fact, citation, attribution, licence } as const;
+    return {
+      warning: null,
+      fact: { ...fact },
+      citation,
+      attribution,
+      licence,
+    } as const;
   }
   return read;
 }
@@ -155,7 +170,10 @@ export function projectLocations(
   snapshot: LocationSnapshot,
 ) {
   const read = reader(snapshot);
-  const rows = scopes.map((scope) => ({ scope, placement: mapScope(scope) }));
+  const rows = scopes.map((scope) => ({
+    scope: { ...scope },
+    placement: mapScope(scope),
+  }));
   const counts = new Map<string, number>();
   for (const { placement } of rows) {
     const key = placement.offerId;

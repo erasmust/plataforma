@@ -346,6 +346,128 @@ it("does not reuse another capture of a retired source or an ambiguous extractio
   }
 });
 
+function withRetirement(
+  source: LocationSource,
+  activeId: string,
+  retiredId: string,
+) {
+  const previous = publication(west, source.fact, "-previous").source;
+  return [
+    ...sources.map((item) =>
+      item === source
+        ? { ...item, capture: { ...item.capture, sourceId: activeId } }
+        : item,
+    ),
+    {
+      ...previous,
+      capture: {
+        ...previous.capture,
+        sourceId: retiredId,
+        sourceUrl: source.capture.sourceUrl,
+        sourceStatus: "retired" as const,
+      },
+    },
+  ];
+}
+
+const uuid = "ab000000-0000-4000-8000-0000000000cd";
+const spring = { ...west, period: "S2" } as const;
+for (const { source } of [town, pin]) {
+  const field = source.fact.field;
+  it.each([
+    [uuid, uuid.toUpperCase(), false],
+    [uuid, uuid.toUpperCase(), true],
+    [uuid.toUpperCase(), uuid, false],
+    [uuid.toUpperCase(), uuid, true],
+  ] as const)(
+    `withdraws every edition for equivalent ${field} source UUIDs %#`,
+    (active, retired, reverse) => {
+      const records = withRetirement(source, active, retired);
+      const batch = read(
+        [west, east, neighbour, spring, { ...west, academicYear: "2027-28" }],
+        {
+          sources: reverse ? records.toReversed() : records,
+        },
+      );
+      const warning = `invalid_${field}`;
+      expect(batch.map((row) => row.warning)).toEqual([
+        warning,
+        null,
+        null,
+        warning,
+        warning,
+      ]);
+      const view = show(batch, spring);
+      expect(view.selected).toBe(view.rows[3]);
+      expect(view.selected?.offer.city).toBe(
+        field === "city" ? "" : city.label,
+      );
+      expect(view.rows.map((row) => row.location !== null)).toEqual([
+        false,
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(view.clusters?.flat()).toHaveLength(2);
+    },
+  );
+
+  it(`keeps case-sensitive opaque ${field} source IDs distinct`, () => {
+    const batch = read([west], {
+      sources: withRetirement(source, "Atlas-A", "atlas-a"),
+    });
+    expect(batch[0]?.warning).toBeNull();
+    expect(batch[0]?.location).toMatchObject({ x: 11, y: 29 });
+    expect(batch[0]?.[field]?.citation.sourceId).toBe("Atlas-A");
+  });
+
+  it(`requires ${field} review by publication even when read later`, () => {
+    function atReview(reviewedAt: number) {
+      return read([west], {
+        asOf: start + 5,
+        sources: sources.map((item) =>
+          item === source
+            ? {
+                ...item,
+                capture: {
+                  ...item.capture,
+                  reviewDecidedAt: new Date(reviewedAt),
+                },
+              }
+            : item,
+        ),
+      })[0];
+    }
+    expect(atReview(start)?.warning).toBeNull();
+    expect(atReview(start + 1)).toMatchObject({
+      warning: `invalid_${field}`,
+      location: null,
+    });
+  });
+}
+
+it("keeps projected facts and their scopes stable when the input changes", () => {
+  const mutableCity: LocationSource["fact"] = { ...city };
+  const mutablePoint: LocationSource["fact"] = { ...point };
+  const offer = { ...west };
+  const batch = read([offer, spring], {
+    sources: [
+      { ...town.source, fact: mutableCity },
+      { ...pin.source, fact: mutablePoint },
+    ],
+  });
+  mutableCity.label = "Nubloria";
+  mutablePoint.x = 124;
+  offer.siteId = east.siteId;
+  for (const row of batch) {
+    expect(row.city?.fact).toEqual(city);
+    expect(row.point?.fact).toEqual(point);
+    expect(row.scope.siteId).toBe(west.siteId);
+    expect(row.location).toMatchObject({ city: city.label, x: point.x });
+  }
+});
+
 it.each([
   { ...city, cityId: "b", label: "Nubloria" },
   { ...point, x: 512 },
