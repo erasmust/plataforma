@@ -1883,6 +1883,8 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     ...[
       ["GuardNewAcademicField", "The module is taught by Ficticio Dos."],
       ["GuardNewPair", "Module coordinator: Ficticio Dos"],
+      ["GuardUnpunctuatedRole", "Module coordinator Ficticio Dos"],
+      ["GuardDashRole", "Course instructor – Ficticio Dos"],
       ["GuardWrappedPair", "Module coordinator:", "Ficticio Dos"],
       ["GuardGermanPassive", "Das Modul wird von Ficticio Dos unterrichtet."],
       ["GuardSupervision", "Students are supervised by Ficticio Dos."],

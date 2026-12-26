@@ -45,7 +45,9 @@ const GERMAN_TEACHING_ACTIVITY =
 // A role or attribution can start a private block in any section. Match the
 // introduction, never the shape or number of names that follow it.
 const STAFF_ROLE =
-  /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b(?:\s+(?:is|are)\b|\s*[:：]|$)/;
+  /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b/;
+// In a separate column the role may be followed directly by its value.
+const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|led|supervised|coordinated|given)\s+by\b`;
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:betreut|leitet|koordiniert|unterrichtet|(?:wird|werden)\s+von)\b`;
 const GERMAN_LANGUAGE_HEADING =
@@ -501,7 +503,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     },
     pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "iu")],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${STAFF_ROLE.source}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>
