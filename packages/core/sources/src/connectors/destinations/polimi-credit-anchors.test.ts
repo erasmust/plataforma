@@ -230,6 +230,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         [planAfterForeign("01<br>23<br>45 - FIRST MODULE"), "</section>"],
         [planAfterForeign("06789<br>0 - THIRD MODULE", true), "</section>"],
         [planAfterForeign("<div>045</div>678 - OTHER MODULE"), "</section>"],
+        [planAfterForeign("045<wbr>678 - OTHER MODULE", true), "</section>"],
         [planAfterForeign("045678 - OTHER 012 <br> 345"), "</section>"],
         [
           planPairs(foreignId + row("Language", "012345 - FIRST MODULE")),

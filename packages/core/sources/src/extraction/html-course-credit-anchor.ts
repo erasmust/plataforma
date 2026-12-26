@@ -127,10 +127,12 @@ function labelText(
   excluded: (node: Element) => boolean,
   lineBreak = " ",
 ) {
-  const pending = element.childNodes.toReversed();
+  const pending: (DefaultTreeAdapterTypes.ChildNode | string)[] =
+    element.childNodes.toReversed();
   let text = "";
   for (let child = pending.pop(); child; child = pending.pop()) {
-    if ("value" in child) text += child.value;
+    if (typeof child === "string") text += child;
+    else if ("value" in child) text += child.value;
     else if ("tagName" in child) {
       if (
         declarationBoundary.test(child.tagName) ||
@@ -138,11 +140,21 @@ function labelText(
         excluded(child)
       )
         return;
-      if (layoutBreak.test(child.tagName)) text += lineBreak;
+      if (lineBreak === "\n" && child.tagName === "wbr") text += lineBreak;
+      else if (layoutBreak.test(child.tagName)) {
+        text += lineBreak;
+        // A block ending mid-cell also separates its digits from the next run.
+        if (lineBreak === "\n" && child.tagName !== "br")
+          pending.push(lineBreak);
+      }
       for (const part of child.childNodes.toReversed()) pending.push(part);
     }
   }
-  return text.trim();
+  if (lineBreak !== "\n") return text.trim();
+  // Keep one break for code inspection even when the markup is indented.
+  return text
+    .trim()
+    .replace(/\s+/g, (space) => (space.includes("\n") ? "\n" : space));
 }
 
 const numberedTitle = /^\d+\s*[-–—]\s*\p{L}/u;
@@ -158,29 +170,51 @@ function rowOwner(
   fields: ConnectorExtractionProfile["fields"],
 ) {
   const subjects = new Set<string>();
-  const record = cells[column];
-  if (record && numberedTitle.test(record)) {
-    const { codes } = rules.inspectCodes(record);
-    for (const code of codes) subjects.add(code);
+  // Labelled annotations (including the credit pair itself) can occupy
+  // the same cells as a grid record, in either column order.
+  const first = normalizePiiLabel(cells[0] ?? "");
+  if (column >= 0 && !rules.labels.some((pattern) => pattern.test(first))) {
+    // A fresh record ends the previous exclusion even if its identity
+    // is incomplete. Only an intact prefix can establish a foreign ID.
+    const record = cells[column] ?? "";
+    const { codes, multiple } = rules.inspectCodes(record);
+    const code = codes[0];
+    const annotation = Object.values(fields).some((entries) =>
+      entries.some(
+        ({ labelPattern }) => labelPattern?.exec(first)?.[0] === first,
+      ),
+    );
+    if (annotation) {
+      if (code) return "uncertain";
+    } else {
+      if (
+        !code ||
+        multiple ||
+        !numberedTitle.test(record) ||
+        !record.startsWith(code)
+      )
+        return "uncertain";
+      subjects.add(code);
+    }
   }
   for (let i = 0; i < cells.length; i += 2) {
     const key = normalizePiiLabel(cells[i] ?? "");
     if (!rules.labels.some((pattern) => pattern.test(key))) continue;
     const value = cells[i + 1] ?? "";
-    if (!/\d/.test(value)) continue;
     const { codes, multiple } = rules.inspectCodes(value, key);
+    if (multiple) return "uncertain";
+    const rule = fields.code?.find(({ labelPattern }) =>
+      labelPattern?.test(key),
+    );
+    // A standalone title can carry a year without changing the ID.
+    if (!rule) continue;
     // A code reconstructed across a break can veto, never prove ownership.
-    if (multiple || codes.some((code) => !value.includes(code)))
-      return "uncertain";
-    if (!codes.length) {
-      // Only a standalone title can contain ordinary numbers without
-      // calling the preceding ID into question. A combined label cannot.
-      const matches = (field: "title" | "code") =>
-        fields[field]?.some(({ labelPattern }) => labelPattern?.test(key));
-      if (matches("title") && !matches("code")) continue;
-      return "uncertain";
-    }
-    for (const code of codes) subjects.add(code);
+    const literal = rule.valuePattern
+      ? rule.valuePattern.exec(value)?.[1]
+      : value;
+    if (!codes[0] || codes[0] !== literal) return "uncertain";
+    if (rule.valuePattern && !/\p{L}/u.test(value)) return "uncertain";
+    subjects.add(codes[0]);
   }
   if (!subjects.size) return;
   return courseCode && subjects.size === 1 && !subjects.has(courseCode)
