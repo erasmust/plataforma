@@ -26,7 +26,7 @@
 
 **Segunda opinión ([#299](https://github.com/erasmust/plataforma/issues/299)).** Usar [la herramienta local](../scripts/agy-cross-review/README.md) solo ante una duda concreta sobre una PR amarilla o roja del repositorio. Antes de compartir contexto, comprobar que es público. Si falta cuota, dejar la opinión pendiente.
 
-**Candidatas (I2-05a, #29).** Al comparar el reparto actual con el conjunto, comprobar los pares de asignaturas y el motivo de agotamiento por materia. La prueba de tres orígenes fija la referencia actual sin decidir el reparto futuro.
+**Candidatas (I2-05a, #29).** Al comparar el reparto actual con el conjunto, comprobar qué materia queda sin candidata y si ampliar la búsqueda le daría una opción. Repetir cada ampliación con el mismo reparto, también en caso de empate. Sigue pendiente elegir el criterio de reparto.
 
 **Puerto de IA ([#26](https://github.com/erasmust/plataforma/issues/26#issuecomment-7877705275)).** Con `FakeAiAdapter` se ha verificado la reserva previa y la conciliación de AR-18. Al ampliar las pruebas de análisis, mantener separados los códigos ficticios y los casos de rechazo por posible teléfono (#485). Con la caché poblada, comprobar el rechazo antes de estimar y la reutilización posterior de la entrada limpia. Al simular un fallo de escritura tras la llamada, verificar el cargo y la respuesta antes del reintento. Antes de conectar un proveedor, resolver Q-03 con el banco revisado de #27 y comprobar que el adaptador puede acotar el coste. En el [ensayo de #25](https://github.com/erasmust/plataforma/issues/25#issuecomment-7883812541), cinco y diez candidatas por asignatura recuperaron 15 y 18 de 18 pares ficticios. El ejercicio a 0 € no mide la cobertura real ni decide el proveedor.
 
@@ -159,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · I2-05a (#29). El aviso de agotamiento distingue las candidatas ya asignadas de las que se asignarían a otras materias al considerar todas las guías elegibles.
 - 26/12/2026 · M6-16 y M6-22 (#541). Una dirección que no existe lo dice en español, con la identidad y un enlace para volver. En el área del estudiante conserva el menú. El mapa de pruebas enlaza la ruta con el caso que verifica la redirección sin sesión y el 404 con sesión.
 - 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
@@ -168,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-17 (#541). El estudiante conserva su menú en Fuentes y en Seguridad de la cuenta. Cada periodo y cada curso tienen un solo nombre, y «A revisar» estrena icono propio.
 - 26/12/2026 · M6-21 y M6-22 (#541). El motor distingue lo no leído y lo no evaluado de «Sin candidata». El catálogo público ofrece a estudiantes la vuelta a su área.
 - 26/12/2026 · M6-19 y M6-20 (#541). Inicio y Destinos comparten la regla de qué prueba un análisis. «Sin candidata» exige haber leído la guía, y un análisis anterior a la selección no se enseña como vigente.
-- 26/12/2026 · M6-22 (#541). El perfil explica para qué se usa cada dato y marca lo cambiado antes de guardar. El catálogo público se puede buscar y enseña el curso y la fecha de lectura de cada guía.
