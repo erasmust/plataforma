@@ -728,6 +728,51 @@ describe("D39 offer inventory from reviewed evidence", () => {
     });
   });
 
+  it("keeps batch collisions separate from a verified sibling in every duplicate order", () => {
+    const { data, today, otherLink } = twoSites();
+    const repeated = [
+      ["item", "item", "ITEM"],
+      ["item", "ITEM", "item"],
+      ["ITEM", "item", "item"],
+    ];
+    for (const guides of repeated) {
+      for (const listings of repeated) {
+        const batch = {
+          ...data,
+          editions: [
+            ...guides.map((id) => ({ ...edition, editionId: `guide-${id}` })),
+            edition,
+          ],
+          links: [
+            ...listings.map((id) => ({ ...link, editionId: `link-${id}` })),
+            otherLink,
+          ],
+        };
+        expect(inventoryOfferEditions(batch, scope, today)).toMatchObject({
+          entries: [
+            {
+              editionId: null,
+              result: pending("ambiguous_edition"),
+              otherOffers: [],
+            },
+            {
+              editionId: "edition",
+              result: pending("missing_link"),
+              otherOffers: [
+                { status: "accredited", reference: otherLink.reference },
+              ],
+            },
+            {
+              editionId: null,
+              result: pending("missing_edition"),
+              otherOffers: [],
+            },
+          ],
+        });
+      }
+    }
+  });
+
   it("preserves exact duplicates and gives a known edition priority over link spelling", () => {
     const data = fixture();
     const wrongCase = { ...link, editionId: "EDITION" };
