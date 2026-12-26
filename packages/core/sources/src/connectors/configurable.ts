@@ -5,7 +5,7 @@ import type {
   DocumentFormat,
 } from "../extraction/types.ts";
 import { type FetchSourceResult, fetchSource } from "../fetcher.ts";
-import type { ContentNormalizer } from "../normalizer.ts";
+import type { ContentNormalizer, NormalizeInput } from "../normalizer.ts";
 import type { SourceRecord } from "../repository.ts";
 import { normalizeHostname } from "../url-safety.ts";
 import type {
@@ -89,23 +89,30 @@ export function createSafeProfileNormalizer(
   const version = options.version ?? base.version;
   const postProcess = options.normalizeText;
 
+  const project = async (input: NormalizeInput) => {
+    try {
+      const projection = base.normalizeForCapture
+        ? await base.normalizeForCapture(input)
+        : { text: await base.normalize(input), partial: false };
+      if (!projection || (!projection.text && !projection.partial)) return null;
+      const raw = projection.text ?? "";
+      const processed = postProcess ? postProcess(raw) : raw;
+      const text = processed
+        .split("\n")
+        .map((line) => normalizeLine(line))
+        .filter((line) => line.length > 0)
+        .join("\n");
+      return text || projection.partial
+        ? { text, partial: projection.partial }
+        : null;
+    } catch {
+      return null;
+    }
+  };
   return {
     version,
-    normalize: async (input) => {
-      try {
-        const raw = await base.normalize(input);
-        if (!raw) return null;
-        const processed = postProcess ? postProcess(raw) : raw;
-        const cleaned = processed
-          .split("\n")
-          .map((line) => normalizeLine(line))
-          .filter((line) => line.length > 0)
-          .join("\n");
-        return cleaned.length > 0 ? cleaned : null;
-      } catch {
-        return null;
-      }
-    },
+    normalize: async (input) => (await project(input))?.text ?? null,
+    ...(base.normalizeForCapture ? { normalizeForCapture: project } : {}),
   };
 }
 

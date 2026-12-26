@@ -1,4 +1,4 @@
-import type { ContentNormalizer } from "../normalizer.ts";
+import type { ContentNormalizer, NormalizeInput } from "../normalizer.ts";
 import {
   type CreditParseFailureReason,
   detectExplicitCreditSystem,
@@ -1427,6 +1427,64 @@ export function withDeclarationEvidence(
   return evidence.length ? `${text}\n${JSON.stringify(evidence)}` : text;
 }
 
+// Keep the plain projection when one complete labelled value already
+// expresses the decision. Otherwise flat text can hide a selector, a title
+// boundary, a conflict or even the absence of an actual declaration.
+export function projectHtmlEvidence(
+  text: string,
+  document: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+  parsed: ParsedHtmlResult,
+  normalizeLiteral?: (literal: string) => string,
+) {
+  const projection = withDeclarationEvidence(
+    text,
+    document,
+    profile,
+    normalizeLiteral,
+  );
+  const rules = htmlCreditRules(profile);
+  if (!rules) return { text: projection, partial: false };
+  const issue = parsed.checkCourseRows?.(document);
+  if (issue?.field === "credits" || issue?.reason === "multiple_course_codes")
+    return { text: projection, partial: true };
+  const { credits, reason, citations } = resolveHtmlCreditDeclarations(
+    document,
+    rules,
+    parsed,
+    (value) => isPlaceholder(value, profile.placeholderPatterns),
+  );
+  if (reason === "unlocatable_evidence")
+    return { text: projection, partial: true };
+  const labels = text.split("\n").flatMap((line) => {
+    const colon = line.indexOf(": ");
+    if (
+      colon < 1 ||
+      !rules.some(({ labelPattern }) =>
+        labelPattern?.test(line.slice(0, colon)),
+      )
+    )
+      return [];
+    return [line.slice(colon + 2)];
+  });
+  if (
+    !reason &&
+    (credits
+      ? citations.length === 1 &&
+        labels.length === 1 &&
+        labels[0] === credits.raw
+      : !labels.length)
+  )
+    return { text: projection, partial: Boolean(issue) };
+  const evidence = JSON.stringify({
+    field: "credits",
+    credits,
+    reason,
+    citations: citations.map(({ text }) => text),
+  });
+  return { text: `${projection}\n${evidence}`, partial: Boolean(issue) };
+}
+
 /**
  * Builds a `ContentNormalizer` (AR-13) backed by a connector's deterministic
  * parser and dynamic-noise filters (`excludeLinePatterns`), so per-download
@@ -1436,28 +1494,37 @@ export function withDeclarationEvidence(
 export function createExtractionNormalizer(
   profile: ConnectorExtractionProfile,
 ): ContentNormalizer {
+  const project = async ({ bytes, contentType }: NormalizeInput) => {
+    const html =
+      profile.format === "html"
+        ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
+        : null;
+    const parsed =
+      html?.document ??
+      (profile.format === "pdf"
+        ? await parsePdfDocument(bytes, profile)
+        : parseXlsxDocument(bytes, profile));
+    const { document } = sanitizeDocumentPii(
+      parsed,
+      profile.pii,
+      undefined,
+      undefined,
+      profile.pdfRunningTitle,
+    );
+    const text = document.sections
+      .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
+      .filter((part) => part.length > 0)
+      .join("\n\n");
+    return html
+      ? projectHtmlEvidence(text, document, profile, html)
+      : {
+          text: withDeclarationEvidence(text, document, profile),
+          partial: false,
+        };
+  };
   return {
     version: `extract-norm:${profile.profileId}@${profile.version}`,
-    normalize: async ({ bytes, contentType }) => {
-      const parsed =
-        profile.format === "html"
-          ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
-              .document
-          : profile.format === "pdf"
-            ? await parsePdfDocument(bytes, profile)
-            : parseXlsxDocument(bytes, profile);
-      const { document } = sanitizeDocumentPii(
-        parsed,
-        profile.pii,
-        undefined,
-        undefined,
-        profile.pdfRunningTitle,
-      );
-      const text = document.sections
-        .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
-        .filter((part) => part.length > 0)
-        .join("\n\n");
-      return withDeclarationEvidence(text, document, profile);
-    },
+    normalize: async (input) => (await project(input)).text,
+    ...(htmlCreditRules(profile) ? { normalizeForCapture: project } : {}),
   };
 }
