@@ -34,7 +34,7 @@
 
 **Créditos de Jönköping (#21).** Revisar por separado el título y la cifra en `hp`. Comprobar si la retirada de un contacto interrumpió una suma. Los ensayos se limitan a fichas ficticias.
 
-**Idiomas y periodos (#21).** Al revisar las fichas de Brno, Milán y Łódź, contrastar las declaraciones de idioma completas con sus citas y comprobar por separado los periodos de Łódź y los cambios de plan en Milán. Las nuevas versiones se han probado con fichas ficticias.
+**Idiomas y periodos (#21).** En Brno, verificar que el código tiene cita literal y que ningún dato docente pasa a la ficha tras un salto de línea. Al revisar las fichas de Brno, Milán y Łódź, contrastar las declaraciones de idioma completas con sus citas y comprobar por separado los periodos de Łódź y los cambios de plan en Milán. Las nuevas versiones se han probado con fichas ficticias.
 
 **Milán (#353, #21).** Mantener en espera la reextracción y la publicación. Contrastar en la cola de revisión los títulos, los créditos y el temario tras la retirada de datos docentes con FU-09 1.2.19. Comprobar si cada cifra de créditos pertenece a la ficha o a otra asignatura del plan. Verificar el límite de las notas tras un bloque docente y la identificación de unidades académicas antes de aceptar los cambios de huella. El [cotejo en memoria de 24 fichas](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869777796) se repitió con FU-09 1.2.1. Los cuatro temarios acortados en 1.2.0 quedan señalados como parciales. Revisar esas cuatro fichas, la que mezcla dos códigos y las asociaciones de cada plan antes de decidir una nueva extracción. No se ha modificado el catálogo.
 
@@ -155,7 +155,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). Brno, Milán y Łódź contrastan los idiomas. Łódź comprueba también los periodos. Jönköping distingue el título de la cifra de créditos y deja sin afirmar las sumas interrumpidas. Milán conserva las citas de importes contradictorios solo si puede atribuirlos a la misma ficha. Si los códigos discrepan, descarta la atribución y mantiene los avisos independientes de pérdida de evidencia. Solo se usaron fichas ficticias.
+- 26/12/2026 · I1-11 (#21). Brno, Milán y Łódź contrastan los idiomas. Brno mantiene separadas las citas académicas de las continuaciones de los datos docentes. Łódź comprueba también los periodos. Jönköping distingue el título de la cifra de créditos y deja sin afirmar las sumas interrumpidas. Milán conserva las citas de importes contradictorios solo si puede atribuirlos a la misma ficha. Si los códigos discrepan, descarta la atribución y mantiene los avisos independientes de pérdida de evidencia. Solo se usaron fichas ficticias.
 - 26/12/2026 · M6-02 y M7-04 (#517). Los códigos largos del perfil pasan a la línea siguiente en la barra lateral y en el menú móvil. La prueba comprueba que se leen completos en ambos temas.
 - 26/12/2026 · M6-12 (#498). La prueba del aviso de privacidad exige la prohibición de subir expedientes y notas, la finalidad de la selección académica y la posibilidad de borrarla.
 - 26/12/2026 · M6-10 (#500). En el Explorador móvil, Entrar abre también la ficha del destino activo sin añadir pasos al historial. Escape devuelve el foco a la fila. En escritorio, Entrar sigue llevando al encabezado del detalle.
