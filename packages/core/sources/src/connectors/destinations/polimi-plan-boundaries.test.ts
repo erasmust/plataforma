@@ -427,6 +427,162 @@ describe("FU-09 programme boundaries", () => {
     expect(sample.result.fields.languages).toEqual(["English"]);
   });
 
+  const unit = "Faculty of Computing - Systems degree";
+  const companion = data("Programme B", "045679 - Systems design");
+  const staff = spanning("<h3>Course staff</h3>") + spanning("Group A");
+  it.each([
+    ["unit", header + data("Faculty of MARKER", "045678 - Teaching group")],
+    ["course", header + data("Faculty of Computing", "045678 - MARKER")],
+    [
+      "course before a labelled programme",
+      header + data("Faculty of Computing", "045678 - MARKER") + companion,
+    ],
+    [
+      "hierarchy",
+      header + data("Faculty of MARKER - Systems degree", "045678 - Systems"),
+    ],
+    ["reversed hierarchy", reversed + data("045678 - MARKER", unit)],
+    [
+      "semester",
+      heading("Semester", "Programme", "Course") +
+        data("Semester 3", unit, "045678 - MARKER"),
+    ],
+    ["preceding course", header + companion + data(unit, "045678 - MARKER")],
+    [
+      "surrounding courses",
+      header +
+        companion +
+        data("Faculty of MARKER - Systems degree", "045678 - Systems") +
+        data("Programme C", "045680 - Networks"),
+    ],
+    [
+      "staff before",
+      header + staff + data(unit, "045678 - MARKER") + companion,
+    ],
+    [
+      "staff between",
+      header + data(unit, "045678 - MARKER") + staff + companion,
+    ],
+    [
+      "different grid",
+      header + data(unit, "045678 - MARKER") + header + companion,
+    ],
+    [
+      "different row group",
+      header + data(unit, "045678 - MARKER") + "</tbody><tbody>" + companion,
+    ],
+    [
+      "unlabelled neighbour",
+      header +
+        data(unit, "045678 - MARKER") +
+        data("Group B", "045679 - Group C"),
+    ],
+    [
+      "contact in neighbour",
+      header +
+        data(unit, "045678 - MARKER") +
+        data("Programme B", "045679 - Lecturer(s) Group C"),
+    ],
+  ])("withholds ambiguous Faculty data with %s", async (_, rows) => {
+    const a = await probe(rows.replace("MARKER", "StaffMarkerB"));
+    const b = await probe(rows.replace("MARKER", "StaffMarkerC"));
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    for (const { projection, normalizerVersion } of [a, b]) {
+      expect(projection).not.toMatch(/StaffMarker|Faculty of|045678/);
+      expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+    }
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+  });
+
+  it("recognises the same programme relationship in reverse column order", async () => {
+    const sample = (title: string) =>
+      probe(
+        reversed +
+          data(`045678 - ${title}`, unit) +
+          data("045679 - Systems design", "Programme B"),
+      );
+    const a = await sample("Networks");
+    const b = await sample("Graph theory");
+    for (const { projection, normalizerVersion } of [a, b]) {
+      expect(projection).toContain(unit);
+      expect(projection).toContain("045679 - Systems design");
+      expect(normalizerVersion).toBe(normalizer.version);
+    }
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+  });
+
+  it("distinguishes the independent course but not an ambiguous unit beside it", async () => {
+    const sample = (marker: string, title: string) =>
+      probe(
+        header +
+          data(`Faculty of ${marker}`, "045678 - Teaching group") +
+          data("Programme B", `045679 - ${title}`),
+      );
+    const a = await sample("StaffMarkerB", "Systems");
+    const b = await sample("StaffMarkerC", "Systems");
+    const c = await sample("StaffMarkerB", "Networks");
+    for (const { projection, normalizerVersion } of [a, b, c]) {
+      expect(projection).not.toMatch(/StaffMarker|045678/);
+      expect(projection).toContain("045679");
+      expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+    }
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
+  });
+
+  it.each(["", header])(
+    "requires a complete row to resume after staff with %s",
+    async (restart) => {
+      const sample = (marker: string) =>
+        probe(
+          header +
+            row("Note", "Alpha plan") +
+            staff +
+            restart +
+            row("Note", marker),
+        );
+      const a = await sample("StaffMarkerB");
+      const b = await sample("StaffMarkerC");
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+      for (const { projection, normalizerVersion } of [a, b]) {
+        expect(projection).toContain("Note: Alpha plan");
+        expect(projection).not.toMatch(/StaffMarker|Group A/);
+        expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+
+  it("keeps the previous note and distinguishes a complete course under fresh columns", async () => {
+    const sample = (marker: string, title: string, note = "Alpha plan") =>
+      probe(
+        header +
+          row("Note", note) +
+          staff +
+          row("Note", marker) +
+          reversed +
+          data(`045679 - ${title}`, "Programme B"),
+      );
+    const a = await sample("StaffMarkerB", "Systems");
+    const b = await sample("StaffMarkerC", "Systems");
+    const c = await sample("StaffMarkerB", "Networks");
+    const d = await sample("StaffMarkerB", "Systems", "Beta plan");
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
+    expect(a.normalizedTextSha256).not.toBe(d.normalizedTextSha256);
+    for (const { projection, normalizerVersion } of [a, b, c, d]) {
+      expect(projection).not.toMatch(/StaffMarker|Group A/);
+      expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+    }
+    expect(a.projection).toContain("Note: Alpha plan");
+    expect(a.projection).toContain("045679 - Systems");
+    expect(c.projection).toContain("045679 - Networks");
+    expect(d.projection).toContain("Note: Beta plan");
+  });
+
   it.each([false, true])(
     "keeps both courses when a programme starts with Faculty (semester: %s)",
     async (withSemester) => {
