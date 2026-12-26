@@ -469,7 +469,7 @@ describe("FU-09 programme boundaries", () => {
     ],
     [
       "different row group",
-      header + data(unit, "045678 - MARKER") + "</tbody><tbody>" + companion,
+      `${header}${data(unit, "045678 - MARKER")}</tbody><tbody>${companion}`,
     ],
     [
       "unlabelled neighbour",
@@ -482,6 +482,12 @@ describe("FU-09 programme boundaries", () => {
       header +
         data(unit, "045678 - MARKER") +
         data("Programme B", "045679 - Lecturer(s) Group C"),
+    ],
+    [
+      "private programme in neighbour",
+      header +
+        data(unit, "045678 - MARKER") +
+        data('<span class="lecturers">Programme B</span>', "045679 - Group C"),
     ],
   ])("withholds ambiguous Faculty data with %s", async (_, rows) => {
     const a = await probe(rows.replace("MARKER", "StaffMarkerB"));
