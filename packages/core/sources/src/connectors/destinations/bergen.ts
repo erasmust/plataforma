@@ -17,7 +17,7 @@ export const BERGEN_MIN_INTERVAL_SECONDS = 10;
 export const BERGEN_DEFAULT_BASE_URL = "https://www.uib.no/en/studies/courses";
 export const BERGEN_LEGAL_NOTICE_URL =
   "https://www.uib.no/en/about-uib/privacy-policy-for-the-university-of-bergen";
-export const BERGEN_NORMALIZER_VERSION = "bergen-uib-html-norm@1.2.0";
+export const BERGEN_NORMALIZER_VERSION = "bergen-uib-html-norm@1.2.1";
 /** UiB semester code format: `YYYYH` (Høst / Autumn) or `YYYYV` (Vår / Spring). */
 export const BERGEN_START_SEMESTER_PATTERN = /^(\d{4})([HV])$/;
 
@@ -51,7 +51,7 @@ function bergenPeriodComparisonKey(text: string): string {
  */
 export const bergenExtractionProfile: ConnectorExtractionProfile = {
   profileId: BERGEN_CONNECTOR_ID,
-  version: "1.4.1",
+  version: "1.4.2",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer", ".breadcrumb"],
@@ -101,14 +101,17 @@ export const bergenExtractionProfile: ConnectorExtractionProfile = {
     credits: [
       {
         labelPattern: /^ects\s+credits?$/i,
+        htmlCreditFormat: "single",
         defaultCreditSystem: "ECTS",
       },
       {
         sectionHeadingPattern: /^ects\s+credits?\b/i,
+        htmlCreditFormat: "single",
         defaultCreditSystem: "ECTS",
       },
       {
         labelPattern: /^credits?$/i,
+        htmlCreditFormat: "single",
         defaultCreditSystem: "ECTS",
       },
     ],

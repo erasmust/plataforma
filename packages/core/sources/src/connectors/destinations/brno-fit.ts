@@ -16,7 +16,7 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.6";
+export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.7";
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
 
@@ -32,7 +32,7 @@ const LANGUAGE_LABEL =
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.6",
+  version: "1.1.7",
   collectLanguageEvidence: explicitLanguageList,
   format: "html",
   defaultEncoding: "utf-8",
@@ -98,15 +98,19 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
     credits: [
       {
         labelPattern: /^(?:ects\s+)?credits?$/i,
+        htmlCreditFormat: "single",
         defaultCreditSystem: "ECTS",
       },
       {
         selector: ".b-detail__annot-item",
-        valuePattern: /\b(\d+(?:[.,]\d+)?\s*credits?)\b/i,
+        creditMarker:
+          /\b(?:credits?|hp|h[oö]gskolepo[aä]ng|ects|cfu|cp|lp|cats|leistungspunkte?)\b/i,
+        htmlCreditFormat: "unit_required",
         defaultCreditSystem: "ECTS",
       },
       {
         selector: "[data-field='credits']",
+        htmlCreditFormat: "single",
         defaultCreditSystem: "ECTS",
       },
     ],

@@ -75,10 +75,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.8");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.8");
+    expect(lodzExtractionProfile.version).toBe("1.3.9");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.9");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.8",
+      "lodz-sylabus-html-norm@1.3.9",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,14 +95,14 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.8",
+      "rules@1.0.0+lodz-sylabus-html@1.3.9",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
     expect(aghExtractionProfile.profileId).toBe(AGH_CONNECTOR_ID);
-    expect(aghExtractionProfile.version).toBe("1.4.1");
-    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.0");
-    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.0");
+    expect(aghExtractionProfile.version).toBe("1.4.2");
+    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.1");
+    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.1");
     expect(aghExtractionProfile.pii?.inlineLinePatterns).toBeUndefined();
     expect(
       aghExtractionProfile.pii?.htmlStructuredInlineFields,
@@ -132,7 +132,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const aghExtraction = await extractDocument(aghGuide, aghExtractionProfile);
     expect(aghExtraction.extractorVersion).toBe(
-      "rules@1.0.0+agh-sylabus-html@1.4.1",
+      "rules@1.0.0+agh-sylabus-html@1.4.2",
     );
     expect(aghExtraction.fields.contents).toContain(
       "Memory models, scheduling and synchronization.",

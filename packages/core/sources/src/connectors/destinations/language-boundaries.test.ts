@@ -386,14 +386,14 @@ it("preserves the independent AGH syllabus contract for a nested heading", async
     `${heading}<p>English</p><h3>Details</h3><p>Only on request.</p>`,
   );
   const result = await extractDocument(source, aghConnector.extractionProfile);
-  expect(result.extractorVersion).toBe("rules@1.0.0+agh-sylabus-html@1.4.1");
+  expect(result.extractorVersion).toBe("rules@1.0.0+agh-sylabus-html@1.4.2");
   expect(result.fields.languages).toEqual(["English"]);
   expect(result.qualityReport.needsReview).toBe(false);
   expect(evidence(result)).toEqual(["English"]);
   expect(
     await computeFingerprints(source, aghConnector.normalizer),
   ).toMatchObject({
-    normalizerVersion: "agh-sylabus-html-norm@1.3.0",
+    normalizerVersion: "agh-sylabus-html-norm@1.3.1",
     normalizedTextSha256:
       "0faf52a4367cf59ca25a0f4f1ffd9ea605e5a60d657a1914e60513511481e67e",
   });
@@ -1018,10 +1018,10 @@ describe("FU-03 · Brno FIT conditional language", () => {
       );
 
       expect(extracted.extractorVersion).toBe(
-        "rules@1.0.0+brno-fit-html@1.1.6",
+        "rules@1.0.0+brno-fit-html@1.1.7",
       );
       expect(brnoFitConnector.normalizer.version).toBe(
-        "brno-fit-html-norm@1.1.6",
+        "brno-fit-html-norm@1.1.7",
       );
       expect(extracted.fields.languages).toEqual([]);
       expect(extracted.qualityReport.needsReview).toBe(true);
