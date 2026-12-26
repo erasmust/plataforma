@@ -1032,6 +1032,64 @@ describe("D39 offer inventory from reviewed evidence", () => {
     }
   });
 
+  it.each([false, true])(
+    "requires the full version of each owner across repeated lookups (reversed: %s)",
+    (reverse) => {
+      for (const change of [
+        { title: "Otra materia" },
+        { publishedAt: new Date("2026-08-09") },
+        { fieldFragmentRefs: { code: ["code"] } },
+      ]) {
+        const { data, second, guideFragments } = sharedGuide(
+          edition.courseId,
+          "2025-26",
+        );
+        const editions = [edition, { ...second, ...change }];
+        if (reverse) {
+          editions.reverse();
+          data.publications.reverse();
+          guideFragments.reverse();
+        }
+        const offer = createOfferEditionVerifier({ ...data, editions })(
+          scope,
+          current,
+        );
+        if (offer.status !== "ready") throw Error(offer.reason);
+        for (const { editionId } of [...editions, edition]) {
+          expect(offer.resolve(editionId)).toEqual(
+            pending(
+              editionId === second.editionId
+                ? "guide_edition_mismatch"
+                : "guide_fragment_mismatch",
+            ),
+          );
+        }
+      }
+    },
+  );
+
+  it.each(["2025-27", "2025-26 ", "0000-01"])(
+    "rejects a shared owner with an invalid year %j even without a candidate",
+    (year) => {
+      const { data, second } = sharedGuide(edition.courseId, year);
+      expect(resolve(data, second.editionId)).toEqual(
+        pending("guide_edition_mismatch"),
+      );
+      for (const editions of [data.editions, [edition]]) {
+        expect(resolve({ ...data, editions })).toEqual(
+          pending("guide_fragment_mismatch"),
+        );
+      }
+    },
+  );
+
+  it("accepts a consecutive year across centuries outside the selection", () => {
+    const { data } = sharedGuide(edition.courseId, "1999-00");
+    expect(resolve({ ...data, editions: [edition], links: [link] })).toEqual(
+      resolve(),
+    );
+  });
+
   it("attributes both fields to their own publication regardless of which one was cited", () => {
     const { data: pair, second: original, guideFragments } = sharedGuide();
     const second = {
