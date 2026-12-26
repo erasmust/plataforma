@@ -263,6 +263,7 @@ const SUBSTITUTE_USE = new RegExp(
 
 function continuesStatement(rest: string) {
   if (!rest || DELIVERY_CHANGE.test(rest)) return false;
+  if (/^(?:or|oder)\b/i.test(rest)) return true;
   if (specifiesTeachingMedium(rest)) return true;
   // Only the subject needs a case check. A multiword activity such as
   // "The lab will be used ..." is independent of the language declaration.
@@ -348,10 +349,12 @@ function selectLanguages(
       const token =
         LANGUAGE_VALUE.exec(raw)?.[0] ??
         (dedicated ? dedicatedLanguage(raw) : undefined);
+      // An alternative describes possible teaching arrangements. Only the
+      // complete declaration is evidence, not either language individually.
       if (
         !token ||
-        (/\b(?:may|can)\s+be\b/i.test(prefix) &&
-          !/\b(?:or|oder)\b/i.test(token))
+        /\b(?:may|can)\s+be\b/i.test(prefix) ||
+        /\b(?:or|oder)\b/i.test(token)
       )
         return { startOffset, endOffset: afterLabel + body.length };
       const start = afterLabel + prefix.length;

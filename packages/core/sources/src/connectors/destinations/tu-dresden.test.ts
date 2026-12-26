@@ -2017,6 +2017,7 @@ describe("FU-08 · qualified teaching language", () => {
     expect(result.qualityReport.reasons).toContain(
       "doubtful:languages:conditional_language",
     );
+    return result;
   }
 
   it.each([
@@ -2042,6 +2043,125 @@ describe("FU-08 · qualified teaching language", () => {
   const englishMethods = "Teaching and learning methods";
   const englishDeclaration = "The language of instruction is English";
   const englishCondition = "if enough participants speak English.";
+
+  it.each([
+    [
+      "AllowedOr",
+      englishMethods,
+      "The teaching language is English or German.",
+    ],
+    [
+      "ModalOr",
+      englishMethods,
+      "The teaching language may be English or German.",
+    ],
+    [
+      "ModalCan",
+      englishMethods,
+      "The language of instruction can be German or English.",
+    ],
+    [
+      "ModalLectures",
+      "Forms of teaching",
+      "The teaching language of the lectures may be German or English.",
+    ],
+    ["LabelledOr", englishMethods, "Language: GER OR ENG"],
+    ["GermanOr", methods, "Die Unterrichtssprache ist Deutsch oder Englisch."],
+    [
+      "GermanModal",
+      methods,
+      "Die Lehrsprache kann Deutsch oder Englisch sein.",
+    ],
+    ["DedicatedOr", "Lehrsprache", "Englisch oder Deutsch."],
+    ["DedicatedMixed", "Unterrichtssprache", "GER / ENG oder Deutsch"],
+  ])(
+    "%s quotes a disjunction without choosing either language",
+    async (_, label, text) => {
+      const result = await checkConditionalLanguage(
+        [[label, text]],
+        [{ page: 1, text }],
+      );
+      expect(
+        result.fragments.filter((f) => f.field === "languages"),
+      ).toMatchObject([
+        {
+          text,
+          locator: {
+            page: 1,
+            section: label,
+            startOffset: 0,
+            endOffset: text.length,
+          },
+        },
+      ]);
+    },
+  );
+
+  it("quotes a disjunction across pages and a removed contact as separate runs", async () => {
+    const head = "The teaching language may be English";
+    const parts = [
+      { page: 1, text: head },
+      { page: 2, text: "or" },
+      { page: 2, text: "German." },
+    ];
+    const result = await checkConditionalLanguage(
+      [
+        [englishMethods, head],
+        ["Teaching and", "or ficticio@example.test German."],
+      ],
+      parts,
+    );
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map(({ text, locator }) => ({ text, page: locator.page })),
+    ).toEqual(parts);
+  });
+
+  it.each([
+    [englishMethods, "The teaching language is English.", "Or German."],
+    [methods, "Die Lehrsprache ist Englisch.", "Oder Deutsch."],
+  ])(
+    "keeps a disjunction following punctuation in %s",
+    async (label, head, tail) => {
+      await checkConditionalLanguage(
+        [
+          [label, head],
+          [label, tail],
+        ],
+        [
+          { page: 1, text: head },
+          { page: 2, text: tail },
+        ],
+      );
+    },
+  );
+
+  it.each([
+    [englishMethods, "English and German", ["English", "German"]],
+    [methods, "Deutsch / Englisch", ["Deutsch", "Englisch"]],
+  ] as const)(
+    "keeps an unequivocal bilingual list in %s",
+    async (label, value, languages) => {
+      const { result } = await checkPdfEvidence(
+        [
+          [
+            "Module number: SYN42",
+            "Module name: Fictional Systems",
+            "Content: A fully synthetic sample.",
+            "Credits and grades: 6 credit points",
+            label,
+            `Language: ${value}`,
+          ],
+        ],
+        "languages",
+        [{ page: 1, text: value }],
+      );
+      expect(result.fields.languages).toEqual(languages);
+      expect(result.fields.credits).toMatchObject({ value: "6", system: "CP" });
+      expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
 
   it("preserves a self-contained alternative across an omitted staff section", async () => {
     const opening = "The teaching language is English.";
