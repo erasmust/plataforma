@@ -1,10 +1,16 @@
-import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
+import {
+  ExactCreditError,
+  formatExactDecimalUnits,
+  parseExactDecimalUnits,
+  sumExactCredits,
+} from "@ea/engine";
 import {
   evaluateRules,
   type RuleEvaluationInput,
   type RuleRecord,
 } from "@ea/institutions";
 import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
+import { isVisibleIdentifier } from "../../placement";
 
 /**
  * «Comprobaciones» of «Mis propuestas» (M6-11, block 3; decision 5 of the
@@ -20,17 +26,26 @@ export type Verdict = "cumple" | "no_cumple" | "no_se_puede_comprobar";
 export type RuleCheckType =
   "block_credits" | "period" | "language" | "minimum_load";
 
-export type DraftCheck =
+type SelectionCheck = {
+  kind: "seleccion";
+  missing: string[];
+} & (
   | {
-      kind: "seleccion";
-      verdict: Verdict;
-      /** Origin credits in blocks and today's total of the selection. */
+      verdict: "cumple" | "no_cumple";
       inBlocks: string;
-      total: string | null;
-      system: string | null;
-      /** Chosen courses that are in no block. */
-      missing: string[];
+      total: string;
+      system: string;
     }
+  | {
+      verdict: "no_se_puede_comprobar";
+      inBlocks: null;
+      total: null;
+      system: null;
+    }
+);
+
+export type DraftCheck =
+  | SelectionCheck
   | { kind: "doble_conteo"; verdict: Verdict; repeated: string[] }
   | {
       kind: "norma";
@@ -70,13 +85,125 @@ export type DraftChecksInput = {
   }[];
 };
 
+function creditUnits(value: string | null): bigint | null {
+  if (value === null) return null;
+  try {
+    const units = parseExactDecimalUnits(value);
+    return units > 0n ? units : null;
+  } catch (error) {
+    if (error instanceof ExactCreditError) return null;
+    throw error;
+  }
+}
+
 function sideCredits(items: readonly Item[]) {
   const systems = new Set(items.map((i) => i.creditsSystem));
   const [system] = [...systems];
   if (items.length === 0 || systems.size !== 1 || !system) return null;
+  try {
+    return {
+      amount: sumExactCredits(items.map((i) => i.creditsValue)),
+      system,
+    };
+  } catch (error) {
+    if (error instanceof ExactCreditError) return null;
+    throw error;
+  }
+}
+
+type SelectedEdition = { courseId: string; title: string; units: bigint };
+
+function currentEditions(
+  selection: DraftChecksInput["selection"],
+  system: string,
+) {
+  const byEdition = new Map<string, SelectedEdition>();
+  const courses = new Set<string>();
+  for (const {
+    courseId,
+    editionId,
+    title,
+    credits,
+    system: unit,
+  } of selection) {
+    const units = creditUnits(credits);
+    if (
+      !isVisibleIdentifier(courseId) ||
+      !editionId ||
+      !isVisibleIdentifier(editionId) ||
+      units === null ||
+      unit !== system
+    )
+      return null;
+    const previous = byEdition.get(editionId);
+    if (previous) {
+      if (previous.courseId !== courseId || previous.units !== units)
+        return null;
+      continue;
+    }
+    if (courses.has(courseId)) return null;
+    courses.add(courseId);
+    byEdition.set(editionId, { courseId, title, units });
+  }
+  return { byEdition, courses };
+}
+
+// Both amounts come from today's selection. A draft can only prove that a
+// particular edition is present, never contribute its own historical total.
+function selectionCheck({
+  selection,
+  blocks,
+}: DraftChecksInput): SelectionCheck {
+  const unknown: SelectionCheck = {
+    kind: "seleccion",
+    verdict: "no_se_puede_comprobar",
+    inBlocks: null,
+    total: null,
+    system: null,
+    missing: [],
+  };
+  const system = selection[0]?.system;
+  if (
+    !system ||
+    !isVisibleIdentifier(system) ||
+    /^(unknown|mixed)$/i.test(system)
+  )
+    return unknown;
+  const current = currentEditions(selection, system);
+  if (!current) return unknown;
+
+  const covered = new Set<string>();
+  for (const item of blocks.flatMap((block) => block.originItems)) {
+    if (!item.editionId) {
+      if (!item.courseId || current.courses.has(item.courseId)) return unknown;
+      continue;
+    }
+    const selected = current.byEdition.get(item.editionId);
+    if (!selected) continue;
+    if (
+      (item.courseId !== null && item.courseId !== selected.courseId) ||
+      item.creditsSystem !== system ||
+      creditUnits(item.creditsValue) !== selected.units
+    )
+      return unknown;
+    covered.add(item.editionId);
+  }
+
+  let total = 0n;
+  let inBlocks = 0n;
+  const missing: string[] = [];
+  for (const [id, course] of current.byEdition) {
+    total += course.units;
+    if (covered.has(id)) inBlocks += course.units;
+    else missing.push(course.title);
+  }
   return {
-    amount: sumExactCredits(items.map((i) => i.creditsValue)),
+    kind: "seleccion",
+    verdict: missing.length === 0 ? "cumple" : "no_cumple",
+    inBlocks: formatExactDecimalUnits(inBlocks),
+    total: formatExactDecimalUnits(total),
     system,
+    missing,
   };
 }
 
@@ -120,48 +247,7 @@ function ruleCheck(
 
 export function draftChecks(input: DraftChecksInput): DraftCheck[] {
   const base = { asOf: input.asOf, scope: input.scope };
-  const checks: DraftCheck[] = [];
-
-  // Your selection: origin credits in blocks against today's total.
-  const inBlocks = new Set(
-    input.blocks.flatMap((b) =>
-      b.originItems.flatMap((i) =>
-        [i.courseId, i.editionId].filter((id): id is string => id !== null),
-      ),
-    ),
-  );
-  const origin = sideCredits(input.blocks.flatMap((b) => b.originItems));
-  const selectionSystems = new Set(input.selection.map((c) => c.system));
-  const [selectionSystem] = [...selectionSystems];
-  const total =
-    input.selection.length > 0 &&
-    selectionSystems.size === 1 &&
-    selectionSystem &&
-    input.selection.every((c) => c.credits !== null)
-      ? sumExactCredits(input.selection.map((c) => c.credits as string))
-      : null;
-  const missing = input.selection
-    .filter(
-      (c) =>
-        !inBlocks.has(c.courseId) &&
-        !(c.editionId !== null && inBlocks.has(c.editionId)),
-    )
-    .map((c) => c.title);
-  checks.push({
-    kind: "seleccion",
-    verdict:
-      total === null || !origin || origin.system !== selectionSystem
-        ? "no_se_puede_comprobar"
-        : missing.length === 0 &&
-            parseExactDecimalUnits(origin.amount) >=
-              parseExactDecimalUnits(total)
-          ? "cumple"
-          : "no_cumple",
-    inBlocks: origin?.amount ?? "0",
-    total,
-    system: origin?.system ?? selectionSystem ?? null,
-    missing,
-  });
+  const checks: DraftCheck[] = [selectionCheck(input)];
 
   // The same origin course or edition in two blocks.
   const seen = new Map<string, number>();
