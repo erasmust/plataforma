@@ -38,7 +38,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.11";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.12";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -152,16 +152,31 @@ function numberedCourse(values: string[], columns: ProgrammeColumns) {
   );
 }
 
-function programmeStaffLabel(value: string, programmeValue = false) {
-  if (isTeachingLabel(value)) return true;
-  // Only a complete course row can disambiguate an academic unit from a
-  // faculty label. Contact and role labels still close the grid.
-  if (programmeValue && /^faculty\s+of\s+\p{L}/iu.test(value))
-    return /[:：]|\b(?:staff|contacts?|tutors?|members?|coordinators?)\b/i.test(
-      value,
-    );
-  return /^(?:(?:course|teaching)\s+)?(?:staff|faculty|contacts?|tutors?)\b/i.test(
-    value.trim(),
+function programmeStaffLabel(value: string) {
+  return (
+    isTeachingLabel(value) ||
+    /^(?:(?:course|teaching)\s+)?(?:staff|faculty|contacts?|tutors?)\b/i.test(
+      value.trim(),
+    )
+  );
+}
+
+// Neither a unit hierarchy nor a numbered title is evidence on its own.
+// Check both original rows before either can corroborate the other.
+function cleanProgrammeData(row: HTMLElement, values: string[]) {
+  return (
+    row.children.every((node) => node.tagName === "TD") &&
+    !polimiExtractionProfile.pii?.sectionSelectors?.some(
+      (selector) => row.matches(selector) || row.querySelector(selector),
+    ) &&
+    !values.some((value) =>
+      /[:：]|\b(?:staff|contacts?|tutors?|members?|coordinators?)\b/i.test(
+        value,
+      ),
+    ) &&
+    polimiExtractionProfile.htmlCourseRows?.containsContact(
+      values.join("\n"),
+    ) === false
   );
 }
 
@@ -178,6 +193,9 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     labels.some((pattern) => pattern.exec(label)?.[0] === label);
   let columns: ProgrammeColumns | undefined;
   let awaitingValue = false;
+  let firstRecord = -1;
+  let pendingUnit: { row: HTMLElement; hierarchical: boolean } | undefined;
+  let requiresCourse = false;
   // After a break in the grid, a repeated annotation no longer identifies
   // an independent value. Do not select one of several possible matches.
   let interrupted = false;
@@ -229,6 +247,8 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     const header = intact && programmeColumns(values);
     if (header) {
       columns = header;
+      firstRecord = index + 1;
+      pendingUnit = undefined;
       awaitingValue = false;
       interrupted = false;
       recovered.clear();
@@ -244,7 +264,13 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       !interrupted &&
       cells[columns.course]?.node.tagName === "TD" &&
       (columns.semester < 0 || cells[columns.semester]?.node.tagName === "TD");
-    const programme = completeCourse ? columns.programme : -1;
+    const programmeColumn = columns.programme;
+    const programme = values[programmeColumn] ?? "";
+    const facultyUnit =
+      index === firstRecord &&
+      completeCourse &&
+      /^faculty\s+of\s+\S/i.test(programme) &&
+      cleanProgrammeData(row, values);
     // A standalone heading can label the following row, even when that
     // row would normally be read as a separate annotation.
     const pending: boolean = awaitingValue;
@@ -267,10 +293,13 @@ function programmeRecords(rows: readonly HTMLElement[]) {
             .querySelectorAll("*")
             .some((part) => programmeStaffLabel(part.text)),
       );
-    // Staff scope outlives the first value. Only a fresh academic column
-    // layout above can reopen the grid.
+    // Staff scope outlives the first value. A fresh header identifies
+    // columns, but a free-form note cannot prove that courses have resumed.
     if (
-      values.some((value, i) => programmeStaffLabel(value, i === programme)) ||
+      values.some(
+        (value, i) =>
+          !(facultyUnit && i === programmeColumn) && programmeStaffLabel(value),
+      ) ||
       embeddedStaff ||
       (cells.length > 1 && cells.every(({ node }) => node.tagName === "TH")) ||
       row.parentNode?.tagName === "THEAD" ||
@@ -281,7 +310,37 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       )
     ) {
       columns = undefined;
+      requiresCourse = true;
       continue;
+    }
+    // Only the first row under the header can introduce a faculty unit.
+    // Defer it until the very next row independently labels its programme
+    // in the same grid. Never use an earlier course to clear a later label.
+    if (facultyUnit) {
+      pendingUnit = {
+        row,
+        hierarchical: /\S\s+[-–—]\s+\S/.test(
+          programme.replace(/^faculty\s+of\s+/i, ""),
+        ),
+      };
+      requiresCourse = true;
+      continue;
+    }
+    if (requiresCourse) {
+      if (
+        !completeCourse ||
+        !cleanProgrammeData(row, values) ||
+        (pendingUnit &&
+          (pendingUnit.row !== rows[index - 1] ||
+            pendingUnit.row.parentNode !== row.parentNode ||
+            !/^programme\s+\S/i.test(programme)))
+      ) {
+        columns = undefined;
+        continue;
+      }
+      if (pendingUnit?.hierarchical) records.add(pendingUnit.row);
+      pendingUnit = undefined;
+      requiresCourse = false;
     }
     if (!pending && intact && values.length === 1) {
       const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
@@ -411,7 +470,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.11",
+  version: "1.2.12",
   collectLanguageEvidence: parsePolimiLanguages,
   format: "html",
   defaultEncoding: "utf-8",
