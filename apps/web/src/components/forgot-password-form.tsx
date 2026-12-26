@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { AuthLink } from "./auth/auth-link";
+import { AuthNotice } from "./auth/auth-notice";
 import { AuthPanel } from "./auth/auth-panel";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Button } from "./ui/button";
@@ -62,14 +63,15 @@ export function ForgotPasswordForm() {
         title={t("ForgotPassword.sentTitle")}
         description={t("ForgotPassword.sentDescription")}
       >
-        <div className="flex flex-col gap-4">
-          <p>{t("ForgotPassword.sentBody")}</p>
-          <p className="text-sm">
+        <AuthNotice
+          icon="mail"
+          body={t("ForgotPassword.sentBody")}
+          action={
             <AuthLink href="/entrar">
               {t("ForgotPassword.backToSignIn")}
             </AuthLink>
-          </p>
-        </div>
+          }
+        />
       </AuthPanel>
     );
   }
@@ -104,7 +106,7 @@ export function ForgotPasswordForm() {
             ? t("ForgotPassword.submitting")
             : t("ForgotPassword.submit")}
         </Button>
-        <p className="text-sm">
+        <p className="border-t border-border pt-2 text-sm">
           <AuthLink href="/entrar">{t("ForgotPassword.backToSignIn")}</AuthLink>
         </p>
       </form>

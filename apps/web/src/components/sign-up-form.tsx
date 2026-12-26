@@ -117,8 +117,8 @@ export function SignUpForm() {
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t("SignUp.submitting") : t("SignUp.submit")}
         </Button>
-        <p className="text-sm">
-          {t("SignUp.haveAccount")}{" "}
+        <p className="flex flex-wrap items-center gap-x-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
+          <span>{t("SignUp.haveAccount")}</span>
           <AuthLink href="/entrar">{t("SignUp.signInLink")}</AuthLink>
         </p>
       </form>
