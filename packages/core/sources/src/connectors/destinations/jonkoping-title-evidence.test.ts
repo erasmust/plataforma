@@ -206,15 +206,18 @@ describe("FU-04 · course title evidence", () => {
       const projection = await expectPublicCredit(clean, selector);
       const baseline = await computeFingerprints(clean.input, normalizer);
       const observed = await inspect(
-        title + `<p class="course-credits examiner">${copy}</p>` + metadata,
+        `${title}<p class="course-credits examiner">${copy}</p>${metadata}`,
       );
       const { result, input } = observed;
       expect(result.fields.title).toBe(name);
       expect(observed.quotes.map(({ text }) => text)).toEqual([name]);
       expect(result.pii.totalRemoved).toBeGreaterThan(0);
-      expect(result.document.sections.map((s) => s.text)).toEqual(
-        clean.result.document.sections.map((s) => s.text),
-      );
+      const visible = (document: typeof result.document) =>
+        document.sections.map(({ text, pairs }) => ({
+          text,
+          pairs: pairs.map(({ label, value }) => [label, value]),
+        }));
+      expect(visible(result.document)).toEqual(visible(clean.result.document));
       expect(await expectPublicCredit(observed, selector)).toBe(projection);
       expect(result.qualityReport.reasons).toEqual([]);
       const fp = await computeFingerprints(input, normalizer);
