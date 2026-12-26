@@ -1237,6 +1237,96 @@ describe("FU-08 · binding German module descriptions", () => {
   );
 });
 
+describe("FU-08 · boundaries of staff fields in academic text", () => {
+  const topic = "Studierende testen Modelle.";
+  const outcome = "Datenmodelle prüfen.";
+  const base = [
+    "Modulnummer: SYN42",
+    "Modulname: Synthetisches Modul",
+    "Leistungspunkte und Noten: 6 Leistungspunkte",
+    "Inhalte",
+  ];
+  const next = [
+    `Qualifikationsziele: ${outcome}`,
+    "Arbeitsaufwand: 90 Stunden",
+  ];
+
+  it.each([
+    [[`${topic} Dozent: Prof. Ficticio Uno`], []],
+    [[topic, "Dozent/in", "Prof. Ficticio Uno", "Prof. Ficticio Dos"], []],
+    [[topic, "Dozentin: Ficticio Uno", "Ficticio Dos"], []],
+    [
+      [topic, "Dozent(in):"],
+      ["Prof. Ficticio Uno", "Dr. Ficticio Dos"],
+    ],
+    [[`${topic} Verantwortliche/r Dozent/in: Ficticio Uno`], ["Ficticio Dos"]],
+  ])(
+    "keeps the academic sentence and removes staff in %j",
+    async (rows, continuation) => {
+      const first = [...base, ...rows];
+      const pages = continuation.length
+        ? [first, [...continuation, ...next]]
+        : [[...first, ...next]];
+      const input = { ...source, bytes: buildSyntheticPdf({ pages }) };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toMatch(
+        /Dozent|Verantwortliche|Ficticio|Prof\.|Dr\./i,
+      );
+      expect(result.fields.contents).toBe(topic);
+      expect(result.fields.learningOutcomes).toBe(outcome);
+      expect(
+        result.fragments.filter((f) => f.field === "contents"),
+      ).toMatchObject([
+        {
+          text: topic,
+          locator: {
+            page: 1,
+            section: "Inhalte",
+            startOffset: 0,
+            endOffset: topic.length,
+          },
+        },
+      ]);
+      expect(text).toContain(
+        `Inhalte\n${topic}\nQualifikationsziele\n${outcome}`,
+      );
+      expect(result.pii.totalRemoved).toBeGreaterThan(0);
+      if (continuation.length || rows.length > 1) {
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      }
+    },
+  );
+
+  it("withholds an ambiguous continuation but preserves a subsequent academic sentence", async () => {
+    const more = "Studierende validieren die Modelle.";
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          [
+            ...base,
+            topic,
+            "Dozent/in",
+            "Ficticio Uno",
+            "Ficticio Dos",
+            more,
+            ...next,
+          ],
+        ],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(input)]),
+    ).not.toMatch(/Ficticio|Dozent/i);
+    expect(result.fields.contents).toBe(`${topic}\n${more}`);
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+  });
+});
+
 describe("FU-08 · qualified teaching language", () => {
   it("withholds a conditional value under a dedicated German language label", async () => {
     const declaration = "Englisch, je nach Teilnehmern.";
@@ -1262,6 +1352,26 @@ describe("FU-08 · qualified teaching language", () => {
   });
 
   it.each([
+    [
+      "Lehr- und Lernformen",
+      "Die Unterrichtssprache ist Englisch (z. B. je nach Gruppe auch Deutsch).",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Die Unterrichtssprache ist Englisch, wenn genügend Teilnehmende Englisch sprechen.",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Die Unterrichtssprache ist nicht Englisch. Sie ist Deutsch.",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Die Lehrsprache ist Englisch,\nwenn z. B. genügend Anfragen vorliegen.",
+    ],
+    [
+      "Teaching and learning methods",
+      "The teaching language is English (e.g. if requested).",
+    ],
     [
       "Teaching and learning methods",
       "The language of instruction is not English. It is German.",
@@ -1314,8 +1424,35 @@ describe("FU-08 · qualified teaching language", () => {
       "doubtful:languages:conditional_language",
     );
     expect(result.qualityReport.needsReview).toBe(true);
+    expect(
+      result.fragments.filter((f) => f.field === "languages"),
+    ).toMatchObject([
+      {
+        text: declaration,
+        locator: {
+          page: 1,
+          section: label,
+          startOffset: 0,
+          endOffset: declaration.length,
+        },
+      },
+    ]);
+  });
+
+  it("does not turn a separate participation condition into a language restriction", async () => {
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [
+          "Lehr- und Lernformen",
+          "Die Unterrichtssprache ist Deutsch. Übungen finden statt, wenn genügend Anmeldungen vorliegen.",
+          "Voraussetzungen für die Teilnahme: Englisch ist nicht erforderlich.",
+        ],
+      ],
+    });
+    const result = await extractDocument({ bytes }, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual(["Deutsch"]);
     expect(result.fragments.find((f) => f.field === "languages")?.text).toBe(
-      declaration,
+      "Deutsch",
     );
   });
 });
