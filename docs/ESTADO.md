@@ -36,7 +36,7 @@
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.2` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.7, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.8, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
@@ -149,7 +149,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.7 distingue las preguntas de las declaraciones de idioma, conserva el campo bilingüe tras el responsable y separa las citas cuando se interrumpe el texto original.
+- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.8 distingue las preguntas y los ejemplos de las declaraciones de idioma. Conserva el campo bilingüe sin datos de personal y comprueba las condiciones en la página siguiente aunque cambie la forma del encabezado docente.
 - 26/12/2026 · S-21 (#493). El resumen del perfil se prueba por separado con el catálogo de mensajes vigente. Se comprueban los pasos de edición y la diferencia entre una opción sin elegir y una que ya no está disponible.
 - 26/12/2026 · M6-11 (#497). Al cambiar la selección, Mis propuestas conserva el balance del borrador y recalcula qué asignaturas faltan. Si no se pueden comprobar las ediciones o sus créditos, omite la cifra.
 - 26/12/2026 · M6-13 (#491). La prueba del selector comprueba el orden de las tres asignaturas conservadas, su código y título cuando constan y la ausencia de créditos acreditados. Solo identifica como ajena al plan la asignatura de otro plan.
