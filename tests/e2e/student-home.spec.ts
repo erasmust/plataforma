@@ -408,7 +408,13 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await page.reload();
 
     await expect(software).toContainText("Sin analizar");
-    await expect(software).toContainText("Resultado anterior");
+    await expect(
+      matrix.getByRole("link", { name: /^Redes I en Bolonia/ }),
+    ).toContainText("Resultado anterior");
+    // Still running, but asked for the other selection.
+    const running = matrix.getByRole("link", { name: /^Redes I en Łódź/ });
+    await expect(running).toContainText("Sin analizar");
+    await expect(running).not.toContainText("Analizando");
     await expect(matrix).not.toContainText(
       /Recomendada|Condicional|Sin candidata/,
     );
