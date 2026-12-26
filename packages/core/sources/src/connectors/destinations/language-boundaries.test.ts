@@ -588,6 +588,9 @@ describe("FU-09 language evidence", () => {
     `<tr><td colspan="2">${value}</td></tr>`;
   it.each([
     acrossColumns("<h3>Course staff</h3>") + acrossColumns("MARKER"),
+    acrossColumns("<h3>Unknown</h3>") + row("Note", "MARKER"),
+    row("Teaching language contact", "MARKER"),
+    row("Note", "<span>Undetermined</span><span>MARKER</span>"),
     acrossColumns("<div><h4><span>Faculty contacts</span></h4></div>") +
       row("Label", "MARKER"),
     acrossColumns("<span>Unverified</span>") +
@@ -633,6 +636,38 @@ describe("FU-09 language evidence", () => {
       expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
     }
   });
+  it.each([true, false])(
+    "keeps a numbered record separate from a continuation after the plan (reversed: %s)",
+    async (reversed) => {
+      const sample = async (name: string, course: string) => {
+        const cells = (programme: string, course: string, tag: string) => {
+          const columns = reversed ? [course, programme] : [programme, course];
+          return `<tr>${columns.map((text) => `<${tag}>${text}</${tag}>`).join("")}</tr>`;
+        };
+        const plan = `<table><tbody>${cells("Programme", "Course", "th")}
+          ${cells("Plan A", `<span>045678 - ${course}</span>`, "td")}
+          ${acrossColumns("<div><h3>Unknown</h3></div>")}</tbody></table>`;
+        const source = card(
+          true,
+          english,
+          `<section>${plan}</section><div>${name} Fictitious</div>`,
+        );
+        const projection = await normalizer.normalize(source);
+        const result = await extractDocument(source, extractionProfile);
+        expect(projection).toContain(course);
+        expect(JSON.stringify([result, projection])).not.toContain(
+          "StaffMarker",
+        );
+        expect(JSON.stringify(result)).not.toContain(course);
+        const fp = await computeFingerprints(source, normalizer);
+        expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        return fp.normalizedTextSha256;
+      };
+      const alpha = await sample("StaffMarkerA", "Synthetic alpha");
+      expect(await sample("StaffMarkerB", "Synthetic alpha")).toBe(alpha);
+      expect(await sample("StaffMarkerA", "Synthetic beta")).not.toBe(alpha);
+    },
+  );
   it("does not restore a programme inside the private range", async () => {
     const sample = (value: string) =>
       card(

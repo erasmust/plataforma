@@ -228,6 +228,7 @@ function stripHeadingRanges(
   ) => HTMLElement | "heading" | null,
   options?: {
     programmeTables?: ReadonlySet<HTMLElement>;
+    incompleteProgrammes?: ReadonlySet<HTMLElement>;
     onWithheldProgramme: () => void;
     isPeriodBlock: (node: HTMLElement) => boolean;
   },
@@ -246,7 +247,12 @@ function stripHeadingRanges(
       const element = node as HTMLElement;
       if (options?.programmeTables?.has(element)) {
         if (blocked !== null) options.onWithheldProgramme();
-        else keepParent = true;
+        else {
+          keepParent = true;
+          // A heading in the final row can introduce free text outside the
+          // table. The confirmed rows do not release that continuation.
+          possibleContinuation ||= !!options.incompleteProgrammes?.has(element);
+        }
         return blocked === null;
       }
       // The period can share a wrapper with another, still private heading.
@@ -1680,6 +1686,20 @@ function captureCourseRows(
     const table = header.closest("table");
     if (table) programmeTables.add(table);
   }
+  // Classify before the privacy passes can change column positions or
+  // erase a heading. A caption preceding the grid is not a plan record.
+  const incompleteProgrammes = new Set<HTMLElement>();
+  for (const table of programmeTables) {
+    const members = tableRows(table);
+    const records = rules.programmeRecords(members);
+    let inGrid = false;
+    for (const row of members) {
+      inGrid ||= programmeHeaders.has(row);
+      if (records.has(row)) continue;
+      privateRows.add(row);
+      if (inGrid) incompleteProgrammes.add(table);
+    }
+  }
   const creditRows = new Map<string, string>();
   let incompleteCredits = false;
   const tables = new Set<HTMLElement>();
@@ -1793,7 +1813,13 @@ function captureCourseRows(
       return { field: "code", reason: "unlocatable_evidence" };
     return rules.validate(identity);
   };
-  return { checkCourseRows, privateRows, privateTables, programmeTables };
+  return {
+    checkCourseRows,
+    privateRows,
+    privateTables,
+    programmeTables,
+    incompleteProgrammes,
+  };
 }
 
 type HtmlWalk = {
@@ -1802,6 +1828,7 @@ type HtmlWalk = {
   originalSelector: ((node: HTMLElement) => string | null | undefined) | null;
   selectorFor: (node: HTMLElement) => string | null;
   programmeTables?: ReadonlySet<HTMLElement>;
+  incompleteProgrammes?: ReadonlySet<HTMLElement>;
   independentHeadings: Set<HTMLElement>;
   languageScope?: (
     heading: HTMLElement,
@@ -1834,7 +1861,7 @@ function stripUnverifiedLanguageRanges(
   const coverage = {
     dropped: 0,
     language: false,
-    programme: false,
+    programme: Boolean(walk.incompleteProgrammes?.size),
   };
   const parseLanguage = profile.collectLanguageEvidence;
   if (!languageScope || typeof parseLanguage !== "function") return coverage;
@@ -1928,6 +1955,7 @@ function stripUnverifiedLanguageRanges(
     },
     {
       programmeTables,
+      incompleteProgrammes: walk.incompleteProgrammes,
       isPeriodBlock: (node) =>
         periodBlocks.size > 0 && periodBlocks.has(walk.selectorFor(node) ?? ""),
       onWithheldProgramme: () => {
@@ -2666,6 +2694,7 @@ export function parseHtmlDocument(
     originalSelector,
     selectorFor,
     programmeTables: courseRows?.programmeTables,
+    incompleteProgrammes: courseRows?.incompleteProgrammes,
     independentHeadings: new Set(),
     languageScope:
       typeof profile.collectLanguageEvidence === "function"

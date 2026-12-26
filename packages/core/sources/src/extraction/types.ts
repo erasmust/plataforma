@@ -382,6 +382,8 @@ export type ConnectorExtractionProfile = {
     labels: RegExp[];
     creditLabels: RegExp[];
     isProgrammeHeader: (row: HTMLElement) => boolean;
+    /** Original rows eligible for the general text only, before redaction. */
+    programmeRecords: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     containsContact: (text: string) => boolean;
     codeSelector: string;

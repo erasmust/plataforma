@@ -104,6 +104,92 @@ function rowLabels(row: HTMLElement) {
     .map((node) => normalizePiiLabel(normalizeLine(node.text)).toLowerCase());
 }
 
+// Formatting can wrap a single value but cannot establish a second one.
+// Check the original tree: removing a heading or a contact can otherwise
+// turn a shared cell into what appears to be a clean record.
+function singleProgrammeValue(cell: HTMLElement): boolean {
+  let node = cell;
+  while (node.children.length) {
+    const child = node.children[0];
+    if (
+      !child ||
+      node.children.length !== 1 ||
+      !/^(?:A|SPAN|B|I|STRONG|EM|U|SMALL|DIV|P)$/.test(child.tagName) ||
+      child.getAttribute("role")?.toLowerCase() === "heading" ||
+      /^(?:mailto|tel):/i.test(child.getAttribute("href")?.trim() ?? "") ||
+      node.childNodes.some((part) => part !== child && normalizeLine(part.text))
+    )
+      return false;
+    node = child;
+  }
+  return Boolean(normalizeLine(node.text));
+}
+
+// A programme is not a trusted subtree. Keep only complete records under
+// the original column layout and independently labelled annotations. A
+// free-standing name, a new header or a shared cell proves neither.
+function programmeRecords(rows: readonly HTMLElement[]) {
+  const records = new Set<HTMLElement>();
+  const labels = Object.values(polimiExtractionProfile.fields).flatMap(
+    (rules) => rules.flatMap(({ labelPattern }) => labelPattern ?? []),
+  );
+  const annotation = (label: string) =>
+    /^note$/i.test(label) ||
+    labels.some((pattern) => pattern.exec(label)?.[0] === label);
+  let courseColumn = -1;
+  let awaitingValue = false;
+  for (const [index, { cells, width }] of layoutManifestoRows(rows).entries()) {
+    const row = rows[index];
+    // A standalone heading can label the following row, even when that
+    // row would normally be read as a separate annotation.
+    const pending = awaitingValue;
+    const cell = cells.length === 1 ? cells[0]?.node : undefined;
+    const heading = cell?.querySelector(
+      "h1,h2,h3,h4,h5,h6,[role=heading],span",
+    );
+    awaitingValue =
+      !!cell &&
+      !!heading &&
+      normalizeLine(cell.text) === normalizeLine(heading.text);
+    if (
+      !row ||
+      width !== cells.length ||
+      !cells.every(
+        ({ node, start, end, rowEnd }, i) =>
+          start === i &&
+          end === i + 1 &&
+          rowEnd === index + 1 &&
+          singleProgrammeValue(node),
+      )
+    )
+      continue;
+    const values = rowLabels(row);
+    if (
+      values.length === 2 &&
+      values.includes("course") &&
+      values.includes("programme")
+    ) {
+      courseColumn = values.indexOf("course");
+      records.add(row);
+      continue;
+    }
+    if (courseColumn < 0 || pending) continue;
+    if (values.length === 1) {
+      const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
+      if (pair?.[1] && annotation(pair[1].trim())) records.add(row);
+    } else if (values.length === 2 && cells[1]?.node.tagName === "TD") {
+      const value = values[courseColumn] ?? "";
+      if (
+        COURSE_PREFIX.test(value) ||
+        /^\d{5,8}$/.test(value) ||
+        annotation(values[0] ?? "")
+      )
+        records.add(row);
+    }
+  }
+  return records;
+}
+
 const TEACHING_ROLE = /lecturer|docent[ei]|titolar[ei]/i;
 
 const POLIMI_LECTURER_SPLIT =
@@ -296,6 +382,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     codeSelector: CODE_SELECTOR,
     creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
     teachingTables,
+    programmeRecords,
     isProgrammeHeader(row) {
       const headings = rowLabels(row);
       const programme = headings.indexOf("programme");
