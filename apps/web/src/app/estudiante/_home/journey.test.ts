@@ -171,5 +171,8 @@ describe("dates of the home", () => {
     });
     expect(formatShortDate("otoño")).toBe("otoño");
     expect(tileDate("otoño")).toBeNull();
+    // A day that does not exist never becomes another deadline.
+    expect(formatShortDate("2027-02-29")).toBe("2027-02-29");
+    expect(tileDate("2027-02-29")).toBeNull();
   });
 });
