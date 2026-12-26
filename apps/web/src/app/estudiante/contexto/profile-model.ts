@@ -57,8 +57,6 @@ export const PROFILE_STEP_KEYS = [
   "languages",
 ] as const;
 
-export type ProfileStepKey = (typeof PROFILE_STEP_KEYS)[number];
-
 export const MOBILITY_PERIODS: readonly MobilityPeriod[] = [
   "S1",
   "S2",

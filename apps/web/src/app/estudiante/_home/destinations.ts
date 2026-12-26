@@ -64,8 +64,6 @@ export type Balance =
       destination: string;
       segments: BalanceSegment[];
       courses: CourseSegment[];
-      /** Six evenly spaced labels from 0 to the origin total. */
-      ticks: string[];
       origin: Decimal;
       destinationCredits: Decimal;
       /** Signed difference destination − origin, exact. */
@@ -184,16 +182,6 @@ function courseSegments(home: StudentHome, column: number): CourseSegment[] {
   return segments;
 }
 
-/** "0", "6", …, "30": one decimal at most, Spanish notation. */
-export function balanceTicks(total: Decimal): string[] {
-  const value = Number(total);
-  if (!(value > 0)) return [];
-  return [0, 1, 2, 3, 4, 5].map((i) => {
-    const tick = Math.round(((value * i) / 5) * 10) / 10;
-    return String(tick).replace(".", ",");
-  });
-}
-
 export function balanceFor(home: StudentHome): Balance | null {
   const focus = home.destinations.find(
     (d) => d.institutionId === home.focus.destinationId,
@@ -236,7 +224,6 @@ export function balanceFor(home: StudentHome): Balance | null {
       .filter(([, credits]) => parseExactDecimalUnits(credits) > 0n)
       .map(([kind, credits]) => ({ kind, credits, weight: weightOf(credits) })),
     courses: courseSegments(home, home.destinations.indexOf(focus)),
-    ticks: balanceTicks(origin),
     origin,
     destinationCredits: t.destino,
     difference: exactDifference(t.destino, origin),

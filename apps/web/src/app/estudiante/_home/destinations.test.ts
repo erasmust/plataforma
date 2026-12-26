@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   balanceFor,
-  balanceTicks,
   destinationTabs,
   exactDifference,
   formatBalanceCredits,
@@ -283,19 +282,6 @@ describe("course segments of the balance (canvas Main)", () => {
       ["is", "sin_cubrir", "6", null, null, 6],
       ["par", "sin_evaluar", "4.5", "6", null, 4.5],
     ]);
-  });
-
-  it("labels the scale from 0 to the origin total", () => {
-    expect(balanceTicks("30")).toEqual(["0", "6", "12", "18", "24", "30"]);
-    expect(balanceTicks("27")).toEqual([
-      "0",
-      "5,4",
-      "10,8",
-      "16,2",
-      "21,6",
-      "27",
-    ]);
-    expect(balanceTicks("0")).toEqual([]);
   });
 });
 
