@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { MAX_FILE_BYTES } from "@ea/files";
-import { parse } from "node-html-parser";
+import { type HTMLElement, parse } from "node-html-parser";
 import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
 import { scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
@@ -25,6 +25,129 @@ export const JONKOPING_NORMALIZER_VERSION =
 /** FU-04: Jönköping publishes exact credits in Swedish higher education credits (`hp`). */
 export const JONKOPING_CREDIT_SYSTEM = "hp" as const;
 
+const TITLE_NODES = "h1, .huvudBenamning, dt + dd, th + td, td + td, p, div";
+const TITLE_SCOPE = "main, article, section, [role='region']";
+const OUTSIDE_TITLE =
+  "nav, header, footer, aside, blockquote, figure, li, pre, address, details, [role='note'], [role='complementary'], [lang|='sv' i]";
+const SYLLABUS = /^course\s+syllabus\b/i;
+const TITLE_LABEL = /^course\s+title\s*:?$/i;
+const INLINE_TITLE = /^course\s+title\s*:\s*\S/i;
+const CODE_LABEL = /^course\s+code\s*(?::\s*\S|$)/i;
+const CODE_NODE = "[data-field='course-code'], .course-code";
+// The suffix delimits the name only on a structurally identified title.
+// Credit amounts, units and continuations have their own evidence rules.
+const TITLE_VALUE =
+  /^(?:course\s+title\s*:\s*)?(.+?)(?:,\s*[+−-]?\s*\d+(?:[.,]\d+)?\s*(?:credits?|hp|h[oö]gskolepo[aä]ng)\b|$)/i;
+
+function isTitleLabel(node: HTMLElement, excluded: string) {
+  if (node.tagName === "DD" || node.tagName === "TD") {
+    const label = node.previousElementSibling;
+    return (
+      !!label &&
+      TITLE_LABEL.test(normalizeLine(label.text)) &&
+      !label.closest(excluded) &&
+      !label.querySelector(excluded)
+    );
+  }
+  return (
+    (node.tagName === "P" || node.tagName === "DIV") &&
+    !node.querySelector("p, div, table, dl, h1, h2, h3, h4, h5, h6") &&
+    INLINE_TITLE.test(normalizeLine(node.text))
+  );
+}
+
+// Single-value rules take the first match. Resolve all three sources together
+// so that DOM order cannot decide a disagreement or promote a later example.
+function courseTitle(root: HTMLElement) {
+  const pii = jonkopingExtractionProfile.pii;
+  const excluded = [OUTSIDE_TITLE, ...(pii?.sectionSelectors ?? [])].join(",");
+  const main = root.querySelector("main") ?? root;
+  const heading = main.querySelectorAll("h1").find((n) => !n.closest(excluded));
+  const owner = heading
+    ? heading.closest(TITLE_SCOPE)
+    : main.closest(TITLE_SCOPE);
+  const nodes = main.querySelectorAll(
+    `${TITLE_NODES}, h2, h3, h4, h5, h6, dt, th, td, ${CODE_NODE}`,
+  );
+  // Later sections can contain book titles. A label there needs its own
+  // course code or an exact counterpart at the head of the syllabus.
+  const codeSections = new Set<HTMLElement | null>();
+  const candidates = new Map<HTMLElement, HTMLElement | null>();
+  let section: HTMLElement | null = null;
+  for (const node of nodes) {
+    if (node.closest(TITLE_SCOPE) !== owner || node.closest(excluded)) continue;
+    if (/^H[2-6]$/.test(node.tagName)) {
+      section = node;
+      continue;
+    }
+    if (node.matches(CODE_NODE) || CODE_LABEL.test(normalizeLine(node.text))) {
+      if (!node.querySelector(excluded)) codeSections.add(section);
+      continue;
+    }
+    if (node.tagName === "H1") {
+      if (node !== heading || section) return null;
+      if (SYLLABUS.test(normalizeLine(node.text))) continue;
+    } else if (node.classList.contains("huvudBenamning")) {
+      if (section || node.closest("table, dl")) continue;
+      const paragraph = node.closest("p");
+      if (
+        paragraph &&
+        normalizeLine(paragraph.text) !== normalizeLine(node.text)
+      )
+        continue;
+    } else if (!isTitleLabel(node, excluded)) continue;
+    if (!node.querySelector(excluded)) candidates.set(node, section);
+  }
+
+  const first = heading?.nextElementSibling;
+  const firstLine =
+    first?.matches("p, div") &&
+    !first.closest(excluded) &&
+    !first.querySelector(excluded)
+      ? normalizeLine(first.text)
+      : null;
+  let selected: HTMLElement | null = null;
+  let title: string | undefined;
+  for (const [node, group] of candidates) {
+    if (node === heading && !codeSections.size) continue;
+    const literal = node.text.trim();
+    const text = normalizeLine(literal);
+    const value = TITLE_VALUE.exec(text)?.[1]?.trim();
+    if (
+      group &&
+      !codeSections.has(group) &&
+      !firstLine?.startsWith(`${value},`)
+    )
+      continue;
+    if (
+      !value ||
+      (node.tagName === "DD" && node.nextElementSibling?.tagName === "DD") ||
+      !literal.startsWith(value, text.indexOf(value)) ||
+      (INLINE_TITLE.test(text) && text.indexOf(value) <= text.indexOf(":")) ||
+      /,\s*[+−-]?\s*\d+(?:[.,]\d+)?\b/.test(value) ||
+      SYLLABUS.test(value) ||
+      TITLE_LABEL.test(value) ||
+      pii?.sectionHeadingPatterns?.some((pattern) => pattern.test(value)) ||
+      scrubPiiText(text, pii).text !== text
+    )
+      return null;
+    if (title && title !== value) return null;
+    title = value;
+    selected ??= node;
+  }
+  return selected;
+}
+
+// Guarded selectors run before and after redaction. Only the original winner
+// can survive, and it must still be the unique choice in the cleaned tree.
+const originalTitles = new WeakMap<HTMLElement, HTMLElement | null>();
+function acceptsCourseTitle(node: HTMLElement) {
+  let root = node;
+  while (root.parentNode && root.tagName !== "BODY") root = root.parentNode;
+  if (!originalTitles.has(root)) originalTitles.set(root, courseTitle(root));
+  return originalTitles.get(root) === node && courseTitle(root) === node;
+}
+
 /**
  * Deterministic extraction and PII removal profile for Jönköping University
  * (`syllabus.ju.se`) HTML syllabi (`FU-04`, `DOMINIO.md` §5.2).
@@ -36,7 +159,7 @@ export const JONKOPING_CREDIT_SYSTEM = "hp" as const;
  */
 export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
   profileId: JONKOPING_CONNECTOR_ID,
-  version: "1.3.4",
+  version: "1.3.5",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer"],
@@ -67,13 +190,10 @@ export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
       { selector: "[data-field='course-code'], .course-code" },
     ],
     title: [
-      { labelPattern: /^course\s+title$/i },
       {
-        sectionHeadingPattern: /^course\s+syllabus\b/i,
-        valuePattern:
-          /^(.+?),\s*\d+(?:[.,]\d+)?\s*(?:credits?|hp|h[oö]gskolepo[aä]ng)\b/im,
+        selector: { css: TITLE_NODES, accepts: acceptsCourseTitle },
+        valuePattern: TITLE_VALUE,
       },
-      { selector: "main h1, article h1, h1" },
     ],
     credits: [
       {
