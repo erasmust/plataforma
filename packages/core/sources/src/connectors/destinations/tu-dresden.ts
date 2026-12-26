@@ -47,6 +47,10 @@ const LANGUAGE_START = new RegExp(
   LANGUAGE_DECLARATION.source + String.raw`|^Language(?=\s*:)`,
   "gim",
 );
+const LEADING_CONDITION = new RegExp(
+  "(?:^|[.!?])\\s*(" + LANGUAGE_QUALIFIER.source + ")",
+  "id",
+);
 // In a two-column row the second half of the heading can precede the
 // language in the value column, even when the verb falls outside the page.
 const LANGUAGE_PREFIX =
@@ -58,18 +62,29 @@ const LANGUAGE_VALUE =
 // qualification it could be an abbreviation, so keep the remaining evidence
 // up to the next declaration or structural heading, including corrections.
 function selectLanguages(heading: string | null, text: string) {
-  const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => ({
-    startOffset: match.index,
-    afterLabel: match.index + match[0].length,
-  }));
+  let previousLabel = 0;
+  const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
+    const before = text.slice(previousLabel, match.index);
+    const qualifier = /,\s*$/.test(before)
+      ? LEADING_CONDITION.exec(before)?.indices?.[1]?.[0]
+      : undefined;
+    const startOffset =
+      qualifier === undefined ? match.index : previousLabel + qualifier;
+    previousLabel = match.index + match[0].length;
+    return {
+      startOffset,
+      afterLabel: previousLabel,
+      qualified: qualifier !== undefined,
+    };
+  });
   if (
     heading &&
     GERMAN_LANGUAGE_HEADING.test(heading) &&
     starts[0]?.startOffset !== 0
   )
-    starts.unshift({ startOffset: 0, afterLabel: 0 });
+    starts.unshift({ startOffset: 0, afterLabel: 0, qualified: false });
 
-  return starts.map(({ startOffset, afterLabel }, index) => {
+  return starts.map(({ startOffset, afterLabel, qualified }, index) => {
     const body = text
       .slice(afterLabel, starts[index + 1]?.startOffset)
       .trimEnd();
@@ -78,7 +93,7 @@ function selectLanguages(heading: string | null, text: string) {
         ? /^\s*/.exec(body)?.[0]
         : LANGUAGE_PREFIX.exec(body)?.[0];
     const token =
-      prefix !== undefined && !LANGUAGE_QUALIFIER.test(prefix)
+      !qualified && prefix !== undefined && !LANGUAGE_QUALIFIER.test(prefix)
         ? LANGUAGE_VALUE.exec(body.slice(prefix.length))?.[0]
         : undefined;
     if (prefix !== undefined && token) {
@@ -86,7 +101,12 @@ function selectLanguages(heading: string | null, text: string) {
       const end = start + token.length;
       const suffix = body.slice(prefix.length + token.length);
       const stop = /^\s*[.!?](?=\s|$)/.exec(suffix);
-      if (!suffix || stop) {
+      const rest = stop && suffix.slice(stop[0].length).trimStart();
+      const continuation =
+        rest &&
+        /^\p{Ll}/u.test(rest) &&
+        LANGUAGE_QUALIFIER.exec(rest)?.index === 0;
+      if (!suffix || (stop && !continuation)) {
         return {
           startOffset,
           endOffset: end + (stop?.[0].length ?? 0),

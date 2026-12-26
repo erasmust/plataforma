@@ -23,7 +23,8 @@ export function resolvePdfLanguages(
   const { sections } = sanitized.document;
   const ranges = sanitized.pdfTextRanges;
   const canCite = pdfLocatorCheck(ranges ?? new Map());
-  const originals = new Map(parsed.sections.map((s) => [s.id, s]));
+  const retained = new Set(sections.map((s) => s.id));
+  const originals = new Map(parsed.sections.map((s, i) => [s.id, i]));
   const citations: { text: string; locator: FragmentLocator }[] = [];
   const values = new Map<string, string[]>();
   const reasons = new Set<string>();
@@ -79,13 +80,17 @@ export function resolvePdfLanguages(
       );
       // An unpunctuated end is meaningful only if it is also the source end.
       // Scrubbing a suffix (or the next row) can remove a trailing comma.
+      const sourceIndex = intact && originals.get(intact.section.id);
+      const next =
+        sourceIndex === undefined
+          ? undefined
+          : parsed.sections[sourceIndex + 1];
+      const declaration = text.slice(startOffset, endOffset);
       const closed =
-        endOffset < text.length ||
-        /[.!?]$/.test(text) ||
-        (intact &&
-          originals
-            .get(intact.section.id)
-            ?.text.endsWith(text.slice(startOffset)));
+        /[.!?]$/.test(declaration) ||
+        (sourceIndex !== undefined &&
+          parsed.sections[sourceIndex]?.text.endsWith(declaration) &&
+          (!next || (next.headingOnPage && retained.has(next.id))));
       if (value && intact && closed) {
         const languages = parseLanguagesList(
           text.slice(value.startOffset, value.endOffset),

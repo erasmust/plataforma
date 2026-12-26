@@ -1683,6 +1683,56 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 
+  it("does not close a declaration at a missing staff section", async () => {
+    const { result } = await checkPdfEvidence(
+      [
+        [methods, declaration],
+        ["Responsible lecturer", "Ficticio Uno", condition],
+      ],
+      "languages",
+      [{ page: 1, text: declaration }],
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+  });
+
+  it.each([
+    "If requested, the teaching language is English.",
+    "If min. ten students request it, the teaching language is English.",
+  ])("keeps the leading condition in %s", async (text) => {
+    await checkConditionalLanguage(
+      [[englishMethods, text]],
+      [{ page: 1, text }],
+    );
+  });
+
+  it("withholds conflicting declarations even on an inherited page", async () => {
+    const { result } = await checkPdfEvidence(
+      [[methods, `${declaration}.`], ["Die Lehrsprache ist Deutsch."]],
+      "languages",
+      [
+        { page: 1, text: "Englisch" },
+        { page: 2, text: "Deutsch" },
+      ],
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conflicting_values",
+    );
+  });
+
+  it("checks a subordinate continuation even after punctuation", async () => {
+    await checkConditionalLanguage(
+      [[methods, `${declaration}.`], [condition]],
+      [
+        { page: 1, text: `${declaration}.` },
+        { page: 2, text: condition },
+      ],
+    );
+  });
+
   it("keeps a completed declaration independent of a later academic condition", async () => {
     const { result } = await checkPdfEvidence(
       [
