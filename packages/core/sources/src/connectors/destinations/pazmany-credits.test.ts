@@ -389,6 +389,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "— [LECTURER: FICTICIO]",
     "and 40 CFU LECTURER: FICTICIO",
     "and 40 CFU for the optional track LECTURER: FICTICIO",
+    "and 4 local credits LECTURER: FICTICIO",
   ])(
     "records a removed continuation as a physical break for %s",
     async (line) => {
@@ -808,6 +809,8 @@ describe("FU-06 · single-course PDF credits", () => {
     ["/ 4", false, credit],
     ["+ 4", false, credit],
     ["and 40 CFU", false, credit],
+    ["and 4 local credits", false, credit],
+    ["or 4 US credits for another track", true, credit],
     ["or 4 CP for another track", false, credit],
     ["and (4 ECTS)", true, credit],
     ["and 4 / 6 CFU for another track", false, credit],
@@ -1004,9 +1007,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.7");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.8");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.7",
+      "pazmany-itk-pdf-norm@1.3.8",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

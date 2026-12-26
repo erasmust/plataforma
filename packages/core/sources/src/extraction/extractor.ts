@@ -907,6 +907,38 @@ function pdfRowEvidence(
     }
     return line.slice(0, end).trimEnd();
   };
+  // Only delimiters matter inside a removed note. Its outer opener must
+  // precede the role. Nested aliases cannot close it, and prose after the
+  // outer closer means the note was not terminal. A missing closer is
+  // possible on an interrupted PDF line.
+  const terminalNoteStart = (line: string, role: number) => {
+    const closers: string[] = [];
+    let start: number | undefined;
+    for (const { index, 0: token } of line.matchAll(/[()[\]]/g)) {
+      if (token === "(" || token === "[") {
+        if (!closers.length) {
+          if (index >= role) return;
+          start = index;
+        }
+        closers.push(token === "(" ? ")" : "]");
+      } else if (token === closers.at(-1)) {
+        closers.pop();
+        if (!closers.length) {
+          if (index >= role)
+            return index === line.length - 1 ||
+              (index === line.length - 2 && line.endsWith("."))
+              ? start
+              : undefined;
+          start = undefined;
+        }
+      }
+    }
+    return start;
+  };
+  // Keep edge operators during contact cleanup. The guarded views can
+  // only invalidate evidence, never supply a row or a citation.
+  const keepOperators = (value: string) =>
+    scrubPiiText(`# ${value} #`, profile.pii).text.slice(2, -2);
   let pending = false;
   let adjacent: { row: PdfRowEvidence; page: number } | undefined;
   for (const section of parsed.sections) {
@@ -946,21 +978,25 @@ function pdfRowEvidence(
       const { text, breakdown } = scrubPiiText(prefix, profile.pii);
       // Wrapped staff names or initials may themselves spell a unit.
       if (removed && !count && /^[\p{L}\p{M}. ]+$/u.test(text)) continue;
-      // Shield edge operators during contact cleanup. The alternate view
-      // can only invalidate evidence: a trailing dash before a staff role
-      // can be the entire value of a declaration or a continuation.
       const beforeStaff = removed && prefix !== line;
       const redacted = sumPiiBreakdown(breakdown) > 0;
       const untrimmed =
-        redacted && (beforeStaff || adjacent)
-          ? scrubPiiText(`# ${prefix} #`, profile.pii).text.slice(2, -2)
-          : prefix;
+        redacted && (beforeStaff || adjacent) ? keepOperators(prefix) : prefix;
       const declaration = matchesRegex(text, rules.declaration);
+      const alternatives = text === untrimmed ? [] : [untrimmed];
+      // Test a neutral note alongside the original prefix, which may
+      // itself contain an explicit operand. Neither view is citable.
+      if (beforeStaff) {
+        const start = terminalNoteStart(line, prefix.length);
+        if (start !== undefined) {
+          const annotated = `${prefix.slice(0, start)}[...]`;
+          alternatives.push(keepOperators(annotated));
+        }
+      }
       if (
         (removed && declaration) ||
         (beforeStaff &&
-          text !== untrimmed &&
-          matchesRegex(untrimmed, rules.declaration))
+          alternatives.some((value) => matchesRegex(value, rules.declaration)))
       ) {
         events.push(null);
         adjacent = undefined;
@@ -972,7 +1008,7 @@ function pdfRowEvidence(
           rules.continuations.some(
             (pattern) =>
               matchesRegex(text, pattern) ||
-              (text !== untrimmed && matchesRegex(untrimmed, pattern)),
+              alternatives.some((value) => matchesRegex(value, pattern)),
           )
         )
           adjacent.row.continued = true;

@@ -324,6 +324,7 @@ describe("private FU-06 course boundaries", () => {
     ["and 40 study hours are listed in the annex.", false],
     ["and 40 CFU", true],
     ["and 40 CFU for the optional track", true],
+    ["and 4 local credits", true],
   ] as const)(
     "checks the operand in the row after A's credit: %s",
     async (row, review) => {
@@ -368,7 +369,7 @@ describe("private FU-06 course boundaries", () => {
           const text = await normalize(row + staff);
           expect(JSON.stringify(result) + text).not.toContain("FICTICIO");
           expect(text === clean).toBe(!review);
-          expect(text).toBe(await normalize(row + " LECTURER: OTRO"));
+          expect(text).toBe(await normalize(`${row} LECTURER: OTRO`));
         }
       }
     },

@@ -25,24 +25,30 @@ const trailingNote = String.raw`${note}\.?$`;
 const missingMarker =
   /(?:(?:n[./]?a|not (?:applicable|available)|none|null|tbd|tba|tbc|n\.? ?d|variable|pending|unknown)\.?|[?.…-]+)/
     .source;
-const missingValue = `${missingMarker}(?:$| ?${trailingNote})`;
+const pendingEnd = `(?:$| ?${trailingNote})`;
+const missingValue = `(?:${missingMarker}|${symbol})${pendingEnd}`;
 
-// Only a terminal note can leave a pending marker at the end of the
-// academic prefix. Check delimiters without capturing staff details. An
-// interrupted note can lack its closer, but prose after a closer rules it out.
-const staff = /\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/.source;
-const terminalStaffNote = /(?:\([^()]*(?:\)\.?)?|\[[^[\]]*(?:\]\.?)?)$/.source;
-const pendingNotePrefix = String.raw`(?=${terminalStaffNote})(?<=${missingMarker} ?)(?:\([^()]*?|\[[^[\]]*?)`;
-export const pazmanyStaffLine = new RegExp(
-  `(?:${pendingNotePrefix})?${staff}`,
-  "i",
-);
+export const pazmanyStaffLine =
+  /\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/i;
+
+// A conjunction can introduce a different noun phrase. Check the entire
+// coordinated phrase, including ranges and alternatives. Consume one unit
+// word at a time so multi-word units have a single reading.
+const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
+const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
+const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
+// A full label or adjacent credit row warrants review when a coordinated
+// operand reaches a credit unit, even if qualified ("local credits") or
+// followed by explanatory text. A qualifier alone cannot establish a unit.
+const qualifiedUnit = `(?:[a-z]+ )?${creditUnit}`;
+const annotatedAlternative = String.raw`${conjunction} ?(?:${joinedExpression}${qualifiedUnit}|ECTS|${otherUnit})\b`;
 
 function extensionAfter(operator: string, value: string) {
-  return `${operator} ?(?:$|${value}|${missingValue})`;
+  return `${operator}(?:${pendingEnd}| ?(?:${value}|${missingValue}))`;
 }
 const symbolExtension = extensionAfter(symbol, operand);
-const extension = `(?:${symbolExtension}|${extensionAfter(conjunction, operand)})`;
+const joinedExtension = extensionAfter(conjunction, joinedValue);
+const extension = `(?:${symbolExtension}|${joinedExtension}|${annotatedAlternative})`;
 const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
 const quantity = String.raw`\d+(?:[.,]\d+)?`;
 const amount = `${quantity}(?: ?${unitToken})?`;
@@ -64,17 +70,8 @@ export const pazmanyCreditContinuations = [
   ),
 ];
 
-// A conjunction after the label can introduce a different noun phrase.
-// Check the entire coordinated phrase, including ranges and alternatives.
-// Consume one unit word at a time so multi-word units have a single reading.
-const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
-const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
-const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
 // A detached plus joins phrases. An attached sign still introduces a value.
-const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension}|${extensionAfter(conjunction, joinedValue)})`;
-// The full label can also start a sentence. With that label, an alternative
-// reaching a credit unit warrants review even if free text follows the unit.
-const annotatedAlternative = String.raw`${conjunction} ?(?:${joinedExpression}${creditUnit}|ECTS|${otherUnit})\b`;
+const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension}|${joinedExtension})`;
 const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
