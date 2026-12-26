@@ -181,6 +181,7 @@ describe("D39 reviewed links for exact editions", () => {
   it.each([
     { offerId: "sibling" },
     { siteId: "south" },
+    { siteId: "NORTH" },
     { siteType: "centre" as const },
     { academicYear: "2025-26" },
     { period: "S2" as const },
