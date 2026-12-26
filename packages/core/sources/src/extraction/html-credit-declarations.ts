@@ -974,7 +974,13 @@ export function resolveHtmlCreditDeclarations(
   const all = collect(document, html, rules, selected, isPlaceholder);
   if (!all) return damaged;
   if (!all.length) return { credits: null, reason: null, citations: [] };
-  if (html.hasCreditIdentity?.(document) === false) return damaged;
+  if (
+    html.hasCreditIdentity?.(
+      document,
+      all.length === 1 ? all[0]?.citation : undefined,
+    ) === false
+  )
+    return damaged;
   const citations = all.map(({ citation }) => citation);
   if (linkedEvidence(all, html.querySelectorAll)) return damaged;
   if (citations.some((citation) => isPlaceholder(citation.text)))

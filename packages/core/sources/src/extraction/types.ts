@@ -412,7 +412,10 @@ export type ConnectorExtractionProfile = {
       value: string,
       label?: string,
     ) => { codes: string[]; multiple: boolean };
-    validate: (pairs: readonly KeyValuePair[]) => QualityIssue | null;
+    validate: (
+      pairs: readonly KeyValuePair[],
+      allowCodeOnly: boolean,
+    ) => QualityIssue | null;
   };
   /** Optional CSS selector scoping HTML extraction (e.g. active language tab). */
   rootSelector?: string;

@@ -780,7 +780,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
         multiple: codes.length > (label && TITLE_LABEL.test(label) ? 0 : 1),
       };
     },
-    validate(pairs) {
+    validate(pairs, allowCodeOnly) {
       // A standalone CSS code can conflict with the header but cannot tie
       // an unrelated title to a course without a labelled row.
       const codes = new Set<string>();
@@ -805,7 +805,12 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
         ["code", [...codes]],
         ["title", titles],
       ] as const) {
-        if (!values.length) return { field, reason: "unlocatable_evidence" };
+        if (!values.length) {
+          // A combined Course row always needs its own intact title above.
+          if (field === "title" && allowCodeOnly && pairs.length === 1)
+            return null;
+          return { field, reason: "unlocatable_evidence" };
+        }
         for (const value of values) {
           const reason = identityValueIssue(value);
           if (reason) return { field, reason };

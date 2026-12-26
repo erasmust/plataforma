@@ -27,6 +27,7 @@ import { normalizeLine } from "./text.ts";
 import type {
   ConnectorExtractionProfile,
   ExtractedFieldName,
+  FragmentLocator,
   GuardedHtmlSelector,
   HtmlTextAnchor,
   KeyValuePair,
@@ -96,6 +97,8 @@ export type SelectorMatch = {
   section: string | null;
 };
 
+type SoleCredit = { text: string; locator: FragmentLocator };
+
 export type ParsedHtmlResult = {
   creditEvidenceInterrupted?: boolean;
   /** FU-09 only. Internal proof for one retained pair, never a public path. */
@@ -105,7 +108,7 @@ export type ParsedHtmlResult = {
   sectionsWithProgrammes?: StructuredSection[];
   checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
   /** FU-09 only. A relative credit anchor cannot repair a damaged identity. */
-  hasCreditIdentity?: (clean: StructuredDocument) => boolean;
+  hasCreditIdentity?: (clean: StructuredDocument, sole?: SoleCredit) => boolean;
   checkCourseSections?: (clean: StructuredDocument) => {
     interrupted: Set<string>;
     fields: Set<ExtractedFieldName>;
@@ -1713,6 +1716,36 @@ function formatRow(values: string[]): string {
     : values.join(" | ");
 }
 
+// The sole citation must cover precisely one unextended pair in both
+// readings. A repeated amount in an unrelated note cannot prove the offset.
+function standaloneCreditRow(
+  original: StructuredSection[],
+  clean: StructuredDocument,
+  { text, locator }: SoleCredit,
+) {
+  const { selector, startOffset, endOffset } = locator;
+  if (!selector) return false;
+  for (const section of original) {
+    const pair = section.pairs.find((p) => p.selector === selector);
+    const anchor = pair?.htmlValueAnchor;
+    if (!pair || !anchor || pair.value !== text) continue;
+    const line = `${pair.label}: ${text}`;
+    const start = startOffset - anchor.column;
+    const retained = clean.sections.find((s) => s.id === section.id);
+    return Boolean(
+      anchor.column === pair.label.length + 2 &&
+        section.lines[anchor.lineIndex] === line &&
+        retained &&
+        start >= 0 &&
+        retained.text.slice(start, endOffset) === line &&
+        (start === 0 || retained.text[start - 1] === "\n") &&
+        (endOffset === retained.text.length ||
+          retained.text[endOffset] === "\n"),
+    );
+  }
+  return false;
+}
+
 // Compare the entire original row, including text that a later DOM or PII
 // pass may remove. Only sanitized pairs are used for academic fields.
 function captureCourseRows(
@@ -1766,6 +1799,7 @@ function captureCourseRows(
     }
   }
   const creditRows = new Map<string, string>();
+  let simpleRows = true;
   const displacedPeriods = new Set<HTMLElement>();
   let displacedCredits = false;
   let creditRow: CourseCreditRow | undefined;
@@ -1842,7 +1876,21 @@ function captureCourseRows(
       const label = normalizePiiLabel(key.text);
       const anchor = `${selector}|${label}`;
       const value = cells[index + 1];
-      if (matchesAny(label, rules.creditLabels)) {
+      const credit = matchesAny(label, rules.creditLabels);
+      if (!credit && !matchesAny(label, rules.labels)) continue;
+      // Only a separate, absolute two-cell row can stand on a labelled ID
+      // alone. A compacted, spanning or mixed row needs the full identity.
+      simpleRows &&= Boolean(
+        selector &&
+          !displaced &&
+          cells.length === 2 &&
+          physical.length === 2 &&
+          row.children.length === 2 &&
+          value?.node.tagName === "TD" &&
+          !row.closest("[hidden]") &&
+          !row.querySelector("[colspan], [headers], [hidden]"),
+      );
+      if (credit) {
         tables.add(table);
         if (!value || privateRows.has(row) || creditRows.has(anchor))
           incompleteCredits = true;
@@ -1853,7 +1901,6 @@ function captureCourseRows(
         }
         continue;
       }
-      if (!matchesAny(label, rules.labels)) continue;
       tables.add(table);
       if (!value) {
         ambiguous = true;
@@ -1881,9 +1928,20 @@ function captureCourseRows(
       originals.set(anchor, value.text);
     }
   }
+  const creditTable = tables.size === 1 ? [...tables][0] : undefined;
+  // A span in a preceding row can shift even two adjacent cells. Inspect
+  // it before that row can disappear with a private contact.
+  const simpleCard = Boolean(
+    simpleRows &&
+      creditTable &&
+      creditRows.size === 1 &&
+      !incompleteCredits &&
+      !creditTable.querySelector("[rowspan]"),
+  );
   const checkIdentity = (
     pairs: KeyValuePair[],
     requireSelector: boolean,
+    standalone = false,
   ): QualityIssue | null => {
     if (multipleCodes || codes.size > 1)
       return { field: "code", reason: "multiple_course_codes" };
@@ -1901,7 +1959,9 @@ function captureCourseRows(
       )
     )
       return { field: "code", reason: "unlocatable_evidence" };
-    return rules.validate(identity);
+    // Keep the title issue for the card and AR-13. Only the exact citation
+    // from the single original credit row can use this narrower proof.
+    return rules.validate(identity, standalone && simpleCard);
   };
   const checkCourseRows = (clean: StructuredDocument): QualityIssue | null => {
     if (multipleCodes || codes.size > 1)
@@ -1933,7 +1993,7 @@ function captureCourseRows(
     displacedPeriod,
     interruptedCredits: displacedCredits || displacedPeriod,
     courseCode: !multipleCodes && codes.size === 1 ? [...codes][0] : undefined,
-    creditTable: tables.size === 1 ? [...tables][0] : undefined,
+    creditTable,
     creditRow:
       !incompleteCredits && creditRows.size === 1 && tables.size === 1
         ? creditRow
@@ -3062,10 +3122,11 @@ export function parseHtmlDocument(
     ...(courseRows
       ? {
           checkCourseRows: courseRows.checkCourseRows,
-          hasCreditIdentity: (clean: StructuredDocument) =>
+          hasCreditIdentity: (clean: StructuredDocument, sole?: SoleCredit) =>
             courseRows.checkIdentity(
               clean.sections.flatMap((section) => section.pairs),
               !courseCreditAnchor,
+              sole && standaloneCreditRow(finalizedSections, clean, sole),
             ) === null,
         }
       : {}),
