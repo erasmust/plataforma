@@ -75,10 +75,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.7");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.7");
+    expect(lodzExtractionProfile.version).toBe("1.3.8");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.8");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.7",
+      "lodz-sylabus-html-norm@1.3.8",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,7 +95,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.7",
+      "rules@1.0.0+lodz-sylabus-html@1.3.8",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
