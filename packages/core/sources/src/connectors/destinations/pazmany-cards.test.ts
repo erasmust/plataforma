@@ -134,6 +134,8 @@ describe("private FU-06 course boundaries", () => {
   );
 
   it.each([
+    "ECTS credit value is listed in the annex.",
+    "The ECTS credit value is listed in the annex.",
     "Credits are awarded after submitting the project.",
     "Credits and 40 study hours are listed in the annex.",
     "Credit points or 3 group projects are required.",
@@ -159,6 +161,43 @@ describe("private FU-06 course boundaries", () => {
     ]);
     expect(result.fragments).toEqual([]);
   });
+
+  it.each([
+    ["ECTS credit value is listed in the annex.", false],
+    ["The ECTS credit value is listed in the annex.", false],
+    ["ects credit value + 4 ects (elective)", true],
+    ["ects credit value or 4 CP for the optional track", true],
+  ] as const)(
+    "limits the effect of removing %s to its own card",
+    async (row, review) => {
+      const result = await extract([
+        [
+          ...first.slice(0, -1),
+          "COURSE DESCRIPTION",
+          "Evidencia.",
+          `${row} LECTURER: FICTICIO`,
+        ],
+        [...second.slice(0, 3), "ECTS CREDIT VALUE: 6", ...second.slice(4)],
+      ]);
+      expect(result.qualityReport.privateCourseCatalogue).toBe(true);
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments).toEqual([]);
+      expect(JSON.stringify(result)).not.toContain("FICTICIO");
+      const cards = result.privateCourseCards;
+      expect(cards?.map((card) => card.quality.needsReview)).toEqual([
+        review,
+        false,
+      ]);
+      expect(
+        cards?.map((card) => card.quotes.filter((q) => q.field === "credits")),
+      ).toEqual([
+        review
+          ? []
+          : [{ field: "credits", page: 1, text: "ECTS CREDIT VALUE: 3" }],
+        [{ field: "credits", page: 2, text: "ECTS CREDIT VALUE: 6" }],
+      ]);
+    },
+  );
 
   it.each([
     ["/ CFU", true],

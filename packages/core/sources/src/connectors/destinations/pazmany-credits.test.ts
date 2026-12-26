@@ -180,6 +180,80 @@ describe("FU-06 · single-course PDF credits", () => {
   );
 
   it.each([
+    "ECTS credit value is listed in the annex.",
+    "The ECTS credit value is listed in the annex.",
+    "ECTS CREDIT VALUE DEPENDS ON 2 PROJECTS.",
+    "ects credit value and 40 study hours appear in the summary.",
+  ])(
+    "keeps the original credit span with visible or removed prose: %s",
+    async (prose) => {
+      const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
+      const startOffset = [...course, credit].join("\n").lastIndexOf("3");
+      const clean = await normalize([rows]);
+      expect.assert(clean);
+      for (const removed of [false, true]) {
+        const line = removed ? `${prose} LECTURER: FICTICIO` : prose;
+        const pages = [[...rows, line]];
+        const result = await extractPages(pages);
+        expect(result.fields.credits).toMatchObject({
+          value: "3",
+          system: "ECTS",
+        });
+        expect(result.qualityReport.needsReview).toBe(false);
+        expect(
+          result.fragments.filter((f) => f.field === "credits"),
+        ).toMatchObject([
+          {
+            text: "3",
+            locator: {
+              page: 1,
+              section: null,
+              startOffset,
+              endOffset: startOffset + 1,
+            },
+          },
+        ]);
+        if (removed) {
+          expect(JSON.stringify(result)).not.toContain("FICTICIO");
+          expect(await normalize(pages)).toBe(clean);
+        } else {
+          expect(result.fields.contents).toContain(prose);
+        }
+      }
+    },
+  );
+
+  it.each([
+    "+ 4 ects (elective)",
+    "or 4 / 3 CP for the optional track",
+    "and 4 ECTS [alternative]",
+  ])(
+    "retains a lowercase declaration even after staff removal: %s",
+    async (value) => {
+      const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
+      const line = `ects credit value ${value}`;
+      for (const removed of [false, true]) {
+        const pages = [
+          [...rows, removed ? `${line} LECTURER: FICTICIO` : line],
+        ];
+        const result = await extractPages(pages);
+        expect(result.fields.credits).toBeNull();
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(
+          result.fragments
+            .filter((f) => f.field === "credits")
+            .map((f) => f.text),
+        ).toEqual(removed ? [] : ["3", value]);
+        if (removed) {
+          const text = await normalize(pages);
+          expect(text).toContain('{"declarations":[[true,false]]}');
+          expect(JSON.stringify(result) + text).not.toContain("FICTICIO");
+        }
+      }
+    },
+  );
+
+  it.each([
     "Credits are awarded after submitting the project.",
     "Credits and 40 study hours are listed in the annex.",
     "ECTS credits or 2 projects may be required.",
@@ -235,6 +309,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "CREDITS = TBD",
     "ECTS CREDIT VALUE not available",
     "ECTS CREDIT VALUE TBD",
+    "ects credit value: undetermined",
     "ECTS CREDITS",
   ])("does not dismiss a doubtful declaration as prose: %s", async (line) => {
     const result = await extract(credit, line);
