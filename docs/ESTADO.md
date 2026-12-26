@@ -6,6 +6,8 @@
 
 ## Siguiente paso
 
+**Demostración de Inicio (M6-03b, #513).** Comprobar en CI que dos cuentas pueden preparar escenarios simultáneos con fuentes propias y que el recorrido de Mis propuestas llega al reintento de guardado de #499.
+
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
@@ -154,6 +156,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 26/12/2026 · I1-11 (#21). Brno, Milán y Łódź cotejan las declaraciones de idioma y señalan las condiciones o discrepancias para revisión. Łódź contrasta los periodos de secciones independientes. Milán localiza el crédito junto a «1st semester» aunque una nota anterior repita la cifra. Distingue cambios de semestre y omite notas tras un rótulo docente hasta que se acreditan de nuevo las columnas y una asignatura. Si después de los créditos de otra asignatura aparece un nuevo título sin código, Milán pide revisión ante cifras contradictorias. Solo se usaron fichas ficticias.
+- 26/12/2026 · M6-03b (#513). Cada escenario ficticio de Inicio usa el UUID completo expresado en letras y su propio dominio de prueba. Se comprueban dos UUID con el mismo prefijo y dos cuentas que preparan sus escenarios a la vez.
 - 26/12/2026 · S-23 (#496). El primer ejercicio cuenta las llamadas cuyo resultado o excepción comprueba la prueba. Se documenta cómo ejecutar ambas baterías con una instalación exclusiva.
 - 26/12/2026 · M6-11 e I2-10 (#499). Si se pierde la respuesta al guardar, el reintento recupera la misma versión. Tras editar y guardar el borrador, crea una nueva sin atribuirle el éxito de la anterior.
 - 26/12/2026 · I1-01 (#495). La cola cuenta cada intento una sola vez. Si falla el aviso síncrono, el error llega a quien ejecutó la cola y se conserva el resultado del trabajo.
@@ -162,4 +165,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-11 (#497). Al cambiar la selección, Mis propuestas conserva el balance del borrador y recalcula qué asignaturas faltan. Si no se pueden comprobar las ediciones o sus créditos, omite la cifra.
 - 26/12/2026 · M6-13 (#491). La prueba del selector comprueba el orden de las tres asignaturas conservadas, su código y título cuando constan y la ausencia de créditos acreditados. Solo identifica como ajena al plan la asignatura de otro plan.
 - 26/12/2026 · M6-06 (#489). Playwright espera la foto de cada escena y comprueba que todas las imágenes de la cabecera se cargan con al menos 1920 píxeles de ancho.
-- 26/12/2026 · M7-04 (#418). La barra lateral, el menú móvil y la paleta reúnen Inicio, Destinos, Plan de estudios, Calendario y Fuentes. Fuentes abre el catálogo público o el grado del perfil si se comprueba su universidad. La paleta conserva el contraste al abrirse.
