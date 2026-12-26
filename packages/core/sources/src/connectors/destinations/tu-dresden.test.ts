@@ -5505,15 +5505,20 @@ describe("FU-08 · staff protection after independent evidence", () => {
     [
       ["Häufigkeit des Moduls: Im Wintersemester"],
       ["Modulnummer: SYN42", "Modulname: Testmodul"],
-    ].map((rows) => ({ rows })),
+    ].flatMap((rows) =>
+      [
+        "MarkerX is the responsible lecturer.",
+        "MarkerX hält die Vorlesung.",
+      ].map((subject) => ({ rows, subject })),
+    ),
   )(
-    "does not consume an independent section before a subject in $rows",
-    async ({ rows }) => {
+    "does not consume an independent section $rows before $subject",
+    async ({ rows, subject }) => {
       const { result } = await check([
         rows.length === 1
           ? [...header, ...staff, ...topic, ...rows]
           : [...staff, ...rows],
-        ["Inhalte", "MarkerX is the responsible lecturer."],
+        ["Inhalte", subject],
       ]);
       if (rows.length === 1)
         expect(result.fields.period).toBe("Im Wintersemester");

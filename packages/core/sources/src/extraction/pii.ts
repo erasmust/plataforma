@@ -709,9 +709,10 @@ function wrappedNameSuffixes(
           // either side, including earlier rows in the same match.
           const next = starts[j + 1];
           if (current.independent && next !== undefined && next < end) {
-            const rest = text.slice(next, end);
-            const nested = suffix.exec(rest);
-            if (nested?.index === 0 && nested[0].length === rest.length)
+            // Some predicates require a following object by lookahead.
+            // Retain that context, but insist on the original end offset.
+            const nested = suffix.exec(text.slice(next));
+            if (nested?.index === 0 && next + nested[0].length === end)
               continue;
           }
           const spans = found.get(current.id) ?? new Map<number, TextRange>();
