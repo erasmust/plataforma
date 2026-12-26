@@ -18,19 +18,21 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.7";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.8";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
-const SLASH_SUFFIX = String.raw`\s*/\s*(?:[-‐‑]\s*)?`;
+// PDF fonts can map the slash and the optional hyphen to different glyphs.
+const SLASH_SUFFIX = String.raw`\s*[/⁄∕／]\s*(?:[\p{Dash}\u00ad]\s*)?`;
 const FEMININE_SUFFIX = String.raw`(?:in|\(in\)|${SLASH_SUFFIX}in(?:nen)?)?`;
 const RESPONSIBLE_SUFFIX = String.raw`(?:er(?:${SLASH_SUFFIX}e)?|e(?:\(r\)|${SLASH_SUFFIX}r)?)`;
 const GERMAN_LECTURER_LABEL = `Dozent${FEMININE_SUFFIX}`;
 const GERMAN_STAFF_LABEL = new RegExp(
   String.raw`(?:Verantwortlich${RESPONSIBLE_SUFFIX}(?:\s+${GERMAN_LECTURER_LABEL})?|Modulverantwortlich${RESPONSIBLE_SUFFIX}|Ansprechpartner${FEMININE_SUFFIX})`,
+  "u",
 );
 const GERMAN_STAFF_HEADING = new RegExp(
   String.raw`^${GERMAN_STAFF_LABEL.source}(?=$|[\s:])\s*:?\s*`,
-  "i",
+  "iu",
 );
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})`;
 const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)`;
@@ -335,10 +337,10 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // Staff lists can continue under a reprinted heading. Within the list
     // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
-    pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "i")],
+    pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "iu")],
     pdfInlineNameSuffix: new RegExp(
       String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
-      "i",
+      "iu",
     ),
     pdfAcademicPrefix: (line) =>
       ACADEMIC_TOPICS.test(line) ||
@@ -370,12 +372,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       /^Responsible(?:\s+lecturer)?$/i,
       /^Lecturer(?:s)?$/i,
       /^Module\s+responsible$/i,
-      new RegExp(`^${GERMAN_INLINE_STAFF_LABEL}$`, "i"),
+      new RegExp(`^${GERMAN_INLINE_STAFF_LABEL}$`, "iu"),
     ],
     inlineLinePatterns: [
       /^Responsible(?:\s+lecturer)?\s+\S/i,
       /^lecturer(?:\s+\S*@|\s*$)/,
-      new RegExp(String.raw`^${GERMAN_INLINE_STAFF_LABEL}\s+[^\s:：]`, "i"),
+      new RegExp(String.raw`^${GERMAN_INLINE_STAFF_LABEL}\s+[^\s:：]`, "iu"),
     ],
     personalUrlPatterns: [
       /https?:\/\/tu-dresden\.de\/[^\s"'<>)]*(?:mitarbeiter|staff|professur\/[^\s"'<>)]*\/team)[^\s"'<>)]*/i,
