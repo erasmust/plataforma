@@ -1632,6 +1632,70 @@ describe("FU-08 · qualified teaching language", () => {
   const englishDeclaration = "The language of instruction is English";
   const englishCondition = "if enough participants speak English.";
 
+  it.each(["ficticio@example.test", "Tel: +49 123 456 7890"])(
+    "keeps both literal sides of an inline contact (%s)",
+    async (contact) => {
+      await checkConditionalLanguage(
+        [[methods, `${declaration}, ${contact} ${condition}`]],
+        [
+          { page: 1, text: declaration },
+          { page: 1, text: condition },
+        ],
+      );
+    },
+  );
+
+  it("checks all inherited pages even when the middle page has only a contact", async () => {
+    await checkConditionalLanguage(
+      [["Lehrsprache", "Englisch"], ["ficticio@example.test"], [condition]],
+      [
+        { page: 1, text: "Englisch" },
+        { page: 3, text: condition },
+      ],
+    );
+  });
+
+  it("reads a qualifier and its abbreviated condition over three pages", async () => {
+    const tail = "Teilnehmende aus dem Ausland anwesend sind.";
+    await checkConditionalLanguage(
+      [[methods, declaration], ["wenn bspw."], [tail]],
+      [
+        { page: 1, text: declaration },
+        { page: 2, text: "wenn bspw." },
+        { page: 3, text: tail },
+      ],
+    );
+  });
+
+  it("does not affirm a value assembled across a redaction", async () => {
+    const start = "Die Unterrichtssprache ist";
+    const { result } = await checkPdfEvidence(
+      [[methods, `${start} ficticio@example.test Englisch.`]],
+      [
+        { page: 1, text: start },
+        { page: 1, text: "Englisch." },
+      ],
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+  });
+
+  it("keeps a completed declaration independent of a later academic condition", async () => {
+    const { result } = await checkPdfEvidence(
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["Labs run if enrollment permits."],
+      ],
+      [{ page: 1, text: "English" }],
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.doubtfulFields).not.toContainEqual(
+      expect.objectContaining({ field: "languages" }),
+    );
+  });
+
   it.each([
     [methods, declaration, condition],
     [methods, `${declaration},`, condition],
