@@ -159,16 +159,18 @@ function labelText(
 
 const numberedTitle = /^\d+\s*[-–—]\s*\p{L}/u;
 type CourseRules = NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>;
+type ProgrammeOwner = "foreign" | "foreignWithCredits" | "local" | "uncertain";
 
 // A column heading may govern more than one body, but the identity of
 // an individual course never carries over into the next row group.
 function rowOwner(
   cells: string[],
-  column: number,
+  columns: { course: number; credits: number },
+  previous: ProgrammeOwner,
   rules: CourseRules,
   courseCode: string | undefined,
   fields: ConnectorExtractionProfile["fields"],
-) {
+): ProgrammeOwner {
   const identity = (key: string) =>
     rules.labels.some((pattern) => pattern.test(key));
   const annotation = (key: string) =>
@@ -181,10 +183,12 @@ function rowOwner(
   const first = normalizePiiLabel(cells[0] ?? "");
   const pairs = identity(first) || annotation(first);
   const subjects = new Set<string>();
+  let hasCredits = false;
+  let hasTitle = false;
   if (!pairs) {
     // An incomplete grid record ends the previous exclusion. Only an
     // intact prefix can establish a foreign identity.
-    const record = cells[column] ?? "";
+    const record = cells[columns.course] ?? "";
     const { codes, multiple } = rules.inspectCodes(record);
     const code = codes[0];
     if (
@@ -195,6 +199,7 @@ function rowOwner(
     )
       return "uncertain";
     subjects.add(code);
+    hasCredits = !!cells[columns.credits];
   }
   for (let i = 0; i < cells.length; i += 2) {
     const key = normalizePiiLabel(cells[i] ?? "");
@@ -208,6 +213,8 @@ function rowOwner(
         numberedTitle.test(value.replace(/\s+/g, ""))
       )
         return "uncertain";
+      if (rules.creditLabels.some((pattern) => pattern.test(key)))
+        hasCredits = true;
       continue;
     }
     if (!value) return "uncertain";
@@ -217,7 +224,10 @@ function rowOwner(
       labelPattern?.test(key),
     );
     // A standalone title can carry a year without changing the ID.
-    if (!rule) continue;
+    if (!rule) {
+      hasTitle = true;
+      continue;
+    }
     // A code reconstructed across a break can veto, never prove ownership.
     const literal = rule.valuePattern
       ? rule.valuePattern.exec(value)?.[1]
@@ -226,10 +236,16 @@ function rowOwner(
     if (rule.valuePattern && !/\p{L}/u.test(value)) return "uncertain";
     subjects.add(codes[0]);
   }
-  if (!subjects.size) return;
-  return courseCode && subjects.size === 1 && !subjects.has(courseCode)
-    ? "foreign"
-    : "local";
+  if (subjects.size) {
+    if (!courseCode || subjects.size !== 1 || subjects.has(courseCode))
+      return "local";
+    return hasCredits ? "foreignWithCredits" : "foreign";
+  }
+  // A title can complete an explicit ID. Once credits have been declared,
+  // a title without a fresh ID may start a different course.
+  if (hasTitle && previous === "foreignWithCredits") return "uncertain";
+  if (hasCredits && previous === "foreign") return "foreignWithCredits";
+  return previous;
 }
 
 // A horizontal rule is a declaration boundary inside a value, but an
@@ -265,11 +281,11 @@ function markInertProgramme(
   if (!rules || !table.sourceCodeLocation?.endTag) return;
   const headings: Element[] = [];
   const foreignRows: Element[] = [];
-  let courseColumn = -1;
+  const columns = { course: -1, credits: -1 };
   for (const group of elements(table)) {
     if (!/^(?:thead|tbody|tfoot)$/.test(group.tagName) || excluded(group))
       continue;
-    let foreign = false;
+    let owner: ProgrammeOwner = "uncertain";
     for (const row of elements(group)) {
       if (row.tagName !== "tr" || excluded(row)) continue;
       const cells = elements(row);
@@ -287,26 +303,32 @@ function markInertProgramme(
         header.appendChild(column);
       }
       if (labels.length !== cells.length) {
-        foreign = false;
+        owner = "uncertain";
         continue;
       }
       if (rules.isProgrammeHeader(header)) {
         headings.push(row);
-        courseColumn = labels.findIndex((key) =>
+        columns.course = labels.findIndex((key) =>
           rules.labels.some((pattern) => pattern.test(normalizePiiLabel(key))),
         );
-        foreign = false;
+        columns.credits = labels.findIndex((key) =>
+          rules.creditLabels.some((pattern) =>
+            pattern.test(normalizePiiLabel(key)),
+          ),
+        );
+        owner = "uncertain";
         continue;
       }
-      const owner = rowOwner(
+      owner = rowOwner(
         labels,
-        courseColumn,
+        columns,
+        owner,
         rules,
         courseCode,
         profile.fields,
       );
-      if (owner) foreign = owner === "foreign";
-      if (foreign) foreignRows.push(row);
+      if (owner === "foreign" || owner === "foreignWithCredits")
+        foreignRows.push(row);
     }
   }
   if (!headings.length) return;
