@@ -118,33 +118,48 @@ function journey(
       review.instructionsVerifiedAt === source.instructionsVerifiedAt
         ? task.evidence
         : null;
-    return { ...task, evidence, review, conflictingReviews };
+    // Se enriquece la lectura privada ya emitida, sin crear otra identidad de tarea.
+    return Object.assign(task, { evidence, review, conflictingReviews });
   }
   return { ...tasks, resume };
 }
 
 function completeAndReopen(
-  update: ReturnType<typeof journey>["update"],
+  { prepare, read, update }: ReturnType<typeof journey>,
   stage: Link["stage"],
   now: Date,
 ) {
-  expect(update(owner, stage, now, 0, complete)).toBe("updated");
+  expect(
+    update(owner, stage, now, prepare(read(owner, stage, now), complete)),
+  ).toBe("updated");
   const remindAt = now.getTime() + 1;
-  expect(update(owner, stage, now, 1, { kind: "reopen", remindAt })).toBe(
-    "updated",
-  );
+  expect(
+    update(
+      owner,
+      stage,
+      now,
+      prepare(read(owner, stage, now), { kind: "reopen", remindAt }),
+    ),
+  ).toBe("updated");
   return new Date(remindAt);
 }
 
 describe("M5-05 · itinerario ficticio de una estancia", () => {
   it("retoma la llegada tras una incidencia y reabre el regreso al perder la fuente", () => {
-    const { read, update, resume } = journey();
+    const { prepare, read, update, resume } = journey();
     const links = [guide, back];
     const reviews = [
       ...reviewSemester(guide, "2031-1", links, () => 200),
       ...reviewSemester(back, "2031-1", links, () => 200),
     ];
-    expect(update(owner, "choice", choice, 0, complete)).toBe("updated");
+    expect(
+      update(
+        owner,
+        "choice",
+        choice,
+        prepare(read(owner, "choice", choice), complete),
+      ),
+    ).toBe("updated");
     const selected = read(owner, "choice", choice);
     expect(selected).toMatchObject({
       action: "compare-options",
@@ -155,12 +170,24 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     });
 
     expect(
-      update(owner, "arrival", arrival, 0, {
-        kind: "schedule",
-        remindAt: stay.getTime(),
-      }),
+      update(
+        owner,
+        "arrival",
+        arrival,
+        prepare(read(owner, "arrival", arrival), {
+          kind: "schedule",
+          remindAt: stay.getTime(),
+        }),
+      ),
     ).toBe("updated");
-    expect(update(owner, "incident", arrival, 0, complete)).toBe("updated");
+    expect(
+      update(
+        owner,
+        "incident",
+        arrival,
+        prepare(read(owner, "incident", arrival), complete),
+      ),
+    ).toBe("updated");
     const incident = read(owner, "incident", stay);
     expect(incident).toMatchObject({
       action: "collect-evidence",
@@ -179,11 +206,18 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       review: { reviewer: "team", instructionsVerifiedAt: "2031-01-10" },
       pending: pending("registration"),
     });
-    expect(update(owner, "arrival", stay, resumed.revision, complete)).toBe(
+    expect(update(owner, "arrival", stay, prepare(resumed, complete))).toBe(
       "updated",
     );
 
-    expect(update(owner, "return", departure, 0, complete)).toBe("updated");
+    expect(
+      update(
+        owner,
+        "return",
+        departure,
+        prepare(read(owner, "return", departure), complete),
+      ),
+    ).toBe("updated");
     const closed = resume(owner, "return", departure, "2031-1", reviews);
     expect(closed).toMatchObject({
       action: "review-documents",
@@ -209,10 +243,15 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     });
     const remindAt = followUp.getTime() + 1000;
     expect(
-      update(owner, "return", followUp, changed.revision, {
-        kind: "reopen",
-        remindAt,
-      }),
+      update(
+        owner,
+        "return",
+        followUp,
+        prepare(changed, {
+          kind: "reopen",
+          remindAt,
+        }),
+      ),
     ).toBe("updated");
     const later = new Date(remindAt);
     expect(resume(owner, "return", later, "2031-2", history)).toEqual({
@@ -239,13 +278,15 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     (stage, now, evidence, procedure) => {
       const links = structuredClone(sources);
       const link = links[stage];
-      const { resume, update, read } = journey({
+      const { prepare, resume, update, read } = journey({
         links,
         instructions: guidance,
       });
       const first = reviewSemester(link, "2031-1", [link], () => 200);
       const originalDate = sources[stage].instructionsVerifiedAt;
-      expect(update(owner, stage, now, 0, complete)).toBe("updated");
+      expect(
+        update(owner, stage, now, prepare(read(owner, stage, now), complete)),
+      ).toBe("updated");
       expect(resume(owner, stage, now, "2031-1", first)).toMatchObject({
         completedAt: now.getTime(),
         evidence,
@@ -253,7 +294,15 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       });
       const remindAt = followUp.getTime() + 1;
       expect(
-        update(owner, stage, followUp, 1, { kind: "reopen", remindAt }),
+        update(
+          owner,
+          stage,
+          followUp,
+          prepare(read(owner, stage, followUp), {
+            kind: "reopen",
+            remindAt,
+          }),
+        ),
       ).toBe("updated");
       const later = new Date(remindAt);
       const reopened = read(owner, stage, later);
@@ -373,12 +422,17 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
   ] as const)(
     "conserva el recordatorio sin recuperar una cita sin respaldo ante %s con %o",
     (status, change, calls) => {
-      const { resume, update } = journey();
+      const { prepare, resume, update, read } = journey();
       expect(
-        update(owner, "arrival", arrival, 0, {
-          kind: "schedule",
-          remindAt: followUp.getTime(),
-        }),
+        update(
+          owner,
+          "arrival",
+          arrival,
+          prepare(read(owner, "arrival", arrival), {
+            kind: "schedule",
+            remindAt: followUp.getTime(),
+          }),
+        ),
       ).toBe("updated");
       const south = { ...guide, campus: "south" };
       const other = { ...guide, institution: "beta" };
@@ -433,7 +487,8 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     "retira la cita en ambos órdenes si las revisiones discrepan por %s",
     (_, change, response) => {
       for (const stage of ["arrival", "return"] as const) {
-        const { resume, update, read } = journey();
+        const target = journey();
+        const { resume, read } = target;
         const link = sources[stage];
         const reviews = [
           ...reviewSemester(link, "2031-2", [link], () => 200),
@@ -457,7 +512,7 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
             review: undefined,
           });
         }
-        const due = completeAndReopen(update, stage, followUp);
+        const due = completeAndReopen(target, stage, followUp);
         const reopened = read(owner, stage, due);
         expect(reopened).toMatchObject({
           reminderDue: true,
@@ -482,7 +537,8 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
   it.each(["arrival", "return"] as const)(
     "en %s las revisiones equivalentes con ámbito mínimo o ampliado coinciden en ambos órdenes",
     (stage) => {
-      const { resume, update } = journey();
+      const target = journey();
+      const { resume } = target;
       const link = sources[stage];
       const scope = { ...destination, stage };
       const minimal = reviewSemester(scope, "2031-1", [link], () => 200);
@@ -491,7 +547,7 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
       expect(reviews).toHaveLength(2);
       const histories = [reviews, reviews.toReversed()];
       const original = structuredClone(histories);
-      const due = completeAndReopen(update, stage, departure);
+      const due = completeAndReopen(target, stage, departure);
       for (const history of histories) {
         const result = resume(owner, stage, due, "2031-1", history);
         expect(result).toMatchObject({
@@ -535,7 +591,14 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     const reviews = shared.flatMap((link) =>
       reviewSemester(link, "2031-1", shared, () => 200),
     );
-    expect(north.update(owner, "choice", choice, 0, complete)).toBe("updated");
+    expect(
+      north.update(
+        owner,
+        "choice",
+        choice,
+        north.prepare(north.read(owner, "choice", choice), complete),
+      ),
+    ).toBe("updated");
     expect(south.read(owner, "choice", choice).completedAt).toBeNull();
     const stages = [
       ["arrival", arrival, welcome, "registration"],
@@ -544,7 +607,14 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
     for (const [stage, now, northEvidence, procedure] of stages) {
       const due = new Date(now.getTime() + 1000);
       const later = due.getTime() + 1000;
-      expect(north.update(owner, stage, now, 0, complete)).toBe("updated");
+      expect(
+        north.update(
+          owner,
+          stage,
+          now,
+          north.prepare(north.read(owner, stage, now), complete),
+        ),
+      ).toBe("updated");
       const initial = south.resume(owner, stage, now, "2031-1", reviews);
       expect(initial).toMatchObject({
         responsible: owner.userId,
@@ -555,12 +625,19 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
         review: { campus: "south" },
         pending: pending(procedure),
       });
-      expect(south.update(owner, stage, now, 0, complete)).toBe("updated");
       expect(
-        north.update(owner, stage, now, 1, {
-          kind: "reopen",
-          remindAt: due.getTime(),
-        }),
+        south.update(owner, stage, now, south.prepare(initial, complete)),
+      ).toBe("updated");
+      expect(
+        north.update(
+          owner,
+          stage,
+          now,
+          north.prepare(north.read(owner, stage, now), {
+            kind: "reopen",
+            remindAt: due.getTime(),
+          }),
+        ),
       ).toBe("updated");
       expect(south.resume(owner, stage, now, "2031-1", reviews)).toEqual({
         ...initial,
@@ -568,10 +645,15 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
         completedAt: now.getTime(),
       });
       expect(
-        south.update(owner, stage, now, 1, {
-          kind: "reopen",
-          remindAt: later,
-        }),
+        south.update(
+          owner,
+          stage,
+          now,
+          south.prepare(south.read(owner, stage, now), {
+            kind: "reopen",
+            remindAt: later,
+          }),
+        ),
       ).toBe("updated");
       expect(north.resume(owner, stage, due, "2031-1", reviews)).toMatchObject({
         responsible: owner.userId,
@@ -600,7 +682,7 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
   it.each(["arrival", "return"] as const)(
     "la revisión del equipo no da acceso ajeno ni prolonga la titularidad en %s",
     (stage) => {
-      const { resume, update } = journey();
+      const { prepare, resume, update, read } = journey();
       const link = sources[stage];
       const reviews = reviewSemester(link, "2031-2", [link], () => 200);
       const peer = { ...owner, userId: "peer-320" };
@@ -614,12 +696,20 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
           scopeId: null,
         })),
       };
-      expect(update(owner, stage, followUp, 0, complete)).toBe("updated");
+      expect(
+        update(
+          owner,
+          stage,
+          followUp,
+          prepare(read(owner, stage, followUp), complete),
+        ),
+      ).toBe("updated");
       const reopen = {
         kind: "reopen",
         remindAt: expires.getTime() + 1000,
       } as const;
       const before = new Date(expires.getTime() - 1);
+      const operation = prepare(read(owner, stage, before), reopen);
       for (const [actor, now] of [
         [peer, before],
         [team, before],
@@ -628,7 +718,7 @@ describe("M5-05 · itinerario ficticio de una estancia", () => {
         expect(() => resume(actor, stage, now, "2031-2", reviews)).toThrow(
           "forbidden",
         );
-        expect(() => update(actor, stage, now, 1, reopen)).toThrow("forbidden");
+        expect(() => update(actor, stage, now, operation)).toThrow("forbidden");
       }
       expect(resume(owner, stage, before, "2031-2", reviews)).toMatchObject({
         revision: 1,
