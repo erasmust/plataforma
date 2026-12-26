@@ -19,6 +19,16 @@ const planPairs = (pairs: string) =>
   inertPlan(
     `${planGrid}<tbody>${pairs}${row("Credits (CFU)", "8.00")}</tbody>`,
   );
+function planAfterForeign(subject: string, courseFirst = false) {
+  const headings = courseFirst
+    ? "<th>Course</th><th>Programme</th>"
+    : "<th>Programme</th><th>Course</th>";
+  const record = (value: string) =>
+    courseFirst ? row(value, "Plan B") : row("Plan B", value);
+  return inertPlan(
+    `<thead><tr>${headings}</tr></thead><tbody>${record("045678 - OTHER MODULE")}${record(subject)}${row("Credits (CFU)", "8.00")}</tbody>`,
+  );
+}
 const site =
   '<section aria-label="Site information"><header><h2>Site</h2><p>Cfu: 8.00</p></header>';
 const ownSection =
@@ -215,6 +225,24 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
           "</section></section>",
         ],
         [inertPlan(planGrid + ownFacts), "</section>"],
+        [planAfterForeign("012<br>345 - FIRST MODULE"), "</section>"],
+        [planAfterForeign("0 <br> 12345 - FIRST MODULE", true), "</section>"],
+        [planAfterForeign("01<br>23<br>45 - FIRST MODULE"), "</section>"],
+        [planAfterForeign("06789<br>0 - THIRD MODULE", true), "</section>"],
+        [planAfterForeign("012345 - FIRST MODULE", true), "</section>"],
+        [planAfterForeign("FIRST MODULE"), "</section>"],
+        [planAfterForeign("012 - FIRST MODULE"), "</section>"],
+        [planAfterForeign("045678 - OTHER MODULE 045678"), "</section>"],
+        [
+          planPairs(
+            foreignId +
+              row("ID Code", "UNKNOWN") +
+              row("Title", "FIRST MODULE"),
+          ),
+          "</section>",
+        ],
+        [planPairs(foreignId + row("Course", "FIRST MODULE")), "</section>"],
+        [planPairs(foreignId + row("ID Code", "0 <br> 12345")), "</section>"],
         [planPairs(row("ID Code", "012345") + datedTitle), "</section>"],
         [planPairs(foreignId + row("Code", "2026")), "</section>"],
         [planPairs(row("ID Code", "045<br>678") + datedTitle), "</section>"],
@@ -420,6 +448,8 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
   it.each([
     [courseHeader("5.00"), "</section></article>"],
     [outerSection("012345 - FIRST MODULE", "5.00"), closeSections],
+    [planAfterForeign("067890 - THIRD MODULE 2026"), "</section>"],
+    [planAfterForeign("067890 - THIRD MODULE 2026", true), "</section>"],
     [planPairs(foreignId + datedTitle), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2")), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2 2026")), "</section>"],
