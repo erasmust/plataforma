@@ -169,38 +169,48 @@ function rowOwner(
   courseCode: string | undefined,
   fields: ConnectorExtractionProfile["fields"],
 ) {
-  const subjects = new Set<string>();
-  // Labelled annotations (including the credit pair itself) can occupy
-  // the same cells as a grid record, in either column order.
+  const identity = (key: string) =>
+    rules.labels.some((pattern) => pattern.test(key));
+  const annotation = (key: string) =>
+    rules.annotationLabels?.some((pattern) => pattern.test(key)) ||
+    Object.values(fields).some((entries) =>
+      entries.some(({ labelPattern }) => labelPattern?.exec(key)?.[0] === key),
+    );
+  // Labelled pairs keep their own order even when the grid columns swap.
+  // Only a complete row of such pairs can continue the previous record.
   const first = normalizePiiLabel(cells[0] ?? "");
-  if (column >= 0 && !rules.labels.some((pattern) => pattern.test(first))) {
-    // A fresh record ends the previous exclusion even if its identity
-    // is incomplete. Only an intact prefix can establish a foreign ID.
+  const pairs = identity(first) || annotation(first);
+  const subjects = new Set<string>();
+  if (!pairs) {
+    // An incomplete grid record ends the previous exclusion. Only an
+    // intact prefix can establish a foreign identity.
     const record = cells[column] ?? "";
     const { codes, multiple } = rules.inspectCodes(record);
     const code = codes[0];
-    const annotation = Object.values(fields).some((entries) =>
-      entries.some(
-        ({ labelPattern }) => labelPattern?.exec(first)?.[0] === first,
-      ),
-    );
-    if (annotation) {
-      if (code) return "uncertain";
-    } else {
-      if (
-        !code ||
-        multiple ||
-        !numberedTitle.test(record) ||
-        !record.startsWith(code)
-      )
-        return "uncertain";
-      subjects.add(code);
-    }
+    if (
+      !code ||
+      multiple ||
+      !numberedTitle.test(record) ||
+      !record.startsWith(code)
+    )
+      return "uncertain";
+    subjects.add(code);
   }
   for (let i = 0; i < cells.length; i += 2) {
     const key = normalizePiiLabel(cells[i] ?? "");
-    if (!rules.labels.some((pattern) => pattern.test(key))) continue;
     const value = cells[i + 1] ?? "";
+    if (!identity(key)) {
+      if (!pairs) continue;
+      if (
+        !annotation(key) ||
+        !value ||
+        rules.inspectCodes(value).codes.length ||
+        numberedTitle.test(value.replace(/\s+/g, ""))
+      )
+        return "uncertain";
+      continue;
+    }
+    if (!value) return "uncertain";
     const { codes, multiple } = rules.inspectCodes(value, key);
     if (multiple) return "uncertain";
     const rule = fields.code?.find(({ labelPattern }) =>
@@ -220,6 +230,25 @@ function rowOwner(
   return courseCode && subjects.size === 1 && !subjects.has(courseCode)
     ? "foreign"
     : "local";
+}
+
+// A horizontal rule is a declaration boundary inside a value, but an
+// otherwise empty presentation row carries no new subject.
+function emptySeparator(
+  cells: Element[],
+  excluded: (node: Element) => boolean,
+) {
+  return cells.every(
+    (cell) =>
+      !excluded(cell) &&
+      cell.childNodes.every((child) => {
+        if ("value" in child) return !child.value.trim();
+        return (
+          !("tagName" in child) ||
+          (/^(?:br|hr)$/.test(child.tagName) && !excluded(child))
+        );
+      }),
+  );
 }
 
 // A plan owns its caption and column headings. A body can also contain
@@ -243,8 +272,9 @@ function markInertProgramme(
     let foreign = false;
     for (const row of elements(group)) {
       if (row.tagName !== "tr" || excluded(row)) continue;
-      const header = new HTMLElement("tr", {});
       const cells = elements(row);
+      if (emptySeparator(cells, excluded)) continue;
+      const header = new HTMLElement("tr", {});
       const labels: string[] = [];
       for (const cell of cells) {
         const label = excluded(cell)

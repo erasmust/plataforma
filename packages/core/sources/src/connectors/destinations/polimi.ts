@@ -490,6 +490,10 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
     labels: [COURSE_LABEL, CODE_LABEL, TITLE_LABEL],
     codeSelector: CODE_SELECTOR,
     creditLabels: [DUAL_CREDIT_LABEL, CREDIT_LABEL],
+    annotationLabels: [
+      /^(?:academic\s+year|school|course\s+type)$/i,
+      /^(?:sustainable\s+development\s+goals|pre-requisites|assessment|bibliography|learning\s+format\(s\))$/i,
+    ],
     teachingTables,
     programmeRecords,
     isProgrammeHeader(row) {

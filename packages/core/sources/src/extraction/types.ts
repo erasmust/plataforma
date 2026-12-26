@@ -396,6 +396,8 @@ export type ConnectorExtractionProfile = {
   htmlCourseRows?: {
     labels: RegExp[];
     creditLabels: RegExp[];
+    /** Additional programme annotations that do not supply extracted fields. */
+    annotationLabels?: RegExp[];
     isProgrammeHeader: (row: HTMLElement) => boolean;
     /** Original rows eligible for the general text only, before redaction. */
     programmeRecords: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
