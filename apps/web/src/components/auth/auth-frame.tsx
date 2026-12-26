@@ -1,0 +1,56 @@
+import Image from "next/image";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { Logotipo } from "../brand/logotipo";
+
+const AUTH_PATHS = [
+  "/entrar",
+  "/registro",
+  "/recuperar-contrasena",
+  "/restablecer-contrasena",
+];
+
+/** Sign-in, sign-up and recovery, with their subpages. */
+export function isAuthPath(pathname: string): boolean {
+  return AUTH_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
+
+/** Frame of the access pages (M6-18): the form and, from 1024 px, a scene. */
+export function AuthFrame({ children }: { children: ReactNode }) {
+  const t = useTranslations("AuthFrame");
+  return (
+    <div className="grid min-h-dvh bg-surface lg:grid-cols-2">
+      <div className="flex flex-col px-5 py-6 sm:px-10 lg:px-16 lg:py-10">
+        <header>
+          <Link
+            href="/"
+            className="inline-block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <Logotipo label={t("homeLabel")} width={150} height={38} />
+          </Link>
+        </header>
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="mx-auto flex w-full max-w-md grow flex-col justify-start pt-12 pb-10 focus:outline-none sm:justify-center sm:pt-8"
+        >
+          {children}
+        </main>
+      </div>
+      <div className="relative hidden bg-tint lg:block">
+        {/* Decorative: the page says everything in text. */}
+        <Image
+          src="/images/auth/bled.webp"
+          alt=""
+          fill
+          priority
+          sizes="(min-width: 1024px) 50vw, 1px"
+          className="object-cover object-[46%_50%]"
+        />
+      </div>
+    </div>
+  );
+}
