@@ -24,6 +24,66 @@ function extract(pages: string[][]) {
   );
 }
 describe("private FU-06 course boundaries", () => {
+  it.each([
+    "Credits are awarded after submitting the project.",
+    "Credit transfer requires 2 reports.",
+    "ECTS credits support mobility.",
+  ])("quotes %s as contents without losing either card", async (text) => {
+    const result = await extract([
+      [...first.slice(0, -1), "COURSE DESCRIPTION", text, ...second],
+    ]);
+    const cards = result.privateCourseCards;
+    expect(cards?.map((card) => card.quality.needsReview)).toEqual([
+      false,
+      false,
+    ]);
+    expect(cards?.[0]?.quotes).toContainEqual({
+      field: "contents",
+      page: 1,
+      text,
+    });
+    expect(cards?.[0]?.quotes.filter((q) => q.field === "credits")).toEqual([
+      { field: "credits", page: 1, text: "ECTS CREDIT VALUE: 3" },
+    ]);
+    expect(result.fragments).toEqual([]);
+  });
+
+  it.each([
+    ["/ CFU", true],
+    ["= 4 CFU", true],
+    ["or CP", false],
+    ["(hp)", true],
+    ["4 LP", false],
+    ["/ ficticio@example.test", true],
+  ] as const)(
+    "withholds a short declaration before %s (page break: %s)",
+    async (next, pageBreak) => {
+      const start = [...first.slice(0, 3), "ECTS CREDITS 3"];
+      const end = [next, ...first.slice(4), ...second];
+      const result = await extract(
+        pageBreak ? [start, end] : [[...start, ...end]],
+      );
+      const cards = result.privateCourseCards;
+      expect(JSON.stringify(result)).not.toContain("@example.test");
+      expect(result.qualityReport.privateCourseCatalogue).toBe(true);
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments).toEqual([]);
+      expect(cards?.map((card) => card.code)).toEqual(["X-SYN-A", "X-SYN-B"]);
+      expect(cards?.[1]?.quality.needsReview).toBe(false);
+      expect(cards?.[1]?.quotes).toContainEqual({
+        field: "credits",
+        page: pageBreak ? 2 : 1,
+        text: "ECTS CREDIT VALUE: 3",
+      });
+      expect(cards?.[0]?.quality.needsReview).toBe(true);
+      expect(cards?.[0]?.quality.doubtfulFields).toContainEqual({
+        field: "credits",
+        reason: "unparseable_credits",
+      });
+      expect(cards?.[0]?.quotes.some((q) => q.field === "credits")).toBe(false);
+    },
+  );
+
   it.each([true, false])(
     "keeps identical credit rows separate on one page (redacted first: %s)",
     async (redactFirst) => {
@@ -71,6 +131,9 @@ describe("private FU-06 course boundaries", () => {
     ["ECTS CREDIT VALUE 5.0 + 3.0", "unparseable_credits"],
     ["ECTS CREDITS: 3 ECTS or 4 ECTS", "unparseable_credits"],
     ["ECTS CREDIT VALUE: 3 CFU", "unparseable_credits"],
+    ["ECTS CREDIT VALUE: ECTS", "unparseable_credits"],
+    ["Credits 3 or 4 ECTS", "unparseable_credits"],
+    ["ECTS CREDITS N/A", "placeholder"],
     ["CREDITS: 3", "unparseable_credits"],
     ["ECTS CREDIT VALUE: -3", "non_positive_credits"],
     ["ECTS CREDIT VALUE: 1-4 CREDITS", "credit_range"],

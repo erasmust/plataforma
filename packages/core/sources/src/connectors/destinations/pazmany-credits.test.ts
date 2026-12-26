@@ -11,10 +11,14 @@ const course = [
 const description = "COURSE DESCRIPTION: Evidencia.";
 
 function extract(...declarations: string[]) {
-  const bytes = buildSyntheticPdf({
-    pages: [[...course, ...declarations, description]],
-  });
-  return extractDocument({ bytes }, pazmanyExtractionProfile);
+  return extractPages([[...course, ...declarations, description]]);
+}
+
+function extractPages(pages: string[][]) {
+  return extractDocument(
+    { bytes: buildSyntheticPdf({ pages }) },
+    pazmanyExtractionProfile,
+  );
 }
 
 function normalize(pages: string[][]) {
@@ -27,31 +31,154 @@ function normalize(pages: string[][]) {
 
 describe("FU-06 · single-course PDF credits", () => {
   const credit = "ECTS CREDIT VALUE: 3";
+  const shortCredit = "ECTS CREDITS 3";
+
   it.each([
-    ["/ 4", false],
-    ["+ 4", false],
-    ["/ -4", false],
-    ["or +4", true],
-    [",5 / 4", false],
-    ["4,", true],
-    [",5", false],
-    [".5 ECTS", true],
-    ["- 4", true],
-    ["– 4", false],
-    ["or 4", true],
-    ["4 CREDITS", true],
-    ["/", true],
-    ["-", false],
+    "Credits are awarded after submitting the project.",
+    "Credit transfer requires 2 reports.",
+    "ECTS credits depend on the final project.",
+    "CREDITS AND ASSESSMENT",
+    "Credit-based learning.",
+  ])("keeps description prose out of credit evidence: %s", async (prose) => {
+    const result = await extractPages([
+      [...course, credit, "COURSE DESCRIPTION", prose],
+    ]);
+    expect(result.fields.contents).toBe(prose);
+    expect(result.fields.credits?.value).toBe("3");
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
+      [{ text: "3", locator: { page: 1 } }],
+    );
+  });
+
+  it.each([
+    "Credits 3 or 4 ECTS",
+    "ECTS CREDIT VALUE -2",
+    "ECTS CREDITS N/A",
+    "Credits: variable",
+    "ECTS CREDITS = 4 CFU",
+    "CREDIT 4 CP",
+    "CREDITS (ECTS): 4",
+    "ECTS CREDIT VALUE TBD",
+    "ECTS CREDITS",
+  ])("does not dismiss a doubtful declaration as prose: %s", async (line) => {
+    const result = await extract(credit, line);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.doubtfulFields).toContainEqual(
+      expect.objectContaining({ field: "credits" }),
+    );
+  });
+
+  it.each([
+    "4 hours",
+    "CP design",
+    "and practical work",
+    "Credit points are awarded later.",
+  ])(
+    "keeps unrelated rows separate from a complete declaration: %s",
+    async (row) => {
+      const result = await extract(shortCredit, row);
+      expect(result.fields.credits?.value).toBe("3");
+      expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
+  it("anchors a doubtful value after the label even if both contain the same token", async () => {
+    const line = "ECTS CREDIT VALUE: ECTS";
+    const result = await extract(line);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    const startOffset = [...course, line].join("\n").lastIndexOf("ECTS");
+    expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
+      [
+        {
+          text: "ECTS",
+          locator: { page: 1, startOffset, endOffset: startOffset + 4 },
+        },
+      ],
+    );
+  });
+
+  it("ends credit continuation at the excluded directory pages", async () => {
+    const pages = [
+      ...Array.from({ length: 9 }, () => []),
+      [...course, credit],
+      ["DIRECTORIO FICTICIO"],
+      ["DIRECTORIO FICTICIO"],
+      ["4", description],
+    ];
+    const result = await extractPages(pages);
+    expect(JSON.stringify(result) + (await normalize(pages))).not.toContain(
+      "DIRECTORIO FICTICIO",
+    );
+    expect(result.fields.credits?.value).toBe("3");
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
+      [{ text: "3", locator: { page: 10 } }],
+    );
+  });
+
+  it("rejects a prefix when cleanup removes the entire continuation", async () => {
+    const result = await extractPages([
+      [...course, shortCredit],
+      ["/ ficticio@example.test", description],
+    ]);
+    expect(JSON.stringify(result)).not.toContain("@example.test");
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+  });
+
+  it("distinguishes hidden continuation from clean evidence in AR-13 without encoding the contact", async () => {
+    const start = [...course, shortCredit];
+    const hidden = (name: string) =>
+      normalize([start, [`/ ${name}@example.test`, description]]);
+    const clean = await extractPages([start, [description]]);
+    expect(clean.fields.credits?.value).toBe("3");
+    expect(clean.qualityReport.needsReview).toBe(false);
+    const text = await hidden("ficticio");
+    expect(text).toBeTruthy();
+    expect(text).not.toContain("ficticio");
+    expect(text).toBe(await hidden("otro"));
+    expect(text).not.toBe(await normalize([start, [description]]));
+  });
+
+  it.each([
+    ["/ 4", false, credit],
+    ["+ 4", false, credit],
+    ["/ -4", false, credit],
+    ["or +4", true, credit],
+    [",5 / 4", false, credit],
+    ["4,", true, credit],
+    [",5", false, credit],
+    [".5 ECTS", true, credit],
+    ["- 4", true, credit],
+    ["– 4", false, credit],
+    ["or 4", true, credit],
+    ["4 CREDITS", true, credit],
+    ["/", true, credit],
+    ["-", false, credit],
+    ["/ CFU", true, credit],
+    ["= 4 CFU", true, credit],
+    ["/ CFU", true, shortCredit],
+    ["= 4 CFU", true, shortCredit],
+    ["(CP)", false, credit],
+    ["or hp", false, credit],
+    ["LP", true, credit],
+    ["+ CATS", false, credit],
+    ["= CP", true, credit],
+    ["4 credit points", false, credit],
+    ["~ 4 ECTS", true, credit],
+    ["± 1", false, credit],
+    ["4 / 5 ECTS", true, credit],
   ] as const)(
-    "withholds a prefix followed by %s (page break: %s)",
-    async (next, pageBreak) => {
-      const start = [...course, credit];
+    "withholds a prefix followed by %s (page break: %s) after %s",
+    async (next, pageBreak, declaration) => {
+      const start = [...course, declaration];
       const end = [next, description];
       const pages = pageBreak ? [start, end] : [[...start, ...end]];
-      const result = await extractDocument(
-        { bytes: buildSyntheticPdf({ pages }) },
-        pazmanyExtractionProfile,
-      );
+      const result = await extractPages(pages);
       expect(result.fields.credits).toBeNull();
       expect(result.qualityReport.needsReview).toBe(true);
       expect(result.qualityReport.doubtfulFields).toContainEqual({
