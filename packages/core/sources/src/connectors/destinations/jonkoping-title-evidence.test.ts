@@ -236,6 +236,16 @@ describe("FU-04 · course title evidence", () => {
   );
 
   const independentFields = [
+    [
+      "A: Synthetic Graphs",
+      "",
+      '<p class="huvudBenamning">A: Synthetic Graphs</p>',
+    ],
+    [
+      "X: Synthetic Graphs",
+      "",
+      '<p><span class="huvudBenamning">X: <em>Synthetic Graphs</em></span></p>',
+    ],
     ["Networks 2 A", '<p class="huvudBenamning">Networks 2 A</p>', ""],
     ["Networks 2 A", labelled("Networks 2 A"), ""],
     ["Networks 2, A", labelled("Networks 2, A"), ""],
@@ -285,6 +295,49 @@ describe("FU-04 · course title evidence", () => {
       expect(fp.fileSha256).not.toBe(baseline.fileSha256);
       expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
       expect(fp.normalizerVersion).toBe(normalizer.version);
+    },
+  );
+
+  it.each([
+    ["+ 2 hp: extra component", true],
+    [") + 2 hp: extra component", true],
+    ["and 2 hp: extra component", true],
+    [".5 hp: extra component", true],
+    ["+ 2 hp", true],
+    ["and 2 hp", true],
+    ["A: + 2", true],
+    ["A: 2", true],
+    ["A: hp", true],
+    ["A: Synthetic Graphs, 6 hp", true],
+    ["A: Synthetic Graphs +", false],
+    ["2 hp +", false],
+  ] as const)(
+    "keeps a removed operand next to an ambiguous marked name (%s, removed first %s) partial",
+    async (name, removedFirst) => {
+      const title = `<p class="huvudBenamning">${name}</p>`;
+      const clean = await inspect(title);
+      expect(clean.result.fields.credits?.value).toBe("6");
+      const baseline = await computeFingerprints(clean.input, normalizer);
+      expect(baseline.normalizerVersion).toBe(normalizer.version);
+      const copy = '<p class="course-credits examiner">8<br>hp</p>';
+      const { result, input } = await inspect(
+        removedFirst ? copy + title : title + copy,
+      );
+      expect(result.pii.totalRemoved).toBeGreaterThan(0);
+      expect(result.document.sections.map((s) => s.text)).toEqual(
+        clean.result.document.sections.map((s) => s.text),
+      );
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments.filter((f) => f.field === "credits")).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      const projection = await normalizer.normalizeForCapture?.(input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toMatch(/8|"field":"credits"/);
+      const fp = await computeFingerprints(input, normalizer);
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      expect(fp.fileSha256).not.toBe(baseline.fileSha256);
     },
   );
 
