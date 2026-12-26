@@ -19,7 +19,14 @@ const LABEL_KEYS = {
 const THEME_CHANGE_EVENT = "ea-theme-change";
 
 /** Light, dark or system theme, as a three-option radio group. */
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+export function ThemeToggle({
+  compact = false,
+  bare = false,
+}: {
+  compact?: boolean;
+  /** Beside its own visible title, as in «Ajustes». */
+  bare?: boolean;
+}) {
   const t = useTranslations("StudentShell");
   const name = useId();
   const [preference, setPreference] = useState<ThemePreference>("system");
@@ -68,15 +75,17 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
     >
       <legend
         className={
-          compact
-            ? "mb-1 font-data text-xs uppercase tracking-[0.08em] text-label"
-            : "mb-1.5 px-1 font-data text-xs uppercase tracking-[0.08em] text-label"
+          bare
+            ? "sr-only"
+            : compact
+              ? "mb-1 font-data text-xs uppercase tracking-[0.08em] text-label"
+              : "mb-1.5 px-1 font-data text-xs uppercase tracking-[0.08em] text-label"
         }
       >
         {t("themeLabel")}
       </legend>
       <div
-        className={`grid-cols-3 gap-1 rounded-md border bg-background p-1 ${compact ? "inline-grid border-border-strong" : "grid"}`}
+        className={`grid-cols-3 gap-1 rounded-md border bg-background p-1 ${compact ? "inline-grid border-border-strong" : "grid"} ${bare ? "border-transparent bg-stone" : ""}`}
       >
         {THEME_PREFERENCES.map((option) => {
           const id = `${name}-${option}`;
@@ -93,7 +102,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
               />
               <label
                 htmlFor={id}
-                className={`flex cursor-pointer items-center justify-center rounded-sm border border-transparent text-xs text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${compact ? "min-h-8 px-2.5" : "min-h-11 px-1.5 lg:min-h-8"}`}
+                className={`flex cursor-pointer items-center justify-center rounded-sm border border-transparent ${bare ? "px-3.5 text-sm" : "text-xs"} text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${compact ? "min-h-8 px-2.5" : "min-h-11 px-1.5 lg:min-h-8"}`}
               >
                 {t(LABEL_KEYS[option])}
               </label>
