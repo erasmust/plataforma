@@ -27,7 +27,154 @@ function guide({
   };
 }
 
+describe.each(["", "<noscript></noscript>"])(
+  "FU-09 · absolute credit rows with prefix %j",
+  (before) => {
+    it.each([
+      ["a caption", "<caption>Cfu: 8.00</caption>", ""],
+      ["a heading", "", "<h2>Cfu: 8.00</h2>"],
+      [
+        "a split caption",
+        "<caption><div>C</div><div>fu (8.00)</div></caption>",
+        "",
+      ],
+      ["a split heading", "", "<h3>Cre<br>dits (CFU): <b>8.00</b></h3>"],
+      ["a semantic caption", "", '<div role="caption">C<br>fu: 8.00</div>'],
+      ["a semantic heading", "", '<div role="heading">C<br>fu: 8.00</div>'],
+      [
+        "a card heading",
+        "",
+        '<table><tr><td class="TitleInfoCard">Cfu: 8.00</td></tr></table>',
+      ],
+      ["a separate amount", "", "<h2>Cfu</h2><p>8.00</p>"],
+      ["a different unit", "<caption>Cfu: 5.00 ECTS</caption>", ""],
+      ["an operand", "", "<h2>Cfu: 5.00 + 3.00</h2>"],
+      [
+        "a different dual amount",
+        "<caption>Credits (CFU / ECTS): 5.00 / 8.00</caption>",
+        "",
+      ],
+      [
+        "a conflicting second heading",
+        "",
+        "<h2>Cfu: 5.00</h2><h3>Cfu: 8.00</h3>",
+      ],
+    ])("withholds only credits for %s", async (_, caption, after) => {
+      const input = guide({ before, identity: caption + course, after });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields).toMatchObject({
+        code: "012345",
+        title: "FIRST MODULE",
+        credits: null,
+      });
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.doubtfulFields).toEqual([
+        { field: "credits", reason: "unlocatable_evidence" },
+      ]);
+      expect(result.fragments.some(({ field }) => field === "credits")).toBe(
+        false,
+      );
+      const normalized =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(normalized?.partial).toBe(true);
+      expect(normalized?.text).not.toContain('"field":"credits"');
+      expect(
+        (await computeFingerprints(input, polimiHtmlNormalizer))
+          .normalizerVersion,
+      ).toBe(`${polimiHtmlNormalizer.version}+partial`);
+    });
+
+    it.each([
+      ["an unrelated caption", "<caption>Note: <b>5.00</b> CFU</caption>", ""],
+      ["separate headings", "", "<h2>C</h2><h3>fu: 8.00</h3>"],
+      ["prose", "", "<h2>How to transfer credits: a checklist</h2>"],
+      ["an equivalent amount", "", "<h2>Cfu: 5,0 CFU</h2>"],
+      [
+        "an equivalent dual label",
+        "<caption>Credits (CFU / ECTS): 5.00 / 5.0</caption>",
+        "",
+      ],
+      [
+        "a removed staff block",
+        "",
+        '<div class="lecturers"><h2>Cfu: 8.00 STAFFMARK</h2></div>',
+      ],
+      [
+        "another programme",
+        "",
+        `<table><caption>Cfu: 8.00</caption><tr><th>Programme</th><th>Course</th></tr>${row("Plan A", "045678 - OTHER MODULE")}</table>`,
+      ],
+    ])("retains the original row beside %s", async (_, caption, after) => {
+      const input = guide({
+        before,
+        identity: caption + course + row("Note", "5.00"),
+        after,
+      });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.credits).toEqual({
+        value: "5.00",
+        system: "CFU",
+        raw: "5.00",
+      });
+      expect(result.qualityReport.needsReview).toBe(false);
+      const section = result.document.sections[0];
+      const start = (section?.text.indexOf("Cfu: 5.00") ?? -1) + 5;
+      const selector = section?.pairs.find(
+        ({ label }) => label === "Cfu",
+      )?.selector;
+      expect(selector).toMatch(/^body > /);
+      expect(
+        result.fragments.filter(({ field }) => field === "credits"),
+      ).toMatchObject([
+        {
+          text: "5.00",
+          locator: { selector, startOffset: start, endOffset: start + 4 },
+        },
+      ]);
+      const normalized =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(normalized?.partial).toBe(false);
+      expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
+    });
+  },
+);
+
 describe("FU-09 · original credit rows across noscript parsing modes", () => {
+  it.each([
+    ["<noscript><h2>C<br>fu: 8.00</h2></noscript>", ""],
+    ["", "<h2>Cfu: 5.00<noscript> + 3.00</noscript></h2>"],
+  ])(
+    "rejects a contradiction in the inert reading with a stable row (%s, %s)",
+    async (before, after) => {
+      const input = guide({ before, after });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.code).toBe("012345");
+      expect(result.fields.credits).toBeNull();
+      expect(result.fragments.some(({ field }) => field === "credits")).toBe(
+        false,
+      );
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      const normalized =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(normalized?.partial).toBe(true);
+      expect(normalized?.text).not.toContain('"field":"credits"');
+    },
+  );
+
+  it("keeps the multiple-course guard ahead of credit disagreements", async () => {
+    const input = guide({
+      before: "",
+      after: `<table><caption>Cfu: 8.00</caption>${row("Course", "045678 - OTHER")}</table>`,
+    });
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.doubtfulFields).toEqual([
+      { field: "code", reason: "multiple_course_codes" },
+    ]);
+    expect(result.fragments).toEqual([]);
+  });
+
   it.each([
     ["the original row", course, "5.00"],
     ["an earlier equal literal", course + row("Note", "7.25"), "7.25"],
