@@ -15,6 +15,7 @@ import {
   type AssertionEvidenceRef,
   type CaptureIndex,
   indexCaptures,
+  isSafeCitationText,
   lookupUniqueCapture,
   type PublicSourceCaptureRecord,
   safeIdentifier,
@@ -42,7 +43,7 @@ type GuideVersion = Pick<EditionSnapshotRecord, (typeof versionFields)[number]>;
 type Publication = {
   version: GuideVersion;
   supersededByEditionId: string | null;
-  citation: AssertionEvidenceRef | null;
+  citation: (AssertionEvidenceRef & { codeLabel?: string }) | null;
 };
 
 // Editorial decision for this specific version of both the offer and the guide.
@@ -107,6 +108,24 @@ function ownsFragments(version: GuideVersion, index: CaptureIndex) {
   return true;
 }
 
+function matchesGuideValue(
+  version: GuideVersion,
+  field: "title" | "code",
+  citation: NonNullable<Publication["citation"]>,
+) {
+  const value = version[field];
+  if (!isSafeCitationText(value)) return false;
+  const { sourceQuote, codeLabel } = citation;
+  if (sourceQuote === value) return true;
+  // Only the reviewed label may introduce a code. Never infer one from the quote.
+  return (
+    field === "code" &&
+    !!codeLabel &&
+    /^\p{L}+$/u.test(codeLabel) &&
+    sourceQuote === `${codeLabel} ${value}.`
+  );
+}
+
 function checkGuide(
   edition: GuideVersion,
   publication: Publication,
@@ -141,7 +160,8 @@ function checkGuide(
   if (
     (field !== "code" && field !== "title") ||
     !version.fieldFragmentRefs[field]?.includes(citation.fragmentId) ||
-    !ownsFragments(version, index)
+    !ownsFragments(version, index) ||
+    !matchesGuideValue(version, field, citation)
   )
     return pending("guide_fragment_mismatch");
   return result;

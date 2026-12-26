@@ -62,6 +62,7 @@ const publication = {
     extractionId: "guide",
     fragmentId: "code",
     sourceQuote: "Código M1.",
+    codeLabel: "Código",
   },
 } satisfies OfferEditionData["publications"][number];
 const link = {
@@ -121,6 +122,26 @@ function resolve(changes: Partial<OfferEditionData> = {}, id = "edition") {
 
 function pending(reason: string) {
   return { status: "not_analyzed", reason };
+}
+
+function citedGuide(
+  field: "title" | "code",
+  sourceQuote: string,
+  codeLabel?: string,
+) {
+  const fragments = guide.fragments.map((fragment) =>
+    fragment.field === field ? { ...fragment, text: sourceQuote } : fragment,
+  );
+  const citation = {
+    ...publication.citation,
+    fragmentId: field,
+    sourceQuote,
+    codeLabel,
+  };
+  return {
+    captures: [capture(), { ...guide, fragments }, listing],
+    publications: [{ ...publication, citation }],
+  };
 }
 
 describe("D39 reviewed links for exact editions", () => {
@@ -454,6 +475,43 @@ describe("D39 reviewed links for exact editions", () => {
       }),
     ).toEqual(pending("source_institution_mismatch"));
   });
+
+  it.each(["title", "code"] as const)(
+    "accepts the complete versioned %s as the guide citation",
+    (field) => {
+      expect(resolve(citedGuide(field, edition[field]))).toMatchObject({
+        status: "accredited",
+        guideCitation: { fragmentField: field, sourceQuote: edition[field] },
+      });
+    },
+  );
+
+  it("only accepts a code label supplied by the guide review", () => {
+    const quote = "Clave M1.";
+    expect(resolve(citedGuide("code", quote, "Clave"))).toMatchObject({
+      status: "accredited",
+      guideCitation: { sourceQuote: quote },
+    });
+    expect(resolve(citedGuide("code", quote))).toEqual(
+      pending("guide_fragment_mismatch"),
+    );
+  });
+
+  it.each([
+    ["title", "Retirada: Materia de ensayo"],
+    ["title", "Materia de ensayo II"],
+    ["code", "M10"],
+    ["code", "Código XM1."],
+    ["code", "Código M10."],
+    ["code", "Retirada M1."],
+  ] as const)(
+    "rejects a reviewed %s fragment with a different value: %s",
+    (field, quote) => {
+      expect(resolve(citedGuide(field, quote, "Código"))).toEqual(
+        pending("guide_fragment_mismatch"),
+      );
+    },
+  );
 
   it("keeps guide references within the published extraction and field", () => {
     const duplicated = {
