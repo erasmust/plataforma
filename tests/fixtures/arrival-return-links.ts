@@ -11,6 +11,7 @@ export type Link = Scope & {
   url: string;
   robots: RobotsEvaluation["allowed"] | null;
   legalNoticeAllows: boolean | null;
+  instructionVersion?: string;
   instructionsVerifiedAt: string | null;
   lastChecked: Semester | null;
 };
@@ -35,12 +36,21 @@ function inspect(link: Link, simulate: () => SimulatedResult) {
   }
 }
 
+export type LinkReview = Scope & {
+  url: string;
+  reviewer: "team";
+  semester: Semester;
+  status: ReturnType<typeof inspect>;
+  instructionVersion?: string;
+  instructionsVerifiedAt: string | null;
+};
+
 export function reviewSemester(
   scope: Scope,
   semester: Semester,
   links: readonly Link[],
   simulate: (url: string) => SimulatedResult,
-) {
+): LinkReview[] {
   return links
     .filter(
       (link) =>
@@ -55,6 +65,7 @@ export function reviewSemester(
       reviewer: "team" as const,
       semester,
       status: inspect(link, () => simulate(link.url)),
+      instructionVersion: link.instructionVersion,
       instructionsVerifiedAt: link.instructionsVerifiedAt,
     }));
 }
