@@ -1418,6 +1418,7 @@ it.each(["00123456", "0012345a"])(
   "blocks unencoded course codes containing %s before calling the adapter",
   async (hex) => {
     const { adapter, run } = await prepareCodeAnalysis(hex);
+    using estimate = vi.spyOn(adapter, "estimateStructuredMaxCostMicroEur");
     await expect(run()).rejects.toMatchObject({
       code: "AI_PII_DETECTED",
       violations: [
@@ -1427,6 +1428,7 @@ it.each(["00123456", "0012345a"])(
         { kind: "phone", path: "structured_generation.documents[1].content" },
       ],
     });
+    expect(estimate).not.toHaveBeenCalled();
     expect(adapter.callCount).toBe(0);
   },
 );
