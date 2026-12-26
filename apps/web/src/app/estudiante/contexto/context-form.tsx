@@ -1,6 +1,5 @@
 "use client";
 
-import type { MobilityPeriod } from "@ea/mobility";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -22,13 +21,9 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
 import {
   ACADEMIC_YEAR_OTHER,
-  ACADEMIC_YEAR_UNKNOWN,
   applyDegreeChange,
-  applyStudyPlanChange,
   applyUniversityChange,
   buildContextPayload,
   type ContextDegreeOption,
@@ -40,12 +35,9 @@ import {
   draftFromContext,
   type InitialStudentContext,
   isDraftEqualToContext,
-  MOBILITY_PERIODS,
   needsDegreeChangeConfirmation,
   needsUniversityChangeConfirmation,
-  PRESET_LANGUAGES,
   PROFILE_STEP_KEYS,
-  type PresetLanguage,
   type ProfileDraft,
   type ProfileStep,
   type StepValidationError,
@@ -53,7 +45,14 @@ import {
   validateStep,
 } from "./profile-model";
 import { readProfileSaveResponse } from "./profile-save";
+import {
+  LINK_CLASS,
+  PrivacySection,
+  ProfileAnswers,
+  ProfileCourses,
+} from "./profile-sections";
 import { buildProfileSummaryRows } from "./profile-summary";
+import { StepFields } from "./step-fields";
 
 export type {
   ContextDegreeOption,
@@ -68,18 +67,6 @@ type Screen = "step" | "review" | "profile";
 
 type PendingChange =
   { kind: "university"; nextId: string } | { kind: "degree"; nextId: string };
-
-const SELECT_CLASS =
-  "flex h-10 w-full rounded-md border border-input bg-surface px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-
-const OPTION_CARD_CLASS =
-  "flex min-h-11 cursor-pointer items-center gap-3 rounded-[8px] border border-input bg-surface px-3.5 py-2.5 text-left transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
-
-const PILL_CLASS =
-  "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[8px] border border-input bg-surface px-3.5 py-2 text-sm font-medium transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
-
-const LINK_CLASS =
-  "rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function CheckIcon() {
   return (
@@ -156,7 +143,6 @@ export function StudentContextForm({
 }) {
   const router = useRouter();
   const t = useTranslations("StudentContext");
-  const tCourses = useTranslations("StudentCourses");
 
   const yearPresets = useMemo(
     () => suggestedAcademicYears(baseYear),
@@ -177,7 +163,6 @@ export function StudentContextForm({
   const [step, setStep] = useState<ProfileStep>(0);
   const [fromReview, setFromReview] = useState(false);
 
-  const [institutionQuery, setInstitutionQuery] = useState("");
   const [stepError, setStepError] = useState<StepValidationError | null>(null);
   const [saveErrors, setSaveErrors] = useState<FormErrors | null>(null);
   const [saveConflict, setSaveConflict] = useState(false);
@@ -222,6 +207,8 @@ export function StudentContextForm({
   useEffect(() => {
     if (focusTrigger === 0) return;
     headingRef.current?.focus({ preventScroll: true });
+    // Each stage reads from its top, also when it opens from a row further down.
+    window.scrollTo(0, 0);
   }, [focusTrigger]);
 
   // Open/close the native confirmation dialog when pendingChange toggles, and
@@ -272,35 +259,6 @@ export function StudentContextForm({
   const planCohortById = useMemo(
     () => new Map(planCohorts.map((entry) => [entry.id, entry])),
     [planCohorts],
-  );
-
-  const filteredInstitutions = useMemo(() => {
-    const query = institutionQuery.trim().toLowerCase();
-    if (!query) return institutions;
-    return institutions.filter(
-      (entry) =>
-        entry.name.toLowerCase().includes(query) ||
-        entry.code.toLowerCase().includes(query),
-    );
-  }, [institutions, institutionQuery]);
-
-  const degreesForInstitution = useMemo(
-    () =>
-      degrees.filter((entry) => entry.institutionId === draft.institutionId),
-    [degrees, draft.institutionId],
-  );
-  const plansForDegree = useMemo(
-    () => studyPlans.filter((entry) => entry.degreeId === draft.degreeId),
-    [studyPlans, draft.degreeId],
-  );
-  const cohortsForSelection = useMemo(
-    () =>
-      planCohorts.filter(
-        (entry) =>
-          entry.degreeId === draft.degreeId &&
-          (!draft.studyPlanId || entry.studyPlanId === draft.studyPlanId),
-      ),
-    [planCohorts, draft.degreeId, draft.studyPlanId],
   );
 
   const savedSelectedCourses = useMemo(() => {
@@ -355,26 +313,9 @@ export function StudentContextForm({
     setPendingChange(null);
   }
 
-  function handleTogglePresetLanguage(language: PresetLanguage) {
+  function handleAnswer(change: (current: ProfileDraft) => ProfileDraft) {
     setStepError(null);
-    setDraft((current) => {
-      const exists = current.selectedLanguages.includes(language);
-      return {
-        ...current,
-        selectedLanguages: exists
-          ? current.selectedLanguages.filter((item) => item !== language)
-          : [...current.selectedLanguages, language],
-      };
-    });
-  }
-
-  function handleToggleOtherLanguage(checked: boolean) {
-    setStepError(null);
-    setDraft((current) => ({
-      ...current,
-      otherLanguageEnabled: checked,
-      otherLanguageText: checked ? current.otherLanguageText : "",
-    }));
+    setDraft(change);
   }
 
   function handleStepSubmit(event: FormEvent<HTMLFormElement>) {
@@ -526,37 +467,46 @@ export function StudentContextForm({
 
   const busy = submitting || deleting;
   const currentStepKey = PROFILE_STEP_KEYS[step];
-  const selectedInstitution = institutionById.get(draft.institutionId);
-  const selectedDegree = degreeById.get(draft.degreeId);
-  const selectedPlan = draft.studyPlanId
-    ? studyPlanById.get(draft.studyPlanId)
-    : undefined;
-  const selectedCohort = draft.planCohortId
-    ? planCohortById.get(draft.planCohortId)
-    : undefined;
 
-  const summaryRows = useMemo(
-    () =>
+  const { summaryRows, changedSteps } = useMemo(() => {
+    const rowsOf = (answers: ProfileDraft) =>
       buildProfileSummaryRows({
-        draft,
-        selectedInstitution,
-        selectedDegree,
-        selectedPlan,
-        selectedCohort,
+        draft: answers,
+        selectedInstitution: institutionById.get(answers.institutionId),
+        selectedDegree: degreeById.get(answers.degreeId),
+        selectedPlan: studyPlanById.get(answers.studyPlanId),
+        selectedCohort: planCohortById.get(answers.planCohortId),
         t,
-      }),
-    [
-      draft,
-      selectedCohort,
-      selectedDegree,
-      selectedInstitution,
-      selectedPlan,
-      t,
-    ],
-  );
+      });
+    const rows = rowsOf(draft);
+    const savedRows = saved
+      ? rowsOf(draftFromContext(saved, yearPresets))
+      : null;
+    return {
+      summaryRows: rows,
+      changedSteps: new Set(
+        savedRows
+          ? rows
+              .filter((row, index) => row.value !== savedRows[index]?.value)
+              .map((row) => row.step)
+          : [],
+      ),
+    };
+  }, [
+    draft,
+    saved,
+    yearPresets,
+    institutionById,
+    degreeById,
+    studyPlanById,
+    planCohortById,
+    t,
+  ]);
 
   const showSubmitAsReview =
     (fromReview && !(step === 0 && !draft.degreeId)) || step === 4;
+
+  const headingClass = "text-display wrap-anywhere focus:outline-none";
 
   return (
     <div className="space-y-6">
@@ -569,27 +519,30 @@ export function StudentContextForm({
         </Link>
         <span aria-hidden="true">/</span>
         <span>
-          {screen === "profile"
+          {saved || screen === "profile"
             ? t("breadcrumbProfile")
             : t("breadcrumbOnboarding")}
         </span>
       </nav>
 
       {statusMessage ? (
-        <Alert role="status">
+        <Alert
+          role="status"
+          className="max-w-[960px] border-transparent bg-accent-soft"
+        >
           <AlertTitle>{t("statusHeading")}</AlertTitle>
-          <AlertDescription className="space-y-2">
+          <AlertDescription>
             <p>{statusMessage}</p>
             {saved ? (
-              <div className="flex flex-wrap gap-4 pt-1">
-                <Link href="/estudiante" className={LINK_CLASS}>
+              <div className="mt-1 flex flex-wrap gap-x-5">
+                <Link href="/estudiante" className={`py-2 ${LINK_CLASS}`}>
                   {t("backToStudent")}
                 </Link>
-                <Link href="/estudiante/comparar" className={LINK_CLASS}>
+                <Link
+                  href="/estudiante/comparar"
+                  className={`py-2 ${LINK_CLASS}`}
+                >
                   {t("nextCompareLink")}
-                </Link>
-                <Link href="/estudiante/analisis" className={LINK_CLASS}>
-                  {t("nextAnalysisLink")}
                 </Link>
               </div>
             ) : null}
@@ -597,514 +550,82 @@ export function StudentContextForm({
         </Alert>
       ) : null}
 
-      <section className="grid grid-cols-1 overflow-hidden rounded-[14px] border border-border-strong bg-surface md:grid-cols-[minmax(196px,0.72fr)_minmax(0,1.8fr)]">
-        <aside
-          aria-label={t("railHeading")}
-          className="hidden border-r border-border-strong bg-stone p-7 md:block"
-        >
-          <h2 className="font-display text-[22px] leading-tight font-medium text-foreground">
-            {t("railHeading")}
-          </h2>
-          <ol className="mt-7 flex flex-col gap-3.5">
-            {PROFILE_STEP_KEYS.map((key, index) => {
-              const isCurrent = screen === "step" && index === step;
-              const isDone = screen !== "step" || index < step;
-              return (
-                <li
-                  key={key}
-                  aria-current={isCurrent ? "step" : undefined}
-                  className={`flex items-center gap-3 text-sm ${
-                    isCurrent
-                      ? "font-semibold text-accent-text"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border font-data text-xs ${
-                      isCurrent
-                        ? "border-action bg-action text-on-action"
-                        : isDone
-                          ? "border-accent-text text-accent-text"
-                          : "border-input text-muted-foreground"
-                    }`}
-                  >
-                    {isDone ? <CheckIcon /> : index + 1}
-                  </span>
-                  <span>{t(`stepLabel_${key}`)}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </aside>
-
-        <div
-          key={`${screen}-${step}`}
-          className="profile-stage-enter min-w-0 p-6 sm:p-10 lg:p-12"
-        >
-          {screen === "step" ? (
-            <>
-              <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
-                {t("stepProgress", {
-                  current: step + 1,
-                  total: PROFILE_STEP_KEYS.length,
-                  label: t(`stepLabel_${currentStepKey}`),
-                })}
+      <div key={`${screen}-${step}`} className="profile-stage-enter">
+        {screen === "step" ? (
+          <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,640px)_minmax(0,260px)]">
+            <div className="min-w-0">
+              <p className="mb-2 font-data text-sm font-semibold text-accent-text">
+                {/* Changing one saved answer is not a step of the onboarding. */}
+                {saved
+                  ? t(`stepLabel_${currentStepKey}`)
+                  : t("stepProgress", {
+                      current: step + 1,
+                      total: PROFILE_STEP_KEYS.length,
+                      label: t(`stepLabel_${currentStepKey}`),
+                    })}
               </p>
-              <div aria-hidden="true" className="mt-3 mb-6 flex h-1 gap-1">
-                {PROFILE_STEP_KEYS.map((key, index) => (
-                  <span
-                    key={key}
-                    className={`h-full flex-1 rounded-full ${
-                      index <= step ? "bg-accent-text" : "bg-border"
-                    }`}
-                  />
-                ))}
-              </div>
-
+              {saved ? null : (
+                <div aria-hidden="true" className="mb-6 flex h-1 gap-1">
+                  {PROFILE_STEP_KEYS.map((key, index) => (
+                    <span
+                      key={key}
+                      className={`h-full flex-1 rounded-full ${
+                        index <= step ? "bg-accent-text" : "bg-border"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
               <h1
                 id="profile-question"
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-display text-[clamp(30px,3.6vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-balance text-foreground focus:outline-none"
+                className={headingClass}
               >
                 {t(`stepQuestion_${currentStepKey}`)}
               </h1>
-              <p className="mt-2.5 mb-6 max-w-[50ch] text-base text-muted-foreground">
-                {t(`stepHint_${currentStepKey}`)}
+              <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+                {t(`stepHint_${currentStepKey}`)} {t(`use_${currentStepKey}`)}
               </p>
 
               <form
                 ref={stageFormRef}
                 onSubmit={handleStepSubmit}
                 noValidate
-                className="space-y-5"
+                className="mt-6 space-y-6"
               >
-                {step === 0 ? (
-                  <div className="space-y-3">
-                    {institutions.length > 8 ? (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="institution-filter">
-                          {t("institutionFilterLabel")}
-                        </Label>
-                        <Input
-                          id="institution-filter"
-                          value={institutionQuery}
-                          onChange={(event) =>
-                            setInstitutionQuery(event.target.value)
-                          }
-                          placeholder={t("institutionFilterPlaceholder")}
-                          disabled={busy}
-                        />
-                      </div>
-                    ) : null}
-
-                    {filteredInstitutions.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {t("institutionFilterEmpty")}
-                      </p>
-                    ) : (
-                      <fieldset className="grid gap-2.5">
-                        <legend className="sr-only">
-                          {t("stepQuestion_institution")}
-                        </legend>
-                        {filteredInstitutions.map((entry) => (
-                          <label key={entry.id} className={OPTION_CARD_CLASS}>
-                            <input
-                              type="radio"
-                              name="institutionId"
-                              value={entry.id}
-                              checked={draft.institutionId === entry.id}
-                              onChange={() => handleSelectInstitution(entry.id)}
-                              disabled={busy}
-                              className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                            />
-                            <span className="min-w-0">
-                              <span className="block font-medium text-foreground">
-                                {entry.name}
-                              </span>
-                              {entry.code && entry.code !== entry.name ? (
-                                <span className="block font-data text-xs text-muted-foreground">
-                                  {entry.code}
-                                </span>
-                              ) : null}
-                            </span>
-                          </label>
-                        ))}
-                      </fieldset>
-                    )}
-                  </div>
-                ) : null}
-
-                {step === 1 ? (
-                  <div className="space-y-5">
-                    {degreesForInstitution.length === 0 ? (
-                      <div className="rounded-[10px] border border-border-strong bg-background p-4">
-                        <h2 className="font-display text-lg font-medium text-foreground">
-                          {t("noDegreesTitle")}
-                        </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {t("noDegreesBody")}
-                        </p>
-                      </div>
-                    ) : (
-                      <fieldset className="grid gap-2.5">
-                        <legend className="sr-only">
-                          {t("stepQuestion_degree")}
-                        </legend>
-                        {degreesForInstitution.map((entry) => (
-                          <label key={entry.id} className={OPTION_CARD_CLASS}>
-                            <input
-                              type="radio"
-                              name="degreeId"
-                              value={entry.id}
-                              checked={draft.degreeId === entry.id}
-                              onChange={() => handleSelectDegree(entry.id)}
-                              disabled={busy}
-                              className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                            />
-                            <span className="min-w-0">
-                              <span className="block font-medium text-foreground">
-                                {entry.name}
-                              </span>
-                              {selectedInstitution ? (
-                                <span className="block text-xs text-muted-foreground">
-                                  {selectedInstitution.name}
-                                </span>
-                              ) : null}
-                            </span>
-                          </label>
-                        ))}
-                      </fieldset>
-                    )}
-
-                    {draft.degreeId &&
-                    (plansForDegree.length > 0 ||
-                      cohortsForSelection.length > 0) ? (
-                      <div className="space-y-3 rounded-[10px] border border-border bg-background p-4">
-                        <p className="text-sm font-semibold text-foreground">
-                          {t("degreeDetailsHeading")}
-                        </p>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          {plansForDegree.length > 0 ? (
-                            <div className="space-y-1.5">
-                              <Label htmlFor="context-study-plan">
-                                {t("studyPlanLabel")}
-                              </Label>
-                              <select
-                                id="context-study-plan"
-                                name="studyPlanId"
-                                value={draft.studyPlanId}
-                                onChange={(event) => {
-                                  const nextPlanId = event.target.value;
-                                  setDraft((current) =>
-                                    applyStudyPlanChange(
-                                      current,
-                                      nextPlanId,
-                                      planCohorts,
-                                    ),
-                                  );
-                                }}
-                                disabled={busy}
-                                className={SELECT_CLASS}
-                              >
-                                <option value="">
-                                  {t("optionalUnselected")}
-                                </option>
-                                {plansForDegree.map((entry) => (
-                                  <option key={entry.id} value={entry.id}>
-                                    {entry.code}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          ) : null}
-
-                          {cohortsForSelection.length > 0 ? (
-                            <div className="space-y-1.5">
-                              <Label htmlFor="context-cohort">
-                                {t("cohortLabel")}
-                              </Label>
-                              <select
-                                id="context-cohort"
-                                name="planCohortId"
-                                value={draft.planCohortId}
-                                onChange={(event) => {
-                                  const nextCohortId = event.target.value;
-                                  setDraft((current) => ({
-                                    ...current,
-                                    planCohortId: nextCohortId,
-                                  }));
-                                }}
-                                disabled={busy}
-                                className={SELECT_CLASS}
-                              >
-                                <option value="">
-                                  {t("optionalUnselected")}
-                                </option>
-                                {cohortsForSelection.map((entry) => (
-                                  <option key={entry.id} value={entry.id}>
-                                    {entry.academicYear}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {step === 2 ? (
-                  <div className="space-y-3">
-                    <fieldset className="grid gap-2.5">
-                      <legend className="sr-only">
-                        {t("stepQuestion_academicYear")}
-                      </legend>
-                      {yearPresets.map((year) => (
-                        <label key={year} className={OPTION_CARD_CLASS}>
-                          <input
-                            type="radio"
-                            name="academicYearChoice"
-                            value={year}
-                            checked={draft.academicYearChoice === year}
-                            onChange={() => {
-                              setStepError(null);
-                              setDraft((current) => ({
-                                ...current,
-                                academicYearChoice: year,
-                              }));
-                            }}
-                            disabled={busy}
-                            className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                          />
-                          <span className="font-medium text-foreground">
-                            {year}
-                          </span>
-                        </label>
-                      ))}
-
-                      <label className={OPTION_CARD_CLASS}>
-                        <input
-                          type="radio"
-                          name="academicYearChoice"
-                          value={ACADEMIC_YEAR_OTHER}
-                          checked={
-                            draft.academicYearChoice === ACADEMIC_YEAR_OTHER
-                          }
-                          onChange={() => {
-                            setStepError(null);
-                            setDraft((current) => ({
-                              ...current,
-                              academicYearChoice: ACADEMIC_YEAR_OTHER,
-                            }));
-                          }}
-                          disabled={busy}
-                          className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                        />
-                        <span className="font-medium text-foreground">
-                          {t("academicYearOther")}
-                        </span>
-                      </label>
-
-                      <label className={OPTION_CARD_CLASS}>
-                        <input
-                          type="radio"
-                          name="academicYearChoice"
-                          value={ACADEMIC_YEAR_UNKNOWN}
-                          checked={
-                            draft.academicYearChoice === ACADEMIC_YEAR_UNKNOWN
-                          }
-                          onChange={() => {
-                            setStepError(null);
-                            setDraft((current) => ({
-                              ...current,
-                              academicYearChoice: ACADEMIC_YEAR_UNKNOWN,
-                            }));
-                          }}
-                          disabled={busy}
-                          className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                        />
-                        <span className="font-medium text-foreground">
-                          {t("academicYearUnknown")}
-                        </span>
-                      </label>
-                    </fieldset>
-
-                    {draft.academicYearChoice === ACADEMIC_YEAR_OTHER ? (
-                      <div className="space-y-1.5 pt-1">
-                        <Label htmlFor="other-academic-year">
-                          {t("academicYearOtherLabel")}
-                        </Label>
-                        <Input
-                          id="other-academic-year"
-                          name="customAcademicYear"
-                          value={draft.customAcademicYear}
-                          onChange={(event) => {
-                            setStepError(null);
-                            const value = event.target.value;
-                            setDraft((current) => ({
-                              ...current,
-                              customAcademicYear: value,
-                            }));
-                          }}
-                          placeholder={t("academicYearPlaceholder")}
-                          aria-describedby="other-academic-year-help"
-                          aria-invalid={
-                            stepError === "enterAcademicYear" ||
-                            stepError === "invalidAcademicYear"
-                              ? true
-                              : undefined
-                          }
-                          disabled={busy}
-                        />
-                        <p
-                          id="other-academic-year-help"
-                          className="text-xs text-muted-foreground"
-                        >
-                          {t("academicYearHelp")}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {step === 3 ? (
-                  <fieldset className="grid gap-2.5">
-                    <legend className="sr-only">
-                      {t("stepQuestion_period")}
-                    </legend>
-                    {MOBILITY_PERIODS.map((value) => (
-                      <label key={value} className={OPTION_CARD_CLASS}>
-                        <input
-                          type="radio"
-                          name="period"
-                          value={value}
-                          checked={draft.period === value}
-                          onChange={() => {
-                            setStepError(null);
-                            setDraft((current) => ({
-                              ...current,
-                              period: value as MobilityPeriod,
-                            }));
-                          }}
-                          disabled={busy}
-                          className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-medium text-foreground">
-                            {t("periodOption", { value })}
-                          </span>
-                          <span className="block font-data text-xs text-muted-foreground">
-                            {t("periodOptionCode", { value })}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                ) : null}
-
-                {step === 4 ? (
-                  <div className="space-y-3">
-                    <fieldset className="flex flex-wrap gap-2.5">
-                      <legend className="sr-only">
-                        {t("stepQuestion_languages")}
-                      </legend>
-                      {PRESET_LANGUAGES.map((lang) => (
-                        <label key={lang} className={PILL_CLASS}>
-                          <input
-                            type="checkbox"
-                            name="language"
-                            value={lang}
-                            checked={draft.selectedLanguages.includes(lang)}
-                            onChange={() => handleTogglePresetLanguage(lang)}
-                            disabled={busy}
-                            className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                          />
-                          <span>{t("languageOption", { value: lang })}</span>
-                        </label>
-                      ))}
-                      <label className={PILL_CLASS}>
-                        <input
-                          type="checkbox"
-                          name="languageOther"
-                          checked={draft.otherLanguageEnabled}
-                          onChange={(event) =>
-                            handleToggleOtherLanguage(event.target.checked)
-                          }
-                          disabled={busy}
-                          className="size-[18px] shrink-0 accent-[var(--accent-text)]"
-                        />
-                        <span>{t("languageOther")}</span>
-                      </label>
-                    </fieldset>
-
-                    {draft.otherLanguageEnabled ? (
-                      <div className="space-y-1.5 pt-1">
-                        <Label htmlFor="other-language">
-                          {t("languageOtherLabel")}
-                        </Label>
-                        <Input
-                          id="other-language"
-                          name="otherLanguageText"
-                          maxLength={400}
-                          value={draft.otherLanguageText}
-                          onChange={(event) => {
-                            setStepError(null);
-                            const value = event.target.value;
-                            setDraft((current) => ({
-                              ...current,
-                              otherLanguageText: value,
-                            }));
-                          }}
-                          placeholder={t("languageOtherPlaceholder")}
-                          aria-describedby="other-language-help"
-                          aria-invalid={
-                            stepError === "enterOtherLanguage" ||
-                            stepError === "otherLanguageTooLong" ||
-                            stepError === "tooManyLanguages"
-                              ? true
-                              : undefined
-                          }
-                          disabled={busy}
-                        />
-                        <p
-                          id="other-language-help"
-                          className="text-xs text-muted-foreground"
-                        >
-                          {t("languageOtherHelp")}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
+                <StepFields
+                  step={step}
+                  draft={draft}
+                  onAnswer={handleAnswer}
+                  onSelectInstitution={handleSelectInstitution}
+                  onSelectDegree={handleSelectDegree}
+                  institutions={institutions}
+                  degrees={degrees}
+                  studyPlans={studyPlans}
+                  planCohorts={planCohorts}
+                  yearPresets={yearPresets}
+                  error={stepError}
+                  disabled={busy}
+                />
 
                 {stepError ? (
-                  <p
-                    role="alert"
-                    className="text-sm font-semibold text-destructive"
-                  >
+                  <p role="alert" className="font-semibold text-destructive">
                     {t(`validation_${stepError}`)}
                   </p>
                 ) : null}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={handleStepBack}
                     disabled={busy}
-                    className="min-h-11 rounded-[8px] px-4"
                   >
                     <ArrowLeftIcon />
                     <span>{t("backButton")}</span>
                   </Button>
-                  <Button
-                    type="submit"
-                    disabled={busy}
-                    className="min-h-11 rounded-[8px] px-5 font-semibold"
-                  >
+                  <Button type="submit" size="lg" disabled={busy}>
                     <span>
                       {showSubmitAsReview
                         ? t("reviewButton")
@@ -1114,275 +635,191 @@ export function StudentContextForm({
                   </Button>
                 </div>
               </form>
-            </>
-          ) : (
-            <>
-              <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
-                {screen === "profile"
-                  ? t("profileKicker")
-                  : saved
-                    ? t("reviewEditedKicker")
-                    : t("reviewKicker")}
-              </p>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="mt-2 font-display text-[clamp(30px,3.6vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-balance text-foreground focus:outline-none"
-              >
+            </div>
+
+            <aside
+              aria-label={t("railHeading")}
+              className="hidden pt-1 lg:block"
+            >
+              <h2 className="text-lg">{t("railHeading")}</h2>
+              <ol className="mt-3 divide-y border-y">
+                {summaryRows.map((row) => {
+                  const isCurrent = row.step === step;
+                  const isDone = !isCurrent && (fromReview || row.step < step);
+                  return (
+                    <li
+                      key={row.step}
+                      aria-current={isCurrent ? "step" : undefined}
+                      className="flex gap-3 py-3 text-sm"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-6 shrink-0 items-center justify-center rounded-full font-data text-xs font-semibold ${
+                          isCurrent
+                            ? "bg-action text-on-action"
+                            : isDone
+                              ? "bg-accent-soft text-accent-text"
+                              : "bg-stone text-muted-foreground"
+                        }`}
+                      >
+                        {isDone ? <CheckIcon /> : row.step + 1}
+                      </span>
+                      <span className="min-w-0 pt-0.5 wrap-anywhere">
+                        <span
+                          className={`block ${
+                            isCurrent
+                              ? "font-semibold text-accent-text"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {row.label}
+                        </span>
+                        {isDone && row.value ? (
+                          <span className="block font-semibold">
+                            {row.value}
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </aside>
+          </div>
+        ) : (
+          <div className="max-w-[960px] space-y-7">
+            <header>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
                 {screen === "profile"
                   ? t("profileTitle")
                   : saved
                     ? t("reviewEditedTitle")
                     : t("reviewTitle")}
               </h1>
-              <p className="mt-2.5 mb-5 max-w-[50ch] text-base text-muted-foreground">
-                {t("summaryLead")}
+              <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+                {screen === "profile" ? t("profileLead") : t("reviewLead")}
               </p>
+            </header>
 
-              <FormErrorSummary
-                id="student-profile-errors"
-                errors={saveErrors}
-              />
-              {saveConflict ? (
-                <div className="mt-3">
+            {saveErrors ? (
+              <div className="space-y-3">
+                <FormErrorSummary
+                  id="student-profile-errors"
+                  errors={saveErrors}
+                />
+                {saveConflict ? (
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => window.location.reload()}
-                    className="min-h-10 rounded-[8px]"
                   >
                     {t("reloadButton")}
                   </Button>
-                </div>
-              ) : null}
-
-              <ul className="mt-4 divide-y divide-border border-y border-border">
-                {summaryRows.map((row) => (
-                  <li
-                    key={row.step}
-                    className="flex items-center justify-between gap-4 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted-foreground">
-                        {row.label}
-                      </p>
-                      <p className="mt-0.5 text-base font-medium break-words text-foreground">
-                        {row.value}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleEditRow(row.step)}
-                      disabled={busy}
-                      aria-label={t("summaryEditAria", { label: row.label })}
-                      className={`min-h-6 min-w-6 shrink-0 py-1 ${LINK_CLASS}`}
-                    >
-                      {t("summaryEditButton")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-                {screen === "profile" ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="min-h-11 rounded-[8px] px-4"
-                  >
-                    <Link href="/estudiante">{t("backToStudent")}</Link>
-                  </Button>
-                ) : saved ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleDiscardChanges}
-                      disabled={busy}
-                      className="min-h-11 rounded-[8px] px-4"
-                    >
-                      {t("discardChangesButton")}
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={handleSaveProfile}
-                      disabled={busy}
-                      className="min-h-11 rounded-[8px] px-5 font-semibold"
-                    >
-                      {submitting ? t("savingButton") : t("saveButton")}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => navigateStage("step", 4)}
-                      disabled={busy}
-                      className="min-h-11 rounded-[8px] px-4"
-                    >
-                      <ArrowLeftIcon />
-                      <span>{t("backButton")}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={handleSaveProfile}
-                      disabled={busy}
-                      className="min-h-11 rounded-[8px] px-5 font-semibold"
-                    >
-                      {submitting ? t("savingButton") : t("saveButton")}
-                    </Button>
-                  </>
-                )}
+                ) : null}
               </div>
-            </>
-          )}
-        </div>
-      </section>
+            ) : null}
 
-      {saved && screen === "profile" ? (
-        <section
-          id="asignaturas"
-          aria-labelledby="courses-section-heading"
-          className="scroll-mt-6 space-y-4 rounded-[14px] border border-border-strong bg-surface p-6 sm:p-8"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
-              <h2
-                id="courses-section-heading"
-                className="font-display text-2xl font-medium text-foreground"
-              >
-                {t("coursesSectionTitle")}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {savedSelectedCourses.length === 0
-                  ? t("coursesSummaryEmpty")
-                  : t("coursesSummaryCount", {
-                      count: savedSelectedCourses.length,
-                    })}
-              </p>
-            </div>
-            <Button
-              asChild
-              variant={savedSelectedCourses.length > 0 ? "outline" : "default"}
-              className="min-h-11 rounded-[8px] px-4 font-semibold"
-            >
-              <Link href="/estudiante/asignaturas">
-                {savedSelectedCourses.length > 0
-                  ? t("coursesSummaryEditCta")
-                  : t("coursesSummaryChooseCta")}
-              </Link>
-            </Button>
-          </div>
-
-          {savedSelectedCourses.length > 0 ? (
-            <ul className="divide-y divide-border rounded-[10px] border border-border bg-background">
-              {savedSelectedCourses.map((course) => (
-                <li
-                  key={course.courseId}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-                >
-                  <div className="min-w-0">
-                    <span className="font-medium text-foreground">
-                      {course.title ?? tCourses("unavailableFallbackTitle")}
-                    </span>
-                    {course.code ? (
-                      <span className="ml-2 font-data text-xs text-muted-foreground">
-                        {course.code}
-                      </span>
-                    ) : null}
-                    {!course.available ? (
-                      <span className="ml-2 inline-block rounded bg-status-conditional-bg px-1.5 py-0.5 text-xs font-medium text-status-conditional">
-                        {tCourses("unavailableBadge")}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
-                    {course.creditsValue && course.creditsSystem
-                      ? tCourses("creditsAmount", {
-                          value: course.creditsValue.replace(".", ","),
-                          system: course.creditsSystem,
-                        })
-                      : t("coursesSummaryNoCredits")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          {savedSelectedCourses.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <Link href="/estudiante/comparar" className={LINK_CLASS}>
-                {t("nextCompareLink")}
-              </Link>
-              <Link href="/estudiante/analisis" className={LINK_CLASS}>
-                {t("nextAnalysisLink")}
-              </Link>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      <Alert role="note">
-        <AlertTitle>{t("privacyTitle")}</AlertTitle>
-        <AlertDescription>{t("privacyBody")}</AlertDescription>
-      </Alert>
-
-      {saved && screen === "profile" ? (
-        <section
-          aria-labelledby="delete-context-heading"
-          className="space-y-3 rounded-[14px] border border-destructive/40 bg-surface p-6"
-        >
-          <h2
-            id="delete-context-heading"
-            className="font-display text-lg font-medium text-foreground"
-          >
-            {t("deleteHeading")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("deleteBody")}</p>
-          <FormErrorSummary
-            id="student-profile-delete-errors"
-            errors={deleteErrors}
-          />
-          {!confirmDelete ? (
-            <Button
-              ref={deleteTriggerRef}
-              type="button"
-              variant="outline"
-              onClick={() => {
-                deleteFocusTargetRef.current = "cancel";
-                setConfirmDelete(true);
-              }}
+            <ProfileAnswers
+              rows={summaryRows}
+              changed={changedSteps}
+              onEdit={handleEditRow}
               disabled={busy}
-            >
-              {t("deleteButton")}
-            </Button>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleDelete}
-                disabled={busy}
-              >
-                {deleting ? t("deletingButton") : t("deleteConfirmButton")}
-              </Button>
-              <Button
-                ref={deleteCancelRef}
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  deleteFocusTargetRef.current = "trigger";
-                  setConfirmDelete(false);
-                }}
-                disabled={busy}
-              >
-                {t("deleteCancelButton")}
-              </Button>
+            />
+
+            {screen === "review" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
+                {saved ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleDiscardChanges}
+                    disabled={busy}
+                  >
+                    {t("discardChangesButton")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => navigateStage("step", 4)}
+                    disabled={busy}
+                  >
+                    <ArrowLeftIcon />
+                    <span>{t("backButton")}</span>
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={handleSaveProfile}
+                  disabled={busy}
+                >
+                  {submitting ? t("savingButton") : t("saveButton")}
+                </Button>
+              </div>
+            ) : null}
+
+            {saved && screen === "profile" ? (
+              <ProfileCourses courses={savedSelectedCourses} />
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      <div className="max-w-[960px] pt-1">
+        <PrivacySection>
+          {saved && screen === "profile" ? (
+            <div className="mt-6 space-y-3">
+              <h3 className="text-base">{t("deleteHeading")}</h3>
+              <p className="max-w-[62ch] text-pretty text-muted-foreground">
+                {t("deleteBody")}
+              </p>
+              <FormErrorSummary
+                id="student-profile-delete-errors"
+                errors={deleteErrors}
+              />
+              {!confirmDelete ? (
+                <Button
+                  ref={deleteTriggerRef}
+                  type="button"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => {
+                    deleteFocusTargetRef.current = "cancel";
+                    setConfirmDelete(true);
+                  }}
+                  disabled={busy}
+                >
+                  {t("deleteButton")}
+                </Button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={handleDelete}
+                    disabled={busy}
+                  >
+                    {deleting ? t("deletingButton") : t("deleteConfirmButton")}
+                  </Button>
+                  <Button
+                    ref={deleteCancelRef}
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      deleteFocusTargetRef.current = "trigger";
+                      setConfirmDelete(false);
+                    }}
+                    disabled={busy}
+                  >
+                    {t("deleteCancelButton")}
+                  </Button>
+                </div>
+              )}
             </div>
-          )}
-        </section>
-      ) : null}
+          ) : null}
+        </PrivacySection>
+      </div>
 
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click only; Escape triggers onCancel and Cancel button handles keyboard close. */}
       <dialog

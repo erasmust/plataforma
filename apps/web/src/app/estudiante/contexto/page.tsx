@@ -7,11 +7,6 @@ import { getStudentContext } from "@ea/mobility";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
 import { StudentContextForm } from "./context-form";
@@ -22,6 +17,7 @@ import type {
   ContextSelectedCourseSummary,
   ContextStudyPlanOption,
 } from "./profile-model";
+import { PrivacySection } from "./profile-sections";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("StudentContext");
@@ -177,30 +173,18 @@ export default async function StudentContextPage() {
           <span>{t("breadcrumbOnboarding")}</span>
         </nav>
 
-        <section
-          aria-labelledby="empty-catalog-heading"
-          className="space-y-4 rounded-[14px] border border-border-strong bg-surface p-6 sm:p-10"
-        >
-          <h1
-            id="empty-catalog-heading"
-            className="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.13] font-medium tracking-[-0.025em] text-foreground"
-          >
-            {t("noInstitutionsTitle")}
-          </h1>
-          <p className="max-w-[56ch] text-base text-muted-foreground">
+        <header>
+          <h1 className="text-display">{t("noInstitutionsTitle")}</h1>
+          <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
             {t("noInstitutions")}
           </p>
-          <div className="pt-2">
-            <Button asChild variant="outline">
-              <Link href="/estudiante">{t("backToStudent")}</Link>
-            </Button>
-          </div>
-        </section>
-
-        <Alert role="note">
-          <AlertTitle>{t("privacyTitle")}</AlertTitle>
-          <AlertDescription>{t("privacyBody")}</AlertDescription>
-        </Alert>
+          <Button asChild className="mt-6">
+            <Link href="/estudiante">{t("backToStudent")}</Link>
+          </Button>
+        </header>
+        <div className="max-w-[960px] pt-1">
+          <PrivacySection />
+        </div>
       </div>
     );
   }
