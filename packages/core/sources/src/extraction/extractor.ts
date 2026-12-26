@@ -806,10 +806,17 @@ function pdfRowEvidence(
   const rows = new Map<StructuredSection, PdfRowEvidence[]>();
   const sections = new Map(clean.sections.map((s) => [s.id, s]));
   let pending = false;
-  let credit: PdfRowEvidence | undefined;
+  let credit: { row: PdfRowEvidence; page: number } | undefined;
   for (const section of parsed.sections) {
     const target = sections.get(section.id);
-    if (section.headingOnPage) credit = undefined;
+    // The parser omits private pages. Only the declaration's own page
+    // and its immediate physical successor can contain a continuation.
+    const page = section.page;
+    if (
+      section.headingOnPage ||
+      (credit && page !== credit.page && page !== credit.page + 1)
+    )
+      credit = undefined;
     const heading = section.heading;
     if (
       heading &&
@@ -830,8 +837,15 @@ function pdfRowEvidence(
     const evidence: PdfRowEvidence[] = [];
     for (const line of kept) {
       const { text, breakdown } = scrubPiiText(line, profile.pii);
-      // Edge punctuation such as a lone slash can disappear in cleanup.
-      const punctuationOnly = text !== line && !sumPiiBreakdown(breakdown);
+      // A fully scrubbed row may hide an operator. Record the interruption
+      // without matching against the contact or retaining its position.
+      const redacted = sumPiiBreakdown(breakdown) > 0;
+      if (redacted && !text) {
+        if (credit) credit.row.continued = true;
+        continue;
+      }
+      // Check original edge punctuation only on rows without private data.
+      const punctuationOnly = text !== line && !redacted;
       if (
         credit &&
         rules.continuations.some(
@@ -840,12 +854,15 @@ function pdfRowEvidence(
             (punctuationOnly && matchesRegex(line, pattern)),
         )
       )
-        credit.continued = true;
+        credit.row.continued = true;
       if (!text) continue;
       if (!target || target.lines[evidence.length] !== text) return new Map();
       const row = { intact: text === line, continued: false };
       evidence.push(row);
-      credit = matchesRegex(text, rules.declaration) ? row : undefined;
+      credit =
+        page !== null && matchesRegex(text, rules.declaration)
+          ? { row, page }
+          : undefined;
     }
     if (target) {
       if (target.lines.length !== evidence.length) return new Map();
