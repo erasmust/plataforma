@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../../extraction/extractor.ts";
+import { computeFingerprints } from "../../normalizer.ts";
+import { polimiExtractionProfile, polimiHtmlNormalizer } from "./polimi.ts";
+
+const row = (label: string, value: string) =>
+  `<tr><td>${label}</td><td>${value}</td></tr>`;
+const course = row("Course", "012345 - FIRST<br>MODULE");
+const credit = row("Cfu", "5.00");
+const shift = "<noscript><table></noscript>";
+
+function guide({
+  before = shift,
+  identity = course,
+  credits = credit,
+  end = "</table>",
+  after = "",
+} = {}) {
+  const html = `<!doctype html><html><body>${before}
+    <table class="BoxInfoCard">${identity}
+      ${credits}${row("Teaching language", "English")}
+    ${end}${after}<h2>Topics</h2><p>Synthetic models.</p></body></html>`;
+  return {
+    bytes: Buffer.from(html),
+    contentType: "text/html; charset=utf-8",
+    url: "https://fixture.invalid/",
+  };
+}
+
+describe("FU-09 · original credit rows across noscript parsing modes", () => {
+  it.each([
+    ["the original row", course, "5.00"],
+    ["an earlier equal literal", course + row("Note", "7.25"), "7.25"],
+    [
+      "a separate removed row",
+      row("Lecturer(s)", "STAFFMARK") + course,
+      "5.00",
+    ],
+    ["UTF-16 offsets", row("Course", "012345 - 📚 MODULE"), "3.50 CFU"],
+  ])(
+    "cites the retained pair with %s and keeps identity under review",
+    async (_, identity, raw) => {
+      const input = guide({ identity, credits: row("Cfu", raw) });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const { fields, qualityReport, fragments, document } = result;
+      expect(fields.credits).toEqual({
+        value: raw.split(" ")[0],
+        raw,
+        system: "CFU",
+      });
+      expect(fields.code).toBeNull();
+      expect(fields.title).toBeNull();
+      expect(qualityReport.needsReview).toBe(true);
+      expect(qualityReport.reasons).toContain(
+        "doubtful:code:unlocatable_evidence",
+      );
+      expect(
+        fragments.some(({ field }) => field === "title" || field === "code"),
+      ).toBe(false);
+      const section = document.sections[0];
+      const start = (section?.text.indexOf(`Cfu: ${raw}`) ?? -1) + 5;
+      if (identity === course) expect(start).toBe(35);
+      expect(section?.text.slice(start, start + raw.length)).toBe(raw);
+      expect(section?.pairs.find(({ label }) => label === "Cfu")).toMatchObject(
+        {
+          selector: null,
+          labelSelector: null,
+          valueOffset: start,
+        },
+      );
+      expect(
+        fragments.filter(({ field }) => field === "credits"),
+      ).toMatchObject([
+        {
+          text: raw,
+          locator: {
+            selector: null,
+            section: section?.heading,
+            startOffset: start,
+            endOffset: start + raw.length,
+          },
+        },
+      ]);
+      const normalized =
+        await polimiHtmlNormalizer.normalizeForCapture?.(input);
+      expect(normalized?.text).toContain(`Cfu: ${raw}`);
+      expect(normalized?.partial).toBe(true);
+      expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
+      expect(
+        (await computeFingerprints(input, polimiHtmlNormalizer))
+          .normalizerVersion,
+      ).toBe(`${polimiHtmlNormalizer.version}+partial`);
+    },
+  );
+
+  it("keeps the absolute path when both modes agree", async () => {
+    const input = guide({ before: "<noscript></noscript>" });
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.credits?.value).toBe("5.00");
+    expect(
+      result.fragments.find(({ field }) => field === "credits")?.locator
+        .selector,
+    ).toBe("body > :nth-child(2) > :nth-child(1) > :nth-child(2)");
+  });
+
+  it.each([
+    [
+      "the same positional selector in another panel",
+      {
+        after: `<div><p>Panel</p><table>${row("First", "A")}${row("Other", "5.00")}</table></div>`,
+      },
+    ],
+    ["a repeated row", { credits: credit + credit }],
+    ["conflicting rows", { credits: credit + row("Cfu", "8.00") }],
+    ["another label", { credits: credit + row("Credits", "5.00") }],
+    ["a prose pair", { before: `${shift}<p>Cfu: 5.00</p>` }],
+    ["a second table", { after: `<table>${credit}</table>` }],
+    [
+      "a row in one mode only",
+      { before: `<noscript><table>${credit}</table></noscript>`, credits: "" },
+    ],
+    ["a hidden duplicate", { before: `<noscript><table>${credit}</noscript>` }],
+    [
+      "extra text in one mode",
+      { before: `<noscript><p>Cfu: 8.00</p></noscript>${shift}` },
+    ],
+    ["an implicit table end", { end: "" }],
+    ["an implicit cell end", { credits: credit.replace("</td>", "") }],
+    ["an empty cell", { credits: credit.replace("</tr>", "<td></td></tr>") }],
+    ["a hidden value", { credits: credit.replace("<td>5", "<td hidden>5") }],
+    ["an encoded amount", { credits: row("Cfu", "5&#46;00") }],
+    ["a literal control", { credits: row("Cfu", "<textarea>5.00</textarea>") }],
+    [
+      "staff in the row",
+      {
+        credits: credit.replace(
+          "</tr>",
+          "<td>Lecturer(s)</td><td>STAFFMARK</td></tr>",
+        ),
+      },
+    ],
+    [
+      "staff in the value",
+      { credits: row("Cfu", '5.00<span class="lecturers">STAFFMARK</span>') },
+    ],
+    ["a linked amount", { credits: row("Cfu", '<a href="/detail">5.00</a>') }],
+    [
+      "a separate numeric link",
+      { after: '<p><a href="/detail">12345</a></p>' },
+    ],
+    ["a split operand", { credits: row("Cfu", "5.00<br>+ 2") }],
+    ["a continuation", { credits: `${credit}<tr><td>+ 2</td></tr>` }],
+    [
+      "a dual declaration",
+      { credits: row("Credits (CFU / ECTS)", "5.00 / 5.00") },
+    ],
+    [
+      "mixed identities",
+      { identity: course + row("Course", "045678 - OTHER") },
+    ],
+  ] as const)("withholds a citation for %s", async (_, options) => {
+    const input = guide(options);
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments.filter(({ field }) => field === "credits")).toEqual(
+      [],
+    );
+    const normalized = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+    expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
+  });
+
+  it.each(["5.00 + 2.00", "5.00 ECTS", "-5.00", "0.00"])(
+    "never promotes part of %s to a credit value",
+    async (raw) => {
+      const input = guide({ credits: row("Cfu", raw) });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      for (const citation of result.fragments.filter(
+        ({ field }) => field === "credits",
+      )) {
+        expect(citation.text).toBe(raw);
+        expect(citation.locator.selector).toBeNull();
+      }
+    },
+  );
+});
