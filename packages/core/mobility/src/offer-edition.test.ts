@@ -900,6 +900,51 @@ describe("D39 offer inventory from reviewed evidence", () => {
     });
   });
 
+  it.each([
+    ["missing_link", []],
+    [
+      "link_version_mismatch",
+      [{ ...link, reference: { scope, revision: "old" } }],
+    ],
+    ["ambiguous_link", [link, { ...link, editionId: "EDITION" }]],
+  ] as const)(
+    "isolates North and NORTH in the inventory when north has %s",
+    (reason, local) => {
+      const { data, today, otherLink } = twoSites();
+      const variants = ["North", "NORTH"].map((siteId) => ({
+        ...link,
+        reference: { ...link.reference, scope: { ...scope, siteId } },
+      }));
+      const south = {
+        status: "accredited",
+        reference: otherLink.reference,
+        citation: { sourceQuote: otherLink.citation.sourceQuote },
+        guideCitation: { sourceQuote: "Código M1." },
+      };
+      for (const order of [variants, variants.toReversed()]) {
+        for (let i = 0; i <= order.length; i++) {
+          const links = order.toSpliced(i, 0, otherLink);
+          for (const rows of [
+            [...local, ...links],
+            [...links, ...local.toReversed()],
+          ]) {
+            expect(
+              inventoryOfferEditions({ ...data, links: rows }, scope, today),
+            ).toMatchObject({
+              entries: [
+                {
+                  editionId: "edition",
+                  result: pending(reason),
+                  otherOffers: reason === "missing_link" ? [south] : [],
+                },
+              ],
+            });
+          }
+        }
+      }
+    },
+  );
+
   it("keeps local failures and never treats an unchecked sibling as evidence", () => {
     const { data, today, otherLink } = twoSites();
     for (const changes of [
