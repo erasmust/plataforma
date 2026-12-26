@@ -25,7 +25,7 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.10";
+export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.11";
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
 const ANNOTATION_PERIOD = /\b((?:winter|summer|both)\s+semester)\b/i;
@@ -42,6 +42,7 @@ const STAFF_LABELS = [
   /^(?:course\s+)?coordinator(?:s)?$/i,
   /^lecturer(?:s)?$/i,
   /^instructor(?:s)?$/i,
+  /^teacher(?:s)?$/i,
 ];
 
 // Only the first slot of the complete FIT summary identifies an abbreviation.
@@ -88,7 +89,7 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
  * Deterministic extraction and PII removal profile for Brno University of
  * Technology (FIT) course cards (`FU-03`, `DOMINIO.md` §5.2).
  *
- * - Discards `Course Guarantor`, `Course Coordinator`, `Lecturer`, `Instructor`,
+ * - Discards `Course Guarantor`, `Course Coordinator`, `Lecturer`, `Instructor`, `Teacher`,
  *   personal `/person/<id>/.en` directory links and the entire `Schedule` table
  *   (whose `Info` column contains teacher surnames).
  * - Preserves exact credits (`5` ECTS), semester (`Winter`/`Summer`),
@@ -96,7 +97,7 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.10",
+  version: "1.1.11",
   htmlLiteralCodeSelector: DEDICATED_CODE,
   htmlCreditBoundaries: {
     selector: `${DEDICATED_CODE}, ${PERSON_LINK}`,
@@ -131,7 +132,7 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       /^instructor(?:s)?\b/i,
       /^teaching\s+staff\b/i,
     ],
-    tableColumnPatterns: [...STAFF_LABELS, /^teacher(?:s)?$/i],
+    tableColumnPatterns: STAFF_LABELS,
     inlineLabelPatterns: STAFF_LABELS,
     personalUrlPatterns: [
       /https?:\/\/www\.fit\.vut\.cz\/person\/[^\s"'<>)]*/i,

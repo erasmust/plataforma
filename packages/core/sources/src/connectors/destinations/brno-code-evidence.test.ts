@@ -33,6 +33,50 @@ async function extract(body: string) {
 }
 
 describe("I1-11 · Brno FIT course code evidence", () => {
+  describe.each(["Teacher", "Teachers"])("vertical %s rows", (role) => {
+    it.each(["isolated", "mixed"])(
+      "removes staff from %s tables without changing academic evidence",
+      async (kind) => {
+        const { normalizer } = brnoFitConnector;
+        const clean = dedicated("SYN_A");
+        const baseline = await computeFingerprints(card(clean), normalizer);
+        const files = new Set<string>();
+        for (const name of ["FictitiousStaffA", "Fictitious Staff Béta"]) {
+          const staff = codeRow(role, `<b>${name}</b>`);
+          const body =
+            kind === "mixed"
+              ? (staff + clean).replace("</table><table>", "")
+              : staff + clean;
+          const { input, ...result } = await extract(body);
+          const projection = await normalizer.normalizeForCapture?.(input);
+          expect(
+            JSON.stringify([
+              result,
+              projection,
+              await normalizer.normalize(input),
+            ]),
+          ).not.toContain("Fictitious");
+          expect(result.fields).toMatchObject({
+            code: "SYN_A",
+            credits: { raw: "5 credits", value: "5", system: "ECTS" },
+          });
+          for (const field of ["code", "credits"]) {
+            expect(
+              result.fragments
+                .filter((f) => f.field === field)
+                .map((f) => f.text),
+            ).toEqual([field === "code" ? "SYN_A" : "5 credits"]);
+          }
+          const fp = await computeFingerprints(input, normalizer);
+          files.add(fp.fileSha256);
+          expect(fp.normalizerVersion).toBe(normalizer.version);
+          expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+        }
+        expect(files.size).toBe(2);
+      },
+    );
+  });
+
   it.each([
     ...["Course Guarantor", "Course Coordinator", "Lecturer", "Instructor"].map(
       (role) => codeRow(role, "<b>NAME</b>"),
