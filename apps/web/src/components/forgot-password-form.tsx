@@ -57,6 +57,8 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <AuthPanel
+        key="done"
+        focusTitle
         title={t("ForgotPassword.sentTitle")}
         description={t("ForgotPassword.sentDescription")}
       >
