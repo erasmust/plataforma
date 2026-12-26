@@ -217,9 +217,14 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         [inertPlan(planGrid + ownFacts), "</section>"],
         [planPairs(row("ID Code", "012345") + datedTitle), "</section>"],
         [planPairs(foreignId + row("Code", "2026")), "</section>"],
+        [planPairs(row("ID Code", "045<br>678") + datedTitle), "</section>"],
         [planPairs(foreignId + row("Course", "012345 / 045678")), "</section>"],
         [
           planPairs(foreignId + row("Title", "FIRST MODULE 012345")),
+          "</section>",
+        ],
+        [
+          planPairs(foreignId + row("Title", "FIRST MODULE 012<br>345")),
           "</section>",
         ],
         [planPairs(`${foreignId}</tbody><tbody>${datedTitle}`), "</section>"],
@@ -417,6 +422,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     [outerSection("012345 - FIRST MODULE", "5.00"), closeSections],
     [planPairs(foreignId + datedTitle), "</section>"],
     [planPairs(foreignId + row("Title", "MODULE 2")), "</section>"],
+    [planPairs(foreignId + row("Title", "MODULE 2 2026")), "</section>"],
   ])("keeps only the absolute citation beside %s", async (before, after) => {
     for (const relative of [false, true]) {
       const input = guide({
