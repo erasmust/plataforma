@@ -435,17 +435,10 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     }
     // The section title alone cannot release an annotation or a numbered
     // group. Require the same clean, labelled course that confirms a unit.
-    const labelled = /^programme\s+\S/i.test(programme);
-    if (needsPlan) {
-      if (!completeCourse || !labelled || !cleanProgrammeData(row, values))
-        return new Set<HTMLElement>();
-      needsPlan = false;
-    }
-    if (requiredCourse) {
+    if (needsPlan || requiredCourse) {
       // A labelled note neither proves resumption nor changes the new
       // columns. Withhold it while waiting for an intact course record.
       if (
-        !pendingUnit &&
         intact &&
         values.length === 2 &&
         values[0] === "note" &&
@@ -457,15 +450,18 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       if (
         !completeCourse ||
         !cleanProgrammeData(row, values) ||
-        (requiredCourse === "labelled" && !labelled) ||
-        (pendingUnit &&
-          (pendingUnit.row !== rows[index - 1] ||
-            pendingUnit.row.parentNode !== row.parentNode))
+        ((needsPlan || requiredCourse === "labelled") &&
+          !/^programme\s+\S/i.test(programme)) ||
+        (pendingUnit && pendingUnit.row.parentNode !== row.parentNode)
       ) {
         columns = undefined;
         continue;
       }
-      if (pendingUnit?.hierarchical) records.add(pendingUnit.row);
+      // Only an adjacent course corroborates the unit. Across a note or
+      // presentation row the course still stands on its own.
+      if (pendingUnit?.hierarchical && pendingUnit.row === rows[index - 1])
+        records.add(pendingUnit.row);
+      needsPlan = false;
       pendingUnit = undefined;
       requiredCourse = undefined;
     }
