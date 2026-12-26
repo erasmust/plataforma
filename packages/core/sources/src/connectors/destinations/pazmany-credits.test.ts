@@ -184,6 +184,7 @@ describe("FU-06 · single-course PDF credits", () => {
     "The ECTS credit value is listed in the annex.",
     "ECTS CREDIT VALUE DEPENDS ON 2 PROJECTS.",
     "ects credit value and 40 study hours appear in the summary.",
+    "ECTS CREDIT VALUE and 4 lab sessions per (1 ECTS credit or 2 ECTS credits)",
     "ECTS credit value - pending confirmation (see annex).",
     "ECTS credit value or TBD [elective] is printed on the form.",
   ])(
@@ -325,6 +326,21 @@ describe("FU-06 · single-course PDF credits", () => {
     expect.assert(rules);
     for (const [phrase, alternative] of [
       ["4 (optional for exchange) local credits", true],
+      ["4 (optional; for exchange) local credits", true],
+      ["4 [optional (local. for exchange); per term] (CP)", true],
+      ["4 (optional [for exchange!]) credits", true],
+      ["4 [optional?] CPD. Or 2 CP", false],
+      ["4 sessions (per 1 ECTS credit; optional) per term", false],
+      ["4 sessions per (1 ECTS credit or 2 ECTS credits)", false],
+      ["4 sessions per (1 ECTS credit) or 2 ECTS credits", true],
+      ["4 sessions for each [1 CP or (2 LP and 3 CFU)]", false],
+      ["4 sessions/(1–2 ECTS credits / 3 CP) or 2 hours", false],
+      ["4 sessions per (1 CP or [2 LP; 3 CFU]) / (+2 local credits)", true],
+      ["4 sessions per (1 CP or 2 LP). Or 3 CFU", false],
+      ["(4 sessions per [1 CP or 2 LP]; optional) or 3 CFU", true],
+      ["4 sessions per (1 CP or 2 LP", true],
+      ["4 sessions per [1 CP or 2 LP) and 3 CFU", true],
+      ["4 sessions per (1 CP. Or 3 CFU", false],
       ["4 [optional per semester] (local credits)", true],
       ["4 (local credits) per term", true],
       ["4 lab sessions/1 ECTS credit", false],
@@ -341,9 +357,9 @@ describe("FU-06 · single-course PDF credits", () => {
       for (const prefix of ["and ", "and 40 study hours or "]) {
         const row = prefix + phrase;
         const label = "ECTS CREDIT VALUE";
-        const declaration = rules.declaration.exec(
-          `${label} (elective) ${row}`,
-        );
+        const line = `${label} (elective) ${row}`;
+        const declaration = rules.declaration.exec(line);
+        expect(rules.declaration.test(line), row).toBe(alternative);
         expect(declaration?.[0], row).toBe(alternative ? label : undefined);
         expect(
           rules.continuations.some((pattern) => pattern.test(row)),
@@ -387,6 +403,7 @@ describe("FU-06 · single-course PDF credits", () => {
 
   it.each([
     "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO)",
+    "ECTS CREDIT VALUE and 4 (optional; for exchange) local credits LECTURER: FICTICIO",
     "ECTS CREDIT VALUE — N/A [elective; LECTURER: FICTICIO]",
     "ECTS CREDIT VALUE or tba (LECTURER: FICTICIO)",
     "ECTS CREDIT VALUE + unknown[COORDINATOR: FICTICIO]",
@@ -718,6 +735,11 @@ describe("FU-06 · single-course PDF credits", () => {
 
   it.each([
     ["and 4 (optional for exchange) local credits", true],
+    ["and 4 (optional; for exchange) local credits", true],
+    ["and 4 lab sessions per (1 ECTS credit or 2 ECTS credits)", false],
+    ["and 4 lab sessions per (1 ECTS credit) or 2 ECTS credits", true],
+    ["and 4 sessions/[1 CP or (2 LP and 3 CFU)]", false],
+    ["and 4 sessions/[1 CP or (2 LP and 3 CFU)] or 5 (local; extra) CP", true],
     ["and 40 study hours or 4 (optional for exchange) local credits", true],
     ["and 4 lab sessions/1 ECTS credit", false],
     ["and 4 lab sessions per 1–2 ECTS credits", false],

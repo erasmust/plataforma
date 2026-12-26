@@ -223,6 +223,7 @@ describe("private FU-06 course boundaries", () => {
 
   it.each([
     "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO)",
+    "ECTS CREDIT VALUE and 4 (optional; for exchange) local credits LECTURER: FICTICIO",
     "ects credit value — n/a [optional; LECTURER: FICTICIO]",
     "ECTS CREDIT VALUE or TBA (LECTURER: FICTICIO)",
     "Credits and pending (see LECTURER: FICTICIO_A).",
@@ -279,6 +280,7 @@ describe("private FU-06 course boundaries", () => {
 
   it.each([
     "Credits and pending (see LECTURER: FICTICIO_A) applications are listed in the annex.",
+    "ECTS CREDIT VALUE and 4 lab sessions per (1 ECTS credit or 2 ECTS credits) LECTURER: FICTICIO",
     "Credits and pending (see LECTURER: FICTICIO_A (FICTICIO_ALIAS)) applications are listed.",
     "Credits or unknown [COORDINATOR: FICTICIO_A [FICTICIO_ALIAS]] requirements are listed.",
     "ECTS CREDIT VALUE (elective) — [LECTURER: FICTICIO_A (FICTICIO_ALIAS)] in the annex.",
@@ -341,6 +343,11 @@ describe("private FU-06 course boundaries", () => {
     ["or 4 workshops for every local credit", false],
     ["and 4 lab sessions/ECTS credit", false],
     ["and 4 (optional for exchange) local credits", true],
+    ["and 4 (optional; for exchange) local credits", true],
+    ["and 4 lab sessions per (1 ECTS credit or 2 ECTS credits)", false],
+    ["and 4 lab sessions per (1 ECTS credit) or 2 ECTS credits", true],
+    ["and 4 sessions/[1 CP or (2 LP and 3 CFU)]", false],
+    ["and 4 sessions/[1 CP or (2 LP and 3 CFU)] or 5 (local; extra) CP", true],
     ["and 40 study hours or 4 (optional for exchange) local credits", true],
     ["and 4 lab sessions/1 ECTS credit", false],
     ["and 4 lab sessions per 1–2 ECTS credits", false],
