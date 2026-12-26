@@ -2182,7 +2182,9 @@ function capturePeriodAnchors(walk: HtmlWalk) {
 // cannot disambiguate a repeated heading that disappears altogether.
 function captureCourseSections(walk: HtmlWalk, displacedPeriod: boolean) {
   const { scopedRoot: root, profile, programmeTables } = walk;
-  const targets = ["contents", "learningOutcomes"] as const;
+  // A staff node can also interrupt a period inside an otherwise intact
+  // cell. Compare the labelled value before and after both removal passes.
+  const targets = ["contents", "learningOutcomes", "period"] as const;
   const fieldFor = (
     text: string,
     key: "labelPattern" | "sectionHeadingPattern",
