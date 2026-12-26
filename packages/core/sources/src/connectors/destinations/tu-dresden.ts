@@ -168,21 +168,27 @@ function mentionsLanguage(text: string) {
   );
 }
 
-// In an introduction, a short dotted word after a separator or example
-// marker can carry the lead across the line break, irrespective of spelling.
-const EXAMPLE_MARKER = /\b(?:examples?|Beispiele?)\b/i;
+// In an explicit example the last dotted token can still be an abbreviation,
+// irrespective of its length. Distinguish an independent subject and predicate
+// about examples from an introduction to the following declaration.
+const EXAMPLE_MARKER =
+  /\b(?:examples?|illustrations?|the following|Beispiele?)\b/i;
+const EXAMPLE_ACTIVITY =
+  /^(?:the )?(?:examples?|illustrations?) (?:uses?|shows?|includes?) (?:an?|the) \p{L}+$/iu;
 function endsInAbbreviation(text: string) {
   if (
     /(?:^|[^\p{L}])(?:\p{L}\.\s*\p{L}|bspw|min|etc|ex|vgl|zB)\.$/iu.test(text)
   )
     return true;
-  const word = /(?<!\p{L})\p{L}{1,5}\.$/u.exec(text);
-  if (!word) return false;
-  const intro = text.slice(0, word.index).trimEnd();
+  if (!text.endsWith(".")) return false;
+  const clause = text.slice(0, -1).split(/[.!?]/).at(-1)?.trim() ?? "";
+  const word = /(?<!\p{L})\p{L}+$/u.exec(clause);
+  if (!word || EXAMPLE_ACTIVITY.test(clause)) return false;
+  const intro = clause.slice(0, word.index).trimEnd();
   return (
-    !intro ||
+    /^\p{L}{1,5}\.$/u.test(text) ||
     /[,;:\p{Dash}]$/u.test(intro) ||
-    EXAMPLE_MARKER.test(intro.split(/[.!?]/).at(-1) ?? "")
+    EXAMPLE_MARKER.test(intro)
   );
 }
 function openLead(before: string) {

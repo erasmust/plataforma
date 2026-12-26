@@ -2059,9 +2059,37 @@ describe("FU-08 · qualified teaching language", () => {
   });
 
   it.each([
+    ["ExampleApprox", "Here is an example, approx."],
+    ["ExampleAssignmentCf", "Consider the following illustration cf."],
+    ["ExampleWrapped", "Consider the following illustration,\napprox."],
+    ["ExampleLong", "Consider this example, abbreviated."],
+  ])("%s leaves the lead open across a row or page", async (_, lead) => {
+    const statement = "The teaching language is English.";
+    const rows = lead.split("\n");
+    await checkConditionalLanguage(
+      [[englishMethods, ...rows, statement]],
+      [{ page: 1, text: lead + "\n" + statement }],
+    );
+    await checkConditionalLanguage(
+      [
+        [englishMethods, ...rows],
+        ["Teaching and", statement],
+      ],
+      [
+        { page: 1, text: lead },
+        { page: 2, text: statement },
+      ],
+    );
+  });
+
+  it.each([
     [
       englishMethods,
       "Discuss the example, e.g. the teaching language is English.",
+    ],
+    [
+      englishMethods,
+      "Here is an example, approx. the teaching language is English.",
     ],
     [englishMethods, "Consider, i. e.\nthe teaching language is English."],
     [
@@ -2327,6 +2355,7 @@ describe("FU-08 · qualified teaching language", () => {
     [
       [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
       [[englishMethods, "The lab lasts 30 min.", `${englishDeclaration}.`]],
+      [[englishMethods, "The examples use a list.", `${englishDeclaration}.`]],
       [
         [englishMethods, `${englishDeclaration}.`],
         ["The laboratory is used for exercises."],
