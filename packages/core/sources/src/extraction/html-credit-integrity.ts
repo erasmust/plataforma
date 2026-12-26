@@ -48,6 +48,7 @@ type Line = {
   nodes: readonly Node[];
   text: string;
   evidence: boolean;
+  privateField?: boolean;
   labelled: boolean;
   metadata: boolean;
   ownership?: "local" | "mixed" | "outside";
@@ -67,6 +68,13 @@ function hasAncestor(node: Node, elements: ReadonlySet<Node>) {
     if (elements.has(current)) return true;
   }
   return false;
+}
+
+function whollyInside(nodes: readonly Node[], blocks: ReadonlySet<Node>) {
+  return (
+    blocks.size > 0 &&
+    nodes.every((node) => !node.text.trim() || hasAncestor(node, blocks))
+  );
 }
 
 function independentContact({ text, nodes }: Line) {
@@ -168,11 +176,30 @@ function numericLink(node: Node) {
 }
 
 function selectorInventory(
-  { scopedRoot, programmeTables }: Scope,
+  { scopedRoot, programmeTables, profile }: Scope,
   rules: readonly HtmlCreditRule[],
   selectorText: (node: HTMLElement) => string,
 ) {
   const ownership = syllabusScope(scopedRoot, rules);
+  // Only a whole, independently declared field inside a discarded block
+  // is outside the inventory. Inline cuts and loose operands remain guarded.
+  const staffBlocks = new Set(
+    ownership
+      ? profile?.pii?.sectionSelectors?.flatMap((css) =>
+          scopedRoot
+            .querySelectorAll(css)
+            .filter((node) =>
+              node.matches("p,div,dl,table,tr,section,article,fieldset"),
+            ),
+        )
+      : [],
+  );
+  const privateSelectors = new Set<Node>();
+  const discarded = (node: HTMLElement) => {
+    if (!staffBlocks.size || !hasAncestor(node, staffBlocks)) return false;
+    privateSelectors.add(node);
+    return true;
+  };
   const tokens: Token[] = [];
   const selected = new Set<Node>();
   const other = new Set<Node>();
@@ -184,7 +211,9 @@ function selectorInventory(
         rule,
         new Set(
           hits.filter(
-            (node) => !programmeTables || !hasAncestor(node, programmeTables),
+            (node) =>
+              !discarded(node) &&
+              (!programmeTables || !hasAncestor(node, programmeTables)),
           ),
         ),
       );
@@ -196,6 +225,7 @@ function selectorInventory(
       if (ownership && !ownership.includes(node)) continue;
       if (programmeTables && hasAncestor(node, programmeTables)) continue;
       if (typeof selector !== "string" && !selector.accepts(node)) continue;
+      if (discarded(node)) continue;
       const text = selectorText(node);
       if (!text) continue;
       if (rule.creditMarker && !matches(rule.creditMarker, text)) {
@@ -213,7 +243,15 @@ function selectorInventory(
     }
   }
 
-  return { tokens, selected, titles, other, ownership };
+  return {
+    tokens,
+    selected,
+    titles,
+    other,
+    ownership,
+    staffBlocks,
+    privateSelectors,
+  };
 }
 
 // A structured staff field may be removed alongside an intact academic
@@ -263,13 +301,17 @@ function inventory(
   read: (observations: HtmlCreditObservations) => void,
   selectorText: (node: HTMLElement) => string,
 ) {
-  const { tokens, selected, titles, other, ownership } = selectorInventory(
-    scope,
-    rules,
-    selectorText,
-  );
+  const {
+    tokens,
+    selected,
+    titles,
+    other,
+    ownership,
+    staffBlocks,
+    privateSelectors,
+  } = selectorInventory(scope, rules, selectorText);
   const ids = new Map<HTMLElement | null, string>();
-  const lines: Line[] = [];
+  const observed: Line[] = [];
   const labelledTitles = new Set<Section>();
   const ancestors: Section[] = [];
   const creditLabel = (label: string) =>
@@ -279,7 +321,7 @@ function inventory(
     ids,
     observeLine(section, nodes, cells) {
       const text = section.lines.at(-1) ?? "";
-      if (section !== lines.at(-1)?.section) {
+      if (section !== observed.at(-1)?.section) {
         ancestors.length = section.path.length;
         ancestors.push(section);
       }
@@ -315,10 +357,11 @@ function inventory(
       const contributors = fields?.length
         ? fields.map(({ node }) => node)
         : nodes;
-      lines.push({
+      observed.push({
         section,
         text,
         nodes,
+        privateField: whollyInside(contributors, privateSelectors),
         ownership: ownership?.classify(contributors),
         contributors,
         uncovered,
@@ -336,8 +379,18 @@ function inventory(
       });
     },
     observePair(_selector, source, label, value) {
-      const line = lines.at(-1);
+      const line = observed.at(-1);
       if (!line) throw new Error("Missing HTML line for credit observation");
+      if (
+        whollyInside(line.contributors, staffBlocks) &&
+        (creditLabel(label) ||
+          rules.some((rule) =>
+            matches(rule.titleEvidence?.labelPattern, label),
+          ))
+      ) {
+        line.privateField = true;
+        return;
+      }
       if (line.ownership === "outside") {
         if (ownership?.includes(source) && creditLabel(label))
           line.evidence = true;
@@ -367,6 +420,7 @@ function inventory(
       tokens.push(source, label, value);
     },
   });
+  const lines = observed.filter((line) => !line.privateField);
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
   if (!protectLines(lines, rules, titles, labelledTitles, headings, ownership))
     return null;

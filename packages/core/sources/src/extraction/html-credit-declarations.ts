@@ -368,14 +368,33 @@ function markedTitle(
 ) {
   const { selector } = evidence;
   if (!selector) return undefined;
-  const [hit, duplicate] = html
+  const hits = html
     .querySelectorAll(selector)
     .filter((hit) => !scope || !hit.selector || scope.includes(hit.selector));
+  const [hit] = hits;
   if (!hit) return undefined;
   const path = hit.selector;
-  if (!path || duplicate) return null;
+  if (!path) return null;
   const nodes = html.querySelectorAll(`h1,h2,h3,h4,h5,h6,${selector}`);
   const index = nodes.findIndex((node) => node.selector === hit.selector);
+  if (hits.length > 1) {
+    if (!scope || !evidence.acceptsLabelPath) return null;
+    // A later heading may introduce a bibliographic copy. Keep the veto
+    // for a second candidate in the header or another metadata section.
+    const copies = new Set(hits.slice(1).map((other) => other.selector));
+    const sections = new Map(
+      html.document.sections.map((s) => [s.selector, s]),
+    );
+    let foreign = false;
+    for (const node of nodes.slice(index + 1)) {
+      const next = sections.get(node.selector);
+      if (next?.heading)
+        foreign = !evidence.acceptsLabelPath(
+          next.path.slice(section.path.length),
+        );
+      if (copies.has(node.selector) && !foreign) return null;
+    }
+  }
   if (
     !section.selector ||
     nodes[index - 1]?.selector !== section.selector ||

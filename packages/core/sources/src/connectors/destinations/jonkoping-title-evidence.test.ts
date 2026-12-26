@@ -90,6 +90,71 @@ describe("FU-04 · course title evidence", () => {
   const literature = "<h2>Course literature</h2>";
   const inline = `<span class="huvudBenamning">${subject}</span>`;
 
+  it.each([
+    '<dl class="examiner"><dt>Credits</dt><dd>6 hp</dd></dl>',
+    '<dl data-section="contact"><dt>Credits</dt><dd>8 hp</dd></dl>',
+    '<p class="course-credits examiner">6 hp</p>',
+    '<p class="examiner">Credits: 6 hp</p>',
+    `<div class="course-responsible">${credits}</div>`,
+    `<div class="examiner">${labelled("Fictional Marker")}</div>`,
+    '<p class="examiner"><span class="huvudBenamning">Fictional Marker, 9 hp</span></p>',
+  ])(
+    "cites only the independent public declaration around %s",
+    async (staff) => {
+      const title = `<p class="huvudBenamning">${subject}</p>`;
+      const clean = await inspect(title + credits, heading, "");
+      const original = await expectPublicCredit(clean, "dd");
+      for (const body of [staff + title + credits, title + credits + staff]) {
+        const observed = await inspect(body, heading, "");
+        expectLocated(observed, "main > p.huvudBenamning");
+        expect(
+          await expectPublicCredit(
+            observed,
+            "main > dl:not([class]):not([data-section]) dd",
+          ),
+        ).toBe(original);
+        expect(observed.result.qualityReport.reasons).toEqual([]);
+      }
+      const alone = await inspect(`${staff}${title}<p>6 hp</p>`, heading, "");
+      expect(alone.result.fields.credits).toBeNull();
+      expect(
+        alone.result.fragments.filter((f) => f.field === "credits"),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([marked(), marked("Other").replace("6 hp", "9 hp")])(
+    "keeps the original marked credit before a bibliographic copy %s",
+    async (copy) => {
+      const observed = await inspect(marked() + literature + copy, heading, "");
+      expectLocated(observed, "main > p:first-of-type");
+      await expectPublicCredit(observed, "main > p:first-of-type");
+      expect(observed.result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it.each([
+    '<dl><dt>Credits</dt><dd>6 hp<span class="examiner"> + 2 hp</span></dd></dl>',
+    '<p class="course-credits">6 <span class="examiner">hp</span></p>',
+    `${credits}<p class="examiner">+ 2 hp</p>`,
+    '<p class="huvudBenamning">Graphs, 6 hp<span class="examiner"> + 2 hp</span></p>',
+  ])(
+    "never substitutes a separate copy for interrupted evidence in %s",
+    async (body) => {
+      const observed = await inspect(body);
+      expect(observed.result.fields.credits).toBeNull();
+      expect(
+        observed.result.fragments.filter((f) => f.field === "credits"),
+      ).toEqual([]);
+      expect(observed.result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      const projection = await normalizer.normalizeForCapture?.(observed.input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toContain("+ 2 hp");
+    },
+  );
+
   it.each(["", "<p>Fictional Marker</p>"])(
     "keeps independent credits after a removed marked staff value with copy %s",
     async (copy) => {
@@ -142,7 +207,7 @@ describe("FU-04 · course title evidence", () => {
     const section = `<div role="heading" aria-level="2">Course literature</div>
       <div role="heading" aria-level="3">Identity</div>${labelled("Book")}`;
     const observed = await inspect(
-      firstLine + section + `<h2>Metadata</h2>${labelled()}`,
+      `${firstLine}${section}<h2>Metadata</h2>${labelled()}`,
       heading,
       "",
     );
@@ -179,7 +244,7 @@ describe("FU-04 · course title evidence", () => {
       expect(projection?.text).not.toContain(JSON.stringify(subject));
       const fp = await computeFingerprints(observed.input, normalizer);
       expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
-      const plain = await inspect(marked() + "<p>SYN402</p>");
+      const plain = await inspect(`${marked()}<p>SYN402</p>`);
       const original = await computeFingerprints(plain.input, normalizer);
       expect(fp.normalizedTextSha256).not.toBe(original.normalizedTextSha256);
     },
