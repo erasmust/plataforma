@@ -27,12 +27,12 @@ const missingMarker =
     .source;
 const missingValue = `${missingMarker}(?:$| ?${trailingNote})`;
 
-// pdfRowEvidence checks only the prefix before the staff match. If a
-// pending value's note contains that role, discard the note from its
-// opener so the prefix still ends at the marker. Never cross a closed note.
+// Only a terminal note can leave a pending marker at the end of the
+// academic prefix. Check delimiters without capturing staff details. An
+// interrupted note can lack its closer, but prose after a closer rules it out.
 const staff = /\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/.source;
-// Check the opener before looking back over a possible run of punctuation.
-const pendingNotePrefix = String.raw`(?=\(|\[)(?<=${missingMarker} ?)(?:\([^()]*?|\[[^[\]]*?)`;
+const terminalStaffNote = /(?:\([^()]*(?:\)\.?)?|\[[^[\]]*(?:\]\.?)?)$/.source;
+const pendingNotePrefix = String.raw`(?=${terminalStaffNote})(?<=${missingMarker} ?)(?:\([^()]*?|\[[^[\]]*?)`;
 export const pazmanyStaffLine = new RegExp(
   `(?:${pendingNotePrefix})?${staff}`,
   "i",

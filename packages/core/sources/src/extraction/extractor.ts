@@ -946,19 +946,27 @@ function pdfRowEvidence(
       const { text, breakdown } = scrubPiiText(prefix, profile.pii);
       // Wrapped staff names or initials may themselves spell a unit.
       if (removed && !count && /^[\p{L}\p{M}. ]+$/u.test(text)) continue;
+      // Shield edge operators during contact cleanup. The alternate view
+      // can only invalidate evidence: a trailing dash before a staff role
+      // can be the entire value of a declaration or a continuation.
+      const beforeStaff = removed && prefix !== line;
+      const redacted = sumPiiBreakdown(breakdown) > 0;
+      const untrimmed =
+        redacted && (beforeStaff || adjacent)
+          ? scrubPiiText(`# ${prefix} #`, profile.pii).text.slice(2, -2)
+          : prefix;
       const declaration = matchesRegex(text, rules.declaration);
-      if (removed && declaration) {
+      if (
+        (removed && declaration) ||
+        (beforeStaff &&
+          text !== untrimmed &&
+          matchesRegex(untrimmed, rules.declaration))
+      ) {
         events.push(null);
         adjacent = undefined;
         continue;
       }
       if (adjacent) {
-        const redacted = sumPiiBreakdown(breakdown) > 0;
-        // Shield operators at both edges from trimming during the contact
-        // scrub. The alternate view is only used to invalidate a prefix.
-        const untrimmed = redacted
-          ? scrubPiiText(`# ${prefix} #`, profile.pii).text.slice(2, -2)
-          : prefix;
         if (
           (!removed && redacted && !text) ||
           rules.continuations.some(
