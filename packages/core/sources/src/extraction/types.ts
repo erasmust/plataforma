@@ -268,6 +268,8 @@ export type PiiProfileRules = {
   pdfInlineNameSuffix?: RegExp;
   /** A language heading inside a staff list certifies only its first, complete value. */
   pdfGuardedLanguageField?: { heading: RegExp; value: RegExp };
+  /** Headings in each group can reprint the same section on a later page. */
+  pdfLanguageHeadingGroups?: RegExp[];
   /** Preserve punctuation on intact language rows before joining a wrapped declaration. */
   pdfLanguageLine?: (
     heading: string | null,

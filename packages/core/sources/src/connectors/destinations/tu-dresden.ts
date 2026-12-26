@@ -39,6 +39,8 @@ const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
+const TEACHING_HEADING =
+  /^(?:Teaching and(?: learning methods)?|Forms of teaching|Lehr- und Lernformen)$/i;
 const GERMAN_CONTENTS_AND_OUTCOMES =
   /^Inhalte\s+und\s+Qualifikationsziele(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_CREDITS =
@@ -340,6 +342,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // Staff lists can continue under a reprinted heading. Within the list
     // retain only independent academic sentences and language conditions.
     continueInlineAcrossPages: true,
+    pdfLanguageHeadingGroups: [TEACHING_HEADING, GERMAN_LANGUAGE_HEADING],
     pdfGuardedLanguageField: {
       heading: GERMAN_LANGUAGE_HEADING,
       value: new RegExp(`^${LANGUAGE_LIST}\\.?$`, "i"),
@@ -364,12 +367,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       /^Language\s*:/im.test(line) ||
       ((LANGUAGE_CONDITION.test(line) || ABBREVIATION.test(line)) &&
-        (inLanguageSection ||
-          !heading ||
-          GERMAN_TEACHING_METHODS.test(heading) ||
-          /^(?:Teaching and(?: learning methods)?|Forms of teaching):?$/i.test(
-            heading,
-          ))) ||
+        (inLanguageSection || !heading || TEACHING_HEADING.test(heading))) ||
       LANGUAGE_DECLARATION.test(line),
     sectionHeadingPatterns: [
       /^Responsible\s+lecturer\b/i,

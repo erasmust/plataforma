@@ -1714,6 +1714,26 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     },
   );
 
+  it.each([[], ["Lehrsprache: Englisch"]])(
+    "keeps the staff boundary under an abbreviated teaching heading after %j",
+    async (...field) => {
+      const { result, projection } = await checkPdfEvidence(
+        [
+          [
+            "Teaching and learning methods",
+            "Responsible lecturer: Ficticio Uno",
+            ...field,
+          ],
+          ["Teaching and", "Ficticio Dos (Vertretung)", ...end],
+        ],
+        "languages",
+        [],
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
   it("keeps the complete integration fixture without a spurious review", async () => {
     const { result, projection } = await checkPdfEvidence(
       [[...start, "Language: GER / ENG", ...end]],
@@ -1884,6 +1904,30 @@ describe("FU-08 · qualified teaching language", () => {
         { page: 1, text: opening },
         { page: 2, text: lead },
         { page: 3, text: tail },
+      ],
+    );
+  });
+
+  it("keeps literal runs across equivalent headings, contacts and pages", async () => {
+    const opening = "The teaching language is English.";
+    const lead = "If enrollment is low,";
+    const tail = "it switches to German.";
+    await checkConditionalLanguage(
+      [
+        [englishMethods, opening],
+        ["Teaching and", lead, "ficticio@example.test", tail],
+      ],
+      [
+        { page: 1, text: opening },
+        { page: 2, text: lead },
+        { page: 2, text: tail },
+      ],
+    );
+    await checkConditionalLanguage(
+      [["Lehrsprache: Englisch."], ["Unterrichtssprache", condition]],
+      [
+        { page: 1, text: "Englisch." },
+        { page: 2, text: condition },
       ],
     );
   });

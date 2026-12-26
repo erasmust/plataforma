@@ -1,9 +1,6 @@
 import { parseLanguagesList } from "./html-declarations.ts";
 import { pdfLocatorCheck } from "./pdf-evidence.ts";
-import {
-  continuesPdfLanguageSection,
-  type SanitizedDocumentResult,
-} from "./pii.ts";
+import type { SanitizedDocumentResult } from "./pii.ts";
 import type {
   ConnectorExtractionProfile,
   FragmentLocator,
@@ -38,7 +35,8 @@ export function resolvePdfLanguages(
     const pages = [first];
     while (index < sections.length) {
       const next = sections[index];
-      if (!next || !continuesPdfLanguageSection(pages.at(-1), next)) break;
+      if (!next || !sanitized.pdfLanguageSections?.get(next.id)?.continued)
+        break;
       pages.push(next);
       index++;
     }
@@ -53,7 +51,9 @@ export function resolvePdfLanguages(
       pages.some((page) => {
         const source = originals.get(page.id);
         return (
-          source === undefined || parsed.sections[source]?.text !== page.text
+          sanitized.pdfLanguageSections?.get(page.id)?.guarded ||
+          source === undefined ||
+          parsed.sections[source]?.text !== page.text
         );
       });
 

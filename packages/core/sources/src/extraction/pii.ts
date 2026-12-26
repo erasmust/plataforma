@@ -187,16 +187,16 @@ export function isBarePiiLabel(line: string, patterns?: RegExp[]): boolean {
   return matchesAny(normalizePiiLabel(line), patterns);
 }
 
-// Use the same page boundary for tracking source runs and reading them.
-export function continuesPdfLanguageSection(
-  previous: StructuredSection | undefined,
-  next: StructuredSection,
+function sameLanguageHeading(
+  previous: string | null,
+  next: string | null,
+  groups?: RegExp[],
 ) {
-  if (!previous || (next.headingOnPage && next.page === previous.page))
-    return false;
+  const left = normalizePiiLabel(previous ?? "");
+  const right = normalizePiiLabel(next ?? "");
   return (
-    normalizePiiLabel(previous.heading ?? "").toLowerCase() ===
-    normalizePiiLabel(next.heading ?? "").toLowerCase()
+    left.toLowerCase() === right.toLowerCase() ||
+    groups?.some((group) => group.test(left) && group.test(right))
   );
 }
 
@@ -748,6 +748,8 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** Resolve continuations once, without changing headings used in locators. */
+  pdfLanguageSections?: Map<string, { continued: boolean; guarded: boolean }>;
   /** Start offset of body text after an excluded repeated cover-title header. */
   pdfRunningHeaderOffsets?: Map<StructuredSection, number>;
   /** Complete, sanitized PDF declarations and coverage of the original spans. */
@@ -878,6 +880,10 @@ export function sanitizeDocumentPii(
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const languageLine =
     document.format === "pdf" ? rules?.pdfLanguageLine : undefined;
+  const pdfLanguageSections = languageLine
+    ? new Map<string, { continued: boolean; guarded: boolean }>()
+    : undefined;
+  let staffHeading: string | null = null;
   let languageSection = false;
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
@@ -948,21 +954,14 @@ export function sanitizeDocumentPii(
     },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
-    if (languageLine) {
-      languageSection =
-        (languageSection && continuesPdfLanguageSection(previous, section)) ||
-        languageLine(section.heading, section.text);
-    }
     // The parser separates the heading from the value. Preserve the staff
     // boundary across this field just as for an inline language declaration.
-    if (name?.suffix && rules?.pdfGuardedLanguageField) {
-      const field = rules.pdfGuardedLanguageField;
+    const field = name?.suffix && rules?.pdfGuardedLanguageField;
+    const dedicated =
+      field && section.heading && field.heading.test(section.heading);
+    if (name && field) {
       name.guardedFieldValue =
-        section.headingOnPage &&
-        section.heading &&
-        field.heading.test(section.heading)
-          ? field.value
-          : undefined;
+        section.headingOnPage && dedicated ? field.value : undefined;
       if (name.guardedFieldValue && previous && isPiiSection(previous))
         name.active = true;
     }
@@ -972,10 +971,14 @@ export function sanitizeDocumentPii(
         samePdfHeading(previous.heading, section.heading, literalRules)) ||
       (name?.suffix &&
         name.active &&
-        !!previous?.heading &&
+        !!staffHeading &&
         !!section.heading &&
-        normalizePiiLabel(previous.heading).toLowerCase() ===
-          normalizePiiLabel(section.heading).toLowerCase());
+        sameLanguageHeading(
+          staffHeading,
+          section.heading,
+          rules?.pdfLanguageHeadingGroups,
+        ));
+    if (name?.suffix && !dedicated) staffHeading = section.heading;
     const guard =
       (name?.assignment || name?.bareTutor) && rules?.pdfAnonymousAssignment;
     const canRetainAssignment = assignmentSections.has(section.id);
@@ -1047,6 +1050,25 @@ export function sanitizeDocumentPii(
     if (unknownHeading || isPiiSection(section)) {
       omitSection();
       continue;
+    }
+
+    if (languageLine && pdfLanguageSections) {
+      const prior = cleanSections.at(-1);
+      const continued =
+        !!prior &&
+        (!section.headingOnPage || section.page !== prior.page) &&
+        !!sameLanguageHeading(
+          prior.heading,
+          section.heading,
+          rules?.pdfLanguageHeadingGroups,
+        );
+      languageSection =
+        (languageSection && continued) ||
+        languageLine(section.heading, section.text);
+      pdfLanguageSections.set(section.id, {
+        continued,
+        guarded: !!(dedicated && name?.active),
+      });
     }
 
     const preserveHeadingPunctuation = Boolean(
@@ -1538,6 +1560,7 @@ export function sanitizeDocumentPii(
     ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
+    ...(pdfLanguageSections ? { pdfLanguageSections } : {}),
     ...(pdfRunningHeaderOffsets ? { pdfRunningHeaderOffsets } : {}),
     document: {
       ...document,
