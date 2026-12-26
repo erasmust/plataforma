@@ -153,7 +153,7 @@ export function EventDetail({
             {e.scope.map(({ offer: o, destination, id, alternative }) => (
               <li key={o.offerId} className="py-4">
                 <Link
-                  className={`inline-flex items-center max-sm:min-h-11 py-1 ${link}`}
+                  className={`inline-flex items-center gap-1.5 max-sm:min-h-11 py-1 ${link}`}
                   href={explorer(id)}
                 >
                   {destination || t("unknown")}{" "}
