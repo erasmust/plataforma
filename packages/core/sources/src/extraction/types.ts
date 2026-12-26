@@ -436,21 +436,28 @@ export type ConnectorExtractionProfile = {
   /** Offsets in one clean PDF section including inherited and reprinted pages,
    * joined with newlines. Adjacent blocks can qualify a dedicated field.
    * Omit the value span for a qualified or incomplete claim. */
-  selectPdfLanguageDeclarations?: (
-    heading: string | null,
-    text: string,
-    nextHeading?: string | null,
-    previousHeading?: string | null,
-  ) => {
-    startOffset: number;
-    endOffset: number;
-    value?: {
+  selectPdfLanguageDeclarations?: {
+    /** A reprinted heading may start a new field inside a continued block. */
+    startsNewField: (
+      previous: StructuredSection,
+      next: StructuredSection,
+    ) => boolean;
+    select: (
+      heading: string | null,
+      text: string,
+      nextHeading?: string | null,
+      previousHeading?: string | null,
+    ) => {
       startOffset: number;
       endOffset: number;
-      /** Profile-specific conjunction in a confirmed list, for projection only. */
-      conjunction?: RegExp;
-    };
-  }[];
+      value?: {
+        startOffset: number;
+        endOffset: number;
+        /** Profile-specific conjunction in a confirmed list, for projection only. */
+        conjunction?: RegExp;
+      };
+    }[];
+  };
   /** Quote a literal period only within an intact, single-page PDF section.
    * Keep the full value when the pattern cannot isolate a narrower span. */
   pdfPeriodEvidence?: {

@@ -18,7 +18,7 @@ type SelectDeclarations = NonNullable<
 export function resolvePdfLanguages(
   parsed: StructuredDocument,
   sanitized: SanitizedDocumentResult,
-  select: SelectDeclarations,
+  { select, startsNewField }: SelectDeclarations,
 ) {
   const { sections } = sanitized.document;
   const ranges = sanitized.pdfTextRanges;
@@ -36,7 +36,13 @@ export function resolvePdfLanguages(
     const pages = [first];
     while (index < sections.length) {
       const next = sections[index];
-      if (!next || !sanitized.pdfLanguageSections?.get(next.id)?.continued)
+      const previous = sections[index - 1];
+      if (
+        !next ||
+        !previous ||
+        !sanitized.pdfLanguageSections?.get(next.id)?.continued ||
+        (next.headingOnPage && startsNewField(previous, next))
+      )
         break;
       pages.push(next);
       index++;

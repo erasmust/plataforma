@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.14";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.15";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -708,7 +708,19 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^Content$/i },
     ],
   },
-  selectPdfLanguageDeclarations: selectLanguages,
+  selectPdfLanguageDeclarations: {
+    // Only list separators and qualifications tie two dedicated fields
+    // together. The stricter staff-list vocabulary is for redaction only.
+    startsNewField(previous, next) {
+      if (!GERMAN_LANGUAGE_HEADING.test(next.heading ?? "")) return false;
+      return (
+        !/(?:[,/]|\b(?:und|and|oder|or))$/i.test(previous.text) &&
+        !/^(?:[,/]|(?:und|and|oder|or)\b)/i.test(next.text) &&
+        LANGUAGE_CONDITION.exec(next.text)?.index !== 0
+      );
+    },
+    select: selectLanguages,
+  },
   criticalFields: ["code", "title", "credits", "contents"],
   includeSectionFragments: true,
 };
