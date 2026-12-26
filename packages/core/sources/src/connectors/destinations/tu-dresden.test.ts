@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.25");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.26");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.25");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.26");
   });
 
   it.each([
@@ -6039,6 +6039,178 @@ describe("FU-08 · staff protection after independent evidence", () => {
           expect(result.fragments.find((f) => f.field === "period")?.text).toBe(
             value,
           );
+      }
+    },
+  );
+
+  it.each(
+    [false, true].flatMap((withStaff) =>
+      [
+        ["MarkerX is the lecturer.", "Studierende testen Modelle."],
+        ["MarkerX ist der Dozent.", "Studierende testen Modelle."],
+        ["Teaching staff: MarkerX", "Studierende testen Modelle."],
+        ["MarkerX is the lecturer."],
+        ["MarkerX is the lecturer.", "Inhalte", "Studierende testen Modelle."],
+        ["Testmodul"],
+      ].map((tail) => ({ withStaff, tail })),
+    ),
+  )(
+    "keeps the original code when a later page starts with a title ($withStaff, $tail)",
+    async ({ withStaff, tail }) => {
+      const pages = [
+        [...(withStaff ? [...staff, ...topic] : []), "Modulnummer: SYN42"],
+        ["Module name", ...tail],
+      ];
+      const input = { ...source, bytes: buildSyntheticPdf({ pages }) };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.qualityReport.reasons).not.toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(result.fields.code).toBe("SYN42");
+      expect(result.fragments.filter((f) => f.field === "code")).toMatchObject([
+        {
+          text: "SYN42",
+          locator: {
+            page: 1,
+            section: "Modulnummer",
+            startOffset: 0,
+            endOffset: 5,
+          },
+        },
+      ]);
+      if (withStaff) {
+        expect(result.fields.contents).toContain(syllabus);
+        expect(
+          result.fragments.find(
+            (f) => f.field === "contents" && f.text === syllabus,
+          ),
+        ).toMatchObject({
+          locator: {
+            page: 1,
+            section: "Inhalte",
+            startOffset: 0,
+            endOffset: 32,
+          },
+        });
+      }
+      if (tail[0] === "Testmodul" && !withStaff) {
+        expect(result.fields.title).toBe("Testmodul");
+        expect(result.fragments.find((f) => f.field === "title")).toMatchObject(
+          {
+            text: "Testmodul",
+            locator: {
+              page: 2,
+              section: "Module name",
+              startOffset: 0,
+              endOffset: 9,
+            },
+          },
+        );
+      } else
+        expect(result.fields.title).not.toBe("Studierende testen Modelle.");
+      expect(
+        JSON.stringify([result, await normalizer.normalize(input)]),
+      ).not.toMatch(/PrivateX|MarkerX/);
+    },
+  );
+
+  it.each([
+    ["Modulname", "Testmodul"],
+    ["Modulname", "MarkerX ist der Dozent.", "Studierende testen Modelle."],
+  ])(
+    "keeps the multiple-code veto with a second title field %s",
+    async (...tail) => {
+      const input = {
+        ...source,
+        bytes: buildSyntheticPdf({
+          pages: [[...header, "Modulnummer: SYN43", ...tail]],
+        }),
+      };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(result.fields.code).toBeNull();
+      expect(result.fields.title).toBeNull();
+      expect(result.fragments).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["Module name: Testmodul"],
+    ["Module name:", "Testmodul"],
+    ["Module name", "Testmodul"],
+    ["Modulname: Testmodul"],
+    ["Modulname", "Testmodul"],
+    ["Module name", "MarkerX is the lecturer.", "Studierende testen Modelle."],
+    [
+      "Module name",
+      "MarkerX, Ph.",
+      "D. hält die Vorlesung.",
+      "Studierende testen Modelle.",
+    ],
+    [
+      "Modulname",
+      "MarkerX, Ph.",
+      "D hält die Vorlesung.",
+      "Studierende testen Modelle.",
+    ],
+  ])("reads the code only from its own cell before %s", async (...rows) => {
+    const initial = [...topic, "Modulnummer: SYN42"];
+    for (const pages of [[[...initial, ...rows]], [initial, rows]]) {
+      const input = { ...source, bytes: buildSyntheticPdf({ pages }) };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields).toMatchObject({
+        code: "SYN42",
+        contents: syllabus,
+        title: rows.some((row) => row.includes("MarkerX")) ? null : "Testmodul",
+      });
+      expect(result.qualityReport.reasons).not.toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      expect(result.fragments.filter((f) => f.field === "code")).toMatchObject([
+        {
+          text: "SYN42",
+          locator: {
+            page: 1,
+            section: "Modulnummer",
+            startOffset: 0,
+            endOffset: 5,
+          },
+        },
+      ]);
+      expect(
+        result.fragments.filter((f) => f.field === "contents"),
+      ).toMatchObject([
+        {
+          text: syllabus,
+          locator: {
+            page: 1,
+            section: "Inhalte",
+            startOffset: 0,
+            endOffset: 32,
+          },
+        },
+      ]);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(input)]),
+      ).not.toMatch(/MarkerX/);
+    }
+  });
+
+  it.each(["Modulnummer", "Module number", "Module code"])(
+    "vetoes a distinct %s in the next cell on either page",
+    async (label) => {
+      const first = [...topic, "Modulnummer: SYN42"];
+      const second = [`${label}: SYN43`, "Modulname: Testmodul"];
+      for (const pages of [[[...first, ...second]], [first, second]]) {
+        const input = { ...source, bytes: buildSyntheticPdf({ pages }) };
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:code:multiple_course_codes",
+        );
+        expect(Object.values(result.fields).flat().filter(Boolean)).toEqual([]);
+        expect(result.fragments).toEqual([]);
       }
     },
   );

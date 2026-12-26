@@ -1830,7 +1830,14 @@ export function sanitizeDocumentPii(
         text,
         pairs: cleanPairs,
       };
-      if (cleanHeading.text || text.length > 0) {
+      // An empty label whose entire value was private cannot supply
+      // evidence or turn a fully withheld document into a non-empty one.
+      const withheldTitle =
+        !text &&
+        removed.size > 0 &&
+        section.heading &&
+        rules?.pdfTitleHeading?.test(section.heading);
+      if (!withheldTitle && (cleanHeading.text || text.length > 0)) {
         cleanSections.push(cleanSection);
         priorAcademic = cleanSection;
       }

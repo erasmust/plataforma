@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.25";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.26";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -262,6 +262,15 @@ const TEACHING_STATEMENT = new RegExp(
   "iu",
 );
 
+const ENGLISH_TITLE_HEADING = /^Module\s+name\s*:?$/i;
+const ENGLISH_IDENTITY_CELL = /Module[ \t]+(?:name|number|code)\b/;
+const GERMAN_CODE_VALUE = new RegExp(
+  String.raw`^(?!${ENGLISH_IDENTITY_CELL.source})([^\n]+)(?=$|\n${ENGLISH_IDENTITY_CELL.source})`,
+  "i",
+);
+const ACADEMIC_MODULE_TITLE =
+  /^(?:\p{Lu}\p{Ll}+modul|(?:\p{Lu}\p{Ll}+(?:es|er|e) )?Modul)(?: [IVX]+)?$/u;
+
 // After one independently verified field, an adjacent different heading
 // can still introduce a private continuation. Require the complete value
 // of the new field, including every row. Language labels alone never reset.
@@ -320,9 +329,7 @@ function independentFollowUp(
   )
     // A module code does not authenticate arbitrary title text. Within
     // a staff list require the whole value to denote an academic module.
-    return /^(?:\p{Lu}\p{Ll}+modul|(?:\p{Lu}\p{Ll}+(?:es|er|e) )?Modul)(?: [IVX]+)?$/u.test(
-      first,
-    );
+    return ACADEMIC_MODULE_TITLE.test(first);
   if (PERIOD_HEADING.test(heading))
     return (
       OFFERING.test(first) ||
@@ -876,6 +883,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   },
   sectionHeadingPatterns: [
     GERMAN_STAFF_HEADING,
+    // A standalone label starts a new cell even when the previous page
+    // ended with a code. Keep inline key/value pairs on their own path.
+    ENGLISH_TITLE_HEADING,
     /^Modul(?:nummer|name)(?=$|[\s:])\s*:?\s*/i,
     GERMAN_CONTENTS_AND_OUTCOMES,
     /^Inhalte(?:\s*:?$|\s*:\s*|\s+(?=[A-ZÄÖÜ]))/,
@@ -974,7 +984,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
-    pdfTitleHeading: /^Modulname$/i,
+    pdfTitleHeading: /^(?:Modulname|Module\s+name)\s*:?$/i,
     pdfInlineNameSuffix: new RegExp(
       String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_CLAUSE}|${NOMINAL_ATTRIBUTION}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
       "iu",
@@ -1021,7 +1031,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   },
   fields: {
     code: [
-      { sectionHeadingPattern: /^Modulnummer$/i },
+      {
+        sectionHeadingPattern: /^Modulnummer$/i,
+        // A labeled English cell is parsed as a pair, even within a
+        // German section. It cannot supply or extend that section's code.
+        valuePattern: GERMAN_CODE_VALUE,
+      },
       { labelPattern: /^Module\s+number$/i },
       { labelPattern: /^Module\s+code$/i },
       {
@@ -1031,6 +1046,10 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     ],
     title: [
       { sectionHeadingPattern: /^Modulname$/i },
+      {
+        sectionHeadingPattern: ENGLISH_TITLE_HEADING,
+        valuePattern: ACADEMIC_MODULE_TITLE,
+      },
       { labelPattern: /^Module\s+name$/i },
       {
         labelPattern: /^Module\s+name\s+[^:\s]/i,
