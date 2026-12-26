@@ -40,7 +40,7 @@
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
-**Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
+**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.18 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
 **Fichas de destinos (#393, D41).** Contrastar las [fichas de Amberes y Sapienza](DOMINIO.md) con las condiciones de cada ruta y las restricciones de intercambio antes de plantear un conector. Ninguna fuente está activada. La aportación manual sigue limitada al ensayo ficticio de #420.
 
@@ -153,6 +153,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. Si otra fila de créditos indica una cantidad por periodo, el lector pide revisar la cifra anterior. Distingue la carga de trabajo de las cantidades de créditos que se ofrecen como alternativas después de cerrar un grupo. Un ejercicio sobre créditos no cuenta como otra alternativa. También detecta valores pendientes si se retira una nota con paréntesis anidados. Contrasta los créditos de cada ficha entre secciones y páginas.
 - 26/12/2026 · I2-05a (#29). La prueba de tres orígenes ficticios comprueba los pares exactos para límites de 1, 2, 3 y 10 candidatas. Detecta tanto la pérdida de pares como el intercambio de destinos.
 - 26/12/2026 · I1-09 (#19). El informe de verificación de UAM y URJC separa los créditos y el periodo del listado de los extraídos de la guía. Las pruebas ficticias distinguen discrepancias, omisiones por formato y datos ausentes.
 - 26/12/2026 · M7-07 (#421). Con ofertas ficticias, la consulta del titular conserva la referencia guardada y distingue por qué debe revisarse según su contexto y el día en Madrid. Si no se acredita la oferta, el intento de guardado falla sin insertar una fila.
@@ -162,4 +163,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-02 y M7-04 (#521). El menú móvil mantiene visible el enlace con foco de teclado al cargar Inicio, reducir la altura o girar la pantalla. Si se desplaza a mano, respeta la posición hasta que cambia el foco.
 - 26/12/2026 · M7-01 (#415). En el inventario ficticio de una oferta se conservan las ediciones sin guía o sin vínculo y se distinguen las que solo tienen respaldo para otra oferta. Los vínculos de sedes con distinta capitalización ya no ocultan la evidencia de otra oferta.
 - 26/12/2026 · S-22 (#505). El mapa comprueba en cada prueba activa de registro, Inicio y propuesta la llamada de captura con su nombre exacto. Los comentarios, las cadenas de ejemplo y las llamadas de otros casos quedan fuera.
-- 26/12/2026 · M7-01 (#415). En pruebas ficticias, cada edición requiere una guía publicada vigente y una cita revisada del vínculo con la oferta exacta. Se distinguen las sedes cuyos identificadores solo difieren en mayúsculas. Una edición sustituida o un vínculo ambiguo queda sin analizar.
