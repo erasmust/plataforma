@@ -3,15 +3,21 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button } from "../../../../components/ui/button";
+import { useState } from "react";
 import { formatCredits } from "../../_home/hero";
-import { STATUS_BADGE, STATUS_TEXT, StatusIcon } from "../../_home/status-icon";
-import { safeSourceHref } from "../proposal-ui";
+import { STATUS_BADGE, StatusIcon } from "../../_home/status-icon";
+import {
+  SUMMARY,
+  safeSourceHref,
+  TEXT_ACTION,
+  TEXTAREA_CLASS,
+} from "../proposal-ui";
+import { Chevron } from "./chevron";
 
 /**
- * One block of the proposal (M6-11, block 2; canvas Propuestas): its tag and
- * honest status, the courses on each side with their credits, the mark «A
- * revisar» when its analysis changed, the student's own note, and «Quitar del
+ * One block of the proposal (M6-21): its honest status, the courses on each
+ * side with their credits, the literal quotes it keeps, the mark «A revisar»
+ * when its analysis changed, the student's own note, and «Quitar del
  * borrador». The status is never chosen here (decision 4).
  */
 
@@ -25,32 +31,30 @@ function Courses({
   const t = useTranslations("StudentProposals");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="font-data text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
-        {label}
-      </span>
-      <ul className="flex flex-col gap-1.5">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <ul aria-label={label} className="flex flex-col gap-3">
         {items.map((item) => {
           const href = safeSourceHref(item.sourceUrl);
           const name = `${item.code} · ${item.title}`;
           return (
-            <li
-              key={item.editionId ?? name}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"
-            >
-              <span className="text-[14px] leading-[1.35] font-medium text-foreground">
-                {item.title}
-              </span>
-              <span className="flex items-baseline gap-2.5">
-                <span className="font-data text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
+            <li key={item.editionId ?? name}>
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 leading-snug font-semibold wrap-anywhere text-foreground">
+                  {item.title}
+                </span>
+                <span className="shrink-0 font-data text-sm text-foreground [font-variant-numeric:tabular-nums]">
                   {formatCredits(item.creditsValue)} {item.creditsSystem}
                 </span>
+              </span>
+              <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                <span className="font-data wrap-anywhere">{item.code}</span>
                 {href ? (
                   <a
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={t("originalGuideLinkNamed", { course: name })}
-                    className="rounded-sm text-xs text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className={TEXT_ACTION}
                   >
                     {t("originalGuideLink")}
                   </a>
@@ -61,6 +65,43 @@ function Courses({
         })}
       </ul>
     </div>
+  );
+}
+
+function Citations({ citations }: { citations: ProposalBlock["citations"] }) {
+  const t = useTranslations("StudentProposals");
+  return (
+    <details className="group">
+      <summary className={`${SUMMARY} text-sm font-medium`}>
+        <Chevron />
+        {t("blockCitations", { count: citations.length })}
+      </summary>
+      <ul className="flex flex-col gap-3 pt-1 pb-3 pl-6">
+        {citations.map((citation) => {
+          const href = safeSourceHref(citation.sourceUrl);
+          return (
+            <li
+              key={`${citation.fragmentId}:${citation.quote}`}
+              className="border-l-2 border-art pl-3.5 text-sm"
+            >
+              <q className="block text-pretty wrap-anywhere text-ink-quote [quotes:'«'_'»']">
+                {citation.quote}
+              </q>
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={TEXT_ACTION}
+                >
+                  {t("citationSource")}
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -81,6 +122,8 @@ export function BlockCard({
   onRemove: () => void;
 }) {
   const t = useTranslations("StudentProposals");
+  // Open with a saved note; emptying it while typing must not fold it.
+  const [noteOpen, setNoteOpen] = useState(Boolean(block.notes));
   const manual = block.analysisId === null;
   const motorHref = block.analysisId
     ? `/estudiante/analisis/${block.analysisId}?${new URLSearchParams({ bloque: block.id })}`
@@ -89,99 +132,83 @@ export function BlockCard({
   return (
     <article
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-[14px] border bg-surface p-4 sm:p-5"
+      className="@container flex flex-col gap-4 p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3
           id={titleId}
-          className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase"
+          className="scroll-mt-24 text-sm font-semibold text-foreground"
         >
           {t("blockTitle", { number })}
         </h3>
-        <span className="flex flex-wrap items-center gap-2">
-          {review && motorHref ? (
-            <Link
-              href={motorHref}
-              className="inline-flex items-center rounded-full border border-status-needs-review-border bg-status-needs-review-bg px-2.5 py-0.5 text-xs font-medium text-status-needs-review hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("blockReview")}
-            </Link>
-          ) : null}
-          <span
-            className={`inline-flex items-center gap-[5px] rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[block.status]}`}
-          >
-            <span className={STATUS_TEXT[block.status]}>
-              <StatusIcon status={block.status} size={12} />
-            </span>
-            {t("blockStatus", { value: block.status })}
-            {manual ? (
-              <span className="font-normal">· {t("blockManual")}</span>
-            ) : null}
-          </span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-medium ${STATUS_BADGE[block.status]}`}
+        >
+          <StatusIcon status={block.status} />
+          {t("blockStatus", { value: block.status })}
         </span>
+        {manual ? (
+          <span className="text-sm text-muted-foreground">
+            {t("blockManual")}
+          </span>
+        ) : null}
+        {review && motorHref ? (
+          <Link
+            href={motorHref}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-status-needs-review underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6"
+          >
+            {t("blockReview")}
+          </Link>
+        ) : null}
       </div>
 
-      <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="grid gap-x-10 gap-y-4 @lg:grid-cols-2">
         <Courses label={t("originCoursesHeading")} items={block.originItems} />
-        <span
-          aria-hidden="true"
-          className="hidden pt-5 font-display text-lg text-art sm:block"
-        >
-          ↔
-        </span>
         <Courses
           label={t("destinationCoursesHeading")}
           items={block.destinationItems}
         />
       </div>
 
-      {block.citations.length > 0 || motorHref ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {block.citations.length > 0 ? (
-            <span>
-              {t("blockCitations", { count: block.citations.length })}
-            </span>
-          ) : null}
-          {motorHref ? (
-            <Link
-              href={motorHref}
-              className="rounded-sm font-medium text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("blockOpenMotor")}
-            </Link>
-          ) : null}
-        </p>
-      ) : null}
+      <div className="flex flex-col">
+        {block.citations.length > 0 ? (
+          <Citations citations={block.citations} />
+        ) : null}
+        <details
+          className="group"
+          open={noteOpen}
+          onToggle={(event) => setNoteOpen(event.currentTarget.open)}
+        >
+          <summary className={`${SUMMARY} text-sm font-medium`}>
+            <Chevron />
+            {t("blockNotesLabel", { number })}
+          </summary>
+          <textarea
+            aria-label={t("blockNotesLabel", { number })}
+            value={block.notes ?? ""}
+            onChange={(event) => onNotes(event.target.value)}
+            maxLength={1000}
+            disabled={busy}
+            className={`mt-1 mb-2 ${TEXTAREA_CLASS}`}
+          />
+        </details>
+      </div>
 
-      <details
-        className="group rounded-md border border-stone px-3 py-2"
-        open={Boolean(block.notes)}
-      >
-        <summary className="cursor-pointer text-[13px] font-medium text-ink-2 marker:text-muted-foreground">
-          {t("blockNotesLabel", { number })}
-        </summary>
-        <textarea
-          aria-label={t("blockNotesLabel", { number })}
-          value={block.notes ?? ""}
-          onChange={(event) => onNotes(event.target.value)}
-          maxLength={1000}
-          disabled={busy}
-          className="mt-2 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        />
-      </details>
-
-      <div>
-        <Button
+      <div className="flex flex-wrap items-center justify-between gap-x-5">
+        {motorHref ? (
+          <Link href={motorHref} className={TEXT_ACTION}>
+            {t("blockOpenMotor")}
+          </Link>
+        ) : null}
+        <button
           type="button"
-          variant="link"
-          size="sm"
           onClick={onRemove}
           disabled={busy}
           aria-label={t("removeBlockNamed", { number })}
-          className="h-auto px-0 text-muted-foreground hover:text-foreground"
+          className={`${TEXT_ACTION} text-muted-foreground hover:text-foreground`}
         >
           {t("removeBlock")}
-        </Button>
+        </button>
       </div>
     </article>
   );

@@ -654,6 +654,18 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     bar.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
   );
 
+  // On a phone both PDF buttons are a full touch target (M6-21).
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const button of [
+    bar.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
+    versionRow.getByRole("button", { name: /^Descargar PDF/ }),
+  ]) {
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  if (desktop) await page.setViewportSize(desktop);
+
   // The palette knows this proposal: it goes to its versions on this page.
   const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
   const paletteInput = palette.getByRole("combobox");
@@ -768,4 +780,39 @@ test("student creates, edits, saves with conflict handling, versions, exports an
       .locator("#document-detail")
       .getByRole("button", { name: /Descargar PDF/ }),
   );
+});
+
+test("a draft from an analysis keeps each block's literal quote and its source, and the doubts for coordination (M6-21)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  const { versions } = await (await page.request.get(VERSIONS_API)).json();
+  const [first] = versions;
+  const { analysisId } = first.snapshot.blocks[0];
+  // One draft per destination: free Bologna before starting from its analysis.
+  const removed = await page.request.delete(
+    `/api/estudiante/propuestas/borradores/${first.draftId}`,
+  );
+  expect(removed.ok()).toBe(true);
+  await page.goto(`${PROPOSALS_PATH}?analysisId=${analysisId}`);
+  await page.getByRole("button", { name: "Crear borrador" }).click();
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 1");
+
+  const block = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Bloque 2" }) });
+  await expect(block).toContainText("Condicional");
+  const quote = block.getByText("Architettura TCP/IP");
+  await expect(quote).toBeHidden();
+  await block.getByText("1 cita literal guardada").click();
+  await expect(quote).toBeVisible();
+  await expect(
+    block.getByRole("link", { name: "Ver la fuente" }),
+  ).toHaveAttribute("href", /^https:\/\//);
+  await expect(
+    page.getByRole("region", { name: "Dudas para coordinación" }),
+  ).toContainText("Relacionada con el bloque 2");
+  await checkAxe(page);
 });

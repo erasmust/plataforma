@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { formatCredits } from "../../_home/hero";
 import { formatCourseList } from "../../_home/missing-guides";
 import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
+import { TEXT_ACTION } from "../proposal-ui";
 import type { DraftCheck, Verdict } from "./checks";
 
 /**
@@ -10,8 +11,7 @@ import type { DraftCheck, Verdict } from "./checks";
  * the quote of the rule behind it. Computed on the saved draft.
  */
 
-const linkClass =
-  "rounded-sm text-xs font-medium text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const linkClass = `self-start ${TEXT_ACTION}`;
 
 async function Row({ check }: { check: DraftCheck }) {
   const t = await getTranslations("StudentProposalChecks");
@@ -83,11 +83,11 @@ async function Row({ check }: { check: DraftCheck }) {
     }
   }
   return (
-    <li className="flex gap-2.5 border-t border-stone py-2.5 first:border-t-0 first:pt-0">
+    <li className="flex gap-2.5 py-3">
       <span className={`pt-[3px] ${VERDICT_TEXT[check.verdict]}`}>
         <VerdictIcon verdict={check.verdict} />
       </span>
-      <span className="flex min-w-0 flex-col gap-1 text-[13px] leading-[1.45]">
+      <span className="flex min-w-0 flex-col gap-1 text-sm">
         <span className="text-pretty text-foreground">
           <b className="font-semibold">{label}</b> {text}
         </span>
@@ -97,9 +97,7 @@ async function Row({ check }: { check: DraftCheck }) {
         {check.kind === "norma"
           ? check.sources.map((s) => (
               <span key={s.url} className="flex flex-col gap-0.5">
-                <span className="font-display text-ink-quote italic">
-                  «{s.quote}»
-                </span>
+                <span className="text-muted-foreground">«{s.quote}»</span>
                 <a
                   href={s.url}
                   target="_blank"
@@ -125,17 +123,14 @@ async function Row({ check }: { check: DraftCheck }) {
 export async function ProposalChecks({ checks }: { checks: DraftCheck[] }) {
   const t = await getTranslations("StudentProposalChecks");
   return (
-    <section
-      aria-labelledby="comprobaciones"
-      className="flex flex-col gap-3 rounded-[14px] border bg-surface p-5"
-    >
+    <section aria-labelledby="comprobaciones" className="flex flex-col gap-3">
       <h2
         id="comprobaciones"
-        className="font-display text-[20px] font-semibold text-foreground"
+        className="font-display text-lg font-semibold text-foreground"
       >
         {t("title")}
       </h2>
-      <ul className="flex flex-col">
+      <ul className="flex flex-col divide-y border-y">
         {checks.map((check) => (
           <Row
             key={check.kind === "norma" ? check.type : check.kind}

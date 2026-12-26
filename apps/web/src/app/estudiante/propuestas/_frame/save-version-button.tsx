@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
@@ -91,11 +92,11 @@ export function SaveVersionButton({
         disabled={pending || current?.kind === "saved" || reason !== null}
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
-        className="min-h-10 rounded-[9px] px-4"
+        className="min-h-11 px-4 md:min-h-10"
       >
         {pending ? t("saving") : t("saveVersion")}
       </Button>
-      <p role="status" className="text-xs text-pretty text-ink-2 empty:hidden">
+      <p role="status" className="text-sm text-pretty text-ink-2 empty:hidden">
         {!dirty &&
         current?.kind === "saved" &&
         unchangedSince === current.number
@@ -107,9 +108,14 @@ export function SaveVersionButton({
       {reason ? (
         <p
           id="save-version-reason"
-          className="text-xs text-pretty text-muted-foreground"
+          className="flex flex-col items-start text-sm text-pretty text-muted-foreground"
         >
           {reason}
+          {dirty ? (
+            <a href="#guardar-borrador" className={TEXT_ACTION}>
+              {t("saveDirtyLink")}
+            </a>
+          ) : null}
         </p>
       ) : null}
     </div>

@@ -17,6 +17,7 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { madridDate } from "../../_home/build-home";
 import { HomeNotice } from "../../_home/home-proposal";
@@ -26,7 +27,8 @@ import { draftChecks } from "../_frame/checks";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
 import { ProposalChecks } from "../_frame/proposal-checks";
 import { ProposalCommands } from "../_frame/proposal-commands";
-import { ProposalFrameView } from "../_frame/proposal-frame";
+import { ProposalHeader, ProposalSummary } from "../_frame/proposal-frame";
+import { ProposalSkeleton } from "../_frame/proposal-skeleton";
 import { ProposalVersions } from "../_frame/proposal-versions";
 import { versionChanges, versionList } from "../_frame/versions";
 import { ProposalDraftEditor } from "../proposal-draft-editor";
@@ -55,8 +57,24 @@ export default async function StudentProposalDraftPage({
   if (!result.ok) {
     notFound();
   }
-  const draft = result.draft;
+  // The answer above is settled before anything is streamed.
+  return (
+    <Suspense fallback={<ProposalSkeleton title={result.draft.title} />}>
+      <Proposal actor={actor} draft={result.draft} />
+    </Suspense>
+  );
+}
 
+async function Proposal({
+  actor,
+  draft,
+}: {
+  actor: Awaited<ReturnType<typeof requireAccess>>;
+  draft: Extract<
+    Awaited<ReturnType<typeof getProposalDraft>>,
+    { ok: true }
+  >["draft"];
+}) {
   const [versionsResult, draftsResult, contextResult, analysesResult] =
     await Promise.all([
       listProposalVersions(actor),
@@ -148,15 +166,20 @@ export default async function StudentProposalDraftPage({
   });
 
   return (
-    <div className="flex flex-col gap-7">
-      <ProposalFrameView
-        frame={frame}
-        draftId={draft.id}
-        revision={draft.revision}
-      />
+    <div className="flex flex-col gap-8">
+      <ProposalHeader frame={frame} period={draft.period} />
 
-      <div className="flex flex-wrap items-start gap-7">
-        <div className="min-w-0 flex-[999_1_560px]">
+      {/* On phones the credits and the main action come before the blocks. */}
+      <div className="grid gap-9 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr] xl:gap-x-10">
+        <div className="min-w-0 xl:col-start-2">
+          <ProposalSummary
+            frame={frame}
+            checks={checks}
+            draftId={draft.id}
+            revision={draft.revision}
+          />
+        </div>
+        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
           <ProposalDraftEditor
             key={draft.id}
             draft={{
@@ -176,7 +199,7 @@ export default async function StudentProposalDraftPage({
             motorHref={motorHref}
           />
         </div>
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 lg:sticky lg:top-6">
+        <aside className="grid min-w-0 content-start gap-9 md:max-xl:grid-cols-2 xl:col-start-2">
           <ProposalChecks checks={checks} />
           <ProposalVersions
             versions={versionList(versions)}
