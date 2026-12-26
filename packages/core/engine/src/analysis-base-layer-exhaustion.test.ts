@@ -208,12 +208,102 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
     expect(cut?.message).toContain("Con 2 candidatas");
     expect(exhausted?.message).toContain("«Sculpture Studio»");
     expect(exhausted?.message).toContain(
-      "aunque se consideraran las 2 guías elegibles del destino, no habría candidata para ella",
-    );
-    expect(exhausted?.message).toContain(
-      "solo hay 2 guías elegibles para 3 asignaturas de origen y ya están asignadas a otras",
+      "Si se consideraran todas las guías elegibles, se asignarían a otras materias porque solo hay 2 guías elegibles para 3 asignaturas de origen",
     );
     expect(exhausted?.message).not.toContain("Con 3 candidatas");
+  });
+
+  const tied = (side: "origin" | "destination", n: number, code: string) =>
+    edition(side, n, code, "", "quartz marble");
+  it.each([
+    {
+      scenario: "a shared candidate",
+      origins: [algorithms, graphTheory, sculpture],
+      guides: [dGraph, dArt],
+    },
+    {
+      scenario: "tied scores",
+      origins: [
+        tied("origin", 1, "A"),
+        tied("origin", 3, "B"),
+        tied("origin", 2, "C"),
+      ],
+      guides: [tied("destination", 1, "X"), tied("destination", 2, "Y")],
+    },
+  ] as const)(
+    "distinguishes current assignments from a full search with $scenario",
+    ({ origins, guides }) => {
+      const input = inputFor(origins, 1, guides);
+      const { proposals } = allocatePartialMode(
+        origins,
+        input.consideredCandidates,
+      );
+      expect(proposals).toHaveLength(1);
+      expect(proposals[0]?.originCourseEditionIds).toEqual([
+        origins[0].editionId,
+      ]);
+      expect(proposals[0]?.destinationCourseEditionIds).toEqual([
+        guides[0].editionId,
+      ]);
+      const [cut, exhausted] = buildOriginExhaustionDoubts(input);
+      expect(cut?.code).toBe(ORIGIN_WITHOUT_CANDIDATE_K_CUT_CODE);
+      expect(cut?.message).toContain(
+        `«${origins[1].title || origins[1].code}»`,
+      );
+      expect(cut?.message).toContain("queda 1 guía elegible");
+      expect(cut?.message).toContain("Con 2 candidatas");
+      expect(exhausted?.code).toBe(ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE);
+      expect(exhausted?.message).toContain(
+        `«${origins[2].title || origins[2].code}»`,
+      );
+      expect(exhausted?.message).toContain(
+        "la única candidata considerada ya está asignada a otra",
+      );
+      expect(exhausted?.message).toContain(
+        "Si se consideraran todas las guías elegibles, se asignarían a otras materias",
+      );
+      expect(exhausted?.message).not.toContain("ya están asignadas");
+      expect(exhausted?.message).toContain("No se propone ningún bloque");
+
+      const full = doubtsFor(origins, 2, guides);
+      expect(full).toHaveLength(1);
+      expect(full[0]?.code).toBe(ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE);
+      expect(full[0]?.message).toContain(
+        "aunque se consideraran las 2 guías elegibles del destino, no habría candidata para ella",
+      );
+      expect(full[0]?.message).toContain(
+        "solo hay 2 guías elegibles para 3 asignaturas de origen y ya están asignadas a otras",
+      );
+      expect(full[0]?.message).not.toContain("se asignarían");
+      expect(doubtsFor(origins, 10, guides)).toEqual(full);
+    },
+  );
+
+  it("only describes considered candidates as already assigned", () => {
+    const [, exhausted] = doubtsFor(fourOrigins, 2);
+    expect(exhausted?.message).toContain(
+      "las 2 candidatas consideradas ya están asignadas a otras",
+    );
+    expect(exhausted?.message).toContain(
+      "se asignarían a otras materias porque solo hay 3 guías elegibles",
+    );
+    expect(exhausted?.message).not.toContain(
+      "3 guías elegibles para 4 asignaturas de origen y ya están asignadas",
+    );
+
+    const input = inputFor([algorithms, graphTheory], 1, [dGraph]);
+    const [, single] = buildOriginExhaustionDoubts({
+      ...input,
+      consideredCandidates: [],
+    });
+    expect(single?.code).toBe(ORIGIN_WITHOUT_CANDIDATE_EXHAUSTED_CODE);
+    expect(single?.message).toContain(
+      "el análisis no ha considerado ninguna candidata",
+    );
+    expect(single?.message).toContain(
+      "Si se considerara la única guía elegible, se asignaría a otra materia",
+    );
+    expect(single?.message).not.toMatch(/ya est(á|án) asignada/);
   });
 
   it("gives each course its own exact figure, not the number of origin courses", () => {
@@ -426,6 +516,8 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
   it("never states an academic outcome and carries no personal data", () => {
     const messages = [
       ...doubtsFor([algorithms, graphTheory, sculpture], 1),
+      ...doubtsFor([algorithms, graphTheory, sculpture], 1, [dGraph, dArt]),
+      ...doubtsFor(fourOrigins, 2),
       ...doubtsFor(fourOrigins, 10),
       ...doubtsFor(fourOrigins, 1, [dGraph], 2),
       ...doubtsFor([algorithms, graphTheory], 10, [dGraph], 1),
