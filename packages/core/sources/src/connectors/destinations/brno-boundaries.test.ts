@@ -232,12 +232,19 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
     "Study symbolic maps. <span>Lecturer:</span> <b>NAME</b>",
     "Study symbolic maps. Instr<em>uctor</em>: NAME",
     "Study symbolic maps. Course Guarantor: NAME",
+    "Study symbolic maps. <small>Instructor:</small><br><span>NAME</span>",
+    "Study symbolic maps. <small>Instructor: NAME</small><br><span>NAME Tail</span>",
+    "Study symbolic maps. <strong>Lecturer: NAME</strong><br><br><i>NAME</i> Tail<br>NAME",
+    "Study symbolic maps. <span>Co<em>urse</em> Co<mark>ordinator</mark>：</span><br><br>NAME<br><b>NAME</b>",
+    "Study symbolic maps. <small>Tea<b>chers</b>:<br>NAME</small><br><i>NAME</i>",
+    "Study symbolic maps. <small>Instructor:</small><br><a href='person/901/'>NAME</a><br>NAME",
+    "Study symbolic maps. <span>Instructor:<br><b>NAME</b></span><br>NAME",
   ])("excludes embedded staff across inline wrappers #%#", async (text) => {
     const hashes = new Set<string>();
     const files = new Set<string>();
     for (const name of ["FictitiousAlpha", "FictitiousBeta"]) {
       const result = await check(
-        `${heading}<p>English</p><h2>Learning objectives</h2><p>${text.replace("NAME", name)}</p>`,
+        `${heading}<p>English</p><h2>Learning objectives</h2><p>${text.replaceAll("NAME", name)}</p>`,
       );
       expect(result.fields.languages).toEqual(["English"]);
       expect(result.fields.learningOutcomes).toBeNull();
@@ -252,6 +259,41 @@ describe("I1-11 · Brno FIT original declaration boundaries", () => {
     }
     expect(hashes.size).toBe(1);
     expect(files.size).toBe(2);
+  });
+
+  it("keeps the next independently labelled field after wrapped staff", async () => {
+    const result = await check(
+      "<p>Learning objectives: Study maps. Instructor:<br>FictitiousMarker<br><br>FictitiousTail<br>Semester: Winter</p>",
+    );
+    expect(result.fields.learningOutcomes).toBeNull();
+    expect(result.fields.period).toBe("Winter");
+    expect(
+      result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+    ).toEqual(["Winter"]);
+    expect(result.fragments.some((f) => f.field === "learningOutcomes")).toBe(
+      false,
+    );
+  });
+
+  it("preserves the literal objective before a standalone wrapped role", async () => {
+    const input = {
+      bytes: Buffer.from(`<main><h1>${title}</h1>
+      ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}
+      <h2>Learning objectives</h2><p>Study symbolic maps.<br><small>Instructor:</small><br><br><span>FictitiousMarker</span><br>FictitiousTail</p>
+      <h2>Syllabus</h2><p>Symbolic maps.</p></main>`),
+      contentType: "text/html",
+      url: "https://fixture.invalid/",
+    };
+    const result = await extractDocument(input, brnoFitExtractionProfile);
+    const projection = await normalizer.normalizeForCapture?.(input);
+    expect(JSON.stringify([result, projection])).not.toContain("Fictitious");
+    expect(projection?.partial).toBe(false);
+    expect(result.fields.learningOutcomes).toBe("Study symbolic maps.");
+    expect(
+      result.fragments
+        .filter((f) => f.field === "learningOutcomes")
+        .map((f) => f.text),
+    ).toEqual(["Study symbolic maps."]);
   });
 
   it("preserves academic inline markup and literal objectives", async () => {
