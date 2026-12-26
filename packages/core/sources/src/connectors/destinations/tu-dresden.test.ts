@@ -1253,6 +1253,7 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
 
   it.each([
     [[`${topic} Dozent: Prof. Ficticio Uno`], []],
+    [[`${topic} Dozentin:`, "Prof. Ficticio Uno", "Ficticio Dos"], []],
     [[topic, "Dozent/in", "Prof. Ficticio Uno", "Prof. Ficticio Dos"], []],
     [[topic, "Dozentin: Ficticio Uno", "Ficticio Dos"], []],
     [
@@ -1307,7 +1308,12 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
         ].join("\n"),
       );
       expect(result.pii.totalRemoved).toBeGreaterThan(0);
-      if (continuation.length || rows.length > 1) {
+      const ambiguous = continuation.length > 0 || rows.length > 1;
+      expect(await normalizer.normalizeForCapture?.(input)).toEqual({
+        text,
+        partial: ambiguous,
+      });
+      if (ambiguous) {
         expect(result.qualityReport.reasons).toContain(
           "ambiguous_name_boundary",
         );
@@ -1338,7 +1344,39 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       JSON.stringify([result, await normalizer.normalize(input)]),
     ).not.toMatch(/Ficticio|Dozent/i);
     expect(result.fields.contents).toBe(`${topic}\n${more}`);
+    expect(
+      result.fragments.filter((f) => f.field === "contents").map((f) => f.text),
+    ).toEqual([topic, more]);
     expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+  });
+
+  it("drops the original pair and withholds an uncertain prefix in the next staff row", async () => {
+    const prefix = "Thema: Datenmodelle.";
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          [
+            ...base,
+            `${prefix} Dozent: Prof. Ficticio Uno`,
+            "Ficticio Dos. Ansprechpartner: Dr. Ficticio Tres",
+            ...next,
+          ],
+        ],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    const projection = await normalizer.normalizeForCapture?.(input);
+    expect(JSON.stringify([result, projection])).not.toMatch(
+      /Ficticio|Ansprechpartner|Dozent/i,
+    );
+    expect(
+      result.document.sections.find((s) => s.heading === "Inhalte")?.pairs,
+    ).toEqual([]);
+    expect(result.fields.contents).toBe(prefix);
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(projection?.partial).toBe(true);
+    expect(projection?.text).toContain(prefix);
   });
 });
 
@@ -1378,6 +1416,10 @@ describe("FU-08 · qualified teaching language", () => {
     [
       "Lehr- und Lernformen",
       "Die Unterrichtssprache ist nicht Englisch. Sie ist Deutsch.",
+    ],
+    [
+      "Lehr- und Lernformen",
+      "Die Unterrichtssprache ist nicht Englisch. Sie ist Deutsch, wenn genügend Anfragen vorliegen.",
     ],
     [
       "Lehr- und Lernformen",
@@ -1469,6 +1511,30 @@ describe("FU-08 · qualified teaching language", () => {
     expect(result.fragments.find((f) => f.field === "languages")?.text).toBe(
       "Deutsch",
     );
+  });
+
+  it("preserves a language comma only on intact rows without restoring contacts", async () => {
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({
+        pages: [
+          [
+            "Inhalte: Datenmodelle,",
+            "Lehr- und Lernformen",
+            "Die Unterrichtssprache ist Englisch,",
+            "wenn genügend Anfragen vorliegen.",
+            "Die Lehrsprache ist Deutsch hidden@example.test,",
+          ],
+        ],
+      }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    const text = await normalizer.normalize(input);
+    expect(JSON.stringify([result, text])).not.toMatch(/hidden|example\.test/i);
+    expect(text).toContain("Inhalte\nDatenmodelle\nLehr- und Lernformen");
+    expect(text).toContain("Die Unterrichtssprache ist Englisch,\nwenn");
+    expect(text).toMatch(/Die Lehrsprache ist Deutsch$/);
+    expect(result.fields.languages).toEqual([]);
   });
 });
 
