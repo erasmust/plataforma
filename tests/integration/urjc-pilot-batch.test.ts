@@ -513,7 +513,7 @@ describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
     }
     activeUrjcSpecs = [
       {
-        code: "2034981",
+        code: "9999981",
         title: "GUÍA FICTICIA",
         period: "1 curso, 1Q semestre",
         credits: "6",
@@ -522,6 +522,8 @@ describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
     const options = parseUrjcPilotBatchArgs([
       ...args,
       urjcInstitutionId,
+      "--plan",
+      "9999",
       "--urjc-base-url",
       urjcServerUrl,
       ...outputs,
@@ -588,6 +590,15 @@ describe.each(["uam", "urjc"])("%s enqueue reports", (pilot) => {
       jsonOnly.payload,
     );
     expect(await readFile(summary, "utf8")).toBe("sin cambios");
+    const markdownOnly = await execute(
+      "enqueue",
+      "--summary-markdown",
+      summary,
+    );
+    expect(await readFile(summary, "utf8")).toBe(markdownOnly.markdown);
+    expect(JSON.parse(await readFile(manifest, "utf8"))).toEqual(
+      jsonOnly.payload,
+    );
   });
 
   it("rejects colliding enqueue reports before discovery and preserves the manifest", async () => {
