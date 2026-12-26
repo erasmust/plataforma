@@ -61,6 +61,61 @@ describe("D39 independent deadlines within a call", () => {
     )(scope, { ...data, offers: [row] });
   }
 
+  function reference(result: ReturnType<typeof check>) {
+    if (result.status !== "accredited") throw new Error(result.reason);
+    return result.reference;
+  }
+
+  it("preserves the historical reference until a procedure is identified", () => {
+    const original = reference(check([item], [independent]));
+    expect(original).toStrictEqual({
+      scope,
+      revision:
+        "eb7caaddb102de5251c1575dca20d72dc953d622a3e878f8af3811130f280dca",
+    });
+    const identified = reference(check([item], [first]));
+    expect(identified.scope).toStrictEqual(original.scope);
+    expect(identified.revision).toMatch(/^[a-f0-9]{64}$/);
+    expect(identified.revision).not.toBe(original.revision);
+  });
+
+  it("includes the application row in the v1 revision of a mixed call", () => {
+    const sourceQuote = "Cierre de solicitud el 31 de octubre.";
+    const row = { ...other, sourceQuote, endsAt: "2026-10-31" };
+    const deadline = {
+      ...second,
+      citation: { ...second.citation, sourceQuote },
+    };
+    const mixed = reference(check([item, row], [first, deadline]));
+    expect(mixed.revision).toBe(
+      "2b281e45cd6929e1fee26cb5a8e57ab50882585015266324969d66978e388e89",
+    );
+  });
+
+  it("binds each procedure to its row even when dates and fragments stay unchanged", () => {
+    const sourceQuote = "Cierre del trámite el 30 de septiembre.";
+    const row = { ...other, endsAt: item.endsAt, sourceQuote };
+    const b = { ...next, citation: { ...next.citation, sourceQuote } };
+    const a = { ...b, citation: { ...b.citation, procedureId: "A" } };
+    const grouped = reference(check([item, row], [first, a]));
+    const split = reference(check([item, row], [first, b]));
+    expect(split.scope).toStrictEqual(grouped.scope);
+    expect(split.revision).not.toBe(grouped.revision);
+    expect(reference(check([row, item], [first, b]))).toStrictEqual(split);
+    expect(reference(check([item, row], [b, first]))).toStrictEqual(split);
+    const swapped = {
+      ...first,
+      citation: { ...first.citation, procedureId: "B" },
+    };
+    expect(reference(check([item, row], [swapped, a])).revision).not.toBe(
+      split.revision,
+    );
+    const changed = { ...row, label: "Nuevo rótulo" };
+    expect(reference(check([item, changed], [first, b])).revision).not.toBe(
+      split.revision,
+    );
+  });
+
   it("keeps distinct reviewed procedures with identical labels and different closing dates", () => {
     expect(
       check([item, { ...other, label: item.label }], [next, first]),

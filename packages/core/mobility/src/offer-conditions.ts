@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { CallDeadline, OfferDetail } from "@ea/institutions";
 import {
+  type OfferReference,
   type OfferScope,
   type OfferScopeData,
   offerScopeKey,
@@ -22,6 +24,13 @@ type DeadlineRelation = "application" | "independent";
 // the independent procedure's identity within this call.
 type DeadlineAssertion = AssertionEvidenceRef & {
   readonly procedureId?: string;
+};
+
+type DeadlineCitation = {
+  key: string;
+  relation: DeadlineRelation;
+  procedureId?: string;
+  citation: AccreditedAssertionCitation;
 };
 
 // Server-owned editorial snapshot, independent of the current listOffers row.
@@ -93,12 +102,7 @@ function checkDeadlines(review: OfferConditionReview, index: CaptureIndex) {
   const { offer } = review;
   const indexed = indexDeadlines(review);
   if (indexed.status === "not_analyzed") return indexed;
-  const citations: {
-    key: string;
-    relation: DeadlineRelation;
-    procedureId?: string;
-    citation: AccreditedAssertionCitation;
-  }[] = [];
+  const citations: DeadlineCitation[] = [];
   const applications: Bounds[] = [
     { startsAt: offer.applicationOpensAt, endsAt: offer.applicationClosesAt },
   ];
@@ -205,15 +209,43 @@ function checkReview(review: OfferConditionReview, index: CaptureIndex) {
   } as const;
 }
 
+function byDeadlineKey(a: { key: string }, b: { key: string }) {
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+function reviewedReference(
+  reference: OfferReference,
+  deadlines: readonly DeadlineCitation[],
+): OfferReference {
+  // Keep the original D39 reference for reviews predating procedure identities.
+  if (!deadlines.some((row) => row.procedureId !== undefined)) return reference;
+  const assignments = deadlines
+    .toSorted(byDeadlineKey)
+    .map(({ key, relation, procedureId }) => [
+      key,
+      relation,
+      procedureId ?? null,
+    ]);
+  const revision = createHash("sha256")
+    .update(
+      JSON.stringify([
+        "offer-deadlines-v1",
+        offerScopeKey(reference.scope),
+        reference.revision,
+        assignments,
+      ]),
+    )
+    .digest("hex");
+  return { ...reference, revision };
+}
+
 // Compare the independent snapshot without introducing another offer identity.
 // Like the D39 revision, ignore only the order of languages and deadlines.
 function ordered(offer: OfferDetail) {
   return {
     ...offer,
     languages: offer.languages.toSorted(),
-    callDeadlines: offer.callDeadlines.toSorted((a, b) =>
-      a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
-    ),
+    callDeadlines: offer.callDeadlines.toSorted(byDeadlineKey),
   };
 }
 
@@ -275,5 +307,12 @@ function resolveConditions(
   if (checked.start && data.asOf < checked.start)
     return pending("not_yet_valid");
   if (checked.end && data.asOf > checked.end) return pending("expired");
-  return { ...resolved, citations: checked.citations };
+  return {
+    ...resolved,
+    reference: reviewedReference(
+      resolved.reference,
+      checked.citations.deadlines,
+    ),
+    citations: checked.citations,
+  };
 }
