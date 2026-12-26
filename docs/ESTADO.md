@@ -153,7 +153,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · M7-01 (#415). En pruebas ficticias, cada edición requiere una guía publicada vigente y una cita revisada del vínculo con la oferta exacta. Una edición sustituida o un vínculo ambiguo queda sin analizar.
+- 26/12/2026 · M7-01 (#415). En pruebas ficticias, cada edición requiere una guía publicada vigente y una cita revisada del vínculo con la oferta exacta. Se distinguen las sedes cuyos identificadores solo difieren en mayúsculas. Una edición sustituida o un vínculo ambiguo queda sin analizar.
 - 26/12/2026 · M6-12 (#498). La prueba del aviso de privacidad exige la prohibición de subir expedientes y notas, la finalidad de la selección académica y la posibilidad de borrarla.
 - 26/12/2026 · M6-10 (#500). En el Explorador móvil, Entrar abre también la ficha del destino activo sin añadir pasos al historial. Escape devuelve el foco a la fila. En escritorio, Entrar sigue llevando al encabezado del detalle.
 - 26/12/2026 · M7-01 (#415). Con datos ficticios se cotejan las condiciones con su versión revisada y se distinguen los plazos de solicitud de otros trámites. Dos cierres incompatibles dejan la oferta sin analizar.
