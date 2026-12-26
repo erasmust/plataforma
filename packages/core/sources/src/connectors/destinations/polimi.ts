@@ -255,12 +255,23 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       (heading
         ? normalizeLine(cell.text) === normalizeLine(heading.text)
         : !pending && width === ownWidth && singleProgrammeValue(cell));
-    // Staff scope outlives the first value, even under a standalone heading.
-    // Only a fresh academic column layout above can reopen the grid.
-    const label = heading ?? cell?.querySelector("span,strong,b,p");
+    // Adjacent elements can concatenate a role and a group without a space.
+    // A contact within a numbered title is still local to that course.
+    const title = numbered ? columns.course : -1;
+    const embeddedStaff =
+      !intact &&
+      cells.some(
+        ({ node }, i) =>
+          i !== title &&
+          node
+            .querySelectorAll("*")
+            .some((part) => programmeStaffLabel(part.text)),
+      );
+    // Staff scope outlives the first value. Only a fresh academic column
+    // layout above can reopen the grid.
     if (
       values.some((value, i) => programmeStaffLabel(value, i === programme)) ||
-      (label && programmeStaffLabel(label.text)) ||
+      embeddedStaff ||
       (cells.length > 1 && cells.every(({ node }) => node.tagName === "TH")) ||
       row.parentNode?.tagName === "THEAD" ||
       cells.some(

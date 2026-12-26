@@ -105,6 +105,20 @@ describe("FU-09 programme boundaries", () => {
         row("Note", "MARKER"),
     ],
     [
+      "a staff heading sharing the second cell with a group",
+      header,
+      data("Group", "<h3>Course staff</h3><span>Group A</span>") +
+        row("Group", "Group B") +
+        row("Note", "MARKER"),
+    ],
+    [
+      "a staff label and a group in separate divs",
+      header,
+      spanning("<div>Course staff</div><div>Group A</div>") +
+        row("Group", "Group B") +
+        row("Note", "MARKER"),
+    ],
+    [
       "group under an inline heading",
       header,
       spanning("<span>Faculty contacts</span><p>Group A</p>") +
@@ -314,6 +328,22 @@ describe("FU-09 programme boundaries", () => {
       expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
     },
   );
+
+  it("removes a lecturer inside one numbered title without closing the grid", async () => {
+    const sample = (marker: string) =>
+      probe(
+        header +
+          data("Programme A", `045678 - Title <em>Lecturer(s)</em> ${marker}`) +
+          data("Programme B", "045679 - Synthetic beta"),
+      );
+    const a = await sample("StaffMarkerB");
+    const b = await sample("StaffMarkerC");
+    for (const { projection } of [a, b]) {
+      expect(projection).not.toMatch(/045678|StaffMarker/);
+      expect(projection).toContain("045679 - Synthetic beta");
+    }
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+  });
 
   it("recognises a reordered td semester header and resets the old grid", async () => {
     const sample = (semester: string) =>
