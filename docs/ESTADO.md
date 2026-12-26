@@ -6,6 +6,8 @@
 
 ## Siguiente paso
 
+**Selector de asignaturas (M6-13, #491).** Al publicar la prueba de selección previa, comprobar en CI el recorrido del selector. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
+
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
 
 **Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Contrastar las tareas privadas y la revisión semestral de enlaces con los recorridos de llegada y regreso (#320 a #322). Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
@@ -147,6 +149,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-13 (#491). La prueba del selector comprueba el orden de las tres asignaturas conservadas, su código y título cuando constan y la ausencia de créditos acreditados. Solo identifica como ajena al plan la asignatura de otro plan.
 - 26/12/2026 · M6-06 (#489). Playwright espera la foto de cada escena y comprueba que todas las imágenes de la cabecera se cargan con al menos 1920 píxeles de ancho.
 - 26/12/2026 · M7-04 (#418). La barra lateral, el menú móvil y la paleta reúnen Inicio, Destinos, Plan de estudios, Calendario y Fuentes. Fuentes abre el catálogo público o el grado del perfil si se comprueba su universidad. La paleta conserva el contraste al abrirse.
 - 26/12/2026 · I2-02a (#485). Los códigos ficticios de análisis usan sufijos de letras. Dos semillas reproducen el rechazo de los códigos originales antes de llamar al adaptador y comprueban que los nuevos llegan a él.
@@ -156,4 +159,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
 - 25/12/2026 · I1-09 (#19). Las extracciones posteriores a la decisión de su captura quedan fuera del recuento de revisadas, sin reabrir la cola.
 - 25/12/2026 · M7-01 (#396). El cribado diferencia el idioma docente del certificado, identifica los cursos de las guías y cuenta los destinos ocultos por falta de datos.
-- 25/12/2026 · M5-05 (#462 y #463). Se ensayan tareas privadas por etapa y resultados de revisión de enlaces sin consultar servicios. Una acción del titular no confirma un trámite ni renueva la verificación de una fuente.
