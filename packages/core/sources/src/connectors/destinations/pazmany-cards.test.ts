@@ -350,6 +350,7 @@ describe("private FU-06 course boundaries", () => {
     ["and 4 sessions [per 1–2 ECTS credits or (3 CP)]", false],
     ["and 4 lab sessions (per 1 ECTS credit) or 2 ECTS credits", true],
     ["and (4 sessions per 1 CP or 2 LP)", true],
+    ["and (4 sessions [per 1 CP or 2 LP])", false],
     ["and 4 lab sessions per (1 ECTS credit) or 2 ECTS credits", true],
     ["and 4 sessions/[1 CP or (2 LP and 3 CFU)]", false],
     ["and 4 sessions/[1 CP or (2 LP and 3 CFU)] or 5 (local; extra) CP", true],
