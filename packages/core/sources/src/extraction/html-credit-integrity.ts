@@ -280,8 +280,9 @@ function inventory(
       tokens.push(source, label, value);
     },
   });
-  if (!protectLines(lines, rules, titles, labelledTitles)) return null;
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
+  if (!protectLines(lines, rules, titles, labelledTitles, headings))
+    return null;
   for (const { evidence, section, nodes, text, uncovered, academic } of lines) {
     if (uncovered?.size) return null;
     if (!evidence) continue;
@@ -304,8 +305,10 @@ function protectLines(
   rules: readonly HtmlCreditRule[],
   titles: ReadonlyMap<HtmlCreditRule, Set<Node>>,
   labelledTitles: ReadonlySet<Section>,
+  headings: ReadonlyMap<string, HTMLElement | null>,
 ) {
   let previous: Line | undefined;
+  let firstIsolated: Line | undefined;
   let title = false;
   let heading: HtmlCreditRule | undefined;
   for (const line of lines) {
@@ -316,18 +319,30 @@ function protectLines(
         matches(rule.sectionHeadingPattern, section.heading ?? ""),
       );
       title = false;
+      firstIsolated = undefined;
     }
     // Independent illustrations can repeat the title or a unit. Retain
     // their own explicit fields, but do not protect them as title suffixes.
-    const isolated = heading?.titleEvidence?.blocks?.independent;
+    const blocks = heading?.titleEvidence?.blocks;
     if (
-      isolated &&
-      line.nodes.some((node) => node.parentNode?.closest(isolated))
+      blocks &&
+      line.nodes.some(
+        (node) =>
+          node.text.trim() &&
+          (node.parentNode?.closest(blocks.independent) ||
+            node.parentNode?.closest(blocks.scope) !==
+              headings.get(section.id)?.closest(blocks.scope)),
+      )
     ) {
+      if (title) firstIsolated = line;
       title = false;
       previous = line;
       continue;
     }
+    // An illustration followed by its own first line could be mistaken
+    // for a leading declaration in the same flattened container.
+    if (firstIsolated?.text === text) return false;
+    firstIsolated = undefined;
     if (heading) {
       if (heading.titleEvidence || heading.creditMarker) {
         // A subtitle containing a colon also produces an inline pair. Its

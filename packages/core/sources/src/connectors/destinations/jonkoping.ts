@@ -21,7 +21,7 @@ export const JONKOPING_PORTAL_BASE_URL = "https://ju.se";
 export const JONKOPING_LEGAL_NOTICE_URL =
   "https://ju.se/en/about-us/about-the-website";
 export const JONKOPING_NORMALIZER_VERSION =
-  "jonkoping-syllabus-html-norm@1.1.2";
+  "jonkoping-syllabus-html-norm@1.1.3";
 /** FU-04: Jönköping publishes exact credits in Swedish higher education credits (`hp`). */
 export const JONKOPING_CREDIT_SYSTEM = "hp" as const;
 
@@ -36,7 +36,7 @@ export const JONKOPING_CREDIT_SYSTEM = "hp" as const;
  */
 export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
   profileId: JONKOPING_CONNECTOR_ID,
-  version: "1.3.2",
+  version: "1.3.3",
   format: "html",
   defaultEncoding: "utf-8",
   excludeSelectors: ["nav", "header", "footer"],
@@ -91,10 +91,11 @@ export const jonkopingExtractionProfile: ConnectorExtractionProfile = {
           labelPattern: /^course\s+title$/i,
           translatedCreditMarker: /\bh[oö]gskolepo[aä]ng\b/i,
           blocks: {
-            selector:
-              "p, span[lang]:not(p *, div *), div:not(:has(p, div, aside, blockquote, figure, dl, table))",
-            translated: "[lang|='sv']",
-            independent: "aside, blockquote, figure, li, pre, address",
+            selector: "p, div, span[lang]:not(p *, div *)",
+            translated: "[lang|='sv' i]",
+            scope: "section, article, [role='region']",
+            independent:
+              "aside, blockquote, figure, li, pre, address, details, [role='note'], [role='complementary']",
           },
         },
         defaultCreditSystem: JONKOPING_CREDIT_SYSTEM,

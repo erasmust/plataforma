@@ -222,7 +222,13 @@ export type HtmlCreditOptions = {
     translatedCreditMarker?: RegExp;
     /** Bound title continuations to their own block. A language marker
      * distinguishes a translated subtitle from ordinary "Label: value" prose. */
-    blocks?: { selector: string; translated: string; independent: string };
+    blocks?: {
+      selector: string;
+      translated: string;
+      /** A header may live inside a section, but may not cross into another. */
+      scope: string;
+      independent: string;
+    };
   };
 };
 
