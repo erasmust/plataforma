@@ -14,9 +14,9 @@ import type {
 const otherUnit = /(?:CFU|CP|LP|hp|CATS|leistungspunkte?|h[oö]gskolepo[aä]ng)/
   .source;
 const creditUnit = `(?:ECTS(?: credits?)?|credit points?|credits?|${otherUnit})`;
-const operatorChar = /[-−–—‑‒/+=~∼…±≥≤≈×÷*<>]/.source;
+const operatorChar = /[-−–—‑‒/=~∼…±≥≤≈×÷*<>]/.source;
 const symbol = `(?:[<>]=|${operatorChar})`;
-const conjunction = /(?:&|\b(?:or|and|to|bis|oder|und)\b)/.source;
+const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
 const missingValue =
   /(?:n[./]?a\.?|not (?:applicable|available)\.?|none|null|tbd|tba|tbc|n\.? ?d\.?|variable|pending|unknown|[?.…-]+)$/
@@ -52,7 +52,8 @@ export const pazmanyCreditContinuations = [
 // Consume one unit word at a time so multi-word units have a single reading.
 const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
 const joinedValue = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+(?:$|(?=[a-z])${missingValue})`;
-const valueStart = `(?:[:=]|${operand}|${missingValue}|${symbolExtension}|${extensionAfter(conjunction, joinedValue)})`;
+// A detached plus joins phrases. An attached sign still introduces a value.
+const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension}|${extensionAfter(conjunction, joinedValue)})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.
