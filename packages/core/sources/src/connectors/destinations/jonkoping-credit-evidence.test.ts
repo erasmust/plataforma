@@ -15,7 +15,7 @@ const label = (text = name) =>
   `<h2>Identity</h2><dl><dt>Course title</dt><dd>${text}</dd></dl>`;
 const translation = (text: string) => `<p lang="sv">${text}</p>`;
 
-async function inspect(body: string, wrap = false) {
+async function inspect(body: string, wrap = false, fieldHeading = heading) {
   const header = `<h1>${heading}</h1>${body}`;
   const html = `<!doctype html><html><body><main>${wrap ? `<section>${header}</section>` : header}
     <h2>Details</h2><p>Course code: SYN801</p>
@@ -35,14 +35,18 @@ async function inspect(body: string, wrap = false) {
     normalizer.version + (projection.partial ? "+partial" : ""),
   );
   const { qualityReport, document } = result;
-  const section = document.sections.find((s) => s.heading === heading);
+
   const root = parse(html);
   const quotes = result.fragments.filter(({ field }) => field === "credits");
   const sources = quotes.map(({ text, locator }) => {
     if (!locator.selector) throw new Error("Missing original credit selector");
     const node = root.querySelector(locator.selector);
     const local = node?.classList.contains("course-credits");
-    expect(locator.section).toBe(local ? null : heading);
+    const expectedHeading = node?.tagName === "DD" ? fieldHeading : heading;
+    expect(locator.section).toBe(local ? null : expectedHeading);
+    const section = document.sections.find(
+      (s) => s.heading === expectedHeading,
+    );
     const source = local ? node : section;
     expect(source?.text.slice(locator.startOffset, locator.endOffset)).toBe(
       text,
@@ -91,6 +95,130 @@ function withheld(reason?: string, ...quotes: string[]) {
 describe("FU-04 · bilingual credit evidence", () => {
   const subtitle = "Nätverk: grundkurs, 9 högskolepoäng";
   const second = translation("Nätverk, 7,250 högskolepoäng");
+
+  const credits = (value: string) =>
+    `<dl><dt>Credits</dt><dd>${value}</dd></dl>`;
+  const selected = (value: string) => `<p class="course-credits">${value}</p>`;
+
+  it.each([credits, selected])(
+    "keeps a field under its own heading only in the syllabus scope (%s)",
+    async (field) => {
+      const body = `<h2>Example</h2>${field("9 hp")}`;
+      const local = await inspect(marked() + body, false, "Example");
+      expect(local.evidence).toEqual(
+        withheld("conflicting_values", amount, "9 hp"),
+      );
+      for (const [open, close] of [
+        ["<aside>", "</aside>"],
+        ["<section>", "</section>"],
+        ['<div role="note">', "</div>"],
+      ]) {
+        const sample = `${open}${body}${close}`;
+        const separate = await inspect(marked() + sample, false, "Example");
+        expect(separate.evidence).toEqual(retained());
+        expect(separate.hash).not.toBe(local.hash);
+        expect((await inspect(plain() + sample)).evidence).toEqual(withheld());
+        const scrubbed = await inspect(
+          marked() +
+            sample.replace(
+              "9 hp",
+              '9 hp<span class="examiner"> + 2 hp test@example.invalid</span>',
+            ),
+        );
+        expect(scrubbed.evidence).toEqual(retained());
+        expect(scrubbed.hash).toBe(separate.hash);
+        expect(scrubbed.result.pii.totalRemoved).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it.each([credits, selected])(
+    "does not extend an explicit field into another scope (%s)",
+    async (field) => {
+      for (const tail of ["+ 2 hp", "ECTS"]) {
+        const observed = await inspect(
+          `${marked()}${field(amount)}<aside>${plain(tail)}</aside>`,
+        );
+        expect(observed.evidence).toEqual(retained(amount, amount));
+      }
+    },
+  );
+
+  it("requires the actual inline contributors of a credit to belong to its declaration", async () => {
+    for (const render of [
+      (value: string) => marked(`${name}, ${value}`),
+      (value: string) => plain(`${name}, ${value}`) + label(),
+      (value: string) => plain(`Credits: ${value}`),
+      credits,
+      selected,
+    ]) {
+      const neutral = await inspect(render("7,25 <span>hp</span>"));
+      expect(neutral.evidence).toEqual(retained());
+      for (const mixed of [
+        '7,25 <span role="note">hp</span>',
+        '7,<span role="note">25</span> hp',
+        '7,25 hp <span role="note">+ 2 hp</span>',
+      ]) {
+        const observed = await inspect(render(mixed));
+        expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+        expect(observed.hash).not.toBe(neutral.hash);
+      }
+    }
+  });
+
+  it.each([
+    ["+ 2 hp<br>+ 3 hp", "+ 2 hp\n+ 3 hp"],
+    ["+<br>2 hp", "+\n2 hp"],
+    ["2<br>hp", "2\nhp"],
+    ["+ 2 hp</div><div>+ 3 hp", "+ 2 hp\n+ 3 hp"],
+  ])(
+    "quotes all adjacent operands before a sibling in %s",
+    async (html, literal) => {
+      const observed = await inspect(
+        `${marked()}<div>${html}<p>Detail</p></div>`,
+      );
+      const quote = `${amount}\n${literal}`;
+      expect(observed.evidence).toEqual(withheld("unparseable_credits", quote));
+      expect(observed.projection.text).toContain(JSON.stringify([quote]));
+    },
+  );
+
+  it("withholds every citation if cleanup removed an operator", async () => {
+    const observed = await inspect(
+      `${marked()}<div>+ 2 hp /<br>3 hp<p>Detail</p></div>`,
+    );
+    expect(observed.evidence).toEqual(withheld("unlocatable_evidence"));
+  });
+
+  it.each([credits, selected])(
+    "keeps all operands within a field (%s)",
+    async (field) => {
+      const observed = await inspect(field(`${amount}<br>+ 2 hp<br>+ 3 hp`));
+      expect(observed.evidence).toEqual(
+        withheld("unparseable_credits", `${amount}\n+ 2 hp\n+ 3 hp`),
+      );
+    },
+  );
+
+  it("checks links on the contributing lines of a mixed block", async () => {
+    for (const [line, expected] of [
+      ["Nätverk, 7,25 högskolepoäng", retained(amount, "7,25 högskolepoäng")],
+      ["+ 2 hp", withheld("unparseable_credits", `${amount}\n+ 2 hp`)],
+    ] as const) {
+      const body = (detail: string) =>
+        `${marked()}<div lang="sv">${line}<p>${detail}</p></div>`;
+      const linked = await inspect(body('<a href="/fixture">Detail 42</a>'));
+      expect(linked.evidence).toEqual(expected);
+      expect(linked.hash).toBe((await inspect(body("Detail 42"))).hash);
+      const disputed = await inspect(
+        body("Detail 42").replace(
+          line,
+          line.replace("2", '<a href="/fixture">2</a>'),
+        ),
+      );
+      expect(disputed.evidence).toEqual(withheld("unlocatable_evidence"));
+    }
+  });
 
   it("keeps explicit fields in scope without importing fields from a separate example", async () => {
     for (const field of [
