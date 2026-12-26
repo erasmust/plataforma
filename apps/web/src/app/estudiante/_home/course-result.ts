@@ -61,6 +61,16 @@ export function courseResult<A extends Analysis>(
     return { kind: "analizando" };
   if (analysis.status === "failed") return { kind: "fallido" };
   if (block) return { kind: "bloque", block };
+  return uncoveredResult(analysis, isCourse);
+}
+
+export function uncoveredResult(
+  analysis: Pick<Analysis, "inputEditionIds" | "isPartial">,
+  isCourse: (id: string) => boolean,
+): Extract<
+  CourseResult<never>,
+  { kind: "sin_leer" | "sin_evaluar" | "sin_candidata" }
+> {
   if (!analysis.inputEditionIds?.some(isCourse)) return { kind: "sin_leer" };
   return { kind: analysis.isPartial ? "sin_evaluar" : "sin_candidata" };
 }
