@@ -772,11 +772,11 @@ function protectPdfRows(
 function literalPieces(
   line: string,
   clean: ScrubTextResult,
-  language: boolean,
+  splitContacts: boolean,
   rules?: PiiProfileRules,
 ) {
   const { text, breakdown } = clean;
-  const contacts = language && rules && sumPiiBreakdown(breakdown) > 0;
+  const contacts = splitContacts && rules && sumPiiBreakdown(breakdown) > 0;
   if (!contacts && (!rules?.pdfLiteralEvidence || !breakdown.personalUrls)) {
     const column = line.indexOf(text);
     return column < 0 ? [] : [{ column, text, offset: 0 }];
@@ -1262,6 +1262,7 @@ export function sanitizeDocumentPii(
     const titles = literalRules ? pdfTitleSpans(section, literalRules) : [];
     const intactRows = new Map<number, IntactRow>();
     const requirePdfRanges =
+      (document.format === "pdf" && rules?.pdfTrackContactSpans) ||
       literalRules ||
       contactLines ||
       (document.format === "pdf" &&
@@ -1459,7 +1460,13 @@ export function sanitizeDocumentPii(
           }
           // A redacted line, or even punctuation removed at a line break,
           // prevents a single literal citation spanning both sides.
-          const pieces = literalPieces(line, scrubbed, languageSection, rules);
+          // A damaged period can include a binding notice. Keep its stricter
+          // rule: a notice is retained only as a complete literal row.
+          const splitContacts =
+            languageSection ||
+            (!!rules?.pdfTrackContactSpans &&
+              !literalPdfHeading?.test(section.heading ?? ""));
+          const pieces = literalPieces(line, scrubbed, splitContacts, rules);
           for (const piece of pieces) {
             const column = origin.column + piece.column;
             if (!sourceLine?.startsWith(piece.text, column)) continue;
