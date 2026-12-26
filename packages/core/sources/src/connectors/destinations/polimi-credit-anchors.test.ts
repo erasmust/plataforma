@@ -511,6 +511,41 @@ describe("FU-09 · physical credit pairs and course identity", () => {
     it("does not extend the relative anchor fallback", async () => {
       await withheld(guide({ before: shift, identity }));
     });
+
+    it("does not project a different column or an earlier note with the same amount", async () => {
+      const input = guide({
+        before: "",
+        identity: identity + row("Note", cfu[1]),
+      });
+      const { document } = await extractDocument(
+        input,
+        polimiExtractionProfile,
+      );
+      const parsed = parseHtmlDocument(input.bytes, polimiExtractionProfile);
+      const project = () =>
+        projectHtmlEvidence("", document, polimiExtractionProfile, parsed);
+      const section = document.sections[0];
+      const pair = section?.pairs.find((p) => p.label === cfu[0]);
+      const anchor = parsed.document.sections[0]?.pairs.find(
+        (p) => p.label === cfu[0],
+      )?.htmlValueAnchor;
+      if (!section || !pair || !anchor) throw new Error("Missing credit pair");
+      anchor.column++;
+      expect(project()).toEqual({ text: "", partial: true });
+      anchor.column--;
+      pair.valueOffset = section.text.indexOf(cfu[1]);
+      expect(project()).toEqual({ text: "", partial: true });
+    });
+
+    it("does not accept a cell displaced by a previous row span", async () => {
+      await withheld(
+        guide({
+          before,
+          identity:
+            identity + '<tr><td rowspan="2">Note</td><td>Other</td></tr>',
+        }),
+      );
+    });
   });
 
   describe.each(['class="course-code"', 'data-field="code"'])(
