@@ -1337,6 +1337,77 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     "Arbeitsaufwand: 90 Stunden",
   ];
 
+  it.each(["Responsible lecturer", "Responsible lecturer:"])(
+    "recognizes a private %s section after completed contents",
+    async (label) => {
+      const contents = "Students design and test models.";
+      for (const names of [
+        [["Dr. Ficticio Uno"]],
+        [["Ficticio Uno", "Ficticio Dos"]],
+        [[], ["Ficticio Uno", "Ficticio Dos"]],
+      ]) {
+        const [first = [], ...tail] = names;
+        const { result, projection, fingerprint } = await checkPdfEvidence(
+          [["Contents", contents, label, ...first], ...tail],
+          "contents",
+          [{ page: 1, text: contents }],
+        );
+        expect(result.fields.contents).toBe(contents);
+        expect(result.qualityReport.reasons).not.toContain(
+          "ambiguous_name_boundary",
+        );
+        expect(projection?.partial).toBe(false);
+        expect(fingerprint.normalizerVersion).toBe(normalizer.version);
+      }
+    },
+  );
+
+  it.each(["Students consult the", "Students consult e.g."])(
+    "keeps a bare role inside interrupted contents after %s under review",
+    async (lead) => {
+      const work = "Students study models.";
+      const bare = await checkPdfEvidence(
+        [["Contents", lead, "Responsible lecturer", "Ficticio Uno"]],
+        "contents",
+        [{ page: 1, text: lead }],
+      );
+      expect(bare.result.qualityReport.reasons).toContain(
+        "ambiguous_name_boundary",
+      );
+      expect(bare.projection?.partial).toBe(true);
+      const { result, projection } = await checkPdfEvidence(
+        [
+          ["Contents", lead, "Responsible lecturer", "Ficticio Uno"],
+          ["Contents", "Ficticio Dos", work, "Ficticio Tres", ...next],
+        ],
+        "contents",
+        [
+          { page: 1, text: lead },
+          { page: 2, text: work },
+        ],
+      );
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(projection?.partial).toBe(true);
+    },
+  );
+
+  it("keeps a private directory guarded under reprinted contents", async () => {
+    const work = "Students study models.";
+    const { result, projection } = await checkPdfEvidence(
+      [
+        ["Contents", topic, "Responsible lecturer", "Ficticio Uno"],
+        ["Contents", "Ficticio Dos", work, "Ficticio Tres", ...next],
+      ],
+      "contents",
+      [
+        { page: 1, text: topic },
+        { page: 2, text: work },
+      ],
+    );
+    expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    expect(projection?.partial).toBe(true);
+  });
+
   it.each([
     {
       id: "Pparens",

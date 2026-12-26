@@ -66,6 +66,7 @@ const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJE
 // at the sentence boundary and require a teaching activity as its object.
 const GERMAN_SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s${GERMAN_TEACHING_VERB.source}\s+(?:das|die|den)\s+(?=${DELIVERY_SUBJECT.source}\b)`;
 const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
+const RESPONSIBLE_LECTURER_HEADING = /^Responsible\s+lecturer\s*:?$/i;
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
@@ -561,17 +562,28 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     /^Module\s+frequency(?:\s*:?$|\s*:\s*|\s+)/i,
     /^Workload(?:\s*:?$|\s*:\s*|\s+)/i,
     /^Module\s+duration(?:\s*:?$|\s*:\s*|\s+)/i,
-    /^Responsible\s+lecturer\s*:?$/i,
+    RESPONSIBLE_LECTURER_HEADING,
   ],
-  // A staff label inside teaching prose opens a guarded run. Keeping the
-  // enclosing section lets us cite independently proven academic rows.
-  isPdfTopic: (heading, line, _beforeTopicEnd, previousLine) =>
-    !!previousLine &&
-    (TEACHING_HEADING.test(heading) ||
-      /^(?:Contents?|Qualification\b|Inhalte\b|Qualifikationsziele)/i.test(
+  isPdfTopic: (heading, line, _beforeTopicEnd, previousLine) => {
+    if (!previousLine || !STAFF_FIELD.test(line)) return false;
+    // Inside teaching lists, retain independently proven academic rows
+    // without releasing later names, even under a reprinted heading.
+    if (TEACHING_HEADING.test(heading)) return true;
+    if (
+      !/^(?:Contents?|Qualification\b|Inhalte\b|Qualifikationsziele)/i.test(
         heading,
-      )) &&
-    STAFF_FIELD.test(line),
+      )
+    )
+      return false;
+    // A standalone directory after a completed sentence is a private
+    // section. In interrupted prose a bare role still needs the inline
+    // guard and review, including when a full stop ends an abbreviation.
+    return !(
+      RESPONSIBLE_LECTURER_HEADING.test(line) &&
+      /[.!?]$/.test(previousLine) &&
+      !endsInAbbreviation(previousLine)
+    );
+  },
   pii: {
     // Staff lists can continue under a reprinted heading. Within the list
     // retain only independent academic sentences and language conditions.
