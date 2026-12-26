@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
-import type {
-  listEffectiveRuleReplacements,
-  RuleRecord,
+import {
+  type listEffectiveRuleReplacements,
+  type RuleRecord,
+  ruleParameters,
 } from "@ea/institutions";
 import { z } from "zod";
 import {
@@ -154,6 +155,8 @@ export function createOfferRuleEvidenceVerifier(data: {
       )
     )
       return pending("superseded_rule");
+    if (!ruleParameters.safeParse(rule).success)
+      return pending("rule_not_applicable");
     return checkCitations(review, offer.reference, index);
   };
 }

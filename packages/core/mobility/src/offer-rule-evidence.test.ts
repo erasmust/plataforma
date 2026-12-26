@@ -158,6 +158,64 @@ describe("D39 evidence for one rule version and one offer revision", () => {
     );
   });
 
+  it.each([
+    ["1", "not_analyzed"],
+    ["2", "accredited"],
+    ["4", "accredited"],
+  ])(
+    "checks a reviewed exception of %s against the base tolerance",
+    (tolerance, status) => {
+      const sourceQuote = `Grado A, sede Norte, S1 de 2026-27. Tolerancia de 2 ECTS y de ${tolerance} ECTS para estancias breves.`;
+      const credits = { ...citation, fragmentId: "credits", sourceQuote };
+      const version = {
+        ...rule,
+        type: "block_credits",
+        params: {
+          system: "ECTS",
+          tolerance: "2",
+          exception: { condition: "breve", tolerance },
+        },
+        sourceQuote,
+      } satisfies RuleRecord;
+      const snapshot = {
+        reference,
+        rule: version,
+        citation: credits,
+        linkCitation: credits,
+      };
+      const verify = verifier([snapshot], {
+        ...regulation,
+        fragments: [
+          { id: credits.fragmentId, field: "section", text: sourceQuote },
+        ],
+      });
+      const result = verify(scope, current, version, history);
+      if (status === "accredited") expect(result.status).toBe(status);
+      else expect(result).toEqual(pending("rule_not_applicable"));
+    },
+  );
+
+  it.each([
+    { type: "period" },
+    {
+      type: "minimum_load",
+      params: { mode: "credits", system: "ECTS", minimum: "1,5" },
+    },
+    {
+      type: "minimum_load",
+      params: { mode: "fraction", numerator: "3", denominator: "2" },
+    },
+  ] satisfies Partial<RuleRecord>[])(
+    "rejects invalid parameters even when both records agree on %o",
+    (change) => {
+      const version = { ...rule, ...change };
+      const verify = verifier([{ ...entry, rule: version }]);
+      expect(verify(scope, current, version, history)).toEqual(
+        pending("rule_not_applicable"),
+      );
+    },
+  );
+
   it("requires the integrated conditions check before using a review", () => {
     const changed = { ...current, offers: [{ ...offer(), places: 3 }] };
     expect(verifier()(scope, changed, rule, history)).toEqual(
