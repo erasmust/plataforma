@@ -1,13 +1,19 @@
-import { parse } from "node-html-parser";
+import { type HTMLElement, NodeType, parse } from "node-html-parser";
+import { projectHtmlEvidence } from "../../extraction/extractor.ts";
+import { parseHtmlCreditValue } from "../../extraction/html-credit-values.ts";
 import { explicitLanguageList } from "../../extraction/html-declarations.ts";
-import { decodeHtmlBytes } from "../../extraction/html-parser.ts";
-import { scrubPiiText } from "../../extraction/pii.ts";
+import {
+  decodeHtmlBytes,
+  parseHtmlDocument,
+} from "../../extraction/html-parser.ts";
+import { sanitizeDocumentPii, scrubPiiText } from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../../extraction/types.ts";
 import {
   type PoliteHttpOptions,
   politeHttpRequest,
 } from "../../http-polite.ts";
+import type { NormalizeInput } from "../../normalizer.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
 
@@ -16,9 +22,56 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.7";
+export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.8";
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
+const ANNOTATION_PERIOD = /\b((?:winter|summer|both)\s+semester)\b/i;
+const ABBREVIATION =
+  /^(?!acad\.?\s*year\b)(?!.*(?:semester|credits?|ects)\b)(?=.*[A-Za-z])([A-Za-z0-9][A-Za-z0-9_-]{1,15})$/i;
+const summaryCode = {
+  css: ".b-detail__summary > .b-detail__annot > .b-detail__annot-item:first-child",
+  accepts: isSummaryAbbreviation,
+};
+
+// Only the first slot of the complete FIT summary identifies an abbreviation.
+// Check the same structure before and after redaction so removing a staff
+// block cannot promote a different annotation to the code slot.
+function isSummaryAbbreviation(node: HTMLElement): boolean {
+  const group = node.parentNode;
+  if (
+    !group ||
+    group.childNodes.some(
+      (child) => child.nodeType === NodeType.TEXT_NODE && child.text.trim(),
+    )
+  )
+    return false;
+  const items = group.children;
+  const [code, year, period, credits] = items;
+  if (
+    items.length !== 4 ||
+    code !== node ||
+    !year ||
+    !period ||
+    !credits ||
+    items.some(
+      (item) =>
+        !item.classList.contains("b-detail__annot-item") ||
+        item.children.length,
+    )
+  )
+    return false;
+  const abbreviation = normalizeLine(code.text);
+  const semester = normalizeLine(period.text);
+  return (
+    ABBREVIATION.test(abbreviation) &&
+    scrubPiiText(abbreviation, brnoFitExtractionProfile.pii).text ===
+      abbreviation &&
+    /^acad\.?\s*year\b\s+\d/i.test(normalizeLine(year.text)) &&
+    ANNOTATION_PERIOD.exec(semester)?.[0] === semester &&
+    parseHtmlCreditValue(normalizeLine(credits.text), "ECTS", "unit_required")
+      .ok
+  );
+}
 
 /**
  * Deterministic extraction and PII removal profile for Brno University of
@@ -32,7 +85,7 @@ const LANGUAGE_LABEL =
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.7",
+  version: "1.1.8",
   collectLanguageEvidence: explicitLanguageList,
   format: "html",
   defaultEncoding: "utf-8",
@@ -84,11 +137,7 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
         labelPattern:
           /^(?:abbreviation|course\s+code|code|short\s+name|abbr\.?)$/i,
       },
-      {
-        selector: ".b-detail__annot-item",
-        valuePattern:
-          /^(?!acad\.?\s*year\b)(?!.*(?:semester|credits?|ects)\b)(?=.*[A-Za-z])([A-Za-z0-9][A-Za-z0-9_-]{1,15})$/i,
-      },
+      { selector: summaryCode, valuePattern: ABBREVIATION },
       { selector: "[data-field='code'], .course-abbr, .course-code" },
     ],
     title: [
@@ -118,7 +167,7 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^(?:semester|period)$/i },
       {
         selector: ".b-detail__annot-item",
-        valuePattern: /\b((?:winter|summer|both)\s+semester)\b/i,
+        valuePattern: ANNOTATION_PERIOD,
       },
       {
         labelPattern: /^time\s+span$/i,
@@ -155,6 +204,43 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   criticalFields: ["code", "title", "credits", "contents"],
 };
 
+// AR-13: losing the summary structure can change the code decision without
+// changing the visible text. Keep only the validated slot, never a DOM path.
+function normalizeBrnoFit({ bytes, contentType }: NormalizeInput) {
+  try {
+    const profile = brnoFitExtractionProfile;
+    const parsed = parseHtmlDocument(
+      bytes,
+      profile,
+      contentType,
+      false,
+      "normalize",
+    );
+    const { document } = sanitizeDocumentPii(parsed.document, profile.pii);
+    const text = document.sections
+      .flatMap(({ heading, text }) => [heading, text])
+      .filter(Boolean)
+      .join("\n");
+    const projection = projectHtmlEvidence(text, document, profile, parsed);
+    if (!projection.text && !projection.partial) return null;
+    const codes = parsed.querySelectorAll(summaryCode);
+    const visible = codes
+      .map((hit) => hit.text)
+      .filter((code) => text.includes(code));
+    const lines = projection.text
+      .split("\n")
+      .map((line) => normalizeLine(line))
+      .filter(Boolean);
+    if (visible.length) lines.push(JSON.stringify({ summaryCodes: visible }));
+    return {
+      text: lines.join("\n"),
+      partial: projection.partial || visible.length !== codes.length,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const brnoFitConnector: SourceConnector<typeof BRNO_FIT_CONNECTOR_ID> =
   createConfigurableConnector({
     id: BRNO_FIT_CONNECTOR_ID,
@@ -162,7 +248,11 @@ export const brnoFitConnector: SourceConnector<typeof BRNO_FIT_CONNECTOR_ID> =
     defaultMinIntervalSeconds: BRNO_FIT_MIN_INTERVAL_SECONDS,
     defaultBaseUrl: BRNO_FIT_DEFAULT_BASE_URL,
     legalNoticeUrl: BRNO_FIT_LEGAL_NOTICE_URL,
-    normalizerVersion: BRNO_FIT_NORMALIZER_VERSION,
+    normalizer: {
+      version: BRNO_FIT_NORMALIZER_VERSION,
+      normalize: (input) => normalizeBrnoFit(input)?.text ?? null,
+      normalizeForCapture: async (input) => normalizeBrnoFit(input),
+    },
     extractionProfile: brnoFitExtractionProfile,
   });
 
