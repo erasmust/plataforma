@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { EditionSnapshotRecord } from "@ea/catalog";
+import { isCanonicalAcademicYear } from "@ea/institutions";
 import {
   createIndexedOfferConditionsVerifier,
   type OfferConditionReview,
@@ -145,8 +146,29 @@ function matchesGuideValue(
   );
 }
 
-function checkPublication(publication: Publication, index: CaptureIndex) {
+function validGuideYear({ academicYear }: GuideVersion) {
+  return (
+    typeof academicYear === "string" && isCanonicalAcademicYear(academicYear)
+  );
+}
+
+function checkPublication(
+  publication: Publication,
+  candidate: GuideVersion | null | undefined,
+  index: CaptureIndex,
+) {
   const { version, citation } = publication;
+  // An owner may be outside the selection. A supplied candidate must be
+  // unique and match the entire published version, even for another year.
+  if (
+    !validGuideYear(version) ||
+    candidate === null ||
+    (candidate &&
+      versionFields.some(
+        (key) => !isDeepStrictEqual(version[key], candidate[key]),
+      ))
+  )
+    return pending("guide_edition_mismatch");
   if (
     version.status !== "published" ||
     !(version.publishedAt instanceof Date) ||
@@ -230,21 +252,12 @@ function indexEditions(data: OfferEditionData, index: CaptureIndex) {
       const previous = ownersByCourseYear.get(key);
       if (previous) return previous === owner;
       const id = version.editionId.toLowerCase();
-      // An owner can be outside the batch, but a supplied edition must agree
-      // on which course and year its fragments identify.
-      const candidate = editions.get(id);
-      if (
-        candidate === null ||
-        (candidate &&
-          (candidate.courseId !== version.courseId ||
-            candidate.academicYear !== version.academicYear))
-      )
-        return false;
       if (
         published.get(id) !== owner ||
         current.get(key) !== owner ||
         (owner !== checked &&
-          checkPublication(owner, index).status !== "accredited")
+          checkPublication(owner, editions.get(id), index).status !==
+            "accredited")
       )
         return false;
       ownersByCourseYear.set(key, owner);
@@ -325,10 +338,7 @@ function resolveEdition(
   if (linked.status !== "accredited" && linked.reason !== "guide_year_mismatch")
     return linked;
   if (
-    !offerScopeKey({
-      ...offer.reference.scope,
-      academicYear: edition.academicYear,
-    }) ||
+    !validGuideYear(edition) ||
     edition.institutionId !== offer.reference.scope.destinationInstitutionId
   )
     return pending("guide_edition_mismatch");
@@ -337,13 +347,7 @@ function resolveEdition(
   if (!publication) return pending("missing_publication");
   if (rows.current.get(courseYear(publication)) === null)
     return pending("ambiguous_publication");
-  if (
-    versionFields.some(
-      (key) => !isDeepStrictEqual(publication.version[key], edition[key]),
-    )
-  )
-    return pending("guide_edition_mismatch");
-  const guide = checkPublication(publication, index);
+  const guide = checkPublication(publication, edition, index);
   if (guide.status !== "accredited") return guide;
   if (!rows.coversIdentity(guide.record, publication))
     return pending("guide_fragment_mismatch");
