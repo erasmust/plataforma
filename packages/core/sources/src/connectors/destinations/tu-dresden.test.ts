@@ -1123,6 +1123,7 @@ describe("FU-08 · binding German module descriptions", () => {
     "Ansprechpartner(in)",
     "Ansprechpartner/in",
     "Ansprechpartner/-in",
+    "Ansprechpartnerinnen",
   ])(
     "removes the entire %s block and quotes all seven fields",
     async (staffLabel) => {
@@ -1195,6 +1196,8 @@ describe("FU-08 · binding German module descriptions", () => {
     ["Dozentin Ficticio Muster"],
     ["Dozent/in", "Ficticio Muster"],
     ["Dozent(in):", "Ficticio Muster"],
+    ["Dozenten: Ficticio Muster"],
+    ["Dozentinnen:", "Ficticio Muster"],
   ])(
     "removes the inline staff field %s from the syllabus",
     async (...staff) => {
@@ -1217,6 +1220,17 @@ describe("FU-08 · binding German module descriptions", () => {
       expect(result.fields.contents).toContain(after);
     },
   );
+
+  it("keeps a German academic compound starting with a plural role", async () => {
+    const topic = "Dozentenwechsel und Lernprozesse.";
+    const input = {
+      ...source,
+      bytes: buildSyntheticPdf({ pages: [["Inhalte", topic]] }),
+    };
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.contents).toBe(topic);
+    expect(await normalizer.normalize(input)).toContain(topic);
+  });
 
   it.each([
     ["6 LP", "CP"],
