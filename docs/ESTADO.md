@@ -34,7 +34,7 @@
 
 **TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
 
-**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.6 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
+**Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.7 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
 **Fichas de destinos (#393, D41).** Contrastar las [fichas de Amberes y Sapienza](DOMINIO.md) con las condiciones de cada ruta y las restricciones de intercambio antes de plantear un conector. Ninguna fuente está activada. La aportación manual sigue limitada al ensayo ficticio de #420.
 
@@ -145,7 +145,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. El lector detecta una declaración pendiente aunque se haya retirado una nota con datos docentes y contrasta los créditos de cada ficha entre secciones y páginas.
+- 26/12/2026 · I1-11 (#21). Pázmány pide revisión si los créditos son ambiguos o se pierde parte de la declaración al retirar datos de personal. El lector distingue una nota final de una frase que continúa y detecta el guion de valor pendiente antes de retirar datos docentes. Contrasta los créditos de cada ficha entre secciones y páginas.
 - 25/12/2026 · M7-07 (#421). El guardado interno valida el curso canónico antes de consultar evidencia y amplía las pruebas de ofertas hermanas, cambios de evidencia y permisos en PostgreSQL.
 - 25/12/2026 · I1-11 (#393). Fichas previas de Amberes y Sapienza. Se distingue el grado 33502 del máster 33519 y quedan pendientes las condiciones de uso y la elegibilidad de cada edición.
 - 25/12/2026 · I1-09 (#19). El piloto UAM detiene el descubrimiento si dos filas válidas del mismo código discrepan. El inventario general sigue señalando también las repeticiones idénticas.
