@@ -41,7 +41,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.18";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.19";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -627,7 +627,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.18",
+  version: "1.2.19",
   collectLanguageEvidence: parsePolimiLanguages,
   format: "html",
   defaultEncoding: "utf-8",
