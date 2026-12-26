@@ -277,8 +277,8 @@ const DELIVERY_CONDITION = new RegExp(
 
 // Exclude only the scheduling phrase. Another prepositional phrase in
 // the same sentence may still introduce a medium outside the vocabulary.
-const ROOM =
-  /\b(?:in|im)\s+(?:the\s+(?:lab|laboratory|lecture hall)|(?:the\s+)?(?:room|hall|lecture hall|Raum|Hörsaal)\s+[A-Z]*\d+[A-Z]*)\b/gi;
+const VENUE_OR_MODE =
+  /\b(?:(?:in|im)\s+(?:the\s+(?:lab|laboratory|lecture hall)|(?:the\s+)?(?:building|room|hall|lecture hall|Raum|Hörsaal)\s+[A-Z]*\d+[A-Z]*)|im\s+Online-?format)(?=\s|[.,;!?]|$)/gi;
 const SCHEDULED_ACTIVITY = new RegExp(
   String.raw`^[^.!?]+,\s+(?:the\s+)?${DELIVERY_SUBJECT.source}(?:\s+sessions?)?\s+(?:takes?\s+place|(?:is|are)\s+held)\s+(?:in|on)\s+[^.!?]+\.?$`,
   "iu",
@@ -295,7 +295,7 @@ for (const locale of ["en", "de"]) {
 
 function possibleMedium(sentence: string) {
   const text = sentence
-    .replace(ROOM, "")
+    .replace(VENUE_OR_MODE, "")
     .replace(/\bauf\s+(?:Anfrage|Wunsch)\b/gi, "");
   for (const [, word] of text.matchAll(/\b(?:in|im|auf)\s+(\p{L}+)/giu)) {
     if (word && !months.has(word.toLowerCase())) return true;
