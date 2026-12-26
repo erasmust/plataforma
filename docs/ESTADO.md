@@ -52,6 +52,8 @@ La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades)
 
 **Protección y calidad.** Contrastar con el asesor el uso de guías y el borrado de cuenta (#56 y #129) antes de resolver Q-06. En #55, comparar los dos entornos para 100 y 1.000 estudiantes al mes antes de decidir el gasto de #45. Al modificar un flujo, revisar los permisos y ejecutar `pnpm test tests/workflows.test.ts` (#296). En #334 ya se han comprobado las cabeceras, las descargas a direcciones validadas y la revocación de sesiones al activar el segundo factor. Los perfiles ajenos e inexistentes reciben la misma denegación. El alta propia sigue disponible sin identificador. Usar `pnpm lint:complexity` para orientar las siguientes revisiones. En #335 se separó la lectura de la respuesta al guardar el perfil. El formulario todavía supera los umbrales de longitud y complejidad. El mapa de #297 enlaza las pantallas con sus pruebas. Revisar las capturas locales de registro, Inicio y propuesta al cambiar los recorridos. Antes de cambiar de modelo o de instrucciones, repetir los [cinco ejercicios con datos ficticios](../evals/README.md) y comparar los resultados por caso (#298). Quedan por medir los tokens por ejercicio y contrastar otro modelo.
 
+**Cola de trabajos (I1-01, #495).** Si falla el aviso de fin de un trabajo, consultar su estado en la cola antes de repetirlo. El proceso puede terminar con error aunque el trabajo ya esté hecho.
+
 **Presupuesto de tiempo de la CI (S-26, [#398](https://github.com/erasmust/plataforma/issues/398), PR-23).** Tras integrar en `main`, comprobar que el trabajo `ci` termina en verde y registrar su duración. S-26 amplía de 10 a 20 minutos solo su `timeout-minutes` en `.github/workflows/ci.yml`. Antes de integrar se requieren la auditoría D09, la verificación independiente del diff exacto y la CI en verde.
 
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
@@ -145,6 +147,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · I1-01 (#495). La cola cuenta cada intento una sola vez. Si falla el aviso síncrono, el error llega a quien ejecutó la cola y se conserva el resultado del trabajo.
 - 26/12/2026 · M7-04 (#418). La barra lateral, el menú móvil y la paleta reúnen Inicio, Destinos, Plan de estudios, Calendario y Fuentes. Fuentes abre el catálogo público o el grado del perfil si se comprueba su universidad. La paleta conserva el contraste al abrirse.
 - 26/12/2026 · I2-02a (#485). Los códigos ficticios de análisis usan sufijos de letras. Dos semillas reproducen el rechazo de los códigos originales antes de llamar al adaptador y comprueban que los nuevos llegan a él.
 - 26/12/2026 · M7-01 (#415). El contrato interno de comparación comprueba la cita del ámbito antes de informar de la vigencia. Los guardados de #421 conservan la referencia original e indican si falta la cita, es ambigua o no es válida, incluso tras el cierre de la convocatoria.
@@ -154,4 +157,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-09 (#19). Las extracciones posteriores a la decisión de su captura quedan fuera del recuento de revisadas, sin reabrir la cola.
 - 25/12/2026 · M7-01 (#396). El cribado diferencia el idioma docente del certificado, identifica los cursos de las guías y cuenta los destinos ocultos por falta de datos.
 - 25/12/2026 · M5-05 (#462 y #463). Se ensayan tareas privadas por etapa y resultados de revisión de enlaces sin consultar servicios. Una acción del titular no confirma un trámite ni renueva la verificación de una fuente.
-- 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
