@@ -185,6 +185,13 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
     evidenceName: "student-home-new-account",
   },
   {
+    route: "/estudiante/[...unknown]",
+    actor: "student",
+    status: "covered",
+    spec: "student-shell.spec.ts",
+    testName: "an unknown address says so in Spanish and offers a way out",
+  },
+  {
     route: "/estudiante/analisis",
     actor: "student",
     status: "covered",
