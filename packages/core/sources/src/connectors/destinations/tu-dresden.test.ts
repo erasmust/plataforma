@@ -1114,11 +1114,15 @@ describe("FU-08 · binding German module descriptions", () => {
     "Verantwortliche Dozentin",
     "Verantwortliche(r) Dozent(in)",
     "Verantwortliche/r Dozent/in",
+    "Verantwortliche/-r Dozent/-in",
+    "Verantwortliche / -r Dozent / -in",
     "Modulverantwortliche(r)",
     "Modulverantwortliche/r",
+    "Modulverantwortliche/-r",
     "Ansprechpartner",
     "Ansprechpartner(in)",
     "Ansprechpartner/in",
+    "Ansprechpartner/-in",
   ])(
     "removes the entire %s block and quotes all seven fields",
     async (staffLabel) => {
@@ -1335,6 +1339,18 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       first: ["Dozent/in", "Ficticio Uno"],
       second: ["Ficticio Dos (Vertretung)"],
     },
+    ...[
+      "Dozent/-in",
+      "Dozent / -in",
+      "Ansprechpartner/-in",
+      "Verantwortliche/-r Dozent/-in",
+      "Modulverantwortliche/-r",
+    ].map((label) => ({
+      id: label,
+      first: [`Studierende prüfen Ergebnisse. ${label}: Ficticio Uno`],
+      prefix: "Studierende prüfen Ergebnisse.",
+      second: ["Ficticio Dos (Vertretung)"],
+    })),
     {
       id: "Prole",
       first: ["Studierende prüfen Ergebnisse. Dozent/in", "Ficticio Uno"],
@@ -1577,6 +1593,61 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
     expect(projection?.partial).toBe(true);
     expect(projection?.text).toContain(prefix);
   });
+});
+
+describe("FU-08 · language field inside a guarded staff block", () => {
+  const start = [
+    "Only the german version of the module description as part of the study regulations is legally binding.",
+    "Module number: INF-25-Ba-ST",
+    "Module name: Software Technology",
+    "Responsible lecturer: Prof. Hidden TUD, hidden@tu-dresden.test",
+  ];
+  const end = [
+    "Credit points and grades: 6 credit points",
+    "Content",
+    "Object-oriented design, patterns and modular testing.",
+  ];
+
+  it("keeps the complete integration fixture without a spurious review", async () => {
+    const { result, projection } = await checkPdfEvidence(
+      [[...start, "Language: GER / ENG", ...end]],
+      "languages",
+      [{ page: 1, text: "GER / ENG" }],
+    );
+    expect(JSON.stringify([result, projection])).not.toMatch(
+      /Hidden|tu-dresden\.test/i,
+    );
+    expect(result.fields.languages).toEqual(["GER", "ENG"]);
+    expect(result.fields.credits).toEqual({
+      value: "6",
+      system: "CP",
+      raw: "6 credit points",
+    });
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(projection?.partial).toBe(false);
+  });
+
+  it.each([
+    ["Language: Ficticio Uno"],
+    ["Language: GER / ENG Ficticio Dos"],
+    ["Language: GER / ENG", "Ficticio Dos (Vertretung)"],
+    ["GER / ENG"],
+    ["Language: GER / ENG", "only if requested."],
+    ["Language: GER / ENG.", "only if requested."],
+    ["Only if requested,", "Language: GER / ENG"],
+    ["Language: GER / ENG?"],
+  ])(
+    "does not release staff or infer an unconditional field in %s",
+    async (...rows) => {
+      const { result } = await checkPdfEvidence(
+        [[...start, ...rows, ...end]],
+        "languages",
+        [],
+      );
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fields.languages).toEqual([]);
+    },
+  );
 });
 
 describe("FU-08 · qualified teaching language", () => {
