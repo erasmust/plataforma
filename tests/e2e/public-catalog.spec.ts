@@ -21,6 +21,29 @@ test("a student can return to their area from the public catalog", async ({
   await expect(page).toHaveURL("/estudiante");
 });
 
+// The catalogue is public, so its pages keep answering without a session.
+test("the student menu goes on the next page once the session ends in another tab", async ({
+  page,
+}) => {
+  const fixture = await seedPublicCatalog().finally(closeDb);
+  await signUpAndVerify(page, newEmail());
+  await page.goto("/catalogo");
+  const menu = page.getByRole("navigation", { name: "Principal" });
+  const studentLinks = page.locator('a[href^="/estudiante"]');
+  await expect(menu).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/estudiante");
+  await other.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(other).toHaveURL("/entrar");
+  await page.locator(`a[href="/catalogo/${fixture.institutionId}"]`).click();
+  await expect(
+    page.getByRole("heading", { name: fixture.institutionName, level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await expect(studentLinks).toHaveCount(0);
+});
+
 test("a visitor can browse current editions and their original guides", async ({
   page,
 }) => {

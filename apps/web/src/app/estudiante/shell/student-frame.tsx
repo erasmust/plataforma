@@ -1,7 +1,6 @@
-import { type Actor, authorize, GLOBAL_RESOURCE, getActor } from "@ea/identity";
+import { type Actor, authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
-import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { PublicFrame } from "../../../components/public-frame";
 import { CommandPaletteProvider } from "./command-palette";
@@ -64,10 +63,17 @@ export async function StudentFrame({
 /**
  * Frame of the pages students share with other people: students keep their
  * menu; visitors and people who are not students get the public header. It
- * only chooses the frame: the page still checks its own access.
+ * only chooses the frame: the page still checks its own access. Each page draws
+ * it with the actor of its request, not a layout: a layout stays as it was on
+ * client navigation, with the menu of a session that may have ended elsewhere.
  */
-export async function SharedPageFrame({ children }: { children: ReactNode }) {
-  const actor = await getActor(await headers());
+export function SharedPageFrame({
+  actor,
+  children,
+}: {
+  actor: Actor;
+  children: ReactNode;
+}) {
   return authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
     <StudentFrame actor={actor}>{children}</StudentFrame>
   ) : (
