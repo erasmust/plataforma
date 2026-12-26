@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * erasmust brand tokens (MA-04, Albaricoque 1.0), light and dark.
+ * erasmust brand tokens (MA-05), light and dark.
  * Source of truth: brand/tokens.json. Change both together: a test compares
  * them (app/brand-tokens.test.ts).
  *
@@ -23,38 +23,41 @@
 
 :root {
   /* Neutrals */
-  --brand-background: light-dark(#fff9f2, #211612);
-  --surface: light-dark(#ffffff, #30211a);
-  --stone: light-dark(#f8ede3, #402b20);
-  --brand-border: light-dark(#e8d3c4, #5b4233);
-  --border-strong: light-dark(#927260, #bd987f);
-  --border-control: light-dark(#927260, #bd987f);
-  --brand-foreground: light-dark(#391e14, #fff3df);
-  --ink-2: light-dark(#391e14, #fff3df);
-  --ink-quote: light-dark(#391e14, #fff3df);
-  --ink-muted: light-dark(#704f41, #ddbfa7);
+  --brand-background: light-dark(#f5f6f7, #0f1214);
+  --surface: light-dark(#ffffff, #15191c);
+  --soft: light-dark(#f3f5f6, #1d2327);
+  --stone: light-dark(#e9ecee, #1c2226);
+  --brand-border: light-dark(#e3e6e9, #283036);
+  --border-strong: light-dark(#cbd1d6, #3a444b);
+  --border-control: light-dark(#69737c, #8d979f);
+  --brand-foreground: light-dark(#14181d, #e9ecee);
+  --ink-2: light-dark(#14181d, #e9ecee);
+  --ink-quote: light-dark(#14181d, #e9ecee);
+  --ink-muted: light-dark(#59636e, #9ea8b1);
 
   /* Brand */
-  --action: light-dark(#b33f10, #ffac6d);
-  --action-hover: light-dark(#9a3309, #ffc592);
-  --action-active: light-dark(#802803, #f89a55);
-  --on-action: light-dark(#ffffff, #2b140c);
-  --accent-soft: light-dark(#ffebda, #4b2d1e);
-  --tint: light-dark(#ffe1c6, #59301e);
-  --accent-text: light-dark(#883916, #ffd0a0);
-  --accent-hover: light-dark(#9a3309, #ffc592);
-  --focus: light-dark(#b33f10, #ffac6d);
-  --label: light-dark(#704f41, #ddbfa7);
-  --art: light-dark(#ffb16b, #d17a41);
-  --sun: light-dark(#ff7437, #ff8448);
-  --coral: light-dark(#f57c53, #f57c53);
+  --action: light-dark(#0d4c5e, #bfe0ea);
+  --action-hover: light-dark(#0e5e75, #7fc6da);
+  --action-active: light-dark(#14181d, #e9ecee);
+  --on-action: light-dark(#ffffff, #0e1c21);
+  --accent-soft: light-dark(#e9f2f5, #17303a);
+  --tint: light-dark(#dceaef, #1d3a45);
+  --accent-text: light-dark(#0e5e75, #7fc6da);
+  --accent-hover: light-dark(#0d4c5e, #bfe0ea);
+  --focus: light-dark(#0e5e75, #7fc6da);
+  --label: light-dark(#59636e, #9ea8b1);
+  --fit-partial: light-dark(#7fb2c2, #467d8d);
+  --fit-rest: light-dark(#e3e8eb, #2c363c);
+  --art: light-dark(#f2a65a, #c98242);
+  --sun: light-dark(#c04a24, #e27b55);
+  --coral: light-dark(#c5502b, #e27b55);
   --logo: light-dark(#a82e1b, #fff7ed);
-  --logo-coral: light-dark(#f57c53, #f57c53);
+  --logo-coral: light-dark(#a82e1b, #fff7ed);
 
   /* Academic statuses: always paired with an icon and a text label */
-  --status-recommended-text: light-dark(#17593f, #99e9c0);
-  --status-recommended-bg: light-dark(#e0f3e9, #123c30);
-  --status-recommended-bar: light-dark(#448369, #58b688);
+  --status-recommended-text: light-dark(#0d4c5e, #bfe0ea);
+  --status-recommended-bg: light-dark(#e9f2f5, #17303a);
+  --status-recommended-bar: light-dark(#0e5e75, #7fc6da);
   --status-recommended-border: color-mix(
     in srgb,
     var(--status-recommended-bar) 45%,
@@ -62,7 +65,7 @@
   );
   --status-conditional-text: light-dark(#704100, #ffda89);
   --status-conditional-bg: light-dark(#fff0cb, #43321c);
-  --status-conditional-bar: light-dark(#a96a16, #dba84c);
+  --status-conditional-bar: light-dark(#b4761a, #dda44c);
   --status-conditional-border: color-mix(
     in srgb,
     var(--status-conditional-bar) 45%,
@@ -94,8 +97,8 @@
   );
 
   /* Feedback */
-  --error: light-dark(#902039, #ffbac8);
-  --error-bg: light-dark(#fde5ea, #4d202d);
+  --error: light-dark(#af3f1b, #f0a07f);
+  --error-bg: light-dark(#f7ece8, #382f2c);
 
   /* shadcn/ui semantic variables mapped to the brand */
   --background: var(--brand-background);
@@ -109,7 +112,7 @@
   --muted: var(--stone);
   --muted-foreground: var(--ink-muted);
   --destructive: var(--error);
-  --destructive-foreground: light-dark(#ffffff, #2b140c);
+  --destructive-foreground: light-dark(#ffffff, #0e1c21);
   --border: var(--brand-border);
   --input: var(--border-control);
   --ring: var(--focus);
@@ -133,6 +136,7 @@
   --color-ring: var(--ring);
 
   --color-surface: var(--surface);
+  --color-soft: var(--soft);
   --color-stone: var(--stone);
   --color-border-strong: var(--border-strong);
   --color-ink-2: var(--ink-2);
@@ -143,6 +147,8 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
   --color-accent-hover: var(--accent-hover);
+  --color-fit-partial: var(--fit-partial);
+  --color-fit-rest: var(--fit-rest);
   --color-art: var(--art);
   --color-label: var(--label);
   --color-coral: var(--coral);
@@ -175,27 +181,31 @@
   --color-status-unconfirmed-bar: var(--status-unconfirmed-bar);
 
   /* Fonts are loaded with next/font in app/layout.tsx */
-  --font-sans: var(--font-nunito-sans), system-ui, sans-serif;
-  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-display: var(--font-geist), system-ui, sans-serif;
 
-  /* Type scale (Escala, Albaricoque 1.0): nothing below 13px */
+  /* Weights of the interface: 550 for labels, 600 for headings */
+  --font-weight-semibold: 550;
+  --font-weight-bold: 600;
+
+  /* Type scale: nothing below 13px; running text is 15px */
   --text-xs: 13px;
   --text-xs--line-height: 18px;
   --text-sm: 14px;
   --text-sm--line-height: 20px;
   --text-base: 16px;
   --text-base--line-height: 24px;
-  --text-md: 18px;
-  --text-md--line-height: 28px;
-  --text-lg: 20px;
-  --text-lg--line-height: 26px;
-  --text-display: clamp(30px, 3.4vw, 40px);
-  --text-display--line-height: 1.12;
+  --text-md: 17px;
+  --text-md--line-height: 26px;
+  --text-lg: 17px;
+  --text-lg--line-height: 22px;
+  --text-display: clamp(27px, 3cqi, 32px);
+  --text-display--line-height: 1.14;
 
   /* Radii: three steps */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
 }
 
 /* Credits, dates and codes: aligned figures in the interface typeface. */

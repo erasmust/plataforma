@@ -56,7 +56,7 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-describe("brand tokens (MA-04)", () => {
+describe("brand tokens (MA-05)", () => {
   it("globals.css uses the values in brand/tokens.json", () => {
     const dark = new Map(tokens("dark"));
     for (const [name, light] of tokens("light")) {
