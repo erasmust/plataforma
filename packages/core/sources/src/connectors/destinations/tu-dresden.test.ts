@@ -2357,6 +2357,13 @@ describe("FU-08 · qualified teaching language", () => {
 
   it.each([
     [
+      "ExampleAfterActivity",
+      englishMethods,
+      "The lab uses examples, cf. fig.",
+      "Teaching and",
+      `${englishDeclaration}.`,
+    ],
+    [
       "ExampleTwoAbbrEN",
       englishMethods,
       "Consider the following example, cf. fig.",

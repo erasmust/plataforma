@@ -202,13 +202,12 @@ function endsInAbbreviation(text: string) {
   while (clauses.length && /^\p{L}+$/u.test(clause))
     clause = clauses.pop()?.trim() ?? "";
   const word = /(?<!\p{L})\p{L}+$/u.exec(clause);
-  if (!word || EXAMPLE_ACTIVITY.test(clause) || ACTIVITY_LIST.test(clause))
-    return false;
+  if (!word || EXAMPLE_ACTIVITY.test(clause)) return false;
   const intro = clause.slice(0, word.index).trimEnd();
+  if (EXAMPLE_MARKER.test(intro)) return true;
   return (
     /^\p{L}{1,5}\.$/u.test(text) ||
-    /[,;:\p{Dash}]$/u.test(intro) ||
-    EXAMPLE_MARKER.test(intro)
+    (/[,;:\p{Dash}]$/u.test(intro) && !ACTIVITY_LIST.test(clause))
   );
 }
 function openLead(before: string) {
