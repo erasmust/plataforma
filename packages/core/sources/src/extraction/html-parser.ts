@@ -101,6 +101,7 @@ type SoleCredit = { text: string; locator: FragmentLocator };
 
 export type ParsedHtmlResult = {
   creditEvidenceInterrupted?: boolean;
+  codeEvidenceInterrupted?: boolean;
   /** FU-09 only. Internal proof for one retained pair, never a public path. */
   courseCreditAnchor?: { pair: KeyValuePair; selector: string };
   document: StructuredDocument;
@@ -2726,6 +2727,48 @@ function extractInlineKeyValue(
   return { label, value, page: null, section, selector };
 }
 
+// FU-03. Record node identity before even technical removals. A surviving
+// element may have lost a descendant, including one with no visible text.
+function captureLiteralCodes(
+  root: HTMLElement,
+  css: string,
+  profile: ConnectorExtractionProfile,
+  selectorFor: (node: HTMLElement) => string | null,
+) {
+  const original = new Map<HTMLElement, string>();
+  for (const node of root.querySelectorAll(css)) {
+    original.set(node, node.innerHTML);
+  }
+  return (scope: HTMLElement) => {
+    const remaining = scope.querySelectorAll(css);
+    let interrupted = original.size !== remaining.length;
+    for (const node of remaining) {
+      const lines = extractInlineLinesFromElement(
+        node,
+        profile.excludeLinePatterns,
+      );
+      const [text] = lines;
+      // The direct code rule cites [0, text.length) on the original node.
+      // Neither trimming a prefix nor joining lines preserves that interval.
+      if (
+        original.get(node) === node.innerHTML &&
+        selectorFor(node) &&
+        lines.length === 1 &&
+        text &&
+        node.text.slice(0, text.length) === text &&
+        scrubPiiText(text, profile.pii).text === text &&
+        !isInlinePiiLine(text, profile.pii?.inlineLabelPatterns)
+      )
+        continue;
+      interrupted = true;
+      // A labelled parent must not recover a recomposed value either.
+      node.set_content("");
+    }
+    original.clear();
+    return interrupted;
+  };
+}
+
 /**
  * Deterministically parses HTML into structured sections while stripping
  * technical noise, `<meta name="author">`, declared PII selectors, and
@@ -2783,6 +2826,14 @@ export function parseHtmlDocument(
       : null);
   const locateElement = originalSelector ?? buildElementSelector;
   const selectorFor = (node: HTMLElement) => locateElement(node) ?? null;
+  const checkCodes = profile.htmlLiteralCodeSelector
+    ? captureLiteralCodes(
+        fullDom.querySelector("body") ?? fullDom,
+        profile.htmlLiteralCodeSelector,
+        profile,
+        selectorFor,
+      )
+    : undefined;
   const courseRows = profile.htmlCourseRows
     ? captureCourseRows(
         fullDom,
@@ -3084,6 +3135,7 @@ export function parseHtmlDocument(
 
   // A surviving selector can itself have lost part of its original code.
   courseRows?.recordSelectors(scopedRoot, profile.excludeLinePatterns);
+  const codeEvidenceInterrupted = checkCodes?.(scopedRoot);
   const finalizedSections = readHtmlSections(walk, customHeadingSet, {
     textAnchors,
     ids: courseSections?.ids,
@@ -3124,6 +3176,7 @@ export function parseHtmlDocument(
     droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
   return {
     ...(checkCredits ? { creditEvidenceInterrupted } : {}),
+    ...(checkCodes ? { codeEvidenceInterrupted } : {}),
     ...(courseCreditAnchor ? { courseCreditAnchor } : {}),
     ...(sectionsWithProgrammes ? { sectionsWithProgrammes } : {}),
     ...(textAnchors ? { textAnchors } : {}),

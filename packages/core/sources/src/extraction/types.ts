@@ -394,6 +394,8 @@ export type ConnectorExtractionProfile = {
   compactInlineImages?: boolean;
   /** Locate citations on the original HTML5 tree without persisting attributes. */
   originalHtmlAnchors?: boolean;
+  /** FU-03: cite a dedicated code only from its intact original element. */
+  htmlLiteralCodeSelector?: string;
   /** Check course identity only against intact, originally anchored table rows. */
   htmlCourseRows?: {
     labels: RegExp[];

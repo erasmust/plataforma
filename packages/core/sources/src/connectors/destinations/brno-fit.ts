@@ -25,7 +25,7 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.9";
+export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.10";
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
 const ANNOTATION_PERIOD = /\b((?:winter|summer|both)\s+semester)\b/i;
@@ -89,7 +89,8 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.9",
+  version: "1.1.10",
+  htmlLiteralCodeSelector: DEDICATED_CODE,
   collectLanguageEvidence: explicitLanguageList,
   format: "html",
   defaultEncoding: "utf-8",
@@ -227,14 +228,14 @@ async function normalizeBrnoFit({ bytes, contentType }: NormalizeInput) {
       .filter(Boolean)
       .join("\n");
     const projection = projectHtmlEvidence(text, document, profile, parsed);
-    if (!projection.text && !projection.partial) return null;
+    let partial = projection.partial || Boolean(parsed.codeEvidenceInterrupted);
+    if (!projection.text && !partial) return null;
     const lines = projection.text
       .split("\n")
       .map((line) => normalizeLine(line))
       .filter(Boolean);
     const summary = parsed.querySelectorAll(summaryCode);
     const dedicated = parsed.querySelectorAll(DEDICATED_CODE);
-    let partial = projection.partial;
     if (summary.length || dedicated.length) {
       // Reuse the extractor's redaction, placeholder and conflict decisions.
       // Selector hits alone can still contain inline contacts or rejected codes.
