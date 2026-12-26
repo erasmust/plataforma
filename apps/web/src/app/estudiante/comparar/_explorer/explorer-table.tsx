@@ -138,6 +138,7 @@ export async function FitTable({
             const waiting =
               row.analysis.kind === "analizando" ||
               row.analysis.kind === "fallido";
+            const outdated = fit.outdated.get(row.id);
             const tone = row.selected ? "md:bg-accent-soft" : "";
             return (
               <tr
@@ -155,14 +156,22 @@ export async function FitTable({
                     </p>
                   ) : null}
                 </th>
-                {waiting && courses.length ? (
+                {(waiting || outdated) && courses.length ? (
                   <td
                     colSpan={courses.length}
                     className={`col-span-full px-3 py-2 text-sm text-pretty text-ink-2 ${cell} ${tone}`}
                   >
                     <span className="block md:max-w-[22rem]">
-                      {t("waiting", { kind: row.analysis.kind })}
+                      {outdated
+                        ? t("outdated")
+                        : t("waiting", { kind: row.analysis.kind })}
                     </span>
+                    {outdated ? (
+                      <Link href={outdated} className={targetLink}>
+                        {t("outdatedLink")}
+                        <span className="sr-only">: {row.name}</span>
+                      </Link>
+                    ) : null}
                   </td>
                 ) : (
                   courses.map((c, i) => {
