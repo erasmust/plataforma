@@ -50,9 +50,9 @@ const LANGUAGE_START = new RegExp(
   String.raw`${LANGUAGE_DECLARATION.source}|^Language(?=\s*:)`,
   "gim",
 );
-const LEADING_CONDITION = new RegExp(
-  String.raw`(?:^|[.!?])\s*(${LANGUAGE_QUALIFIER.source})`,
-  "id",
+const LANGUAGE_CONDITION = new RegExp(
+  String.raw`^(?:(?:only|nur)\s+)?(?:${LANGUAGE_QUALIFIER.source}|otherwise\b|alternatively\b|instead\b|sonst\b|andernfalls\b|alternativ\b)`,
+  "im",
 );
 // In a two-column row the second half of the heading can precede the
 // language in the value column, even when the verb falls outside the page.
@@ -67,24 +67,47 @@ const GUARDED_LANGUAGE_FIELD = new RegExp(
   "i",
 );
 
-// Only a complete, positive language list can close at a full stop. In a
-// qualification it could be an abbreviation, so keep the remaining evidence
-// up to the next declaration or structural heading, including corrections.
+// A label inside a sentence can be part of a question, example or condition.
+// Require a real boundary before it, preserving the whole lead-in otherwise.
+function startsStatement(heading: string | null, before: string) {
+  if (!before.trim() || /[.!?]\s+$/.test(before)) return true;
+  if (/(?:^|\n)Module (?:number|code|name):[^\n]+\n$/i.test(before))
+    return true;
+  // The left column wraps "Forms of teaching and learning".
+  return (
+    /^Forms of teaching$/i.test(heading ?? "") &&
+    /(?:^|[.!?]\s+)and learning\s+$/i.test(before)
+  );
+}
+
+function continuesStatement(rest: string) {
+  if (!rest) return false;
+  // A change of language can be a new sentence, including after a page break.
+  if (
+    /\b(?:switch(?:es)?|wechselt|wechseln|instead|otherwise|alternativ(?:ely)?|sonst|andernfalls)\b/i.test(
+      rest,
+    ) ||
+    (/\b(?:English|German|Deutsch|Englisch)\b/i.test(rest) &&
+      LANGUAGE_QUALIFIER.test(rest))
+  )
+    return true;
+  if (LANGUAGE_CONDITION.exec(rest)?.index !== 0) return false;
+  // A complete independent clause can qualify another academic activity.
+  return !/,\s+(?:(?:the|die|das)\s+)?(?:labs?|laboratory|exercises?|practicals?|exam|Praktikum|Übungen|Klausur)\b/i.test(
+    rest,
+  );
+}
+
 function selectLanguages(heading: string | null, text: string) {
   let previousLabel = 0;
   const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
     const before = text.slice(previousLabel, match.index);
-    const qualifier = /,\s*$/.test(before)
-      ? LEADING_CONDITION.exec(before)?.indices?.[1]?.[0]
-      : undefined;
-    const startOffset =
-      qualifier === undefined ? match.index : previousLabel + qualifier;
+    const qualified = !startsStatement(heading, before);
+    const startOffset = qualified
+      ? previousLabel + before.length - before.trimStart().length
+      : match.index;
     previousLabel = match.index + match[0].length;
-    return {
-      startOffset,
-      afterLabel: previousLabel,
-      qualified: qualifier !== undefined,
-    };
+    return { startOffset, afterLabel: previousLabel, qualified };
   });
   if (
     heading &&
@@ -109,13 +132,11 @@ function selectLanguages(heading: string | null, text: string) {
       const start = afterLabel + prefix.length;
       const end = start + token.length;
       const suffix = body.slice(prefix.length + token.length);
-      const stop = /^\s*[.!?](?=\s|$)/.exec(suffix);
-      const rest = stop && suffix.slice(stop[0].length).trimStart();
-      const continuation =
-        rest &&
-        /^\p{Ll}/u.test(rest) &&
-        LANGUAGE_QUALIFIER.exec(rest)?.index === 0;
-      if (!suffix || (stop && !continuation)) {
+      const stop = /^\s*\.(?=\s|$)/.exec(suffix);
+      if (
+        !suffix ||
+        (stop && !continuesStatement(suffix.slice(stop[0].length).trimStart()))
+      ) {
         return {
           startOffset,
           endOffset: end + (stop?.[0].length ?? 0),
@@ -225,6 +246,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       /^Language\s*:/im.test(line) ||
+      LANGUAGE_CONDITION.test(line) ||
       LANGUAGE_DECLARATION.test(line),
     sectionHeadingPatterns: [
       /^Responsible\s+lecturer\b/i,
