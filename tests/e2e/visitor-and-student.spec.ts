@@ -111,6 +111,41 @@ test("the password can be shown and hidden without losing it", async ({
   await expectPath(page, "/entrar");
 });
 
+test("on a phone the scene leaves the sign-in form in reach (M6-18)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/entrar");
+  // Decorative, so it has no accessible name to look it up by.
+  const scene = page.locator('img[src*="bled"]');
+  await expect(scene).toBeVisible();
+  await expect
+    .poll(() =>
+      scene.evaluate(
+        (img: HTMLImageElement) => img.complete && img.naturalWidth,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await expect(
+    page.getByRole("button", { name: "Entrar", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  for (const target of [
+    page.getByRole("button", { name: "Mostrar la clave" }),
+    page.getByRole("link", { name: "¿Has olvidado tu contraseña?" }),
+    page.getByRole("link", { name: "Crear cuenta" }),
+  ]) {
+    const box = await target.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
 test("an external ?siguiente= is ignored after sign-in", async ({ page }) => {
   const email = newEmail();
   await signUpAndVerify(page, email);
