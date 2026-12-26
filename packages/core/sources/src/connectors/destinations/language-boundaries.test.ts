@@ -604,8 +604,61 @@ describe("FU-09 language evidence", () => {
     expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
     expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
   });
-  it.each([
+  const programmeHeader = "<tr><th>Programme</th><th>Course</th></tr>";
+  const resumedProgramme =
+    programmeHeader +
+    "<tr><td>Programme X</td><td>045678 - Synthetic Logic</td></tr>";
+  const staffBlocks = [
     acrossColumns("<h3>Course staff</h3>") + acrossColumns("MARKER"),
+    acrossColumns("<div><h4><span>Faculty contacts</span></h4></div>") +
+      row("Label", "MARKER"),
+  ];
+  const probeProgramme = async (rows: string) => {
+    const plan = `<section><div><table><tbody>${programmeHeader}
+        ${rows}</tbody></table></div></section>`;
+    const declaration = `<section>${international}<p>Course offered in English.</p>
+        <h3>Course Lecturer(s)</h3><p>StaffMarkerA Fictitious</p></section>`;
+    const source = card(true, english, declaration + plan);
+    const result = await extractDocument(source, extractionProfile);
+    const text = await normalizer.normalize(source);
+    expect(JSON.stringify([result, text])).not.toMatch(
+      /StaffMarker|example.invalid/,
+    );
+    expect(evidence(result)).toEqual(["English", "Course offered in English."]);
+    const fp = await computeFingerprints(source, normalizer);
+    expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    return { result, text, fp };
+  };
+  it.each(staffBlocks)(
+    "withholds a note while the staff block remains open %s",
+    async (block) => {
+      const checkScope = async (previous: string) => {
+        const sample = async (note: string, marker: string) => {
+          const rows = block.replace("MARKER", marker) + row("Note", note);
+          const { result, text, fp } = await probeProgramme(previous + rows);
+          expect(JSON.stringify(result)).not.toMatch(
+            /Initial plan|Alpha plan|Beta plan/,
+          );
+          expect(text).not.toContain(note);
+          if (previous) expect(text).toContain("Note: Initial plan");
+          return { text, ...fp };
+        };
+        const a = await sample("Alpha plan", "StaffMarkerB");
+        const renamed = await sample("Alpha plan", "StaffMarkerC");
+        const changed = await sample("Beta plan", "StaffMarkerB");
+        for (const other of [renamed, changed]) {
+          expect(other.fileSha256).not.toBe(a.fileSha256);
+          expect(other.normalizedTextSha256).toBe(a.normalizedTextSha256);
+          expect(other.text).toBe(a.text);
+        }
+        return a.normalizedTextSha256;
+      };
+      const original = await checkScope("");
+      expect(await checkScope(row("Note", "Initial plan"))).not.toBe(original);
+    },
+  );
+  it.each([
+    ...staffBlocks,
     acrossColumns("<span>Unknown</span>") +
       acrossColumns("<span>MARKER</span>"),
     acrossColumns("Unknown") + row("Note", "MARKER"),
@@ -615,8 +668,6 @@ describe("FU-09 language evidence", () => {
     acrossColumns("<h3>Unknown</h3>") + row("Note", "MARKER"),
     row("Teaching language contact", "MARKER"),
     row("Note", "<span>Undetermined</span><span>MARKER</span>"),
-    acrossColumns("<div><h4><span>Faculty contacts</span></h4></div>") +
-      row("Label", "MARKER"),
     acrossColumns("<span>Unverified</span>") +
       "<tr><td>First</td><td>MARKER</td></tr>",
     row("<span>Unverified</span>", "MARKER"),
@@ -630,25 +681,14 @@ describe("FU-09 language evidence", () => {
     const probe = async (before: boolean, note: string, marker: string) => {
       const clean = row("Note", note);
       const privateRows = block.replace("MARKER", marker);
-      const plan = `<section><div><table><tbody><tr><th>Programme</th><th>Course</th></tr>
-        ${before ? clean + privateRows : privateRows + clean}</tbody></table></div></section>`;
-      const declaration = `<section>${international}<p>Course offered in English.</p>
-        <h3>Course Lecturer(s)</h3><p>StaffMarkerA Fictitious</p></section>`;
-      const source = card(true, english, declaration + plan);
-      const result = await extractDocument(source, extractionProfile);
-      const text = await normalizer.normalize(source);
-      expect(JSON.stringify([result, text])).not.toMatch(
-        /StaffMarker|example.invalid/,
+      const resume = staffBlocks.includes(block) ? resumedProgramme : "";
+      const { result, text, fp } = await probeProgramme(
+        before ? clean + privateRows : privateRows + resume + clean,
       );
+      if (!before && resume) expect(text).toContain("045678 - Synthetic Logic");
       expect(JSON.stringify(result)).not.toContain(note);
       expect(text).toContain(`Note: ${note}`);
       expect(text?.split("\n").at(-1)).not.toContain(note);
-      expect(evidence(result)).toEqual([
-        "English",
-        "Course offered in English.",
-      ]);
-      const fp = await computeFingerprints(source, normalizer);
-      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
       return fp;
     };
     for (const before of [true, false]) {
