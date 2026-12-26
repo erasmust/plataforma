@@ -138,19 +138,39 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     labels.some((pattern) => pattern.exec(label)?.[0] === label);
   let courseColumn = -1;
   let awaitingValue = false;
+  // After a break in the grid, a repeated annotation no longer identifies
+  // an independent value. Do not select one of several possible matches.
+  let interrupted = false;
+  const recovered = new Map<string, HTMLElement>();
+  const recordAnnotation = (label: string, row: HTMLElement) => {
+    if (interrupted) {
+      const previous = recovered.get(label);
+      if (previous) {
+        records.delete(previous);
+        return;
+      }
+      recovered.set(label, row);
+    }
+    records.add(row);
+  };
   for (const [index, { cells, width }] of layoutManifestoRows(rows).entries()) {
     const row = rows[index];
+    const previous = rows[index - 1];
+    if (previous && !records.has(previous)) interrupted = true;
     // A standalone heading can label the following row, even when that
     // row would normally be read as a separate annotation.
-    const pending = awaitingValue;
-    const cell = cells.length === 1 ? cells[0]?.node : undefined;
-    const heading = cell?.querySelector(
-      "h1,h2,h3,h4,h5,h6,[role=heading],span",
-    );
+    const visible = cells.filter(({ node }) => normalizeLine(node.text));
+    if (!visible.length) continue;
+    const pending: boolean = awaitingValue;
+    const cell = visible.length === 1 ? visible[0]?.node : undefined;
+    const heading = cell?.querySelector("h1,h2,h3,h4,h5,h6,[role=heading]");
     awaitingValue =
       !!cell &&
-      !!heading &&
-      normalizeLine(cell.text) === normalizeLine(heading.text);
+      (heading
+        ? normalizeLine(cell.text) === normalizeLine(heading.text)
+        : !pending &&
+          width === cells.reduce((n, c) => n + c.end - c.start, 0) &&
+          singleProgrammeValue(cell));
     if (
       !row ||
       width !== cells.length ||
@@ -170,21 +190,24 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       values.includes("programme")
     ) {
       courseColumn = values.indexOf("course");
+      interrupted = false;
+      recovered.clear();
       records.add(row);
       continue;
     }
     if (courseColumn < 0 || pending) continue;
     if (values.length === 1) {
       const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
-      if (pair?.[1] && annotation(pair[1].trim())) records.add(row);
+      if (pair?.[1] && annotation(pair[1].trim())) {
+        recordAnnotation(pair[1].trim(), row);
+        awaitingValue = false;
+      }
     } else if (values.length === 2 && cells[1]?.node.tagName === "TD") {
       const value = values[courseColumn] ?? "";
-      if (
-        COURSE_PREFIX.test(value) ||
-        /^\d{5,8}$/.test(value) ||
-        annotation(values[0] ?? "")
-      )
+      if (COURSE_PREFIX.test(value) || /^\d{5,8}$/.test(value))
         records.add(row);
+      else if (values[0] && annotation(values[0]))
+        recordAnnotation(values[0], row);
     }
   }
   return records;
@@ -496,8 +519,8 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
         .join("\n"),
     );
     const coverage = parsed.checkCourseSections?.(document);
-    // Even an empty language projection must not fall back to the file hash.
-    return text || coverage?.fields.has("languages")
+    // Even an empty partial projection must not fall back to the file hash.
+    return text || coverage?.partial
       ? {
           text: withDeclarationEvidence(
             text,

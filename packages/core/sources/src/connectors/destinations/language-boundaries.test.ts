@@ -586,8 +586,32 @@ describe("FU-09 language evidence", () => {
   const { extractionProfile, normalizer } = polimiConnector;
   const acrossColumns = (value: string) =>
     `<tr><td colspan="2">${value}</td></tr>`;
+  it("keeps an entirely withheld programme independent of the file hash", async () => {
+    const sample = (name: string) =>
+      computeFingerprints(
+        {
+          ...card(true, ""),
+          bytes: Buffer.from(`<main><table>
+          <tr><th>Programme</th><th>Course</th><th>Unknown</th></tr>
+          <tr><td>Programme A</td><td>045678 - Other</td><td>${name}</td></tr>
+        </table></main>`),
+        },
+        normalizer,
+      );
+    const a = await sample("StaffMarkerA Fictitious");
+    const b = await sample("StaffMarkerB Fictitious");
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+  });
   it.each([
     acrossColumns("<h3>Course staff</h3>") + acrossColumns("MARKER"),
+    acrossColumns("<span>Unknown</span>") +
+      acrossColumns("<span>MARKER</span>"),
+    acrossColumns("Unknown") + row("Note", "MARKER"),
+    `<tr><th colspan="2">Unknown</th></tr>${row("Note", "MARKER")}`,
+    `<tr><td><h3>Unknown</h3></td><td></td></tr>${row("Note", "MARKER")}`,
+    row("Note", '<a href="mailto:synthetic@example.invalid">MARKER</a>'),
     acrossColumns("<h3>Unknown</h3>") + row("Note", "MARKER"),
     row("Teaching language contact", "MARKER"),
     row("Note", "<span>Undetermined</span><span>MARKER</span>"),
@@ -668,6 +692,28 @@ describe("FU-09 language evidence", () => {
       expect(await sample("StaffMarkerA", "Synthetic beta")).not.toBe(alpha);
     },
   );
+  it("does not choose between repeated labels after a private continuation", async () => {
+    const sample = async (value: string) => {
+      const source = card(
+        true,
+        english,
+        `<table><tr><th>Programme</th><th>Course</th></tr>
+          ${row("Note", "Initial plan")}
+          ${acrossColumns("<h3>Unverified</h3>")}${acrossColumns("<p>More</p>")}
+          ${row("Note", value)}${row("Note", "Second value")}
+         </table>`,
+      );
+      const projection = await normalizer.normalize(source);
+      expect(projection).toContain("Initial plan");
+      expect(projection).not.toContain("StaffMarker");
+      const fp = await computeFingerprints(source, normalizer);
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      return fp.normalizedTextSha256;
+    };
+    expect(await sample("StaffMarkerA Fictitious")).toBe(
+      await sample("StaffMarkerB Fictitious"),
+    );
+  });
   it("does not restore a programme inside the private range", async () => {
     const sample = (value: string) =>
       card(
