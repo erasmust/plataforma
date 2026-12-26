@@ -294,9 +294,17 @@ describe("FU-06 · single-course PDF credits", () => {
       const start = "and 4-6 hours or (−2.5 extra (optional) regional ";
       expect(continued(`${start}${unit}) for another track`), unit).toBe(true);
       expect(continued(`${start}non${unit})`), unit).toBe(false);
-      expect(continued(`${start}${unit}é)`), unit).toBe(false);
+      // Alter the unit itself. "credit" alone still counts before "points".
+      const extended = unit.replace(/^\S+/, "$&é");
+      expect(continued(`${start}${extended})`), unit).toBe(false);
     }
     const qualifiers = "(optional) local ".repeat(2_000);
+    for (const sign of "-‐‑‒–—−/=~∼…±≥≤≈×÷*<>+&") {
+      expect(continued(`and 4 ${sign} local credits`), sign).toBe(true);
+      expect(continued(`and 4 ${sign} (regional, optional) CP`), sign).toBe(
+        true,
+      );
+    }
     expect(continued(`or +4 ${qualifiers}CP`)).toBe(true);
     expect(continued(`or +4 ${qualifiers}CPD`)).toBe(false);
     expect(
@@ -1060,9 +1068,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.8");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.9");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.8",
+      "pazmany-itk-pdf-norm@1.3.9",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

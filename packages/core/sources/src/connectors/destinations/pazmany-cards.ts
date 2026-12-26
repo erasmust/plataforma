@@ -37,11 +37,23 @@ export const pazmanyStaffLine =
 const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
 const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
 const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
-// A full label or adjacent credit row warrants review when a coordinated
-// operand reaches a credit unit, even if qualified ("local credits") or
-// followed by explanatory text. A qualifier alone cannot establish a unit.
-const qualifiedUnit = `(?:[a-z]+ )?${creditUnit}`;
-const annotatedAlternative = String.raw`${conjunction} ?(?:${joinedExpression}${qualifiedUnit}|ECTS|${otherUnit})\b`;
+// Only veto an exact value here. A later operand can carry its own unit
+// even if the first one measures time. Stop at a sentence boundary and
+// restart only at a coordinating operator, never at an arbitrary number.
+const unitStart = String.raw`(?<![\p{L}\p{M}_])`;
+const unitEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
+const signedStart = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?[.,]?\d`;
+const initialOperand = String.raw`(?:${signedStart}|(?:\( ?)?${creditUnit}${unitEnd})`;
+const timeUnit = `${unitStart}(?:hours?|hrs?|h)${unitEnd}`;
+// Each step consumes one character. The first scan admits compound values.
+// When restarting at a later number, qualifiers cannot cross the next
+// digit, so many coordinators cannot trigger repeated scans of the suffix.
+const qualifier = String.raw`(?:(?!${timeUnit})[\p{L}\p{M} ()\[\],:+&]|${operatorChar})`;
+const firstValue = String.raw`${initialOperand}(?:${qualifier}|\d|\.(?=\d))*`;
+const earlierOperands = String.raw`(?=${initialOperand})(?:[^.;!?]|\.(?=\d))*(?:${conjunction}|${symbol}|[,:]) ?`;
+const laterValue = String.raw`${earlierOperands}${signedStart}\d*(?:[.,]\d+)?${qualifier}*`;
+const explicitAmount = `(?:${firstValue}|${laterValue})${unitStart}${creditUnit}`;
+const annotatedAlternative = `${conjunction} ?(?:${explicitAmount}|ECTS|${otherUnit})${unitEnd}`;
 
 function extensionAfter(operator: string, value: string) {
   return `${operator}(?:${pendingEnd}| ?(?:${value}|${missingValue}))`;
@@ -57,16 +69,16 @@ const valueEnd = String.raw` ?(?:\.?$|${extension})`;
 // A detached unit or a second amount can invalidate the preceding line even
 // without a visible separator. A new labelled declaration is compared separately.
 export const pazmanyCreditContinuations = [
-  new RegExp(`^${extension}`, "i"),
+  new RegExp(`^${extension}`, "iu"),
   /^[.,]\s*(?:$|\d)/,
   new RegExp(String.raw`^${otherUnit} ?\d`, "i"),
   // An annotation after a second amount with its own unit cannot make
   // the preceding number conclusive, even if the annotation is scrubbed.
   new RegExp(String.raw`^${quantity} ?${unitToken} ?\(`, "i"),
-  new RegExp(String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`, "i"),
+  new RegExp(String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`, "iu"),
   new RegExp(
     String.raw`^(?:ECTS|credit points?|${otherUnit}|\( ?${creditUnit} ?\))${valueEnd}`,
-    "i",
+    "iu",
   ),
 ];
 
@@ -82,7 +94,7 @@ export const pazmanyCreditRule = {
   // Keep VALUE and POINTS in the label even if cleanup trimmed a trailing dash.
   labelPattern: new RegExp(
     String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?: (?:VALUE|POINTS?))?(?=$| ?${valueStart}))`,
-    "i",
+    "iu",
   ),
   matchWholeLine: true,
   // Capture indices distinguish a repeated value from the same label token.
