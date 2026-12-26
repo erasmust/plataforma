@@ -10,6 +10,19 @@ const row = (label: string, value: string) =>
 const heading = "<h2>Language of instruction</h2>";
 const gap = '<span class="course-staff">FictitiousMarker</span>';
 const title = "Synthetic Algebra";
+const privateLink = (text: string) => `<a href="/person/42">${text}</a>`;
+const interruptedLabels = [
+  "Language of instruction",
+  "Teaching language",
+].flatMap((label) => [
+  privateLink(label),
+  ...label
+    .split(" ")
+    .flatMap((word) => [
+      label.replace(word, privateLink(word)),
+      label.replace(word, privateLink(word.slice(0, -1)) + word.slice(-1)),
+    ]),
+]);
 
 async function readCard(body: string, name = title) {
   const input = {
@@ -65,7 +78,7 @@ describe.each([
 ])("FU-03 · language after $staff", ({ staff, partial }) => {
   const clean = "<p>Teaching language: English</p>";
   const qualified = "Teaching language (only upon request)";
-  const contact = '<a href="/person/42">FictitiousContact</a>';
+  const contact = privateLink("FictitiousContact");
   const card = (line: string, first: boolean) => {
     const block = `<p>${staff}<br>${line}<br>Semester: Winter</p>`;
     return first ? block + clean : clean + block;
@@ -133,6 +146,7 @@ describe.each([
     `Teaching language: English ${contact}<br>FictitiousTail`,
     `${qualified}: English ${contact}<br>FictitiousTail`,
     `Language of instr${contact}uction: Czech`,
+    ...interruptedLabels.map((label) => `${label} (if approved): Czech`),
     `${qualified}: ${contact}`,
     "Teaching language (FictitiousCondition): English",
   ])("withholds a possible lost condition #%#", async (line) => {
@@ -145,8 +159,11 @@ describe.each([
         "doubtful:languages:unlocatable_evidence",
       );
       expect(citations(result)).toEqual(["English"]);
+      expect(JSON.stringify([result.document, result.projection])).not.toMatch(
+        /Czech|if approved|\/person\//,
+      );
       const other = await check(
-        body.replaceAll("Fictitious", "FictitiousOther"),
+        body.replaceAll("Fictitious", "FictitiousOther").replace("/42", "/43"),
       );
       expect(other.fp.fileSha256).not.toBe(result.fp.fileSha256);
       expect(other.fp.normalizedTextSha256).toBe(
@@ -159,6 +176,9 @@ describe.each([
     "Name: FictitiousName",
     "Teaching language contact: FictitiousLabel",
     `Teaching language contact: ${contact}`,
+    `Teaching ${privateLink("language")} contact: FictitiousLabel`,
+    `Language of ${privateLink("instruction")} contacts: FictitiousLabel`,
+    `Office ${privateLink("hours")} (if approved): FictitiousLabel`,
   ])("ignores a staff sublabel #%#", async (line) => {
     const result = await readCard(card(`${line}<br>FictitiousTail`, false));
     expect(result.fields.languages).toEqual(["English"]);
@@ -169,6 +189,29 @@ describe.each([
 
 describe("I1-11 · Brno FIT original declaration boundaries", () => {
   const offer = `${heading}<p>English</p>`;
+  it.each([
+    [`Te${privateLink("aching lang")}uage`, true],
+    [`${privateLink("Language of")} instruction`, true],
+    [`Language of ${privateLink("assessment")}`, false],
+    [`Teaching ${privateLink("methods")}`, false],
+  ] as const)(
+    "checks the original label without a staff role #%#",
+    async (label, language) => {
+      const damaged = `<p>${label} (if approved): Czech</p>`;
+      const clean = "<p>Teaching language: English</p>";
+      for (const body of [clean + damaged, damaged + clean]) {
+        const result = await check(body);
+        expect(result.fields.languages).toEqual(language ? [] : ["English"]);
+        expect(result.qualityReport.needsReview).toBe(language);
+        expect(
+          result.fragments
+            .filter((f) => f.field === "languages")
+            .map((f) => f.text),
+        ).toEqual(["English"]);
+        expect(result.projection?.text).not.toMatch(/Czech|if approved/);
+      }
+    },
+  );
   it.each([
     `${offer}<p><a href="mailto:test@fixture.invalid">only if requested</a></p>`,
     `${offer}<p class="course-staff">only if requested</p>`,
