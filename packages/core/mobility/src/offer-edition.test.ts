@@ -278,17 +278,28 @@ describe("D39 reviewed links for exact editions", () => {
     expect(resolve({ editions: [older] })).toEqual(
       pending("guide_edition_mismatch"),
     );
-    expect(
-      resolve({
-        editions: [older],
-        publications: [
-          {
-            ...publication,
-            version: { ...publication.version, academicYear: "2025-26" },
-          },
-        ],
-      }),
-    ).toEqual({ ...pending("guide_year_mismatch"), guideYear: "2025-26" });
+    const previous = {
+      editions: [older],
+      publications: [
+        {
+          ...publication,
+          version: { ...publication.version, academicYear: "2025-26" },
+        },
+      ],
+    };
+    expect(resolve(previous)).toEqual({
+      ...pending("guide_year_mismatch"),
+      guideYear: "2025-26",
+    });
+    const otherScope = { ...scope, siteId: "NORTH" };
+    for (const other of [
+      { ...link, editionId: "EDITION" },
+      { ...link, reference: { ...link.reference, scope: otherScope } },
+    ]) {
+      expect(resolve({ ...previous, links: [other] })).toEqual(
+        pending("missing_link"),
+      );
+    }
     const invalid = { ...edition, academicYear: "curso desconocido" };
     expect(
       resolve({

@@ -183,7 +183,13 @@ function checkLink(
   const { scope, revision } = offer.reference;
   const link = rows.byEdition.get(linkKey(scope, edition.editionId));
   if (link === null) return pending("ambiguous_link");
-  if (!link) return pending("missing_link");
+  // Fold case only to detect collisions. Even a year warning needs an exact link.
+  if (
+    !link ||
+    link.editionId !== edition.editionId ||
+    offerScopeKey(link.reference.scope) !== offerScopeKey(scope)
+  )
+    return pending("missing_link");
   if (
     link.reference.revision !== revision ||
     link.courseId !== edition.courseId ||
