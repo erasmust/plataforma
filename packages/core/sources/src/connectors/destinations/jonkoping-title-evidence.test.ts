@@ -417,6 +417,8 @@ describe("FU-04 · course title evidence", () => {
   it.each([
     '<p class="huvudBenamning">A: Synthetic Graphs</p><p class="huvudBenamning">Other</p>',
     '<p><span class="huvudBenamning">A</span>: Synthetic Graphs</p>',
+    '<p class="huvudBenamning">A 2027 cohort</p><p class="huvudBenamning">Other</p>',
+    '<p><span class="huvudBenamning">A</span> (Synthetic Graphs)</p>',
   ])("requires a unique whole title to disambiguate %s", async (body) => {
     const observed = await inspect(splitCopy + body);
     expectMissing(observed);

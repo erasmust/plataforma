@@ -51,7 +51,7 @@ type Line = {
   nodes: readonly Node[];
   text: string;
   evidence: boolean;
-  field?: "credit" | "independent" | "continuation";
+  field?: "credit" | "independent" | "continuation" | "guardedTitle";
   titleAnchor?: HTMLElement;
   privateField?: "amount" | "other";
   labelled: boolean;
@@ -176,19 +176,13 @@ function numericProse(text: string, rules: readonly HtmlCreditRule[]) {
   );
 }
 
-// Rows and definitions have element anchors. In a text run the parser
-// infers a pair from a colon, which can also introduce an explanation
-// after an operand. A word operator can instead prefix numeric metadata.
-function inlineOperand(
-  line: Line,
-  label: string,
-  rules: readonly HtmlCreditRule[],
-) {
-  return (
-    line.nodes.some((node) => node.nodeType === NodeType.TEXT_NODE) &&
-    followsOperand(label) &&
-    !numericProse(label.replace(/^\p{L}+\s*/u, ""), rules)
-  );
+// A word operator can prefix numeric metadata. Only prose after the
+// number distinguishes that case from a quantity or a detached unit.
+function numericDescription(text: string, rules: readonly HtmlCreditRule[]) {
+  const suffix = text.replace(/^\p{L}+\s*/u, "");
+  if (!numericProse(suffix, rules)) return;
+  const rest = suffix.replace(/^\d+(?:[.,]\d+)?\s*/, "");
+  if (/^\p{L}/u.test(rest) && !startsContinuation(rest, false)) return rest;
 }
 
 // A word operator can be the first part of the course name. Only the
@@ -230,13 +224,17 @@ function inlineTitleAnchor(
     return node;
 }
 
-// A name such as "Networks 2 A" has no open calculation. A marked
-// fragment beginning with a sign or ending in an unfinished sum does.
-function titleOperand(text: string, rule: HtmlCreditRule) {
+// A pair already has a left boundary. Inspect only the credit marker
+// and the opposite edge there, e.g. a trailing sign before a removal.
+function titleOperand(line: Line, rule: HtmlCreditRule) {
+  const { text } = line;
   const end = BEFORE.exec(text);
   return (
     matches(rule.creditMarker, text) ||
-    (followsOperand(text) && !/^\p{L}+$/u.test(text)) ||
+    (!line.field &&
+      !line.titleAnchor &&
+      followsOperand(text) &&
+      !/^\p{L}+$/u.test(text)) ||
     text.endsWith("(") ||
     (!!end &&
       (!/\p{L}/u.test(end[0]) ||
@@ -248,7 +246,8 @@ function titleOperand(text: string, rule: HtmlCreditRule) {
 // or a loose fragment at a protected boundary can supply an operand. The
 // right edge may begin with a closing parenthesis outside the inventory.
 function operandEdge(line: Line, previous?: Line) {
-  if (line.field === "independent") return false;
+  if (line.field === "independent" || line.field === "guardedTitle")
+    return false;
   return line.evidence || !!previous?.evidence;
 }
 
@@ -271,6 +270,14 @@ function lostOperand(lines: readonly Line[]) {
       }
       continue;
     }
+    // A guarded word label can be a complete name or an explanation
+    // inside a sum. Keep the removed edge pending until its next local
+    // neighbour resolves that ambiguity, even across a detached closure.
+    if (removed && line.field === "guardedTitle") {
+      before = line;
+      continue;
+    }
+    if (removed && !line.field && /^\)+$/.test(line.text)) continue;
     if (
       removed &&
       operandEdge(line, before) &&
@@ -639,7 +646,14 @@ function inventory(
         line.field = "credit";
         line.uncovered?.delete(source);
       } else {
-        if (ownership && inlineOperand(line, label, rules)) {
+        // Only text runs infer a pair from a colon. Rows and definitions
+        // have structural anchors even when their labels look like signs.
+        if (
+          ownership &&
+          line.nodes.some((node) => node.nodeType === NodeType.TEXT_NODE) &&
+          followsOperand(label) &&
+          !numericDescription(label, rules)
+        ) {
           if (!line.field)
             line.titleAnchor = inlineTitleAnchor(
               line,
@@ -676,10 +690,36 @@ function inventory(
       tokens.push(source, label, value);
     },
   });
-  if (splitCopies.size) {
+  if (ownership) {
     for (const [index, line] of observed.entries()) {
-      if (!line.privateField && splitPrivateCopy(observed, index, splitCopies))
+      if (line.privateField) continue;
+      if (splitCopies.size && splitPrivateCopy(observed, index, splitCopies)) {
         line.privateField = "other";
+        continue;
+      }
+      // Only unpaired runs still need a prefix decision. A lexical
+      // parenthesis or numeric description must belong to the same
+      // guarded title, just like the value of an inferred pair.
+      if (
+        line.field ||
+        line.ownership !== "local" ||
+        !followsOperand(line.text)
+      )
+        continue;
+      const word = /^\p{L}+/u.exec(line.text)?.[0];
+      if (!word) continue;
+      const description =
+        numericDescription(line.text, rules) ??
+        /^\s*\((.+)\)$/u.exec(line.text.slice(word.length))?.[1];
+      if (!description) continue;
+      line.titleAnchor = inlineTitleAnchor(
+        line,
+        word,
+        description,
+        ownership.title,
+        scope.profile,
+        selectorText,
+      );
     }
   }
   const lines = observed.filter((line) => !line.privateField);
@@ -822,8 +862,11 @@ function protectLines(
               marked &&
               whollyInside(line.nodes, marked)))
         ) {
-          if (ownership && titleOperand(text, heading)) line.field = "credit";
-          else if (/[\p{L}\p{N}]/u.test(text)) line.field = "independent";
+          if (ownership && titleOperand(line, heading)) line.field = "credit";
+          else if (line.titleAnchor) {
+            line.field = "guardedTitle";
+            line.evidence = true;
+          } else if (/[\p{L}\p{N}]/u.test(text)) line.field = "independent";
         }
         // Titles may themselves declare credits after a comma, even if a
         // colon in the title produced an inline pair.
