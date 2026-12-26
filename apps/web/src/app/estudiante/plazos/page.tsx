@@ -104,7 +104,7 @@ function Filters({
     <>
       <div className="hidden sm:block">{nav}</div>
       <details key={selected?.id ?? ""} className="sm:hidden">
-        <summary className="w-fit cursor-pointer rounded-md border border-border-control bg-surface px-3 py-2.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <summary className="w-fit min-h-11 cursor-pointer rounded-md border border-border-control bg-surface px-3 py-2.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <span className="sr-only">{t("filter")} </span>
           {selected ? selected.name || t("unknown") : t("all")}
         </summary>
@@ -139,7 +139,7 @@ function Issues({
               {t(issue.reason)}
             </p>
             <Link
-              className={`mt-1 inline-block py-2.5 text-sm sm:py-1 ${link}`}
+              className={`mt-1 inline-block max-sm:min-h-11 py-2.5 text-sm sm:py-1 ${link}`}
               href={explorer(issue.id)}
             >
               {t("review")} <span aria-hidden="true">→</span>

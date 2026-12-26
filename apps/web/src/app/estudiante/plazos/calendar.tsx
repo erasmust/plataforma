@@ -86,7 +86,7 @@ function Month({
       </h3>
       <table
         aria-labelledby={heading}
-        className="mt-2 w-full table-fixed text-center font-data text-sm"
+        className="mt-2 w-full max-[340px]:-mx-2.5 max-[340px]:w-[calc(100%+1.25rem)] table-fixed text-center font-data text-sm"
       >
         <thead>
           <tr>
@@ -150,7 +150,7 @@ function Month({
                           date: full.format(new Date(date)),
                         })}
                         onClick={() => press(date, items)}
-                        className={`cursor-pointer font-bold ${shape} ${mark[dayMark(date, items, today)]} ${current ? "ring-2 ring-accent-text ring-offset-2 ring-offset-background" : ""} ${focus}`}
+                        className={`cursor-pointer font-bold ${shape} ${mark[dayMark(date, items, today)]} ${current ? "outline-2 outline-offset-2 outline-accent-text focus-visible:outline-offset-4" : ""} ${focus}`}
                       >
                         {day}
                       </button>

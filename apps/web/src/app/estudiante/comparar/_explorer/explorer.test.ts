@@ -1705,9 +1705,7 @@ describe("explorerView (M6-10)", () => {
           },
         }),
       );
-      expect(singleOfferHtml).toContain(
-        "1 destino con último análisis completo",
-      );
+      expect(singleOfferHtml).toContain("1 con análisis completo");
       expect(singleOfferHtml).toContain("2 con análisis parcial");
       expect(singleOfferHtml).toContain("4 destinos ofertados");
       expect(singleOfferHtml).not.toContain("varias ofertas");
@@ -1723,9 +1721,7 @@ describe("explorerView (M6-10)", () => {
           },
         }),
       );
-      expect(multiOfferHtml).toContain(
-        "1 destino con último análisis completo",
-      );
+      expect(multiOfferHtml).toContain("1 con análisis completo");
       expect(multiOfferHtml).toContain("0 con análisis parcial");
       expect(multiOfferHtml).toContain("2 destinos ofertados");
       expect(multiOfferHtml).toContain("universidad de destino");
