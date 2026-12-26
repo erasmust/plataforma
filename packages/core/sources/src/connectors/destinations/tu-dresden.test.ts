@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.26");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.27");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.26");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.27");
   });
 
   it.each([
@@ -6212,6 +6212,280 @@ describe("FU-08 · staff protection after independent evidence", () => {
         expect(Object.values(result.fields).flat().filter(Boolean)).toEqual([]);
         expect(result.fragments).toEqual([]);
       }
+    },
+  );
+
+  it.each(["D", "D.", "D,", "D.,", "D;", "D:", "D)", "D –", "D，"])(
+    "keeps the subject private before predicate punctuation %s",
+    async (ending) => {
+      for (const tail of [
+        "is the responsible lecturer.",
+        "hält die Vorlesung.",
+      ]) {
+        const first = "MarkerX, Ph.";
+        const last = `${ending} ${tail}`;
+        for (const pages of [
+          [[...germanHeader, first + last]],
+          [[...germanHeader, first, last]],
+          [[...germanHeader, first], [last]],
+        ]) {
+          const { result, before } = await checkProjection(pages);
+          expect(result.fields).toMatchObject({
+            code: "SYN42",
+            title: "Testmodul",
+            credits: { value: "4" },
+          });
+          expect(before.normalizerVersion).toBe(
+            `${normalizer.version}+partial`,
+          );
+        }
+      }
+    },
+  );
+
+  it.each([
+    "Module name: ",
+    "Module name:",
+    "Modulname: ",
+    "Semester: ",
+    "Credit points: ",
+  ])(
+    "redacts a wrapped subject from the original pair after %s",
+    async (label) => {
+      const start = [...topic, "Modulnummer: SYN42"];
+      const first = `${label}MarkerX, Ph.`;
+      const end = "D, is the responsible lecturer.";
+      for (const pages of [
+        [[...start, first + end]],
+        [[...start, first, end, "Studierende testen Modelle."]],
+        [start, [first, end, "Studierende testen Modelle."]],
+        [
+          [...start, first],
+          [end, "Studierende testen Modelle."],
+        ],
+      ]) {
+        const { result, before } = await check(pages);
+        expect(result.document.sections.flatMap((s) => s.pairs)).toEqual([]);
+        expect(result.fields).toMatchObject({
+          code: "SYN42",
+          title: null,
+          contents: syllabus,
+        });
+        expect(result.fragments.some((f) => f.field === "title")).toBe(false);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+
+  const otherCells = [
+    "Module name: Testmodul",
+    "Module name Testmodul",
+    "Module name",
+    "Credit points: 4",
+    "Credit points and grades: 4 credit points.",
+    "ECTS: 4",
+    "Semester: Winter",
+    "Module frequency: Winter",
+    "Frequency: Winter",
+    "Qualification objectives: Students design models.",
+    "Content: Students design models.",
+    "Language: English",
+    "Unterrichtssprache: Deutsch.",
+    "Application: January",
+  ];
+  it.each(otherCells)(
+    "retains each original code independently before %s",
+    async (cell) => {
+      const code = "Modulnummer: SYN42";
+      for (const initial of [
+        [],
+        ["Module number: SYN42"],
+        ["Module code: SYN43"],
+      ]) {
+        const first = [...initial, ...topic];
+        for (const pages of [
+          [[...first, code, cell]],
+          [[...first, code], [cell]],
+          [first, [code, cell]],
+          [
+            [...first, "Modulnummer"],
+            ["SYN42", cell],
+          ],
+        ]) {
+          const result = await extractDocument(
+            { ...source, bytes: buildSyntheticPdf({ pages }) },
+            tuDresdenExtractionProfile,
+          );
+          if (initial[0]?.endsWith("SYN43")) {
+            expect(result.qualityReport.reasons).toContain(
+              "doubtful:code:multiple_course_codes",
+            );
+            expect(result.qualityReport.needsReview).toBe(true);
+            expect(result.fragments).toEqual([]);
+            expect(Object.values(result.fields).flat().filter(Boolean)).toEqual(
+              [],
+            );
+            continue;
+          }
+          expect(result.qualityReport.reasons).not.toContain(
+            "doubtful:code:multiple_course_codes",
+          );
+          expect(result.fields.code).toBe("SYN42");
+          expect(
+            result.fragments.filter((f) => f.field === "code"),
+          ).toMatchObject([
+            {
+              text: "SYN42",
+              locator: {
+                page: pages[0]?.includes(code) ? 1 : 2,
+                section: "Modulnummer",
+                startOffset: 0,
+                endOffset: 5,
+              },
+            },
+          ]);
+          expect(
+            result.fragments.find(
+              (f) => f.field === "contents" && f.text === syllabus,
+            ),
+          ).toMatchObject({
+            locator: {
+              page: 1,
+              section: "Inhalte",
+              startOffset: 0,
+              endOffset: 32,
+            },
+          });
+          if (cell.startsWith("Content:")) {
+            // Different fallback rules don't combine their values. Keep
+            // the unused section independently locatable instead.
+            expect(result.fields.contents).toBe(syllabus);
+            expect(result.fragments).toContainEqual(
+              expect.objectContaining({
+                field: "section",
+                text: "Students design models.",
+                locator: expect.objectContaining({
+                  page: pages.length,
+                  section: "Content",
+                  startOffset: 0,
+                  endOffset: 23,
+                }),
+              }),
+            );
+          }
+          if (cell === "Semester: Winter")
+            expect(result.fields.period).toBe("Winter");
+          if (cell === "Credit points: 4")
+            expect(result.fields.credits?.value).toBe("4");
+        }
+      }
+    },
+  );
+
+  it("withholds the whole record when a second code is interrupted", async () => {
+    const pages = [
+      [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        "Modulnummer: SYN43 alias@example.test X",
+        "Credit points: 4",
+      ],
+    ];
+    const result = await extractDocument(
+      { ...source, bytes: buildSyntheticPdf({ pages }) },
+      tuDresdenExtractionProfile,
+    );
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:code:multiple_course_codes",
+    );
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.fragments).toEqual([]);
+    expect(Object.values(result.fields).flat().filter(Boolean)).toEqual([]);
+  });
+
+  it.each(["SYN43", "SYN42"])(
+    "never attributes later credits to a different German code (%s)",
+    async (second) => {
+      const rows = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        `Modulnummer: ${second}`,
+        "Credit points: 4",
+      ];
+      const result = await extractDocument(
+        { ...source, bytes: buildSyntheticPdf({ pages: [rows] }) },
+        tuDresdenExtractionProfile,
+      );
+      if (second !== "SYN42") {
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:code:multiple_course_codes",
+        );
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(Object.values(result.fields).flat().filter(Boolean)).toEqual([]);
+        expect(result.fragments).toEqual([]);
+        return;
+      }
+      expect(result.qualityReport.reasons).not.toContain(
+        "doubtful:code:multiple_course_codes",
+      );
+      // Two identical headings at the same offsets on one page make
+      // the code's locator ambiguous, but not the credits or syllabus.
+      expect(result.fields.code).toBeNull();
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:code:unlocatable_evidence",
+      );
+      expect(result.fields).toMatchObject({
+        title: "Testmodul",
+        credits: { value: "4", system: "CP" },
+        contents: syllabus,
+      });
+      expect(
+        result.fragments.filter((f) => f.field === "credits"),
+      ).toMatchObject([
+        {
+          text: "4",
+          locator: {
+            page: 1,
+            section: "Modulnummer",
+            startOffset: 21,
+            endOffset: 22,
+          },
+        },
+      ]);
+      expect(
+        result.fragments.filter((f) => f.field === "contents"),
+      ).toMatchObject([
+        {
+          text: syllabus,
+          locator: {
+            page: 1,
+            section: "Inhalte",
+            startOffset: 0,
+            endOffset: 32,
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    [
+      "Inhalte und Qualifikationsziele",
+      "MarkerX, Ph.",
+      "D, is the responsible lecturer.",
+    ],
+    ["Module name: MarkerX, Ph.", "D is the responsible lecturer."],
+  ])(
+    "keeps a completely private assignment out of the empty projection after %s",
+    async (...rows) => {
+      const { result, before } = await check([[...rows]]);
+      expect(result.document.sections.flatMap((s) => s.pairs)).toEqual([]);
+      expect(result.fields.title).toBeNull();
+      expect(result.fragments).toEqual([]);
+      expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
     },
   );
 

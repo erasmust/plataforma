@@ -544,6 +544,51 @@ function findRuleMatches(
   return candidates;
 }
 
+// A carried heading is context, not a second declaration. Only a
+// physically empty heading can give its first value to the following
+// page. Select by the original section id so removing a private row
+// cannot promote a later row. Read every independent label separately.
+function pdfCodeCells(
+  parsed: StructuredDocument,
+  clean: StructuredDocument,
+  heading: RegExp,
+  profile: ConnectorExtractionProfile,
+) {
+  const labels = Object.values(profile.fields).flatMap((rules) =>
+    rules.flatMap((rule) => (rule.labelPattern ? [rule.labelPattern] : [])),
+  );
+  const firstRows = new Map<string, string>();
+  for (const [index, section] of parsed.sections.entries()) {
+    if (!section.heading || !matchesRegex(section.heading, heading)) continue;
+    const previous = parsed.sections[index - 1];
+    if (
+      !section.headingOnPage &&
+      !(
+        previous?.headingOnPage &&
+        previous.heading === section.heading &&
+        previous.lines.length === 0 &&
+        previous.page !== null &&
+        previous.page + 1 === section.page
+      )
+    )
+      continue;
+    const first = section.lines[0];
+    if (
+      !first ||
+      /[:：]/.test(first) ||
+      labels.some((pattern) => matchesRegex(first, pattern))
+    )
+      continue;
+    firstRows.set(section.id, first);
+  }
+  const sections = clean.sections.flatMap((section) => {
+    const first = section.lines[0];
+    if (!first || first !== firstRows.get(section.id)) return [];
+    return [{ ...section, lines: [first], text: first }];
+  });
+  return { sections, damaged: firstRows.size - sections.length };
+}
+
 function multipleCourseCodes(
   matches: readonly CandidateMatch[],
   profile: ConnectorExtractionProfile,
@@ -1522,6 +1567,7 @@ export async function extractDocument(
     let matches: CandidateMatch[] = [];
     let hadRunningHeaderOnly = false;
     let detachedTitle = false;
+    let damagedCodes = 0;
     for (const rule of rules) {
       // Only a separate, intact heading can still supply direct evidence.
       if (interrupted && !rule.sectionHeadingPattern) continue;
@@ -1534,6 +1580,21 @@ export async function extractDocument(
         field === "code" || field === "title" || field === "credits"
           ? cleanDoc
           : (courseSections?.evidence ?? cleanDoc);
+      if (
+        field === "code" &&
+        rule.pdfFirstCell &&
+        rule.sectionHeadingPattern &&
+        parsedDoc.format === "pdf"
+      ) {
+        const cells = pdfCodeCells(
+          parsedDoc,
+          cleanDoc,
+          rule.sectionHeadingPattern,
+          profile,
+        );
+        evidence = { ...cleanDoc, sections: cells.sections };
+        damagedCodes += cells.damaged;
+      }
       const titles = sanitized.pdfTitleStarts;
       if (field === "title" && rule.sectionHeadingPattern && titles) {
         // Read a repeated title once, against its first literal interval.
@@ -1575,6 +1636,16 @@ export async function extractDocument(
       }
     }
 
+    if (damagedCodes) {
+      unlocatable.add("code");
+      // A second identifier whose source was interrupted cannot certify
+      // that the remaining credits and content belong to the same module.
+      if (damagedCodes + matches.length > 1) {
+        hasMultipleCourseCodes = true;
+        doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
+        break;
+      }
+    }
     if (matches.length === 0 || !matchedRule) {
       if (detachedTitle) unlocatable.add("title");
       if (hadRunningHeaderOnly) {

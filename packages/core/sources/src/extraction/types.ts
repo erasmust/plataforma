@@ -284,6 +284,8 @@ export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */
   sectionHeadingPattern?: RegExp;
+  /** Only the first original row belonging to a PDF heading can supply its code. */
+  pdfFirstCell?: true;
   /** Matches a key-value pair label or `Label: Value` line. */
   labelPattern?: RegExp;
   /** Apply valuePattern to the full redacted line, including embedded colons. */

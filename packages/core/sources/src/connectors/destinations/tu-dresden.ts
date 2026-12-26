@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.26";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.27";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -91,7 +91,9 @@ const TITLE_ABBREVIATION = /(?:Prof|Dr|Dipl|Ing)/;
 // After a split, the last component may lose its final stop. A single
 // initial still connects. For a longer bare component require a comma
 // or a capitalized abbreviation, to avoid swallowing "... data. They ...".
-const QUALIFICATION_DOT = String.raw`(?<=(?<![\p{L}\p{M}])\p{L}{2,4})\.(?=\s+\p{L}(?:\s|\p{L}{0,3}\.))|(?<=(?:,\s\p{L}|(?<![\p{L}\p{M}])(?-i:\p{Lu}))\p{L}{1,3})\.(?=\s+\p{L}{2,4}\s)`;
+// Bind the last component at a word boundary. Punctuation between it
+// and the predicate is outside the token, even if a PDF row ends there.
+const QUALIFICATION_DOT = String.raw`(?<=(?<![\p{L}\p{M}])\p{L}{2,4})\.(?=\s+\p{L}(?:(?![\p{L}\p{M}])|\p{L}{1,3}\.))|(?<=(?:,\s\p{L}|(?<![\p{L}\p{M}])(?-i:\p{Lu}))\p{L}{1,3})\.(?=\s+\p{L}{2,4}(?![\p{L}\p{M}]))`;
 const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|${QUALIFICATION_DOT}|\.(?=\p{Dash}?\p{L})`;
 const PERSON_SPAN = `(?:[^.!?;:]|${PERSON_DOT})+?`;
 // A companion in a scheduled teaching activity can identify its teacher.
@@ -110,7 +112,11 @@ const ACTIVE_MEDIUM = String.raw`(?:teaches|unterrichtet)\s+(?:in|auf)\s+\p{L}+`
 const ACTIVE_DELIVERY = String.raw`(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)|(?:führt|führen)\s+${ADJUNCT}${DELIVERY_SUBJECT.source}\s+durch\b`;
 // Either side of a role assignment can contain the person. Redact from
 // the subject boundary even when the subject itself wraps across rows.
-const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${PERSON_SPAN}\s+(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+// A pair's value is a possible subject in its own right. Search from
+// its left edge too, before either the pair or its parent is projected.
+const SUBJECT_START = String.raw`(?:^|(?<=[.!?]\s)|(?<=[:：;])\s*)`;
+const PREDICATE_SEPARATOR = String.raw`(?:\s+|\s*[:：;]\s*)`;
+const STAFF_PREDICATE = String.raw`${SUBJECT_START}(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${PERSON_SPAN}${PREDICATE_SEPARATOR}(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
 // Apply the same role and predicate grammar to intact rows and to the
 // attribution scan across columns, headings and physical page breaks.
 const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|${PASSIVE_TAIL}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
@@ -263,11 +269,6 @@ const TEACHING_STATEMENT = new RegExp(
 );
 
 const ENGLISH_TITLE_HEADING = /^Module\s+name\s*:?$/i;
-const ENGLISH_IDENTITY_CELL = /Module[ \t]+(?:name|number|code)\b/;
-const GERMAN_CODE_VALUE = new RegExp(
-  String.raw`^(?!${ENGLISH_IDENTITY_CELL.source})([^\n]+)(?=$|\n${ENGLISH_IDENTITY_CELL.source})`,
-  "i",
-);
 const ACADEMIC_MODULE_TITLE =
   /^(?:\p{Lu}\p{Ll}+modul|(?:\p{Lu}\p{Ll}+(?:es|er|e) )?Modul)(?: [IVX]+)?$/u;
 
@@ -1033,9 +1034,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     code: [
       {
         sectionHeadingPattern: /^Modulnummer$/i,
-        // A labeled English cell is parsed as a pair, even within a
-        // German section. It cannot supply or extend that section's code.
-        valuePattern: GERMAN_CODE_VALUE,
+        pdfFirstCell: true,
       },
       { labelPattern: /^Module\s+number$/i },
       { labelPattern: /^Module\s+code$/i },
