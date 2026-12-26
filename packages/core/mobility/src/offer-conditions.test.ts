@@ -18,6 +18,10 @@ import {
   createOfferConditionsVerifier,
   type OfferConditionReview,
 } from "./offer-conditions.ts";
+import {
+  createOfferEditionVerifier,
+  type OfferEditionData,
+} from "./offer-edition.ts";
 import type { OfferScopeData } from "./offer-scope.ts";
 
 const data = { asOf: "2026-10-01", context, offers: [offer()] } satisfies Omit<
@@ -29,6 +33,269 @@ const verify = createOfferConditionsVerifier([review()], [capture()]);
 function pending(reason: string) {
   return { status: "not_analyzed", reason };
 }
+
+describe("D39 independent deadlines within a call", () => {
+  const first = {
+    ...independent,
+    citation: { ...ref("item"), procedureId: "A" },
+  };
+  const next = {
+    ...independent,
+    key: other.key,
+    citation: { ...ref("other"), procedureId: "B" },
+  };
+
+  function check(
+    rows: OfferDetail["callDeadlines"],
+    deadlines: OfferConditionReview["deadlines"],
+  ) {
+    const row = { ...offer(), callDeadlines: rows };
+    const record = capture();
+    const keys = new Map([
+      ["item", item.key],
+      ["other", other.key],
+    ]);
+    for (const fragment of record.fragments) {
+      const source = rows.find((d) => d.key === keys.get(fragment.id));
+      if (source) fragment.text = source.sourceQuote;
+    }
+    return createOfferConditionsVerifier(
+      [review({ offer: row, deadlines })],
+      [record],
+    )(scope, { ...data, offers: [row] });
+  }
+
+  function reference(result: ReturnType<typeof check>) {
+    if (result.status !== "accredited") throw new Error(result.reason);
+    return result.reference;
+  }
+
+  it("preserves the historical reference until a procedure is identified", () => {
+    const original = reference(check([item], [independent]));
+    expect(original).toStrictEqual({
+      scope,
+      revision:
+        "eb7caaddb102de5251c1575dca20d72dc953d622a3e878f8af3811130f280dca",
+    });
+    const identified = reference(check([item], [first]));
+    expect(identified.scope).toStrictEqual(original.scope);
+    expect(identified.revision).toMatch(/^[a-f0-9]{64}$/);
+    expect(identified.revision).not.toBe(original.revision);
+  });
+
+  it("includes the application row in the v1 revision of a mixed call", () => {
+    const sourceQuote = "Cierre de solicitud el 31 de octubre.";
+    const row = { ...other, sourceQuote, endsAt: "2026-10-31" };
+    const deadline = {
+      ...second,
+      citation: { ...second.citation, sourceQuote },
+    };
+    const mixed = reference(check([item, row], [first, deadline]));
+    expect(mixed.revision).toBe(
+      "2b281e45cd6929e1fee26cb5a8e57ab50882585015266324969d66978e388e89",
+    );
+  });
+
+  it("binds each procedure to its row even when dates and fragments stay unchanged", () => {
+    const sourceQuote = "Cierre del trámite el 30 de septiembre.";
+    const row = { ...other, endsAt: item.endsAt, sourceQuote };
+    const b = { ...next, citation: { ...next.citation, sourceQuote } };
+    const a = { ...b, citation: { ...b.citation, procedureId: "A" } };
+    const grouped = reference(check([item, row], [first, a]));
+    const split = reference(check([item, row], [first, b]));
+    expect(split.scope).toStrictEqual(grouped.scope);
+    expect(split.revision).not.toBe(grouped.revision);
+    expect(reference(check([row, item], [first, b]))).toStrictEqual(split);
+    expect(reference(check([item, row], [b, first]))).toStrictEqual(split);
+    const swapped = {
+      ...first,
+      citation: { ...first.citation, procedureId: "B" },
+    };
+    expect(reference(check([item, row], [swapped, a])).revision).not.toBe(
+      split.revision,
+    );
+    const changed = { ...row, label: "Nuevo rótulo" };
+    expect(reference(check([item, changed], [first, b])).revision).not.toBe(
+      split.revision,
+    );
+  });
+
+  it("requires a fresh edition link after correcting a procedure identity", () => {
+    const corrected = {
+      ...first,
+      citation: { ...first.citation, procedureId: "B" },
+    };
+    const original = reference(check([item], [first]));
+    const current = reference(check([item], [corrected]));
+    const edition = {
+      courseId: "course",
+      editionId: "edition",
+      institutionId: scope.destinationInstitutionId,
+      academicYear: scope.academicYear,
+      periodNormalized: scope.period,
+      status: "published",
+      code: "M1",
+      title: "Materia de ensayo",
+      publishedAt: new Date("2026-08-08"),
+      extractionId: "guide",
+      sourceUrl: "https://example.org/guide",
+      fieldFragmentRefs: { title: ["title"] },
+    } satisfies OfferEditionData["editions"][number];
+    const guide = {
+      ...capture(),
+      institutionId: edition.institutionId,
+      sourceId: "guide-source",
+      captureId: "guide-copy",
+      extractionId: edition.extractionId,
+      sourceUrl: edition.sourceUrl,
+      fragments: [{ id: "title", field: "title", text: edition.title }],
+    };
+    const listing = capture();
+    const sourceQuote =
+      "La oferta de la sede Norte incluye M1 en S1 de 2026-27.";
+    listing.fragments.push({ id: "link", field: "section", text: sourceQuote });
+    const resolve = (linked: typeof original) => {
+      const result = createOfferEditionVerifier({
+        conditions: [review({ deadlines: [corrected] })],
+        captures: [listing, guide],
+        editions: [edition],
+        publications: [
+          {
+            version: edition,
+            supersededByEditionId: null,
+            citation: {
+              reviewed: true,
+              extractionId: guide.extractionId,
+              sourceUrl: guide.sourceUrl,
+              fragmentId: "title",
+              sourceQuote: edition.title,
+            },
+          },
+        ],
+        links: [
+          {
+            reference: linked,
+            courseId: edition.courseId,
+            editionId: edition.editionId,
+            guideExtractionId: edition.extractionId,
+            citation: { ...ref("scope"), fragmentId: "link", sourceQuote },
+          },
+        ],
+      })(scope, data);
+      if (result.status !== "ready") throw new Error(result.reason);
+      return result.resolve(edition.editionId);
+    };
+    expect(resolve(original)).toStrictEqual(pending("link_version_mismatch"));
+    expect(resolve(current)).toMatchObject({
+      status: "accredited",
+      reference: current,
+    });
+  });
+
+  it("keeps distinct reviewed procedures with identical labels and different closing dates", () => {
+    expect(
+      check([item, { ...other, label: item.label }], [next, first]),
+    ).toMatchObject({
+      status: "accredited",
+      citations: {
+        deadlines: [
+          {
+            key: item.key,
+            procedureId: "A",
+            citation: { sourceQuote: quotes.item },
+          },
+          {
+            key: other.key,
+            procedureId: "B",
+            citation: { sourceQuote: quotes.other },
+          },
+        ],
+      },
+    });
+  });
+
+  it("rejects two different opening dates for the same procedure", () => {
+    const a = "Trámite A desde el 1 de septiembre.";
+    const b = "Trámite A desde el 2 de septiembre.";
+    expect(
+      check(
+        [
+          { ...item, startsAt: "2026-09-01", endsAt: null, sourceQuote: a },
+          { ...other, startsAt: "2026-09-02", endsAt: null, sourceQuote: b },
+        ],
+        [
+          { ...first, citation: { ...first.citation, sourceQuote: a } },
+          {
+            ...next,
+            citation: { ...next.citation, procedureId: "A", sourceQuote: b },
+          },
+        ],
+      ),
+    ).toEqual(pending("conflicting_deadline_dates"));
+  });
+
+  it.each([
+    ["2026-10-15", null, "Trámite A desde el 15 de octubre.", "invalid_date"],
+    [
+      null,
+      "2026-10-15",
+      "Trámite A hasta el 15 de octubre.",
+      "conflicting_deadline_dates",
+    ],
+    ["2026-09-10", null, "Trámite A desde el 10 de septiembre.", null],
+    [null, "2026-09-30", "Trámite A hasta el 30 de septiembre.", null],
+  ] as const)(
+    "combines reviewed bounds of A regardless of label or row order (%s, %s)",
+    (startsAt, endsAt, sourceQuote, reason) => {
+      const row = { ...other, startsAt, endsAt, sourceQuote };
+      const same = {
+        ...next,
+        citation: { ...next.citation, procedureId: "A", sourceQuote },
+      };
+      for (const rows of [
+        [item, row],
+        [row, item],
+      ]) {
+        const result = check(rows, [first, same]);
+        if (reason) expect(result).toEqual(pending(reason));
+        else expect(result.status).toBe("accredited");
+      }
+    },
+  );
+
+  it("cannot compare independent rows by key or label without reviewed identities", () => {
+    for (const label of [item.label, other.label]) {
+      const rows = [item, { ...other, label }];
+      expect(
+        check(rows, [independent, { ...next, citation: ref("other") }]),
+      ).toEqual(pending("missing_procedure_identity"));
+      expect(check(rows, [independent, next])).toEqual(
+        pending("missing_procedure_identity"),
+      );
+      expect(
+        check(rows, [first, { ...next, citation: first.citation }]),
+      ).toEqual(pending("citation_mismatch"));
+      expect(
+        check(rows, [
+          first,
+          { ...next, citation: { ...next.citation, reviewed: false } },
+        ]),
+      ).toEqual(pending("unreviewed_assertion"));
+      expect(
+        check(rows, [
+          first,
+          { ...next, citation: { ...next.citation, procedureId: "B\u200b" } },
+        ]),
+      ).toEqual(pending("invalid_procedure_identity"));
+    }
+  });
+
+  it("rejects an independent identity on an application assertion", () => {
+    expect(
+      check([item], [{ ...application, citation: first.citation }]),
+    ).toEqual(pending("invalid_procedure_identity"));
+  });
+});
 
 describe("D39 reviewed offer conditions", () => {
   it("uses the reviewed relation for the same September deadline regardless of its label", () => {
