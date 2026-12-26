@@ -11,7 +11,7 @@ const heading = "<h2>Language of instruction</h2>";
 const gap = '<span class="course-staff">FictitiousMarker</span>';
 const title = "Synthetic Algebra";
 
-async function check(body: string, name = title) {
+async function readCard(body: string, name = title) {
   const input = {
     bytes: Buffer.from(`<html><body><main><h1>${name}</h1>
       ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}${body}
@@ -44,10 +44,102 @@ async function check(body: string, name = title) {
     }
   }
   expect(JSON.stringify([result, projection])).not.toContain("Fictitious");
+  return { ...result, projection, fp, original };
+}
+
+async function check(body: string, name = title) {
+  const result = await readCard(body, name);
+  const { fp, projection } = result;
   expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
   expect(projection?.partial).toBe(true);
-  return { ...result, projection, fp };
+  return result;
 }
+
+describe.each([
+  "Instructor: FictitiousMarker",
+  "<strong>Instructor: FictitiousMarker</strong>",
+  "Study maps. <small>Lecturer: FictitiousMarker</small>",
+])("FU-03 · language after %s", (staff) => {
+  const clean = "<p>Teaching language: English</p>";
+  const qualified = "Teaching language (only upon request)";
+  const contact = '<a href="/person/42">FictitiousContact</a>';
+  const card = (line: string, first: boolean) => {
+    const block = `<p>${staff}<br>${line}<br>Semester: Winter</p>`;
+    return first ? block + clean : clean + block;
+  };
+  const citations = (result: Awaited<ReturnType<typeof readCard>>) => {
+    expect(result.fields).toMatchObject({ title, period: "Winter" });
+    const texts: string[] = [];
+    for (const { field, text, locator } of result.fragments) {
+      if (field !== "languages" && field !== "period") continue;
+      const { section, selector, startOffset, endOffset } = locator;
+      const cited = result.document.sections.find((s) => s.heading === section);
+      expect(cited?.text.slice(startOffset, endOffset)).toBe(text);
+      const nodes = result.original.querySelectorAll(selector ?? "");
+      expect(nodes).toHaveLength(1);
+      expect(nodes[0]?.text).toContain(text);
+      if (field === "languages") texts.push(text);
+      else expect(text).toBe("Winter");
+    }
+    return texts;
+  };
+
+  it.each([true, false])(
+    "keeps the qualified label and its value (first=%s)",
+    async (first) => {
+      const line = `${qualified}: English`;
+      const result = await readCard(card(line, first));
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(citations(result)).toEqual(["English", "English", qualified]);
+      expect(result.projection?.text).toContain(line);
+      expect(result.projection?.partial).toBe(staff.startsWith("Study"));
+      const absent = await readCard(card("", first));
+      expect(result.fp.normalizedTextSha256).not.toBe(
+        absent.fp.normalizedTextSha256,
+      );
+    },
+  );
+
+  it.each([
+    `Teaching language: English ${contact}`,
+    `Language of instr${contact}uction: Czech`,
+    `${qualified}: ${contact}`,
+    "Teaching language (FictitiousCondition): English",
+  ])("withholds a possible lost condition #%#", async (line) => {
+    for (const first of [true, false]) {
+      const body = card(line, first);
+      const result = await check(body);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:unlocatable_evidence",
+      );
+      expect(citations(result)).toEqual(["English"]);
+      const other = await check(
+        body.replaceAll("Fictitious", "FictitiousOther"),
+      );
+      expect(other.fp.fileSha256).not.toBe(result.fp.fileSha256);
+      expect(other.fp.normalizedTextSha256).toBe(
+        result.fp.normalizedTextSha256,
+      );
+    }
+  });
+
+  it.each([
+    "Name: FictitiousName",
+    "Teaching language contact: FictitiousLabel",
+    `Teaching language contact: ${contact}`,
+  ])("ignores a staff sublabel #%#", async (line) => {
+    const result = await readCard(card(`${line}<br>FictitiousTail`, false));
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(citations(result)).toEqual(["English"]);
+  });
+});
 
 describe("I1-11 · Brno FIT original declaration boundaries", () => {
   const offer = `${heading}<p>English</p>`;
