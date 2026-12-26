@@ -157,24 +157,31 @@ for (const mobile of [false, true]) {
         await expect(panel).toBeVisible();
       }
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
-      await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
+      await panel
+        .getByRole("link", { name: "erasmust, ir al inicio" })
+        .press("Tab");
       await expect(profile).toBeFocused();
       if (mobile) await page.clock.resume();
       // The streamed home fades in: axe would read its contrast halfway.
       await expect(loading).toHaveCount(0);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(profile).toHaveAttribute("href", "/estudiante/contexto");
-      const summary = profile.getByText(
-        `DEMO-ORIG-${run} · Grado en Ingeniería Informática (demostración)`,
-        { exact: true },
-      );
-      await expect(summary).toBeVisible();
+      const summary = [
+        profile.getByText("Grado en Ingeniería Informática (demostración)", {
+          exact: true,
+        }),
+        profile.getByText(`DEMO-ORIG-${run} · 2026/27 · Segundo semestre`, {
+          exact: true,
+        }),
+      ];
+      for (const line of summary) await expect(line).toBeVisible();
 
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
         await expect(profile).toBeFocused();
         await expect(profile).toBeInViewport({ ratio: 1 });
-        expect(await summary.evaluate(clippedLines)).toEqual([]);
+        for (const line of summary)
+          expect(await line.evaluate(clippedLines)).toEqual([]);
         expect(
           await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
         ).toBe(0);
@@ -197,7 +204,7 @@ test.describe("student drawer resizing", () => {
   });
 
   for (const loading of [true, false]) {
-    test(`the focused profile stays visible on resize and rotation ${loading ? "during loading" : "after loading"}`, async ({
+    test(`the last focused link stays visible on resize and rotation ${loading ? "during loading" : "after loading"}`, async ({
       page,
     }) => {
       const email = newEmail();
@@ -212,17 +219,19 @@ test.describe("student drawer resizing", () => {
       const open = page.getByRole("button", { name: "Abrir menú" });
       await open.press("Enter");
       const panel = page.getByRole("dialog", { name: "Principal" });
-      const profile = panel.getByRole("link", { name: /Tu perfil/i });
-      await expect(profile).toContainText(`DEMO-ORIG-${run}`);
-      await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
-      async function expectProfileInView() {
-        await expect(profile).toBeFocused();
-        await expect(profile).toBeInViewport({ ratio: 1 });
+      await expect(
+        panel.getByRole("link", { name: /Tu perfil/i }),
+      ).toContainText(`DEMO-ORIG-${run}`);
+      const last = panel.getByRole("link", { name: "Seguridad de la cuenta" });
+      await last.focus();
+      async function expectLastInView() {
+        await expect(last).toBeFocused();
+        await expect(last).toBeInViewport({ ratio: 1 });
         // Rotation can zoom the page while the loading placeholder is wide.
         // IntersectionObserver alone only checks the layout viewport.
         await expect
           .poll(() =>
-            profile.evaluate((link) => {
+            last.evaluate((link) => {
               const { top, bottom } = link.getBoundingClientRect();
               const view = window.visualViewport;
               if (!view) return false;
@@ -234,7 +243,7 @@ test.describe("student drawer resizing", () => {
           .toBe(true);
         expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
       }
-      await expectProfileInView();
+      await expectLastInView();
 
       // A wheel event at the top edge does not move the drawer.
       if (!loading) await panel.dispatchEvent("wheel", { deltaY: -1 });
@@ -243,26 +252,26 @@ test.describe("student drawer resizing", () => {
         { width: 844, height: 390 },
       ]) {
         await page.setViewportSize(viewport);
-        await expectProfileInView();
+        await expectLastInView();
       }
       if (loading) {
         await expect(placeholder).toBeVisible();
         await page.clock.resume();
         await expect(placeholder).toHaveCount(0);
-        await expectProfileInView();
+        await expectLastInView();
       } else {
         // Scrolling away deliberately takes precedence until focus changes.
         await page.mouse.move(100, 100);
         await page.mouse.wheel(0, -844);
         await expect(panel).toHaveJSProperty("scrollTop", 0);
         await page.setViewportSize({ width: 844, height: 360 });
-        await expect(profile).not.toBeInViewport();
-        await expect(profile).toBeFocused();
+        await expect(last).not.toBeInViewport();
+        await expect(last).toBeFocused();
         await page.keyboard.press("Shift+Tab");
         await page.keyboard.press("Tab");
-        await expect(profile).toBeFocused();
+        await expect(last).toBeFocused();
         await page.setViewportSize({ width: 844, height: 320 });
-        await expectProfileInView();
+        await expectLastInView();
       }
       await page.keyboard.press("Escape");
       await expect(open).toBeFocused();
@@ -642,7 +651,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await seedDemo(email, new Date());
     await page.goto("/estudiante");
 
-    const courses = page.locator("a[data-sheet]");
+    const courses = page.locator(
+      "section[aria-labelledby=balanza] a[data-sheet]",
+    );
     await expect(courses).toHaveCount(5);
     const sheet = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",

@@ -194,11 +194,12 @@ function SidebarContent({
           </span>{" "}
           {context ? (
             <>
-              <span className="truncate text-sm leading-[18px] font-semibold">
+              <span className="text-sm leading-[18px] font-semibold wrap-anywhere">
                 {context.degree ?? context.institution}
               </span>{" "}
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="text-xs wrap-anywhere text-muted-foreground">
                 {[
+                  context.degree ? context.institution : null,
                   context.academicYear,
                   t("contextPeriod", { value: context.period }),
                 ]

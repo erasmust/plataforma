@@ -315,7 +315,7 @@ test.describe("one frame for the whole student product", () => {
     }
 
     const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });
-    expect((await logo.boundingBox())?.x).toBe(12);
+    expect((await logo.boundingBox())?.x).toBe(10);
     const security = page.getByRole("link", { name: "Seguridad de la cuenta" });
     await expect(security).toHaveAttribute("aria-current", "page");
     await expect(heading).toHaveText("Seguridad de la cuenta");

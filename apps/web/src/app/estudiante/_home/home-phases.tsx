@@ -58,7 +58,8 @@ export async function HomePhases({ home }: { home: StudentHome }) {
             </span>
           </>
         );
-        const row = "flex h-full w-full items-center gap-2 px-2.5 py-3 @max-[600px]/home:px-[18px]";
+        const row =
+          "flex h-full w-full items-center gap-2 px-2.5 py-3 @max-[600px]/home:px-[18px]";
         return (
           <li
             key={phase.key}
