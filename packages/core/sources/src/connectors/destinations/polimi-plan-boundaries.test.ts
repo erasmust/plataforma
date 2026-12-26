@@ -71,6 +71,27 @@ describe("FU-09 programme boundaries", () => {
         data("MARKER", "045678 - Group A"),
     ],
     [
+      "a new unrecognised td grid",
+      header,
+      data("Other", "Identifier") + data("MARKER", "045678 - Group A"),
+    ],
+    [
+      "a lecturer column after an intact plan",
+      header,
+      data("Lecturer(s)", "Staff ID") + data("MARKER", "045678 - Group A"),
+    ],
+    [
+      "a new three-column staff grid",
+      heading("Programme", "Course", "Semester"),
+      heading("Name", "Identifier", "Group") +
+        data("MARKER", "045678 - Group A", "Semester 3"),
+    ],
+    [
+      "an identifier with a separator but no title",
+      header,
+      data("MARKER", "045678 -"),
+    ],
+    [
       "group under a heading",
       header,
       spanning("<h3>Faculty contacts</h3><p>Group A</p>") +
@@ -150,6 +171,45 @@ describe("FU-09 programme boundaries", () => {
     },
   );
 
+  it("recognises a reordered td semester header and resets the old grid", async () => {
+    const sample = (semester: string) =>
+      probe(
+        header +
+          row("Note", "Alpha plan") +
+          data("Course", "Semester", "Programme") +
+          data("045678 - Synthetic module", semester, "Programme A"),
+      );
+    const a = await sample("Semester 3");
+    const b = await sample("Semester 4");
+    expect(a.projection).toContain("Alpha plan");
+    expect(a.projection).toContain("Semester 3");
+    expect(b.projection).toContain("Semester 4");
+    expect(a.normalizerVersion).toBe(normalizer.version);
+    expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+  });
+
+  it("never falls back to the file hash for a teaching-only plan", async () => {
+    const sample = (marker: string) =>
+      computeFingerprints(
+        {
+          bytes: Buffer.from(
+            "<main><table>" +
+              data("Programme", "Lecturer(s)", "Course") +
+              data("A", marker, "045678 - Synthetic module") +
+              "</table></main>",
+          ),
+          contentType: "text/html",
+          url: "https://fixture.invalid/",
+        },
+        normalizer,
+      );
+    const a = await sample("StaffMarkerB");
+    const b = await sample("StaffMarkerC");
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+  });
+
   it.each([
     { columns: ["Programme", "Course"] },
     { columns: ["Course", "Programme"] },
@@ -188,19 +248,24 @@ describe("FU-09 programme boundaries", () => {
     ["a horizontal rule", spanning("<hr>")],
     ["an empty row", "<tr></tr>"],
   ])("cites both possible reservations after %s", async (_, separator) => {
-    const sample = (condition: string) =>
+    const sample = (condition: string, gap = separator) =>
       probe(
-        header + row("Note", "Alpha plan") + separator,
+        header + row("Note", "Alpha plan") + gap,
         offer,
         `<p>${condition}</p>`,
       );
     const a = await sample("Only on request.");
     const b = await sample("Only if approved.");
     expect(a.fileSha256).not.toBe(b.fileSha256);
-    for (const [condition, { result, projection }] of [
+    for (const [condition, { result, projection, normalizerVersion }] of [
       ["Only on request.", a],
       ["Only if approved.", b],
     ] as const) {
+      if (separator) {
+        const control = await sample(condition, "");
+        expect(normalizerVersion).toBe(control.normalizerVersion);
+        expect(projection).toBe(control.projection);
+      }
       expect(result.fields.languages).toEqual([]);
       expect(result.qualityReport.needsReview).toBe(true);
       const citations = ["English", `Course offered in English.\n${condition}`];
