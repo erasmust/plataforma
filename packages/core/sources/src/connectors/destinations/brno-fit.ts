@@ -96,11 +96,13 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   excludeSelectors: ["nav", "header", "footer", ".breadcrumb", ".breadcrumbs"],
   headingSelectors: [".b-detail__subtitle"],
   pii: {
+    htmlStructuredInlineFields: true,
     preserveCleanHtmlPunctuation: {
       labelPatterns: [LANGUAGE_LABEL],
       sectionHeadingPatterns: [LANGUAGE_LABEL],
     },
     sectionSelectors: [
+      "a[href*='/person/' i]",
       "#schedule",
       ".schedule",
       "table.schedule",
