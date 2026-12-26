@@ -173,6 +173,7 @@ describe("FU-04 · bilingual credit evidence", () => {
       marked(),
       plain() + label(),
       marked() + translation("Nätverk, 7,25 högskolepoäng"),
+      marked() + plain("+ 2 hp"),
     ]) {
       expect((await inspect(body + later)).evidence).toEqual(
         (await inspect(body)).evidence,
@@ -182,9 +183,24 @@ describe("FU-04 · bilingual credit evidence", () => {
     for (const body of [
       marked(`${name}, ${link} hp`),
       marked() + translation(`Nätverk, ${link} högskolepoäng`),
+      marked() + plain(`+ ${link} hp`),
     ]) {
       expect((await inspect(body)).evidence).toEqual(
         withheld("unlocatable_evidence"),
+      );
+    }
+  });
+
+  it("checks a marked translation next to the primary paragraph and within it", async () => {
+    const text = "Nätverk: grundkurs, 9 högskolepoäng";
+    for (const body of [
+      `${marked()}<span lang="sv">${text}</span>`,
+      `${marked()}<p><span lang="sv">${text}</span></p>`,
+      `${marked()}<div><span lang="sv">${text}</span></div>`,
+      marked(`${title}<br>Nätverk, 9 högskolepoäng`),
+    ]) {
+      expect((await inspect(body)).evidence).toEqual(
+        withheld("conflicting_values", amount, "9 högskolepoäng"),
       );
     }
   });
@@ -216,6 +232,8 @@ describe("FU-04 · bilingual credit evidence", () => {
     for (const tail of [
       plain("Example: Other, 9 hp"),
       plain("A note about the course"),
+      plain("2024-2025 academic year"),
+      `${plain("Examples below.")}<div lang="en"><span lang="en">Example</span></div>`,
       plain("Valid From: February 08, 2031") +
         translation("Nätverk, 9 högskolepoäng"),
       "<aside><p>+ 2 hp</p></aside>",
@@ -228,15 +246,30 @@ describe("FU-04 · bilingual credit evidence", () => {
     expect(
       (await inspect(marked() + translation("Nätverk, 9 hp"))).evidence,
     ).toEqual(withheld("unlocatable_evidence"));
-    const continued = translation("Nätverk, 7,25 högskolepoäng") + plain("+ 2 hp");
+    const continued =
+      translation("Nätverk, 7,25 högskolepoäng") + plain("+ 2 hp");
     expect((await inspect(marked() + continued)).evidence).toEqual(
       withheld("unparseable_credits", amount, "7,25 högskolepoäng\n+ 2 hp"),
     );
   });
 
+  it("keeps an independent illustration outside the protected credit lines", async () => {
+    const example = (extra: string) =>
+      `<aside>${plain(`Nätverk, 9 högskolepoäng${extra}`)}</aside>`;
+    const original = await inspect(marked() + example(""));
+    const scrubbed = await inspect(
+      marked() +
+        example('<span class="examiner"> + 2 hp sample@example.invalid</span>'),
+    );
+    expect(scrubbed.evidence).toEqual(retained());
+    expect(scrubbed.result.pii.totalRemoved).toBeGreaterThan(0);
+    expect(scrubbed.hash).toBe(original.hash);
+  });
+
   it("does not use a title or a unit inside an independent nested block", async () => {
     for (const body of [
       `<aside>${plain()}</aside>${label()}`,
+      `${plain()}<aside>${label()}</aside>`,
       `<div class="huvudBenamning">${name}, 7,25<aside><p>hp</p></aside></div>`,
       `<div class="huvudBenamning"><p>${name}, 7,25</p><p>hp</p></div>`,
     ]) {
@@ -249,10 +282,15 @@ describe("FU-04 · bilingual credit evidence", () => {
   it("checks a continuation of a translated title even when its unit wraps", async () => {
     const text = "Nätverk: grundkurs, 9<br>högskolepoäng";
     const intact = await inspect(marked() + translation(text));
-    expect(intact.evidence).toEqual(withheld("conflicting_values", amount, "9\nhögskolepoäng"));
-    const removed = await inspect(marked() + translation(
-      `${text}<span class="examiner"> + 2 hp sample@example.invalid</span>`,
-    ));
+    expect(intact.evidence).toEqual(
+      withheld("conflicting_values", amount, "9\nhögskolepoäng"),
+    );
+    const removed = await inspect(
+      marked() +
+        translation(
+          `${text}<span class="examiner"> + 2 hp sample@example.invalid</span>`,
+        ),
+    );
     expect(removed.evidence).toEqual(withheld("unlocatable_evidence"));
     expect(removed.projection.text).not.toMatch(/example\.invalid|\+ 2/);
   });
