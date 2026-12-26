@@ -794,6 +794,21 @@ test("the partial reading keeps its evidence when the student deletes the select
   );
   await expect(uncoveredDetail).not.toContainText("Sin candidata");
   await checkAxe(page);
+  // The command palette says the same as the row.
+  const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
+  const paletteInput = palette.getByRole("combobox");
+  await expect(async () => {
+    if (!(await palette.isVisible()))
+      await page.keyboard.press("ControlOrMeta+k");
+    await expect(paletteInput).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await paletteInput.fill("sin bloque");
+  const uncovered = palette.getByRole("option", { name: /^Sin bloque: / });
+  await expect(uncovered).toHaveCount(1);
+  await expect(uncovered).toContainText("Sin evaluar");
+  await expect(uncovered).not.toContainText("Sin candidata");
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
   await page.goBack();
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
 
