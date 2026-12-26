@@ -138,19 +138,28 @@ for (const mobile of [false, true]) {
       const email = newEmail();
       await signUpAndVerify(page, email);
       const { run } = await seedDemo(email);
+      // Keep the loading placeholder behind the drawer until Tab reaches
+      // the profile, even when the streamed home is already available.
+      if (mobile) await page.clock.pauseAt(Date.now());
       await page.goto("/estudiante");
 
       const open = page.getByRole("button", { name: "Abrir menú" });
+      const loading = page.getByText("Cargando tu inicio…");
       const panel = mobile
         ? page.getByRole("dialog", { name: "Principal" })
         : page.locator("aside:has(nav)");
       if (mobile) {
+        await expect(loading).toBeVisible();
         await open.press("Enter");
         await expect(panel).toBeVisible();
       }
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
       await panel.getByRole("link", { name: "Documentos" }).press("Tab");
       await expect(profile).toBeFocused();
+      if (mobile) {
+        await page.clock.resume();
+        await expect(loading).toHaveCount(0);
+      }
       await expect(profile).toHaveAttribute("href", "/estudiante/contexto");
       const summary = profile.getByText(
         `DEMO-ORIG-${run} · Grado en Ingeniería Informática (demostración)`,
@@ -160,7 +169,8 @@ for (const mobile of [false, true]) {
 
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
-        await summary.scrollIntoViewIfNeeded();
+        await expect(profile).toBeFocused();
+        await expect(profile).toBeInViewport({ ratio: 1 });
         expect(await summary.evaluate(clippedLines)).toEqual([]);
         expect(
           await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
