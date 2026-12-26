@@ -224,9 +224,9 @@ test("the table shows how each course fits and compares destinations side by sid
   }
   await page.getByRole("link", { name: PAIR }).focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/elegidos=.+&vista=comparar/);
+  await expect(page).toHaveURL(/frente-a-frente\?elegidos=.+/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Frente a frente" }),
+    page.getByRole("heading", { level: 1, name: /Falta un análisis.+Brno/ }),
   ).toBeFocused();
   const comparison = page.getByRole("table", { name: "Frente a frente" });
   await expect(
@@ -273,12 +273,19 @@ test("the table shows how each course fits and compares destinations side by sid
 
   expect(await smallTargets(page, 44)).toEqual([]);
 
-  // Taking one out goes back to the table, which keeps the other, and the
-  // focus does not get lost with the link.
+  // Taking one out stays here and asks for the other one; the table keeps
+  // the choice, and the focus does not get lost with the link.
   await page
     .getByRole("link", { name: /^Quitar Brno.* de la comparación$/ })
     .focus();
   await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: /^Falta otro destino frente a Bolonia/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await checkAxe(page);
+  expect(await smallTargets(page, 44)).toEqual([]);
+  await page.getByRole("link", { name: "Volver a los destinos" }).click();
   await expect(table).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(
@@ -309,7 +316,7 @@ test("the focus and the chosen destinations survive removing one and an empty se
 
   // Three to two: the same view stays and its title takes the focus.
   await page.getByRole("link", { name: "Comparar 3 destinos" }).click();
-  const title = page.getByRole("heading", { name: "Frente a frente" });
+  const title = page.getByRole("heading", { level: 1 });
   await expect(title).toBeFocused();
   await page
     .getByRole("link", { name: /^Quitar Dresde.* de la comparación$/ })
@@ -564,4 +571,145 @@ test.describe("the detail as a sheet (M6-25)", () => {
     await expect(sheet).toBeHidden();
     await expect(rows.filter({ hasText: "Bolonia" })).toBeFocused();
   });
+});
+
+test("the saved destinations keep notes, up to three finalists and a way back (M6-25)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${COMPARISON_PATH}/guardados`);
+  const finalists = page.getByRole("region", { name: "Finalistas" });
+  const others = page.getByRole("region", { name: "Te interesan" });
+  const card = (name: string) =>
+    page.locator("[data-saved]").filter({ hasText: name });
+  await expect(card("Bolonia")).toContainText("de 30 ECTS");
+  await checkAxe(page);
+
+  // Whatever the demo starts with, it ends with Bolonia as the only one.
+  for (const name of ["Bolonia", "Brno", "Łódź", "Dresde"]) {
+    const out = finalists.getByRole("button", {
+      name: new RegExp(`^Quitar de finalistas: ${name}`),
+    });
+    if (await out.count()) {
+      await out.focus();
+      await page.keyboard.press("Enter");
+      const back = others.getByRole("button", {
+        name: new RegExp(`^Pasar a finalistas: ${name}`),
+      });
+      await expect(back).toBeVisible();
+      // The focus goes with the card.
+      await expect(back).toBeFocused();
+    }
+  }
+  await others
+    .getByRole("button", { name: /^Pasar a finalistas: Bolonia/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^Un finalista/,
+  );
+  await expect(
+    page.getByRole("link", { name: "Ponerlos frente a frente" }),
+  ).toHaveCount(0);
+
+  // The note saves itself; the last words are not lost by leaving at once.
+  const note = page.getByRole("textbox", { name: /^Tu nota sobre Bolonia/ });
+  await note.fill("Me gusta la ciudad");
+  await expect(finalists.getByText("Nota guardada")).toBeVisible();
+  await note.fill("Me gusta la ciudad y el plan");
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Inicio", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/estudiante$/);
+  await page.goto(`${COMPARISON_PATH}/guardados`);
+  await expect(note).toHaveValue("Me gusta la ciudad y el plan");
+
+  // A second one opens the comparison, which starts with the finalists.
+  await others
+    .getByRole("button", { name: /^Pasar a finalistas: Brno/ })
+    .click();
+  await page.getByRole("link", { name: "Ponerlos frente a frente" }).click();
+  await expect(page).toHaveURL(/\/frente-a-frente$/);
+  await expect(page.getByRole("columnheader")).toHaveCount(2);
+  await page.goBack();
+
+  // Removing one can be undone.
+  const first = others.locator("[data-saved]").first();
+  const name = (await first.getByRole("link").innerText()).split("\n")[0] ?? "";
+  await first.getByRole("button", { name: /^Quitar/ }).click();
+  await expect(page.getByRole("status")).toContainText([
+    /Has quitado .+ de tus guardados/,
+  ]);
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(others.getByText(name)).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkAxe(page);
+  expect(await smallTargets(page, 44)).toEqual([]);
+});
+
+test("the map says in which countries a course fits, with the list beside it (M7-05)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${COMPARISON_PATH}/mapa`);
+  const map = page.getByRole("region", { name: "Mapa de destinos" });
+  const list = page.getByRole("list", { name: "Destinos" });
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  const italy = map.getByRole("link", { name: /^Italia/ });
+  await expect(italy).toHaveAccessibleName(/1 destino, recomendada/);
+  await expect(
+    map.getByRole("link", { name: /^Polonia.*sin analizar/ }),
+  ).toBeAttached();
+  await checkAxe(page);
+
+  // By keyboard: the country opens, takes the focus and gives it back.
+  await italy.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/pais=IT/);
+  const card = page.getByRole("region", { name: /^Italia/ });
+  await expect(card).toContainText("Bolonia");
+  await expect(card.locator("..")).toBeFocused();
+  await checkAxe(page);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expect(italy).toBeFocused();
+
+  // Another course, another answer; the zoom never leaves its limits.
+  await page
+    .getByRole("button", { name: /^Asignatura: Estadística II/ })
+    .click();
+  await page.getByRole("link", { name: "Ingeniería del Software" }).click();
+  await expect(page).toHaveURL(/asignatura=/);
+  await expect(italy).toHaveAccessibleName(/sin candidata/);
+  await expect(map.getByRole("button", { name: "Alejar" })).toBeDisabled();
+  for (let i = 0; i < 4; i += 1)
+    await map.getByRole("button", { name: "Acercar" }).click();
+  await expect(map.getByRole("button", { name: "Acercar" })).toBeDisabled();
+  await map.getByRole("button", { name: "Ver todos los destinos" }).click();
+  await expect(map.getByRole("button", { name: "Alejar" })).toBeDisabled();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    await checkAxe(page);
+  }
+  expect(await smallTargets(page, 44)).toEqual([]);
 });

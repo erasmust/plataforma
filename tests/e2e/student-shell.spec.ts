@@ -47,6 +47,12 @@ test.describe("student frame (M6-02)", () => {
     ] as const;
     // The pages of a section show while it is open, and only then.
     const tools = ["Motor de equivalencias", "Mis propuestas", "Documentos"];
+    const pages = [
+      ["Tabla", "/estudiante/comparar"],
+      ["Mapa", "/estudiante/comparar/mapa"],
+      ["Guardados", "/estudiante/comparar/guardados"],
+      ["Comparar", "/estudiante/comparar/frente-a-frente"],
+    ] as const;
     await expect(nav.getByRole("link")).toHaveText(
       links.map(([name]) => name).filter((name) => !tools.includes(name)),
     );
@@ -58,6 +64,19 @@ test.describe("student frame (M6-02)", () => {
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", path);
     }
+    await nav.getByRole("link", { name: "Destinos", exact: true }).click();
+    for (const [name, path] of pages) {
+      const link = nav.getByRole("link", { name, exact: true });
+      await link.click();
+      await expectPath(page, path);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(
+        nav.getByRole("link", { name: "Destinos", exact: true }),
+      ).toHaveAttribute("aria-current", "true");
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+    await nav.getByRole("link", { name: "Plan de estudios" }).click();
+    await expectPath(page, "/estudiante/asignaturas");
     for (const name of ["Mensajes", "Histórico", "Becas y costes", "Erasmo"]) {
       await expect(page.getByRole("link", { name })).toHaveCount(0);
     }
@@ -230,7 +249,7 @@ test.describe("student frame (M6-02)", () => {
     await expect(
       palette.getByRole("option", { name: "Destinos" }),
     ).toBeVisible();
-    await expect(palette.getByRole("option")).toHaveCount(10);
+    await expect(palette.getByRole("option")).toHaveCount(13);
     // An opacity transition made the section heading fail contrast mid-entry.
     await expect(palette).not.toHaveCSS("transition-property", /opacity|all/);
     await expectNoAxeViolations(page);
@@ -285,7 +304,7 @@ test.describe("student frame (M6-02)", () => {
     const nav = page.getByRole("navigation", { name: "Principal" });
     for (const [current, next, path] of [
       ["Inicio", "Destinos", "/estudiante/comparar"],
-      ["Destinos", "Plan de estudios", "/estudiante/asignaturas"],
+      ["Comparar", "Plan de estudios", "/estudiante/asignaturas"],
       ["Documentos", "Calendario", "/estudiante/plazos"],
     ] as const) {
       await nav.getByRole("link", { name: current, exact: true }).focus();
@@ -294,7 +313,11 @@ test.describe("student frame (M6-02)", () => {
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
       await expectPath(page, path);
-      await expect(link).toHaveAttribute("aria-current", "page");
+      // «Tabla», below it, is the page itself.
+      await expect(link).toHaveAttribute(
+        "aria-current",
+        next === "Destinos" ? "true" : "page",
+      );
     }
     await page.keyboard.press("ControlOrMeta+k");
     const input = page.getByRole("combobox", {
@@ -442,7 +465,10 @@ test.describe("student navigation on a small touch screen", () => {
       const link = bar.getByRole("link", { name, exact: true });
       await link.tap();
       await expectPath(page, path);
-      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(link).toHaveAttribute(
+        "aria-current",
+        name === "Destinos" ? "true" : "page",
+      );
       await expect(bar.locator("[aria-current]")).toHaveCount(1);
       const box = await link.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
