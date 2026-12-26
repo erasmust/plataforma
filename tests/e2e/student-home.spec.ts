@@ -103,6 +103,79 @@ test.describe("student home, first visit (M6-04, M6-12)", () => {
   });
 });
 
+// A visible element can still paint part of a long code outside its panel.
+async function clippedLines(element: Element) {
+  await document.fonts.ready;
+  const box = element.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return [...range.getClientRects()].filter((line) => {
+    const y = line.top + line.height / 2;
+    return (
+      line.left < box.left ||
+      line.right > box.right ||
+      line.top < box.top ||
+      line.bottom > box.bottom ||
+      !element.contains(document.elementFromPoint(line.left + 1, y)) ||
+      !element.contains(document.elementFromPoint(line.right - 1, y))
+    );
+  });
+}
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? "student drawer" : "student sidebar", () => {
+    test.use({
+      viewport: mobile
+        ? { width: 320, height: 640 }
+        : { width: 1440, height: 900 },
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+
+    test("the full demo institution code fits in the profile link", async ({
+      page,
+    }) => {
+      const email = newEmail();
+      await signUpAndVerify(page, email);
+      const { run } = await seedDemo(email);
+      await page.goto("/estudiante");
+
+      const open = page.getByRole("button", { name: "Abrir menú" });
+      const panel = mobile
+        ? page.getByRole("dialog", { name: "Principal" })
+        : page.locator("aside:has(nav)");
+      if (mobile) {
+        await open.press("Enter");
+        await expect(panel).toBeVisible();
+      }
+      const profile = panel.getByRole("link", { name: /Tu perfil/i });
+      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await expect(profile).toBeFocused();
+      await expect(profile).toHaveAttribute("href", "/estudiante/contexto");
+      const summary = profile.getByText(
+        `DEMO-ORIG-${run} · Grado en Ingeniería Informática (demostración)`,
+        { exact: true },
+      );
+      await expect(summary).toBeVisible();
+
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await summary.scrollIntoViewIfNeeded();
+        expect(await summary.evaluate(clippedLines)).toEqual([]);
+        expect(
+          await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0);
+        await expectNoAxeViolations(page);
+      }
+      if (mobile) {
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+        await expect(open).toBeFocused();
+      }
+    });
+  });
+}
+
 test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () => {
   test("destinations, balance, matrix, evidence, deadlines and proposal work with the keyboard, in light and dark", async ({
     page,
