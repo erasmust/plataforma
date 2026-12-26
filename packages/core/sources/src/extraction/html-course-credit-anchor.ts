@@ -141,36 +141,68 @@ function labelText(element: Element, excluded: (node: Element) => boolean) {
   return text.trim();
 }
 
-// NOSCRIPT is raw text in the extraction tree. Use the same profile rule
-// on the inert tree's own grid rows, never on a descendant table's rows.
-function inertProgramme(
+// A plan owns its caption and column headings. A body can also contain
+// independent course pairs, even before the grid or in the same row group.
+// Only an explicit foreign identity can take subsequent pairs out of scope.
+function markInertProgramme(
   table: Element,
   rules: NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>,
+  courseCode: string | undefined,
   excluded: (node: Element) => boolean,
+  ignored: WeakSet<Element>,
 ) {
-  if (!table.sourceCodeLocation?.endTag) return false;
+  if (!table.sourceCodeLocation?.endTag) return;
+  const headings: Element[] = [];
+  const foreignRows: Element[] = [];
   for (const group of elements(table)) {
     if (!/^(?:thead|tbody|tfoot)$/.test(group.tagName) || excluded(group))
       continue;
+    let foreign = false;
     for (const row of elements(group)) {
       if (row.tagName !== "tr" || excluded(row)) continue;
       const header = new HTMLElement("tr", {});
       const cells = elements(row);
+      const labels: string[] = [];
       for (const cell of cells) {
         const label = excluded(cell) ? undefined : labelText(cell, excluded);
         if (label === undefined) break;
+        labels.push(label);
         const column = new HTMLElement(cell.tagName, {});
         column.textContent = label;
         header.appendChild(column);
       }
-      if (
-        header.children.length === cells.length &&
-        rules.isProgrammeHeader(header)
-      )
-        return true;
+      if (labels.length !== cells.length) {
+        foreign = false;
+        continue;
+      }
+      if (rules.isProgrammeHeader(header)) {
+        headings.push(row);
+        foreign = false;
+        continue;
+      }
+      let subject: string | undefined;
+      let ambiguous = false;
+      for (let i = 0; i < labels.length; i += 2) {
+        const key = normalizePiiLabel(labels[i] ?? "");
+        if (!rules.labels.some((pattern) => pattern.test(key))) continue;
+        const { codes, multiple } = rules.inspectCodes(
+          labels[i + 1] ?? "",
+          key,
+        );
+        if (multiple || !codes[0] || (subject && subject !== codes[0]))
+          ambiguous = true;
+        subject = codes[0];
+      }
+      if (subject || ambiguous)
+        foreign = !ambiguous && !!courseCode && subject !== courseCode;
+      if (foreign) foreignRows.push(row);
     }
   }
-  return false;
+  if (!headings.length) return;
+  for (const child of elements(table))
+    if (child.tagName === "caption") ignored.add(child);
+  for (const row of headings) ignored.add(row);
+  for (const row of foreignRows) ignored.add(row);
 }
 
 // Capture the original section chain. A facts subsection does not sever
@@ -257,16 +289,25 @@ export function courseCreditScope(
     );
     return node.matches(selectors);
   }
+  const inertGrid = new WeakSet<Element>();
   function ignores(element: Element, tag: string, extra?: Extra) {
     if (isExcluded(element)) return true;
     const start = element.sourceCodeLocation?.startTag?.startOffset;
-    if (
+    if (extra === "inert" && rules) {
+      if (inertGrid.has(element)) return true;
+      if (tag === "table")
+        markInertProgramme(
+          element,
+          rules,
+          course.courseCode,
+          outsideLabel,
+          inertGrid,
+        );
+    } else if (
       extra &&
       tag === "table" &&
-      ((start !== undefined && programmes.has(start)) ||
-        (extra === "inert" &&
-          rules &&
-          inertProgramme(element, rules, outsideLabel)))
+      start !== undefined &&
+      programmes.has(start)
     )
       return true;
     const code =
