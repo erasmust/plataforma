@@ -171,14 +171,16 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
       // the table's ordinal within its parent in only one reading.
       const fixture = (before: string, after: string) =>
         prefix === shift
-          ? guide({ before: before + "<div>" + shift, after: "</div>" + after })
+          ? guide({ before: `${before}<div>${shift}`, after: `</div>${after}` })
           : guide({ before: prefix + before, after });
 
       it.each([
         ["<noscript><p>Cfu: 8.00</p></noscript>", ""],
         ["<noscript><strong>Cfu: 8.00</strong></noscript>", ""],
         ["<noscript>Cre<em>dits (CFU)</em>: 8.00</noscript>", ""],
+        ["<noscript><label>C</label>fu: 8.00</noscript>", ""],
         ["<section><header><h2>Cfu: 8.00</h2></header>", "</section>"],
+        ["<section><header><label>C</label>fu: 8.00</header>", "</section>"],
         [
           "<article><header><h2>Cre<br>dits (CFU): 8.00</h2></header><div>",
           "</div></article>",
@@ -260,7 +262,11 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
 
   it.each([
     "<section><header><h2>Cfu: 5,0 CFU</h2></header>",
+    "<section><header><h2>Cfu:<br>5.00</h2></header>",
     "<section><header><h2>Credits (CFU / ECTS): 5.0 / 5.00</h2></header>",
+    `<section><header><table><caption>Cfu: 8.00</caption><tr><th>Programme</th><th>Course</th></tr>${row("Plan A", "045678 - OTHER MODULE")}</table></header>`,
+    "<section><header><textarea>Cfu: 8.00</textarea></header>",
+    "<section><noscript><textarea>Cfu: 8.00</textarea></noscript>",
     "<section><noscript><strong>Note: 8.00 CFU</strong></noscript>",
     '<section><noscript><p class="lecturers">Cfu: 8.00 STAFFMARK</p></noscript>',
     "<section><noscript><nav>Cfu: 8.00</nav></noscript>",
