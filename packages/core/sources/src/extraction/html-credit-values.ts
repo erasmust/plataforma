@@ -20,6 +20,45 @@ const SINGLE =
   /^(.*\d)(?:\s+([a-z]+|h[oö]gskolepo[aä]ng)(\s+\(\d+\s+hours?\))?)?$/is;
 const PAIR = /^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)$/;
 
+// Review copies the literal, including punctuation. Only retain a complete
+// amount, two operands, or competing units. A new line needs its own unit
+// before it can supply a second number.
+const QUANTITY = /^(\d+(?:[.,]\d+)?)(?: (\p{L}+))?$/u;
+const OPERATOR = / (?:[+−–—/-]|or|and|to) /i;
+
+function isUnit(word: string) {
+  return /^credits?$/i.test(word) || !!detectExplicitCreditSystem(word);
+}
+
+function isQuantity(text: string, requireUnit = false) {
+  const match = QUANTITY.exec(text);
+  return !!match && (match[2] ? isUnit(match[2]) : !requireUnit);
+}
+
+export function isReviewableHtmlCredit(text: string) {
+  const [first, next, extra] = text.split("\n", 3);
+  if (!first || extra !== undefined) return false;
+  if (next !== undefined) {
+    return (
+      isQuantity(first) &&
+      ((isUnit(next) && /^\p{L}+$/u.test(next)) ||
+        isQuantity(next.replace(/^(?:[+−–—/-]|or|and|to) /i, ""), true))
+    );
+  }
+  if (isQuantity(first) || PAIR.test(first) || /^\d+ hours?$/i.test(first))
+    return true;
+  const parts = first.split(OPERATOR, 3);
+  const [left, right] = parts;
+  return (
+    !!left &&
+    !!right &&
+    parts.length === 2 &&
+    isQuantity(left) &&
+    (isQuantity(right, isQuantity(left, true)) ||
+      (/^\p{L}+$/u.test(right) && isUnit(right)))
+  );
+}
+
 function unparseable(): UnitBoundCreditParseResult {
   return { ok: false, reason: "unparseable_credits" };
 }

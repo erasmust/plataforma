@@ -1,8 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
   agreeHtmlCreditValues,
+  isReviewableHtmlCredit,
   parseHtmlCreditValue,
 } from "./html-credit-values.ts";
+
+describe("literal credit evidence for review", () => {
+  it.each([
+    "555 0100",
+    "555-0100",
+    "5 ECTS + 5550100",
+    "5 ECTS\n+ 5550100",
+    "5 ECTS\n555 0100",
+    "5 ECTS\n555 / 0100",
+    "5 ECTS\n+ 2 ECTS\n555 0100",
+    "5 ECTS @ 2 ECTS",
+  ])("excludes unbound digits and arbitrary punctuation in %s", (text) => {
+    expect(isReviewableHtmlCredit(text)).toBe(false);
+  });
+  it.each([
+    "5.0 / 10.0",
+    "5 ECTS / hp",
+    "5 ECTS or 10 ECTS",
+    "5\n+ 2 ECTS",
+    "7.5 credits\n+ 2.5 hp",
+  ])("keeps a complete credit expression in %s", (text) => {
+    expect(isReviewableHtmlCredit(text)).toBe(true);
+  });
+});
 
 describe("complete HTML credit values", () => {
   it.each([
