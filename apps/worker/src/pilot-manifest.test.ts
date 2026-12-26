@@ -111,6 +111,7 @@ it("keeps enqueue outputs separate even when paths alias at write time", () => {
     });
   }
   expect(() => write(manifestPath)).toThrow(PilotBatchError);
+  expect(() => write(join(directory, "ENQUEUE.json"))).toThrow(PilotBatchError);
   expect(existsSync(manifestPath)).toBe(false);
   const alias = join(directory, "alias");
   symlinkSync(directory, alias, "junction");

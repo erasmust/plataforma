@@ -2,12 +2,12 @@ import {
   lstatSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DbTransaction } from "@ea/db";
 import type { FileStore } from "@ea/files";
@@ -1955,22 +1955,24 @@ type BatchOutputPaths = {
   summaryMarkdownPath?: string;
 };
 
-function enqueueOutputPath(path: string): string {
-  const file = lstatSync(path, { throwIfNoEntry: false });
-  if (file && (!file.isFile() || file.nlink !== 1)) {
+function enqueueOutputKey(path: string): string {
+  const file = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  if (file && (!file.isFile() || file.nlink !== 1n)) {
     failPilotBatch("Enqueue reports require regular files without links");
   }
-  return file
-    ? realpathSync.native(path)
-    : join(realpathSync.native(dirname(path)), basename(path));
+  if (file) return `${file.dev}:${file.ino}`;
+  // For new files, compare the actual directory and allow for volumes
+  // that ignore case or normalize Unicode in file names.
+  const parent = statSync(dirname(path), { bigint: true });
+  return `${parent.dev}:${parent.ino}:${basename(path).normalize().toLowerCase()}`;
 }
 
 export function validateEnqueueOutputs(options: BatchOutputPaths): void {
   if (options.mode !== "enqueue" || !options.summaryMarkdownPath) return;
-  const summary = enqueueOutputPath(options.summaryMarkdownPath);
+  const summary = enqueueOutputKey(options.summaryMarkdownPath);
   if (
     options.manifestPath &&
-    relative(enqueueOutputPath(options.manifestPath), summary) === ""
+    enqueueOutputKey(options.manifestPath) === summary
   ) {
     failPilotBatch("--manifest and --summary-markdown require separate files");
   }
