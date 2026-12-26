@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { cn } from "../../../lib/utils";
-import { CommandTrigger } from "./command-palette";
 import { isWideStudentPage, STUDENT_HOME_PATH } from "./navigation";
 
 /**
@@ -31,26 +30,13 @@ export function StudentMain({
     <main
       id="contenido"
       tabIndex={-1}
-      className="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-8 lg:px-14 lg:py-8"
+      className="min-w-0 flex-1 px-4 pt-6 pb-28 focus:outline-none sm:px-8 lg:px-10 lg:py-9"
     >
       <div
         className={cn("mx-auto w-full", wide ? "max-w-[1200px]" : "max-w-3xl")}
       >
-        <div className="mb-8 hidden flex-wrap items-center justify-between gap-3 lg:flex">
-          {home && course ? (
-            <p className="font-data text-xs tracking-[0.06em] text-muted-foreground uppercase">
-              {t("eyebrow", {
-                year: course.academicYear,
-                period: course.period,
-              })}
-            </p>
-          ) : (
-            <span />
-          )}
-          <CommandTrigger />
-        </div>
         {home && course ? (
-          <p className="mb-6 font-data text-xs tracking-[0.06em] text-muted-foreground uppercase lg:hidden">
+          <p className="mb-4 text-sm font-semibold text-muted-foreground">
             {t("eyebrow", {
               year: course.academicYear,
               period: course.period,

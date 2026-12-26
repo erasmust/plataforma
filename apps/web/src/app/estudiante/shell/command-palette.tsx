@@ -76,7 +76,14 @@ function useShortcutLabel(): string {
 }
 
 /** The search field of the top bar (canvas Main), or an icon on phones. */
-export function CommandTrigger({ compact = false }: { compact?: boolean }) {
+export function CommandTrigger({
+  compact = false,
+  rail = false,
+}: {
+  compact?: boolean;
+  /** Fills the sidebar; the text is cut to its width. */
+  rail?: boolean;
+}) {
   const t = useTranslations("StudentCommands");
   const { open } = usePalette();
   const shortcut = useShortcutLabel();
@@ -99,13 +106,16 @@ export function CommandTrigger({ compact = false }: { compact?: boolean }) {
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onClick={open}
-      className="flex min-h-10 w-full items-center gap-2.5 rounded-[10px] border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto sm:min-w-[300px]"
+      className={cn(
+        "flex min-h-10 w-full items-center gap-2.5 rounded-md border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        !rail && "sm:w-auto sm:min-w-[300px]",
+      )}
     >
       <SearchIcon />
-      <span className="grow">{t("placeholder")}</span>
+      <span className="min-w-0 grow truncate">{t("placeholder")}</span>
       <span
         aria-hidden="true"
-        className="rounded-[5px] border px-1.5 py-px font-data text-[11px] text-muted-foreground"
+        className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
       >
         {shortcut}
       </span>
@@ -264,7 +274,7 @@ function CommandDialog({
         />
         <span
           aria-hidden="true"
-          className="rounded-[5px] border px-1.5 py-px font-data text-[11px] text-muted-foreground"
+          className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
         >
           {t("escKey")}
         </span>

@@ -204,6 +204,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep a focused control clear of the fixed bars of the student area. */
+@media (width < 64rem) {
+  html:has([data-student-bar]) {
+    scroll-padding-block: 4rem 5.5rem;
+  }
+}
+
 @layer base {
   * {
     border-color: var(--border);

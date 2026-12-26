@@ -36,11 +36,11 @@ test.describe("student frame (M6-02)", () => {
       ["Inicio", "/estudiante"],
       ["Destinos", "/estudiante/comparar"],
       ["Plan de estudios", "/estudiante/asignaturas"],
-      ["Calendario", "/estudiante/plazos"],
-      ["Fuentes", "/catalogo"],
       ["Motor de equivalencias", "/estudiante/analisis"],
       ["Mis propuestas", "/estudiante/propuestas"],
       ["Documentos", "/estudiante/documentos"],
+      ["Calendario", "/estudiante/plazos"],
+      ["Fuentes", "/catalogo"],
     ] as const;
     await expect(nav.getByRole("link")).toHaveText(links.map(([name]) => name));
     for (const [name, path] of links) {
@@ -221,7 +221,7 @@ test.describe("student frame (M6-02)", () => {
     for (const [current, next, path] of [
       ["Inicio", "Destinos", "/estudiante/comparar"],
       ["Destinos", "Plan de estudios", "/estudiante/asignaturas"],
-      ["Plan de estudios", "Calendario", "/estudiante/plazos"],
+      ["Documentos", "Calendario", "/estudiante/plazos"],
     ] as const) {
       await nav.getByRole("link", { name: current, exact: true }).focus();
       await page.keyboard.press("Tab");
@@ -249,6 +249,40 @@ test.describe("student navigation on a small touch screen", () => {
     hasTouch: true,
     colorScheme: "dark",
     reducedMotion: "reduce",
+  });
+
+  test("the bottom bar reaches the main sections and marks the open one", async ({
+    page,
+  }) => {
+    await signUpAndVerify(page, newEmail());
+    const bar = page.getByRole("navigation", { name: "Secciones" });
+    await expect(bar.getByRole("link")).toHaveCount(4);
+    for (const [name, path] of [
+      ["Destinos", "/estudiante/comparar"],
+      ["Plan de estudios", "/estudiante/asignaturas"],
+      ["Calendario", "/estudiante/plazos"],
+      ["Inicio", "/estudiante"],
+    ] as const) {
+      const link = bar.getByRole("link", { name, exact: true });
+      await link.tap();
+      await expectPath(page, path);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(bar.locator("[aria-current]")).toHaveCount(1);
+      const box = await link.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+    }
+    await expectNoAxeViolations(page);
+
+    // The last control of a page can scroll clear of the bar.
+    await page.goto("/estudiante/propuestas");
+    await expect(
+      bar.getByRole("link", { name: "Plan de estudios" }),
+    ).toHaveAttribute("aria-current", "true");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const last = await page.locator("main a, main button").last().boundingBox();
+    const top = (await bar.boundingBox())?.y ?? 0;
+    expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(top);
   });
 
   test("the drawer and palette reach the same routes in dark mode with reduced motion", async ({
