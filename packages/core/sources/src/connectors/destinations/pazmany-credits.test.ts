@@ -275,6 +275,73 @@ describe("FU-06 · single-course PDF credits", () => {
   });
 
   it.each([
+    "- TBD (elective; LECTURER: FICTICIO)",
+    "— N/A [elective; LECTURER: FICTICIO]",
+    "or tba (LECTURER: FICTICIO)",
+    "+ unknown[COORDINATOR: FICTICIO]",
+    "pending (optional; LECTURERS: FICTICIO",
+  ])("records the declaration lost inside %s", async (value) => {
+    const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
+    const pages = (suffix: string) => [
+      [...rows, `ECTS CREDIT VALUE ${suffix}`],
+    ];
+    const result = await extractPages(pages(value));
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.doubtfulFields).toContainEqual({
+      field: "credits",
+      reason: "unparseable_credits",
+    });
+    expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+    const text = await normalize(pages(value));
+    expect(text).toContain('{"declarations":[[true,false]]}');
+    expect(text).not.toBe(await normalize([rows]));
+    expect(text).toBe(
+      await normalize(pages(value.replace("FICTICIO", "OTRO"))),
+    );
+    expect(JSON.stringify(result) + text).not.toMatch(
+      /FICTICIO|LECTURER|COORDINATOR|elective|optional/,
+    );
+  });
+
+  it.each([
+    "ECTS credit value - pending confirmation (LECTURER: FICTICIO)",
+    "ECTS credit value or TBD [elective] is printed (LECTURER: FICTICIO)",
+    "Credits and 40 study hours [LECTURER: FICTICIO]",
+    "Credits (LECTURER: FICTICIO or TBD)",
+    "LECTURER: FICTICIO ECTS CREDIT VALUE - TBD (elective)",
+  ])("ignores prose and staff payloads in %s", async (line) => {
+    const rows = [...course, credit, "COURSE DESCRIPTION", "Evidencia."];
+    const pages = [[...rows, line]];
+    const result = await extractPages(pages);
+    expect(result.fields.credits?.value).toBe("3");
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("FICTICIO");
+    expect(await normalize(pages)).toBe(await normalize([rows]));
+  });
+
+  it.each([
+    "/ TBD (elective; LECTURER: FICTICIO)",
+    "or N/A [LECTURER: FICTICIO]",
+  ])(
+    "records a removed continuation as a physical break for %s",
+    async (line) => {
+      const pages = (next: string) => [
+        [...course, credit],
+        [next, description],
+      ];
+      const result = await extractPages(pages(line));
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.some((f) => f.field === "credits")).toBe(false);
+      const text = await normalize(pages(line));
+      expect(text).toBe(await normalize(pages("/ TBD LECTURER: OTRO")));
+      expect(text).not.toBe(await normalize(pages("LECTURER: OTRO")));
+      expect(JSON.stringify(result) + text).not.toMatch(/FICTICIO|LECTURER/);
+    },
+  );
+
+  it.each([
     "- TBD (elective)",
     "– pending [optional].",
     "— N/A [elective]",

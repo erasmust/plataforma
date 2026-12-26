@@ -220,6 +220,47 @@ describe("private FU-06 course boundaries", () => {
   );
 
   it.each([
+    "ECTS CREDIT VALUE - TBD (elective; LECTURER: FICTICIO)",
+    "ects credit value — n/a [optional; LECTURER: FICTICIO]",
+    "ECTS CREDIT VALUE or TBA (LECTURER: FICTICIO)",
+  ])("keeps the loss of %s within card A in AR-13", async (row) => {
+    const a = [...first.slice(0, -1), "COURSE DESCRIPTION", "Evidencia."];
+    const b = [
+      ...second.slice(0, 3),
+      "ECTS CREDIT VALUE: 6",
+      ...second.slice(4),
+    ];
+    const normalize = (...extra: string[]) =>
+      pazmanyConnector.normalizer.normalize({
+        bytes: buildSyntheticPdf({ pages: [[...a, ...extra], b] }),
+        contentType: "application/pdf",
+        url: "https://example.test/catalogue.pdf",
+      });
+    const result = await extract([[...a, row], b]);
+    expect(result.qualityReport.privateCourseCatalogue).toBe(true);
+    expect(result.fields.credits).toBeNull();
+    expect(result.fragments).toEqual([]);
+    const cards = result.privateCourseCards;
+    expect(cards?.map((card) => [card.code, card.quality.needsReview])).toEqual(
+      [
+        ["X-SYN-A", true],
+        ["X-SYN-B", false],
+      ],
+    );
+    expect(
+      cards?.map((card) => card.quotes.filter((q) => q.field === "credits")),
+    ).toEqual([
+      [],
+      [{ field: "credits", page: 2, text: "ECTS CREDIT VALUE: 6" }],
+    ]);
+    const text = await normalize(row);
+    expect(text).toContain('{"declarations":[[true,false],[true]]}');
+    expect(text).not.toBe(await normalize());
+    expect(text).toBe(await normalize(row.replace("FICTICIO", "OTRO")));
+    expect(JSON.stringify(result) + text).not.toMatch(/FICTICIO|LECTURER/);
+  });
+
+  it.each([
     ["/ CFU", true],
     ["= 4 CFU", true],
     ["or CP", false],
@@ -227,6 +268,8 @@ describe("private FU-06 course boundaries", () => {
     ["4 LP", false],
     ["/ ficticio@example.test", true],
     ["/ 4 CFU LECTURER: FICTICIO", true],
+    ["/ TBD (elective; LECTURER: FICTICIO)", true],
+    ["or N/A [LECTURER: FICTICIO]", false],
     ["ECTS CREDIT VALUE: 4 LECTURER: FICTICIO", false],
     ["/ 4 CFU (contacto: ficticio@example.test)", false],
   ] as const)(
