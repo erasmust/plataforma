@@ -180,6 +180,26 @@ describe("destinations chosen to compare (M6-20)", () => {
     expect(await render({ q: "zzz" })).not.toContain("Marca dos o tres");
   });
 
+  it("keeps all three destinations in the scrollable comparison", async () => {
+    const html = await render(
+      { ...both, elegidos: "bo,br,dr" },
+      {
+        screening: [
+          item("bo", "Bolonia"),
+          item("br", "Brno"),
+          item("dr", "Dresde"),
+        ],
+      },
+    );
+    expect(html).toContain(es.StudentExplorer.swipe);
+    expect(html).toContain(
+      "relative min-w-0 snap-x snap-proximity overflow-x-auto",
+    );
+    expect(html.match(/scope="col"/g)).toHaveLength(3);
+    expect(html.match(/Hasta el 20 de diciembre/g)).toHaveLength(1);
+    expect(await render(both)).not.toContain(es.StudentExplorer.swipe);
+  });
+
   it("shares only fully matching sourced dates from the same call", async () => {
     const shared = await render(both);
     expect(shared).toContain("Plazos comunes a los 2 destinos");

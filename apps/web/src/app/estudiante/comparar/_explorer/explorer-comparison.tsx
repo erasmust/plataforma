@@ -253,7 +253,7 @@ export async function ExplorerComparison({
           {t("swipe")}
         </p>
       ) : null}
-      <div className="min-w-0 snap-x snap-proximity overflow-x-auto p-1">
+      <div className="relative min-w-0 snap-x snap-proximity overflow-x-auto p-1">
         <table
           aria-label={t("comparisonTitle")}
           className={`block w-full md:table md:table-fixed ${rows.length === 3 ? "min-w-[524px]" : "min-w-[344px]"}`}
