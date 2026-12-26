@@ -121,6 +121,80 @@ describe("jobs queue", () => {
     expect(info?.completedOn).toBeInstanceOf(Date);
   });
 
+  it.each(["completed", "failed"] as const)(
+    "propagates a notification error without reclassifying a %s attempt",
+    async (outcome) => {
+      const job = defineJob(`test.notify_${outcome}`, byId);
+      const queued = await enqueue(job, { id: "notify" });
+      if (!queued.enqueued) throw new Error("not queued");
+      const boss = await getBoss();
+      using complete = vi.spyOn(boss, "complete");
+      using fail = vi.spyOn(boss, "fail");
+      using logError = vi.spyOn(console, "error");
+      const handle = vi.fn(async () => {
+        if (outcome === "failed") throw new TypeError("handler detail");
+      });
+      const observerError = new Error("observer detail");
+      const onJobDone = vi.fn(() => {
+        throw observerError;
+      });
+
+      await expect(
+        drain([handleJob(job, handle)], { maxJobs: 1, onJobDone }),
+      ).rejects.toBe(observerError);
+      expect(handle).toHaveBeenCalledTimes(1);
+      expect(logError).not.toHaveBeenCalled();
+      const { jobId } = queued;
+      const attempt = { id: jobId, retryCount: 0 };
+      const event = { queue: job.name, jobId, attempt: 0, outcome };
+      const stored = await boss.getJobById(job.name, jobId);
+      if (outcome === "completed") {
+        expect(complete.mock.calls).toEqual([[job.name, attempt]]);
+        expect(fail).not.toHaveBeenCalled();
+        expect(onJobDone.mock.calls).toEqual([[event]]);
+        expect(stored?.state).toBe("completed");
+        expect(stored?.output).toBeNull();
+      } else {
+        expect(complete).not.toHaveBeenCalled();
+        expect(fail.mock.calls).toEqual([
+          [job.name, attempt, { error: "TypeError" }],
+        ]);
+        expect(onJobDone.mock.calls).toEqual([
+          [{ ...event, error: "TypeError" }],
+        ]);
+        expect(stored?.state).toBe("retry");
+        expect(stored?.output).toEqual({ error: "TypeError" });
+      }
+    },
+  );
+
+  it("counts a failed attempt towards maxJobs and respects the selected priority", async () => {
+    const first = defineJob("test.limit_first", byId, { retryLimit: 0 });
+    const next = defineJob("test.limit_next", byId);
+    await enqueue(first, { id: "other" }, { priority: 2 });
+    await enqueue(first, { id: "selected" }, { priority: 1 });
+    await enqueue(next, { id: "waiting" }, { priority: 1 });
+    const seen: string[] = [];
+    const handlers = [first, next].map((job) =>
+      handleJob(job, async ({ id }) => {
+        seen.push(id);
+        if (id === "selected") throw new Error("handler detail");
+      }),
+    );
+    expect(await drain(handlers, { maxJobs: 1, priority: 1 })).toEqual({
+      completed: 0,
+      failed: 1,
+    });
+    expect(seen).toEqual(["selected"]);
+    expect(await drain(handlers, { priority: 1 })).toEqual({
+      completed: 1,
+      failed: 0,
+    });
+    expect(seen).toEqual(["selected", "waiting"]);
+    expect(await drain(handlers)).toEqual({ completed: 1, failed: 0 });
+    expect(seen).toEqual(["selected", "waiting", "other"]);
+  });
+
   it("does not queue the same payload twice while it is pending", async () => {
     const job = defineJob("test.dedupe", byId);
     const first = await enqueue(job, { id: "a1" });
