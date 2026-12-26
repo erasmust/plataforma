@@ -178,6 +178,26 @@ describe.each([
     expect(changed.hash).not.toBe(wrapped.hash);
   });
 
+  it("separates a materials block without detaching later reservations", async () => {
+    const source = input(
+      english,
+      `<section><div>${offer}</div>
+       <div><h3>Course materials</h3><p>Materials are available in English.</p></div>
+       <div><h3>On request</h3><p>Only on request.</p></div></section>`,
+    );
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(evidence(result)).toEqual([
+      "English",
+      connector === polimiConnector ? "Course offered in English." : "English",
+      "On request",
+      "Only on request.",
+    ]);
+  });
+
   it("withholds unverified continuations across editorial wrappers", async () => {
     const sample = (name: string) =>
       input(

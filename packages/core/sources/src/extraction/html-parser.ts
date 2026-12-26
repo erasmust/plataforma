@@ -187,9 +187,13 @@ function headingLevel(element: HTMLElement, custom: ReadonlySet<HTMLElement>) {
   return custom.has(element) ? 2 : null;
 }
 
-// A DIV wrapping just the heading often leaves the value in its siblings.
-// Table cells and inline wrappers likewise do not delimit a declaration.
-function headingScope(heading: HTMLElement, root: HTMLElement): HTMLElement {
+// A DIV can group a private record or an independently labelled block. Its
+// closing tag alone cannot end the scope of a language declaration.
+function headingScope(
+  heading: HTMLElement,
+  root: HTMLElement,
+  purpose: "block" | "language" = "block",
+): HTMLElement {
   let child = heading;
   for (
     let parent = child.parentNode;
@@ -199,6 +203,7 @@ function headingScope(heading: HTMLElement, root: HTMLElement): HTMLElement {
     if (["SECTION", "ARTICLE", "ASIDE", "MAIN"].includes(parent.tagName))
       return parent;
     if (
+      purpose === "block" &&
       parent.tagName === "DIV" &&
       parent.childNodes.some(
         (node) =>
@@ -1797,6 +1802,7 @@ type HtmlWalk = {
   originalSelector: ((node: HTMLElement) => string | null | undefined) | null;
   selectorFor: (node: HTMLElement) => string | null;
   programmeTables?: ReadonlySet<HTMLElement>;
+  independentHeadings: Set<HTMLElement>;
   languageScope?: (
     heading: HTMLElement,
     title: string,
@@ -1848,7 +1854,9 @@ function stripUnverifiedLanguageRanges(
         : [],
     ),
   );
-  let language: { level: number; scope: HTMLElement } | undefined;
+  let language:
+    | { level: number; scope: HTMLElement; block: HTMLElement }
+    | undefined;
   coverage.dropped = stripHeadingRanges(
     scopedRoot,
     headings,
@@ -1858,55 +1866,64 @@ function stripUnverifiedLanguageRanges(
       // establish an independent public section.
       if (section && (!language || level <= language.level)) {
         const scope = languageScope(node, title);
-        language = scope ? { level, scope } : undefined;
+        language = scope
+          ? { level, scope, block: headingScope(node, scopedRoot) }
+          : undefined;
         return null;
       }
       if (!language) return null;
       if (section && isCitableLanguageSubdivision(title, section.text))
         return null;
 
-      // A private subdivision may end before the language declaration.
+      // Outside the local block require separate evidence of independence.
+      // Inside the same semantic section an unknown subdivision may still
+      // qualify the offer even if it is in a different editorial wrapper.
+      let sameSection = false;
       for (let parent = node.parentNode; parent; parent = parent.parentNode) {
-        if (parent === language.scope) {
+        if (parent === language.block) {
           coverage.language = true;
           return headingScope(node, scopedRoot);
         }
+        if (parent === language.scope) sameSection = true;
       }
-      // A lower-level heading outside that container no longer qualifies the
-      // offer. Do not release previously hidden free text on its title alone.
       if (section) {
         const scope = languageScope(node, title);
         if (scope) {
-          language = { level, scope };
+          language = { level, scope, block: headingScope(node, scopedRoot) };
           const exact = profile.fields.languages?.some(
             ({ sectionHeadingPattern }) =>
               sectionHeadingPattern?.exec(title)?.[0] === title,
           );
-          if (exact && parseLanguage(section.text, title)) return null;
+          if (exact && parseLanguage(section.text, title)) {
+            if (sameSection) walk.independentHeadings.add(node);
+            return null;
+          }
           coverage.language = true;
-          return scope;
+          return language.block;
         }
         // The preflight omits registered plans. Any remaining body is not
         // vouched for by the plan's column structure.
         if (
-          programmeTables?.size &&
-          !section.text &&
-          /^(?:study )?plans?$/i.test(title)
-        )
+          (programmeTables?.size &&
+            !section.text &&
+            /^(?:study )?plans?$/i.test(title)) ||
+          (/^(?:course )?materials$/i.test(title) &&
+            isMaterialNote(normalizeLine(section.text).replace(/\.$/, "")))
+        ) {
+          if (sameSection) walk.independentHeadings.add(node);
           return null;
-        if (
-          /^(?:course )?materials$/i.test(title) &&
-          isMaterialNote(normalizeLine(section.text).replace(/\.$/, ""))
-        )
-          return null;
+        }
         // A complete, independently labelled period can stand without its
         // free heading. Never use that heading as a locator or as evidence.
         if (
           profile.periodEvidence &&
           isBoundedPeriodBody(section, profile.fields.period)
-        )
+        ) {
+          if (sameSection) walk.independentHeadings.add(node);
           return "heading";
+        }
       }
+      if (sameSection) coverage.language = true;
       return headingScope(node, scopedRoot);
     },
     {
@@ -2639,9 +2656,6 @@ export function parseHtmlDocument(
     }
   }
 
-  // Use the same boundaries before and after the DOM privacy passes, even
-  // when a heading's only sibling is subsequently removed.
-  const scopes = new Map<HTMLElement, HTMLElement>();
   const languagePatterns = profile.fields.languages?.flatMap(
     ({ sectionHeadingPattern }) =>
       sectionHeadingPattern ? [sectionHeadingPattern] : [],
@@ -2652,6 +2666,7 @@ export function parseHtmlDocument(
     originalSelector,
     selectorFor,
     programmeTables: courseRows?.programmeTables,
+    independentHeadings: new Set(),
     languageScope:
       typeof profile.collectLanguageEvidence === "function"
         ? (heading, title) => {
@@ -2664,10 +2679,7 @@ export function parseHtmlDocument(
               )
             )
               return undefined;
-            const scope =
-              scopes.get(heading) ?? headingScope(heading, scopedRoot);
-            scopes.set(heading, scope);
-            return scope;
+            return headingScope(heading, scopedRoot, "language");
           }
         : undefined,
   };
@@ -2885,6 +2897,7 @@ function readHtmlSections(
     originalSelector,
     selectorFor,
     programmeTables,
+    independentHeadings,
     languageScope,
   }: HtmlWalk,
   customHeadingSet: ReadonlySet<HTMLElement>,
@@ -3174,6 +3187,10 @@ function readHtmlSections(
       if (profile.originalHtmlAnchors && originalSelector?.(el) === undefined)
         return;
       const title = normalizeLine(el.text);
+      // Separate just this verified block, even if its title was withheld.
+      // Later reservations can still qualify the enclosing declaration.
+      const independent = independentHeadings.has(el);
+      if (independent) currentSection = null;
       if (!title) return;
       const level = HEADING_TAGS.has(tag)
         ? Number.parseInt(tag.slice(1), 10)
@@ -3199,11 +3216,12 @@ function readHtmlSections(
       ) {
         languageContainer = null;
       }
-      headingStack.push({ level, title, scope: languageScope?.(el, title) });
+      const scope = languageScope?.(el, title);
+      if (!independent || scope) headingStack.push({ level, title, scope });
       const section = ensureSection(
         title,
         selectorFor(el),
-        headingStack.map((h) => h.title),
+        independent ? [title] : headingStack.map((h) => h.title),
       );
       ids?.set(el, section.id);
       if (languageContainer) {
