@@ -49,7 +49,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           fill
           priority
           sizes="(min-width: 1024px) 50vw, 100vw"
-          className="auth-scene-image object-cover object-[50%_26%] lg:object-[36%_50%] xl:object-[39%_50%]"
+          className="auth-scene-image object-cover object-[50%_26%] lg:object-[36%_50%] xl:object-[43%_50%]"
         />
       </div>
     </div>
