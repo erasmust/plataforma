@@ -1673,6 +1673,30 @@ function readRowCells(row: HTMLElement, excludeLinePatterns?: RegExp[]) {
     .filter(({ text }) => text.length > 0);
 }
 
+// readRowCells omits empty cells. During the original inventory only, a
+// trailing staff label with a physically empty value still leaves all
+// preceding complete pairs anchored. A three-cell row alone is insufficient.
+function endsWithEmptyStaffPair(
+  row: HTMLElement,
+  cells: ReturnType<typeof readRowCells>,
+  profile: ConnectorExtractionProfile,
+) {
+  const last = cells.at(-1);
+  if (
+    !last ||
+    !profile.pii?.htmlStructuredInlineFields ||
+    !isBarePiiLabel(last.text, profile.pii.inlineLabelPatterns)
+  )
+    return false;
+  const original = rowCells(row);
+  return (
+    original.length === cells.length + 1 &&
+    isKeyValuePairRow(original) &&
+    cells.every(({ node }, i) => original[i] === node) &&
+    original.at(-1)?.text.trim() === ""
+  );
+}
+
 function formatRow(values: string[]): string {
   return values.length === 2
     ? `${normalizePiiLabel(values[0] ?? "")}: ${values[1]}`
@@ -3167,6 +3191,7 @@ function readHtmlSections(
     labelSelector: string | null = selector,
     source: HTMLElement,
     inline?: { anchor?: HtmlTextAnchor },
+    creditPeer = false,
   ) => {
     if (observePair) {
       observePair(selector, source, label, value);
@@ -3199,7 +3224,7 @@ function readHtmlSections(
       section: sec.heading,
       selector: valueSelector,
       ...(anchorPair ? { labelSelector } : {}),
-      ...(anchorPair || preservePairLine
+      ...(anchorPair || preservePairLine || creditPeer
         ? { htmlValueAnchor: { lineIndex, column } }
         : {}),
     });
@@ -3462,7 +3487,19 @@ function readHtmlSections(
               : text.length + 3;
           return offset;
         });
-        if (cells.length === 2 || alternatingPairs) {
+        const creditRow =
+          cells.length > 2 &&
+          creditLabels &&
+          cells.some(({ text }) =>
+            matchesAny(normalizePiiLabel(text), creditLabels),
+          );
+        if (
+          cells.length === 2 ||
+          alternatingPairs ||
+          (observeLine &&
+            creditRow &&
+            endsWithEmptyStaffPair(row, cells, profile))
+        ) {
           for (let i = 0; i < cells.length; i += 2) {
             const label = cells[i];
             const value = cells[i + 1];
@@ -3485,6 +3522,8 @@ function readHtmlSections(
                 column,
                 anchorCells ? selectorFor(label.node) : sel,
                 value.node,
+                undefined,
+                creditRow,
               );
             }
             if (split && !matchesAny(key, languageLabels)) {

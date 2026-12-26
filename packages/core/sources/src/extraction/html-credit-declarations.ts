@@ -628,12 +628,48 @@ function sectionSpans(
   return spans;
 }
 
+// Multi-field rows may also carry independent metadata. Require the exact
+// neighbouring pair and its verified value position. An operator or a unit
+// serialized as a label must never delimit an academic field.
+function independentPeers(section: StructuredSection) {
+  const starts = new Set<number>();
+  const ends = new Set<number>();
+  for (const { label, value, valueOffset, selector } of section.pairs) {
+    if (
+      !selector ||
+      valueOffset === undefined ||
+      !/^\p{L}+(?: \p{L}+)*$/u.test(label) ||
+      !/^\p{L}+(?:[ -]\p{L}+)*(?: \d+)?$/u.test(value) ||
+      CONTINUATION.test(label) ||
+      CONTINUATION.test(value) ||
+      /\b(?:credits?|points?|hours?|units?)\b/i.test(`${label} ${value}`) ||
+      detectExplicitCreditSystem(`${label} ${value}`)
+    )
+      continue;
+    for (const separator of [" | ", "\n"]) {
+      const start = valueOffset - separator.length - label.length;
+      if (
+        start >= 0 &&
+        section.text.startsWith(label + separator + value, start)
+      ) {
+        starts.add(start);
+        ends.add(valueOffset + value.length);
+      }
+    }
+  }
+  return { starts, ends };
+}
+
 function sectionCitations(
   section: StructuredSection,
   spans: Span[],
   locate: ReturnType<typeof expansionLocator>,
 ) {
   const declarations = [];
+  const peers =
+    spans.length && section.text.includes(" | ")
+      ? independentPeers(section)
+      : undefined;
   for (const [index, span] of spans.entries()) {
     const next = spans[index + 1];
     const limit = next?.start ?? section.text.length;
@@ -654,6 +690,7 @@ function sectionCitations(
       if (
         before >= 0 &&
         section.text.startsWith(separator, before) &&
+        !peers?.ends.has(before) &&
         spans[index - 1]?.end !== before
       )
         return null;
@@ -661,6 +698,7 @@ function sectionCitations(
     if (
       span.pair &&
       section.text.startsWith(" | ", span.end) &&
+      !peers?.starts.has(span.end + 3) &&
       (!next?.pair ||
         section.text.slice(span.end, limit) !== ` | ${next.pair.label} | `)
     )

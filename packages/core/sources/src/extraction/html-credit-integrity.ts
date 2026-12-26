@@ -51,6 +51,7 @@ type Line = {
   labelled: boolean;
   metadata: boolean;
   uncovered?: Set<HTMLElement>;
+  academic?: Cell[];
 };
 
 function matches(pattern: RegExp | undefined, text: string) {
@@ -158,6 +159,46 @@ function selectorInventory(
   return { tokens, selected, titles, other };
 }
 
+// A structured staff field may be removed alongside an intact academic
+// pair. Compare the other cells individually so no sign or unit can vanish
+// with a changed row separator. Never drop an unlabelled neighbouring cell.
+function academicRow(
+  cells: readonly Cell[],
+  pii: ConnectorExtractionProfile["pii"],
+) {
+  const labels = pii?.inlineLabelPatterns;
+  if (!pii?.htmlStructuredInlineFields || !labels?.length) return;
+  const retained: Cell[] = [];
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i];
+    if (!cell) continue;
+    const header = cell.node.querySelector(".row_header");
+    if (
+      header &&
+      isBarePiiLabel(header.text, labels) &&
+      !cell.text
+        .split("\n")
+        .slice(1 + header.querySelectorAll("br").length)
+        .some((line) => AFTER.test(line) || detectExplicitCreditSystem(line))
+    )
+      continue;
+    if (!header && i % 2 === 0 && isBarePiiLabel(cell.text, labels)) {
+      const value = cells[i + 1];
+      if (
+        value &&
+        cell.node.nextElementSibling === value.node &&
+        !value.node.querySelector(".row_header") &&
+        !AFTER.test(value.text) &&
+        !detectExplicitCreditSystem(value.text)
+      )
+        i++;
+      continue;
+    }
+    retained.push(cell);
+  }
+  return retained;
+}
+
 function inventory(
   scope: Scope,
   rules: readonly HtmlCreditRule[],
@@ -201,6 +242,7 @@ function inventory(
         text,
         nodes,
         uncovered,
+        academic: cells && academicRow(cells, scope.profile?.pii),
         evidence:
           selected.size > 0 &&
           nodes.some((node) => hasAncestor(node, selected)),
@@ -239,7 +281,7 @@ function inventory(
   });
   protectLines(lines, rules, titles, labelledTitles);
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
-  for (const { evidence, section, nodes, text, uncovered } of lines) {
+  for (const { evidence, section, nodes, text, uncovered, academic } of lines) {
     if (uncovered?.size) return null;
     if (!evidence) continue;
     if (
@@ -248,7 +290,9 @@ function inventory(
       )
     )
       tokens.push(headings.get(section.id) ?? null, section.heading);
-    tokens.push(text);
+    if (academic) {
+      for (const cell of academic) tokens.push(cell.node, cell.text);
+    } else tokens.push(text);
     for (const node of nodes) tokens.push(node);
   }
   return tokens;
