@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.5";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.6";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 const GERMAN_LECTURER_LABEL = /Dozent(?:in|\(in\)|\/in)?/;
@@ -33,33 +33,70 @@ const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECT
 const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)`;
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
-const GERMAN_LANGUAGE_DECLARATION =
-  /^(?:Die\s+)?(?:Unterrichts|Lehr)sprache\s+ist\b/i;
 const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_CONTENTS_AND_OUTCOMES =
   /^Inhalte\s+und\s+Qualifikationsziele(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_CREDITS =
   /^Leistungspunkte(?:\s+und\s+Noten)?(?=$|[\s:])\s*:?\s*/i;
 const GERMAN_FREQUENCY = /^Häufigkeit\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i;
-const GERMAN_LANGUAGE_SENTENCE_PATTERN =
-  /\b(?:Unterrichts|Lehr)sprache\s+ist\s+((?:Deutsch|Englisch|GER|ENG)(?:\s*(?:\/|und|oder|,)\s*(?:Deutsch|Englisch|GER|ENG))*)\b(?=\s*(?:[.!?]|$))/i;
-
-const TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN =
-  /(?:language\s+of\s+instruction[^.]*?|teaching\s+language(?:\s+of\s+the\s+[a-z\s]{1,60}?)?\s+(?:is|(?:may|can)\s+be)\s+)\b((?:English|German|GER|ENG)(?:\s*(?:\/|and|or|,)\s*(?:English|German|GER|ENG))*)\b(?=\s*(?:[.!?]|$))/i;
 const LANGUAGE_QUALIFIER =
   /\b(?:not|never|if|when|unless|except|depending\s+on|subject\s+to|(?:upon|on)\s+request|nicht|kein(?:e|en|er|es|em)?|weder|je\s+nach|nach\s+Bedarf|auf\s+(?:Anfrage|Wunsch)|falls|sofern|wenn|vorausgesetzt|abhängig\s+von)\b/i;
 const LANGUAGE_DECLARATION =
   /\b(?:(?:the|die)\s+)?(?:language\s+of\s+instruction|teaching\s+language|Unterrichtssprache|Lehrsprache)\b/i;
-// Initials in abbreviations such as "z. B." and "e.g." do not end a
-// declaration. Apply the same boundary on both sides of the qualifier.
-const LANGUAGE_CLAUSE = String.raw`(?:[^.!?]|(?<=\b[a-z]|\bbzw|\binsb)\.)*`;
-const LANGUAGE_CORRECTION = String.raw`(?:\s+(?:It\s+is\s+(?:English|German)|Sie\s+ist\s+(?:Deutsch|Englisch))\b${LANGUAGE_CLAUSE}[.!?]?)?`;
-const QUALIFIED_LANGUAGE_SENTENCE = new RegExp(
-  `${LANGUAGE_DECLARATION.source}${LANGUAGE_CLAUSE}?${LANGUAGE_QUALIFIER.source}${LANGUAGE_CLAUSE}[.!?]?${LANGUAGE_CORRECTION}`,
-  "i",
+const LANGUAGE_START = new RegExp(
+  LANGUAGE_DECLARATION.source + String.raw`|^Language(?=\s*:)`,
+  "gim",
 );
-const TEACHING_METHODS_HEADING =
-  /^(?:Forms of teaching|Teaching\s+and(?:\s+learning\s+methods)?|Lehr-\s+und\s+Lernformen)\b/i;
+// In a two-column row the second half of the heading can precede the
+// language in the value column, even when the verb falls outside the page.
+const LANGUAGE_PREFIX =
+  /^(?:\s*:\s*|(?:\s+(?:for|of the)\s+[a-z\s]{1,60}?)?(?:\s+(?:ist|is|(?:may|can)\s+be)\s+(?:learning methods\s+)?|\nlearning methods\s+))/i;
+const LANGUAGE_VALUE =
+  /^(?:Deutsch|Englisch|English|German|GER|ENG)(?:\s*(?:\/|und|oder|and|or|,)\s*(?:Deutsch|Englisch|English|German|GER|ENG))*\b/i;
+
+// Only a complete, positive language list can close at a full stop. In a
+// qualification it could be an abbreviation, so keep the remaining evidence
+// up to the next declaration or structural heading, including corrections.
+function selectLanguages(heading: string | null, text: string) {
+  const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => ({
+    startOffset: match.index,
+    afterLabel: match.index + match[0].length,
+  }));
+  if (
+    heading &&
+    GERMAN_LANGUAGE_HEADING.test(heading) &&
+    starts[0]?.startOffset !== 0
+  )
+    starts.unshift({ startOffset: 0, afterLabel: 0 });
+
+  return starts.map(({ startOffset, afterLabel }, index) => {
+    const body = text
+      .slice(afterLabel, starts[index + 1]?.startOffset)
+      .trimEnd();
+    const prefix =
+      afterLabel === startOffset
+        ? /^\s*/.exec(body)?.[0]
+        : LANGUAGE_PREFIX.exec(body)?.[0];
+    const token =
+      prefix !== undefined && !LANGUAGE_QUALIFIER.test(prefix)
+        ? LANGUAGE_VALUE.exec(body.slice(prefix.length))?.[0]
+        : undefined;
+    if (prefix !== undefined && token) {
+      const start = afterLabel + prefix.length;
+      const end = start + token.length;
+      const suffix = body.slice(prefix.length + token.length);
+      const stop = /^\s*[.!?](?=\s|$)/.exec(suffix);
+      if (!suffix || stop) {
+        return {
+          startOffset,
+          endOffset: end + (stop?.[0].length ?? 0),
+          value: { startOffset: start, endOffset: end },
+        };
+      }
+    }
+    return { startOffset, endOffset: afterLabel + body.length };
+  });
+}
 
 /**
  * Deterministic extraction and PII removal profile for Technische Universität
@@ -156,6 +193,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
+      /^Language\s*:/im.test(line) ||
       LANGUAGE_DECLARATION.test(line),
     sectionHeadingPatterns: [
       /^Responsible\s+lecturer\b/i,
@@ -228,34 +266,6 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^(?:Module\s+frequency|Semester|Frequency)$/i },
       { sectionHeadingPattern: /^(?:Module\s+frequency|Frequency of the)\b/i },
     ],
-    languages: [
-      {
-        sectionHeadingPattern: TEACHING_METHODS_HEADING,
-        labelPattern: LANGUAGE_DECLARATION,
-        matchWholeLine: true,
-        valuePattern: QUALIFIED_LANGUAGE_SENTENCE,
-      },
-      { sectionHeadingPattern: GERMAN_LANGUAGE_HEADING },
-      {
-        sectionHeadingPattern: GERMAN_TEACHING_METHODS,
-        labelPattern: GERMAN_LANGUAGE_DECLARATION,
-        matchWholeLine: true,
-        valuePattern: GERMAN_LANGUAGE_SENTENCE_PATTERN,
-      },
-      {
-        labelPattern:
-          /^(?:Language(?:\s+of\s+instruction)?|Teaching\s+language)$/i,
-      },
-      {
-        sectionHeadingPattern:
-          /^(?:Forms of teaching|Teaching\s+and(?:\s+learning\s+methods)?)\b/i,
-        valuePattern: TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN,
-      },
-      {
-        labelPattern: /^Teaching\s+and\s+learning\s+methods$/i,
-        valuePattern: TU_DRESDEN_LANGUAGE_SENTENCE_PATTERN,
-      },
-    ],
     learningOutcomes: [
       { sectionHeadingPattern: /^Qualifikationsziele$/i },
       { sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES },
@@ -272,7 +282,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^Content$/i },
     ],
   },
-  conditionalLanguagePattern: LANGUAGE_QUALIFIER,
+  selectPdfLanguageDeclarations: selectLanguages,
   criticalFields: ["code", "title", "credits", "contents"],
   includeSectionFragments: true,
 };
