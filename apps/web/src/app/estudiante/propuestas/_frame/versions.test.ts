@@ -94,4 +94,19 @@ describe("proposal versions (M6-11, block 4)", () => {
     });
     expect(versionChanges([red], [])).toBeNull();
   });
+
+  it("knows the same block when the draft only carries its editions", () => {
+    const editionsOnly = {
+      originItems: red.originItems.map((i) => ({ ...i, courseId: null })),
+      destinationItems: red.destinationItems.map((i) => ({
+        ...i,
+        courseId: null,
+      })),
+    };
+    expect(versionChanges([editionsOnly, so], [version(1, [red])])).toEqual({
+      base: 1,
+      added: ["Sistemas Operativos ↔ Sistemi Operativi"],
+      removed: [],
+    });
+  });
 });
