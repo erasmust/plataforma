@@ -467,6 +467,13 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     detail.getByRole("heading", { level: 2, name: /Database Systems E2E/ }),
   ).toBeVisible();
   await expect(detail.getByText("Recomendada", { exact: true })).toBeVisible();
+  // Enter on the open row takes the focus to the heading, past the status: the
+  // heading is described by it.
+  const detailHeading = detail.getByRole("heading", { level: 2 });
+  await rows.first().press("Enter");
+  await expect(detailHeading).toBeFocused();
+  await expect(detailHeading).toHaveAccessibleDescription(/^Recomendada/);
+  await expect(detailHeading).not.toHaveAccessibleDescription(/A revisar/);
   await expect(detail.getByText(scenario.destinationQuote)).toBeVisible();
   // The two layers of the verdict stay apart: fixed rules and AI reading.
   const rules = detail.getByRole("region", { name: "Normas que se aplican" });
@@ -548,6 +555,13 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(reading).not.toContainText(
     /\d+ (?:asignaturas? sin bloque|abstenci)/,
   );
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: `¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia?`,
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(page.getByText("1 bloque", { exact: true })).toBeVisible();
   await expect(page.getByText(/para tus/)).toHaveCount(0);
 
@@ -577,6 +591,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     .getByRole("link");
   await expect(reviewRows.first()).toContainText("A revisar");
   const reviewDetail = page.locator("section[aria-labelledby=detalle]");
+  await expect(
+    reviewDetail.getByRole("heading", { level: 2 }),
+  ).toHaveAccessibleDescription(/^Recomendada.*A revisar/);
   await expect(
     reviewDetail.getByRole("heading", { name: "Cambios en el tiempo" }),
   ).toBeVisible();

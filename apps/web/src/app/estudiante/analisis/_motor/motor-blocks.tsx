@@ -121,14 +121,17 @@ const SEGMENT: Record<AnalysisBlockStatus | "sin_cubrir", string> = {
   sin_cubrir: "border border-dashed border-status-not-evaluated-bar",
 };
 
-/** One segment per row, as wide as its credits. The list says the same. */
+/**
+ * One segment per row, as wide as its credits (never zero: the database
+ * rejects it for guides and blocks). The list says the same.
+ */
 function CoverageBar({ rows }: { rows: MotorRow[] }) {
   return (
     <div aria-hidden="true" className="flex h-2 gap-1">
       {rows.map((row) => (
         <span
           key={row.key}
-          style={{ flexGrow: Number(row.credits.origin) || 1 }}
+          style={{ flexGrow: Number(row.credits.origin) }}
           className={`basis-0 rounded-sm ${SEGMENT[row.kind === "bloque" ? row.status : "sin_cubrir"]}`}
         />
       ))}
@@ -424,6 +427,12 @@ export async function DoubtList({
   );
 }
 
+/**
+ * The status and «A revisar» come before the heading that takes the focus, so
+ * the heading is described by them and a screen reader does not skip them.
+ */
+const DETAIL_STATUS_ID = "detalle-estado";
+
 const detailTitle =
   "scroll-mt-6 rounded-sm font-display text-[28px] leading-tight font-semibold text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -441,7 +450,10 @@ async function BlockDetail({
   return (
     <>
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          id={DETAIL_STATUS_ID}
+          className="flex flex-wrap items-center gap-2"
+        >
           <StatusPill status={detail.status} />
           {detail.review ? <ReviewPill /> : null}
           <span className="text-xs text-muted-foreground">
@@ -458,7 +470,12 @@ async function BlockDetail({
         >
           {t("instead", { courses: origin })}
         </p>
-        <h2 id={DETAIL_HEADING_ID} tabIndex={-1} className={detailTitle}>
+        <h2
+          id={DETAIL_HEADING_ID}
+          tabIndex={-1}
+          aria-describedby={DETAIL_STATUS_ID}
+          className={detailTitle}
+        >
           <span className="sr-only">
             {origin} {t("versus")}{" "}
           </span>
@@ -604,8 +621,15 @@ export async function MotorBlocksView({
             />
           ) : (
             <div className="flex flex-col items-start gap-2">
-              <StatusPill status="sin_cubrir" />
-              <h2 id={DETAIL_HEADING_ID} tabIndex={-1} className={detailTitle}>
+              <div id={DETAIL_STATUS_ID}>
+                <StatusPill status="sin_cubrir" />
+              </div>
+              <h2
+                id={DETAIL_HEADING_ID}
+                tabIndex={-1}
+                aria-describedby={DETAIL_STATUS_ID}
+                className={detailTitle}
+              >
                 {t("noBlockTitle", {
                   course: d.course,
                   destination: d.destination,
