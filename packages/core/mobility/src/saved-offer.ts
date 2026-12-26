@@ -110,13 +110,17 @@ function originalSelection(
   history: ReadonlyMap<string, DeadlineEvidence>,
   saved?: Accredited,
 ) {
-  const {
-    id,
-    userId: _userId,
-    createdAt: _createdAt,
-    revision,
-    ...scope
-  } = row;
+  const { id, revision } = row;
+  const scope: OfferScope = {
+    offerId: row.offerId,
+    destinationInstitutionId: row.destinationInstitutionId,
+    originInstitutionId: row.originInstitutionId,
+    degreeId: row.degreeId,
+    siteType: row.siteType,
+    siteId: row.siteId,
+    academicYear: row.academicYear,
+    period: row.period,
+  };
   const original = { scope, revision };
   // Only reuse the accreditation from this write for the exact saved key.
   const current =
