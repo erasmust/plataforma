@@ -22,4 +22,27 @@ describe("StudentAnalysis copy guard (I2-09, D05, M5)", () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it("says the reading is automatic in plain words, without «IA» labels (MA-04)", () => {
+    const namespaces = {
+      StudentAnalysis: messages.StudentAnalysis,
+      StudentMotor: messages.StudentMotor,
+      StudentMotorPipeline: messages.StudentMotorPipeline,
+      StudentMotorBlocks: messages.StudentMotorBlocks,
+      StudentMotorChanges: messages.StudentMotorChanges,
+      StudentMotorList: messages.StudentMotorList,
+    };
+    const labelled = Object.entries(namespaces).flatMap(([name, entries]) =>
+      Object.entries(entries)
+        .filter(([, value]) => /\bIA\b/.test(value))
+        .map(([key]) => `${name}.${key}`),
+    );
+    expect(labelled).toEqual([]);
+    expect(messages.StudentMotorBlocks.readingKind).toContain(
+      "Lectura automática",
+    );
+    expect(messages.StudentMotorBlocks.readingOff).toContain(
+      "No hubo lectura automática",
+    );
+  });
 });

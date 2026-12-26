@@ -495,7 +495,11 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(
     detail.getByRole("heading", { name: "Qué enlaza las dos guías" }),
   ).toBeVisible();
-  await expect(detail).toContainText("Lectura con IA");
+  await expect(detail).toContainText(
+    "Lectura automática de las dos guías. Sus citas están comprobadas en el texto original.",
+  );
+  await expect(steps).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(/\bIA\b/);
   await expect(
     detail.getByText(
       "El temario del destino cubre el modelo relacional, SQL y transacciones ACID.",
@@ -731,9 +735,10 @@ test("the partial reading keeps its evidence when the student deletes the select
       await page.emulateMedia({ colorScheme });
       await page.goto(detailPath);
       await expect(page.locator("html")).toHaveAttribute("lang", /^es(?:-|$)/);
-      const figure = reading.getByText("Sin IA · 1 asignatura sin bloque", {
-        exact: true,
-      });
+      const figure = reading.getByText(
+        "Sin lectura automática · 1 asignatura sin bloque",
+        { exact: true },
+      );
       await figure.scrollIntoViewIfNeeded();
       await expect(figure).toBeInViewport();
       await checkAxe(page);
@@ -756,8 +761,23 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
   await expect(rows.nth(1)).toContainText("Sin bloque");
   await expect(page.locator("section[aria-labelledby=detalle]")).toContainText(
-    "Sin evaluar: la IA estaba apagada",
+    "Sin evaluar: no hubo lectura automática de las guías",
   );
+  // Without a reading the page says so, and vouches for no quote.
+  const main = page.getByRole("main");
+  await expect(main).toContainText(
+    "Sin lectura automática: parecido de temario, sin evaluar",
+  );
+  await expect(main).toContainText(
+    "No hubo lectura automática de las guías: solo se comparó el parecido de temario.",
+  );
+  await expect(main).not.toContainText("Sus citas están comprobadas");
+  // The general doubts are not checked: the engine stores their wording.
+  for (const part of [
+    page.locator("section[aria-labelledby=detalle]"),
+    pipeline,
+  ])
+    await expect(part).not.toContainText(/\bIA\b/);
   await rows.first().focus();
   await page.keyboard.press("ArrowDown");
   await expect(rows.nth(1)).toBeFocused();
@@ -769,7 +789,9 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(rows.nth(1)).not.toContainText("Sin candidata");
   const uncoveredDetail = page.locator("section[aria-labelledby=detalle]");
   await expect(uncoveredDetail).toContainText(scenario.destinationName);
-  await expect(uncoveredDetail).toContainText("El análisis se hizo sin IA.");
+  await expect(uncoveredDetail).toContainText(
+    "El análisis se hizo sin lectura automática de las guías.",
+  );
   await expect(uncoveredDetail).not.toContainText("Sin candidata");
   await checkAxe(page);
   await page.goBack();
@@ -782,7 +804,9 @@ test("the partial reading keeps its evidence when the student deletes the select
     .getByRole("link", { name: scenario.destinationName, exact: true })
     .click();
   await expectPath(page, detailPath);
-  await expect(reading.getByText("Sin IA", { exact: true })).toBeVisible();
+  await expect(
+    reading.getByText("Sin lectura automática", { exact: true }),
+  ).toBeVisible();
   await expect(reading).not.toContainText(
     /\d+ (?:asignaturas? sin bloque|abstenci)/,
   );

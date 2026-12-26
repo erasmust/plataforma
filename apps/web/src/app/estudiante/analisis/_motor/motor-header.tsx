@@ -76,7 +76,8 @@ export async function MotorHeaderView({
     );
   if (header.guideYears.length > 0)
     facts.push(t("guides", { years: header.guideYears.join(" · ") }));
-  if (header.ai) facts.push(t(header.ai === "activa" ? "aiOn" : "aiOff"));
+  // The automatic reading is explained beside it; here only its absence is.
+  if (header.ai === "apagada") facts.push(t("readingOff"));
   if (s.kind === "completado" || s.kind === "a_revisar")
     facts.push(t("rules", { count: header.rules }));
 
@@ -91,9 +92,8 @@ export async function MotorHeaderView({
           <Link href="/estudiante/analisis" className={crumb}>
             {t("routeRoot")}
           </Link>
-        </span>
           <span aria-hidden="true">/</span>
-      </nav>
+        </span>
         <Link href={header.route.href} className={`min-w-0 ${crumb}`}>
           {header.route.code
             ? t("routeDestination", {
@@ -102,6 +102,7 @@ export async function MotorHeaderView({
               })
             : header.route.destination}
         </Link>
+      </nav>
 
       <header className="flex flex-col gap-4">
         <h1 className="max-w-[26em] font-display text-display font-semibold text-pretty wrap-break-word text-foreground">

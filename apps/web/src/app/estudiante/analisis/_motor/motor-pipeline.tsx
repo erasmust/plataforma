@@ -131,7 +131,7 @@ export async function MotorPipelineView({
         />
         <Step
           n={4}
-          tag={t("aiTag")}
+          tag={t("readingTag")}
           title={t("readingTitle")}
           body={t(
             p.reading.kind === "activa" ? "readingBody" : "readingOffBody",
