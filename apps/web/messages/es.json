@@ -1162,7 +1162,7 @@
     "coverageOnly": "{covered} {system} con bloque",
     "blockTag": "Bloque {index}{shape, select, none {} other { · {shape}}}",
     "noBlockTag": "Sin bloque",
-    "status": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_cubrir {Sin candidata} other {Sin evaluar}}",
+    "status": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_cubrir {Sin candidata} sin_leer {Sin analizar} other {Sin evaluar}}",
     "versus": "frente a",
     "instead": "En lugar de {courses}",
     "credits": "{origin} ↔ {destination} {system}",
@@ -1192,7 +1192,7 @@
     "cannotAdd_sin_evaluar": "Un bloque sin evaluar no se puede añadir a la propuesta todavía.",
     "cannotAdd_a_revisar": "Una guía o una norma ha cambiado desde el análisis. Vuelve a analizarlo antes de añadir este bloque.",
     "noBlockTitle": "{course} en {destination}",
-    "noBlockBody": "El motor no propone ninguna asignatura de {destination} con cita suficiente.",
+    "noBlockBody": "{result, select, sin_leer {El análisis no leyó ninguna guía de esta asignatura.} sin_evaluar {El análisis se hizo sin IA.} other {El motor no propone ninguna asignatura de {destination} con cita suficiente.}}",
     "review": "A revisar"
   },
   "StudentMotorChanges": {

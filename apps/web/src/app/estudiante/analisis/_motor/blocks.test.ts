@@ -274,9 +274,42 @@ describe("motorBlocks (M6-09, block 3)", () => {
     });
   });
 
+  it.each([
+    [true, ["e-ia"], "sin_evaluar"],
+    [false, [], "sin_leer"],
+  ] as const)(
+    "reports %s partial with inputs %j as %s",
+    (isPartial, ids, result) => {
+      const view = motorBlocks(
+        input({
+          analysis: analysis({ isPartial, inputEditionIds: [...ids] }),
+          editions: [
+            ...input().editions,
+            edition("ia", "Inteligencia Artificial"),
+          ],
+          selected: "curso-ia",
+        }),
+      );
+      expect(view?.rows.at(-1)).toMatchObject({ kind: "sin_bloque", result });
+      expect(view?.detail).toMatchObject({ kind: "sin_bloque", result });
+    },
+  );
+
   it("shows a course without a block with no invented candidate", () => {
-    expect(motorBlocks(input({ selected: "curso-ia" }))?.detail).toEqual({
+    expect(
+      motorBlocks(
+        input({
+          analysis: analysis({ inputEditionIds: ["e-ia"] }),
+          editions: [
+            ...input().editions,
+            edition("ia", "Inteligencia Artificial"),
+          ],
+          selected: "curso-ia",
+        }),
+      )?.detail,
+    ).toEqual({
       kind: "sin_bloque",
+      result: "sin_candidata",
       course: "Inteligencia Artificial",
       destination: "Bolonia",
     });
