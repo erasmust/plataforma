@@ -20,17 +20,19 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { BlockCard } from "./_frame/block-card";
+import { Chevron } from "./_frame/chevron";
 import { setDraftDirty } from "./_frame/draft-dirty";
-import { PERIOD_OPTIONS, SELECT_CLASS, safeSourceHref } from "./proposal-ui";
+import {
+  PERIOD_OPTIONS,
+  SELECT_CLASS,
+  SUMMARY,
+  safeSourceHref,
+  TEXT_ACTION,
+  TEXTAREA_CLASS,
+} from "./proposal-ui";
 
 export type EditableDraft = {
   id: string;
@@ -42,8 +44,54 @@ export type EditableDraft = {
   doubts: ProposalDoubt[];
 };
 
-const TEXTAREA_CLASS =
-  "flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm";
+const FORM_ID = "proposal-draft-form";
+const HEADING = "font-display text-lg font-semibold text-foreground";
+const OUTLINE = "min-h-11 self-start bg-surface md:min-h-10";
+
+function CourseSelect({
+  id,
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly ProposalBlockItem[];
+  disabled: boolean;
+  onChange: (editionId: string) => void;
+}) {
+  const t = useTranslations("StudentProposals");
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        required
+        disabled={disabled}
+        className={SELECT_CLASS}
+      >
+        <option value="" disabled>
+          {t("addBlockCoursePlaceholder")}
+        </option>
+        {options.map((item) => (
+          <option key={item.editionId} value={item.editionId ?? ""}>
+            {t("addBlockCourseOption", {
+              code: item.code,
+              title: item.title,
+              amount: item.creditsValue,
+              system: item.creditsSystem,
+            })}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 type DraftFields = {
   title: string;
@@ -146,6 +194,8 @@ export function ProposalDraftEditor({
   // «Datos de la propuesta» stays folded unless the student opens it or one
   // of its fields has an error (ficha, section 3).
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // An empty draft starts with the form to add a block in view.
+  const [addOpen, setAddOpen] = useState(draft.blocks.length === 0);
   // The last block removed, until the student undoes it or moves on.
   const [removed, setRemoved] = useState<{
     block: ProposalBlock;
@@ -335,53 +385,36 @@ export function ProposalDraftEditor({
     blocks.map((block, index) => [block.id, index + 1]),
   );
 
+  const saveError = errors !== null || conflictRevision !== null;
+
   return (
-    <div className="space-y-6">
-      {conflictRevision !== null ? (
-        <Alert variant="destructive" role="alert">
-          <AlertTitle>{t("conflictTitle")}</AlertTitle>
-          <AlertDescription className="space-y-3">
-            <p>{t("conflictBody", { revision: conflictRevision })}</p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setReloadRequested(true);
-                router.refresh();
-              }}
-            >
-              {t("conflictReload")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <form onSubmit={handleSave} className="space-y-6">
-        <FormErrorSummary id="proposal-draft-errors" errors={errors} />
-
+    <div className="flex flex-col gap-9">
+      {/* The save button is outside, linked by `form`: blocks and doubts have
+          their own small forms, which cannot be nested in this one. */}
+      <form id={FORM_ID} onSubmit={handleSave}>
         <details
           open={detailsOpen}
           onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
-          className="rounded-[14px] border bg-surface"
+          className="group border-y"
         >
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <summary
+            className={`${SUMMARY} min-h-14 flex-wrap justify-between gap-x-4 py-2 md:min-h-14`}
+          >
             <span className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-muted-foreground">
-                {detailsOpen ? "▾" : "▸"}
-              </span>
-              <h2 className="font-display text-[18px] font-semibold text-foreground">
+              <Chevron />
+              <h2 className="text-base font-semibold text-foreground">
                 {t("detailsHeading")}
               </h2>
             </span>
             <span
               data-testid="draft-revision"
-              className="rounded border px-2 py-0.5 text-xs font-medium"
+              className="font-data text-sm text-muted-foreground"
             >
               {t("revisionValue", { number: revision })}
             </span>
           </summary>
-          <div className="space-y-4 border-t border-stone px-5 py-4">
-            <div className="space-y-2">
+          <div className="flex flex-col gap-4 pt-2 pb-5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="draft-title">{t("titleLabel")}</Label>
               <Input
                 id="draft-title"
@@ -393,7 +426,7 @@ export function ProposalDraftEditor({
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="draft-academic-year">
                   {t("academicYearLabel")}
                 </Label>
@@ -412,7 +445,7 @@ export function ProposalDraftEditor({
                   {t("academicYearHint")}
                 </p>
               </div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="draft-period">{t("periodLabel")}</Label>
                 <select
                   id="draft-period"
@@ -433,334 +466,315 @@ export function ProposalDraftEditor({
             </div>
           </div>
         </details>
+      </form>
 
-        <section aria-labelledby="draft-blocks-heading" className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2
-              id="draft-blocks-heading"
-              className="font-display text-[22px] font-semibold text-foreground"
-            >
-              {t("blocksHeading")}
-            </h2>
-            <Link
-              href={motorHref}
-              className="rounded-sm text-[13.5px] font-medium text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("addFromMotor")}
-            </Link>
-          </div>
-          <p
-            role="status"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2 empty:hidden"
-          >
-            {removed ? (
-              <>
-                <span>
-                  {t("blockRemoved", {
-                    courses: removed.block.originItems
-                      .map((i) => i.title)
-                      .join(" + "),
-                  })}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={undoRemove}
-                  disabled={busy}
-                >
-                  {t("undoRemove")}
-                </Button>
-              </>
-            ) : null}
-          </p>
-          {blocks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("blocksEmpty")}</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {blocks.map((block, index) => (
-                <BlockCard
-                  key={block.id}
-                  block={block}
-                  number={index + 1}
-                  review={
-                    block.analysisId !== null &&
-                    reviewAnalysisIds.includes(block.analysisId)
-                  }
-                  busy={busy}
-                  onNotes={(notes) => updateBlock(block.id, { notes })}
-                  onRemove={() => removeBlock(block.id)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="draft-doubts-heading" className="space-y-3">
-          <h2 id="draft-doubts-heading" className="text-xl font-semibold">
-            {t("doubtsHeading")}
+      <section
+        aria-labelledby="draft-blocks-heading"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <h2 id="draft-blocks-heading" className={HEADING}>
+            {t("blocksHeading")}
           </h2>
-          {doubts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("doubtsEmpty")}</p>
+          <Link href={motorHref} className={TEXT_ACTION}>
+            {t("addFromMotor")}
+          </Link>
+        </div>
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2 empty:hidden"
+        >
+          {removed ? (
+            <>
+              <span>
+                {t("blockRemoved", {
+                  courses: removed.block.originItems
+                    .map((i) => i.title)
+                    .join(" + "),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={undoRemove}
+                disabled={busy}
+                className={TEXT_ACTION}
+              >
+                {t("undoRemove")}
+              </button>
+            </>
+          ) : null}
+        </p>
+        {blocks.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border-strong px-5 py-6 text-pretty text-muted-foreground">
+            {t("blocksEmpty")}
+          </p>
+        ) : (
+          <div className="flex flex-col divide-y rounded-lg border bg-surface">
+            {blocks.map((block, index) => (
+              <BlockCard
+                key={block.id}
+                block={block}
+                number={index + 1}
+                review={
+                  block.analysisId !== null &&
+                  reviewAnalysisIds.includes(block.analysisId)
+                }
+                busy={busy}
+                onNotes={(notes) => updateBlock(block.id, { notes })}
+                onRemove={() => removeBlock(block.id)}
+              />
+            ))}
+          </div>
+        )}
+        <details
+          open={addOpen}
+          onToggle={(event) => setAddOpen(event.currentTarget.open)}
+          className="group"
+        >
+          <summary className={`${SUMMARY} text-sm font-semibold`}>
+            <Chevron />
+            {t("addBlockHeading")}
+          </summary>
+          {originOptions.length > 0 && destinationOptions.length > 0 ? (
+            <form onSubmit={addBlock} className="flex flex-col gap-4 pt-1 pb-2">
+              <p className="max-w-[62ch] text-sm text-pretty text-muted-foreground">
+                {t("addBlockDescription")}
+              </p>
+              <div className="grid gap-4 md:grid-cols-2">
+                <CourseSelect
+                  id="new-block-origin"
+                  label={t("addBlockOriginLabel")}
+                  value={newOrigin}
+                  options={originOptions}
+                  disabled={busy}
+                  onChange={setNewOrigin}
+                />
+                <CourseSelect
+                  id="new-block-destination"
+                  label={t("addBlockDestinationLabel")}
+                  value={newDestination}
+                  options={destinationOptions}
+                  disabled={busy}
+                  onChange={setNewDestination}
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={busy || !newOrigin || !newDestination}
+                className={OUTLINE}
+              >
+                {t("addBlockSubmit")}
+              </Button>
+            </form>
           ) : (
-            <ul className="space-y-2">
-              {doubts.map((doubt) => {
-                const href = safeSourceHref(doubt.sourceUrl);
-                const blockNumber = doubt.blockId
-                  ? blockNumberById.get(doubt.blockId)
-                  : undefined;
-                return (
-                  <li
-                    key={doubt.id}
-                    className="space-y-2 rounded-md border p-3 text-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p>{doubt.text}</p>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-medium ${
-                          doubt.resolved
-                            ? "border-foreground/30 bg-background"
-                            : "border-dashed border-foreground/40 bg-muted"
-                        }`}
+            <p className="text-sm text-pretty text-muted-foreground">
+              {t("addBlockUnavailable")}
+            </p>
+          )}
+        </details>
+      </section>
+
+      <section
+        aria-labelledby="draft-doubts-heading"
+        className="flex flex-col gap-3"
+      >
+        <h2 id="draft-doubts-heading" className={`scroll-mt-24 ${HEADING}`}>
+          {t("doubtsHeading")}
+        </h2>
+        {doubts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("doubtsEmpty")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y border-y">
+            {doubts.map((doubt) => {
+              const href = safeSourceHref(doubt.sourceUrl);
+              const blockNumber = doubt.blockId
+                ? blockNumberById.get(doubt.blockId)
+                : undefined;
+              return (
+                <li key={doubt.id} className="flex flex-col gap-1.5 py-3.5">
+                  <p className="max-w-[68ch] text-pretty wrap-anywhere text-foreground">
+                    {doubt.text}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground">
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-medium ${doubt.resolved ? "text-foreground" : "text-status-conditional"}`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
                       >
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 16 16"
-                          className="h-3.5 w-3.5 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                        >
-                          <circle cx="8" cy="8" r="6.5" />
-                          {doubt.resolved ? (
-                            <path d="M5.2 8.2 7.1 10l3.7-3.8" />
-                          ) : (
-                            <path d="M8 4.5v4M8 10.8v.4" />
-                          )}
-                        </svg>
-                        <span>
-                          {t("doubtStatus", {
-                            resolved: String(doubt.resolved),
-                          })}
-                        </span>
+                        <circle cx="8" cy="8" r="6.5" />
+                        {doubt.resolved ? (
+                          <path d="M5.2 8.2 7.1 10l3.7-3.8" />
+                        ) : (
+                          <path d="M8 4.5v4M8 10.8v.4" />
+                        )}
+                      </svg>
+                      <span>
+                        {t("doubtStatus", { resolved: String(doubt.resolved) })}
                       </span>
-                    </div>
+                    </span>
                     {blockNumber !== undefined ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("doubtBlockRef", { number: blockNumber })}
-                      </p>
+                      <span>{t("doubtBlockRef", { number: blockNumber })}</span>
                     ) : null}
                     {href ? (
                       <a
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block text-xs underline"
+                        className={TEXT_ACTION}
                       >
                         {t("doubtSourceLink")}
                       </a>
                     ) : null}
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          setDoubts((current) =>
-                            current.map((item) =>
-                              item.id === doubt.id
-                                ? { ...item, resolved: !item.resolved }
-                                : item,
-                            ),
-                          )
-                        }
-                      >
-                        {doubt.resolved
-                          ? t("markDoubtOpen")
-                          : t("markDoubtResolved")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          setDoubts((current) =>
-                            current.filter((item) => item.id !== doubt.id),
-                          )
-                        }
-                      >
-                        {t("removeDoubt")}
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={TEXT_ACTION}
+                      onClick={() =>
+                        setDoubts((current) =>
+                          current.map((item) =>
+                            item.id === doubt.id
+                              ? { ...item, resolved: !item.resolved }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      {doubt.resolved
+                        ? t("markDoubtOpen")
+                        : t("markDoubtResolved")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={`${TEXT_ACTION} text-muted-foreground hover:text-foreground`}
+                      onClick={() =>
+                        setDoubts((current) =>
+                          current.filter((item) => item.id !== doubt.id),
+                        )
+                      }
+                    >
+                      {t("removeDoubt")}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <form onSubmit={addDoubt} className="flex flex-col gap-2 pt-1">
+          <Label htmlFor="new-doubt">{t("addDoubtLabel")}</Label>
+          <textarea
+            id="new-doubt"
+            value={newDoubt}
+            onChange={(event) => setNewDoubt(event.target.value)}
+            maxLength={1000}
+            disabled={busy}
+            className={TEXTAREA_CLASS}
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={busy || !newDoubt.trim()}
+            className={OUTLINE}
+          >
+            {t("addDoubtSubmit")}
+          </Button>
+        </form>
+      </section>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={busy}>
+      <div id="guardar-borrador" className="flex scroll-mt-24 flex-col gap-4">
+        {/* Beside the button, so a failed save is seen where it was asked. */}
+        {conflictRevision !== null ? (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>{t("conflictTitle")}</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>{t("conflictBody", { revision: conflictRevision })}</p>
+              <Button
+                type="button"
+                variant="outline"
+                className={OUTLINE}
+                onClick={() => {
+                  setReloadRequested(true);
+                  router.refresh();
+                }}
+              >
+                {t("conflictReload")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <FormErrorSummary id="proposal-draft-errors" errors={errors} />
+        <div
+          className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${dirty && !saveError ? "rounded-lg border border-border-strong bg-accent-soft p-4" : ""}`}
+        >
+          <Button
+            type="submit"
+            form={FORM_ID}
+            variant="outline"
+            disabled={busy}
+            className={OUTLINE}
+          >
             {saving ? t("savingDraft") : t("saveDraft")}
           </Button>
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-foreground">
             {statusMessage || (dirty ? t("unsavedChanges") : "")}
           </p>
         </div>
-      </form>
+      </div>
 
-      <form onSubmit={addDoubt} className="space-y-2">
-        <Label htmlFor="new-doubt">{t("addDoubtLabel")}</Label>
-        <textarea
-          id="new-doubt"
-          value={newDoubt}
-          onChange={(event) => setNewDoubt(event.target.value)}
-          maxLength={1000}
-          disabled={busy}
-          className={TEXTAREA_CLASS}
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={busy || !newDoubt.trim()}
-        >
-          {t("addDoubtSubmit")}
-        </Button>
-      </form>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("addBlockHeading")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {originOptions.length > 0 && destinationOptions.length > 0 ? (
-            <form onSubmit={addBlock} className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                {t("addBlockDescription")}
-              </p>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="new-block-origin">
-                    {t("addBlockOriginLabel")}
-                  </Label>
-                  <select
-                    id="new-block-origin"
-                    value={newOrigin}
-                    onChange={(event) => setNewOrigin(event.target.value)}
-                    required
-                    disabled={busy}
-                    className={SELECT_CLASS}
-                  >
-                    <option value="" disabled>
-                      {t("addBlockCoursePlaceholder")}
-                    </option>
-                    {originOptions.map((item) => (
-                      <option key={item.editionId} value={item.editionId ?? ""}>
-                        {t("addBlockCourseOption", {
-                          code: item.code,
-                          title: item.title,
-                          amount: item.creditsValue,
-                          system: item.creditsSystem,
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="new-block-destination">
-                    {t("addBlockDestinationLabel")}
-                  </Label>
-                  <select
-                    id="new-block-destination"
-                    value={newDestination}
-                    onChange={(event) => setNewDestination(event.target.value)}
-                    required
-                    disabled={busy}
-                    className={SELECT_CLASS}
-                  >
-                    <option value="" disabled>
-                      {t("addBlockCoursePlaceholder")}
-                    </option>
-                    {destinationOptions.map((item) => (
-                      <option key={item.editionId} value={item.editionId ?? ""}>
-                        {t("addBlockCourseOption", {
-                          code: item.code,
-                          title: item.title,
-                          amount: item.creditsValue,
-                          system: item.creditsSystem,
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={busy || !newOrigin || !newDestination}
-              >
-                {t("addBlockSubmit")}
-              </Button>
-            </form>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t("addBlockUnavailable")}
+      <div className="flex flex-col gap-3 border-t pt-5">
+        {confirmingDelete ? (
+          <>
+            <p className="font-medium text-pretty">
+              {t("deleteConfirmQuestion")}
             </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("deleteHeading")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {t("deleteDescription")}
-          </p>
-          {confirmingDelete ? (
-            <div className="space-y-3 rounded-md border border-destructive p-3">
-              <p className="text-sm font-medium">
-                {t("deleteConfirmQuestion")}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={handleDelete}
-                  disabled={busy}
-                >
-                  {deleting ? t("deleting") : t("deleteConfirm")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setConfirmingDelete(false)}
-                  disabled={deleting}
-                >
-                  {t("deleteCancel")}
-                </Button>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                className="min-h-11 md:min-h-10"
+                onClick={handleDelete}
+                disabled={busy}
+              >
+                {deleting ? t("deleting") : t("deleteConfirm")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={OUTLINE}
+                onClick={() => setConfirmingDelete(false)}
+                disabled={deleting}
+              >
+                {t("deleteCancel")}
+              </Button>
             </div>
-          ) : (
-            <Button
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
+            <button
               type="button"
-              variant="outline"
               onClick={() => setConfirmingDelete(true)}
               disabled={busy}
+              className={`${TEXT_ACTION} text-destructive hover:text-destructive`}
             >
               {t("deleteDraft")}
-            </Button>
-          )}
-          {deleteError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {deleteError}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+            </button>
+            <p>{t("deleteDescription")}</p>
+          </div>
+        )}
+        {deleteError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {deleteError}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

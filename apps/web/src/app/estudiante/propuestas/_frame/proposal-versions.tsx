@@ -23,32 +23,30 @@ export async function ProposalVersions({
   changes: VersionChanges | null;
 }) {
   const t = await getTranslations("StudentProposalVersions");
+  const tp = await getTranslations("StudentProposals");
   return (
-    <section
-      aria-labelledby="versiones"
-      className="flex flex-col gap-3 rounded-[14px] border bg-surface p-5"
-    >
+    <section aria-labelledby="versiones" className="flex flex-col gap-3">
       <h2
         id="versiones"
-        className="font-display text-[20px] font-semibold text-foreground"
+        className="font-display text-lg font-semibold text-foreground"
       >
         {t("title")}
       </h2>
       {versions.length > 0 ? (
-        <ol className="flex flex-col" aria-labelledby="versiones">
+        <ol
+          className="flex flex-col divide-y border-y"
+          aria-labelledby="versiones"
+        >
           {versions.map((v, i) => (
-            <li
-              key={v.id}
-              className="flex items-start gap-3 border-t border-stone py-2.5 first:border-t-0 first:pt-0"
-            >
+            <li key={v.id} className="flex items-start gap-3 py-3">
               <span
                 aria-hidden="true"
-                className={`flex size-9 shrink-0 items-center justify-center rounded-full font-data text-xs ${i === 0 ? "bg-action text-on-action" : "border text-ink-2"}`}
+                className={`flex size-9 shrink-0 items-center justify-center rounded-full font-data text-xs ${i === 0 ? "bg-accent-soft font-semibold text-accent-text" : "border text-muted-foreground"}`}
               >
                 {t("badge", { number: v.number })}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="text-[13.5px] font-medium text-foreground">
+                <span className="text-sm font-semibold text-foreground">
                   {t("item", {
                     number: v.number,
                     date: date.format(new Date(v.createdAt)),
@@ -57,7 +55,10 @@ export async function ProposalVersions({
                 <span className="text-xs text-pretty text-muted-foreground">
                   {t("meta", { blocks: v.blocks, doubts: v.openDoubts })}
                 </span>
-                <span className="flex">
+                <span className="text-xs font-semibold text-foreground">
+                  {tp("unofficialMark")}
+                </span>
+                <span className="flex pt-1">
                   <ProposalExportButton
                     versionId={v.id}
                     versionNumber={v.number}
@@ -69,22 +70,22 @@ export async function ProposalVersions({
           ))}
         </ol>
       ) : (
-        <p className="text-[13px] text-pretty text-muted-foreground">
+        <p className="text-sm text-pretty text-muted-foreground">
           {t("empty")}
         </p>
       )}
 
       {changes ? (
-        <div className="flex flex-col gap-1.5 rounded-[10px] bg-background px-3.5 py-3">
-          <h3 className="font-data text-xs font-normal tracking-[0.08em] text-label uppercase">
+        <div className="flex flex-col gap-1.5 pt-1">
+          <h3 className="text-sm font-semibold text-foreground">
             {t("changesTitle", { number: changes.base })}
           </h3>
           {changes.added.length === 0 && changes.removed.length === 0 ? (
-            <p className="text-[13px] text-ink-2">
+            <p className="text-sm text-ink-2">
               {t("noChanges", { number: changes.base })}
             </p>
           ) : (
-            <ul className="flex flex-col gap-1 text-[13px] leading-[1.45] text-foreground">
+            <ul className="flex flex-col gap-1 text-sm text-foreground">
               {changes.added.map((name) => (
                 <li key={`+${name}`}>
                   <span aria-hidden="true">+ </span>
