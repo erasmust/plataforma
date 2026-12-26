@@ -94,6 +94,98 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   ] as const;
   const legend = wrappedNotice.join("\n");
 
+  it.each([1, 2])(
+    "cites the anonymous page header and %i subsequent staff notices without collisions",
+    async (copies) => {
+      const header = [
+        ...wrappedNotice,
+        "Module number: SYN42",
+        "Module name: Fictional Systems",
+        "Credits and grades 4 credit points.",
+        "Content A synthetic experiment.",
+      ];
+      const input = {
+        ...source,
+        bytes: buildSyntheticPdf({
+          pages: [
+            [
+              ...header,
+              "Responsible lecturer",
+              "PrivateX",
+              ...Array.from({ length: copies }, () => wrappedNotice).flat(),
+              "PrivateY",
+            ],
+          ],
+        }),
+      };
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      const text = await normalizer.normalize(input);
+      expect(JSON.stringify([result, text])).not.toMatch(/Private[XY]/);
+      expect(result.fields.code).toBe("SYN42");
+      expect(result.fields.title).toBe("Fictional Systems");
+      expect(text?.split(legend)).toHaveLength(copies + 2);
+      const notices = result.fragments.filter(
+        (f) => f.field === "section" && f.text === legend,
+      );
+      expect(notices).toHaveLength(copies + 1);
+      expect(new Set(notices.map((f) => f.locator.startOffset)).size).toBe(
+        copies + 1,
+      );
+      for (const { locator } of notices) {
+        expect(locator.page).toBe(1);
+        expect(
+          result.document.sections.filter(
+            (s) =>
+              s.page === locator.page &&
+              s.heading === locator.section &&
+              s.text.slice(locator.startOffset, locator.endOffset) === legend,
+          ),
+        ).toHaveLength(1);
+      }
+    },
+  );
+
+  it.each([
+    "Module frequency Every winter semester",
+    "Module frequency",
+    "Semester: Winter",
+  ])(
+    "keeps the intervening notice independent when %s is incomplete",
+    async (label) => {
+      const input = guide([label, ...wrappedNotice, "except in 2032."]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.period).toBeNull();
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:period:unlocatable_evidence",
+      );
+      expect(
+        result.fragments.filter((f) => f.text === legend).map((f) => f.field),
+      ).toEqual(["section"]);
+      expect(result.fields.contents).not.toContain(legend);
+      expect(await normalizer.normalize(input)).toContain(legend);
+      expect(
+        (await computeFingerprints(input, normalizer)).normalizerVersion,
+      ).toBe(`${normalizer.version}+partial`);
+    },
+  );
+
+  it("keeps an inherited public notice independent from contents", async () => {
+    const topic = "Das Modul behandelt Datenmodelle.";
+    const input = guide(
+      [...protectedContents.slice(0, -1), topic],
+      [...wrappedNotice, "PrivateY"],
+    );
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.contents).toContain(topic);
+    expect(result.fields.contents).not.toContain(legend);
+    expect(
+      result.fragments.filter((f) => f.text === legend).map((f) => f.field),
+    ).toEqual(["section"]);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(input)]),
+    ).not.toMatch(/Private[XY]/);
+  });
+
   it.each([true, false])(
     "preserves wrapped public notices without releasing staff (new page %s)",
     async (newPage) => {

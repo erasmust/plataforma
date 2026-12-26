@@ -1749,7 +1749,18 @@ export function sanitizeDocumentPii(
         cleanSections.push(cleanSection);
         priorAcademic = cleanSection;
       }
-      if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+      if (trackPdf) {
+        pdfTextRanges.set(cleanSection, ranges);
+        // A public page header can already contain the very same notice
+        // that will recur in staff text. Anonymous locators have no section
+        // id. Allocate all such occurrences in one coordinate system.
+        if (
+          cleanSection.heading === null &&
+          noticeRows.size &&
+          !notices.has(section.page)
+        )
+          notices.set(section.page, cleanSection);
+      }
       // Separate fields around a discarded role can remain intact. Only
       // mark a contact gap in the rows that actually fed the projection.
       if (

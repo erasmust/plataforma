@@ -1651,6 +1651,7 @@ export async function extractDocument(
         continue;
       }
       fields[field] = validMatches.map((m) => m.text).join("\n\n");
+      let separateNotice = false;
       for (const match of validMatches) {
         const { section, locator } = match;
         const ranges = section && sanitized.pdfTextRanges?.get(section);
@@ -1665,11 +1666,10 @@ export async function extractDocument(
           const endOffset = Math.min(range.endOffset, locator.endOffset);
           if (endOffset <= startOffset) continue;
           if (section.text.slice(next, startOffset).trim()) incomplete = true;
-          pushFragment(field, section.text.slice(startOffset, endOffset), {
-            ...locator,
-            startOffset,
-            endOffset,
-          });
+          const text = section.text.slice(startOffset, endOffset);
+          if (profile.pii?.pdfStaffNotice?.test(text)) separateNotice = true;
+          else
+            pushFragment(field, text, { ...locator, startOffset, endOffset });
           next = endOffset;
         }
         if (incomplete || section.text.slice(next, locator.endOffset).trim()) {
@@ -1677,6 +1677,12 @@ export async function extractDocument(
           else doubtfulFields.push({ field, reason: "unlocatable_evidence" });
         }
       }
+      if (separateNotice)
+        fields[field] =
+          fragments
+            .filter((f) => f.field === field)
+            .map((f) => f.text)
+            .join("\n\n") || null;
       continue;
     }
 
@@ -1753,7 +1759,14 @@ export async function extractDocument(
         { startOffset: 0, endOffset: section.text.length },
       ];
       for (const { startOffset: start, endOffset } of ranges) {
-        const startOffset = Math.max(start, minimum);
+        // The cutoff protects an interrupted value. An independent public
+        // notice may precede the first full stop or even contain it.
+        const notice =
+          literalSpans &&
+          profile.pii?.pdfStaffNotice?.test(
+            section.text.slice(start, endOffset),
+          );
+        const startOffset = notice ? start : Math.max(start, minimum);
         if (startOffset >= endOffset) continue;
         const text = section.text.slice(startOffset, endOffset);
         const key = `${section.page ?? ""}|${section.heading ?? ""}|${text}`;
