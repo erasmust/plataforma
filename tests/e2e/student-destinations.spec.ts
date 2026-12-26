@@ -259,15 +259,121 @@ test("the table shows how each course fits and compares destinations side by sid
 
   expect(await smallTargets(page, 44)).toEqual([]);
 
-  // Taking one out goes back to the table, which keeps the other.
+  // Taking one out goes back to the table, which keeps the other, and the
+  // focus does not get lost with the link.
   await page
     .getByRole("link", { name: /^Quitar Brno.* de la comparación$/ })
-    .click();
+    .focus();
+  await page.keyboard.press("Enter");
   await expect(table).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(
     page.getByRole("link", { name: /^Quitar Bolonia.* de la comparación$/ }),
   ).toBeVisible();
   await expect(page.getByText("Marca otro destino")).toBeVisible();
   await checkAxe(page);
   expect(await smallTargets(page, 44)).toEqual([]);
+});
+
+test("the focus and the chosen destinations survive removing one and an empty search (M6-20)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  await page.goto(COMPARISON_PATH);
+  for (const name of ["Bolonia", "Brno", "Dresde"]) {
+    await page
+      .getByRole("link", { name: new RegExp(`^Comparar ${name}`) })
+      .click();
+    await expect(
+      page.getByRole("link", { name: new RegExp(`^Quitar ${name}`) }),
+    ).toBeVisible();
+  }
+
+  // Three to two: the same view stays and its title takes the focus.
+  await page.getByRole("link", { name: "Comparar 3 destinos" }).click();
+  const title = page.getByRole("heading", { name: "Frente a frente" });
+  await expect(title).toBeFocused();
+  await page
+    .getByRole("link", { name: /^Quitar Dresde.* de la comparación$/ })
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("columnheader", { name: /Dresde/ })).toHaveCount(
+    0,
+  );
+  await expect(title).toBeFocused();
+
+  // A search without results keeps both the way in and the way out.
+  await page.getByRole("link", { name: "Volver a los destinos" }).click();
+  await page.getByRole("searchbox").fill("zzz");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(
+    page.getByText("Ningún destino cumple todos los filtros."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Comparar 2 destinos" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Quitar selección" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).not.toHaveURL(/elegidos/);
+  await expect(page.locator("#resultados")).toBeFocused();
+});
+
+test("a result of another selection is not shown as the current fit (M6-20)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  await page.goto(COMPARISON_PATH);
+  const bologna = page
+    .getByRole("table", { name: "Destinos analizados" })
+    .getByRole("row", { name: /Bolonia/ });
+  await expect(bologna).toContainText("Recomendada");
+
+  // Another period, same courses: the old blocks still name them.
+  const { context } = await (
+    await page.request.get("/api/estudiante/contexto")
+  ).json();
+  const saved = await page.request.put("/api/estudiante/contexto", {
+    data: {
+      institutionId: context.institutionId,
+      degreeId: context.degreeId,
+      studyPlanId: context.studyPlanId,
+      academicYear: context.academicYear,
+      period: "S1",
+      languages: context.languages,
+      originCourseIds: context.originCourseIds,
+    },
+  });
+  expect(saved.ok()).toBe(true);
+
+  await page.reload();
+  await expect(bologna).toContainText(
+    "Este análisis es anterior a tu selección actual.",
+  );
+  await expect(bologna).not.toContainText(/Recomendada|Condicional|candidata/);
+  await expect(
+    bologna.getByRole("link", { name: /^Ver el análisis anterior/ }),
+  ).toHaveAttribute("href", /^\/estudiante\/analisis\/[^?]+$/);
+  await checkAxe(page);
+
+  for (const name of ["Bolonia", "Brno"]) {
+    await page
+      .getByRole("link", { name: new RegExp(`^Comparar ${name}`) })
+      .click();
+    await expect(
+      page.getByRole("link", { name: new RegExp(`^Quitar ${name}`) }),
+    ).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Comparar 2 destinos" }).click();
+  const course = page.getByRole("row", { name: /^Estadística II/ });
+  await expect(course).toContainText("Sin analizar");
+  await expect(course).toContainText("Resultado anterior");
+  await expect(course).not.toContainText(/Recomendada|Condicional|candidata/);
 });

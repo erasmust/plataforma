@@ -1,5 +1,6 @@
 import { listEditionSnapshotsByIds } from "@ea/catalog";
 import {
+  getDestinationAnalysis,
   listDestinationAnalyses,
   screenDestinationsForStudent,
 } from "@ea/engine";
@@ -12,8 +13,9 @@ import { requireAccess } from "../../../lib/access";
 import { madridDate } from "../../../lib/madrid-date";
 import { HomeNotice } from "../_home/home-proposal";
 import { getOriginSelection } from "../_home/origin-selection";
+import { verifiedOriginTotal } from "../analisis/_motor/header";
 import { latestByDestination } from "../analisis/_motor/list";
-import { provenTotalsFor } from "../analisis/_motor/proven-totals";
+import { verifiedOriginCoverage } from "../analisis/_motor/origin-coverage";
 import {
   explorerContextSummary,
   explorerView,
@@ -102,22 +104,41 @@ export default async function StudentExplorerPage({
     .map((i) => i.destinationInstitutionId)
     .filter((id) => !screened.has(id));
 
-  const latest = [...latestByDestination(analyses).values()];
-  const [extraInstitutions, totals, degree, selection, editions] =
+  // The list does not say which guides each analysis read; its detail does.
+  const latest = Promise.all(
+    [...latestByDestination(analyses).values()].map(async (a) => {
+      if (a.status !== "completed" && a.status !== "needs_review") return a;
+      const detail = await getDestinationAnalysis(actor, a.id, now);
+      return detail.ok ? detail.analysis : a;
+    }),
+  );
+  const [extraInstitutions, degree, selection, latestAnalyses, editions] =
     await Promise.all([
       missing.length ? listInstitutionsByIds(missing) : Promise.resolve([]),
-      provenTotalsFor(actor, analyses, context),
       getPublicDegree(context.institutionId, context.degreeId),
       getOriginSelection(context),
-      listEditionSnapshotsByIds(
-        latest.flatMap((a) =>
-          a.blocks.flatMap((b) => [
-            ...b.originCourseEditionIds,
-            ...b.destinationCourseEditionIds,
+      latest,
+      latest.then((all) =>
+        listEditionSnapshotsByIds(
+          all.flatMap((a) => [
+            ...a.blocks.flatMap((b) => [
+              ...b.originCourseEditionIds,
+              ...b.destinationCourseEditionIds,
+            ]),
+            ...(a.inputEditionIds ?? []),
           ]),
         ),
       ),
     ]);
+  const results = latestAnalyses.filter(
+    (a) => a.status === "completed" || a.status === "needs_review",
+  );
+  const proof = { editions, originContext: context };
+  const totals = new Map(
+    results
+      .filter((a) => !a.isPartial)
+      .map((a) => [a.id, verifiedOriginTotal({ analysis: a, ...proof })]),
+  );
   const summary = explorerContextSummary({
     degree: degree?.name ?? null,
     period: context.period,
@@ -130,8 +151,19 @@ export default async function StudentExplorerPage({
     context,
     originEditions: selection.selected,
     titles: selection.titles,
-    analyses: latest,
+    analyses: latestAnalyses,
     editions,
+    evidence: new Map(
+      results.map((a) => [
+        a.id,
+        new Set(
+          verifiedOriginCoverage({
+            analysis: a,
+            ...proof,
+          })?.uncoveredEditions.map((e) => e.courseId),
+        ),
+      ]),
+    ),
   });
 
   const query = parseExplorerQuery(params);
