@@ -26,7 +26,7 @@ function clearMarks(root: HTMLElement, attribute: string) {
 }
 
 export function HomeInteractions({
-  className = "flex flex-col gap-8",
+  className = "flex flex-col gap-6",
   children,
 }: {
   className?: string;

@@ -283,7 +283,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toHaveAttribute("aria-current", "true");
     await expect(
       page.getByRole("heading", {
-        name: "Balanza de créditos · Bolonia (demostración)",
+        name: "Tu semestre en Bolonia (demostración)",
       }),
     ).toBeVisible();
     const balance = page.getByRole("list", {
@@ -297,6 +297,22 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       page.locator("section[aria-labelledby=balanza] time"),
     ).toHaveText(/^Analizado /);
 
+    // The main piece (M6-19): demonstrable credits, one primary button and
+    // the stages of the route that have data.
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "En Bolonia (demostración) tienes 18 de 30 créditos",
+      }),
+    ).toBeVisible();
+    await expect(page.locator("main .bg-primary")).toHaveCount(1);
+    const stages = page
+      .getByRole("list", { name: "Tu recorrido" })
+      .getByRole("listitem");
+    await expect(stages).toHaveCount(4);
+    await expect(stages.nth(2)).toContainText("Analizado");
+    await expect(stages.nth(3)).toHaveAttribute("aria-current", "step");
+
     const matrix = page.getByRole("table", {
       name: "Tus asignaturas en cada destino",
     });
@@ -308,7 +324,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(evidence.getByText("Normas de tu centro")).toBeVisible();
 
     // Block 5: sourced deadlines, the proposal in focus and the fixed notice.
-    const deadlines = page.getByRole("region", { name: "Plazos con fuente" });
+    const deadlines = page.getByRole("region", { name: "Próximas fechas" });
     await expect(deadlines.getByText("Learning Agreement")).toBeVisible();
     await deadlines.getByText("Fuente", { exact: true }).click();
     await expect(

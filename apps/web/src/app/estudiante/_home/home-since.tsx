@@ -6,7 +6,7 @@ import { type SinceItem, sinceLastVisit } from "./since";
 import type { StudentHome } from "./types";
 
 const linkClass =
-  "rounded-sm text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-6 items-center rounded-sm text-accent-text underline underline-offset-4 hover:text-accent-hover max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function hrefOf(item: SinceItem): string {
   switch (item.kind) {
@@ -37,10 +37,8 @@ export async function HomeSince({
   const t = await getTranslations("StudentHomeSince");
   const ago = formatAge(ageOf(view.since, now));
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px] leading-relaxed text-ink-2">
-      <span className="font-data text-xs tracking-[0.08em] text-label uppercase">
-        {t("title")}
-      </span>
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-foreground">
+      <span className="font-semibold">{t("title")}</span>
       {ago ? (
         <time dateTime={view.since} className="text-muted-foreground">
           {t("ago", { ago })}

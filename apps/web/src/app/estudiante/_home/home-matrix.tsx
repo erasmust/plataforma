@@ -12,6 +12,7 @@ import {
   TabBookmark,
 } from "./status-icon";
 import type { StudentHome } from "./types";
+import { BLOCK_TITLE } from "./ui";
 
 const listFormat = new Intl.ListFormat("es", {
   style: "long",
@@ -215,49 +216,11 @@ async function Grid({ view, label }: { view: MatrixView; label: string }) {
   );
 }
 
-/** On small screens: the courses of the destination in focus as a list. */
-async function MobileList({ view }: { view: MatrixView }) {
-  const t = await getTranslations("StudentHomeMatrix");
-  const col = view.columns.findIndex((c) => c.current);
-  const destination = view.columns[col]?.name ?? "";
-  return (
-    <div className="flex flex-col gap-2 md:hidden">
-      <p className="text-[13px] text-muted-foreground">
-        {t("mobileHint", { destination })}
-      </p>
-      <ul className="flex flex-col gap-2">
-        {view.rows.map((row) => {
-          const cell = row.cells[col];
-          if (!cell) return null;
-          return (
-            <li key={row.courseId}>
-              <Link
-                href={`${cell.href}#evidencia`}
-                data-select=""
-                data-sheet=""
-                aria-current={cell.selected ? "true" : undefined}
-                className={cellClass(cell)}
-              >
-                <span className="text-sm font-medium text-foreground">
-                  {row.title}
-                </span>
-                <CellBody
-                  cell={cell}
-                  course={row.title}
-                  destination={destination}
-                />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 /**
  * Block 4 of the student home (M6-04): every origin course against every
- * destination in study, and the evidence of the selected cell beside it.
+ * destination in study, and the evidence of the selected cell beside it. On
+ * phones the courses of «Tu semestre» take the place of the table and the
+ * evidence is a bottom sheet, so nothing of this block shows on the page.
  */
 export async function HomeMatrix({
   home,
@@ -274,44 +237,26 @@ export async function HomeMatrix({
     return null;
   const t = await getTranslations("StudentHomeMatrix");
   const view = matrixView(home);
-  const focus = home.destinations.find(
-    (d) => d.institutionId === home.focus.destinationId,
-  );
-  const engineHref = focus?.analysis
-    ? `/estudiante/analisis/${focus.analysis.id}`
-    : "/estudiante/analisis";
   return (
     <section
       aria-labelledby="matriz"
-      className="flex flex-wrap items-start gap-7"
+      className="flex flex-wrap items-start gap-6 max-md:contents"
     >
-      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-          <div>
-            <h2
-              id="matriz"
-              className="font-display text-[26px] leading-tight font-semibold text-foreground"
-            >
-              {t("title")}
-            </h2>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground">
-              {t("subtitle", {
-                courses: view.rows.length,
-                destinations: view.columns.length,
-              })}
-            </p>
-          </div>
-          <Link
-            href={engineHref}
-            className="inline-flex min-h-6 items-center rounded-sm text-[13.5px] font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {t("openEngine")}
-          </Link>
+      <div className="hidden min-w-0 flex-[999_1_560px] flex-col gap-3 md:flex">
+        <div>
+          <h2 id="matriz" className={BLOCK_TITLE}>
+            {t("title")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t("subtitle", {
+              courses: view.rows.length,
+              destinations: view.columns.length,
+            })}
+          </p>
         </div>
-        <div className="hidden overflow-x-auto rounded-lg border bg-surface p-1 md:block">
+        <div className="overflow-x-auto rounded-lg border bg-surface p-1">
           <Grid view={view} label={t("gridLabel")} />
         </div>
-        <MobileList view={view} />
       </div>
       <HomeEvidence home={home} now={now} />
     </section>

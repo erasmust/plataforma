@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { type AlertView, alertsView } from "./alerts";
 import type { StudentHome } from "./types";
+import { BLOCK_TITLE, CARD, TEXT_LINK } from "./ui";
 
 const ICON = {
   width: 16,
@@ -50,9 +51,6 @@ function AlertIcon({ kind }: { kind: AlertView["kind"] }) {
   );
 }
 
-const LINK =
-  "inline-flex min-h-6 shrink-0 items-center text-[13px] font-medium whitespace-nowrap text-accent-text underline-offset-2 hover:text-accent-hover hover:underline";
-
 /**
  * Block 2 of the student home (M6-04): what needs attention besides the next
  * step. Nothing is rendered when there is nothing to say.
@@ -62,15 +60,18 @@ export async function HomeAlerts({ home }: { home: StudentHome }) {
   if (alerts.length === 0) return null;
   const t = await getTranslations("StudentHomeAlerts");
   return (
-    <section aria-label={t("label")}>
-      <ul className="border-y">
+    <section aria-labelledby="avisos" className={`p-5 sm:p-6 ${CARD}`}>
+      <h2 id="avisos" className={BLOCK_TITLE}>
+        {t("label")}
+      </h2>
+      <ul className="mt-2">
         {alerts.map((alert) => (
           <li
             key={alert.key}
-            className="flex items-center gap-3 border-stone px-1 py-2.5 text-sm text-ink-quote not-first:border-t"
+            className="flex flex-wrap items-center gap-x-3 py-2.5 text-sm text-foreground not-first:border-t"
           >
             <AlertIcon kind={alert.kind} />
-            <span className="min-w-0 flex-grow text-pretty">
+            <span className="min-w-0 flex-[1_1_180px] text-pretty">
               {alert.kind === "plazo"
                 ? t("plazo", { label: alert.label, days: alert.days })
                 : alert.kind === "guia_cambiada"
@@ -85,13 +86,13 @@ export async function HomeAlerts({ home }: { home: StudentHome }) {
                 href={alert.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={LINK}
+                className={`shrink-0 ${TEXT_LINK}`}
               >
                 {t("plazoCta")}
                 <span className="sr-only"> {t("externalHint")}</span>
               </a>
             ) : (
-              <Link href={alert.href} className={LINK}>
+              <Link href={alert.href} className={`shrink-0 ${TEXT_LINK}`}>
                 {t(`${alert.kind}Cta`)}
               </Link>
             )}

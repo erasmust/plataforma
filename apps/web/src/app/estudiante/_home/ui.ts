@@ -1,0 +1,15 @@
+/** Classes shared by the blocks of the student home (M6-19). Tokens only. */
+
+export const CARD = "min-w-0 rounded-lg border bg-surface";
+
+export const BLOCK_TITLE =
+  "font-display text-lg font-semibold text-foreground [font-variant-numeric:lining-nums]";
+
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+/** A link on its own line: a full touch target on phones. */
+export const TEXT_LINK = `inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover md:min-h-6 ${FOCUS}`;
+
+/** Height of every button of the home: 44 px on phones. */
+export const BUTTON = "min-h-11 md:min-h-10";
