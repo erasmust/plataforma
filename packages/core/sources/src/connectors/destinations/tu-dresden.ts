@@ -37,7 +37,9 @@ const GERMAN_STAFF_HEADING = new RegExp(
 // A row ending at the slash (or its dash) is a bare label awaiting
 // continuation. Keep the two source rows separate for literal citations.
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})(?:${SLASH_SUFFIX}$)?`;
-const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)`;
+// Both "Responsible" and "Lecturer" guard their own rows. Do not consume
+// the tail of a different field (e.g. "module") on the preceding row.
+const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?: +lecturer)?|Lecturers?|Module +responsible)`;
 const TEACHING_ACTIVITY =
   /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
 const GERMAN_TEACHING_ACTIVITY =
@@ -48,8 +50,9 @@ const STAFF_ROLE =
   /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b/;
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
-const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|led|supervised|coordinated|given)\s+by\b`;
-const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:betreut|leitet|koordiniert|unterrichtet|(?:wird|werden)\s+von)\b`;
+const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
+const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:hält|halten|betreut|leitet|koordiniert|unterrichtet|(?:wird|werden)\s+von)\b`;
+const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
@@ -491,6 +494,15 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     /^Module\s+duration(?:\s*:?$|\s*:\s*|\s+)/i,
     /^Responsible\s+lecturer\s*:?$/i,
   ],
+  // A staff label inside teaching prose opens a guarded run. Keeping the
+  // enclosing section lets us cite independently proven academic rows.
+  isPdfTopic: (heading, line, _beforeTopicEnd, previousLine) =>
+    !!previousLine &&
+    (TEACHING_HEADING.test(heading) ||
+      /^(?:Contents?|Qualification\b|Inhalte\b|Qualifikationsziele)/i.test(
+        heading,
+      )) &&
+    STAFF_FIELD.test(line),
   pii: {
     // Staff lists can continue under a reprinted heading. Within the list
     // retain only independent academic sentences and language conditions.
@@ -500,9 +512,11 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       heading: GERMAN_LANGUAGE_HEADING,
       value: new RegExp(`^${LANGUAGE_LIST}\\.?$`, "i"),
     },
-    pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "iu")],
+    pdfNameLabels: [
+      new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
+    ],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`(?:^|(?<=[\s.!?;|]))${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>
@@ -534,7 +548,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(`^${GERMAN_INLINE_STAFF_LABEL}$`, "iu"),
     ],
     inlineLinePatterns: [
-      /^Responsible(?:\s+lecturer)?\s+\S/i,
+      /^Responsible\s+(?!lecturer\s*[:：]?$)\S/i,
       /^lecturer(?:\s+\S*@|\s*$)/,
       new RegExp(String.raw`^${GERMAN_INLINE_STAFF_LABEL}\s+[^\s:：]`, "iu"),
     ],

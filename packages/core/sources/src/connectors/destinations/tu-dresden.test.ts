@@ -1892,6 +1892,13 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       ["SplitTaughtByPair", "The module is taught", "by: Ficticio Dos."],
       ["SplitPassive", "Das Modul", "wird", "von Ficticio Dos betreut."],
       ["SplitWord", "The module is super-", "vised by Ficticio Dos."],
+      ["DeliveredByFresh", "The module is delivered by Ficticio Dos."],
+      ["DeliveredBySplit", "The module is delivered", "by Ficticio Dos."],
+      ["StaffGermanStandard", "Die Vorlesung hält Ficticio Dos."],
+      ["StaffGermanSplit", "Die Vorlesung", "hält Ficticio Dos."],
+      ["DozentDash", "Dozent–Ficticio Dos"],
+      ["DozentEmDash", "Dozentin—Ficticio Dos"],
+      ["DozentDashPair", "Team: Dozent–Ficticio Dos"],
     ].map(([id, ...attribution]) => ({
       id,
       prior: priorLanguage,
@@ -1998,6 +2005,26 @@ describe("FU-08 · language field inside a guarded staff block", () => {
         .map((f) => f.text),
     ).toEqual([first, last]);
   });
+
+  it.each([
+    ["DeliveredByGuard", "The module is delivered by Ficticio Dos."],
+    ["SplitDeliveredByGuard", "The module is delivered", "by Ficticio Dos."],
+    ["GermanGuard", "Die Vorlesung hält Ficticio Dos."],
+    ["DozentGuard", "Dozent–Ficticio Dos"],
+  ])(
+    "%s preserves independent work within a nested staff block",
+    async (_, ...rows) => {
+      const work = "Students study models.";
+      const { result, projection } = await checkPdfEvidence(
+        [[...staffSection, ...rows, work, "Team: Ficticio Tres", ...end]],
+        "languages",
+        [],
+      );
+      expect(projection?.text).toContain(work);
+      expect(result.fragments.some((f) => f.text === work)).toBe(true);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    },
+  );
 
   it.each([
     ["GuardNamedCoordinator", "The module coordinator is Ficticio."],
