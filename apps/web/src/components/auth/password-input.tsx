@@ -24,7 +24,7 @@ export function PasswordInput({
       <button
         type="button"
         onClick={() => setVisible((value) => !value)}
-        className="absolute inset-y-1 right-1 rounded-sm px-3 text-sm font-bold text-accent-text hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute inset-y-0.5 right-0.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-3 text-sm font-bold text-accent-text transition-colors hover:bg-accent-soft active:bg-tint focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
       >
         {t.rich(visible ? "hide" : "show", {
           what: (chunks) => <span className="sr-only">{chunks}</span>,
