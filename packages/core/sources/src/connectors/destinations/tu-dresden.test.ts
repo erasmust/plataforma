@@ -1671,6 +1671,7 @@ describe("FU-08 · qualified teaching language", () => {
     const start = "Die Unterrichtssprache ist";
     const { result } = await checkPdfEvidence(
       [[methods, `${start} ficticio@example.test Englisch.`]],
+      "languages",
       [
         { page: 1, text: start },
         { page: 1, text: "Englisch." },
@@ -1688,6 +1689,7 @@ describe("FU-08 · qualified teaching language", () => {
         [englishMethods, `${englishDeclaration}.`],
         ["Labs run if enrollment permits."],
       ],
+      "languages",
       [{ page: 1, text: "English" }],
     );
     expect(result.fields.languages).toEqual(["English"]);
