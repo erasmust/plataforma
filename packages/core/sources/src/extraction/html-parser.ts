@@ -2746,8 +2746,18 @@ function extractInlineKeyValue(
   return { label, value, page: null, section, selector };
 }
 
-// FU-03. A prefix can identify a lost language declaration without proving
-// that it is safe to end a staff attribution and quote the following text.
+// FU-03. Recognize the label independently of the presence or safety of
+// its value. An empty suffix is an unqualified declaration.
+function fitLanguageSuffix(line: string, patterns: RegExp[] | undefined) {
+  for (const pattern of patterns ?? []) {
+    pattern.lastIndex = 0;
+    const prefix = pattern.exec(line)?.[0];
+    if (!prefix) continue;
+    const suffix = line.slice(prefix.length).split(/[:：]/, 1)[0]?.trim() ?? "";
+    if (!/^contacts?\b/i.test(suffix)) return suffix;
+  }
+}
+
 function fitStaffBoundary(
   line: string,
   cut: boolean,
@@ -2756,12 +2766,8 @@ function fitStaffBoundary(
 ): "academic" | "staff" | "uncertainLanguage" {
   const pair = cut ? null : extractInlineKeyValue(line, null, null);
   const complete = pair && /[\p{L}\p{N}]/u.test(pair.value);
-  for (const pattern of languageLabels ?? []) {
-    pattern.lastIndex = 0;
-    const prefix = pattern.exec(line)?.[0];
-    if (!prefix) continue;
-    const suffix = line.slice(prefix.length).split(/[:：]/, 1)[0]?.trim() ?? "";
-    if (/^contacts?\b/i.test(suffix)) return "staff";
+  const suffix = fitLanguageSuffix(line, languageLabels);
+  if (suffix !== undefined) {
     if (!complete) return "uncertainLanguage";
     if (!suffix) return "academic";
     const qualifier = /^\((.+)\)$/.exec(suffix)?.[1] ?? suffix;
@@ -2787,6 +2793,7 @@ function capturePrivateGaps(
   walk: HtmlWalk,
   headings: ReadonlySet<HTMLElement>,
   embedded: { nodes: Set<Node>; lines: number; language: boolean },
+  languageLabels: RegExp[] | undefined,
   resumeAfterStaff: (line: string, cut: boolean) => boolean,
 ) {
   const { scopedRoot, profile, privateElements } = walk;
@@ -2820,6 +2827,7 @@ function capturePrivateGaps(
   const declarations = new WeakMap<Node, { lostText: boolean }>();
   let declaration: { lostText: boolean } | undefined;
   let lostText = false;
+  const originalLine: Node[] = [];
   const paragraph: Node[] = [];
   const starts: number[] = [];
   let lineStart = 0;
@@ -2884,6 +2892,21 @@ function capturePrivateGaps(
   }
   function flush(softBreak = false) {
     const line = paragraph.slice(lineStart);
+    // A removal can erase any part of the label. Inspect up to the original
+    // colon and keep only a veto. Only surviving nodes below can end a
+    // staff attribution or supply a value.
+    if (cut && !embedded.language) {
+      let label = "";
+      for (const node of originalLine) {
+        const text = node.text;
+        const end = text.search(/[:：]/);
+        label += end < 0 ? text : text.slice(0, end);
+        if (end >= 0) break;
+      }
+      embedded.language =
+        fitLanguageSuffix(normalizeLine(label), languageLabels) !== undefined;
+    }
+    originalLine.length = 0;
     // Test both literal text and inline boundaries. Markup can split a role
     // or insert it in the middle of a word. A standalone role is handled by
     // the structured pass, including its continuation on the following line.
@@ -2965,6 +2988,7 @@ function capturePrivateGaps(
   let run = 0;
   function visit(node: Node) {
     if (node.nodeType === NodeType.TEXT_NODE) {
+      originalLine.push(node);
       runs.set(node, run);
       if (node.text.trim()) {
         paragraph.push(node);
@@ -2985,6 +3009,7 @@ function capturePrivateGaps(
     if (privateNodes.has(element) || excluded.has(element)) {
       run++;
       cut = !boundary;
+      if (cut) originalLine.push(node);
       // The private element pass may remove the role itself before the
       // structured reader sees the remaining lines.
       if (!boundary && privateNodes.has(element))
@@ -3064,6 +3089,7 @@ function captureCodePairs(walk: HtmlWalk) {
     walk,
     headings,
     embedded,
+    languageLabels,
     resumeAfterStaff,
   );
   const originals = new Map<
@@ -3180,7 +3206,11 @@ function captureCodePairs(walk: HtmlWalk) {
       return embedded.lines;
     },
     languageInterrupted: () => languageInterrupted || embedded.language,
-    interrupted: () => interrupted || embedded.lines > 0 || originals.size > 0,
+    interrupted: () =>
+      interrupted ||
+      embedded.language ||
+      embedded.lines > 0 ||
+      originals.size > 0,
   };
 }
 
