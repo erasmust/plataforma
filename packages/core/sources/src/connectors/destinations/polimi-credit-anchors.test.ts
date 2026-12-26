@@ -31,7 +31,17 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
   it.each([
     ["the original row", course, "5.00"],
     ["an earlier equal literal", course + row("Note", "7.25"), "7.25"],
-    ["an unrelated caption", "<caption>Note: 5.00</caption>" + course, "5.00"],
+    ["an unrelated caption", `<caption>Note: 5.00</caption>${course}`, "5.00"],
+    [
+      "a unit under another label",
+      `<caption>Note: 5.00 <b>CFU</b></caption>${course}`,
+      "5.00",
+    ],
+    [
+      "a credit mention without a declaration",
+      `<caption>How to transfer credits</caption>${course}`,
+      "5.00",
+    ],
     [
       "a separate removed row",
       row("Lecturer(s)", "STAFFMARK") + course,
@@ -105,15 +115,23 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
   });
 
   it.each([
-    ["a caption", { identity: "<caption>Cfu: 8.00</caption>" + course }],
+    ["a caption", { identity: `<caption>Cfu: 8.00</caption>${course}` }],
     ["a heading", { after: "<h2>Cfu: 8.00</h2>" }],
     [
       "a wrapped caption with the same amount",
       {
-        identity:
-          "<caption><span>Cre<b>dits</b> (CFU)</span>: <em>5.00</em></caption>" +
-          course,
+        identity: `<caption><span>Cre<b>dits</b> (CFU)</span>: <em>5.00</em></caption>${course}`,
       },
+    ],
+    [
+      "a caption with adjacent wrappers",
+      {
+        identity: `<caption><b>Course</b><span>Cfu: 8.00</span></caption>${course}`,
+      },
+    ],
+    [
+      "a heading with introductory text",
+      { after: "<h2>Course 2 — <span>Cfu</span>: 8.00</h2>" },
     ],
     [
       "a wrapped dual label",
@@ -124,7 +142,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     ],
     ["a split heading", { after: "<h3><span>C</span>fu<br>8.00</h3>" }],
     ["a heading above its amount", { after: "<h2>Cfu</h2><p>8.00</p>" }],
-    ["a single cell", { credits: credit + "<tr><th>Cfu: 8.00</th></tr>" }],
+    ["a single cell", { credits: `${credit}<tr><th>Cfu: 8.00</th></tr>` }],
     [
       "a heading visible only with scripting disabled",
       { before: `<noscript><h2>Cfu: 8.00</h2></noscript>${shift}` },
@@ -139,7 +157,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     );
     const normalized = await polimiHtmlNormalizer.normalizeForCapture?.(input);
     expect(normalized?.partial).toBe(true);
-    expect(normalized?.text).not.toContain('"field":"credits","credits":{');
+    expect(normalized?.text).not.toMatch(/"credits":\s*\{/);
     expect(
       (await computeFingerprints(input, polimiHtmlNormalizer))
         .normalizerVersion,
