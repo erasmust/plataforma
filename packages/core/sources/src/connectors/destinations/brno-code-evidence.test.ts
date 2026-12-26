@@ -13,6 +13,8 @@ const period = item("Winter semester");
 const credits = item("5 credits");
 const codeRow = (label: string, value: string) =>
   `<table><tr><th>${label}</th><td>${value}</td></tr></table>`;
+const dedicated = (value: string, attribute = 'data-field="code"') =>
+  `${codeRow("Credits", "5 credits")}<span ${attribute}>${value}</span>`;
 
 function card(body: string) {
   return {
@@ -31,6 +33,39 @@ async function extract(body: string) {
 }
 
 describe("I1-11 · Brno FIT course code evidence", () => {
+  it.each([
+    "Acad. year 9 example",
+    "Acad. year 2026",
+    "Acad. year 2026/27",
+    "Acad. year 2026/20270",
+    "Acad. year 2026/2027 example",
+    "Example Acad. year 2026/2027",
+  ])("requires the entire academic year slot for %s", async (label) => {
+    const body = summary(item("Bachelor") + item(label) + period + credits);
+    const result = await extract(body);
+    expect(result.fields.code).toBeNull();
+    expect(result.quotes).toEqual([]);
+    expect(result.qualityReport.reasons).toEqual(["missing:code"]);
+    expect(result.fields.period).toBe("Winter semester");
+    expect(result.fields.credits?.raw).toBe("5 credits");
+    const plain = body.replace('class="b-detail__annot"', "");
+    const { normalizer } = brnoFitConnector;
+    expect(await normalizer.normalize(result.input)).toBe(
+      await normalizer.normalize(card(plain)),
+    );
+  });
+
+  it("keeps a labelled code when the summary year has trailing prose", async () => {
+    const result = await extract(
+      summary(
+        item("SYN-B") + item("Acad. year 2026/2027 example") + period + credits,
+      ) + codeRow("Abbr.", "SYN-A"),
+    );
+    expect(result.fields.code).toBe("SYN-A");
+    expect(result.quotes.map((f) => f.text)).toEqual(["SYN-A"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+  });
+
   it.each([
     item("Bachelor") + period + credits,
     item("SYN-42") + year + period + credits,
@@ -74,6 +109,61 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     expect(a.normalizerVersion).toBe(normalizer.version);
     expect(b.normalizerVersion).toBe(normalizer.version);
     expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+  });
+
+  it.each(['data-field="code"', 'class="course-abbr"', 'class="course-code"'])(
+    "detects loss of %s without tracking paths or staff in AR-13",
+    async (attribute) => {
+      const { normalizer } = brnoFitConnector;
+      const body = dedicated("SYN_A", attribute);
+      const plain = dedicated("SYN_A", "");
+      const result = await extract(body);
+      expect(result.fields.code).toBe("SYN_A");
+      expect(result.quotes.map((f) => f.text)).toEqual(["SYN_A"]);
+      expect((await extract(plain)).fields.code).toBeNull();
+      const a = await computeFingerprints(result.input, normalizer);
+      const b = await computeFingerprints(card(plain), normalizer);
+      expect(a.normalizerVersion).toBe(normalizer.version);
+      expect(b.normalizerVersion).toBe(normalizer.version);
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+      for (const name of ["SyntheticStaffA", "SyntheticStaffB"]) {
+        const moved = card(
+          `<div class="course-staff">${name}</div><section>${dedicated("SYN_A", `${attribute} id="${name}"`)}</section>`,
+        );
+        const fp = await computeFingerprints(moved, normalizer);
+        expect(fp.fileSha256).not.toBe(a.fileSha256);
+        expect(fp.normalizedTextSha256).toBe(a.normalizedTextSha256);
+        expect(fp.normalizerVersion).toBe(normalizer.version);
+        expect(await normalizer.normalize(moved)).not.toContain(name);
+      }
+    },
+  );
+
+  it("does not promote a redacted selector or a placeholder to code evidence", async () => {
+    const { normalizer } = brnoFitConnector;
+    for (const value of ["Lecturer: SyntheticStaff", "TBD"]) {
+      const result = await extract(dedicated(value));
+      expect(result.fields.code).toBeNull();
+      const text = await normalizer.normalize(result.input);
+      expect(text).toBeTruthy();
+      expect(text).not.toContain("SyntheticStaff");
+      expect(text).toBe(await normalizer.normalize(card(dedicated(value, ""))));
+    }
+  });
+
+  it("keeps damaged coverage partial without fingerprinting the contact", async () => {
+    const { normalizer } = brnoFitConnector;
+    const damaged = (name: string) =>
+      card(dedicated(`SYN_A ${name}@example.invalid`));
+    const a = await computeFingerprints(damaged("first"), normalizer);
+    const b = await computeFingerprints(damaged("second"), normalizer);
+    expect(a.normalizerVersion).toBe(`${normalizer.version}+partial`);
+    expect(b.normalizerVersion).toBe(a.normalizerVersion);
+    expect(b.fileSha256).not.toBe(a.fileSha256);
+    expect(b.normalizedTextSha256).toBe(a.normalizedTextSha256);
+    expect(await normalizer.normalize(damaged("second"))).not.toContain(
+      "example.invalid",
+    );
   });
 
   it.each([
@@ -124,6 +214,12 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     );
     expect(result.fields.code).toBeNull();
     expect(result.fragments).toEqual([]);
+    const text = await brnoFitConnector.normalizer.normalize(result.input);
+    // Both literals remain in the visible document, neither is code evidence.
+    expect(text?.match(/ZZ-SYN-[AB]/g)?.sort()).toEqual([
+      "ZZ-SYN-A",
+      "ZZ-SYN-B",
+    ]);
   });
 
   it.each(["before", "inside"])(
