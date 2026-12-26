@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.9";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.10";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -93,12 +93,6 @@ const ACTIVITY_CONDITION = new RegExp(
   String.raw`,\s+(?:(?:the|die|das)\s+)?${ACTIVITY.source}\b`,
   "i",
 );
-// "durch" can also introduce a method. Require a known activity to
-// complete the sentence, with no free text after it.
-const ATTRIBUTION = new RegExp(
-  String.raw`\b(?:by|von|durch(?!\s+${ACTIVITY.source}\.$))\b`,
-  "i",
-);
 const ACADEMIC_TOPICS = new RegExp(
   String.raw`^${TOPIC.source}(?:, ${TOPIC.source})* und ${TOPIC.source}\.$`,
 );
@@ -106,19 +100,21 @@ const PRACTICAL_WORK = new RegExp(
   String.raw`^Im Praktikum werden ${TOPIC.source} (?:geprüft|getestet|analysiert|entwickelt)\.$`,
 );
 
-function independentAcademicSentence(line: string) {
-  const subject =
-    /^(?:(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+|(?:Thema|Topic)\s*:\s+)/i.exec(
-      line,
-    );
-  if (!subject || !/[.!?]$/.test(line)) return false;
-  // An academic subject can still introduce the person teaching the course.
-  // Keep attribution clauses and possible personal names under the guard.
-  const body = line.slice(subject[0].length);
-  return (
-    !ATTRIBUTION.test(body) && !/\p{Lu}[\p{L}\p{M}'’-]*\s+\p{Lu}/u.test(body)
-  );
-}
+// Within a staff block even a complete sentence about the module can name
+// its teacher. Account for the whole predicate, object and optional method.
+const STUDY_OBJECT = `(?:${TOPIC.source}|Modelle|Ergebnisse|Kompetenzen|data (?:structures|models)|algorithms|design patterns|models|results|skills)`;
+const STUDY_ACTION =
+  /(?:entwerfen|testen|prüfen|validieren|analysieren|entwickeln|design|test|validate|analyse|develop|study)/;
+const STUDENT_WORK = new RegExp(
+  `^(?:(?:Die )?Studierenden?|(?:The )?Students) (?:${STUDY_ACTION.source}(?: (?:und|and) ${STUDY_ACTION.source})? (?:(?:die|the) )?${STUDY_OBJECT}|lernen durch ${ACTIVITY.source}|learn by (?:doing|practising|experimenting))\\.$`,
+  "i",
+);
+const MODULE_TOPIC = new RegExp(
+  `^(?:(?:Thema|Topic): |The module (?:covers|includes|introduces) |Das Modul (?:vermittelt|behandelt|umfasst) )${STUDY_OBJECT}(?: durch ${ACTIVITY.source})?\\.$`,
+  "i",
+);
+const GERMAN_NOTICE =
+  /^(?:Only )?the German (?:text|version)(?: of (?:this|the) (?:module )?description(?: as part of the study regulations)?)?(?: alone)? (?:takes precedence|is legally binding)\.$/i;
 
 // The same local vocabulary can raise a doubt in prose. Only a dedicated
 // field can use it to establish a further language.
@@ -444,7 +440,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       GUARDED_LANGUAGE_FIELD.test(line) ||
       GUARDED_CONDITION.test(line) ||
       guardedSubstitution(line) ||
-      independentAcademicSentence(line),
+      STUDENT_WORK.test(line) ||
+      MODULE_TOPIC.test(line) ||
+      GERMAN_NOTICE.test(line),
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line, inLanguageSection) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||

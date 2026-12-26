@@ -242,7 +242,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.9");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.10");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -268,7 +268,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.9");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.10");
   });
 
   it.each([
@@ -1810,6 +1810,87 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     expect(result.fields.learningOutcomes).toBe(outcome);
     expect(result.fields.languages).toEqual(["Deutsch", "Englisch"]);
     expect(result.qualityReport.needsReview).toBe(false);
+  });
+
+  it.each([
+    ["GuardNamedCoordinator", "The module coordinator is Ficticio."],
+    ["GuardLecturerNamed", "The module lecturer is Ficticio de prueba."],
+    ["GuardGermanCoordinator", "Das Modul betreut Ficticio."],
+    ["GuardActivityObject", "Students study Ficticio."],
+    ["GuardActivityTail", "The module covers data structures with Ficticio."],
+    ["GuardActivityMethod", "Students learn by doing with Ficticio."],
+    ["GuardTopic", "Topic: Ficticio."],
+  ])(
+    "%s excludes the entire attribution and keeps independent work",
+    async (_, row) => {
+      const german = row.startsWith("Das Modul");
+      const work = german
+        ? "Das Modul vermittelt Kompetenzen durch Übungen."
+        : "The module covers data structures.";
+      const pages = [
+        [
+          ...start.slice(0, -1),
+          ...(german
+            ? ["Lehr- und Lernformen", "Modulverantwortliche:"]
+            : ["Teaching and learning methods", "Responsible lecturer:"]),
+          "Ficticio Uno",
+          "Lehrsprache: Englisch",
+          row,
+          work,
+          ...end,
+        ],
+      ];
+      const { result, projection, fingerprint } = await checkPdfEvidence(
+        pages,
+        "languages",
+        [{ page: 1, text: "Englisch" }],
+      );
+      expect(result.fields.title).toBe("Software Technology");
+      expect(projection?.text).toContain(work);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(fingerprint.normalizerVersion).toBe(
+        normalizer.version + "+partial",
+      );
+      const renamed = await computeFingerprints(
+        {
+          ...source,
+          bytes: buildSyntheticPdf({
+            pages: pages.map((lines) =>
+              lines.map((line) => line.replaceAll("Ficticio", "Fabulado")),
+            ),
+            author: "Ficticio Metadata",
+          }),
+        },
+        normalizer,
+      );
+      expect(renamed.fileSha256).not.toBe(fingerprint.fileSha256);
+      expect(renamed.normalizedTextSha256).toBe(
+        fingerprint.normalizedTextSha256,
+      );
+    },
+  );
+
+  it("GuardLegitBy keeps a complete method without releasing later staff", async () => {
+    const method = "Students learn by doing.";
+    const { projection } = await checkPdfEvidence(
+      [
+        [
+          ...staffSection,
+          "Lehrsprache: Englisch",
+          method,
+          "Ficticio Dos",
+          ...end,
+        ],
+      ],
+      "languages",
+      [
+        { page: 1, text: "Englisch" },
+        { page: 1, text: method },
+      ],
+    );
+    expect(projection?.text).toContain(method);
+    expect(projection?.partial).toBe(true);
   });
 
   it.each([
