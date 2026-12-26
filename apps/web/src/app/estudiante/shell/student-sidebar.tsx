@@ -15,6 +15,7 @@ import { MenuPopover } from "./menu-popover";
 import {
   ACCOUNT_SECURITY_PATH,
   isNavItemActive,
+  openPage,
   STUDENT_BAR_KEYS,
   STUDENT_CONTEXT_PATH,
   STUDENT_HOME_PATH,
@@ -22,7 +23,7 @@ import {
   type StudentNavKey,
   sectionCurrent,
 } from "./navigation";
-import { Notices, ProposalCard, ReviewBadge } from "./sidebar-foot";
+import { Notices, PageCount, ProposalCard, ReviewBadge } from "./sidebar-foot";
 import type { SidebarLive } from "./sidebar-live";
 import { useCanGoBack, useSlim } from "./sidebar-state";
 
@@ -37,7 +38,8 @@ const ICON_PROPS = {
   strokeLinejoin: "round",
 } as const;
 
-const ICONS: Record<StudentNavKey, ReactNode> = {
+/** Only the sections have one; their pages are listed by name. */
+const ICONS: Partial<Record<StudentNavKey, ReactNode>> = {
   home: (
     <svg {...ICON_PROPS} aria-hidden="true">
       <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />
@@ -273,15 +275,21 @@ function SidebarContent({
   const sections = navigation.filter((item) => !item.parent);
 
   function link(item: StudentNavItem) {
-    const onPage = isNavItemActive(pathname, item.href);
-    const active =
-      onPage || (item.root ? isNavItemActive(pathname, item.root) : false);
-    const open = sectionCurrent(pathname, item, navigation) !== undefined;
+    const section = navigation.find((other) => other.key === item.parent);
+    const child = openPage(pathname, item, navigation);
+    // The highlight goes to the page; its section is only in bold.
+    const current = section
+      ? openPage(pathname, section, navigation)?.key === item.key
+        ? "page"
+        : undefined
+      : sectionCurrent(pathname, item, navigation);
+    const active = current !== undefined && !child;
+    const open = current !== undefined;
     return (
       <Link
         href={item.href}
         onNavigate={onClose}
-        aria-current={onPage ? "page" : active ? "true" : undefined}
+        aria-current={current}
         title={slim ? t(item.key) : undefined}
         className={cn(
           rowClass(active || (slim && open)),
@@ -295,6 +303,11 @@ function SidebarContent({
         {item.key === "courses" ? (
           <Suspense fallback={null}>
             <ReviewBadge live={live} slim={slim} />
+          </Suspense>
+        ) : null}
+        {item.key === "saved" || item.key === "compare" ? (
+          <Suspense fallback={null}>
+            <PageCount live={live} page={item.key} />
           </Suspense>
         ) : null}
       </Link>
@@ -442,6 +455,76 @@ function SidebarContent({
   );
 }
 
+/**
+ * On a phone, the name of the open page, which lists the other pages of its
+ * section: they are only in the menu otherwise.
+ */
+function SectionPages({
+  navigation,
+  pathname,
+}: {
+  navigation: readonly StudentNavItem[];
+  pathname: string;
+}) {
+  const t = useTranslations("StudentShell");
+  const section = navigation.find(
+    (item) => !item.parent && sectionCurrent(pathname, item, navigation),
+  );
+  const children = navigation.filter((item) => item.parent === section?.key);
+  if (!section || children.length === 0) return null;
+  const open = openPage(pathname, section, navigation);
+  // A section without a first page of its own is one more of the list.
+  const pages = children.some((item) => item.first)
+    ? children
+    : [section, ...children];
+  const current = open ?? section;
+  return (
+    <MenuPopover
+      label={t("sectionPages", { section: t(section.key) })}
+      closeOn={pathname}
+      buttonClassName={cn(
+        "flex min-h-11 min-w-0 items-center gap-1.5 rounded-md pr-1 text-left",
+        FOCUS,
+      )}
+      button={
+        <>
+          <span className="truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+            {t(current.key)}
+          </span>
+          {open ? (
+            <span className="truncate text-[13px] text-muted-foreground">
+              {t(section.key)}
+            </span>
+          ) : null}
+          <svg
+            {...ICON_PROPS}
+            width={16}
+            height={16}
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <path d="M7 10l5 5 5-5" />
+          </svg>
+        </>
+      }
+    >
+      {(close) =>
+        pages.map((item) => (
+          <Link
+            key={item.key}
+            href={item.href}
+            onNavigate={close}
+            aria-current={item.key === current.key ? "page" : undefined}
+            className={cn(rowClass(item.key === current.key), "min-h-11")}
+          >
+            {t(item.key)}
+          </Link>
+        ))
+      }
+    </MenuPopover>
+  );
+}
+
 /** Phone bar with the main sections and the button that opens the drawer. */
 function BottomBar({
   navigation,
@@ -525,6 +608,7 @@ export function StudentSidebar(props: SidebarProps) {
         panel.close();
         // The profile and the security page are inside the closed account menu.
         (
+          desktop.querySelector<HTMLElement>('nav a[aria-current="page"]') ??
           desktop.querySelector<HTMLElement>("nav a[aria-current]") ??
           desktop.querySelector<HTMLElement>("button[popovertarget]")
         )?.focus();
@@ -558,6 +642,13 @@ export function StudentSidebar(props: SidebarProps) {
     return () => observer.disconnect();
   }, []);
 
+  const hasPages = props.navigation.some(
+    (item) =>
+      !item.parent &&
+      sectionCurrent(pathname, item, props.navigation) &&
+      props.navigation.some((other) => other.parent === item.key),
+  );
+
   // Close the drawer after navigating.
   useEffect(() => {
     if (pathname) drawer.current?.close();
@@ -565,14 +656,19 @@ export function StudentSidebar(props: SidebarProps) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-surface px-4 py-[3px] lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center gap-3 border-b bg-surface px-4 py-[3px] lg:hidden">
         <Link
           href={STUDENT_HOME_PATH}
           className={cn("flex min-h-11 items-center rounded-md", FOCUS)}
         >
-          <Logotipo label={t("logoLabel")} width={104} height={26} />
+          {hasPages ? (
+            <Isotipo label={t("logoLabel")} size={26} />
+          ) : (
+            <Logotipo label={t("logoLabel")} width={104} height={26} />
+          )}
         </Link>
-        <div className="flex items-center gap-1">
+        <SectionPages navigation={props.navigation} pathname={pathname} />
+        <div className="ml-auto flex items-center gap-1">
           <CommandTrigger compact />
         </div>
       </div>

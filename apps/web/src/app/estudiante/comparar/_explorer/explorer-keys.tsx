@@ -410,9 +410,11 @@ export function ToggleLink({
 export function ViewTitle({
   view,
   sentence = false,
+  className: look = "text-display font-bold text-balance",
   children,
 }: {
   view: string;
+  className?: string;
   /** The title is the sentence of the search, whose parts are buttons. */
   sentence?: boolean;
   children: ReactNode;
@@ -439,11 +441,7 @@ export function ViewTitle({
       {children}
     </div>
   ) : (
-    <h1
-      ref={title}
-      tabIndex={-1}
-      className={`${className} text-display font-bold text-balance`}
-    >
+    <h1 ref={title} tabIndex={-1} className={`${className} ${look}`}>
       {children}
     </h1>
   );

@@ -1,6 +1,10 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
-import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
+import {
+  isFinalist,
+  type MobilityPeriod,
+  type ProposalBlock,
+} from "@ea/mobility";
 import { madridDate } from "../../../lib/madrid-date";
 import {
   type OfferCall,
@@ -367,6 +371,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
           }
         : null,
       totals,
+      ...(isFinalist(interest) ? { finalist: true } : {}),
     };
   });
 

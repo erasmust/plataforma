@@ -76,6 +76,27 @@ export function ReviewBadge({ live, slim }: LiveProps & { slim: boolean }) {
   return <Count value={count} label={t("toReview", { count })} slim={slim} />;
 }
 
+/** How many destinations a page of Destinos holds. */
+export function PageCount({
+  live,
+  page,
+}: LiveProps & { page: "saved" | "compare" }) {
+  const t = useTranslations("StudentShell");
+  const data = use(live);
+  const count = page === "saved" ? data?.saved : data?.finalists;
+  // One alone cannot be put side by side.
+  if (!count || (page === "compare" && count < 2)) return null;
+  return (
+    <span className="text-[13px] font-normal text-muted-foreground [font-variant-numeric:tabular-nums]">
+      {count}
+      <span className="sr-only">
+        {" "}
+        {t(page === "saved" ? "savedCount" : "compareCount", { count })}
+      </span>
+    </span>
+  );
+}
+
 function Count({
   value,
   label,

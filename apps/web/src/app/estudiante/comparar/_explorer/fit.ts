@@ -27,6 +27,8 @@ export type FitCell = {
   titles: string[];
   /** Questions for coordination, never counted without evaluation. */
   doubts: number;
+  /** Those questions, as the analysis words them. */
+  questions: string[];
   needsReview: boolean;
   /** The link opens a result older than the current selection. */
   previous: boolean;
@@ -86,6 +88,80 @@ export type CourseFitInput = {
   evidence: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
+/** What a chosen course looks like where nothing was analysed. */
+export const unknownCell = (courseId: string): FitCell => ({
+  courseId,
+  status: "sin_analisis",
+  href: null,
+  titles: [],
+  doubts: 0,
+  questions: [],
+  needsReview: false,
+  previous: false,
+});
+
+export type Pending = {
+  /** Open questions, each once, with the courses that raise it. */
+  questions: { message: string; courses: string[]; href: string | null }[];
+  /** Chosen courses that are conditional for a rule, without a question. */
+  conditional: string[];
+  /** Chosen courses its analysis found nothing for. */
+  uncovered: string[];
+  /** Chosen courses it could not evaluate. */
+  unread: string[];
+  total: number;
+};
+
+/**
+ * What is still to be checked in a destination, or null without a complete
+ * and current analysis: then the number would look like an answer.
+ */
+export function pendingOf(
+  fit: Pick<CourseFit, "courses" | "byDestination" | "outdated">,
+  destinationId: string,
+): Pending | null {
+  const cells = fit.byDestination.get(destinationId);
+  if (!cells?.length || fit.outdated.has(destinationId)) return null;
+  if (
+    cells.some(
+      (c) =>
+        c.previous ||
+        c.needsReview ||
+        c.status === "sin_analisis" ||
+        c.status === "analizando" ||
+        c.status === "fallido",
+    )
+  )
+    return null;
+  const byMessage = new Map<string, Pending["questions"][number]>();
+  const conditional: string[] = [];
+  const uncovered: string[] = [];
+  const unread: string[] = [];
+  cells.forEach((cell, i) => {
+    const course = fit.courses[i];
+    const title = course?.title || course?.code || "";
+    if (cell.status === "condicional" && cell.questions.length === 0)
+      conditional.push(title);
+    if (cell.status === "sin_cubrir") uncovered.push(title);
+    if (cell.status === "sin_evaluar") unread.push(title);
+    for (const message of cell.questions) {
+      const known = byMessage.get(message);
+      if (!known)
+        byMessage.set(message, { message, courses: [title], href: cell.href });
+      else if (!known.courses.includes(title)) known.courses.push(title);
+    }
+  });
+  const questions = [...byMessage.values()];
+  return {
+    questions,
+    conditional,
+    uncovered,
+    unread,
+    total:
+      questions.length + conditional.length + uncovered.length + unread.length,
+  };
+}
+
 export function courseFit(input: CourseFitInput): CourseFit {
   const { context } = input;
   const origin = new Map(input.originEditions.map((e) => [e.courseId, e]));
@@ -103,6 +179,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
       href: null,
       titles: [],
       doubts: 0,
+      questions: [],
       needsReview: false,
       previous: false,
     };
@@ -129,6 +206,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
         };
       case "bloque": {
         const { block } = result;
+        const open = a.isPartial ? [] : block.doubts.filter(isOpenQuestion);
         return {
           ...base,
           status: a.isPartial ? "sin_evaluar" : block.status,
@@ -136,7 +214,8 @@ export function courseFit(input: CourseFitInput): CourseFit {
           titles: block.destinationCourseEditionIds.flatMap(
             (id) => editions.get(id)?.title || [],
           ),
-          doubts: a.isPartial ? 0 : block.doubts.filter(isOpenQuestion).length,
+          doubts: open.length,
+          questions: open.map((d) => d.message),
           needsReview,
         };
       }

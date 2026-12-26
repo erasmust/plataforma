@@ -15,6 +15,9 @@ export type SidebarLive = {
     state: "draft" | "changes" | "saved";
     version: number;
   } | null;
+  /** Destinations saved and, among them, the finalists. */
+  saved: number;
+  finalists: number;
   /** What asks for something, whatever the next step of the home is. */
   now: AlertView[];
   /** News since the previous visit that ask for nothing. */
@@ -44,6 +47,8 @@ export function sidebarLive(home: StudentHome): SidebarLive {
             version: latest ?? 0,
           }
         : null,
+    saved: home.destinations.length,
+    finalists: home.destinations.filter((d) => d.finalist).length,
     // The home leaves out the alert that is its next step; here nothing is.
     now: alertsView({ ...home, nextStep: { rule: "anadir_destinos" } }),
     // Changed guides and near dates are already above.

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
 import { publicSourceLink } from "../../../equipo/source-link";
 import { DestinationArt } from "../../_home/destination-art";
 import { EvidenceRegion } from "../../_home/evidence-region";
@@ -24,7 +23,6 @@ import {
   MIN_COMPARED,
   ruleCourseKey,
 } from "./explorer";
-import { ExplorerComparison } from "./explorer-comparison";
 import { ContextSummary, ExplorerHead } from "./explorer-head";
 import { DestinationRows, ViewLink } from "./explorer-keys";
 import {
@@ -44,6 +42,7 @@ import {
   UnanalyzedList,
 } from "./explorer-table";
 import type { CourseFit } from "./fit";
+import { PAGE } from "./page-class";
 
 /**
  * The Explorer (M6-10, M6-20): search, filters, order and the destinations to
@@ -767,17 +766,12 @@ async function EmptyResults({
   );
 }
 
-/** The page sets its own margins: its panel reaches the edge. */
-export const PAGE =
-  "flex min-h-[calc(100dvh-52px)] flex-col gap-5 bg-surface px-4 pt-5 pb-28 sm:px-7 lg:min-h-dvh lg:px-9 lg:pt-7 lg:pb-12";
-
 export async function ExplorerViewSection({
   view,
   path,
   summary,
   fit,
   unread,
-  footer,
 }: {
   view: ExplorerView;
   path: string;
@@ -785,19 +779,9 @@ export async function ExplorerViewSection({
   fit: CourseFit;
   /** What could not be read: never shown as if there were nothing. */
   unread: { offer: boolean; own: boolean };
-  /** Notice under the comparison; the table says it in its own foot. */
-  footer?: ReactNode;
 }) {
   const t = await getTranslations("StudentExplorer");
   const q = view.query;
-  if (q.faceToFace)
-    return (
-      <div className={PAGE}>
-        <ExplorerComparison view={view} path={path} fit={fit} unread={unread} />
-        {footer}
-      </div>
-    );
-
   const analyzed = view.rows.filter((r) => r.analysis.kind !== "sin_analisis");
   const pending = view.rows.filter((r) => r.analysis.kind === "sin_analisis");
   const warned = summary.outsidePlan > 0 || summary.missingGuides > 0;

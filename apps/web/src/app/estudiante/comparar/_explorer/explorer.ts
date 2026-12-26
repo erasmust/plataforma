@@ -50,7 +50,14 @@ export type ExplorerAnalysis =
       href: string;
     }
   | {
-      kind: "a_revisar" | "sin_comparar" | "parcial" | "analizando" | "fallido";
+      kind:
+        | "a_revisar"
+        | "sin_comparar"
+        | "parcial"
+        | "analizando"
+        | "fallido"
+        /** Asked before the current selection of courses. */
+        | "anterior";
       href: string;
     }
   | { kind: "sin_analisis"; reason: ExplorerUnanalyzedReason };
@@ -151,6 +158,31 @@ export type ExplorerRow = {
 /** Three destinations still fit side by side on a phone. */
 export const MAX_COMPARED = 3;
 export const MIN_COMPARED = 2;
+
+/**
+ * The rows with today's figures only: what was analysed for another selection
+ * of courses is not compared, counted nor suggested.
+ */
+export function currentRows(
+  rows: readonly ExplorerRow[],
+  outdated: ReadonlyMap<string, string>,
+): ExplorerRow[] {
+  return rows.map((row) => {
+    const href = outdated.get(row.id);
+    return href ? { ...row, analysis: { kind: "anterior", href } } : row;
+  });
+}
+
+/** The finalists of the student, in their order (M6-25). */
+export function finalistIds(
+  rows: readonly Pick<ExplorerRow, "id" | "priority">[],
+): string[] {
+  return rows
+    .filter((r) => r.priority !== null && r.priority <= MAX_COMPARED)
+    .toSorted((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
+    .map((r) => r.id)
+    .slice(0, MAX_COMPARED);
+}
 
 export type ExplorerQuery = {
   q: string;
@@ -398,18 +430,25 @@ const isEnglish = (language: string) => {
   return n.startsWith("ingl") || n.startsWith("engl") || n === "en";
 };
 
+export type ExplorerSearchParams = Partial<
+  Record<
+    | "q"
+    | "filtro"
+    | "orden"
+    | "sentido"
+    | "imprescindibles"
+    | "destino"
+    | "elegidos"
+    | "vista"
+    | "cambios",
+    string | string[]
+  >
+>;
+
 /** Reads the URL query, ignoring anything unknown. */
-export function parseExplorerQuery(params: {
-  q?: string | string[];
-  filtro?: string | string[];
-  orden?: string | string[];
-  sentido?: string | string[];
-  imprescindibles?: string | string[];
-  destino?: string | string[];
-  elegidos?: string | string[];
-  vista?: string | string[];
-  cambios?: string | string[];
-}): ExplorerQuery {
+export function parseExplorerQuery(
+  params: ExplorerSearchParams,
+): ExplorerQuery {
   const one = (v: string | string[] | undefined) =>
     typeof v === "string" ? v : Array.isArray(v) ? (v[0] ?? "") : "";
   const filters = one(params.filtro)
@@ -452,7 +491,7 @@ export function forChosenCourses(
   };
 }
 
-/** The URL of the Explorer with a changed query. */
+/** The URL of the Explorer with a changed query; side by side is its own page. */
 export function explorerHref(
   path: string,
   query: ExplorerQuery,
@@ -466,13 +505,13 @@ export function explorerHref(
   if (next.reversed) params.set("sentido", "inverso");
   if (next.must.length) params.set("imprescindibles", next.must.join(","));
   if (next.selected) params.set("destino", next.selected);
-  if (next.compare.length) params.set("elegidos", next.compare.join(","));
-  if (next.faceToFace && next.compare.length >= MIN_COMPARED) {
-    params.set("vista", "comparar");
-    if (next.onlyChanges) params.set("cambios", "1");
-  }
+  // Side by side, no choice at all would bring the finalists back.
+  if (next.compare.length || next.faceToFace)
+    params.set("elegidos", next.compare.join(","));
+  if (next.faceToFace && next.onlyChanges) params.set("cambios", "1");
   const search = params.toString();
-  return search ? `${path}?${search}` : path;
+  const page = next.faceToFace ? `${path}/frente-a-frente` : path;
+  return search ? `${page}?${search}` : page;
 }
 
 /** The URL that orders by a column or, if it already does, turns it round. */
@@ -1184,5 +1223,63 @@ export function explorerAnswer(rows: readonly ExplorerRow[]): ExplorerAnswer {
     withCredits: found.length,
     results: results.length,
     best: top.length === 1 ? (top[0] ?? null) : null,
+  };
+}
+
+/**
+ * What a side-by-side view can say in one sentence. It only counts estimated
+ * credits, never which destination is better: `lead` needs every total proven
+ * over the same selection.
+ */
+export type ComparisonVerdict =
+  | { kind: "incompleto"; names: string[] }
+  | { kind: "distinta_base" | "ninguno" | "empate" }
+  | {
+      kind: "ventaja";
+      name: string;
+      /** The next one, and how many recommended credits fewer it has. */
+      other: string;
+      credits: string;
+      recommended: string;
+      total: string;
+      system: string;
+    };
+
+export function comparisonVerdict(
+  rows: readonly Pick<ExplorerRow, "name" | "analysis">[],
+): ComparisonVerdict {
+  const results = rows.flatMap(({ name, analysis: a }) =>
+    a.kind === "resultado" ? [{ name, ...a }] : [],
+  );
+  if (results.length < rows.length)
+    return {
+      kind: "incompleto",
+      names: rows
+        .filter((r) => r.analysis.kind !== "resultado")
+        .map((r) => r.name),
+    };
+  const sorted = results.toSorted(
+    (a, b) => Number(b.recommended) - Number(a.recommended),
+  );
+  const [first, second] = sorted;
+  if (!first || !second) return { kind: "incompleto", names: [] };
+  if (
+    results.some(
+      (r) =>
+        r.system !== first.system || Number(r.total) !== Number(first.total),
+    )
+  )
+    return { kind: "distinta_base" };
+  if (Number(first.recommended) === 0) return { kind: "ninguno" };
+  const gap = Number(first.recommended) - Number(second.recommended);
+  if (gap === 0) return { kind: "empate" };
+  return {
+    kind: "ventaja",
+    name: first.name,
+    other: second.name,
+    credits: String(Number(gap.toFixed(4))),
+    recommended: first.recommended,
+    total: first.total,
+    system: first.system,
   };
 }

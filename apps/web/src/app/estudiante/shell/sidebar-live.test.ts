@@ -87,6 +87,19 @@ describe("sidebarLive (M6-24)", () => {
     expect(sidebarLive({ ...base, proposal: null }).proposal).toBeNull();
   });
 
+  it("counts the saved destinations and their finalists (M6-25)", () => {
+    const base = home();
+    const [first] = base.destinations;
+    if (!first) throw new Error("destination");
+    expect(sidebarLive(base)).toMatchObject({ saved: 1, finalists: 0 });
+    expect(
+      sidebarLive({
+        ...base,
+        destinations: [{ ...first, finalist: true }, first],
+      }),
+    ).toMatchObject({ saved: 2, finalists: 1 });
+  });
+
   it("gives nothing to a visitor and never breaks the page", async () => {
     expect(await loadSidebarLive({ kind: "visitor" } as never)).toBeNull();
     expect(getStudentHome).not.toHaveBeenCalled();

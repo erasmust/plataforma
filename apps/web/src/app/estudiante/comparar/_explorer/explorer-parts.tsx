@@ -98,14 +98,19 @@ export async function Figure({
   const t = await getTranslations("StudentExplorer");
   const a = row.analysis;
   if (a.kind !== "resultado")
-    return (
-      <span
-        className={
-          size === "large"
-            ? "font-display text-md font-bold text-foreground"
-            : "text-sm text-muted-foreground"
-        }
-      >
+    return size === "large" ? (
+      <span className="flex flex-col gap-1.5">
+        <span className="text-[22px] leading-tight font-semibold tracking-[-0.03em] text-foreground md:text-[30px]">
+          {t("analysis", { kind: a.kind })}
+        </span>
+        <span className="text-sm text-pretty text-muted-foreground">
+          {a.kind === "sin_analisis"
+            ? t("unanalyzedShort", { reason: a.reason })
+            : t("analysisWhy", { kind: a.kind })}
+        </span>
+      </span>
+    ) : (
+      <span className="text-sm text-muted-foreground">
         {t("analysis", { kind: a.kind })}
       </span>
     );
@@ -126,19 +131,30 @@ export async function Figure({
       />
     </span>
   );
+  if (size === "large")
+    return (
+      <span className="flex flex-col">
+        <span className="text-[36px] leading-none font-semibold tracking-[-0.05em] text-foreground [font-variant-numeric:tabular-nums] md:text-[56px]">
+          {formatCredits(a.recommended)}
+        </span>{" "}
+        <span className="mt-1.5 mb-3.5 text-sm text-pretty text-muted-foreground">
+          {t("figureLarge", {
+            total: formatCredits(a.total),
+            system: a.system,
+            more: Number(a.open) > 0 ? "true" : "false",
+            open: formatCredits(a.open),
+          })}
+        </span>
+        {bar}
+      </span>
+    );
   return (
-    <span
-      className={
-        size === "large" ? "flex flex-col gap-2" : "flex items-center gap-2.5"
-      }
-    >
+    <span className="flex items-center gap-2.5">
       <span className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
-        <span
-          className={`font-semibold text-foreground [font-variant-numeric:tabular-nums] ${size === "large" ? "font-display text-[clamp(32px,5vw,52px)] leading-none" : "text-base"}`}
-        >
+        <span className="text-base font-semibold text-foreground [font-variant-numeric:tabular-nums]">
           {formatCredits(a.recommended)}
         </span>
-        <span className={size === "large" ? "" : "md:sr-only"}>
+        <span className="md:sr-only">
           {t("figureOf", { total: formatCredits(a.total), system: a.system })}
         </span>
       </span>

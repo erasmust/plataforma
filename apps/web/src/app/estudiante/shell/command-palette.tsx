@@ -197,13 +197,16 @@ function CommandDialog({
 
   const sectionCommands = useMemo<Command[]>(
     () => [
-      ...navigation.map((item) => ({
-        id: `nav:${item.key}`,
-        group: "secciones" as const,
-        label: nav(item.key),
-        href: item.href,
-        keywords: item.keywords ? t(item.keywords).split(" ") : [],
-      })),
+      ...navigation
+        // The first page of a section is at its same address.
+        .filter((item) => !item.first)
+        .map((item) => ({
+          id: `nav:${item.key}`,
+          group: "secciones" as const,
+          label: nav(item.key),
+          href: item.href,
+          keywords: item.keywords ? t(item.keywords).split(" ") : [],
+        })),
       {
         id: "nav:context",
         group: "secciones",

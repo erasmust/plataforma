@@ -1,9 +1,20 @@
+import {
+  EXPLORER_PATH,
+  FACE_PATH,
+  MAP_PATH,
+  SAVED_PATH,
+} from "../comparar/_explorer/paths";
+
 /**
  * The sidebar, drawer and command palette share the same routes (M7-04).
  */
 export type StudentNavKey =
   | "home"
   | "explorer"
+  | "table"
+  | "map"
+  | "saved"
+  | "compare"
   | "courses"
   | "deadlines"
   | "sources"
@@ -15,10 +26,15 @@ export type StudentNavItem = {
   href: string;
   /** Section this page belongs to; it is listed indented below it. */
   parent?: StudentNavKey;
+  /** The first page of its section, at the same address: only there. */
+  first?: boolean;
   /** The whole section, when `href` opens a page inside it. */
   root?: string;
   keywords?:
     | "explorerKeywords"
+    | "mapKeywords"
+    | "savedKeywords"
+    | "compareKeywords"
     | "coursesSectionKeywords"
     | "deadlinesKeywords"
     | "sourcesKeywords"
@@ -40,8 +56,27 @@ export function studentNavigation(
     { key: "home", href: STUDENT_HOME_PATH },
     {
       key: "explorer",
-      href: "/estudiante/comparar",
+      href: EXPLORER_PATH,
       keywords: "explorerKeywords",
+    },
+    { key: "table", href: EXPLORER_PATH, parent: "explorer", first: true },
+    {
+      key: "map",
+      href: MAP_PATH,
+      parent: "explorer",
+      keywords: "mapKeywords",
+    },
+    {
+      key: "saved",
+      href: SAVED_PATH,
+      parent: "explorer",
+      keywords: "savedKeywords",
+    },
+    {
+      key: "compare",
+      href: FACE_PATH,
+      parent: "explorer",
+      keywords: "compareKeywords",
     },
     {
       key: "courses",
@@ -87,14 +122,26 @@ export function sectionCurrent(
   section: StudentNavItem,
   navigation: readonly StudentNavItem[],
 ): "page" | "true" | undefined {
+  if (openPage(pathname, section, navigation)) return "true";
   if (isNavItemActive(pathname, section.href)) return "page";
-  if (section.root && isNavItemActive(pathname, section.root)) return "true";
-  return navigation.some(
-    (item) =>
-      item.parent === section.key && isNavItemActive(pathname, item.href),
-  )
+  return section.root && isNavItemActive(pathname, section.root)
     ? "true"
     : undefined;
+}
+
+/** The page of a section that is open, among the ones listed below it. */
+export function openPage(
+  pathname: string,
+  section: StudentNavItem,
+  navigation: readonly StudentNavItem[],
+): StudentNavItem | undefined {
+  return navigation.find(
+    (item) =>
+      item.parent === section.key &&
+      (item.first
+        ? normalize(pathname) === item.href
+        : isNavItemActive(pathname, item.href)),
+  );
 }
 
 function normalize(pathname: string): string {
@@ -111,7 +158,7 @@ export function isNavItemActive(pathname: string, href: string): boolean {
 /** Pages that reach every edge and set their own margins. */
 export function isEdgeToEdgePage(pathname: string): boolean {
   const path = normalize(pathname);
-  return path === STUDENT_HOME_PATH || path === "/estudiante/comparar";
+  return path === STUDENT_HOME_PATH || isNavItemActive(path, EXPLORER_PATH);
 }
 
 /**
@@ -126,7 +173,7 @@ export function isWideStudentPage(pathname: string): boolean {
     path === STUDENT_DOCUMENTS_PATH ||
     path === STUDENT_CONTEXT_PATH ||
     path === STUDENT_COURSES_PATH ||
-    path === "/estudiante/comparar" ||
+    isNavItemActive(path, EXPLORER_PATH) ||
     /^\/estudiante\/(analisis|propuestas)\/[^/]+$/.test(path)
   );
 }

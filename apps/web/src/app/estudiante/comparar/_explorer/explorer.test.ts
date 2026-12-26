@@ -215,7 +215,7 @@ describe("comparison and destinations left out (M6-20)", () => {
     const two = view({ elegidos: "bo,dr", vista: "comparar", cambios: "1" });
     expect(two.query.faceToFace).toBe(true);
     expect(explorerHref("/x", two.query, { selected: null })).toBe(
-      "/x?elegidos=bo%2Cdr&vista=comparar&cambios=1",
+      "/x/frente-a-frente?elegidos=bo%2Cdr&cambios=1",
     );
     // A row always opens the detail, and keeps what was chosen.
     expect(two.rows[0]?.href).toBe(

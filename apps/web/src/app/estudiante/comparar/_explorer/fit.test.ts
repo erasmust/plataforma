@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CourseFitInput, courseFit } from "./fit";
+import { type CourseFitInput, courseFit, pendingOf } from "./fit";
 
 const doubt = (code: string) =>
   ({
@@ -190,5 +190,74 @@ describe("courseFit (M6-20)", () => {
 
   it("has no cells for a destination without an analysis", () => {
     expect(run({ analyses: [] }).byDestination.size).toBe(0);
+  });
+});
+
+describe("pendingOf (M6-25)", () => {
+  const two = (over: Partial<CourseFitInput> = {}) =>
+    run({
+      context: {
+        id: "ctx",
+        originCourseIds: ["net", "os"],
+        updatedAt: new Date("2026-12-01T10:00:00Z"),
+      },
+      ...over,
+    });
+
+  it("counts a repeated question once, with every course that raises it", () => {
+    const ask = { ...doubt("practicas"), message: "¿Hay prácticas?" };
+    const fit = two({
+      analyses: [
+        analysis({
+          blocks: [
+            block({ status: "condicional", doubts: [ask] }),
+            block({
+              id: "b2",
+              status: "condicional",
+              originCourseEditionIds: ["o-os"],
+              doubts: [ask],
+            }),
+          ],
+        }),
+      ],
+    });
+    expect(pendingOf(fit, "bo")).toMatchObject({
+      questions: [
+        {
+          message: "¿Hay prácticas?",
+          courses: ["Redes I", "Sistemas Operativos"],
+        },
+      ],
+      total: 1,
+    });
+  });
+
+  it("keeps a condition without a question and a course without candidate", () => {
+    expect(
+      pendingOf(
+        two({
+          analyses: [analysis({ blocks: [block({ status: "condicional" })] })],
+        }),
+        "bo",
+      ),
+    ).toMatchObject({
+      questions: [],
+      conditional: ["Redes I"],
+      uncovered: ["Sistemas Operativos"],
+      total: 2,
+    });
+  });
+
+  it("gives no number without a complete, current and valid analysis", () => {
+    // «old» has no guide, so nobody has looked at it.
+    expect(pendingOf(run(), "bo")).toBeNull();
+    expect(pendingOf(two(), "nowhere")).toBeNull();
+    for (const over of [
+      { contextId: "another" },
+      { status: "needs_review" as const },
+      { status: "running" as const, blocks: [] },
+      { status: "failed" as const, blocks: [] },
+    ])
+      expect(pendingOf(two({ analyses: [analysis(over)] }), "bo")).toBeNull();
   });
 });

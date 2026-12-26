@@ -58,6 +58,8 @@ export type HomeDestination = {
   analysis: HomeDestinationAnalysis | null;
   /** Only when the latest analysis is completed or needs review. */
   totals: HomeDestinationTotals | null;
+  /** One of the three destinations the student compares (M6-25). */
+  finalist?: boolean;
 };
 
 export type HomeDestinationCourse = {

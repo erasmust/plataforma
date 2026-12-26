@@ -10,8 +10,10 @@ import {
 import { StatusIcon } from "../_home/status-icon";
 import { summarizeStudentContext } from "./context-summary";
 import {
+  isEdgeToEdgePage,
   isNavItemActive,
   isWideStudentPage,
+  openPage,
   STUDENT_BAR_KEYS,
   sectionCurrent,
   studentNavigation,
@@ -39,6 +41,34 @@ describe("student navigation", () => {
       "/estudiante/propuestas",
       "/estudiante/documentos",
     ]);
+  });
+
+  it("lists the pages of the destinations and marks one at a time (M6-25)", () => {
+    const navigation = studentNavigation();
+    const section = navigation.find((item) => item.key === "explorer");
+    if (!section) throw new Error("section");
+    expect(
+      navigation.filter((i) => i.parent === "explorer").map((i) => i.href),
+    ).toEqual([
+      "/estudiante/comparar",
+      "/estudiante/comparar/mapa",
+      "/estudiante/comparar/guardados",
+      "/estudiante/comparar/frente-a-frente",
+    ]);
+    for (const [path, key] of [
+      ["/estudiante/comparar", "table"],
+      ["/estudiante/comparar/", "table"],
+      ["/estudiante/comparar/mapa", "map"],
+      ["/estudiante/comparar/guardados", "saved"],
+      ["/estudiante/comparar/frente-a-frente", "compare"],
+    ] as const) {
+      expect(openPage(path, section, navigation)?.key).toBe(key);
+      expect(sectionCurrent(path, section, navigation)).toBe("true");
+      expect(isWideStudentPage(path)).toBe(true);
+      expect(isEdgeToEdgePage(path)).toBe(true);
+    }
+    expect(openPage("/estudiante", section, navigation)).toBeUndefined();
+    expect(isEdgeToEdgePage("/estudiante/comparar-otro")).toBe(false);
   });
 
   it("tells the open page from the section that contains it", () => {
