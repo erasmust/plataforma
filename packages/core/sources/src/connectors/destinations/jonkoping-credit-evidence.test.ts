@@ -89,6 +89,36 @@ describe("FU-04 · bilingual credit evidence", () => {
   const subtitle = "Nätverk: grundkurs, 9 högskolepoäng";
   const second = translation("Nätverk, 7,250 högskolepoäng");
 
+  it("stops at the next heading inside a wrapper without losing earlier lines", async () => {
+    const tail = "<h2>Other</h2><p>+ 2 hp</p>";
+    for (const body of [
+      `${marked()}<div>Detail${tail}</div>`,
+      `${marked()}<section>${marked()}${label("Other")}</section>`,
+    ]) {
+      expect((await inspect(body)).evidence).toEqual(retained());
+    }
+    for (const body of [
+      `${marked()}<div lang="sv">${plain(subtitle)}${tail}</div>`,
+      `${marked()}<p><span lang="sv">${subtitle}</span><br>Some note.</p>`,
+    ]) {
+      expect((await inspect(body)).evidence).toEqual(
+        withheld("conflicting_values", amount, "9 högskolepoäng"),
+      );
+    }
+  });
+
+  it("does not keep another declaration when a contiguous amount lacks a unit", async () => {
+    for (const body of [
+      `${marked()}${plain("Nätverk, 9")}<aside>högskolepoäng</aside>`,
+      `${marked()}${translation("Nätverk, 9")}${plain("högskolepoäng")}`,
+      `${marked(`${name}, 9`)}<h2>Allocation</h2><dl><dt>Credits</dt><dd>${amount}</dd></dl>`,
+    ]) {
+      expect((await inspect(body)).evidence).toEqual(
+        withheld("unlocatable_evidence"),
+      );
+    }
+  });
+
   it.each([
     "+ 2 hp",
     "<div>+ 2 hp<p>Detail</p></div>",
