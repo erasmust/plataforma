@@ -3,7 +3,6 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatBalanceCredits } from "../../_home/destinations";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
-import { ProposalExportButton } from "../proposal-export-button";
 import type { DraftCheck } from "./checks";
 import type { ProposalFrame } from "./frame";
 import { SaveVersionButton } from "./save-version-button";
@@ -204,28 +203,15 @@ export async function ProposalSummary({
               </span>
             ) : null}
           </p>
-          <div className="grid gap-2 [&_button]:w-full">
-            <SaveVersionButton
-              key={draftId}
-              draftId={draftId}
-              revision={revision}
-              unchangedSince={
-                frame.state.kind === "guardado" ? frame.state.version : null
-              }
-            />
-            {frame.lastVersion ? (
-              <ProposalExportButton
-                versionId={frame.lastVersion.id}
-                versionNumber={frame.lastVersion.number}
-                filename={frame.lastVersion.filename}
-                appearance="home"
-              />
-            ) : (
-              <p className="text-sm text-pretty text-muted-foreground">
-                {t("pdfNeedsVersion")}
-              </p>
-            )}
-          </div>
+          <SaveVersionButton
+            key={draftId}
+            draftId={draftId}
+            revision={revision}
+            unchangedSince={
+              frame.state.kind === "guardado" ? frame.state.version : null
+            }
+            lastVersion={frame.lastVersion}
+          />
         </div>
         <p className="border-t pt-4 text-xs text-pretty text-muted-foreground @xl:col-span-2">
           <span className="font-semibold text-foreground">

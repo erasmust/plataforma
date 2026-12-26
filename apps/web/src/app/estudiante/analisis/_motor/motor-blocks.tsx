@@ -198,15 +198,29 @@ async function Row({ row }: { row: MotorRow }) {
   );
 }
 
-async function Quotes({ citations }: { citations: MotorCitation[] }) {
+/** The literal quote leads; the bar tells the two guides apart. */
+const QUOTE_BAR = {
+  origen: "border-accent-text",
+  destino: "border-coral",
+} as const;
+
+async function Quotes({
+  citations,
+  side,
+}: {
+  citations: MotorCitation[];
+  side?: MotorSide["side"];
+}) {
   const t = await getTranslations("StudentMotorBlocks");
   return (
-    <ol className="flex flex-col divide-y">
+    <ol className="flex flex-col gap-5">
       {citations.map((c) => (
-        <li key={c.n} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+        <li key={c.n} className="flex gap-3">
           <CitationNumber n={c.n} />
-          <span className="flex min-w-0 flex-col gap-1">
-            <blockquote className="text-ink-quote wrap-break-word">
+          <span
+            className={`flex min-w-0 flex-col gap-1 border-l-[3px] pl-3 ${side ? QUOTE_BAR[side] : "border-border-strong"}`}
+          >
+            <blockquote className="text-md leading-snug wrap-break-word text-ink-quote">
               {t("quote", { text: c.quotedText })}
             </blockquote>
             {c.href ? (
@@ -274,7 +288,7 @@ async function Guide({
       </figcaption>
       <div className="flex-1 px-4 py-4">
         {side.citations.length > 0 ? (
-          <Quotes citations={side.citations} />
+          <Quotes citations={side.citations} side={side.side} />
         ) : (
           <p className="text-sm text-muted-foreground">{t("noQuote")}</p>
         )}
@@ -333,13 +347,17 @@ async function FaceToFace({
         ))}
       </div>
       <div className="flex flex-col gap-3 px-1 pt-5 pb-1">
-        <div className="flex flex-wrap items-baseline gap-x-3">
+        <div className="flex flex-col gap-0.5">
           <h3 className="font-display text-base font-semibold text-foreground">
             {t("readingLayer")}
           </h3>
-          <span className="text-xs text-muted-foreground">
-            {t("readingKind")}
-          </span>
+          {/* Without a verified quote there is nothing to vouch for. */}
+          {detail.reading.kind !== "apagada" &&
+          detail.reading.items.length > 0 ? (
+            <p className="text-sm text-pretty text-muted-foreground">
+              {t("readingKind")}
+            </p>
+          ) : null}
         </div>
         {detail.reading.kind === "apagada" ? (
           <p className="text-sm">{t("readingOff")}</p>

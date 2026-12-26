@@ -4,7 +4,7 @@ import { DoubtList, RuleList } from "./motor-blocks";
 
 /**
  * States of the Motor around the blocks (M6-09, block 4; ficha section 5):
- * the skeleton while it analyses, the failed note and the checks that apply
+ * the skeleton while the page loads, the failed note and the checks that apply
  * to the whole proposal.
  */
 

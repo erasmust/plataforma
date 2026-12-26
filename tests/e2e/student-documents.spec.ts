@@ -193,6 +193,13 @@ test("versions from deleted drafts stay searchable and accessible across viewpor
   await expect(
     detail.getByRole("list", { name: "Asignaturas de origen" }),
   ).toHaveCount(2);
+  // Each course keeps the credits it was saved with.
+  await expect(
+    detail
+      .getByRole("listitem")
+      .filter({ hasText: "Statistical Learning" })
+      .getByText("12 ECTS", { exact: true }),
+  ).toBeVisible();
   for (const [width, height] of [
     [1440, 1000],
     [390, 844],
@@ -340,7 +347,9 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     bar
-      .getByRole("button", { name: "PDF NO OFICIAL de la versión v4" })
+      .getByRole("button", {
+        name: "Descargar PDF de la versión v4 (NO OFICIAL)",
+      })
       .click(),
   ]);
   const pdf = readFileSync(await download.path()).toString("latin1");

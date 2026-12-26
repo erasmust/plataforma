@@ -2,14 +2,28 @@ import type { ProposalVersionRecord } from "@ea/mobility";
 import { proposalPdfFilename } from "../propuestas/pdf-filename";
 import { normalizeText } from "../shell/commands";
 
-type Course = { title: string; code: string };
+type Course = {
+  title: string;
+  code: string;
+  creditsValue: string;
+  creditsSystem: string;
+};
 type Saved = Pick<
   ProposalVersionRecord,
   "id" | "versionNumber" | "destinationInstitutionId" | "snapshot"
 >;
 
-function course({ title, code }: Course, position: number) {
-  return { title, code, position };
+function course(
+  { title, code, creditsValue, creditsSystem }: Course,
+  position: number,
+) {
+  return {
+    title,
+    code,
+    credits: creditsValue,
+    system: creditsSystem,
+    position,
+  };
 }
 
 /**

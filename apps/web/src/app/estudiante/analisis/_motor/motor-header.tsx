@@ -76,7 +76,8 @@ export async function MotorHeaderView({
     );
   if (header.guideYears.length > 0)
     facts.push(t("guides", { years: header.guideYears.join(" · ") }));
-  if (header.ai) facts.push(t(header.ai === "activa" ? "aiOn" : "aiOff"));
+  // The automatic reading is explained beside it; here only its absence is.
+  if (header.ai === "apagada") facts.push(t("readingOff"));
   if (s.kind === "completado" || s.kind === "a_revisar")
     facts.push(t("rules", { count: header.rules }));
 
@@ -86,20 +87,21 @@ export async function MotorHeaderView({
         aria-label={t("routeLabel")}
         className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
       >
-        <Link href="/estudiante/analisis" className={crumb}>
-          {t("routeRoot")}
-        </Link>
-        <span className="flex min-w-0 items-center gap-x-2">
-          <span aria-hidden="true">/</span>
-          <Link href={header.route.href} className={crumb}>
-            {header.route.code
-              ? t("routeDestination", {
-                  destination: header.route.destination,
-                  code: header.route.code,
-                })
-              : header.route.destination}
+        {/* The slash stays with the first link, so no line starts with it. */}
+        <span className="flex items-center gap-x-2">
+          <Link href="/estudiante/analisis" className={crumb}>
+            {t("routeRoot")}
           </Link>
+          <span aria-hidden="true">/</span>
         </span>
+        <Link href={header.route.href} className={`min-w-0 ${crumb}`}>
+          {header.route.code
+            ? t("routeDestination", {
+                destination: header.route.destination,
+                code: header.route.code,
+              })
+            : header.route.destination}
+        </Link>
       </nav>
 
       <header className="flex flex-col gap-4">

@@ -118,7 +118,7 @@ export function DocumentBrowser({
         </button>
         <p
           role="status"
-          className={`text-sm empty:hidden ${source === "row" ? "col-span-full px-3 pb-2" : "min-w-0 flex-1"} ${failed ? "text-destructive" : "text-accent-text"}`}
+          className={`text-sm empty:hidden ${source === "row" ? "col-span-full px-3 pb-2" : "basis-full"} ${failed ? "text-destructive" : "text-accent-text"}`}
         >
           {failed
             ? t("failed", args)
@@ -276,12 +276,12 @@ export function DocumentBrowser({
             ref={detail}
             aria-labelledby="document-heading"
             tabIndex={-1}
-            className="min-w-0 scroll-my-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring"
+            className="min-w-0 scroll-my-24 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring"
           >
-            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-              {action(selected, "detail")}
-            </div>
-            <DocumentDetail item={selected} />
+            <DocumentDetail
+              item={selected}
+              action={action(selected, "detail")}
+            />
             <button
               type="button"
               onClick={() => {

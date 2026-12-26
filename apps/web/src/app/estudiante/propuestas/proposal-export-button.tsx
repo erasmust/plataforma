@@ -19,8 +19,11 @@ export function ProposalExportButton({
   versionNumber: number;
   /** Home has only the version number and keeps its existing generic name. */
   filename?: string;
-  /** "home": the canvas card button, «PDF NO OFICIAL», with the message below. */
-  appearance?: "table" | "home";
+  /**
+   * "home": the canvas card button, «PDF NO OFICIAL», with the message below.
+   * "card": the label of the versions list, as wide as its card.
+   */
+  appearance?: "table" | "card" | "home";
 }) {
   const t = useTranslations("StudentProposals");
   const [working, setWorking] = useState(false);
@@ -51,7 +54,7 @@ export function ProposalExportButton({
 
   return (
     <div
-      className={`flex flex-col gap-1 ${appearance === "home" ? "items-start" : "items-end"}`}
+      className={`flex flex-col gap-1 ${appearance === "table" ? "items-end" : "items-start"}`}
     >
       {appearance === "home" ? (
         <Button
@@ -77,11 +80,11 @@ export function ProposalExportButton({
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size={appearance === "card" ? "default" : "sm"}
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfNamed", { number: versionNumber })}
-          className="min-h-11 bg-surface md:min-h-9"
+          className={`min-h-11 bg-surface ${appearance === "card" ? "w-full md:min-h-10" : "md:min-h-9"}`}
         >
           {working ? t("exportPdfWorking") : t("exportPdf")}
         </Button>
