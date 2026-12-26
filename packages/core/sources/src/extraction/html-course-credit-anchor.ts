@@ -1,33 +1,69 @@
 import type { HTMLElement } from "node-html-parser";
 import { type DefaultTreeAdapterTypes, html, parse } from "parse5";
 import type { HtmlCreditRule } from "./html-credit-declarations.ts";
-import { matchesEmbeddedLabel, normalizePiiLabel } from "./pii.ts";
+import { normalizePiiLabel } from "./pii.ts";
 import type { KeyValuePair } from "./types.ts";
 
 type Element = DefaultTreeAdapterTypes.Element;
 
-// Keep inline wrappers transparent, but never combine a label with the
-// preceding cell, heading or block when looking for competing declarations.
+// Only layout breaks inside a single semantic label may split its words.
+// A new heading, cell or independent block always starts a fresh reading.
+const semanticLabel = /^(?:caption|dt|figcaption|h[1-6]|legend|td|th)$/;
+const layoutBreak = /^(?:br|div|p)$/;
 const declarationBoundary =
-  /^(?:address|article|aside|blockquote|br|caption|dd|div|dt|figcaption|footer|h[1-6]|header|hr|li|main|nav|p|pre|section|table|td|th|tr)$/;
+  /^(?:address|article|aside|blockquote|dd|footer|header|hr|li|main|nav|pre|section|table|tr)$/;
 
-function hasCreditDeclaration(text: string, rules: readonly HtmlCreditRule[]) {
-  // A standalone label can scope the following block. Else check only text
-  // before a separator or number, not a trailing unit in e.g. "Note: 5 CFU".
-  const parts = text.split(/[:：=–—\d-]+/);
-  const delimited = parts.length > 1;
-  if (delimited) parts.pop();
-  return parts.some((part) => {
-    const label = part.trim();
-    return (
-      label &&
-      rules.some(
-        ({ labelPattern }) =>
-          labelPattern?.test(label) ||
-          (delimited && matchesEmbeddedLabel(label, labelPattern)),
+function startsLabel(element: Element) {
+  return (
+    semanticLabel.test(element.tagName) ||
+    element.attrs.some(
+      ({ name, value }) =>
+        name === "role" && /^(?:heading|caption)$/i.test(value.trim()),
+    )
+  );
+}
+
+function hasCreditDeclaration(parts: string[], suffixes: RegExp[]) {
+  // A wrapper can start a label or split it mid-word. Keep both readings
+  // without enumerating every possible placement of spaces.
+  const boundaries = new Set<number>();
+  let text = "";
+  for (const part of parts) {
+    boundaries.add(text.length);
+    text += part.trim();
+  }
+  const hasAmount = /\d/.test(text);
+  let start = 0;
+  for (const { index, 0: separator } of text.matchAll(/[:：=–—\d-]+|$/g)) {
+    // A standalone label may govern the next block. Never reinterpret a
+    // trailing unit after a number (e.g. "Note: 5 CFU") as a second label.
+    if (!separator && start) break;
+    // Drop punctuation introducing the amount, keeping closing brackets
+    // that belong to a profile label such as "Credits (CFU / ECTS)".
+    let end = index;
+    while (
+      end > start &&
+      /[\s\p{Ps}\p{Pi}\p{Po}\p{Sm}]/u.test(text.charAt(end - 1))
+    )
+      end--;
+    while (start < end && /\s/.test(text.charAt(start))) start++;
+    const label = text.slice(start, end);
+    for (const pattern of suffixes) {
+      const match = pattern.exec(label);
+      if (!match) continue;
+      if (!match.index) return true;
+      // Embedded mentions in prose need an amount or a dangling separator.
+      if (
+        (hasAmount ||
+          (separator && index + separator.length === text.length)) &&
+        (boundaries.has(start + match.index) ||
+          /\W/.test(label.charAt(match.index - 1)))
       )
-    );
-  });
+        return true;
+    }
+    start = index + separator.length;
+  }
+  return false;
 }
 
 export type CourseCreditRow = {
@@ -100,22 +136,22 @@ function inspect(
   let invalid = false;
   const line: string[] = [];
 
-  // Captions and headings need not produce a structured pair. Inline
-  // elements may split a word or separate adjacent fields. Neither reading
-  // supplies evidence for the value, but either can veto the fallback.
-  function finishLine() {
-    if (!line.length) return;
-    if (
-      hasCreditDeclaration(line.join(""), rules) ||
-      (line.length > 1 && hasCreditDeclaration(line.join(" "), rules))
-    )
-      invalid = true;
-    line.length = 0;
+  // Keep the profile's end anchor so introductory prose can precede a
+  // declaration. These readings can only veto the fallback, never prove it.
+  const suffixes = rules.flatMap(({ labelPattern }) =>
+    labelPattern
+      ? [new RegExp(labelPattern.source.replace(/^\^/, ""), labelPattern.flags)]
+      : [],
+  );
+  function finish(parts: string[]) {
+    if (parts.length && hasCreditDeclaration(parts, suffixes)) invalid = true;
+    parts.length = 0;
   }
 
   function visit(
     node: Element | DefaultTreeAdapterTypes.Document,
     inBody: boolean,
+    scope?: string[],
   ): string {
     if (path.length > maxDepth) {
       invalid = true;
@@ -125,16 +161,24 @@ function inspect(
     let text = "";
     for (const child of node.childNodes) {
       if ("tagName" in child) {
-        const boundary = declarationBoundary.test(child.tagName);
-        if (boundary) finishLine();
+        const label = startsLabel(child);
+        const boundary = label || declarationBoundary.test(child.tagName);
+        const layout = layoutBreak.test(child.tagName);
+        // Inline labels still participate in their surrounding line.
+        let inner = boundary ? undefined : scope;
+        if (label || (!scope && child.tagName === "label")) inner = [];
+        if (boundary || layout) finish(line);
+        if (boundary && scope) finish(scope);
         path.push(++ordinal);
         text += visit(
           child,
           inBody ||
             (child.tagName === "body" && child.namespaceURI === html.NS.HTML),
+          inner,
         );
         path.pop();
-        if (boundary) finishLine();
+        if (boundary || layout) finish(line);
+        if (inner && inner !== scope) finish(inner);
       } else if (
         "value" in child &&
         !(scriptingEnabled && node.nodeName === "noscript")
@@ -145,8 +189,10 @@ function inspect(
           node.nodeName !== "script" &&
           node.nodeName !== "style" &&
           !("tagName" in node && sameElement(node, original.label))
-        )
+        ) {
           line.push(child.value);
+          scope?.push(child.value);
+        }
         if (!child.value.trim()) continue;
         const location = child.sourceCodeLocation;
         if (!location) invalid = true;
@@ -224,7 +270,7 @@ function inspect(
     return text;
   }
   visit(tree, false);
-  finishLine();
+  finish(line);
   if (invalid || labels !== 1 || !candidate || counts.get(candidate) !== 1)
     return;
   return { selector: candidate, absolutePath, positions: literals };
