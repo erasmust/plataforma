@@ -1,5 +1,6 @@
 import { listEditionSnapshotsByIds } from "@ea/catalog";
 import {
+  type AnalysisDetailRecord,
   getDestinationAnalysis,
   listOriginAnalysisEditions,
   selectOneCurrentEditionPerCourse,
@@ -10,6 +11,7 @@ import { listFragmentsByIds } from "@ea/sources";
 import type { Metadata } from "next";
 import { forbidden, notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { HomeNotice } from "../../_home/home-proposal";
 import { motorBlocks, proposalChecks } from "../_motor/blocks";
@@ -48,8 +50,6 @@ export default async function StudentAnalysisDetailPage({
     "/estudiante/analisis",
   );
   const { analysisId } = await params;
-  const { bloque } = await searchParams;
-
   const result = await getDestinationAnalysis(actor, analysisId);
   if (!result.ok) {
     if (result.error === "invalid") {
@@ -58,7 +58,36 @@ export default async function StudentAnalysisDetailPage({
     forbidden();
   }
 
-  const analysis = result.analysis;
+  // Authorised above, so a refusal keeps its status code; the rest streams.
+  const t = await getTranslations("StudentAnalysis");
+  return (
+    <Suspense
+      fallback={
+        <div role="status">
+          <span className="sr-only">{t("loading")}</span>
+          <MotorSkeleton />
+        </div>
+      }
+    >
+      <AnalysisDetail
+        actor={actor}
+        analysis={result.analysis}
+        searchParams={searchParams}
+      />
+    </Suspense>
+  );
+}
+
+async function AnalysisDetail({
+  actor,
+  analysis,
+  searchParams,
+}: {
+  actor: Awaited<ReturnType<typeof requireAccess>>;
+  analysis: AnalysisDetailRecord;
+  searchParams: DetailPageProps["searchParams"];
+}) {
+  const { bloque } = await searchParams;
   const editionIds = new Set<string>();
   const fragmentIds = new Set<string>();
   for (const block of analysis.blocks) {
@@ -188,11 +217,24 @@ export default async function StudentAnalysisDetailPage({
   const review = motorReview({ analysis, editions });
   const checks = proposalChecks(analysis);
   const running = analysis.status === "queued" || analysis.status === "running";
+  const row = blocks?.rows.find((r) => r.selected);
+  const canAdd =
+    blocks?.detail?.kind === "bloque" && blocks.detail.add !== null;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-8">
       <MotorHeaderView
         header={header}
+        courses={row ? (row.kind === "bloque" ? row.origin : [row.course]) : []}
+        // One filled button per page: a stale or failed analysis is asked
+        // for again, then the block in view is added, then the proposal.
+        mainAction={
+          analysis.status === "needs_review" || analysis.status === "failed"
+            ? "reanalyze"
+            : canAdd
+              ? null
+              : "proposal"
+        }
         analysisId={analysis.id}
         now={new Date()}
       />
@@ -212,11 +254,10 @@ export default async function StudentAnalysisDetailPage({
       {running ? <MotorSkeleton /> : null}
       {analysis.status === "failed" ? <MotorFailed /> : null}
 
-      {pipeline ? <MotorPipelineView pipeline={pipeline} /> : null}
-
       {blocks ? (
         <MotorBlocksView
           view={blocks}
+          origin={originRecord?.name ?? ""}
           destination={destinationRecord?.name ?? ""}
         />
       ) : null}
@@ -232,6 +273,8 @@ export default async function StudentAnalysisDetailPage({
       ) : null}
 
       <MotorProposalChecks rules={checks.rules} doubts={checks.doubts} />
+
+      {pipeline ? <MotorPipelineView pipeline={pipeline} /> : null}
 
       <HomeNotice />
     </div>

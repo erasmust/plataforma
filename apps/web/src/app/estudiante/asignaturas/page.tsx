@@ -42,7 +42,7 @@ export default async function StudentOriginCoursesPage() {
         >
           <Link
             href="/estudiante"
-            className="rounded-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-sm font-semibold md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("breadcrumbHome")}
           </Link>
@@ -52,14 +52,14 @@ export default async function StudentOriginCoursesPage() {
 
         <section
           aria-labelledby="no-profile-heading"
-          className="space-y-4 rounded-[14px] border border-border-strong bg-surface p-6 sm:p-10"
+          className="space-y-4 rounded-lg border bg-surface p-6 sm:p-10"
         >
-          <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
+          <p className="text-sm font-semibold text-accent-text">
             {t("noProfileKicker")}
           </p>
           <h1
             id="no-profile-heading"
-            className="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.13] font-medium tracking-[-0.025em] text-foreground"
+            className="font-display text-display font-semibold text-foreground"
           >
             {t("noProfileTitle")}
           </h1>
@@ -67,15 +67,12 @@ export default async function StudentOriginCoursesPage() {
             {t("noProfileBody")}
           </p>
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <Button
-              asChild
-              className="min-h-11 rounded-[8px] px-5 font-semibold"
-            >
+            <Button asChild className="min-h-11 px-5 font-semibold">
               <Link href="/estudiante/contexto">{t("noProfileCta")}</Link>
             </Button>
             <Link
               href="/estudiante"
-              className="rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t("backToHome")}
             </Link>

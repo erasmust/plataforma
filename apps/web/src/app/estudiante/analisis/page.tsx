@@ -7,11 +7,12 @@ import { getStudentContext, listDestinationInterests } from "@ea/mobility";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import { requireAccess } from "../../../lib/access";
 import { AnalyzedAt } from "../_home/analyzed-at";
 import { formatCredits } from "../_home/hero";
 import { HomeNotice } from "../_home/home-proposal";
-import { STATUS_TEXT, StatusIcon, TabBookmark } from "../_home/status-icon";
+import { STATUS_TEXT, StatusIcon } from "../_home/status-icon";
 import {
   type AnalysisListRow,
   analysisList,
@@ -51,66 +52,109 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
       }
     : null;
   return (
-    <li className="flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-xl border bg-surface px-5 py-4">
-      <span className="flex min-w-0 flex-[1_1_240px] items-start gap-2.5">
-        <span className="pt-1 text-accent-text">
-          <TabBookmark on={row.inStudy} />
-        </span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          {row.href ? (
-            <Link
-              href={row.href}
-              className="rounded-sm text-[15px] font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {row.name}
-            </Link>
-          ) : (
-            <span className="text-[15px] font-semibold text-foreground">
-              {row.name}
-            </span>
-          )}
-          <span className="font-data text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-            {[row.code, row.inStudy ? null : t("notInStudy")]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </span>
-      </span>
-      <span className="flex flex-[1_1_200px] flex-col gap-0.5">
-        <span
-          className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${status.text}`}
-        >
-          <StatusIcon status={status.icon} />
-          {t("status", { value: row.status })}
-        </span>
-        {row.completedAt ? <AnalyzedAt at={row.completedAt} now={now} /> : null}
-      </span>
-      <span className="flex flex-[0_1_200px] items-center justify-end gap-3">
-        {figure && row.figure ? (
-          <span className="flex flex-col items-end gap-0.5 font-data text-[13px] text-ink-2 [font-variant-numeric:tabular-nums]">
-            <span aria-hidden="true">
-              {t("figure", { ...figure, system: row.figure.system })}
-            </span>
-            <span
-              aria-hidden="true"
-              className="font-sans text-xs text-muted-foreground"
-            >
-              {t("figureLabel")}
-            </span>
-            <span className="sr-only">{th("metricResultadoSr", figure)}</span>
-          </span>
-        ) : null}
-        {row.href ? null : (
-          <span className="flex flex-wrap justify-end gap-2">
-            <ReanalyzeButton
-              destinationId={row.destinationId}
-              currentId={null}
-              destination={row.name}
-            />
+    <li
+      className={`relative flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 sm:px-5 ${row.href ? "transition-colors hover:bg-stone motion-reduce:transition-none" : ""}`}
+    >
+      <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
+        {row.href ? (
+          <Link
+            href={row.href}
+            // The whole row is the target of the link.
+            className="font-display text-md leading-snug font-semibold wrap-break-word text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+          >
+            {row.name}
+          </Link>
+        ) : (
+          <span className="font-display text-md leading-snug font-semibold wrap-break-word text-foreground">
+            {row.name}
           </span>
         )}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span
+            className={`inline-flex items-center gap-1.5 text-sm font-medium ${status.text}`}
+          >
+            <StatusIcon status={status.icon} />
+            {t("status", { value: row.status })}
+          </span>
+          {row.completedAt ? (
+            <AnalyzedAt at={row.completedAt} now={now} />
+          ) : null}
+        </span>
+        <span className="text-xs wrap-anywhere text-muted-foreground">
+          {[row.code, row.inStudy ? null : t("notInStudy")]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
       </span>
+      {figure && row.figure ? (
+        <span className="flex flex-col sm:items-end">
+          <span
+            aria-hidden="true"
+            className="font-data text-md font-semibold text-foreground"
+          >
+            {t("figure", { ...figure, system: row.figure.system })}
+          </span>
+          <span aria-hidden="true" className="text-xs text-muted-foreground">
+            {t("figureLabel")}
+          </span>
+          <span className="sr-only">{th("metricResultadoSr", figure)}</span>
+        </span>
+      ) : null}
+      {row.href ? (
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="ml-auto shrink-0 text-muted-foreground"
+        >
+          <path d="M3 8h10M9 4l4 4-4 4" />
+        </svg>
+      ) : (
+        <span className="flex max-w-full flex-wrap gap-2">
+          <ReanalyzeButton
+            destinationId={row.destinationId}
+            currentId={null}
+            destination={row.name}
+          />
+        </span>
+      )}
     </li>
+  );
+}
+
+function Bone({ className }: { className: string }) {
+  return (
+    <div
+      className={`rounded-sm bg-stone motion-safe:animate-pulse ${className}`}
+    />
+  );
+}
+
+/** The rows in their place while the analyses load. */
+async function ListSkeleton() {
+  const t = await getTranslations("StudentMotorList");
+  return (
+    <div role="status">
+      <span className="sr-only">{t("loading")}</span>
+      <div
+        aria-hidden="true"
+        className="flex flex-col divide-y rounded-lg border bg-surface"
+      >
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex flex-col gap-2.5 px-5 py-4">
+            <Bone className="h-5 w-[45%]" />
+            <Bone className="h-4 w-[30%]" />
+            <Bone className="h-3 w-[20%]" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -119,6 +163,30 @@ export default async function StudentAnalysisListPage() {
     "student.area.enter",
     "/estudiante/analisis",
   );
+  const t = await getTranslations("StudentMotorList");
+  return (
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-display text-display font-semibold text-foreground">
+          {t("title")}
+        </h1>
+        <p className="max-w-[60ch] text-pretty text-muted-foreground">
+          {t("lede")}
+        </p>
+      </header>
+      <Suspense fallback={<ListSkeleton />}>
+        <AnalysisList actor={actor} />
+      </Suspense>
+      <HomeNotice />
+    </div>
+  );
+}
+
+async function AnalysisList({
+  actor,
+}: {
+  actor: Awaited<ReturnType<typeof requireAccess>>;
+}) {
   const now = new Date();
 
   const [contextResult, interestsResult, analysesResult, publicInstitutions] =
@@ -174,41 +242,28 @@ export default async function StudentAnalysisListPage() {
   const ta = await getTranslations("StudentAnalysis");
 
   return (
-    <div className="flex flex-col gap-7">
-      <header className="flex flex-col gap-2.5">
-        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
-          {t("eyebrow")}
-        </p>
-        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
-          {t("title")}
-        </h1>
-        <p className="max-w-[60ch] text-[15px] text-pretty text-ink-2">
-          {t("lede")}
-        </p>
-      </header>
-
+    <>
       <section aria-labelledby="tus-analisis" className="flex flex-col gap-3">
         <h2 id="tus-analisis" className="sr-only">
           {t("listHeading")}
         </h2>
         {rows.length > 0 ? (
-          <ul className="flex flex-col gap-2.5">
+          <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-surface">
             {rows.map((row) => (
               <Row key={row.destinationId} row={row} now={now} />
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("empty")}</p>
+          <p className="rounded-lg border border-dashed border-border-strong px-5 py-6 text-pretty text-muted-foreground">
+            {t("empty")}
+          </p>
         )}
       </section>
 
-      <section
-        aria-labelledby="analizar-otro"
-        className="flex flex-col gap-3 rounded-xl border bg-surface px-5 py-5"
-      >
+      <section aria-labelledby="analizar-otro" className="flex flex-col gap-3">
         <h2
           id="analizar-otro"
-          className="font-display text-[20px] font-semibold text-foreground"
+          className="font-display text-lg font-semibold text-foreground"
         >
           {t("requestHeading")}
         </h2>
@@ -217,7 +272,7 @@ export default async function StudentAnalysisListPage() {
             <p className="text-pretty text-ink-2">{ta("noContextBody")}</p>
             <Link
               href="/estudiante/contexto"
-              className="self-start rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {ta("configureContextLink")}
             </Link>
@@ -230,8 +285,6 @@ export default async function StudentAnalysisListPage() {
           </p>
         )}
       </section>
-
-      <HomeNotice />
-    </div>
+    </>
   );
 }

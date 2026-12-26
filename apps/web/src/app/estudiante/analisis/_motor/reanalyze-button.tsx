@@ -15,11 +15,14 @@ export function ReanalyzeButton({
   destinationId,
   currentId,
   destination,
+  main = false,
 }: {
   destinationId: string;
   currentId: string | null;
   /** Name of the destination, for «Analizar {destino}». */
   destination?: string;
+  /** The main action of its page: a filled button. */
+  main?: boolean;
 }) {
   const t = useTranslations("StudentMotor");
   const router = useRouter();
@@ -58,11 +61,11 @@ export function ReanalyzeButton({
     <>
       <Button
         type="button"
-        variant="outline"
+        variant={main ? "default" : "outline"}
         onClick={request}
         disabled={state === "pending"}
         aria-busy={state === "pending"}
-        className="min-h-10 rounded-[9px] bg-surface px-3.5"
+        className={`h-auto min-h-11 whitespace-normal md:min-h-10 ${main ? "" : "bg-surface"}`}
       >
         {state === "pending"
           ? t("reanalyzing")
@@ -70,10 +73,7 @@ export function ReanalyzeButton({
             ? t("analyze", { destination: destination ?? "" })
             : t("reanalyze")}
       </Button>
-      <p
-        role="status"
-        className="basis-full text-[13px] text-ink-2 empty:hidden"
-      >
+      <p role="status" className="basis-full text-sm text-ink-2 empty:hidden">
         {state === "same"
           ? t("reanalyzeSame")
           : state === "error"
