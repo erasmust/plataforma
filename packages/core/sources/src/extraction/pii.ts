@@ -219,6 +219,19 @@ function hasNamePrefix(text: string, name?: NameBoundary): boolean {
   return !!(name?.prefix?.test(text) || name?.embeddedPrefix?.test(text));
 }
 
+function continuesName(line: string, name: NameBoundary): boolean {
+  if (isWrappedNamePart(line) || hasNamePrefix(line, name)) return true;
+  if (!name.suffix) return false;
+  // A contact or list separator can conceal a name until the row is cleaned.
+  // Check that projection before releasing it or ending the name guard.
+  const clean = scrubPiiText(line);
+  return (
+    sumPiiBreakdown(clean.breakdown) > 0 ||
+    isWrappedNamePart(clean.text) ||
+    hasNamePrefix(clean.text, name)
+  );
+}
+
 const embeddedLabelCache = new WeakMap<RegExp, RegExp>();
 
 // Match the same word boundary as the PDF role detector. Leave a label
@@ -469,7 +482,12 @@ export function stripInlinePiiLines(
         // Retire the entire original row (including its key-value pair).
         // Only a complete sentence outside a pending name can survive.
         const prefix = line.slice(0, suffix.index).trimEnd();
-        if (!awaitingValue && !name.active && /[.!?]$/.test(prefix)) {
+        if (
+          !awaitingValue &&
+          !name.active &&
+          /[.!?]$/.test(prefix) &&
+          !continuesName(prefix, name)
+        ) {
           kept.push(prefix);
           keptOrigins?.push({ lineIndex, column });
         } else {
@@ -479,10 +497,7 @@ export function stripInlinePiiLines(
         awaitingValue = !line.slice(suffix.index + suffix[0].length).trim();
         removed.add(line);
         count++;
-      } else if (
-        awaitingValue ||
-        (name?.active && (isWrappedNamePart(line) || hasNamePrefix(line, name)))
-      ) {
+      } else if (awaitingValue || (name?.active && continuesName(line, name))) {
         if (!awaitingValue && name) name.ambiguous = true;
         else if (awaitingValue && context && name) {
           if (isSingleBareWord(line)) name.ambiguous = true;

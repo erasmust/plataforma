@@ -145,7 +145,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       String.raw`(?<=[\s.!?;|])${STAFF_LABEL}\s*[:：]`,
       "i",
     ),
-    pdfNamePrefix: /^(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
+    pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
       LANGUAGE_DECLARATION.test(line),
