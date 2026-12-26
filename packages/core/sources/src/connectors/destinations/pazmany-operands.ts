@@ -3,6 +3,7 @@
 export const otherUnit =
   /(?:CFU|CP|LP|hp|CATS|leistungspunkte?|h[oö]gskolepo[aä]ng)/.source;
 export const creditUnit = `(?:ECTS(?: credits?)?|credit points?|credits?|${otherUnit})`;
+export const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
 export const operatorChar = /[-−‐‑‒–—/=~∼…±≥≤≈×÷*<>]/.source;
 export const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 
@@ -17,6 +18,7 @@ const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}$
 export const annotatedAlternative = `${conjunction} ?(?:(?:ECTS|${otherUnit})${unitEnd}|${initialOperand}(?<operands>.*))`;
 
 const unit = new RegExp(`^${creditUnit}$`, "iu");
+const terminalCredit = new RegExp(`^${unitToken}$`, "iu");
 const hours = /^(?:hours?|hrs?|h)$/i;
 const workloadUnit =
   /^(?:sessions?|days?|lectures?|workshops?|activit(?:y|ies))$/i;
@@ -78,18 +80,22 @@ const modifier = new RegExp(
   "u",
 );
 
-// A terminal group can stand for a pending credit amount. Only a workload
-// unit in the first numerator can disambiguate it. Allow a short qualifier
-// before that unit, counting each word even inside parentheses or compounds.
-function hasWorkloadNumerator(phrase: string): boolean {
+// Allow a short qualifier between the first amount and its unit, counting
+// each word even inside parentheses or compounds.
+function hasQualifiedUnit(
+  phrase: string,
+  kind: "workload" | "credit",
+): boolean {
   const amount = firstAmount.exec(phrase);
   if (!amount) return false;
   let rest = phrase.slice(amount[0].length).trimStart();
   let count = 0;
   while (rest) {
+    if (kind === "credit" && terminalCredit.test(rest)) return true;
     const token = modifier.exec(rest)?.[0];
     if (!token) return false;
-    if (hours.test(token) || workloadUnit.test(token)) return true;
+    if (hours.test(token) || workloadUnit.test(token))
+      return kind === "workload";
     for (const [part] of token.matchAll(words)) {
       if (
         ++count > 3 ||
@@ -105,8 +111,31 @@ function hasWorkloadNumerator(phrase: string): boolean {
   return false;
 }
 
+function detachedSlash(phrase: string, index: number) {
+  return phrase[index - 1] === " " && phrase[index + 1] === " ";
+}
+
+// For a short label, look only beyond the complete group. A coordination
+// inside a denominator or a sentence mentioning credits is not enough.
+function hasExternalCredit(phrase: string) {
+  const ends = groupEnds(phrase);
+  const end = ends.get(0);
+  if (end === undefined) return false;
+  const tail = phrase.slice(end + 1);
+  const [join] = tail.matchAll(tokens);
+  if (!join || !separator.test(join[0])) return false;
+  if (join[0] === "/" && !detachedSlash(tail, join.index)) return false;
+  let amount = tail.slice(join.index + join[0].length).trimStart();
+  if (amount.startsWith("(") || amount.startsWith("[")) {
+    const open = phrase.length - amount.length;
+    if (ends.get(open) !== phrase.length - 1) return false;
+    amount = amount.slice(1, -1).trim();
+  }
+  return hasQualifiedUnit(amount, "credit");
+}
+
 function vetoesCredit(phrase: string, pending: boolean): boolean {
-  if (pending && !hasWorkloadNumerator(phrase)) return true;
+  if (pending && !hasQualifiedUnit(phrase, "workload")) return true;
   const nextAmount = new RegExp(` ?${signedAmount}`, "iy");
   const ends = groupEnds(phrase);
   const notes: Group[] = [];
@@ -177,7 +206,7 @@ function vetoesCredit(phrase: string, pending: boolean): boolean {
         // After a word, only a detached slash with a separate amount
         // coordinates alternatives ("40 hours / (+4 transferable CP)").
         operand =
-          newOperand && phrase[index - 1] === " " && phrase[index + 1] === " "
+          newOperand && detachedSlash(phrase, index)
             ? "numerator"
             : "denominator";
         if (operand === "denominator") {
@@ -204,6 +233,9 @@ function vetoesCredit(phrase: string, pending: boolean): boolean {
 export class PazmanyCreditPattern extends RegExp {
   override exec(line: string): RegExpExecArray | null {
     const match = super.exec(line);
+    const grouped = match?.groups?.groupedAlternative;
+    if (grouped !== undefined)
+      return hasExternalCredit(grouped.replace(/\.$/, "")) ? match : null;
     const pending = match?.groups?.pendingOperand;
     const operands = pending ?? match?.groups?.operands;
     if (operands === undefined) return match;

@@ -16,6 +16,7 @@ import {
   otherUnit,
   PazmanyCreditPattern,
   signedAmount,
+  unitToken,
 } from "./pazmany-operands.ts";
 
 const symbol = `(?:[<>]=|${operatorChar})`;
@@ -53,7 +54,6 @@ const pendingOperand = `${conjunction} ?(?<pendingOperand>(?=${signedAmount})${t
 const joinedExtension = `(?:${pendingOperand}|${extensionAfter(conjunction, joinedValue)})`;
 const checkedJoin = `(?:${joinedExtension}|${annotatedAlternative})`;
 const extension = `(?:${symbolExtension}|${checkedJoin})`;
-const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
 const quantity = String.raw`\d+(?:[.,]\d+)?`;
 const amount = `${quantity}(?: ?${unitToken})?`;
 const valueEnd = String.raw` ?(?:\.?$|${extension})`;
@@ -80,7 +80,10 @@ export const pazmanyCreditContinuations = [
 // A detached plus joins phrases. An attached sign still introduces a value.
 const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension})`;
 const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${checkedJoin})`;
-const shortLabelValue = `(?:${valueStart}|${joinedExtension})`;
+// Only a complete numeric group can introduce a further credit alternative
+// here. The operand check keeps the label span separate from the value.
+const groupedAlternative = String.raw`${conjunction} ?(?<groupedAlternative>(?=${signedAmount})[(\[].*)`;
+const shortLabelValue = `(?:${valueStart}|${joinedExtension}|${groupedAlternative})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.

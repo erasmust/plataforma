@@ -456,6 +456,8 @@ describe("FU-06 · single-course PDF credits", () => {
     ["[4 sessions per credit] or 7 ECTS", true],
     ["[4 (lab) sessions per credit] or 3 CFU", true],
     ["(4 sessions per [1 CP or 2 LP]) or 3 CFU", true],
+    ["(4 (lab) sessions per 1 CP) or 2 (optional) local credits.", true],
+    ["[4 sessions (per 1 CP or 2 LP)] + 2,5 (ECTS)", true],
     ["[4 sessions for (local credit or 2 LP)] / (+3 CP)", true],
     ["[4 sessions for (local credit or 2 LP)]/3 CP", false],
     ["[4 sessions for (local credit or 2 LP)] or 3 hours per credit", false],
@@ -512,6 +514,8 @@ describe("FU-06 · single-course PDF credits", () => {
         ["and [4 sessions per credit] or 7 ECTS are listed.", false],
         ["and [4 sessions per credit] appear alongside 7 ECTS.", false],
         ["and [4 sessions per credit] or 7 CPD", false],
+        ["and [4 sessions per credit] or 7 per credit", false],
+        ["and [4 sessions per credit] or (7 ECTS]", false],
         ["and [4 sessions per credit] or 7", false],
         ["and [4 sessions per credit) or 7 ECTS", false],
       ] as const) {
@@ -1437,9 +1441,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.16");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.17");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.16",
+      "pazmany-itk-pdf-norm@1.3.17",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({
