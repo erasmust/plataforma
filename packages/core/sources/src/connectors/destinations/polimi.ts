@@ -186,17 +186,35 @@ function cleanProgrammeData(row: HTMLElement, values: string[]) {
   );
 }
 
+function headingLevel(title: HTMLElement) {
+  const level = Number(title.getAttribute("aria-level"));
+  return Number.isSafeInteger(level) && level > 0
+    ? level
+    : Number(title.tagName.slice(1)) || 2;
+}
+
 // Inspect the original outline before name removal can consume a staff
-// heading and its first value. Column headings inside a table cannot end
-// an enclosing staff section.
-function inStaffSection(table: HTMLElement): boolean {
+// heading and its first value. A section's own plan heading may close a
+// sibling staff block of equal or lower rank, subject to proof in the grid.
+function programmeScope(table: HTMLElement) {
   const section = "section,article,aside,main,table";
   const headings = "h1,h2,h3,h4,h5,h6,[role=heading]";
-  let level = 7;
+  const labelIds = new Set<string>();
+  let level = Infinity;
+  let planHeading = false;
+  let needsPlan = false;
   for (let node: HTMLElement | null = table; node; node = node.parentNode) {
-    // A heading inside a nested section cannot close its parent's range.
-    if (node.matches(section)) level = 7;
-    if (programmeStaffLabel(node.getAttribute("aria-label") ?? "")) return true;
+    const planLevel =
+      planHeading && node.matches("section,article") ? level : Infinity;
+    if (node.matches(section)) {
+      level = Infinity;
+      planHeading = false;
+    }
+    if (programmeStaffLabel(node.getAttribute("aria-label") ?? ""))
+      return "staff";
+    for (const id of node.getAttribute("aria-labelledby")?.split(/\s+/) ?? []) {
+      if (id) labelIds.add(id);
+    }
     if (
       node.tagName === "TABLE" &&
       node.children.some(
@@ -204,9 +222,25 @@ function inStaffSection(table: HTMLElement): boolean {
           child.tagName === "CAPTION" && programmeStaffLabel(child.text),
       )
     )
-      return true;
+      return "staff";
     const parent = node.parentNode;
-    if (!parent) break;
+    if (!parent) {
+      // Resolve ID references against the whole original, including labels
+      // after the grid. IDs are data and need not be valid CSS identifiers.
+      if (
+        labelIds.size &&
+        node
+          .querySelectorAll("[id]")
+          .some(
+            (label) =>
+              labelIds.has(label.getAttribute("id") ?? "") &&
+              (programmeStaffLabel(label.text) ||
+                programmeStaffLabel(label.getAttribute("aria-label") ?? "")),
+          )
+      )
+        return "staff";
+      break;
+    }
     const scope = parent.closest(section);
     const siblings = parent.children;
     for (let i = siblings.indexOf(node) - 1; i >= 0; i--) {
@@ -219,7 +253,7 @@ function inStaffSection(table: HTMLElement): boolean {
       )
         .filter((title) => title.closest(section) === scope)
         .map((title) => ({
-          rank: Number(title.tagName.slice(1)) || 2,
+          rank: headingLevel(title),
           text: normalizeLine(title.text),
         }))
         .filter(({ text }) => text);
@@ -232,15 +266,21 @@ function inStaffSection(table: HTMLElement): boolean {
         first &&
         ACADEMIC_HEADINGS.some((pattern) => pattern.test(first.text))
           ? first.rank
-          : 7;
+          : Infinity;
       for (const { rank, text } of titles.reverse()) {
         if (rank > outer || rank >= level) continue;
-        if (programmeStaffLabel(text)) return true;
+        if (programmeStaffLabel(text)) {
+          if (rank < planLevel) return "staff";
+          needsPlan = true;
+        }
+        planHeading = /^(?:(?:study\s+)?plans?|programmes?)\s*[:：]?$/i.test(
+          text,
+        );
         level = rank;
       }
     }
   }
-  return false;
+  return needsPlan ? "plan" : "open";
 }
 
 // A programme is not a trusted subtree. Keep only complete records under
@@ -249,7 +289,9 @@ function inStaffSection(table: HTMLElement): boolean {
 function programmeRecords(rows: readonly HTMLElement[]) {
   const records = new Set<HTMLElement>();
   const table = rows[0]?.closest("table");
-  if (table && inStaffSection(table)) return records;
+  const scope = table && programmeScope(table);
+  if (scope === "staff") return records;
+  let needsPlan = scope === "plan";
   const labels = Object.values(polimiExtractionProfile.fields).flatMap(
     (rules) => rules.flatMap(({ labelPattern }) => labelPattern ?? []),
   );
@@ -391,6 +433,14 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       requiredCourse = "labelled";
       continue;
     }
+    // The section title alone cannot release an annotation or a numbered
+    // group. Require the same clean, labelled course that confirms a unit.
+    const labelled = /^programme\s+\S/i.test(programme);
+    if (needsPlan) {
+      if (!completeCourse || !labelled || !cleanProgrammeData(row, values))
+        return new Set<HTMLElement>();
+      needsPlan = false;
+    }
     if (requiredCourse) {
       // A labelled note neither proves resumption nor changes the new
       // columns. Withhold it while waiting for an intact course record.
@@ -407,8 +457,7 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       if (
         !completeCourse ||
         !cleanProgrammeData(row, values) ||
-        (requiredCourse === "labelled" &&
-          !/^programme\s+\S/i.test(programme)) ||
+        (requiredCourse === "labelled" && !labelled) ||
         (pendingUnit &&
           (pendingUnit.row !== rows[index - 1] ||
             pendingUnit.row.parentNode !== row.parentNode))
@@ -450,7 +499,7 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       columns = undefined;
     interrupted = true;
   }
-  return records;
+  return needsPlan ? new Set<HTMLElement>() : records;
 }
 
 const TEACHING_ROLE = /lecturer|docent[ei]|titolar[ei]/i;
