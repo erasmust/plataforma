@@ -136,6 +136,11 @@ for (const vp of VIEWPORTS) {
     const scene3Btn = hero.getByRole("button", {
       name: /Mostrar escena 03:/,
     });
+    // Let the controls finish sliding into place before Playwright scrolls to click.
+    await expect(hero.locator(".landing-hero-entry-tools")).toHaveCSS(
+      "transform",
+      "none",
+    );
     await scene2Btn.click();
     await expect(hero).toContainText("02 / 03");
     await expect(caption).toContainText("Garching, Alemania");
@@ -152,7 +157,6 @@ for (const vp of VIEWPORTS) {
     await expect(hero).toContainText("03 / 03");
     await expect(caption).toContainText("Lausana, Suiza");
     await expect(caption.getByRole("link", { name: "1904.CC" })).toBeVisible();
-
     await expectSceneImages(hero, "03");
 
     // Manual pause toggle works accessibly (WCAG 2.2.2).
