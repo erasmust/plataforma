@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { ProposalMark } from "./status-icon";
+import { BUTTON } from "./ui";
 
 /**
  * «Añadir a mi propuesta» in the evidence of the student home (M6-05,
@@ -136,7 +137,8 @@ export function AddToProposal({
             onClick={() => send()}
             disabled={state.kind === "pending"}
             aria-busy={state.kind === "pending"}
-            className="h-auto min-h-10 rounded-[9px] px-4 py-2 text-left whitespace-normal"
+            variant="secondary"
+            className={`h-auto text-left whitespace-normal ${BUTTON}`}
           >
             {state.kind === "pending" ? t("adding") : label}
           </Button>
@@ -161,8 +163,9 @@ export function AddToProposal({
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
+              variant="secondary"
               onClick={() => send(state.overlaps.map((o) => o.blockId))}
-              className="min-h-10 rounded-[9px] px-4"
+              className={BUTTON}
             >
               {t("replace", { count: state.overlaps.length })}
             </Button>
@@ -170,7 +173,7 @@ export function AddToProposal({
               type="button"
               variant="outline"
               onClick={() => setState({ kind: "idle" })}
-              className="min-h-10 rounded-[9px] px-4"
+              className={BUTTON}
             >
               {t("cancel")}
             </Button>

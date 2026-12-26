@@ -10,9 +10,12 @@ import {
   nextStepView,
   resultDetails,
 } from "./hero";
+import { HomeDestinations } from "./home-destinations";
+import { HomeJourney } from "./home-journey";
 import { HomeSince } from "./home-since";
 import { formatCourseList } from "./missing-guides";
 import type { StudentHome } from "./types";
+import { BUTTON, CARD } from "./ui";
 
 const listFormat = new Intl.ListFormat("es", {
   style: "long",
@@ -42,22 +45,6 @@ function Figure({ children }: { children: ReactNode }) {
 /** Destination in focus inside the headline (canvas Main: accent). */
 function Place({ children }: { children: ReactNode }) {
   return <span className="text-accent-text">{children}</span>;
-}
-
-/** Bookmark of the brand on the next-step card (decorative). */
-function Bookmark() {
-  return (
-    <svg
-      width="22"
-      height="30"
-      viewBox="0 0 30 40"
-      aria-hidden="true"
-      className="absolute -top-px right-[22px]"
-    >
-      <path d="M0 0h28v39l-14-8.4L0 39z" style={{ fill: "var(--action)" }} />
-      <path d="M20 0l8 8h-8z" style={{ fill: "var(--art)" }} />
-    </svg>
-  );
 }
 
 async function HeadlineText({ headline }: { headline: Headline }) {
@@ -151,7 +138,7 @@ async function HeadlineText({ headline }: { headline: Headline }) {
   }
 }
 
-async function NextStepCard({ home }: { home: StudentHome }) {
+async function NextStepPanel({ home }: { home: StudentHome }) {
   const t = await getTranslations("StudentHomeNextStep");
   const view = nextStepView(home);
   const values =
@@ -159,51 +146,48 @@ async function NextStepCard({ home }: { home: StudentHome }) {
       ? { ...view.values, date: formatDate(String(view.values.date)) }
       : view.values;
   const cta = t(`${view.primaryLabel}Cta`);
+  const primary = view.primary;
+  // The evidence is a bottom sheet on phones: the same marks as the courses
+  // of «Tu semestre» open it, instead of jumping to a closed dialog.
+  const sheet =
+    primary?.kind === "internal" && primary.href.endsWith("#evidencia")
+      ? { "data-sheet": "", "data-select": "" }
+      : {};
   return (
     <aside
       aria-labelledby="proximo-paso"
-      className="relative flex max-w-[440px] flex-[1_1_300px] flex-col gap-2 overflow-hidden rounded-lg border bg-surface px-[22px] pt-5 pb-[18px]"
+      className="flex flex-col justify-center gap-2 bg-accent-soft p-5 sm:p-6"
     >
-      <Bookmark />
-      <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
-        {t("label")}
-      </p>
+      <p className="text-xs font-semibold text-accent-text">{t("label")}</p>
       <h2
         id="proximo-paso"
-        className="pr-8 font-display text-xl leading-tight font-semibold text-balance text-foreground [font-variant-numeric:lining-nums]"
+        className="font-display text-lg font-semibold text-balance wrap-break-word text-foreground [font-variant-numeric:lining-nums]"
       >
         {t(`${view.rule}Title`, values)}
       </h2>
-      <p className="text-[13.5px] text-pretty text-muted-foreground">
+      <p className="text-sm text-pretty text-foreground">
         {t(`${view.rule}Body`, values)}
       </p>
-      {view.primary ? (
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          <Button asChild className="min-h-10 rounded-[9px] px-4">
-            {view.primary.kind === "internal" ? (
-              <Link href={view.primary.href}>{cta}</Link>
-            ) : (
-              <a
-                href={view.primary.href}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {cta}
-                <span className="sr-only"> {t("externalHint")}</span>
-              </a>
-            )}
-          </Button>
-        </div>
+      {primary ? (
+        <Button asChild className={`mt-2 self-start ${BUTTON}`}>
+          {primary.kind === "internal" ? (
+            <Link href={primary.href} {...sheet}>
+              {cta}
+            </Link>
+          ) : (
+            <a href={primary.href} target="_blank" rel="noopener noreferrer">
+              {cta}
+              <span className="sr-only"> {t("externalHint")}</span>
+            </a>
+          )}
+        </Button>
       ) : null}
     </aside>
   );
 }
 
-/**
- * Block 1 of the student home (M6-04): where the student is, the headline
- * about the destination in focus and the one next step (canvas InicioV2).
- */
-export async function HomeHero({
+/** Greeting and what changed since the last visit, above the main piece. */
+export async function HomeGreeting({
   home,
   now,
 }: {
@@ -211,31 +195,48 @@ export async function HomeHero({
   now: Date;
 }) {
   const t = await getTranslations("StudentHome");
-  const headline = headlineFor(home);
-  const { title, sub } = await HeadlineText({ headline });
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm text-muted-foreground">
+        {t("greeting", { part: greetingFor(now) })}
+      </p>
+      <HomeSince home={home} now={now} />
+    </div>
+  );
+}
+
+/**
+ * Main piece of the student home (M6-19): the headline about the destination
+ * in focus, the one next step, the other destinations and the route so far.
+ * The next step holds the only primary button of the page.
+ */
+export async function HomeHero({ home }: { home: StudentHome }) {
+  const { title, sub } = await HeadlineText({ headline: headlineFor(home) });
   return (
     <section
       aria-labelledby="titular"
-      className="flex flex-wrap items-end gap-8"
+      className={`@container overflow-hidden ${CARD}`}
     >
-      <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-3.5">
-        <p className="text-[15px] text-muted-foreground">
-          {t("greeting", { part: greetingFor(now) })}
-        </p>
-        <h1
-          id="titular"
-          className="max-w-[19em] font-display text-[clamp(30px,3.6vw,48px)] leading-[1.12] font-semibold tracking-[-0.01em] text-balance text-foreground [font-variant-numeric:lining-nums]"
-        >
-          {title}
-        </h1>
-        {sub.length > 0 ? (
-          <p className="max-w-[34em] font-display text-[clamp(18px,1.6vw,22px)] leading-[1.4] text-pretty text-ink-2 [font-variant-numeric:lining-nums]">
-            {sub.join(" ")}
-          </p>
-        ) : null}
-        <HomeSince home={home} now={now} />
+      <div className="grid @2xl:grid-cols-[minmax(0,1fr)_minmax(260px,36%)]">
+        <div className="flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-6 @2xl:p-7">
+          <h1
+            id="titular"
+            className="font-display text-display font-semibold text-balance wrap-break-word text-foreground [font-variant-numeric:lining-nums]"
+          >
+            {title}
+          </h1>
+          {sub.length > 0 ? (
+            <p className="max-w-[52ch] text-base text-pretty text-muted-foreground">
+              {sub.join(" ")}
+            </p>
+          ) : null}
+        </div>
+        <NextStepPanel home={home} />
       </div>
-      <NextStepCard home={home} />
+      <div className="border-t px-5 py-4 sm:px-6 @2xl:px-7">
+        <HomeDestinations home={home} />
+      </div>
+      <HomeJourney home={home} />
     </section>
   );
 }

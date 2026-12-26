@@ -310,17 +310,17 @@
   "StudentHomeHeadline": {
     "primeraVisita": "Prepara tu movilidad en tres pasos.",
     "primeraVisitaSub": "Con esto calculamos qué podrías cursar en cada destino, con la cita de cada guía.",
-    "sin_analisis": "{destination} todavía no está analizado.",
+    "sin_analisis": "{destination} todavía no está analizado",
     "sin_analisisSub": "{coverage, select, disponible {Hay guías publicadas para tus asignaturas. Analízalo para ver qué podrías cursar.} parcial {Solo hay guías publicadas para parte de tus asignaturas.} sin_guias {Todavía no hay guías publicadas de este destino.} other {Analízalo para ver qué podrías cursar.}}",
-    "analizando": "Estamos analizando {destination}.",
+    "analizando": "Estamos analizando {destination}",
     "analizandoSub": "Suele tardar unos minutos. Mientras tanto puedes revisar tus otros destinos.",
-    "fallido": "El análisis de {destination} no se pudo completar.",
+    "fallido": "El análisis de {destination} no se pudo completar",
     "fallidoSub": "Puedes volver a intentarlo desde el motor de equivalencias.",
-    "parcial": "En <dest>{destination}</dest> hay candidatas para <num>{notEvaluated}</num> de tus {total} ECTS, todavía sin evaluar.",
+    "parcial": "En <dest>{destination}</dest> hay candidatas para <num>{notEvaluated}</num> de {total} créditos, todavía sin evaluar",
     "parcialSub": "La IA está desactivada: ves parecidos de temario y las normas de tu centro con su cita, sin recomendación.",
-    "resultado": "En <dest>{destination}</dest> ya cuadran <num>{recommended}</num> de tus {total} ECTS.",
-    "resultadoNone": "En <dest>{destination}</dest> todavía no cuadra ninguna de tus asignaturas.",
-    "resultadoReview": "En <dest>{destination}</dest> cuadraban <num>{recommended}</num> de tus {total} ECTS, pero una guía ha cambiado.",
+    "resultado": "En <dest>{destination}</dest> hay <num>{recommended}</num> de {total} créditos recomendados",
+    "resultadoNone": "En <dest>{destination}</dest> todavía no cuadra ninguna de tus asignaturas",
+    "resultadoReview": "En <dest>{destination}</dest> había <num>{recommended}</num> de {total} créditos recomendados, pero una guía ha cambiado",
     "resultadoReviewSub": "Revisa el análisis antes de seguir con tu propuesta.",
     "conditional": "Otros {credits} ECTS son condicionales y conviene hablarlos con tu coordinación.",
     "uncovered": "Quedan {credits} ECTS por cuadrar: {courses}.",
@@ -332,6 +332,19 @@
     "sin_compararSub": "El último análisis no se puede comparar con tus créditos de ahora: tu selección o sus guías han cambiado desde entonces. Sus bloques y citas siguen en el motor.",
     "sin_guias": "{destination}: {count, plural, one {falta la guía de {courses}} other {faltan las guías de {courses}}}",
     "sin_guiasSub": "Sin {count, plural, one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Sus bloques y citas siguen en el motor."
+  },
+  "StudentHomeJourney": {
+    "label": "Tu recorrido",
+    "perfilTitle": "Perfil",
+    "asignaturasTitle": "Asignaturas",
+    "analisisTitle": "Análisis",
+    "propuestaTitle": "Propuesta",
+    "status": "{value, select, hecho {(hecho)} actual {(etapa actual)} other {(pendiente)}}",
+    "period": "{value, select, S1 {primer semestre} S2 {segundo semestre} anual {curso completo} other {periodo por confirmar}}",
+    "courses": "{count, plural, one {# elegida} other {# elegidas}}",
+    "coursesWithCredits": "{count, plural, one {# elegida} other {# elegidas}} · {credits} {system}",
+    "analysis": "{state, select, analizado {Analizado} a_revisar {A revisar} parcial {Sin evaluar} analizando {Analizando…} fallido {No se completó} sin_comparar {Vuelve a analizar} sin_guias {Falta una guía} fuera_plan {Revisa tu selección} other {Sin analizar}}",
+    "proposal": "{state, select, borrador {Borrador sin guardar} con_cambios {v{version} y cambios sin guardar} guardada {v{version} guardada} other {Sin empezar}}"
   },
   "StudentHomeSince": {
     "title": "Desde tu última visita",
@@ -443,7 +456,7 @@
     "abrir_borradorCta": "Abrir borrador"
   },
   "StudentHomeAlerts": {
-    "label": "Avisos",
+    "label": "Pendiente",
     "plazo": "{label} {days, plural, =0 {vence hoy} one {vence mañana} other {vence en # días}}.",
     "plazoCta": "Ver la fuente",
     "guia_cambiada": "Una guía de {destination} ha cambiado. Tu análisis está pendiente de revisar.",
@@ -1545,8 +1558,7 @@
     "metric_analizando": "Analizando…",
     "metric_fallido": "Análisis fallido",
     "metric_sin_analisis": "Sin analizar",
-    "title": "Balanza de créditos",
-    "titleDestination": "· {destination}",
+    "title": "{period, select, S1 {Tu semestre} S2 {Tu semestre} anual {Tu curso} other {Tu estancia}} en {destination}",
     "origin": "Origen",
     "destinationCredits": "Destino",
     "difference": "Diferencia",
@@ -1554,9 +1566,8 @@
     "coursesLabel": "Tus asignaturas en {destination}",
     "courseStatus": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_evaluar {Sin evaluar} other {Sin candidata}}",
     "coursePair": "{origin} → {destination}",
-    "coursePairSr": "{origin} {system} en origen, {destination, select, none {sin asignatura en destino} other {{destination} {system} en destino}}",
+    "coursePairSr": "{origin} {system} en origen, {destination, select, none {sin asignatura en destino} unknown {créditos de destino por confirmar} other {{destination} {system} en destino}}",
     "sharedBlock": "bloque {index}",
-    "lastTick": "{value} {system}",
     "partialNote": "Sin IA: parecido de temario, todavía sin evaluar. Las normas sí se comprueban, con su cita.",
     "analizando": "Analizando {destination}… Tarda unos minutos; puedes seguir con otros destinos.",
     "fallido": "No se pudo completar el análisis de {destination}. Puedes volver a intentarlo.",
@@ -1570,12 +1581,15 @@
     "fuera_plan": "Hay asignaturas de tu selección que no figuran en tu plan actual. No podemos calcular la balanza con esa selección.",
     "editSelection": "Editar selección",
     "metric_sin_guias": "Falta una guía",
-    "sin_guias": "{count, plural, one {Falta la guía publicada de {courses}} other {Faltan las guías publicadas de {courses}}}, así que la balanza no se puede calcular con tus créditos de origen. Volver a analizar no lo cambiará mientras no se {count, plural, one {publique} other {publiquen}}."
+    "sin_guias": "{count, plural, one {Falta la guía publicada de {courses}} other {Faltan las guías publicadas de {courses}}}, así que la balanza no se puede calcular con tus créditos de origen. Volver a analizar no lo cambiará mientras no se {count, plural, one {publique} other {publiquen}}.",
+    "openAnalysis": "Ver el análisis",
+    "ringTotal": "de {total} {system}",
+    "courseCredits": "{credits} {system}",
+    "coursesHint": "Elige una asignatura para ver su evidencia."
   },
   "StudentHomeMatrix": {
-    "title": "Tu matriz de equivalencias",
-    "subtitle": "{courses, plural, one {# asignatura} other {# asignaturas}} × {destinations, plural, one {# destino} other {# destinos}} en estudio. Cada celda sale del motor, con citas de las guías docentes.",
-    "openEngine": "Abrir el motor →",
+    "title": "Compara tus destinos",
+    "subtitle": "{courses, plural, one {# asignatura} other {# asignaturas}} en {destinations, plural, one {# destino} other {# destinos}} en estudio. Elige una celda para ver sus citas.",
     "gridLabel": "Tus asignaturas en cada destino",
     "originHeader": "Tu asignatura",
     "coverage": "{value, select, disponible {guías publicadas} parcial {guías incompletas} sin_guias {sin guías publicadas} other {guías sin revisar}}",
@@ -1586,8 +1600,7 @@
     "cellBlock": "Bloque {index} con {courses}",
     "inProposal": "En tu propuesta",
     "review": "A revisar",
-    "doubts": "{count, plural, one {# duda} other {# dudas}}",
-    "mobileHint": "Tus asignaturas en {destination}. Pulsa una para ver su evidencia."
+    "doubts": "{count, plural, one {# duda} other {# dudas}}"
   },
   "StudentHomeEvidence": {
     "eyebrow": "Evidencia · {destination}",
@@ -1737,7 +1750,7 @@
   "StudentHomeDeadlines": {
     "agenda": "Ver todos los plazos",
     "application": "Plazo de solicitud",
-    "title": "Plazos con fuente",
+    "title": "Próximas fechas",
     "source": "Fuente",
     "openSource": "Abrir la fuente",
     "externalHint": "(se abre en una pestaña nueva)",
