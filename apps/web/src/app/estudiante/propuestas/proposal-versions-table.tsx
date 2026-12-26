@@ -9,12 +9,13 @@ import { ProposalExportButton } from "./proposal-export-button";
  */
 export async function ProposalVersionsTable({
   versions,
-  headingId,
+  label,
   heading,
 }: {
   versions: readonly ProposalVersionRecord[];
-  headingId: string;
-  heading: string;
+  label: string;
+  /** False when the page title already says it. */
+  heading: boolean;
 }) {
   const [t, format] = await Promise.all([
     getTranslations("StudentProposals"),
@@ -22,97 +23,74 @@ export async function ProposalVersionsTable({
   ]);
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
-      <h2 id={headingId} className="text-xl font-semibold">
-        {heading}
-      </h2>
-      <p className="text-sm text-muted-foreground">
+    <section aria-label={label} className="flex flex-col gap-2">
+      {heading ? (
+        <h2 className="font-display text-lg font-semibold text-foreground">
+          {label}
+        </h2>
+      ) : null}
+      <p className="max-w-[62ch] text-sm text-pretty text-muted-foreground">
         {t("versionsImmutableNote")}
       </p>
-      {versions.length > 0 ? (
-        <div
-          className="overflow-x-auto rounded-md border"
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users can scroll wide tables.
-          tabIndex={0}
-        >
-          <table
-            className="w-full border-collapse text-sm"
-            aria-labelledby={headingId}
-          >
-            <thead className="border-b bg-muted">
-              <tr>
-                <th scope="col" className="p-3 text-start">
-                  {t("colVersion")}
+      <table aria-label={label} className="mt-1 w-full border-collapse">
+        <thead className="text-sm text-muted-foreground">
+          <tr>
+            <th scope="col" className="py-2 pr-3 text-start font-normal">
+              {t("colVersion")}
+            </th>
+            <th scope="col" className="py-2 pr-3 text-start font-normal">
+              {t("colProposal")}
+            </th>
+            <th scope="col" className="py-2 text-end font-normal">
+              {t("colAction")}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y border-y">
+          {versions.map((version) => {
+            const snapshot = version.snapshot;
+            return (
+              <tr key={version.id} className="align-top">
+                <th
+                  scope="row"
+                  className="py-3.5 pr-3 text-start font-data font-semibold text-accent-text"
+                >
+                  {t("versionLabel", { number: version.versionNumber })}
                 </th>
-                <th scope="col" className="p-3 text-start">
-                  {t("colDestination")}
-                </th>
-                <th scope="col" className="p-3 text-start">
-                  {t("colDate")}
-                </th>
-                <th scope="col" className="p-3 text-end">
-                  {t("colBlocks")}
-                </th>
-                <th scope="col" className="p-3 text-end">
-                  {t("colOpenDoubts")}
-                </th>
-                <th scope="col" className="p-3 text-start">
-                  {t("colMark")}
-                </th>
-                <th scope="col" className="p-3 text-end">
-                  {t("colAction")}
-                </th>
+                <td className="w-full py-3.5 pr-3">
+                  <span className="block leading-snug font-semibold wrap-anywhere text-foreground">
+                    {snapshot.destinationInstitution.name}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    <time dateTime={version.createdAt.toISOString()}>
+                      {format.dateTime(version.createdAt, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {t("versionContents", {
+                      blocks: snapshot.blocks.length,
+                      doubts: snapshot.doubts.filter((d) => !d.resolved).length,
+                    })}
+                  </span>
+                  <span className="block text-sm font-semibold text-foreground">
+                    {t("unofficialMark")}
+                  </span>
+                </td>
+                <td className="py-3">
+                  <ProposalExportButton
+                    versionId={version.id}
+                    versionNumber={version.versionNumber}
+                    filename={proposalPdfFilename(version)}
+                  />
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y">
-              {versions.map((version) => {
-                const snapshot = version.snapshot;
-                const openDoubts = snapshot.doubts.filter(
-                  (doubt) => !doubt.resolved,
-                ).length;
-                return (
-                  <tr key={version.id}>
-                    <th scope="row" className="p-3 text-start font-medium">
-                      {t("versionLabel", { number: version.versionNumber })}
-                    </th>
-                    <td className="p-3">
-                      {snapshot.destinationInstitution.name}
-                    </td>
-                    <td className="p-3">
-                      <time dateTime={version.createdAt.toISOString()}>
-                        {format.dateTime(version.createdAt, {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}
-                      </time>
-                    </td>
-                    <td className="p-3 text-end tabular-nums">
-                      {format.number(snapshot.blocks.length)}
-                    </td>
-                    <td className="p-3 text-end tabular-nums">
-                      {format.number(openDoubts)}
-                    </td>
-                    <td className="p-3">
-                      <span className="rounded border border-foreground/40 px-2 py-0.5 text-xs font-semibold">
-                        {t("unofficialMark")}
-                      </span>
-                    </td>
-                    <td className="p-3 text-end">
-                      <ProposalExportButton
-                        versionId={version.id}
-                        versionNumber={version.versionNumber}
-                        filename={proposalPdfFilename(version)}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{t("versionsEmpty")}</p>
-      )}
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }

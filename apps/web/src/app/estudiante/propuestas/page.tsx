@@ -14,16 +14,20 @@ import { listFragmentsByIds } from "@ea/sources";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
 import { HomeNotice } from "../_home/home-proposal";
-import { TabBookmark } from "../_home/status-icon";
-import { latestDraftId, versionsWithoutDraft } from "./_frame/frame";
+import {
+  latestDraftId,
+  versionsOfDraft,
+  versionsWithoutDraft,
+} from "./_frame/frame";
 import {
   ProposalCreateForm,
   type ProposalCreateSeed,
 } from "./proposal-create-form";
 import { buildProposalSeed } from "./proposal-seed";
+import { TEXT_ACTION } from "./proposal-ui";
 import { ProposalVersionsTable } from "./proposal-versions-table";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -82,14 +86,23 @@ export default async function StudentProposalsPage({
   const analysisId =
     typeof rawAnalysisId === "string" && rawAnalysisId ? rawAnalysisId : null;
 
-  const [contextResult, draftsResult, versionsResult, publicInstitutions, t] =
-    await Promise.all([
-      getStudentContext(actor),
-      listProposalDrafts(actor),
-      listProposalVersions(actor),
-      listPublicInstitutions(),
-      getTranslations("StudentProposals"),
-    ]);
+  const [
+    contextResult,
+    draftsResult,
+    versionsResult,
+    publicInstitutions,
+    t,
+    ta,
+    format,
+  ] = await Promise.all([
+    getStudentContext(actor),
+    listProposalDrafts(actor),
+    listProposalVersions(actor),
+    listPublicInstitutions(),
+    getTranslations("StudentProposals"),
+    getTranslations("StudentAnalysis"),
+    getFormatter(),
+  ]);
 
   const context = contextResult.ok ? contextResult.context : null;
   const drafts = draftsResult.ok ? draftsResult.drafts : [];
@@ -135,123 +148,177 @@ export default async function StudentProposalsPage({
       : null;
 
   const orphanVersions = versionsWithoutDraft(drafts, versions);
-  const tf = await getTranslations("StudentProposalFrame");
   // «Propuestas borradas» from the frame: only their saved versions.
   const showDeleted = borradas !== undefined;
+  const link = `font-medium ${TEXT_ACTION} text-base`;
 
   return (
-    <div className="flex flex-col gap-7">
-      <header className="flex flex-col gap-4">
-        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
-          {tf("routeRoot")}
-        </p>
-        <h1 className="font-display text-[clamp(30px,3.2vw,42px)] leading-[1.12] font-semibold text-balance text-foreground">
+    <div className="flex flex-col gap-9">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-display text-display font-semibold text-pretty text-foreground">
           {showDeleted
             ? t("orphanVersionsHeading")
             : drafts.length > 0
               ? t("newTitle")
               : t("emptyTitle")}
         </h1>
-        {drafts.length > 0 ? (
-          <nav aria-label={tf("tabsLabel")}>
-            <ul className="flex flex-wrap gap-1">
-              {drafts.map((draft) => (
-                <li key={draft.id}>
-                  <Link
-                    href={`/estudiante/propuestas/${draft.id}`}
-                    aria-label={t("openDraftNamed", { title: draft.title })}
-                    className="flex min-h-10 items-center gap-2 rounded-[9px] px-3.5 text-[14px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <TabBookmark on={false} />
-                    {institutionNameById.get(draft.destinationInstitutionId) ??
-                      t("unknownInstitution")}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ) : (
-          <p className="max-w-[60ch] text-[15px] text-pretty text-ink-2">
-            {t("emptyBody")}{" "}
-            <Link
-              href="/estudiante/analisis"
-              className="rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("emptyMotorLink")}
-            </Link>
+        {showDeleted ? null : (
+          <p className="max-w-[60ch] text-pretty text-muted-foreground">
+            {drafts.length > 0 ? t("newLede") : t("emptyBody")}
           </p>
+        )}
+        {showDeleted || drafts.length > 0 ? null : (
+          <Link href="/estudiante/analisis" className={`self-start ${link}`}>
+            {t("emptyMotorLink")}
+          </Link>
         )}
       </header>
 
       {showDeleted ? null : (
-        <>
-          <section
-            aria-labelledby="nueva-propuesta"
-            className="flex flex-col gap-4 rounded-[14px] border bg-surface px-5 py-5"
+        <section
+          aria-labelledby="nueva-propuesta"
+          className="flex flex-col gap-5 rounded-lg border bg-surface p-5 sm:p-6"
+        >
+          <h2
+            id="nueva-propuesta"
+            className={
+              drafts.length > 0
+                ? "sr-only"
+                : "font-display text-lg font-semibold text-foreground"
+            }
           >
-            <h2
-              id="nueva-propuesta"
-              className="font-display text-[20px] font-semibold text-foreground"
-            >
-              {drafts.length > 0
-                ? t("createDetailsHeading")
-                : t("createHeading")}
-            </h2>
-            {!context ? (
-              <div className="flex flex-col gap-1 text-sm">
-                <p className="font-medium text-foreground">
-                  {t("noContextTitle")}
-                </p>
-                <p className="text-pretty text-ink-2">{t("noContextBody")}</p>
-              </div>
-            ) : (
-              <>
-                {analysisId && !seed ? (
-                  <div role="status" className="flex flex-col gap-1 text-sm">
-                    <p className="font-medium text-foreground">
-                      {t("seedUnavailableTitle")}
-                    </p>
-                    <p className="text-pretty text-ink-2">
-                      {t("seedUnavailableBody")}
-                    </p>
-                  </div>
-                ) : null}
-                {destinationOptions.length > 0 ? (
-                  <ProposalCreateForm
-                    destinations={destinationOptions}
-                    existingDraftIdByDestination={existingDraftIdByDestination}
-                    defaultAcademicYear={context.academicYear}
-                    defaultPeriod={context.period}
-                    seed={seed}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {t("noDestinations")}
+            {t("createHeading")}
+          </h2>
+          {!context ? (
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold text-foreground">
+                {t("noContextTitle")}
+              </p>
+              <p className="text-pretty text-muted-foreground">
+                {t("noContextBody")}
+              </p>
+              <Link
+                href="/estudiante/contexto"
+                className={`self-start ${link}`}
+              >
+                {ta("configureContextLink")}
+              </Link>
+            </div>
+          ) : (
+            <>
+              {analysisId && !seed ? (
+                <div role="status" className="flex flex-col gap-1 text-sm">
+                  <p className="font-semibold text-foreground">
+                    {t("seedUnavailableTitle")}
                   </p>
-                )}
-              </>
-            )}
-          </section>
-
-          <p className="text-xs text-pretty text-muted-foreground">
-            <span className="font-data tracking-[0.06em] text-accent-text">
+                  <p className="text-pretty text-ink-2">
+                    {t("seedUnavailableBody")}
+                  </p>
+                </div>
+              ) : null}
+              {destinationOptions.length > 0 ? (
+                <ProposalCreateForm
+                  destinations={destinationOptions}
+                  existingDraftIdByDestination={existingDraftIdByDestination}
+                  defaultAcademicYear={context.academicYear}
+                  defaultPeriod={context.period}
+                  seed={seed}
+                />
+              ) : (
+                <p className="text-muted-foreground">{t("noDestinations")}</p>
+              )}
+            </>
+          )}
+          <p className="border-t pt-4 text-xs text-pretty text-muted-foreground">
+            <span className="font-semibold text-foreground">
               {t("unofficialMark")}
             </span>{" "}
             · {t("unofficialNote")}
           </p>
-        </>
+        </section>
       )}
 
       {orphanVersions.length > 0 ? (
         <ProposalVersionsTable
           versions={orphanVersions}
-          headingId="student-versions-heading"
-          heading={t("orphanVersionsHeading")}
+          label={t("orphanVersionsHeading")}
+          heading={!showDeleted}
         />
       ) : showDeleted ? (
-        <p className="text-sm text-muted-foreground">
-          {t("orphanVersionsEmpty")}
-        </p>
+        <p className="text-muted-foreground">{t("orphanVersionsEmpty")}</p>
+      ) : null}
+
+      {drafts.length > 0 ? (
+        <section
+          aria-labelledby="tus-propuestas"
+          className="flex flex-col gap-3"
+        >
+          <h2
+            id="tus-propuestas"
+            className="font-display text-lg font-semibold text-foreground"
+          >
+            {t("draftsHeading")}
+          </h2>
+          <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-surface">
+            {drafts.map((draft) => (
+              <li
+                key={draft.id}
+                className="relative flex items-center gap-4 px-5 py-4 hover:bg-accent-soft"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <Link
+                    href={`/estudiante/propuestas/${draft.id}`}
+                    aria-label={t("openDraftNamed", { title: draft.title })}
+                    // The whole row is the target of the link.
+                    className="font-display text-md leading-snug font-semibold wrap-anywhere text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+                  >
+                    {draft.title}
+                  </Link>
+                  <span className="text-sm text-muted-foreground">
+                    {institutionNameById.get(draft.destinationInstitutionId) ??
+                      t("unknownInstitution")}
+                  </span>
+                  <span className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+                    <span>
+                      {t("draftBlocks", { count: draft.blocks.length })}
+                    </span>
+                    <span>
+                      {t("draftVersions", {
+                        number: Math.max(
+                          0,
+                          ...versionsOfDraft(draft, versions).map(
+                            (v) => v.versionNumber,
+                          ),
+                        ),
+                      })}
+                    </span>
+                    <span>
+                      {t("draftEdited", {
+                        date: format.dateTime(draft.updatedAt, {
+                          dateStyle: "medium",
+                        }),
+                      })}
+                    </span>
+                  </span>
+                </span>
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0 text-muted-foreground"
+                >
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <HomeNotice />

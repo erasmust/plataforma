@@ -16,7 +16,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
-import { PERIOD_OPTIONS, SELECT_CLASS } from "./proposal-ui";
+import { PERIOD_OPTIONS, SELECT_CLASS, TEXT_ACTION } from "./proposal-ui";
 
 export type ProposalDestinationOption = {
   id: string;
@@ -150,20 +150,20 @@ export function ProposalCreateForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <FormErrorSummary id="proposal-create-errors" errors={errors} />
       {errorKind === "conflict" && existingDraftId ? (
         <p className="text-sm">
           <Link
             href={`/estudiante/propuestas/${existingDraftId}`}
-            className="underline"
+            className={TEXT_ACTION}
           >
             {t("openExistingDraft")}
           </Link>
         </p>
       ) : null}
 
-      <div className="space-y-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <Label htmlFor="proposal-destination">{t("destinationLabel")}</Label>
         <select
           id="proposal-destination"
@@ -191,7 +191,7 @@ export function ProposalCreateForm({
             {t("existingDraftHint")}{" "}
             <Link
               href={`/estudiante/propuestas/${existingDraftId}`}
-              className="underline"
+              className={TEXT_ACTION}
             >
               {t("openExistingDraft")}
             </Link>
@@ -199,7 +199,7 @@ export function ProposalCreateForm({
         ) : null}
       </div>
 
-      <div className="space-y-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <Label htmlFor="proposal-title">{t("titleLabel")}</Label>
         <Input
           id="proposal-title"
@@ -216,7 +216,7 @@ export function ProposalCreateForm({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="proposal-academic-year">
             {t("academicYearLabel")}
           </Label>
@@ -236,7 +236,7 @@ export function ProposalCreateForm({
             {t("academicYearHint")}
           </p>
         </div>
-        <div className="space-y-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="proposal-period">{t("periodLabel")}</Label>
           <select
             id="proposal-period"
@@ -259,8 +259,8 @@ export function ProposalCreateForm({
       </div>
 
       {seed && seedApplies ? (
-        <fieldset className="space-y-2 rounded-md border p-3">
-          <legend className="px-1 text-sm font-semibold">
+        <fieldset className="flex flex-col gap-1 rounded-md bg-accent-soft p-4">
+          <legend className="float-left mb-1 text-sm font-semibold">
             {t("seedHeading")}
           </legend>
           <p className="text-sm text-muted-foreground">
@@ -270,21 +270,27 @@ export function ProposalCreateForm({
               doubts: seed.doubts.length,
             })}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex min-h-11 items-center gap-2.5">
             <input
               id="proposal-use-seed"
               type="checkbox"
               checked={useSeed}
               onChange={(event) => setUseSeed(event.target.checked)}
               disabled={submitting}
-              className="h-4 w-4"
+              className="size-5 shrink-0 accent-action"
             />
-            <Label htmlFor="proposal-use-seed">{t("seedCheckbox")}</Label>
+            <Label htmlFor="proposal-use-seed" className="leading-snug">
+              {t("seedCheckbox")}
+            </Label>
           </div>
         </fieldset>
       ) : null}
 
-      <Button type="submit" disabled={submitting || !destinationId}>
+      <Button
+        type="submit"
+        disabled={submitting || !destinationId}
+        className="min-h-11 self-start md:min-h-10"
+      >
         {submitting ? t("createSubmitting") : t("createSubmit")}
       </Button>
     </form>
