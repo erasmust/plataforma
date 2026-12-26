@@ -90,6 +90,36 @@ describe("I1-11 · HTML credit declarations", () => {
 });
 
 describe("I1-11 · ambiguous or unsupported credit declarations", () => {
+  it.each(["+", "×", "or", "CFU", "CP", "hours"])(
+    "does not classify %s as an independent metadata label",
+    async (operator) => {
+      const { fields, fragments, qualityReport } = await guide(
+        lodzExtractionProfile,
+        `<tr><td>Total ECTS points</td><td>4</td><td>${operator}</td><td>Semester 2</td></tr>`,
+      );
+      expect(fields.credits).toBeNull();
+      expect(fragments.filter(({ field }) => field === "credits")).toEqual([]);
+      expect(qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+    },
+  );
+
+  it.each([
+    "<td>Total ECTS points</td><td>4</td><td>Course coordinator</td><td>+ 2 ECTS</td>",
+    "<td>Total ECTS points</td><td>4</td><td>Course coordinator</td><td>Private<br>+ 2</td>",
+    "<td>Total ECTS points</td><td>4</td><td>Period</td><td>Semester 3</td><td>+</td><td>2 ECTS</td>",
+    '<td>+</td><td>2 ECTS</td><td><div class="row_header">Total ECTS points</div><div>4</div></td>',
+    '<td><div class="row_header">Total ECTS points</div><div>4</div></td><td>CP</td>',
+  ])("does not ignore a competing amount or unit in %s", async (cells) => {
+    const { fields, qualityReport } = await guide(
+      lodzExtractionProfile,
+      `<tr>${cells}</tr>`,
+    );
+    expect(fields.credits).toBeNull();
+    expect(qualityReport.needsReview).toBe(true);
+  });
+
   it.each([
     ["Brno label", ["5 / 6 credits"], brno],
     ["Brno annotation", ["5 / 6 credits"], brnoAnnotation],

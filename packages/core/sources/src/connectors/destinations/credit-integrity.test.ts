@@ -63,6 +63,44 @@ function expectLocated(result: Guide, heading: string | null, raw: string) {
 }
 
 describe("DEF-04 · damaged HTML credit evidence", () => {
+  it.each(["For illustrative purposes, 8 hp", "Synthetic Subject, 7,25 hp"])(
+    "does not accept an uncorroborated title suffix in %s",
+    async (line) => expectWithheld(await syllabus(`<p>${line}</p>`)),
+  );
+
+  it.each([
+    `<p>−<br>${selected}</p>`,
+    `<p>2 × ${selected}</p>`,
+    `<p>${selected}<br>∼ 8 hp</p>`,
+    '<p>Credits: 5 hp</p><p><a href="tel:5550100">555 0100</a></p>',
+  ])("does not isolate a quantity or quote a contact in %s", async (body) => {
+    expectWithheld(await syllabus(body));
+  });
+
+  it("quotes the complete conflicting unit across a line break in its original paragraph", async () => {
+    const result = await syllabus(
+      '<p>Summary</p><p><span class="course-credits">5</span><br>CP</p>',
+    );
+    expect(result.fields.credits).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:credits:conflicting_values",
+    );
+    expect(result.quotes).toMatchObject([
+      {
+        text: "5\nCP",
+        locator: {
+          section: "COURSE SYLLABUS",
+          startOffset: 8,
+          endOffset: 12,
+        },
+      },
+    ]);
+    const selector = result.quotes[0]?.locator.selector;
+    expect(selector && parse(result.html).querySelector(selector)?.text).toBe(
+      "5\nCP",
+    );
+  });
+
   it.each([
     [
       "a contact removal cuts off the second operand",
@@ -112,6 +150,26 @@ describe("DEF-04 · damaged HTML credit evidence", () => {
 });
 
 describe("DEF-04 · intact HTML credit evidence", () => {
+  it("keeps a marked decimal title with a literal section offset", async () => {
+    const result = await syllabus(
+      '<p class="huvudBenamning">Synthetic Subject, 7,25 hp</p>',
+    );
+    expect(result.fields.credits).toEqual({
+      value: "7.25",
+      raw: "7,25 hp",
+      system: "hp",
+    });
+    expectLocated(result, "COURSE SYLLABUS", "7,25 hp");
+  });
+
+  it("deduplicates the same value inside a definition after an unrelated removal", async () => {
+    const result = await guide(
+      jonkopingExtractionProfile,
+      `<h1>Synthetic subject</h1><p class="examiner">${contact}</p><dl><dt>Credits</dt><dd>${selected}</dd></dl>`,
+    );
+    expectLocated(result, "Synthetic subject", "4.5 hp");
+  });
+
   it.each([
     ["a marked header", `${markedTitle}<h2>Example</h2><p>${title}</p>`],
     [
