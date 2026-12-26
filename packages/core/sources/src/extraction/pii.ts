@@ -649,14 +649,30 @@ function wrappedNameSuffixes(
       block.push(next);
       i++;
     }
-    const original = block.flatMap(({ id, lines, pdfLineBreaks }) => {
+    const original = block.flatMap((section, index) => {
+      const { id, lines, pdfLineBreaks, heading } = section;
+      // A complete academic cell can precede an independent predicate.
+      // It cannot release an unverified subject or any following row.
+      const independent =
+        acrossHeadings &&
+        section.headingOnPage &&
+        heading &&
+        lines.length === 1 &&
+        (rules.pdfStaffBoundary?.(heading, lines) ||
+          rules.pdfStaffFollowUp?.(
+            heading,
+            lines,
+            block[index - 1]?.heading ?? null,
+          ));
       // Only a predicate plus its agent can span different headers. Public
       // notices remain independent evidence, never part of a redaction.
       const notices = acrossHeadings
         ? pdfNoticeRows(lines, rules.pdfStaffNotice, pdfLineBreaks)
         : undefined;
       return lines.flatMap((line, index) =>
-        notices?.has(index) ? [] : [{ id, index, line, source: line }],
+        notices?.has(index)
+          ? []
+          : [{ id, index, line, source: line, independent }],
       );
     });
     const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
@@ -688,6 +704,16 @@ function wrappedNameSuffixes(
           const current = rows[j];
           const start = starts[j];
           if (!current || start === undefined) break;
+          // Only protect a certified cell when the complete attribution
+          // can start *after* it. Keep guarding all unverified rows on
+          // either side, including earlier rows in the same match.
+          const next = starts[j + 1];
+          if (current.independent && next !== undefined && next < end) {
+            const rest = text.slice(next, end);
+            const nested = suffix.exec(rest);
+            if (nested?.index === 0 && nested[0].length === rest.length)
+              continue;
+          }
           const spans = found.get(current.id) ?? new Map<number, TextRange>();
           const previous = spans.get(current.index);
           // Scrubbing can expose a match even inside one row. Offsets in
@@ -1793,9 +1819,9 @@ export function sanitizeDocumentPii(
       }
       if (trackPdf) {
         pdfTextRanges.set(cleanSection, ranges);
-        // A language field can have a trailing public notice. Only intact
-        // standalone values in successive original sections are candidates
-        // for shared offsets. A gap, different value or page breaks the run.
+        // Each trailing notice independently delimits a complete declaration.
+        // Repeated bare values have no such anchor and remain ambiguous.
+        // A gap, different value or page breaks the run.
         const firstLine = cleanLines[0];
         if (
           field &&
@@ -1805,6 +1831,7 @@ export function sanitizeDocumentPii(
           firstLine &&
           firstLine === section.lines[0] &&
           field.value.test(firstLine) &&
+          noticeRows.size > 0 &&
           section.lines.length === 1 + noticeRows.size &&
           ranges.some(
             (r) => r.startOffset === 0 && r.endOffset === firstLine.length,

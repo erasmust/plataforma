@@ -146,11 +146,11 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   );
 
   it.each([false, true])(
-    "locates consecutive equal language fields on one page (notices %s)",
-    async (withNotices) => {
+    "locates consecutive equal language fields with independent notices (wrapped %s)",
+    async (wrapped) => {
       const rows = [
         "Unterrichtssprache: Deutsch.",
-        ...(withNotices ? wrappedNotice : []),
+        ...(wrapped ? wrappedNotice : [legend.replace("\n", " ")]),
       ];
       for (const count of [2, 3]) {
         const input = guide(Array.from({ length: count }, () => rows).flat());
@@ -175,8 +175,9 @@ describe("FU-08 · independent review of sanitized evidence", () => {
             ),
           ).toHaveLength(1);
         }
-        expect(result.fragments.filter((f) => f.text === legend)).toHaveLength(
-          withNotices ? count : 0,
+        const literal = wrapped ? legend : legend.replace("\n", " ");
+        expect(result.fragments.filter((f) => f.text === literal)).toHaveLength(
+          count,
         );
         expect(
           (await normalizer.normalize(input))?.split("Deutsch."),
@@ -186,7 +187,9 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   );
 
   it.each(
-    [["Workload", "90 hours"], ["hidden@example.test"]].map((gap) => ({ gap })),
+    [[], ["Workload", "90 hours"], ["hidden@example.test"]].map((gap) => ({
+      gap,
+    })),
   )(
     "does not relocate two equal language declarations across $gap",
     async ({ gap }) => {
@@ -199,6 +202,9 @@ describe("FU-08 · independent review of sanitized evidence", () => {
         [],
       );
       expect(JSON.stringify(result)).not.toContain("hidden@example.test");
+      expect(
+        (await computeFingerprints(input, normalizer)).normalizerVersion,
+      ).toBe(`${normalizer.version}+partial`);
     },
   );
 
@@ -5470,6 +5476,40 @@ describe("FU-08 · staff protection after independent evidence", () => {
     expect(after.normalizerVersion).toBe(before.normalizerVersion);
     return { result, text, before, input };
   }
+
+  it.each(
+    [
+      ["Häufigkeit des Moduls: Im Wintersemester"],
+      ["Modulnummer: SYN42", "Modulname: Testmodul"],
+    ].map((rows) => ({ rows })),
+  )(
+    "does not consume an independent section before a subject in $rows",
+    async ({ rows }) => {
+      const { result } = await check([
+        rows.length === 1
+          ? [...header, ...staff, ...topic, ...rows]
+          : [...staff, ...rows],
+        ["Inhalte", "MarkerX is the responsible lecturer."],
+      ]);
+      if (rows.length === 1)
+        expect(result.fields.period).toBe("Im Wintersemester");
+      else {
+        expect(result.fields.code).toBe("SYN42");
+        expect(result.fields.title).toBe("Testmodul");
+      }
+    },
+  );
+
+  it("does not accept an unverified period immediately after a private block", async () => {
+    const { result } = await check([
+      [...staff, ...frequency],
+      ["Inhalte", "MarkerX is the responsible lecturer."],
+    ]);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:period:unlocatable_evidence",
+    );
+  });
 
   const joint = "Inhalte und Qualifikationsziele";
   const syllabus = "Das Modul behandelt Algorithmen.";
