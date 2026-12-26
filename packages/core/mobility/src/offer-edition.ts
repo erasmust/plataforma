@@ -1,0 +1,270 @@
+import { isDeepStrictEqual } from "node:util";
+import type { EditionSnapshotRecord } from "@ea/catalog";
+import {
+  createIndexedOfferConditionsVerifier,
+  type OfferConditionReview,
+} from "./offer-conditions.ts";
+import {
+  type OfferReference,
+  type OfferScope,
+  type OfferScopeData,
+  offerScopeKey,
+  resolveEditionLink,
+} from "./offer-scope.ts";
+import {
+  type AssertionEvidenceRef,
+  type CaptureIndex,
+  indexCaptures,
+  lookupUniqueCapture,
+  type PublicSourceCaptureRecord,
+  safeIdentifier,
+  verifyIndexedAssertion,
+} from "./reviewed-assertion.ts";
+
+const versionFields = [
+  "editionId",
+  "courseId",
+  "institutionId",
+  "academicYear",
+  "periodNormalized",
+  "code",
+  "title",
+  "status",
+  "publishedAt",
+  "sourceUrl",
+  "extractionId",
+  "fieldFragmentRefs",
+] as const;
+type GuideVersion = Pick<EditionSnapshotRecord, (typeof versionFields)[number]>;
+
+// Read the publication and its replacement independently of the candidates.
+// A missing successor in a selection says nothing about current publication.
+type Publication = {
+  version: GuideVersion;
+  supersededByEditionId: string | null;
+  citation: AssertionEvidenceRef | null;
+};
+
+// Editorial decision for this specific version of both the offer and the guide.
+type LinkReview = {
+  reference: OfferReference;
+  courseId: string;
+  editionId: string;
+  guideExtractionId: string;
+  citation: AssertionEvidenceRef | null;
+};
+
+export type OfferEditionData = {
+  conditions: readonly OfferConditionReview[];
+  captures: readonly PublicSourceCaptureRecord[];
+  editions: readonly GuideVersion[];
+  publications: readonly Publication[];
+  links: readonly LinkReview[];
+};
+
+function pending<T extends string>(reason: T) {
+  return { status: "not_analyzed", reason } as const;
+}
+
+function uniqueBy<T>(rows: readonly T[], keyOf: (row: T) => string) {
+  const index = new Map<string, T | null>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    index.set(key, index.has(key) ? null : row);
+  }
+  return index;
+}
+
+function courseYear({ version }: Publication) {
+  return JSON.stringify([version.courseId.toLowerCase(), version.academicYear]);
+}
+
+function linkKey(scope: OfferScope, id: string) {
+  return JSON.stringify([offerScopeKey(scope), id.toLowerCase()]);
+}
+
+function declaration({ reference, citation }: LinkReview) {
+  return JSON.stringify([
+    offerScopeKey(reference.scope),
+    citation?.sourceQuote,
+  ]);
+}
+
+function ownsFragments(version: GuideVersion, index: CaptureIndex) {
+  for (const [field, ids] of Object.entries(version.fieldFragmentRefs)) {
+    if (!ids.length || new Set(ids).size !== ids.length) return false;
+    for (const id of ids) {
+      const match = index.byFragment.get(id.toLowerCase());
+      if (
+        !match ||
+        match.record.extractionId !== version.extractionId ||
+        match.fragment.id !== id ||
+        match.fragment.field !== field
+      )
+        return false;
+    }
+  }
+  return true;
+}
+
+function checkGuide(
+  edition: GuideVersion,
+  publication: Publication,
+  index: CaptureIndex,
+) {
+  const { version, citation } = publication;
+  if (
+    version.status !== "published" ||
+    !(version.publishedAt instanceof Date) ||
+    !Number.isFinite(version.publishedAt.getTime()) ||
+    !safeIdentifier(version.courseId) ||
+    versionFields.some((key) => !isDeepStrictEqual(version[key], edition[key]))
+  )
+    return pending("guide_edition_mismatch");
+  if (publication.supersededByEditionId !== null)
+    return pending("superseded_edition");
+  if (!citation) return pending("missing_guide_citation");
+  if (
+    citation.extractionId !== version.extractionId ||
+    citation.sourceUrl !== version.sourceUrl
+  )
+    return pending("guide_source_mismatch");
+  const result = verifyIndexedAssertion(citation, index, [
+    version.institutionId,
+  ]);
+  if (result.status !== "accredited") return pending(result.reason);
+  // The latest review can postdate publication, the extraction cannot.
+  const capture = lookupUniqueCapture(version.extractionId, index);
+  if (!capture.ok || capture.record.extractedAt > version.publishedAt)
+    return pending("guide_source_mismatch");
+  const field = result.citation.fragmentField;
+  if (
+    (field !== "code" && field !== "title") ||
+    !version.fieldFragmentRefs[field]?.includes(citation.fragmentId) ||
+    !ownsFragments(version, index)
+  )
+    return pending("guide_fragment_mismatch");
+  return result;
+}
+
+function indexEditions(data: OfferEditionData) {
+  const editions = uniqueBy(structuredClone(data.editions), (e) =>
+    e.editionId.toLowerCase(),
+  );
+  const publications = structuredClone(data.publications);
+  const published = uniqueBy(publications, (p) =>
+    p.version.editionId.toLowerCase(),
+  );
+  const current = uniqueBy(
+    publications.filter(
+      (p) =>
+        p.version.status === "published" && p.supersededByEditionId === null,
+    ),
+    courseYear,
+  );
+  const links = structuredClone(data.links);
+  return {
+    editions,
+    published,
+    current,
+    byEdition: uniqueBy(links, (l) => linkKey(l.reference.scope, l.editionId)),
+    byDeclaration: uniqueBy(links, declaration),
+  };
+}
+
+type Conditions = Parameters<typeof resolveEditionLink>[0];
+
+function checkLink(
+  offer: Conditions,
+  edition: GuideVersion,
+  rows: ReturnType<typeof indexEditions>,
+  index: CaptureIndex,
+) {
+  const { scope, revision } = offer.reference;
+  const link = rows.byEdition.get(linkKey(scope, edition.editionId));
+  if (link === null) return pending("ambiguous_link");
+  // Fold case only to detect collisions. Even a year warning needs an exact link.
+  if (
+    !link ||
+    link.editionId !== edition.editionId ||
+    offerScopeKey(link.reference.scope) !== offerScopeKey(scope)
+  )
+    return pending("missing_link");
+  if (
+    link.reference.revision !== revision ||
+    link.courseId !== edition.courseId ||
+    link.guideExtractionId !== edition.extractionId
+  )
+    return pending("link_version_mismatch");
+  if (!link.citation) return pending("missing_link_citation");
+  if (!rows.byDeclaration.get(declaration(link)))
+    return pending("ambiguous_link");
+  const assertion = verifyIndexedAssertion(link.citation, index, [
+    scope.originInstitutionId,
+    scope.destinationInstitutionId,
+  ]);
+  if (assertion.status !== "accredited") return pending(assertion.reason);
+  const linked = resolveEditionLink(offer, edition, [
+    {
+      scope: link.reference.scope,
+      editionId: link.editionId,
+      evidence: { ...link.citation, public: true, excerpt: assertion.excerpt },
+    },
+  ]);
+  return linked.status === "accredited"
+    ? { ...linked, citation: assertion.citation }
+    : linked;
+}
+
+function resolveEdition(
+  offer: Conditions,
+  editionId: string,
+  rows: ReturnType<typeof indexEditions>,
+  index: CaptureIndex,
+) {
+  const id = editionId.toLowerCase();
+  const edition = rows.editions.get(id);
+  if (edition === null) return pending("ambiguous_edition");
+  if (!edition || edition.editionId !== editionId || !safeIdentifier(editionId))
+    return pending("missing_edition");
+  const linked = checkLink(offer, edition, rows, index);
+  if (linked.status !== "accredited" && linked.reason !== "guide_year_mismatch")
+    return linked;
+  if (
+    !offerScopeKey({
+      ...offer.reference.scope,
+      academicYear: edition.academicYear,
+    }) ||
+    edition.institutionId !== offer.reference.scope.destinationInstitutionId
+  )
+    return pending("guide_edition_mismatch");
+  const publication = rows.published.get(id);
+  if (publication === null) return pending("ambiguous_publication");
+  if (!publication) return pending("missing_publication");
+  if (rows.current.get(courseYear(publication)) === null)
+    return pending("ambiguous_publication");
+  const guide = checkGuide(edition, publication, index);
+  if (guide.status !== "accredited") return guide;
+  if (linked.status !== "accredited") return linked;
+  return {
+    ...linked,
+    reference: structuredClone(linked.reference),
+    courseId: edition.courseId,
+    guideCitation: guide.citation,
+  };
+}
+
+export function createOfferEditionVerifier(data: OfferEditionData) {
+  const index = indexCaptures(data.captures);
+  const verify = createIndexedOfferConditionsVerifier(data.conditions, index);
+  const rows = indexEditions(data);
+  return (scope: OfferScope, current: Omit<OfferScopeData, "claims">) => {
+    const offer = verify(scope, current);
+    if (offer.status !== "accredited") return offer;
+    return {
+      status: "ready",
+      resolve: (editionId: string) =>
+        resolveEdition(offer, editionId, rows, index),
+    } as const;
+  };
+}

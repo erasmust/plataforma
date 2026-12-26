@@ -1,4 +1,13 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DbTransaction } from "@ea/db";
 import type { FileStore } from "@ea/files";
@@ -30,7 +39,10 @@ import {
   URJC_CONNECTOR_ID,
 } from "@ea/sources";
 import { z } from "zod";
-import { parseAcademicYearArg } from "./commands/pilot-batch-args-common.ts";
+import {
+  type BatchMode,
+  parseAcademicYearArg,
+} from "./commands/pilot-batch-args-common.ts";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const CAPTURE_FILE_KEY_PATTERN = /^captures\/[0-9a-f]{64}$/;
@@ -1937,13 +1949,54 @@ export async function enqueueBatchGuides(input: {
   return results;
 }
 
-export function writeOptionalBatchOutputs(input: {
-  mode: "preflight" | "enqueue" | "run" | "verify";
+type BatchOutputPaths = {
+  mode: BatchMode;
   manifestPath?: string;
   summaryMarkdownPath?: string;
-  payload: unknown;
-  summaryMarkdown: string | null;
-}): void {
+};
+
+function enqueueOutputKey(path: string): string {
+  const file = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  if (file && (!file.isFile() || file.nlink !== 1n)) {
+    failPilotBatch("Enqueue reports require regular files without links");
+  }
+  if (file) return `${file.dev}:${file.ino}`;
+  // For new files, compare the actual directory and allow for volumes
+  // that ignore case or normalize Unicode in file names.
+  const parent = statSync(dirname(path), { bigint: true });
+  return `${parent.dev}:${parent.ino}:${basename(path).normalize().toLowerCase()}`;
+}
+
+export function validateEnqueueOutputs(options: BatchOutputPaths): void {
+  if (options.mode !== "enqueue" || !options.summaryMarkdownPath) return;
+  const summary = enqueueOutputKey(options.summaryMarkdownPath);
+  if (
+    options.manifestPath &&
+    enqueueOutputKey(options.manifestPath) === summary
+  ) {
+    failPilotBatch("--manifest and --summary-markdown require separate files");
+  }
+}
+
+function writeEnqueueSummary(path: string, markdown: string): void {
+  // Replacing a previous report must not inherit its potentially wider mode.
+  const directory = mkdtempSync(join(dirname(path), ".enqueue-"));
+  const temp = join(directory, "summary.md");
+  try {
+    writeFileSync(temp, markdown, { flag: "wx", mode: 0o600 });
+    renameSync(temp, path);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+export function writeOptionalBatchOutputs(
+  input: BatchOutputPaths & {
+    payload: unknown;
+    summaryMarkdown: string;
+  },
+): void {
+  validateEnqueueOutputs(input);
   if (input.manifestPath && input.mode !== "verify") {
     writeFileSync(
       input.manifestPath,
@@ -1951,7 +2004,9 @@ export function writeOptionalBatchOutputs(input: {
       { encoding: "utf8", mode: 0o600 },
     );
   }
-  if (input.summaryMarkdownPath && input.summaryMarkdown) {
+  if (input.summaryMarkdownPath && input.mode === "enqueue") {
+    writeEnqueueSummary(input.summaryMarkdownPath, input.summaryMarkdown);
+  } else if (input.summaryMarkdownPath) {
     writeFileSync(input.summaryMarkdownPath, input.summaryMarkdown, {
       encoding: "utf8",
       mode: 0o600,
