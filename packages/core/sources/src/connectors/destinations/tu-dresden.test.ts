@@ -1922,6 +1922,7 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       ["GermanSubjectFirst", "Ficticio Dos unterrichtet das Modul."],
       ["GermanSubjectSplit", "Ficticio Dos", "leitet die Vorlesung."],
       ["GermanSubjectSplitObject", "Ficticio Dos unterrichtet", "das Modul."],
+      ["GermanSubjectSplitArticle", "Ficticio Dos unterrichtet das", "Modul."],
       ["GermanSubjectSplitName", "Ficticio", "Dos betreut das Seminar."],
     ].map(([id, ...attribution]) => ({
       id,

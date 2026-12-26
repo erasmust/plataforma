@@ -619,7 +619,9 @@ function wrappedNameSuffixes(
       for (const match of text.matchAll(pattern)) {
         const end = match.index + match[0].length;
         while ((starts[row + 1] ?? Infinity) <= match.index) row++;
-        if ((starts[row + 1] ?? Infinity) >= end) continue;
+        // A match ending at the next row's start consumed the separator
+        // and can depend on a lookahead into that row.
+        if ((starts[row + 1] ?? Infinity) > end) continue;
         for (let j = row; (starts[j] ?? Infinity) < end; j++) {
           const current = rows[j];
           const start = starts[j];
