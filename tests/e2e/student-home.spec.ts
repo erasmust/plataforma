@@ -156,10 +156,10 @@ for (const mobile of [false, true]) {
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
       await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
       await expect(profile).toBeFocused();
-      if (mobile) {
-        await page.clock.resume();
-        await expect(loading).toHaveCount(0);
-      }
+      if (mobile) await page.clock.resume();
+      // The streamed home fades in: axe would read its contrast halfway.
+      await expect(loading).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(profile).toHaveAttribute("href", "/estudiante/contexto");
       const summary = profile.getByText(
         `DEMO-ORIG-${run} · Grado en Ingeniería Informática (demostración)`,
