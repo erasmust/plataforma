@@ -70,3 +70,60 @@ export function calendarMonths(today: string, dates: readonly string[]) {
     ahead: months.filter((m) => m >= current),
   };
 }
+
+export type CalendarTarget = {
+  date: string;
+  id: string;
+  label: string;
+  opens: boolean;
+};
+
+/** An event without a checkable date never reaches the calendar. */
+export function calendarTargets(
+  events: readonly (Pick<Span, "date" | "end"> & {
+    id: string;
+    label: string;
+  })[],
+): CalendarTarget[] {
+  return events.flatMap(({ id, label, date, end }) =>
+    date
+      ? [...new Set([date, end])].flatMap((day) =>
+          day ? [{ date: day, id, label, opens: day !== end }] : [],
+        )
+      : [],
+  );
+}
+
+export type DayMark = "closing" | "opening" | "past";
+
+export function dayMark(
+  date: string,
+  items: readonly CalendarTarget[],
+  today: string,
+): DayMark {
+  if (date < today) return "past";
+  return items.every((item) => item.opens) ? "opening" : "closing";
+}
+
+/** Where a month is drawn: on every screen, only on wide ones or nowhere. */
+export type Reach = "always" | "wide" | "never";
+
+/** The legend explains the marks of the months on screen, and only those. */
+export function legendReach(
+  days: ReadonlyMap<string, readonly CalendarTarget[]>,
+  today: string,
+  reach: (month: string) => Reach,
+) {
+  const result: Record<DayMark, Reach> = {
+    closing: "never",
+    opening: "never",
+    past: "never",
+  };
+  for (const [date, items] of days) {
+    const mark = dayMark(date, items, today);
+    const seen = reach(date.slice(0, 7));
+    if (seen === "always" || (seen === "wide" && result[mark] === "never"))
+      result[mark] = seen;
+  }
+  return result;
+}

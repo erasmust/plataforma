@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { offerDeadlines } from "../offer-deadlines";
 import { type AgendaDestination, buildAgenda, monthGrid } from "./agenda";
+import { calendarTargets } from "./timeline";
 
 type Offer = AgendaDestination["offers"][number];
 const today = "2026-12-20";
@@ -341,6 +342,29 @@ describe("M6-14 · agenda", () => {
       offer("a", { applicationClosesAt: null, applicationOpensAt: today }),
     );
     expect(window.upcoming[0]).toMatchObject({ date: today, end: null });
+  });
+  it("never gives an end date to an event without a checkable date", () => {
+    const view = read(
+      offer("a", {
+        callDeadlines: [
+          milestone("solicitud", "2026-12-22"),
+          milestone("relative", null),
+          milestone("opened", null, "2026-12-01"),
+          milestone("reversed", "2026-12-21", "2026-12-28"),
+        ],
+      }),
+    );
+    expect(view.pending.map((e) => [e.date, e.end])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+    const targets = [...view.upcoming, ...view.pending].map((e) => ({
+      ...e,
+      id: e.key,
+    }));
+    expect(calendarTargets(targets)).toEqual([]);
   });
   it("lines up Mondays and Sundays and includes leap days", () => {
     expect(monthGrid("2026-06")[0]?.[0]).toBe("2026-06-01");

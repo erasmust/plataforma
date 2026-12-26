@@ -71,8 +71,36 @@ test("a visitor must sign in and a new student can reach Plazos from the palette
   await accessible(page);
 });
 
+/** Opens every step of a section and reads the page with its detail. */
+async function expectNeutralDetails(
+  page: Page,
+  section: string,
+  count: number,
+) {
+  const rows = page
+    .getByRole("region", { name: section })
+    .getByRole("listitem")
+    .getByRole("button");
+  await expect(rows).toHaveCount(count);
+  for (const row of await rows.all()) {
+    await row.click();
+    await expect(row).toHaveAttribute("aria-current", "true");
+    const detail = page.getByRole("article");
+    await expect(detail).toBeFocused();
+    await expect(detail.locator("blockquote").first()).toBeAttached();
+    expect(
+      containsForbiddenAcademicTerm(
+        (await page.locator("main").textContent()) ?? "",
+      ),
+    ).toBe(false);
+  }
+}
+
 /** One shared call with four upcoming steps, one undated and one past. */
-async function seedAgenda(page: Page) {
+async function seedAgenda(
+  page: Page,
+  extra: { label: string; from?: number; to: number }[] = [],
+) {
   const email = newEmail();
   await signUpAndVerify(page, email);
   const now = new Date();
@@ -139,6 +167,15 @@ async function seedAgenda(page: Page) {
           date(-8),
           `Presentación de certificado hasta el ${display(-8)}.`,
         ),
+        ...extra.map(({ label, from, to }) => ({
+          ...event(
+            label.toLowerCase(),
+            label,
+            date(to),
+            `${label}: hasta el ${display(to)}.`,
+          ),
+          startsAt: from === undefined ? null : date(from),
+        })),
       ],
     },
     "synthetic-deadlines",
@@ -192,11 +229,13 @@ test("one call across four destinations, full dates, evidence, filtering and key
     "Cinco días hábiles tras la notificación.",
   );
   await expect(undated.locator("time")).toHaveCount(0);
-  expect(
-    containsForbiddenAcademicTerm(
-      (await page.locator("main").textContent()) ?? "",
-    ),
-  ).toBe(false);
+  // Only one detail is mounted at a time: read the wording of every one.
+  for (const [section, count] of [
+    ["Próximos plazos", 4],
+    ["Por comprobar", 1],
+    ["Plazos pasados", 1],
+  ] as const)
+    await expectNeutralDetails(page, section, count);
   for (const [width, height] of [
     [1440, 1000],
     [390, 844],
@@ -296,6 +335,73 @@ test("a calendar day and a list row open their step by keyboard and on a phone",
   ).toBeFocused();
   await page.getByRole("button", { name: /Volver a la lista/ }).click();
   await expect(housing).toBeFocused();
+});
+
+test("steps sharing a day are chosen one by one and lead back to that day", async ({
+  page,
+}, info) => {
+  const { display } = await seedAgenda(page, [
+    { label: "Seguro", to: 8 },
+    { label: "Beca", from: 8, to: 20 },
+    { label: "Encuesta", to: 0 },
+  ]);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(path);
+  const calendar = page.getByRole("region", { name: "Calendario de plazos" });
+  const shared = calendar.getByRole("button", {
+    name: new RegExp(`^Elegir entre 3 plazos del .*, ${display(8)}$`),
+  });
+  const choices = calendar.getByRole("group", {
+    name: `3 trámites el ${display(8)}`,
+  });
+  await expect(shared).toHaveAttribute("aria-expanded", "false");
+  await shared.focus();
+  await page.keyboard.press("Enter");
+  await expect(shared).toHaveAttribute("aria-expanded", "true");
+  await expect(choices).toBeFocused();
+  await expect(choices.getByRole("button")).toHaveText([
+    /Beca.*Apertura/,
+    /Seguro.*Cierre/,
+    /Subsanación.*Cierre/,
+  ]);
+  await accessible(page);
+  await page.screenshot({
+    path: info.outputPath("plazos-mismo-dia.png"),
+    fullPage: true,
+  });
+  // Each step is one choice away, and the detail returns to the same day.
+  for (const label of ["Seguro", "Subsanación"]) {
+    await choices.getByRole("button", { name: label }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("article", { name: label })).toBeFocused();
+    await page
+      .getByRole("button", { name: `Volver al ${display(8)} en el calendario` })
+      .click();
+    await expect(shared).toBeFocused();
+  }
+  await choices.getByRole("button", { name: "Seguro" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  await expect(shared).toBeFocused();
+  // Today keeps its own mark, clear of the selected step that closes today.
+  const today = calendar.locator('button[aria-current="date"]');
+  await expect(today).toHaveAccessibleName(
+    new RegExp(`^Ir al plazo del .*, ${display(0)}$`),
+  );
+  await today.click();
+  await expect(today).toHaveAttribute("aria-pressed", "true");
+  const bar = calendar.locator("[data-today-mark]");
+  await expect(bar).toHaveCount(1);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const day = await today.boundingBox();
+    const mark = await bar.boundingBox();
+    if (!day || !mark) throw new Error("today is not drawn");
+    // The selection ring takes four pixels around the day.
+    expect(mark.y).toBeGreaterThanOrEqual(day.y + day.height + 4);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await calendar.screenshot({ path: info.outputPath("plazos-hoy.png") });
 });
 
 test("keeps the call citation when a matching application milestone conflicts with a third source (#362)", async ({

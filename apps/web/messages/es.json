@@ -1785,7 +1785,7 @@
     "external": "Se abre en otra pestaña",
     "month": "Calendario de plazos",
     "monthToday": "Hoy",
-    "calendarLink": "Ir a los plazos del {date}",
+    "calendarLink": "{count, plural, one {Ir al plazo del {date}} other {Elegir entre # plazos del {date}}}",
     "weekdays": "L M X J V S D",
     "opening": "Apertura",
     "closing": "Cierre",
@@ -1798,7 +1798,9 @@
     "opensShort": "Abre {date}",
     "issues": "Destinos sin plazos",
     "allMonths": "Ver todos los meses",
-    "fewerMonths": "Ver menos meses"
+    "fewerMonths": "Ver menos meses",
+    "sameDay": "{count, plural, one {# trámite} other {# trámites}} el {date}",
+    "backToDay": "Volver al {date} en el calendario"
   },
   "StudentHomeDeadlines": {
     "agenda": "Ver todos los plazos",
