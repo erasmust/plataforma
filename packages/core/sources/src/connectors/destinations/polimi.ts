@@ -207,8 +207,9 @@ function programmeRecords(rows: readonly HTMLElement[]) {
           .querySelectorAll("*")
           .every(
             (node) =>
-              /^(?:TD|TH|BR|HR)$/.test(node.tagName) &&
-              !node.hasAttribute("role"),
+              /^(?:TD|TH|BR|HR|DIV|P|SPAN|B|I|STRONG|EM|U|SMALL)$/.test(
+                node.tagName,
+              ) && !node.hasAttribute("role"),
           )
       )
         records.add(row);
