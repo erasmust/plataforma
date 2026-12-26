@@ -144,6 +144,60 @@ describe.each([
     connector === polimiConnector
       ? `${international}<p>Course offered in English.</p>`
       : `${heading}<p>English</p>`;
+  it.each([
+    "<div>OFFER</div>CONDITION",
+    "<div><div>OFFER</div></div><div>CONDITION</div>",
+    "<div>OFFER</div><div><h3>Details</h3></div><div>CONDITION</div>",
+    "<div>OFFER</div><div><div>CONDITION</div></div>",
+  ])("keeps reservations through editorial wrappers %s", async (layout) => {
+    const render = (layout: string, condition: string) =>
+      `<section>${layout.replace("OFFER", offer).replace("CONDITION", condition)}</section>`;
+    const tag = layout.includes("Details") ? "h4" : "h3";
+    const condition = `<${tag}>On request</${tag}><p>Only on request.</p>`;
+    const flat = await probe(
+      english,
+      render(layout.replaceAll(/<\/?div>/g, ""), condition),
+    );
+    const wrapped = await probe(english, render(layout, condition));
+    expect(wrapped.result.fields.languages).toEqual([]);
+    expect(wrapped.result.qualityReport.needsReview).toBe(true);
+    expect(wrapped.result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(wrapped.citations).toEqual(flat.citations);
+    expect(wrapped.citations).toContain("On request");
+    expect(wrapped.citations).toContain("Only on request.");
+    expect(wrapped.hash).toBe(flat.hash);
+    const changed = await probe(
+      english,
+      render(
+        layout,
+        condition.replace("Only on request.", "Only if approved."),
+      ),
+    );
+    expect(changed.hash).not.toBe(wrapped.hash);
+  });
+
+  it("withholds unverified continuations across editorial wrappers", async () => {
+    const sample = (name: string) =>
+      input(
+        english,
+        `<section><div>${offer}</div><div><h3>Unknown</h3><p>${name} Fictitious</p></div></section>`,
+      );
+    const source = sample("StaffMarkerA");
+    const result = await extractDocument(source, extractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    expect(
+      JSON.stringify([result, await normalizer.normalize(source)]),
+    ).not.toContain("StaffMarker");
+    const a = await computeFingerprints(source, normalizer);
+    const b = await computeFingerprints(sample("StaffMarkerB"), normalizer);
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+  });
+
   it.each(["section", "article", "div"])(
     "ends the language declaration at its %s boundary",
     async (tag) => {
@@ -510,6 +564,55 @@ describe("FU-10 period coverage across language boundaries", () => {
 
 describe("FU-09 language evidence", () => {
   const { extractionProfile, normalizer } = polimiConnector;
+  const acrossColumns = (value: string) =>
+    `<tr><td colspan="2">${value}</td></tr>`;
+  it.each([
+    acrossColumns("<h3>Course staff</h3>") + acrossColumns("MARKER"),
+    acrossColumns("<div><h4><span>Faculty contacts</span></h4></div>") +
+      row("Label", "MARKER"),
+    acrossColumns("<span>Unverified</span>") +
+      "<tr><td>First</td><td>MARKER</td></tr>",
+    row("<span>Unverified</span>", "MARKER"),
+    row("Note", "<div><h3>Unknown</h3><span>MARKER</span></div>"),
+    row("Note", "<table><tr><th>Unknown</th><td>MARKER</td></tr></table>"),
+    '<tr><th rowspan="2">Unknown</th><td>First</td></tr><tr><td>MARKER</td></tr>',
+    "<tr><td><h3>Unknown</h3></td><td>MARKER</td></tr>",
+    acrossColumns("<h3>Unknown</h3><p>MARKER</p>"),
+    acrossColumns("<h3>Unknown</h3>") + acrossColumns("MARKER@example.invalid"),
+  ])("isolates unverified records within a programme %s", async (block) => {
+    const probe = async (before: boolean, note: string, marker: string) => {
+      const clean = row("Note", note);
+      const privateRows = block.replace("MARKER", marker);
+      const plan = `<section><div><table><tbody><tr><th>Programme</th><th>Course</th></tr>
+        ${before ? clean + privateRows : privateRows + clean}</tbody></table></div></section>`;
+      const declaration = `<section>${international}<p>Course offered in English.</p>
+        <h3>Course Lecturer(s)</h3><p>StaffMarkerA Fictitious</p></section>`;
+      const source = card(true, english, declaration + plan);
+      const result = await extractDocument(source, extractionProfile);
+      const text = await normalizer.normalize(source);
+      expect(JSON.stringify([result, text])).not.toMatch(
+        /StaffMarker|example.invalid/,
+      );
+      expect(JSON.stringify(result)).not.toContain(note);
+      expect(text).toContain(`Note: ${note}`);
+      expect(text?.split("\n").at(-1)).not.toContain(note);
+      expect(evidence(result)).toEqual([
+        "English",
+        "Course offered in English.",
+      ]);
+      const fp = await computeFingerprints(source, normalizer);
+      expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      return fp;
+    };
+    for (const before of [true, false]) {
+      const a = await probe(before, "Alpha plan", "StaffMarkerB");
+      const b = await probe(before, "Alpha plan", "StaffMarkerC");
+      const c = await probe(before, "Beta plan", "StaffMarkerB");
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+      expect(a.normalizedTextSha256).not.toBe(c.normalizedTextSha256);
+    }
+  });
   it("does not restore a programme inside the private range", async () => {
     const sample = (value: string) =>
       card(
