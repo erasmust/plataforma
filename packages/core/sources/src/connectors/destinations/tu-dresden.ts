@@ -18,7 +18,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.10";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.11";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -38,6 +38,16 @@ const GERMAN_STAFF_HEADING = new RegExp(
 // continuation. Keep the two source rows separate for literal citations.
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})(?:${SLASH_SUFFIX}$)?`;
 const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:\s+lecturer)?|Lecturers?|Module\s+responsible)`;
+const TEACHING_ACTIVITY =
+  /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
+const GERMAN_TEACHING_ACTIVITY =
+  /(?:Modul|Kurs|Vorlesung(?:en)?|Lehrveranstaltung(?:en)?|Unterricht|Seminar(?:e)?)/;
+// A role or attribution can start a private block in any section. Match the
+// introduction, never the shape or number of names that follow it.
+const STAFF_ROLE =
+  /(?:the\s+)?(?:(?:module|course)\s+)?(?:coordinators?|lecturers?|instructors?|supervisors?)\b(?:\s+(?:is|are)\b|\s*[:：]|$)/;
+const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|led|supervised|coordinated|given)\s+by\b`;
+const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:betreut|leitet|koordiniert|unterrichtet|(?:wird|werden)\s+von)\b`;
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
 const GERMAN_TEACHING_METHODS = /^Lehr-\s+und\s+Lernformen(?=$|[\s:])\s*:?\s*/i;
@@ -62,8 +72,6 @@ const LANGUAGE_CONDITION = new RegExp(
 );
 // In a two-column row the second half of the heading can precede the
 // language in the value column, even when the verb falls outside the page.
-const TEACHING_ACTIVITY =
-  /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
 const LANGUAGE_PREFIX = new RegExp(
   String.raw`^(?:\s*:\s*|(?:\s+(?:for|of)\s+(?:the\s+)?${TEACHING_ACTIVITY.source}(?:\s+and\s+${TEACHING_ACTIVITY.source})?)?(?:\s+(?:ist|is|(?:may|can)\s+be)\s+(?:learning methods\s+)?|\nlearning methods\s+))`,
   "i",
@@ -462,7 +470,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     },
     pdfNameLabels: [new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：])`, "iu")],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
+      String.raw`(?<=[\s.!?;|])${STAFF_LABEL}(?:\s*[:：]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${STAFF_ROLE.source}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>

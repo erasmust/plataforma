@@ -242,7 +242,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.10");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.11");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -268,7 +268,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.10");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.11");
   });
 
   it.each([
@@ -1244,7 +1244,7 @@ describe("FU-08 · binding German module descriptions", () => {
 
 async function checkPdfEvidence(
   pages: string[][],
-  field: "contents" | "languages",
+  field: "contents" | "languages" | "learningOutcomes",
   expected: { page: number; text: string }[],
 ) {
   const input = {
@@ -1833,6 +1833,108 @@ describe("FU-08 · language field inside a guarded staff block", () => {
     expect(result.fields.languages).toEqual(["Deutsch", "Englisch"]);
     expect(result.qualityReport.needsReview).toBe(false);
   });
+
+  it("keeps an independent sentence before a staff attribution on the same row", async () => {
+    const work = "Students study models.";
+    const { result } = await checkPdfEvidence(
+      [
+        [
+          ...start.slice(0, -1),
+          "Qualification objectives",
+          `${work} The module is led by Ficticio Dos.`,
+          ...end,
+        ],
+      ],
+      "learningOutcomes",
+      [{ page: 1, text: work }],
+    );
+    expect(result.fields.learningOutcomes).toBe(work);
+  });
+
+  it("keeps a German passive that does not attribute teaching", async () => {
+    const work = "Die Laufzeit wird von der Eingabe bestimmt.";
+    const { result } = await checkPdfEvidence(
+      [[...start.slice(0, -1), "Qualifikationsziele", work, ...end]],
+      "learningOutcomes",
+      [{ page: 1, text: work }],
+    );
+    expect(result.fields.learningOutcomes).toBe(work);
+  });
+
+  const methods = "Teaching and learning methods";
+  const objectives = "Qualification objectives";
+  const priorStaff = ["Responsible lecturer:", "Ficticio Uno"];
+  const priorLanguage = [methods, ...priorStaff, "Lehrsprache: Englisch"];
+  it.each([
+    {
+      id: "GuardNewTeachingSection",
+      prior: ["Inhalte", "Dozent: Ficticio Uno"],
+      heading: "Lehr- und Lernformen",
+      attribution: ["Das Modul betreut Ficticio Dos."],
+      work: "Studierende prüfen Ergebnisse.",
+    },
+    {
+      id: "GuardEnglishFreshHeading",
+      prior: priorStaff,
+      heading: methods,
+      attribution: ["The module coordinator is Ficticio Dos."],
+      work: "The module covers data structures.",
+    },
+    ...[
+      ["GuardNewAcademicField", "The module is taught by Ficticio Dos."],
+      ["GuardNewPair", "Module coordinator: Ficticio Dos"],
+      ["GuardWrappedPair", "Module coordinator:", "Ficticio Dos"],
+      ["GuardGermanPassive", "Das Modul wird von Ficticio Dos unterrichtet."],
+      ["GuardSupervision", "Students are supervised by Ficticio Dos."],
+    ].map(([id, ...attribution]) => ({
+      id,
+      prior: priorLanguage,
+      heading: objectives,
+      attribution,
+      work: "Students study models.",
+    })),
+  ])(
+    "$id removes explicit staff with and without a prior guard",
+    async ({ prior, heading, attribution, work }) => {
+      for (const previous of [prior, []]) {
+        const pages = [
+          [...start.slice(0, -1), ...previous],
+          [heading, ...attribution, work, ...end],
+        ];
+        const outcome = heading === objectives;
+        const { result, projection, fingerprint } = await checkPdfEvidence(
+          pages,
+          outcome ? "learningOutcomes" : "languages",
+          outcome ? [{ page: 2, text: work }] : [],
+        );
+        expect(projection?.text).toContain(work);
+        if (outcome) expect(result.fields.learningOutcomes).toBe(work);
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+        expect(fingerprint.normalizerVersion).toBe(
+          `${normalizer.version}+partial`,
+        );
+        const renamed = await computeFingerprints(
+          {
+            ...source,
+            bytes: buildSyntheticPdf({
+              pages: pages.map((rows) =>
+                rows.map((row) => row.replaceAll("Ficticio", "Fabulado")),
+              ),
+              author: "Ficticio Metadata",
+            }),
+          },
+          normalizer,
+        );
+        expect(renamed.fileSha256).not.toBe(fingerprint.fileSha256);
+        expect(renamed.normalizedTextSha256).toBe(
+          fingerprint.normalizedTextSha256,
+        );
+        expect(renamed.normalizerVersion).toBe(fingerprint.normalizerVersion);
+      }
+    },
+  );
 
   it.each([
     ["GuardNamedCoordinator", "The module coordinator is Ficticio."],
