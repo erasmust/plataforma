@@ -1,5 +1,4 @@
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { formatAcademicYear } from "../_home/hero";
 import type { SavedDocument } from "./documents";
 
@@ -14,8 +13,6 @@ export function SavedDate({ item }: { item: SavedDocument }) {
     <time dateTime={item.savedAt}>{date.format(new Date(item.savedAt))}</time>
   );
 }
-const caption =
-  "font-data text-xs font-medium uppercase tracking-[0.08em] text-label";
 
 function Subjects({
   items,
@@ -25,94 +22,119 @@ function Subjects({
   label: string;
 }) {
   return (
-    <ul aria-label={label} className="min-w-0 space-y-3">
-      {items.map((item) => (
-        <li key={item.position}>
-          <span className="block font-data text-xs text-label">
-            {item.code}
-          </span>
-          {item.title}
-        </li>
-      ))}
-    </ul>
+    <div className="min-w-0">
+      {/* The column heading covers wide sheets; stacked ones repeat it. */}
+      <p
+        aria-hidden="true"
+        className="mb-1 text-sm text-muted-foreground @lg:hidden"
+      >
+        {label}
+      </p>
+      <ul aria-label={label} className="space-y-2.5">
+        {items.map((item) => (
+          <li key={item.position}>
+            <span className="block leading-snug font-semibold">
+              {item.title}
+            </span>
+            <span className="font-data text-sm text-muted-foreground">
+              {item.code}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-export function DocumentDetail({
-  item,
-  action,
-}: {
-  item: SavedDocument;
-  action: ReactNode;
-}) {
+/** The frozen version as a sheet. It never recalculates with today's data. */
+export function DocumentDetail({ item }: { item: SavedDocument }) {
   const t = useTranslations("StudentDocuments");
   const context = useTranslations("StudentShell");
   const proposal = useTranslations("StudentProposals");
-  const meta = [
-    item.year ? formatAcademicYear(item.year) : null,
-    item.period !== "desconocido"
-      ? context("contextPeriod", { value: item.period })
+  const facts = [
+    item.year
+      ? { label: t("year"), value: formatAcademicYear(item.year) }
       : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    item.period !== "desconocido"
+      ? {
+          label: t("period"),
+          value: context("contextPeriod", { value: item.period }),
+        }
+      : null,
+    { label: t("savedOn"), value: <SavedDate item={item} /> },
+  ].filter((fact) => fact !== null);
+  const columns = "@lg:grid @lg:grid-cols-2 @lg:gap-8";
   return (
-    <div className="relative isolate mx-1 [overflow-wrap:anywhere] before:absolute before:inset-0 before:-z-10 before:translate-x-1 before:translate-y-1 before:skew-y-1 before:rounded-sm before:border before:border-border before:bg-surface after:absolute after:inset-0 after:-z-20 after:-translate-x-1 after:translate-y-1 after:-skew-y-1 after:rounded-sm after:border after:border-border after:bg-surface">
-      <div className="relative rounded-sm border bg-surface px-4 py-6 shadow-sm sm:px-8 sm:py-8">
-        <span className="absolute -top-px right-6 min-w-11 bg-action px-2 pt-3 pb-6 text-center font-data text-base font-medium text-on-action [clip-path:polygon(0_0,100%_0,100%_100%,50%_82%,0_100%)] sm:right-9">
-          {t("version", { number: item.number })}
-        </span>
-        <span className="inline-block rounded border border-accent-text px-2 py-1 font-data text-xs font-medium tracking-wider text-accent-text">
-          {proposal("exportPdfUnofficial")}
-        </span>
+    <div className="@container rounded-sm border bg-surface shadow-md [overflow-wrap:anywhere]">
+      <div className="px-5 py-6 @lg:px-10 @lg:py-10">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <p className="text-sm text-muted-foreground">
+            {t("kind", { number: item.number })}
+          </p>
+          <p className="rounded-sm border border-border-strong px-2 text-sm font-semibold tracking-wide whitespace-nowrap">
+            {proposal("exportPdfUnofficial")}
+          </p>
+        </div>
         <h2
           id="document-heading"
-          className="mt-6 font-display text-[clamp(27px,2.7vw,38px)] leading-[1.1] font-semibold tracking-tight text-balance"
+          className="mt-2 text-[clamp(26px,3vw,34px)] leading-[1.12] font-semibold"
         >
-          {t("detail", { destination: item.label })}{" "}
+          {item.label}{" "}
           <span className="sr-only">
             {t("version", { number: item.number })}
           </span>
         </h2>
-        <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 border-b pb-4 text-sm text-muted-foreground">
-          {meta ? <span>{meta}</span> : null}
-          <time dateTime={item.savedAt}>
-            {t("saved", { date: date.format(new Date(item.savedAt)) })}
-          </time>
-        </div>
-        <h3 className={`mt-5 ${caption}`}>
-          {t(item.blocks.length ? "subjects" : "noBlocks")}
-        </h3>
-        <div className="divide-y divide-dotted text-sm text-ink-2 sm:text-base">
-          {item.blocks.map((block) => (
-            <div
-              key={block.id}
-              className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:gap-4"
-            >
-              <Subjects label={t("origin")} items={block.origin} />
-              <span aria-hidden="true" className="text-md text-label">
-                ↔
-              </span>
-              <Subjects label={t("destination")} items={block.destination} />
+        <p className="mt-1.5 text-muted-foreground">{item.title}</p>
+        <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-t pt-5">
+          {facts.map(({ label, value }) => (
+            <div key={label}>
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="font-data font-semibold">{value}</dd>
             </div>
           ))}
-        </div>
+        </dl>
+        {item.blocks.length ? (
+          <div className="mt-8">
+            <div
+              aria-hidden="true"
+              className={`hidden pb-2 text-sm text-muted-foreground ${columns}`}
+            >
+              <span>{t("origin")}</span>
+              <span>{t("destination")}</span>
+            </div>
+            <div className="divide-y border-y">
+              {item.blocks.map((block) => (
+                <div
+                  key={block.id}
+                  className={`flex flex-col gap-4 py-4 ${columns}`}
+                >
+                  <Subjects label={t("origin")} items={block.origin} />
+                  <Subjects
+                    label={t("destination")}
+                    items={block.destination}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-8 border-y py-4 text-muted-foreground">
+            {t("noBlocks")}
+          </p>
+        )}
         {item.questions.length ? (
-          <div className="mt-3 border-l-2 border-art pl-3">
-            <h3 className={caption}>
+          <div className="mt-7">
+            <h3 className="text-base font-semibold">
               {t("questions", { count: item.questions.length })}
             </h3>
-            <ul className="mt-1 space-y-2 font-display text-[18px] leading-snug text-ink-quote">
+            <ul className="mt-2 space-y-2 border-l-2 border-art pl-3.5">
               {item.questions.map((question) => (
                 <li key={question.id}>{question.text}</li>
               ))}
             </ul>
           </div>
         ) : null}
-        <div className="mt-6">{action}</div>
-        <p className="mt-3 text-center text-xs text-muted-foreground">
-          {t("notice")}
-        </p>
+        <p className="mt-8 text-sm text-muted-foreground">{t("notice")}</p>
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ import {
 
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const link = `min-h-11 rounded-sm text-base font-medium text-accent-text underline underline-offset-4 ${focus}`;
+const link = `min-h-11 cursor-pointer rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 ${focus}`;
 
 function DownloadIcon() {
   return (
@@ -93,10 +93,11 @@ export function DocumentBrowser({
         ? feedback.state
         : null;
     const args = { destination: item.label, number: item.number };
-    const text =
-      state === "working"
-        ? pdf("exportPdfWorking")
-        : t(state === "error" ? "retry" : "download", args);
+    const failed = state === "error";
+    const working = state === "working";
+    const text = working
+      ? pdf("exportPdfWorking")
+      : t(failed ? "retry" : "download", args);
     const label = `${text} · ${pdf("exportPdfUnofficial")}`;
     return (
       <>
@@ -106,20 +107,24 @@ export function DocumentBrowser({
           aria-disabled={!!busy}
           title={label}
           onClick={() => download(item, source)}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-md aria-disabled:cursor-wait ${focus} ${source === "row" ? "w-11 text-accent-text hover:bg-accent-soft" : "w-full bg-action px-3 py-3 text-base font-medium text-on-action hover:bg-action-hover"}`}
+          className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md aria-disabled:cursor-wait ${focus} ${source === "row" ? "w-11 text-accent-text hover:bg-stone" : "w-full bg-action px-6 font-semibold text-on-action hover:bg-action-hover sm:w-auto"}`}
         >
           <DownloadIcon />
-          {source === "detail" ? <span>{text}</span> : null}
+          {source === "detail" ? (
+            <span>
+              {working ? text : t(failed ? "retryShort" : "downloadShort")}
+            </span>
+          ) : null}
         </button>
         <p
           role="status"
-          className={`col-span-full text-sm empty:hidden ${source === "row" ? "px-3 py-1" : "mt-2 text-center"} ${state === "error" ? "text-destructive" : "text-accent-text"}`}
+          className={`text-sm empty:hidden ${source === "row" ? "col-span-full px-3 pb-2" : "min-w-0 flex-1"} ${failed ? "text-destructive" : "text-accent-text"}`}
         >
-          {state === "error"
+          {failed
             ? t("failed", args)
             : state === "done"
               ? t("requested", args)
-              : state === "working" && source === "row"
+              : working && source === "row"
                 ? text
                 : null}
         </p>
@@ -131,15 +136,40 @@ export function DocumentBrowser({
     index.destinations.some((d) => d.label.length > 30);
   const choices = [{ id: "", label: t("all") }, ...index.destinations];
   return (
-    <div className="min-w-0 [overflow-wrap:anywhere]">
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+    <div className="@container min-w-0 [overflow-wrap:anywhere]">
+      <div className="mb-7 flex flex-wrap items-center gap-3">
+        <label className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md border border-border-control bg-surface px-3 text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:w-[300px]">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m16 16 5 5" />
+          </svg>
+          <input
+            ref={input}
+            type="search"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label={t("search")}
+            placeholder={t("placeholder")}
+            className="min-w-0 flex-1 bg-transparent py-2 text-base text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </label>
         {index.destinations.length > 1 ? (
           <div className="min-w-0 max-w-full flex-auto sm:flex-1">
             <select
               aria-label={t("filter")}
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
-              className={`min-h-11 w-full max-w-full rounded-md border border-border-control bg-surface px-3 text-base ${focus} ${compact ? "" : "sm:hidden"}`}
+              className={`min-h-11 w-full max-w-full rounded-md border border-border-control bg-surface px-3 text-base sm:w-auto ${focus} ${compact ? "" : "sm:hidden"}`}
             >
               {choices.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -158,7 +188,7 @@ export function DocumentBrowser({
                     key={c.id}
                     aria-pressed={destination === c.id}
                     onClick={() => setDestination(c.id)}
-                    className={`min-h-10 rounded-full border bg-surface px-3.5 py-2 text-sm text-ink-2 hover:border-accent-text aria-pressed:border-action aria-pressed:bg-action aria-pressed:text-on-action ${focus}`}
+                    className={`min-h-9 cursor-pointer rounded-full border px-4 py-1 text-sm hover:bg-stone aria-pressed:border-accent-text aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-text ${focus}`}
                   >
                     {c.label}
                   </button>
@@ -167,56 +197,30 @@ export function DocumentBrowser({
             ) : null}
           </div>
         ) : null}
-        <label className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md border border-border-control bg-surface px-3 text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:w-[302px]">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            aria-hidden="true"
-          >
-            <circle cx="10" cy="10" r="7" />
-            <path d="m16 16 5 5" />
-          </svg>
-          <input
-            ref={input}
-            type="search"
-            autoComplete="off"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label={t("search")}
-            placeholder={t("placeholder")}
-            className="min-w-0 flex-1 bg-transparent py-2 text-md text-foreground outline-none placeholder:text-muted-foreground sm:text-base"
-          />
-        </label>
       </div>
-      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] xl:gap-12">
+      <div className="grid items-start gap-x-10 gap-y-9 @4xl:grid-cols-[320px_minmax(0,1fr)]">
         <section aria-labelledby="document-results" className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2
               id="document-results"
-              className="font-display text-[25px] font-semibold leading-tight tracking-tight"
+              className="text-lg font-semibold"
               aria-live="polite"
             >
               {t("count", { count: items.length })}
             </h2>
             {items.length > 1 ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {t("order")}
               </span>
             ) : null}
           </div>
           {!selected ? (
-            <div className="rounded-lg border bg-surface p-5">
-              <h3 className="font-display text-xl font-semibold">
-                {t("none")}
-              </h3>
-              <p className="mt-1 text-base text-ink-2">{t("noneHelp")}</p>
+            <div className="border-t pt-4">
+              <h3 className="text-base font-semibold">{t("none")}</h3>
+              <p className="mt-1 text-muted-foreground">{t("noneHelp")}</p>
               <button
                 type="button"
-                className={link}
+                className={`mt-1 ${link}`}
                 onClick={() => {
                   setDestination("");
                   setQuery("");
@@ -228,13 +232,13 @@ export function DocumentBrowser({
             </div>
           ) : (
             <>
-              <ol className="space-y-2">
+              <ol className="divide-y border-y">
                 {items.map((item) => {
                   const current = item.id === selected.id;
                   return (
                     <li
                       key={item.id}
-                      className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-1.5"
+                      className={`my-1 grid grid-cols-[minmax(0,1fr)_44px] items-center rounded-md pr-1 ${current ? "bg-accent-soft" : "hover:bg-stone"}`}
                     >
                       <button
                         type="button"
@@ -242,27 +246,17 @@ export function DocumentBrowser({
                         aria-controls="document-detail"
                         ref={current ? activeRow : null}
                         onClick={() => show(item)}
-                        className={`group flex min-w-0 items-center gap-3 rounded-lg border border-transparent border-b-border px-3 py-3 text-left hover:border-accent-text aria-current:border-accent-text aria-current:bg-surface aria-current:shadow-[inset_4px_0_0_var(--accent-text)] ${focus}`}
+                        className={`flex min-w-0 cursor-pointer flex-col items-start rounded-md px-3 py-2.5 text-left ${focus}`}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="relative grid h-11 w-9 shrink-0 place-items-end justify-center rounded-sm bg-accent-soft pb-1.5 font-data text-xs font-semibold text-accent-text [clip-path:polygon(0_0,68%_0,100%_26%,100%_100%,0_100%)] after:absolute after:top-0 after:right-0 after:size-3 after:rounded-bl-sm after:bg-coral group-aria-current:bg-action group-aria-current:text-on-action"
-                        >
-                          {t("pdf")}
+                        <span className="leading-snug font-semibold">
+                          {item.label}{" "}
+                          <span className="font-data text-sm text-accent-text">
+                            {t("version", { number: item.number })}
+                          </span>
                         </span>
-                        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                          <span className="text-base leading-snug font-semibold group-aria-current:text-accent-text sm:text-md">
-                            {item.label}{" "}
-                            <span className="inline-block rounded bg-stone px-1.5 py-0.5 align-middle font-data text-xs font-medium text-ink-2 group-aria-current:bg-accent-soft group-aria-current:text-accent-text">
-                              {t("version", { number: item.number })}
-                            </span>
-                          </span>
-                          <span className="text-sm leading-snug text-ink-2">
-                            {item.title}
-                          </span>
-                          <span className="font-data text-xs text-muted-foreground">
-                            <SavedDate item={item} />
-                          </span>
+                        <span className="mt-0.5 text-sm">{item.title}</span>
+                        <span className="font-data text-sm text-muted-foreground">
+                          <SavedDate item={item} />
                         </span>
                       </button>
                       {action(item, "row")}
@@ -270,20 +264,7 @@ export function DocumentBrowser({
                   );
                 })}
               </ol>
-              <p className="mt-5 flex items-start gap-2 px-2 text-sm text-muted-foreground">
-                <svg
-                  width="17"
-                  height="17"
-                  className="shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <rect x="5" y="10" width="14" height="11" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
-                </svg>
+              <p className="mt-3 text-sm text-muted-foreground">
                 {t("retained")}
               </p>
             </>
@@ -295,21 +276,22 @@ export function DocumentBrowser({
             ref={detail}
             aria-labelledby="document-heading"
             tabIndex={-1}
-            className="min-w-0 scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring xl:sticky xl:top-6 xl:scroll-mt-6"
+            className="min-w-0 scroll-my-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring"
           >
-            <DocumentDetail
-              item={selected}
-              action={action(selected, "detail")}
-            />
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {action(selected, "detail")}
+            </div>
+            <DocumentDetail item={selected} />
             <button
               type="button"
               onClick={() => {
                 activeRow.current?.focus();
                 activeRow.current?.scrollIntoView({ block: "center" });
               }}
-              className={`mt-4 ${link}`}
+              className={`mt-3 cursor-pointer @4xl:hidden ${link}`}
             >
-              ↑ {t("back")}
+              <span aria-hidden="true">↑ </span>
+              {t("back")}
             </button>
           </section>
         ) : null}

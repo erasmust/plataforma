@@ -25,6 +25,19 @@ test.afterAll(async () => {
   await closeDb();
 });
 
+async function fitsWidths(page: Page, widths: number[]) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(0);
+  }
+}
+
 async function accessible(page: Page) {
   await waitForAnimations(page);
   const { violations } = await new AxeBuilder({ page })
@@ -194,7 +207,9 @@ test("versions from deleted drafts stay searchable and accessible across viewpor
       });
     }
   }
+  await fitsWidths(page, [1024, 320, 390]);
   await expect(detail).toContainText("¿Coinciden los horarios de prácticas?");
+  await expect(detail.getByText("NO OFICIAL", { exact: true })).toBeVisible();
   await main.getByRole("button", { name: /^Bolonia.*v3/ }).click();
   await expect(
     detail.getByRole("heading", { name: /Bolonia.*v3/ }),
