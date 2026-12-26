@@ -22,7 +22,7 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.8";
+export const BRNO_FIT_NORMALIZER_VERSION = "brno-fit-html-norm@1.1.9";
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
 const ANNOTATION_PERIOD = /\b((?:winter|summer|both)\s+semester)\b/i;
@@ -66,7 +66,7 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
     ABBREVIATION.test(abbreviation) &&
     scrubPiiText(abbreviation, brnoFitExtractionProfile.pii).text ===
       abbreviation &&
-    /^acad\.?\s*year\b\s+\d/i.test(normalizeLine(year.text)) &&
+    /^Acad\. year \d{4}\/\d{4}$/i.test(normalizeLine(year.text)) &&
     ANNOTATION_PERIOD.exec(semester)?.[0] === semester &&
     parseHtmlCreditValue(normalizeLine(credits.text), "ECTS", "unit_required")
       .ok
@@ -85,7 +85,7 @@ function isSummaryAbbreviation(node: HTMLElement): boolean {
  */
 export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
-  version: "1.1.8",
+  version: "1.1.9",
   collectLanguageEvidence: explicitLanguageList,
   format: "html",
   defaultEncoding: "utf-8",
