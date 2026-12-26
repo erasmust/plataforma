@@ -6,6 +6,8 @@
 
 ## Siguiente paso
 
+**Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
+
 **Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Contrastar las tareas privadas y la revisión semestral de enlaces con los recorridos de llegada y regreso (#320 a #322). Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Verificar como visitante el curso, el plan, la fuente y el aislamiento entre versiones. La investigación de cohortes de #19 sigue separada.
@@ -145,6 +147,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-06 (#489). Playwright espera la foto de cada escena y comprueba que todas las imágenes de la cabecera se cargan con al menos 1920 píxeles de ancho.
 - 26/12/2026 · M7-04 (#418). La barra lateral, el menú móvil y la paleta reúnen Inicio, Destinos, Plan de estudios, Calendario y Fuentes. Fuentes abre el catálogo público o el grado del perfil si se comprueba su universidad. La paleta conserva el contraste al abrirse.
 - 26/12/2026 · I2-02a (#485). Los códigos ficticios de análisis usan sufijos de letras. Dos semillas reproducen el rechazo de los códigos originales antes de llamar al adaptador y comprueban que los nuevos llegan a él.
 - 26/12/2026 · M7-01 (#415). El contrato interno de comparación comprueba la cita del ámbito antes de informar de la vigencia. Los guardados de #421 conservan la referencia original e indican si falta la cita, es ambigua o no es válida, incluso tras el cierre de la convocatoria.
@@ -154,4 +157,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 25/12/2026 · I1-09 (#19). Las extracciones posteriores a la decisión de su captura quedan fuera del recuento de revisadas, sin reabrir la cola.
 - 25/12/2026 · M7-01 (#396). El cribado diferencia el idioma docente del certificado, identifica los cursos de las guías y cuenta los destinos ocultos por falta de datos.
 - 25/12/2026 · M5-05 (#462 y #463). Se ensayan tareas privadas por etapa y resultados de revisión de enlaces sin consultar servicios. Una acción del titular no confirma un trámite ni renueva la verificación de una fuente.
-- 25/12/2026 · I1-11 (#21). En las pruebas de Milán, FU-09 1.2.2 distingue las columnas docentes con celdas combinadas y retira rótulos y valores partidos entre párrafos.
