@@ -9,7 +9,11 @@ import {
   decodeHtmlBytes,
   parseHtmlDocument,
 } from "../../extraction/html-parser.ts";
-import { sanitizeDocumentPii, scrubPiiText } from "../../extraction/pii.ts";
+import {
+  isInlinePiiLine,
+  sanitizeDocumentPii,
+  scrubPiiText,
+} from "../../extraction/pii.ts";
 import { normalizeLine } from "../../extraction/text.ts";
 import type { ConnectorExtractionProfile } from "../../extraction/types.ts";
 import {
@@ -25,7 +29,7 @@ export const BRNO_FIT_CONNECTOR_ID = "brno-fit-html" as const;
 export const BRNO_FIT_MIN_INTERVAL_SECONDS = 5;
 export const BRNO_FIT_DEFAULT_BASE_URL = "https://www.fit.vut.cz/study";
 export const BRNO_FIT_LEGAL_NOTICE_URL = "https://www.fit.vut.cz/fit/gdpr/.en";
-const VERSION = "1.1.12";
+const VERSION = "1.1.13";
 export const BRNO_FIT_NORMALIZER_VERSION = `brno-fit-html-norm@${VERSION}`;
 const LANGUAGE_LABEL =
   /^(?:language\s+of\s+instruction|teaching\s+language)\b/i;
@@ -126,7 +130,16 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       labelPatterns: [LANGUAGE_LABEL],
       sectionHeadingPatterns: [LANGUAGE_LABEL],
     },
-    htmlPrivateElements: { css: "a[href]", accepts: isPrivateLink },
+    htmlPrivateElements: {
+      css: "a[href], span, b, strong, em, i",
+      accepts(node) {
+        if (node.tagName === "A" && isPrivateLink(node)) return true;
+        // A complete embedded attribution can split a word. Leave bare
+        // roles to the structured guard that also removes their next value.
+        const text = normalizeLine(node.text);
+        return /[:：]\s*\S/.test(text) && isInlinePiiLine(text, STAFF_LABELS);
+      },
+    },
     sectionSelectors: [
       "#schedule",
       ".schedule",

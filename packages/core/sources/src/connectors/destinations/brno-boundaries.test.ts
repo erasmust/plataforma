@@ -1,0 +1,158 @@
+import { parse } from "node-html-parser";
+import { describe, expect, it } from "vitest";
+import { extractDocument } from "../../extraction/extractor.ts";
+import { computeFingerprints } from "../../normalizer.ts";
+import { brnoFitConnector, brnoFitExtractionProfile } from "./brno-fit.ts";
+
+const { normalizer } = brnoFitConnector;
+const row = (label: string, value: string) =>
+  `<table><tbody><tr><th>${label}</th><td>${value}</td></tr></tbody></table>`;
+const heading = "<h2>Language of instruction</h2>";
+const gap = '<span class="course-staff">FictitiousMarker</span>';
+const title = "Synthetic Algebra";
+
+async function check(body: string, name = title) {
+  const input = {
+    bytes: Buffer.from(`<html><body><main><h1>${name}</h1>
+      ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}${body}
+      <h2>Syllabus</h2><p>Symbolic maps.</p></main></body></html>`),
+    contentType: "text/html; charset=utf-8",
+    url: "https://fixture.invalid/",
+  };
+  const result = await extractDocument(input, brnoFitExtractionProfile);
+  const projection = await normalizer.normalizeForCapture?.(input);
+  const fp = await computeFingerprints(input, normalizer);
+  expect(result.fields).toMatchObject({
+    code: "SYN_Q",
+    credits: { raw: "6,25 credits", value: "6.25", system: "ECTS" },
+    contents: "Symbolic maps.",
+  });
+  const original = parse(input.bytes.toString());
+  for (const [field, literal] of [
+    ["code", "SYN_Q"],
+    ["credits", "6,25 credits"],
+  ] as const) {
+    const quotes = result.fragments.filter((f) => f.field === field);
+    expect(quotes.map((q) => q.text)).toEqual([literal]);
+    for (const { locator } of quotes) {
+      const { selector, section, startOffset, endOffset } = locator;
+      expect(
+        original.querySelectorAll(selector ?? "").map((n) => n.text),
+      ).toEqual([literal]);
+      const cited = result.document.sections.find((s) => s.heading === section);
+      expect(cited?.text.slice(startOffset, endOffset)).toBe(literal);
+    }
+  }
+  expect(JSON.stringify([result, projection])).not.toContain("Fictitious");
+  expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+  expect(projection?.partial).toBe(true);
+  return { ...result, projection, fp };
+}
+
+describe("I1-11 · Brno FIT original declaration boundaries", () => {
+  it("keeps an independent language line before an explicitly labelled contact", async () => {
+    const input = {
+      bytes: Buffer.from(`<main><h1>${title}</h1>
+        ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}
+        <p>Teaching language: English<br>Teacher: <a href="person/901/">FictitiousMarker</a></p>
+        <h2>Syllabus</h2><p>Symbolic maps.</p></main>`),
+      contentType: "text/html",
+      url: "https://fixture.invalid/",
+    };
+    const result = await extractDocument(input, brnoFitExtractionProfile);
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map((f) => f.text),
+    ).toEqual(["English"]);
+    expect(
+      JSON.stringify([result, await normalizer.normalize(input)]),
+    ).not.toContain("Fictitious");
+  });
+
+  it.each([
+    (value: string) => row("Language of instruction", value),
+    (value: string) => `<dl><dt>Teaching language</dt><dd>${value}</dd></dl>`,
+    (value: string) => `<p>Teaching language: ${value}</p>`,
+    (value: string) => `${heading}<p>${value}</p>`,
+    (value: string) =>
+      `${heading}<p>${value.replace("English ", "English<br>")}</p>`,
+    (value: string) =>
+      `<p>Teaching language: ${value.replace("English ", "English<br>")}</p>`,
+  ])("never promotes a truncated language declaration #%#", async (wrap) => {
+    const hashes = new Set<string>();
+    for (const href of [
+      "mailto:test@fixture.invalid",
+      "tel:+0000000000",
+      "person/901/.en",
+    ]) {
+      const link = `<a href="${href}">only if requested (FictitiousMarker)</a>`;
+      const result = await check(wrap(`English ${link}`));
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.some((f) => f.field === "languages")).toBe(false);
+      expect(result.projection?.text).not.toContain("English");
+      hashes.add(result.fp.normalizedTextSha256);
+    }
+    expect(hashes.size).toBe(1);
+  });
+
+  it.each([
+    row(`Language of instr${gap}uction`, "English"),
+    `<h2>Language of instr${gap}uction</h2><p>English</p>`,
+    `<div class="b-detail__subtitle">Teaching${gap} language</div><p>English</p>`,
+    `<dl><dt>Teaching language${gap}</dt><dd>English</dd></dl>`,
+    `<p>Teaching lang${gap}uage: English</p>`,
+    `${heading}<p>${gap}English</p>`,
+  ])(
+    "withholds a damaged language label or leading qualifier #%#",
+    async (body) => {
+      const result = await check(body);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.fragments.some((f) => f.field === "languages")).toBe(false);
+    },
+  );
+
+  it.each([
+    row(`Seme${gap}ster`, "Winter"),
+    row('Seme<span class="course-staff"></span>ster', "Winter"),
+    row("Semester", `Winter${gap}`),
+    `<p>Seme${gap}ster: Winter</p>`,
+    `<dl><dt>Seme${gap}ster</dt><dd>Winter</dd></dl>`,
+    `<p data-field="semester">Win<template>FictitiousMarker</template>ter</p>`,
+  ])(
+    "does not recover a period from a damaged label or value #%#",
+    async (body) => {
+      const result = await check(body);
+      expect(result.fields.period).toBeNull();
+      expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+      expect(result.projection?.text).not.toContain("Winter");
+    },
+  );
+
+  it.each(["Synthetic Al{}gebra", "Synthetic Algebra{}"])(
+    "keeps a damaged title out of AR-13 for %s",
+    async (text) => {
+      const link = '<a href="/person/901/.en">FictitiousMarker</a>';
+      const result = await check("", text.replace("{}", link));
+      expect(result.fields.title).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(result.projection?.text).not.toContain(title);
+    },
+  );
+
+  it.each([
+    `<h2>Learning ob${gap}jectives</h2><p>Study symbolic maps.</p>`,
+    "<h2>Learning objectives</h2><p>Study sym<span>Teacher: FictitiousMarker</span>bolic maps.</p>",
+    "<h2>Learning objectives</h2><p>Study sym<template>FictitiousMarker</template>bolic maps.</p>",
+  ])("does not reconstruct a learning outcome #%#", async (body) => {
+    const result = await check(body);
+    expect(result.fields.learningOutcomes).toBeNull();
+    expect(result.fragments.some((f) => f.field === "learningOutcomes")).toBe(
+      false,
+    );
+  });
+});
