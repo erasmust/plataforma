@@ -39,7 +39,7 @@ const GERMAN_STAFF_HEADING = new RegExp(
 const GERMAN_INLINE_STAFF_LABEL = `(?:${GERMAN_STAFF_LABEL.source}|${GERMAN_LECTURER_LABEL})(?:${SLASH_SUFFIX}$)?`;
 // Both "Responsible" and "Lecturer" guard their own rows. Do not consume
 // the tail of a different field (e.g. "module") on the preceding row.
-const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?: +lecturer)?|Lecturers?|Module +responsible)`;
+const STAFF_LABEL = String.raw`(?:${GERMAN_INLINE_STAFF_LABEL}|Responsible(?:[ \t]+lecturer)?|Lecturers?|Module[ \t]+responsible)`;
 const TEACHING_ACTIVITY =
   /(?:module|course|lectures?|exercises?|tutorials?|labs?|seminars?|practicals?)/;
 const GERMAN_TEACHING_ACTIVITY =
@@ -586,7 +586,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`(?:^|(?<=[\s.!?;|]))${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>

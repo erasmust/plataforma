@@ -578,7 +578,7 @@ function wrappedNameSuffixes(
   const found = new Map<string, Map<number, TextRange>>();
   const pattern = new RegExp(
     suffix.source,
-    [...new Set(suffix.flags + "gm")].join(""),
+    [...new Set(`${suffix.flags}gm`)].join(""),
   );
   for (let i = 0; i < sections.length; ) {
     const first = sections[i++];

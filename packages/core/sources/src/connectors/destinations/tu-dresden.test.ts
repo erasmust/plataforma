@@ -1899,6 +1899,8 @@ describe("FU-08 · language field inside a guarded staff block", () => {
       ["DozentDash", "Dozent–Ficticio Dos"],
       ["DozentEmDash", "Dozentin—Ficticio Dos"],
       ["DozentDashPair", "Team: Dozent–Ficticio Dos"],
+      ["DozentCompactPair", "Team:Dozent–Ficticio Dos"],
+      ["DozentSplitPair", "Team:Dozent", "–Ficticio Dos"],
     ].map(([id, ...attribution]) => ({
       id,
       prior: priorLanguage,
