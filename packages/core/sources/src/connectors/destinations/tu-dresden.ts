@@ -267,7 +267,7 @@ const LANGUAGE_SWITCH =
 const TEACHING_MEDIUM =
   /\b(?:language|medium)\s+of\s+(?:teaching|instruction|delivery)\b/i;
 const DELIVERY_SUBJECT = new RegExp(
-  String.raw`(?<!\p{L})(?:${TEACHING_ACTIVITY.source}|${GERMAN_TEACHING_ACTIVITY.source}|${ACTIVITY.source}|class(?:es)?|sessions?|workshops?|laboratories|instruction|teaching|Praktika|Tutorien|Übung|Veranstaltung(?:en)?)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:${TEACHING_ACTIVITY.source}|${GERMAN_TEACHING_ACTIVITY.source}|${ACTIVITY.source}|class(?:es)?|sessions?|workshops?|laboratories|instruction|teaching|Praktika|Tutori(?:um|en)|Übung|Veranstaltung(?:en)?)(?!\p{L})`,
   "iu",
 );
 const DELIVERY_CONDITION = new RegExp(
@@ -335,10 +335,10 @@ const SUBSTITUTE_USE = new RegExp(
   "giu",
 );
 
-function continuesStatement(rest: string) {
-  if (!rest || DELIVERY_CHANGE.test(rest)) return false;
+function teachingAlternative(rest: string) {
+  if (DELIVERY_CHANGE.test(rest)) return false;
   if (/^(?:or|oder)\b/i.test(rest)) return true;
-  if (specifiesTeachingMedium(rest)) return true;
+  if (conditionalMedium(rest) || specifiesTeachingMedium(rest)) return true;
   // Only the subject needs a case check. A multiword activity such as
   // "The lab will be used ..." is independent of the language declaration.
   for (const [, subject] of rest.matchAll(SUBSTITUTE_USE)) {
@@ -378,27 +378,27 @@ function teachingAlternatives(
   endOffset: number,
 ) {
   const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;
-  const leading = Array.from(before.matchAll(sentences));
-  const trailing = Array.from(after.matchAll(sentences));
-  if (
-    ![...leading, ...trailing].some(([sentence]) => conditionalMedium(sentence))
-  )
-    return;
-  const ranges = (matches: RegExpExecArray[], base: number) =>
-    matches
-      .filter(
-        ([sentence]) =>
-          conditionalMedium(sentence) || continuesStatement(sentence),
-      )
+  const ranges = (text: string, base: number) =>
+    Array.from(text.matchAll(sentences))
+      .filter(([sentence], index, matches) => {
+        if (teachingAlternative(sentence)) return true;
+        // Two successive switches describe the change together.
+        const next = matches[index + 1]?.[0];
+        return (
+          next &&
+          DELIVERY_CHANGE.test(sentence) &&
+          !DELIVERY_CHANGE.test(next) &&
+          specifiesTeachingMedium(next)
+        );
+      })
       .map((match) => ({
         startOffset: base + match.index,
         endOffset: base + match.index + match[0].length,
       }));
-  return [
-    ...ranges(leading, 0),
-    { startOffset, endOffset },
-    ...ranges(trailing, endOffset),
-  ];
+  const leading = ranges(before, 0);
+  const trailing = ranges(after, endOffset);
+  if (!leading.length && !trailing.length) return;
+  return [...leading, { startOffset, endOffset }, ...trailing];
 }
 
 function selectLanguages(
@@ -479,8 +479,6 @@ function selectLanguages(
           endOffset,
         );
         if (alternatives) return alternatives;
-        if (continuesStatement(rest.trimStart()))
-          return { startOffset, endOffset: afterLabel + body.length };
         return {
           startOffset,
           endOffset,

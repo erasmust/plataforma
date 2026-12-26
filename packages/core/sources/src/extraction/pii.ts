@@ -1158,15 +1158,25 @@ export function sanitizeDocumentPii(
 
     if (languageLine && pdfLanguageSections) {
       const prior = cleanSections.at(-1);
+      // The first page may contain only an alternative. Track its literal
+      // ranges before a later page supplies the declaration.
+      const grouped = !!rules?.pdfLanguageHeadingGroups?.some((group) =>
+        group.test(section.heading ?? ""),
+      );
       const continued =
         !!prior &&
-        (!section.headingOnPage || section.page !== prior.page) &&
+        // Repeated teaching headings can divide one block on the same
+        // page. Dedicated value fields still open separate declarations.
+        (!section.headingOnPage ||
+          section.page !== prior.page ||
+          (grouped && !dedicated)) &&
         !!sameLanguageHeading(
           prior.heading,
           section.heading,
           rules?.pdfLanguageHeadingGroups,
         );
       languageSection =
+        grouped ||
         (languageSection && continued) ||
         languageLine(section.heading, section.text);
       pdfLanguageSections.set(section.id, {
