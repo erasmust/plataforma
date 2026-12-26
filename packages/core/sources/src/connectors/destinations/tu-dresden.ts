@@ -717,6 +717,13 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     continueInlineAcrossPages: true,
     pdfStaffNotice: GERMAN_NOTICE,
     pdfStaffBoundary: endsStaffSection,
+    pdfGuardedTeachingField: {
+      heading: TEACHING_HEADING,
+      value: new RegExp(
+        [LANGUAGE_REQUEST.source, CLOSED_ALTERNATIVE.source].join("|"),
+        "iu",
+      ),
+    },
     pdfHiddenLanguage: (line) =>
       !GERMAN_NOTICE.test(line) &&
       (mentionsLanguage(line) ||
@@ -739,8 +746,6 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       ACADEMIC_TOPICS.test(line) ||
       PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||
-      LANGUAGE_REQUEST.test(line) ||
-      CLOSED_ALTERNATIVE.test(line) ||
       GUARDED_CONDITION.test(line) ||
       guardedSubstitution(line) ||
       STUDENT_WORK.test(line) ||

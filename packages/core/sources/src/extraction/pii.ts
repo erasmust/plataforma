@@ -1091,9 +1091,18 @@ export function sanitizeDocumentPii(
     const field = name?.suffix && rules?.pdfGuardedLanguageField;
     const dedicated =
       field && section.heading && field.heading.test(section.heading);
-    if (name && field)
-      name.guardedFieldValue =
-        section.headingOnPage && dedicated ? field.value : undefined;
+    if (name && field) {
+      const teaching = rules?.pdfGuardedTeachingField;
+      name.guardedFieldValue = undefined;
+      if (section.headingOnPage && dedicated)
+        name.guardedFieldValue = field.value;
+      else if (
+        section.headingOnPage &&
+        section.heading &&
+        teaching?.heading.test(section.heading)
+      )
+        name.guardedFieldValue = teaching.value;
+    }
     const reprinted =
       (literalRules &&
         previous &&

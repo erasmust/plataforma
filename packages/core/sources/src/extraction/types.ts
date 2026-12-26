@@ -363,6 +363,8 @@ export type PiiProfileRules = {
   pdfTrackContactSpans?: boolean;
   /** A language heading inside a staff list certifies only its first, complete value. */
   pdfGuardedLanguageField?: { heading: RegExp; value: RegExp };
+  /** A closed condition is public only under its own teaching heading. */
+  pdfGuardedTeachingField?: { heading: RegExp; value: RegExp };
   /** Headings in each group can reprint the same section on a later page. */
   pdfLanguageHeadingGroups?: RegExp[];
   /** Preserve punctuation on intact language rows before joining a wrapped declaration. */

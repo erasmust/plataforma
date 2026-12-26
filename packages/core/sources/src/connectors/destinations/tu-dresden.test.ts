@@ -213,12 +213,17 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ).not.toMatch(/MarkerX|alias@example/);
   });
 
-  it.each(["Englisch ist optional.", "Deutsch entfällt im Wintersemester."])(
-    "invalidates an apparently closed language when a staff block hides %s",
-    async (row) => {
+  it.each([
+    ["Verantwortliche", "Englisch ist optional."],
+    ["Verantwortliche", "Deutsch entfällt im Wintersemester."],
+    ["Dozent", "Englisch ist optional."],
+    ["Dozent", "Englisch auf Anfrage."],
+  ])(
+    "invalidates an apparently closed language when %s hides %s",
+    async (role, row) => {
       const base = ["Unterrichtssprache: Deutsch."];
       const clean = await computeFingerprints(guide(base), normalizer);
-      const input = guide([...base, "Verantwortliche: MarkerX", row]);
+      const input = guide([...base, role + ": MarkerX", row]);
       const result = await extractDocument(input, tuDresdenExtractionProfile);
       const projection = await normalizer.normalizeForCapture?.(input);
       const cut = await computeFingerprints(input, normalizer);
