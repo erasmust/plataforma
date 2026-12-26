@@ -43,6 +43,12 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
       "5.00",
     ],
     [
+      "a parenthesized amount under another label",
+      `<caption><div>Note:</div><div>(5.00 <b>CFU</b>)</div></caption>${course}`,
+      "5.00",
+    ],
+    ["independent cells", course + row("C", "fu: 8.00"), "5.00"],
+    [
       "a separate removed row",
       row("Lecturer(s)", "STAFFMARK") + course,
       "5.00",
@@ -104,6 +110,28 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     },
   );
 
+  it.each([
+    "<h2>How to transfer credits: a checklist</h2>",
+    "<h2>C</h2><h3>fu: 8.00</h3>",
+    "<div>C</div><div>fu: 8.00</div>",
+    "<h2>Note: <span>5.00</span> <b>CFU</b></h2>",
+  ])("keeps the original citation alongside %s", async (after) => {
+    const input = guide({ after });
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.fields.credits?.value).toBe("5.00");
+    expect(
+      result.fragments.filter(({ field }) => field === "credits"),
+    ).toMatchObject([
+      {
+        text: "5.00",
+        locator: { selector: null, startOffset: 35, endOffset: 39 },
+      },
+    ]);
+    expect(
+      (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+    ).toBe(true);
+  });
+
   it("keeps the absolute path when both modes agree", async () => {
     const input = guide({ before: "<noscript></noscript>" });
     const result = await extractDocument(input, polimiExtractionProfile);
@@ -117,6 +145,51 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
   it.each([
     ["a caption", { identity: `<caption>Cfu: 8.00</caption>${course}` }],
     ["a heading", { after: "<h2>Cfu: 8.00</h2>" }],
+    [
+      "a caption with a parenthesized amount",
+      {
+        identity: `<caption><span>Cfu</span> <em>(8.00)</em></caption>${course}`,
+      },
+    ],
+    [
+      "a heading with a parenthesized amount",
+      { after: "<h2><span>Cfu</span> <em>(8.00)</em></h2>" },
+    ],
+    [
+      "a caption split across blocks",
+      {
+        identity: `<caption><div>C</div><div>fu: 8.00</div></caption>${course}`,
+      },
+    ],
+    [
+      "a heading split across a line break",
+      { after: "<h2><span>C</span><br><span>fu: 8.00</span></h2>" },
+    ],
+    [
+      "an indented label and equal amount",
+      {
+        identity: `<caption><div>Cre</div>
+          <div><b>di</b>ts (CFU)</div><div>(<em>5.00</em>)</div></caption>${course}`,
+      },
+    ],
+    [
+      "a split label adjacent to introductory text",
+      { after: "<h4><b>Course</b><i>C</i><br><em>fu</em> (8.00)</h4>" },
+    ],
+    [
+      "a wrapped dual label with a bracketed amount",
+      { after: "<h5>Cre<br>dits (CFU / ECTS) [8.00 / 8.00]</h5>" },
+    ],
+    [
+      "a split table header",
+      {
+        credits: `${credit}<tr><th><div>C</div><div>fu (8.00)</div></th></tr>`,
+      },
+    ],
+    [
+      "a split heading visible only with scripting disabled",
+      { before: `<noscript><h3>C<br>fu (8.00)</h3></noscript>${shift}` },
+    ],
     [
       "a wrapped caption with the same amount",
       {
