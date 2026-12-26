@@ -369,42 +369,32 @@ function teachingAlternative(rest: string) {
   );
 }
 
-// A complete conditional activity can precede the field as well as follow
-// it. Keep each relevant sentence at its own offsets, even on one page.
-function teachingAlternatives(
-  before: string,
-  after: string,
-  startOffset: number,
-  endOffset: number,
-) {
+// Keep each relevant sentence at its own offsets, even on one page.
+function alternativeRanges(text: string, base = 0) {
   const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;
-  const ranges = (text: string, base: number) =>
-    Array.from(text.matchAll(sentences))
-      .filter(([sentence], index, matches) => {
-        if (teachingAlternative(sentence)) return true;
-        // Two successive switches describe the change together.
-        const next = matches[index + 1]?.[0];
-        return (
-          next &&
-          DELIVERY_CHANGE.test(sentence) &&
-          !DELIVERY_CHANGE.test(next) &&
-          specifiesTeachingMedium(next)
-        );
-      })
-      .map((match) => ({
-        startOffset: base + match.index,
-        endOffset: base + match.index + match[0].length,
-      }));
-  const leading = ranges(before, 0);
-  const trailing = ranges(after, endOffset);
-  if (!leading.length && !trailing.length) return;
-  return [...leading, { startOffset, endOffset }, ...trailing];
+  return Array.from(text.matchAll(sentences))
+    .filter(([sentence], index, matches) => {
+      if (teachingAlternative(sentence)) return true;
+      // Two successive switches describe the change together.
+      const next = matches[index + 1]?.[0];
+      return (
+        next &&
+        DELIVERY_CHANGE.test(sentence) &&
+        !DELIVERY_CHANGE.test(next) &&
+        specifiesTeachingMedium(next)
+      );
+    })
+    .map((match) => ({
+      startOffset: base + match.index,
+      endOffset: base + match.index + match[0].length,
+    }));
 }
 
 function selectLanguages(
   heading: string | null,
   text: string,
   nextHeading?: string | null,
+  previousHeading?: string | null,
 ) {
   let previousLabel = 0;
   const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
@@ -427,16 +417,22 @@ function selectLanguages(
   )
     starts.unshift({ startOffset: 0, afterLabel: 0, qualified: false });
 
-  // The parser puts a dedicated German field in its own section. Cite a
-  // preceding open condition where it appears, never across that boundary.
-  if (
-    !starts.length &&
-    nextHeading &&
-    GERMAN_LANGUAGE_HEADING.test(nextHeading)
-  ) {
-    const lead = openLead(text);
-    if (lead !== undefined)
-      return [{ startOffset: lead, endOffset: text.length }];
+  // The parser puts a dedicated field in its own section. A neighbouring
+  // teaching block can qualify it from either side. Select the condition
+  // in its own block so its offsets never include the intervening heading.
+  if (!starts.length) {
+    const beforeField = GERMAN_LANGUAGE_HEADING.test(nextHeading ?? "");
+    if (beforeField) {
+      const lead = openLead(text);
+      if (lead !== undefined)
+        return [{ startOffset: lead, endOffset: text.trimEnd().length }];
+    }
+    if (
+      TEACHING_HEADING.test(heading ?? "") &&
+      (beforeField || GERMAN_LANGUAGE_HEADING.test(previousHeading ?? ""))
+    )
+      return alternativeRanges(text);
+    return [];
   }
 
   return starts.flatMap(({ startOffset, afterLabel, qualified }, index) => {
@@ -472,13 +468,11 @@ function selectLanguages(
       if (!suffix || stop) {
         const endOffset = end + (stop?.[0].length ?? 0);
         const rest = suffix.slice(endOffset - end);
-        const alternatives = teachingAlternatives(
-          index === 0 ? text.slice(0, startOffset) : "",
-          rest,
-          startOffset,
-          endOffset,
-        );
-        if (alternatives) return alternatives;
+        const leading =
+          index === 0 ? alternativeRanges(text.slice(0, startOffset)) : [];
+        const trailing = alternativeRanges(rest, endOffset);
+        if (leading.length || trailing.length)
+          return [...leading, { startOffset, endOffset }, ...trailing];
         return {
           startOffset,
           endOffset,

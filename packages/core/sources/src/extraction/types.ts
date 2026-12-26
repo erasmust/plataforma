@@ -434,12 +434,13 @@ export type ConnectorExtractionProfile = {
   /** Additional conditional language phrasing specific to this source. */
   conditionalLanguagePattern?: RegExp;
   /** Offsets in one clean PDF section including inherited and reprinted pages,
-   * joined with newlines. The next heading may complete an open condition.
+   * joined with newlines. Adjacent blocks can qualify a dedicated field.
    * Omit the value span for a qualified or incomplete claim. */
   selectPdfLanguageDeclarations?: (
     heading: string | null,
     text: string,
     nextHeading?: string | null,
+    previousHeading?: string | null,
   ) => {
     startOffset: number;
     endOffset: number;

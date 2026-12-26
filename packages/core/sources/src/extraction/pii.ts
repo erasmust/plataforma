@@ -1167,10 +1167,11 @@ export function sanitizeDocumentPii(
       );
       const continued =
         !!prior &&
-        // Repeated teaching headings can divide one block on the same
-        // page. Dedicated value fields still open separate declarations.
+        // A reprinted field can carry a condition onto the next page,
+        // but a fresh complete value must be compared independently.
         (!section.headingOnPage ||
-          section.page !== prior.page ||
+          (section.page !== prior.page &&
+            !name?.guardedFieldValue?.test(section.lines[0] ?? "")) ||
           (grouped && !dedicated)) &&
         !!sameLanguageHeading(
           prior.heading,

@@ -30,6 +30,7 @@ export function resolvePdfLanguages(
   const reasons = new Set<string>();
 
   for (let index = 0; index < sections.length; ) {
+    const previousHeading = sections[index - 1]?.heading;
     const first = sections[index++];
     if (!first) break;
     const pages = [first];
@@ -41,7 +42,12 @@ export function resolvePdfLanguages(
       index++;
     }
     const text = pages.map((s) => s.text).join("\n");
-    const declarations = select(first.heading, text, sections[index]?.heading);
+    const declarations = select(
+      first.heading,
+      text,
+      sections[index]?.heading,
+      previousHeading,
+    );
     if (!declarations.length) continue;
 
     // A continuation lost at a staff boundary can hide a qualification

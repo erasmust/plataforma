@@ -2755,6 +2755,88 @@ describe("FU-08 · qualified teaching language", () => {
     );
   });
 
+  it.each(["Unterrichtssprache", "Lehrsprache"])(
+    "checks both sides of a dedicated %s across teaching headings",
+    async (label) => {
+      const alternative = "Bei Bedarf findet das Tutorium auf Scots statt.";
+      const work = "Studierende prüfen Ergebnisse.";
+      const field = `${label}: Englisch.`;
+      for (const [first, last] of [
+        [alternative, field],
+        [field, alternative],
+      ] as const) {
+        for (const rows of [
+          [[methods, first, work, last]],
+          [[methods, first, work, methods, last]],
+          [
+            [methods, first, work],
+            [methods, last],
+          ],
+        ]) {
+          const parts = [first, last].map((line, index) => ({
+            page: index === 0 ? 1 : rows.length,
+            text: line === field ? "Englisch" : alternative,
+          }));
+          const result = await checkConditionalLanguage(rows, parts);
+          const quotes = result.fragments.filter(
+            (f) => f.field === "languages",
+          );
+          expect(quotes).toMatchObject(
+            parts.map(({ text, page }) => ({
+              text:
+                text === alternative
+                  ? text
+                  : expect.stringMatching(/^Englisch\.?$/),
+              locator:
+                text === alternative ? { page } : { page, section: label },
+            })),
+          );
+          expect(result.fields.credits?.value).toBe("6");
+        }
+      }
+    },
+  );
+
+  it("keeps an alternative outside teaching separate from a dedicated field", async () => {
+    const alternative = "Bei Bedarf findet das Tutorium auf Scots statt.";
+    const { result } = await checkPdfEvidence(
+      [
+        [
+          ...moduleFields,
+          "Qualifikationsziele",
+          alternative,
+          "Unterrichtssprache: Englisch.",
+          "Voraussetzungen für die Teilnahme",
+          alternative,
+        ],
+      ],
+      "languages",
+      [{ page: 1, text: "Englisch" }],
+    );
+    expect(result.fields.languages).toEqual(["Englisch"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+  });
+
+  it.each([false, true])(
+    "does not join independent dedicated fields (page break %s)",
+    async (wrap) => {
+      const first = [methods, "Unterrichtssprache: Englisch."];
+      const last = "Lehrsprache: Deutsch.";
+      const { result } = await checkPdfEvidence(
+        wrap ? [first, [last]] : [[...first, last]],
+        "languages",
+        [
+          { page: 1, text: "Englisch" },
+          { page: wrap ? 2 : 1, text: "Deutsch" },
+        ],
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conflicting_values",
+      );
+    },
+  );
+
   it("keeps a switch outside the teaching scope separate", async () => {
     const { result } = await checkPdfEvidence(
       [
