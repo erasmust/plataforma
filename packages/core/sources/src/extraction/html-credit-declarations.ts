@@ -20,7 +20,16 @@ export type HtmlCreditRule = Pick<
   FieldExtractionRule,
   "labelPattern" | "sectionHeadingPattern" | "selector" | "defaultCreditSystem"
 > &
-  HtmlCreditOptions;
+  HtmlCreditOptions & {
+    /** Restrict corroborating title labels to the course's own metadata. */
+    titleEvidence?: HtmlCreditOptions["titleEvidence"] & {
+      acceptsLabelPath?: (headings: readonly string[]) => boolean;
+      excludedMetadata?: (
+        query: HtmlSource["querySelectorAll"],
+        includes: (selector: string) => boolean,
+      ) => (selector: string) => boolean;
+    };
+  };
 
 /** A profile must opt in with a complete format for every credit rule. */
 export function htmlCreditRules(profile: ConnectorExtractionProfile) {
@@ -40,6 +49,8 @@ type TitleContext = {
   html: HtmlSource;
   index: number;
   clean: ReadonlyMap<string, StructuredSection>;
+  hasCreditField: boolean;
+  scope: TitleScope;
   isPlaceholder: (text: string) => boolean;
 };
 type Citation = { text: string; locator: FragmentLocator };
@@ -50,6 +61,8 @@ type Span = {
   selector: string | null;
   selectorOnly?: boolean;
   pair?: KeyValuePair;
+  /** Original blocks for link checks, even when citing the enclosing heading. */
+  titleSources?: string[];
 };
 
 function matches(pattern: RegExp | undefined, text: string) {
@@ -145,9 +158,10 @@ function completeHit(
   start: number,
   end: number,
   rule: HtmlCreditRule,
+  separated: boolean,
 ) {
   if (end < text.length && text[end] !== "\n") return false;
-  if (!start) return true;
+  if (!start || separated) return true;
   const separateLine = text[start - 1] === "\n";
   if (separateLine) {
     const previous = text.slice(
@@ -176,6 +190,7 @@ function placements(
   hits: SelectorMatch[],
   labeled: ReadonlyMap<number, Span>,
   reverse: boolean,
+  separated: ReadonlySet<number>,
 ) {
   const starts: number[] = [];
   let cursor = reverse ? text.length : 0;
@@ -197,7 +212,15 @@ function placements(
       cursor = advance(start, literal.length);
       const pair = labeled.get(start);
       if (!pair || pair.end - pair.start !== literal.length) {
-        if (!completeHit(text, start, start + literal.length, rule))
+        if (
+          !completeHit(
+            text,
+            start,
+            start + literal.length,
+            rule,
+            separated.has(start),
+          )
+        )
           return null;
         break;
       }
@@ -229,9 +252,10 @@ function placeHits(
   labeled: ReadonlyMap<number, Span>,
   sections: readonly StructuredSection[],
   bySection: Map<StructuredSection, Span[]>,
+  separated: ReadonlySet<number>,
 ) {
-  const starts = placements(text, rule, hits, labeled, false);
-  const last = placements(text, rule, hits, labeled, true);
+  const starts = placements(text, rule, hits, labeled, false, separated);
+  const last = placements(text, rule, hits, labeled, true, separated);
   if (!starts || !last || starts.some((start, i) => start !== last[i]))
     return false;
   let base = 0;
@@ -262,14 +286,45 @@ function fieldSpans(
   sections: readonly StructuredSection[],
   rules: readonly HtmlCreditRule[],
   html: HtmlSource,
+  scope: TitleScope,
 ) {
   const bySection = new Map<StructuredSection, Span[]>();
   const labeled = new Map<number, Span>();
+  const separated = new Set<number>();
   let base = 0;
   for (const section of sections) {
     const spans = labeledSpans(section, rules);
     if (!spans) return null;
     for (const span of spans) labeled.set(base + span.start, span);
+    // A verified, separately marked title can repeat a selector's exact
+    // literal. Exclude that known occurrence just like a disjoint label.
+    if (scope?.root?.id === section.id && scope.title.titleEvidence) {
+      const marked = markedTitle(
+        section,
+        scope.title.titleEvidence,
+        html,
+        scope,
+      );
+      const first = section.lines[0];
+      if (marked && first) {
+        const comma = titleComma(first, scope.title);
+        const start = first.length - first.slice(comma + 1).trimStart().length;
+        if (comma > 0)
+          labeled.set(base + start, {
+            start,
+            end: first.length,
+            selector: marked.selector,
+            rule: scope.title,
+          });
+      }
+    }
+    if (scope) {
+      let offset = base;
+      for (const line of section.lines) {
+        offset += line.length + 1;
+        if (scope.outside(section, line)) separated.add(offset);
+      }
+    }
     bySection.set(section, spans);
     base += section.text.length + 1;
   }
@@ -286,13 +341,19 @@ function fieldSpans(
       .filter(
         (hit) => !rule.creditMarker || matches(rule.creditMarker, hit.text),
       );
+    if (
+      scope &&
+      hits.every((hit) => hit.selector && !scope.includes(hit.selector))
+    )
+      continue;
     for (const hit of hits) {
       if (!hit.text || !hit.selector || headings.has(hit.selector)) return null;
       for (const parent of ancestorsOf(hit.selector)) {
         if (headings.has(parent)) return null;
       }
     }
-    if (!placeHits(text, rule, hits, labeled, sections, bySection)) return null;
+    if (!placeHits(text, rule, hits, labeled, sections, bySection, separated))
+      return null;
   }
   return bySection;
 }
@@ -301,15 +362,39 @@ function fieldSpans(
 // must not lend its selector to the first line of the course.
 function markedTitle(
   section: StructuredSection,
-  selector: string,
+  evidence: NonNullable<HtmlCreditRule["titleEvidence"]>,
   html: HtmlSource,
+  scope: TitleScope,
 ) {
-  const [hit, duplicate] = html.querySelectorAll(selector);
+  const { selector } = evidence;
+  if (!selector) return undefined;
+  const hits = html
+    .querySelectorAll(selector)
+    .filter((hit) => !scope || !hit.selector || scope.includes(hit.selector));
+  const [hit] = hits;
   if (!hit) return undefined;
   const path = hit.selector;
-  if (!path || duplicate) return null;
+  if (!path) return null;
   const nodes = html.querySelectorAll(`h1,h2,h3,h4,h5,h6,${selector}`);
   const index = nodes.findIndex((node) => node.selector === hit.selector);
+  if (hits.length > 1) {
+    if (!scope || !evidence.acceptsLabelPath) return null;
+    // A later heading may introduce a bibliographic copy. Keep the veto
+    // for a second candidate in the header or another metadata section.
+    const copies = new Set(hits.slice(1).map((other) => other.selector));
+    const sections = new Map(
+      html.document.sections.map((s) => [s.selector, s]),
+    );
+    let foreign = false;
+    for (const node of nodes.slice(index + 1)) {
+      const next = sections.get(node.selector);
+      if (next?.heading)
+        foreign = !evidence.acceptsLabelPath(
+          next.path.slice(section.path.length),
+        );
+      if (copies.has(node.selector) && !foreign) return null;
+    }
+  }
   if (
     !section.selector ||
     nodes[index - 1]?.selector !== section.selector ||
@@ -319,11 +404,332 @@ function markedTitle(
         s.selector &&
         (s.selector === path || path.startsWith(`${s.selector} > `)),
     ) ||
-    section.text.lastIndexOf(hit.text) !== 0 ||
+    !section.text.startsWith(hit.text) ||
+    (!evidence.blocks && section.text.lastIndexOf(hit.text) !== 0) ||
     (hit.text !== section.text && section.text[hit.text.length] !== "\n")
   )
     return null;
   return hit;
+}
+
+type TitleBlock = {
+  end: number;
+  selector: string | null;
+  translated: boolean;
+};
+
+function enclosingScope(selector: string, scopes: ReadonlySet<string | null>) {
+  for (const parent of ancestorsOf(selector)) {
+    if (scopes.has(parent)) return parent;
+  }
+}
+
+type TitleScope = ReturnType<typeof titleScope>;
+
+function titleScope(html: HtmlSource, rules: readonly HtmlCreditRule[]) {
+  const title = rules.find((rule) => rule.titleEvidence?.blocks);
+  const blocks = title?.titleEvidence?.blocks;
+  if (!title || !blocks) return;
+  const query = html.querySelectorAll;
+  const scopes = new Set(query(blocks.scope).map((hit) => hit.selector));
+  const isolated = new Set(
+    query(blocks.independent).map((hit) => hit.selector),
+  );
+  const independent = (path: string) =>
+    isolated.has(path) || !!enclosingScope(path, isolated);
+  const root = html.document.sections.find(
+    (section) =>
+      section.selector &&
+      !independent(section.selector) &&
+      matches(title.sectionHeadingPattern, section.heading ?? ""),
+  );
+  const owner = root?.selector
+    ? enclosingScope(root.selector, scopes)
+    : undefined;
+  const local = (path: string) =>
+    !independent(path) &&
+    !scopes.has(path) &&
+    enclosingScope(path, scopes) === owner;
+  const excludedMetadata = title.titleEvidence?.excludedMetadata?.(
+    query,
+    local,
+  );
+  const includes = (path: string) => local(path) && !excludedMetadata?.(path);
+  const captions = new Map<string, string>();
+  if (excludedMetadata) {
+    for (const { selector, text } of query("table > caption")) {
+      const table = selector && ancestorsOf(selector).next().value;
+      if (table && excludedMetadata(table)) captions.set(table, text);
+    }
+  }
+
+  // Index boundaries in DOM order. The first excluded line stops an
+  // expansion even when the heading and selected field remain in scope.
+  const excluded = new Map<string | null, Set<string>>();
+  const headings = new Set(
+    html.document.sections.filter((s) => s.heading).map((s) => s.selector),
+  );
+  let current: string | null = null;
+  for (const { selector, text } of query(
+    `h1,h2,h3,h4,h5,h6,${blocks.scope},${blocks.independent},${blocks.selector}`,
+  )) {
+    if (headings.has(selector)) {
+      current = selector;
+      continue;
+    }
+    if (
+      !selector ||
+      includes(selector) ||
+      selector === owner ||
+      owner?.startsWith(`${selector} > `)
+    )
+      continue;
+    const boundaries = excluded.get(current) ?? new Set<string>();
+    boundaries.add(text.split("\n", 1)[0] ?? "");
+    excluded.set(current, boundaries);
+  }
+  function outside(section: StructuredSection, line: string) {
+    if (!excluded.get(section.heading ? section.selector : null)?.has(line))
+      return false;
+    // A note on a mixed line can echo a separate, real operand. Require
+    // uniqueness even among substrings before excluding a complete line.
+    const start = section.text.indexOf(line);
+    return start >= 0 && start === section.text.lastIndexOf(line) ? true : null;
+  }
+  // Captions disappear from the section stream. Use the anchored pair's
+  // offset, since a public declaration can have exactly the same row text.
+  function limitFor(section: StructuredSection) {
+    const rows = new Set<number>();
+    if (captions.size) {
+      for (const {
+        selector,
+        labelSelector,
+        label,
+        valueOffset,
+      } of section.pairs) {
+        if (!selector || !labelSelector || valueOffset === undefined) continue;
+        const row = valueOffset - label.length - 2;
+        if (row <= 0 || !section.text.startsWith(`\n${label}: `, row - 1))
+          continue;
+        for (const parent of ancestorsOf(selector)) {
+          if (
+            captions.has(parent) &&
+            labelSelector.startsWith(`${parent} > `)
+          ) {
+            rows.add(row);
+            break;
+          }
+        }
+      }
+    }
+    return (from: number, end: number) => {
+      let offset = from;
+      while (offset < end) {
+        if (rows.has(offset + 1)) return offset;
+        const stop = section.text.indexOf("\n", offset + 1);
+        const next = stop < 0 ? end : stop;
+        const boundary = outside(section, section.text.slice(offset + 1, next));
+        if (boundary === null) return null;
+        if (boundary) return offset;
+        offset = next;
+      }
+      return end;
+    };
+  }
+  const mixed = new Set<string>();
+  for (const path of [...isolated, ...scopes]) {
+    if (!path) continue;
+    for (const ancestor of ancestorsOf(path)) mixed.add(ancestor);
+  }
+  return { root, title, includes, limitFor, mixed, outside, captions };
+}
+
+// A language applies down the tree until any new lang (even an empty
+// one). An inline wrapper can replace it only for the text it encloses.
+function titleLanguage(
+  query: HtmlSource["querySelectorAll"],
+  translated: string,
+  blocks: ReadonlySet<string | null>,
+) {
+  const translations = new Set(query(translated).map((hit) => hit.selector));
+  const languages = new Set<string>();
+  const wrappers = new Map<string, Map<string, boolean>>();
+  for (const hit of query("[lang]")) {
+    if (!hit.selector) continue;
+    languages.add(hit.selector);
+    if (blocks.has(hit.selector)) continue;
+    for (const parent of ancestorsOf(hit.selector)) {
+      if (!blocks.has(parent)) continue;
+      const byText = wrappers.get(parent) ?? new Map<string, boolean>();
+      byText.set(hit.text, translations.has(hit.selector));
+      wrappers.set(parent, byText);
+      break;
+    }
+  }
+  return (path: string | null, text: string, line: string) => {
+    if (!path) return false;
+    const wrappersHere = wrappers.get(path);
+    const override = wrappersHere?.get(line) ?? wrappersHere?.get(text);
+    if (override !== undefined) return override;
+    const nearest = languages.has(path)
+      ? path
+      : enclosingScope(path, languages);
+    return !!nearest && translations.has(nearest);
+  };
+}
+
+// Follow the section stream in order, accounting for text between elements.
+// A loose line can contradict a title but cannot supply a detached unit.
+// Only leaf blocks can bind several lines into one wrapped declaration.
+function titleBlocks(
+  section: StructuredSection,
+  evidence: NonNullable<HtmlCreditRule["titleEvidence"]>,
+  query: HtmlSource["querySelectorAll"],
+  scope: TitleScope,
+) {
+  const { blocks } = evidence;
+  if (!blocks || !scope) return undefined;
+  const headings = "h1,h2,h3,h4,h5,h6";
+  const boundary = "dl,table";
+  const boundaries = new Set(query(boundary).map((hit) => hit.selector));
+  const nodes = query(
+    [
+      headings,
+      boundary,
+      blocks.scope,
+      blocks.independent,
+      blocks.selector,
+      evidence.selector,
+    ]
+      .filter(Boolean)
+      .join(","),
+  );
+  const heading = nodes.findIndex((hit) => hit.selector === section.selector);
+  if (heading < 0 || !section.selector) return null;
+  if (
+    enclosingScope(section.selector, boundaries) ||
+    !scope.includes(section.selector)
+  )
+    return null;
+  const translated = titleLanguage(
+    query,
+    blocks.translated,
+    new Set(nodes.map((node) => node.selector)),
+  );
+  const result = new Map<number, TitleBlock>();
+  const containers: { selector: string; end: number }[] = [];
+  const { text } = section;
+  let offset = 0;
+  const headingParent = ancestorsOf(section.selector).next().value;
+  const add = (literal: string, selector: string | null) => {
+    const end = offset + literal.length;
+    // Index every start so that a second declaration after a br can also
+    // use its original block without scanning preceding declarations.
+    while (offset < end) {
+      const newline = text.indexOf("\n", offset);
+      const line = text.slice(offset, newline < 0 ? text.length : newline);
+      result.set(offset, {
+        end,
+        selector,
+        translated: translated(
+          selector ?? headingParent ?? null,
+          literal,
+          line,
+        ),
+      });
+      offset = newline < 0 ? text.length : newline + 1;
+    }
+  };
+  const headingPaths = new Set(query(headings).map((hit) => hit.selector));
+  // The table visitor serializes rows only. Align an excluded table to
+  // those rows before testing a loose line against its first occurrence.
+  if (scope.captions.size) {
+    for (const [index, node] of nodes.entries()) {
+      const caption = node.selector && scope.captions.get(node.selector);
+      if (caption && node.text.startsWith(`${caption}\n`))
+        nodes[index] = { ...node, text: node.text.slice(caption.length + 1) };
+    }
+  }
+  let i = heading + 1;
+  while (offset < text.length) {
+    const node = nodes[i];
+    if (node && !node.selector) return null;
+    const path = node?.selector;
+    if (path?.startsWith(`${section.selector} > `)) return null;
+    while (containers.length && (containers.at(-1)?.end ?? 0) <= offset)
+      containers.pop();
+    const parent = containers.at(-1);
+    const newline = text.indexOf("\n", offset);
+    const line = text.slice(offset, newline < 0 ? text.length : newline);
+    if (!line) return null;
+    if (offset && !line.includes(",") && !CONTINUATION.test(line)) break;
+    if (
+      !node ||
+      !path ||
+      headingPaths.has(path) ||
+      (node.text !== line && !node.text.startsWith(`${line}\n`))
+    ) {
+      add(line, parent?.selector ?? null);
+      continue;
+    }
+    if (boundaries.has(path) || !scope.includes(path)) {
+      // When an illustration echoes a preceding loose line, the DOM guard
+      // rules out the reverse order. Require a common block and an exact
+      // end anchor before attributing the leading copy to that block.
+      const after = offset + line.length + 1;
+      if (text.startsWith(node.text, after)) {
+        if (
+          !parent ||
+          !path.startsWith(`${parent.selector} > `) ||
+          after + node.text.length !== parent.end
+        )
+          return null;
+        add(line, parent.selector);
+      }
+      break;
+    }
+    const end = offset + node.text.length;
+    const child = nodes[++i];
+    if (child?.selector?.startsWith(`${path} > `)) {
+      // Text before the first nested block can itself contain several
+      // lines separated by br. Keep that run together, excluding the child.
+      const boundary = node.text.indexOf(`\n${child.text}`);
+      if (boundary > 0 && !node.text.startsWith(child.text)) {
+        const run = node.text.slice(0, boundary);
+        if (!text.startsWith(run, offset)) return null;
+        add(run, path);
+      }
+      containers.push({ selector: path, end });
+      continue;
+    }
+    if (
+      !text.startsWith(node.text, offset) ||
+      (end < text.length && text[end] !== "\n")
+    )
+      return null;
+    add(node.text, path);
+  }
+  return result;
+}
+
+// An unlabelled comma can belong to the title. Only step over alphabetic
+// title clauses, never an amount, sign, operator, unit or decimal separator.
+function titleComma(line: string, rule: HtmlCreditRule, title?: string) {
+  if (title && line.startsWith(`${title},`)) return title.length;
+  let comma = line.indexOf(",");
+  while (comma > 0) {
+    const next = line.indexOf(",", comma + 1);
+    if (next < 0) break;
+    const clause = line.slice(comma + 1, next).trim();
+    if (
+      !/^\p{L}+(?: \p{L}+)*$/u.test(clause) ||
+      matches(rule.creditMarker, clause) ||
+      CONTINUATION.test(clause)
+    )
+      break;
+    comma = next;
+  }
+  return comma;
 }
 
 // Scope the independent label to this heading and its child sections.
@@ -331,6 +737,7 @@ function markedTitle(
 function labeledTitle(
   { html, index, clean }: TitleContext,
   rule: HtmlCreditRule,
+  scope: TitleScope,
 ) {
   const originals = html.document.sections;
   const root = originals[index];
@@ -340,14 +747,28 @@ function labeledTitle(
   for (let i = index; i < originals.length; i++) {
     const source = originals[i];
     if (!source || (i > index && source.path.length <= root.path.length)) break;
+    if (
+      rule.titleEvidence?.acceptsLabelPath?.(
+        source.path.slice(root.path.length),
+      ) === false
+    )
+      continue;
     if (!creditPairs(source, labels).length) continue;
     const section = clean.get(source.id);
     if (!section || !intactPairs(source, section, labels)) return null;
     const spans = labeledSpans(section, labels);
     if (!spans) return null;
     for (const { pair } of spans) {
-      if (!pair?.selector || (title !== undefined && pair.value !== title))
+      if (!pair?.selector) return null;
+      if (scope && !scope.includes(pair.selector)) continue;
+      if (
+        scope &&
+        pair.labelSelector &&
+        (!scope.includes(pair.labelSelector) ||
+          scope.mixed.has(pair.labelSelector))
+      )
         return null;
+      if (title !== undefined && pair.value !== title) return null;
       title = pair.value;
     }
   }
@@ -386,53 +807,115 @@ function titleSpans(
   const evidence = rule.titleEvidence;
   const first = section.lines[0];
   if (!evidence || !first?.includes(",")) return [];
-  const marked = evidence.selector
-    ? markedTitle(section, evidence.selector, context.html)
-    : undefined;
-  const title = labeledTitle(context, {
-    ...rule,
-    labelPattern: evidence.labelPattern,
-  });
+  if (
+    context.scope &&
+    section.selector &&
+    !context.scope.includes(section.selector)
+  )
+    return [];
+  const query = context.html.querySelectorAll;
+  const { scope } = context;
+  const marked = markedTitle(section, evidence, context.html, scope);
+  const title = labeledTitle(
+    context,
+    {
+      ...rule,
+      labelPattern: evidence.labelPattern,
+    },
+    scope,
+  );
   if (marked === null || title === null) return null;
   if (!marked && !title) return [];
   // Metadata may contain commas too. A mismatch is a contradiction only
   // when the selector also designates this line as the title.
   if (title && !first.startsWith(`${title},`)) return marked ? null : [];
+  const blocks = titleBlocks(section, evidence, query, scope);
+  if (blocks === null) return null;
+  if (
+    blocks &&
+    (!blocks.has(0) || (marked && blocks.get(0)?.selector !== marked.selector))
+  )
+    return null;
 
-  // Only the primary title and its immediately adjacent translation belong
-  // to the header. Never resume after metadata, prose or a section boundary.
+  // Continue only across contiguous declarations. Never resume after
+  // metadata, prose or a structural boundary.
   const { text, selector } = section;
   const spans: Span[] = [];
   const limit = pairs[0]?.start ?? text.length;
   let offset = 0;
-  while (offset < limit && spans.length < 2) {
+  let primary = title;
+  while (offset < limit && (blocks || spans.length < 2)) {
+    const block = blocks?.get(offset);
+    if (blocks && !block) break;
     const newline = text.indexOf("\n", offset);
     const end = newline < 0 ? text.length : newline;
     if (end > limit) break;
     const line = text.slice(offset, end);
-    const comma =
-      title && line.startsWith(`${title},`) ? title.length : line.indexOf(",");
+    const comma = titleComma(line, rule, primary);
     const name = line.slice(0, comma);
-    if (comma <= 0 || !/\p{L}/u.test(name) || (offset && name.includes(":")))
+    if (
+      comma <= 0 ||
+      !/\p{L}/u.test(name) ||
+      (offset && name.includes(":") && name !== primary && !block?.translated)
+    )
       break;
     const suffix = line.slice(comma + 1).trimStart();
     const start = end - suffix.length;
-    const through = extend(text, end, limit);
+    const localEnd = blocks ? (block?.end ?? end) : limit;
+    let through = extend(text, end, Math.min(localEnd, limit));
+    // A neighbouring operand is still a reason for review. A detached
+    // unit, however, can never turn an incomplete amount into a value.
+    let next = blocks?.get(through + 1);
+    let sources = block?.selector ? [block.selector] : undefined;
+    while (
+      next &&
+      next.end <= limit &&
+      startsOperand(
+        text.slice(through + 1, next.end).split("\n", 1)[0] ?? "",
+        rule,
+      )
+    ) {
+      const extended = extend(text, through, next.end);
+      if (extended === through) return null;
+      through = extended;
+      if (next.selector) sources?.push(next.selector);
+      else sources = undefined;
+      next = blocks?.get(through + 1);
+    }
     const amount = text.slice(start, through);
-    if (!matches(rule.creditMarker, amount)) break;
+    if (!matches(rule.creditMarker, amount)) {
+      if (
+        blocks &&
+        (offset || context.hasCreditField) &&
+        (/^[\d., ]+$/.test(suffix) ||
+          ((!offset || name === primary || block?.translated) &&
+            (!suffix || CONTINUATION.test(suffix))))
+      )
+        return null;
+      break;
+    }
     if (context.isPlaceholder(name)) return null;
     if (
       offset &&
-      name !== title &&
+      name !== primary &&
       !matches(evidence.translatedCreditMarker, amount)
     )
       return null;
-    if (!offset && marked && marked.text.length > through) return null;
     const source =
-      !offset && marked?.text.length === through ? marked.selector : selector;
-    spans.push({ rule, start, end, selector: source });
+      !offset && marked && marked.text.length >= through
+        ? marked.selector
+        : selector;
+    primary ??= name;
+    spans.push({
+      rule,
+      start,
+      end: through,
+      selector: source,
+      titleSources: sources,
+    });
     offset = through + 1;
   }
+  if (marked && spans.length && marked.text.length > offset - 1) return null;
   return spans;
 }
 
@@ -440,6 +923,19 @@ const TRAILING_OPERATOR =
   /(?:[\p{Sm}\p{Pd}…·*/&]|\b(?:or|and|to|bis|oder|und|a|x))$/iu;
 const CONTINUATION =
   /^(?:[\d.,\p{Sm}\p{Pd}…·*/&(]|(?:or|and|to|bis|oder|und|a|x)\b)/iu;
+
+function startsOperand(text: string, rule: HtmlCreditRule) {
+  if (
+    /^\d/.test(text) &&
+    /\p{L}/u.test(text) &&
+    !matches(rule.creditMarker, text)
+  )
+    return false;
+  return (
+    CONTINUATION.test(text) &&
+    (!/^\p{L}/u.test(text) || /^\p{L}+\s*(?:$|[\d\p{Sm}\p{Pd}])/u.test(text))
+  );
+}
 
 function couldContinue(line: string) {
   if (CONTINUATION.test(line)) return true;
@@ -452,11 +948,25 @@ function couldContinue(line: string) {
   );
 }
 
-function extend(text: string, end: number, limit: number) {
+function extend(
+  text: string,
+  end: number,
+  limit: number,
+  field?: HtmlCreditRule,
+) {
+  const initial = end;
   while (end < limit && text[end] === "\n") {
     const next = text.indexOf("\n", end + 1);
     const stop = next < 0 ? text.length : next;
-    if (stop > limit || !couldContinue(text.slice(end + 1, stop))) break;
+    const line = text.slice(end + 1, stop);
+    if (stop > limit || !couldContinue(line)) break;
+    if (
+      field &&
+      end > initial &&
+      !startsOperand(line, field) &&
+      !matches(field.creditMarker, line)
+    )
+      break;
     end = stop;
   }
   return end;
@@ -610,7 +1120,11 @@ function sectionSpans(
       matches(r.sectionHeadingPattern, original.heading ?? "") ||
       matches(r.sectionHeadingPattern, section.heading ?? ""),
   );
-  const pairs = selected.filter((span) => span.pair);
+  // A separately selected credit is also a declaration, not a trailing
+  // operand of the title. Keep its own citation and compare both values.
+  const pairs = heading?.titleEvidence?.blocks
+    ? selected.toSorted((a, b) => a.start - b.start)
+    : selected.filter((span) => span.pair);
   if (!intactPairs(original, section, rules)) return null;
   const body = heading ? headingSpans(section, heading, pairs, context) : [];
   if (!body) return null;
@@ -812,8 +1326,10 @@ function sectionCitations(
   original: StructuredSection,
   html: ParsedHtmlResult,
   document: StructuredDocument,
+  scope: TitleScope,
 ) {
   const declarations = [];
+  const bound = scope?.limitFor(section);
   const peers = spans.some(({ pair }) => pair)
     ? independentPeers(
         section,
@@ -835,7 +1351,10 @@ function sectionCitations(
     ) {
       const start = section.text.lastIndexOf("\n", span.start - 2) + 1;
       const previous = section.text.slice(start, span.start - 1);
-      if (/^[\d., ]+$/.test(previous) || isReviewableHtmlCredit(previous))
+      if (
+        !scope?.outside(section, previous) &&
+        (/^[\d., ]+$/.test(previous) || isReviewableHtmlCredit(previous))
+      )
         return null;
     }
     if (span.pair) {
@@ -866,10 +1385,21 @@ function sectionCitations(
           return null;
       }
     }
-    const end = extend(section.text, span.end, limit);
+    let end = span.rule.titleEvidence
+      ? span.end
+      : extend(section.text, span.end, limit, scope?.title);
+    if (bound && end > span.end) {
+      const bounded = bound(span.end, end);
+      if (bounded === null) return null;
+      end = bounded;
+    }
     const citation = cite(section, span, end, locate);
     if (!citation) return null;
-    declarations.push({ citation, rule: span.rule });
+    declarations.push({
+      citation,
+      rule: span.rule,
+      titleSources: span.titleSources,
+    });
   }
   return declarations;
 }
@@ -879,10 +1409,37 @@ function collect(
   html: HtmlSource,
   rules: readonly HtmlCreditRule[],
   selected: Map<StructuredSection, Span[]>,
+  scope: TitleScope,
   isPlaceholder: (text: string) => boolean,
 ) {
   const all = [];
   const locate = expansionLocator(html.querySelectorAll);
+  // Label and selector rules can also match examples. Within the syllabus
+  // heading they must establish the same provenance as the title itself.
+  if (scope) {
+    for (const [section, fields] of selected) {
+      for (const { pair } of fields) {
+        if (
+          pair?.labelSelector &&
+          pair.labelSelector !== pair.selector &&
+          scope.includes(pair.labelSelector) &&
+          scope.mixed.has(pair.labelSelector)
+        )
+          return null;
+      }
+      selected.set(
+        section,
+        fields.filter(
+          ({ selector, pair }) =>
+            (!selector || scope.includes(selector)) &&
+            (!pair?.labelSelector || scope.includes(pair.labelSelector)),
+        ),
+      );
+    }
+  }
+  const hasCreditField = Array.from(selected.values()).some(
+    (spans) => spans.length,
+  );
   const clean = new Map(
     document.sections.map((section) => [section.id, section]),
   );
@@ -903,11 +1460,18 @@ function collect(
       section,
       rules,
       selected.get(section) ?? [],
-      { html, index, clean, isPlaceholder },
+      {
+        html,
+        index,
+        clean,
+        isPlaceholder,
+        hasCreditField,
+        scope,
+      },
     );
     const declarations =
       spans &&
-      sectionCitations(section, spans, locate, original, html, document);
+      sectionCitations(section, spans, locate, original, html, document, scope);
     if (!declarations) return null;
 
     for (const declaration of declarations) all.push(declaration);
@@ -921,10 +1485,14 @@ const damaged = {
   citations: [],
 } as const;
 
-// A numeric link can be inside the field or wrap it. For headings the
-// selector identifies the heading, so we cannot exclude a link by ancestry.
+// Check every source block, including operands quoted under a common
+// heading. Only a heading without block anchors needs the numeric fallback.
 function linkedEvidence(
-  declarations: readonly { citation: Citation; rule: HtmlCreditRule }[],
+  declarations: readonly {
+    citation: Citation;
+    rule: HtmlCreditRule;
+    titleSources?: string[];
+  }[],
   query: ParsedHtmlResult["querySelectorAll"],
 ) {
   const links = query("a[href]").filter(({ text }) => /\d/.test(text));
@@ -938,19 +1506,38 @@ function linkedEvidence(
     for (const number of text.match(/\d+/g) ?? []) numbers.add(number);
     for (const parent of ancestorsOf(selector)) ancestors.add(parent);
   }
-  return declarations.some(({ citation: { text, locator }, rule }) => {
-    const path = locator.selector;
+  const linked = (path: string | null) => {
     if (!path || ancestors.has(path) || paths.has(path)) return true;
-    if (
-      rule.sectionHeadingPattern &&
-      text.match(/\d+/g)?.some((number) => numbers.has(number))
-    )
-      return true;
     for (const parent of ancestorsOf(path)) {
       if (paths.has(parent)) return true;
     }
     return false;
-  });
+  };
+  return declarations.some(
+    ({ citation: { text, locator }, rule, titleSources }) => {
+      if (titleSources) return titleSources.some(linked);
+      return (
+        linked(locator.selector) ||
+        (rule.sectionHeadingPattern &&
+          text.match(/\d+/g)?.some((number) => numbers.has(number)))
+      );
+    },
+  );
+}
+
+// Keep the literal intact. Only the validation copy joins wrapped operators
+// and units. Every additional number needs its own explicit academic unit.
+function reviewableOperands(text: string) {
+  const parts = text.replace(/\n/g, " ").split(/ (?:[+−–—/-]|or|and|to) /i);
+  if (parts.length === 1) {
+    const [first, ...rest] = text.split("\n");
+    if (!first || !rest.length) return false;
+    return isReviewableHtmlCredit(`${first}\n${rest.join(" ")}`);
+  }
+  return parts.every(
+    (part) =>
+      /^\d+(?:[.,]\d+)? \p{L}+$/u.test(part) && isReviewableHtmlCredit(part),
+  );
 }
 
 /**
@@ -969,9 +1556,10 @@ export function resolveHtmlCreditDeclarations(
   isPlaceholder: (text: string) => boolean,
 ) {
   if (html.creditEvidenceInterrupted) return damaged;
-  const selected = fieldSpans(document.sections, rules, html);
+  const scope = titleScope(html, rules);
+  const selected = fieldSpans(document.sections, rules, html, scope);
   if (!selected) return damaged;
-  const all = collect(document, html, rules, selected, isPlaceholder);
+  const all = collect(document, html, rules, selected, scope, isPlaceholder);
   if (!all) return damaged;
   if (!all.length) return { credits: null, reason: null, citations: [] };
   if (
@@ -982,7 +1570,10 @@ export function resolveHtmlCreditDeclarations(
   )
     return damaged;
   const citations = all.map(({ citation }) => citation);
-  if (linkedEvidence(all, html.querySelectorAll)) return damaged;
+  const checkedContributors =
+    html.creditEvidenceInterrupted === false && !!scope;
+  if (!checkedContributors && linkedEvidence(all, html.querySelectorAll))
+    return damaged;
   if (citations.some((citation) => isPlaceholder(citation.text)))
     return { credits: null, reason: "placeholder", citations: [] };
   const parsed = all.map(({ citation, rule }) =>
@@ -994,13 +1585,21 @@ export function resolveHtmlCreditDeclarations(
   );
   const result = agreeHtmlCreditValues(parsed);
   if (result.ok) return { credits: result.credits, reason: null, citations };
+  const reviewable = citations.every(
+    ({ text }) =>
+      isReviewableHtmlCredit(text) ||
+      (checkedContributors && reviewableOperands(text)),
+  );
+  if (
+    checkedContributors &&
+    !reviewable &&
+    citations.some(({ text }) => text.split("\n", 3).length === 3)
+  )
+    return damaged;
   return {
     credits: null,
     reason: result.reason,
     citations:
-      result.reason === "non_positive_credits" ||
-      !citations.every(({ text }) => isReviewableHtmlCredit(text))
-        ? []
-        : citations,
+      result.reason === "non_positive_credits" || !reviewable ? [] : citations,
   };
 }
