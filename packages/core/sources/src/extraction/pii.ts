@@ -187,6 +187,19 @@ export function isBarePiiLabel(line: string, patterns?: RegExp[]): boolean {
   return matchesAny(normalizePiiLabel(line), patterns);
 }
 
+// Use the same page boundary for tracking source runs and reading them.
+export function continuesPdfLanguageSection(
+  previous: StructuredSection | undefined,
+  next: StructuredSection,
+) {
+  if (!previous || (next.headingOnPage && next.page === previous.page))
+    return false;
+  return (
+    normalizePiiLabel(previous.heading ?? "").toLowerCase() ===
+    normalizePiiLabel(next.heading ?? "").toLowerCase()
+  );
+}
+
 /** A continuation is only considered directly after an explicit name label. */
 export function isWrappedNamePart(text: string): boolean {
   return /^(?:[\p{L}\p{M}'’-]+|[\p{L}]\.)(?:[ ,;]+(?:[\p{L}\p{M}'’-]+|[\p{L}]\.)){0,9}$/u.test(
@@ -927,7 +940,7 @@ export function sanitizeDocumentPii(
     const previous = document.sections[sectionIndex - 1];
     if (languageLine) {
       languageSection =
-        (!section.headingOnPage && languageSection) ||
+        (languageSection && continuesPdfLanguageSection(previous, section)) ||
         languageLine(section.heading, section.text);
     }
     const reprinted =

@@ -1,6 +1,9 @@
 import { parseLanguagesList } from "./html-declarations.ts";
 import { pdfLocatorCheck } from "./pdf-evidence.ts";
-import { normalizePiiLabel, type SanitizedDocumentResult } from "./pii.ts";
+import {
+  continuesPdfLanguageSection,
+  type SanitizedDocumentResult,
+} from "./pii.ts";
 import type {
   ConnectorExtractionProfile,
   FragmentLocator,
@@ -35,15 +38,7 @@ export function resolvePdfLanguages(
     const pages = [first];
     while (index < sections.length) {
       const next = sections[index];
-      if (!next) break;
-      // Reprinting the current label at a page break does not terminate a
-      // sentence. A new field or a second section on this page does.
-      if (next.headingOnPage && next.page === pages.at(-1)?.page) break;
-      if (
-        normalizePiiLabel(next.heading ?? "").toLowerCase() !==
-        normalizePiiLabel(first.heading ?? "").toLowerCase()
-      )
-        break;
+      if (!next || !continuesPdfLanguageSection(pages.at(-1), next)) break;
       pages.push(next);
       index++;
     }
