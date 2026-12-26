@@ -455,6 +455,13 @@ function titleScope(html: HtmlSource, rules: readonly HtmlCreditRule[]) {
     local,
   );
   const includes = (path: string) => local(path) && !excludedMetadata?.(path);
+  const captions = new Map<string, string>();
+  if (excludedMetadata) {
+    for (const { selector, text } of query("table > caption")) {
+      const table = selector && ancestorsOf(selector).next().value;
+      if (table && excludedMetadata(table)) captions.set(table, text);
+    }
+  }
 
   // Index boundaries in DOM order. The first excluded line stops an
   // expansion even when the heading and selected field remain in scope.
@@ -489,24 +496,52 @@ function titleScope(html: HtmlSource, rules: readonly HtmlCreditRule[]) {
     const start = section.text.indexOf(line);
     return start >= 0 && start === section.text.lastIndexOf(line) ? true : null;
   }
-  function limit(section: StructuredSection, from: number, end: number) {
-    let offset = from;
-    while (offset < end) {
-      const stop = section.text.indexOf("\n", offset + 1);
-      const next = stop < 0 ? end : stop;
-      const boundary = outside(section, section.text.slice(offset + 1, next));
-      if (boundary === null) return null;
-      if (boundary) return offset;
-      offset = next;
+  // Captions disappear from the section stream. Use the anchored pair's
+  // offset, since a public declaration can have exactly the same row text.
+  function limitFor(section: StructuredSection) {
+    const rows = new Set<number>();
+    if (captions.size) {
+      for (const {
+        selector,
+        labelSelector,
+        label,
+        valueOffset,
+      } of section.pairs) {
+        if (!selector || !labelSelector || valueOffset === undefined) continue;
+        const row = valueOffset - label.length - 2;
+        if (row <= 0 || !section.text.startsWith(`\n${label}: `, row - 1))
+          continue;
+        for (const parent of ancestorsOf(selector)) {
+          if (
+            captions.has(parent) &&
+            labelSelector.startsWith(`${parent} > `)
+          ) {
+            rows.add(row);
+            break;
+          }
+        }
+      }
     }
-    return end;
+    return (from: number, end: number) => {
+      let offset = from;
+      while (offset < end) {
+        if (rows.has(offset + 1)) return offset;
+        const stop = section.text.indexOf("\n", offset + 1);
+        const next = stop < 0 ? end : stop;
+        const boundary = outside(section, section.text.slice(offset + 1, next));
+        if (boundary === null) return null;
+        if (boundary) return offset;
+        offset = next;
+      }
+      return end;
+    };
   }
   const mixed = new Set<string>();
   for (const path of [...isolated, ...scopes]) {
     if (!path) continue;
     for (const ancestor of ancestorsOf(path)) mixed.add(ancestor);
   }
-  return { root, title, includes, limit, mixed, outside, excludedMetadata };
+  return { root, title, includes, limitFor, mixed, outside, captions };
 }
 
 // A language applies down the tree until any new lang (even an empty
@@ -608,14 +643,9 @@ function titleBlocks(
   const headingPaths = new Set(query(headings).map((hit) => hit.selector));
   // The table visitor serializes rows only. Align an excluded table to
   // those rows before testing a loose line against its first occurrence.
-  if (boundaries.size && scope.excludedMetadata) {
-    const captions = new Map<string, string>();
-    for (const { selector, text } of query("table > caption")) {
-      const table = selector && ancestorsOf(selector).next().value;
-      if (table && scope.excludedMetadata(table)) captions.set(table, text);
-    }
+  if (scope.captions.size) {
     for (const [index, node] of nodes.entries()) {
-      const caption = node.selector && captions.get(node.selector);
+      const caption = node.selector && scope.captions.get(node.selector);
       if (caption && node.text.startsWith(`${caption}\n`))
         nodes[index] = { ...node, text: node.text.slice(caption.length + 1) };
     }
@@ -1172,6 +1202,7 @@ function sectionCitations(
   scope: TitleScope,
 ) {
   const declarations = [];
+  const bound = scope?.limitFor(section);
   const peers = spans.some(({ pair }) => pair)
     ? independentPeers(section)
     : undefined;
@@ -1223,8 +1254,8 @@ function sectionCitations(
     let end = span.rule.titleEvidence
       ? span.end
       : extend(section.text, span.end, limit, scope?.title);
-    if (scope && end > span.end) {
-      const bounded = scope.limit(section, span.end, end);
+    if (bound && end > span.end) {
+      const bounded = bound(span.end, end);
       if (bounded === null) return null;
       end = bounded;
     }
