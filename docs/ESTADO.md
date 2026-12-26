@@ -38,7 +38,7 @@
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.2` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.12, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.13, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
 
 **Pázmány (#21).** Cotejar los créditos de las fichas privadas que requieran revisión con la línea y la página del catálogo. La publicación individual sigue pendiente de decisión.
 
@@ -153,7 +153,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.12 retira también las atribuciones docentes partidas entre líneas. Conserva la cita literal de los dos idiomas declarados y pide revisión si son alternativos o dependen de una condición.
+- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.13 retira las atribuciones docentes incluso cuando una línea de contacto separa el verbo y el nombre. Contrasta las condiciones de idioma antes y después de la declaración y conserva las citas de cada página.
 - 26/12/2026 · M6-03b (#513). Cada escenario ficticio de Inicio usa el UUID completo expresado en letras y su propio dominio de prueba. Se comprueban dos UUID con el mismo prefijo y dos cuentas que preparan sus escenarios a la vez.
 - 26/12/2026 · S-23 (#496). El primer ejercicio cuenta las llamadas cuyo resultado o excepción comprueba la prueba. Se documenta cómo ejecutar ambas baterías con una instalación exclusiva.
 - 26/12/2026 · M6-11 e I2-10 (#499). Si se pierde la respuesta al guardar, el reintento recupera la misma versión. Tras editar y guardar el borrador, crea una nueva sin atribuirle el éxito de la anterior.
