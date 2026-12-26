@@ -110,6 +110,19 @@ export type MotorRow =
       selected: boolean;
     };
 
+/** The status a row, its detail and the command palette all show. */
+export function shownStatus(
+  row:
+    | { kind: "bloque"; status: AnalysisBlockStatus }
+    | {
+        kind: "sin_bloque";
+        result: ReturnType<typeof uncoveredResult>["kind"];
+      },
+) {
+  if (row.kind === "bloque") return row.status;
+  return row.result === "sin_candidata" ? "sin_cubrir" : row.result;
+}
+
 export type MotorCitation = {
   n: number;
   quotedText: string;
