@@ -243,7 +243,9 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     // a later labelled note proves that the programme grid has resumed.
     const label = heading ?? cell?.querySelector("span,strong,b,p");
     if (
-      (!awaitingValue && programmeStaffLabel(label?.text ?? values[0] ?? "")) ||
+      (!awaitingValue &&
+        (values.some(programmeStaffLabel) ||
+          (label && programmeStaffLabel(label.text)))) ||
       (cells.length > 1 && cells.every(({ node }) => node.tagName === "TH")) ||
       row.parentNode?.tagName === "THEAD" ||
       cells.some(

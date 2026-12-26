@@ -109,6 +109,16 @@ describe("FU-09 programme boundaries", () => {
       row("Faculty contact", "Staff ID") + row("Note", "MARKER"),
     ],
     [
+      "a second staff column beside an academic label",
+      header,
+      data("Course", "Staff ID") + data("MARKER", "045678 - Group A"),
+    ],
+    [
+      "a lecturer header beside an annotation label",
+      header,
+      row("Note", "Lecturer(s)") + data("MARKER", "045678 - Group A"),
+    ],
+    [
       "an unlabelled continuation of a course title",
       header,
       data("Programme A", "045678 - Synthetic module<br>MARKER"),
