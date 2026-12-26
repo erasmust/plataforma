@@ -78,6 +78,79 @@ it("distinguishes unknown certificates from a complete empty list", () => {
   expect(closed.pendingRules).toEqual([]);
 });
 
+it("treats a hole in teaching or certificates as missing evidence, even when marked complete", () => {
+  const strict = [rule("all", "accredited"), rule("any", "accredited")];
+  for (const [field, gap] of [
+    ["teaching", "unknown_teaching"],
+    ["certified", "unknown_certificates"],
+  ] as const) {
+    const result = evaluateOfferLanguage({
+      ...input,
+      rules: strict,
+      [field]: evidence(new Array<string>(1)),
+    });
+    expect(result.language.status).toBe("desconocido");
+    expect(result.language.citations.map((c) => c.verdict)).toEqual([
+      unknown,
+      unknown,
+    ]);
+    expect(result.pendingRules).toEqual(
+      strict.map(({ id }) => ({ ruleId: id, gaps: [gap] })),
+    );
+  }
+});
+
+it("keeps decisive results from known teaching alongside a hole", () => {
+  const teaching = new Array<string>(2);
+  teaching[1] = "en";
+  const result = evaluateOfferLanguage({
+    ...input,
+    teaching: evidence(teaching),
+  });
+  expect(result.language.citations.map((c) => c.verdict)).toEqual([
+    no,
+    unknown,
+    unknown,
+    yes,
+  ]);
+  expect(result.pendingRules).toEqual([
+    { ruleId: "all-declared_or_accredited", gaps: ["unknown_teaching"] },
+    { ruleId: "any-accredited", gaps: ["unknown_teaching"] },
+  ]);
+});
+
+it("keeps known matches but cannot close a sparse evidence track", () => {
+  const partial = new Array<string>(2);
+  partial[0] = "en";
+  const certificates = evaluateOfferLanguage({
+    ...input,
+    declared: evidence(["de"]),
+    certified: evidence(partial),
+  });
+  expect(certificates.language.citations.map((c) => c.verdict)).toEqual([
+    unknown,
+    yes,
+    yes,
+    yes,
+  ]);
+  expect(certificates.pendingRules).toEqual([
+    { ruleId: "all-accredited", gaps: ["unknown_certificates"] },
+  ]);
+  const declarations = evaluateOfferLanguage({
+    ...input,
+    declared: evidence(partial),
+  });
+  expect(declarations.language.citations.map((c) => c.verdict)).toEqual([
+    no,
+    unknown,
+    no,
+    yes,
+  ]);
+  expect(declarations.pendingRules).toEqual([
+    { ruleId: "all-declared_or_accredited", gaps: ["unknown_declarations"] },
+  ]);
+});
+
 it("does not infer absence from an opaque value on an allowed track", () => {
   const strict = rule("any", "accredited");
   const either = rule("any", "declared_or_accredited");

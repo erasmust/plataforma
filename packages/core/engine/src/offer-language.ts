@@ -31,6 +31,18 @@ type Gap =
   | "unknown_teaching";
 type PendingRule = { ruleId: string; gaps: Gap[] };
 
+// Array methods can skip holes. Keep each observed value, but a missing
+// position invalidates the completeness claim for this list alone.
+function observedEvidence({ values, complete }: EvidenceSet): EvidenceSet {
+  const observed = values.filter(
+    (value, index) => Object.hasOwn(values, index) && typeof value === "string",
+  );
+  return {
+    values: observed,
+    complete: complete && observed.length === values.length,
+  };
+}
+
 // A repeated ID cannot bind selected evidence to a unique parameter set.
 function indexRules(rules: readonly RuleRecord[]) {
   const byId = new Map<string, RuleRecord | null>();
@@ -110,6 +122,12 @@ export function evaluateOfferLanguage(input: OfferLanguageInput): {
   const { rules, asOf, scope } = input;
   const selected = evaluateRules(rules, { asOf, scope }, ["language"]);
   const byId = indexRules(rules);
+  const observed = {
+    ...input,
+    teaching: observedEvidence(input.teaching),
+    declared: observedEvidence(input.declared),
+    certified: observedEvidence(input.certified),
+  };
   const citations: RuleCitation[] = [];
   const pendingRules: PendingRule[] = [];
   for (const selectedRule of selected) {
@@ -123,7 +141,7 @@ export function evaluateOfferLanguage(input: OfferLanguageInput): {
       byId.delete(key);
       continue;
     }
-    const { passed, gaps } = compare(input, rule);
+    const { passed, gaps } = compare(observed, rule);
     const citation = { ruleId, type, sourceUrl, sourceQuote };
     if (passed === null) {
       pendingRules.push({ ruleId, gaps });
