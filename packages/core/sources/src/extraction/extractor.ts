@@ -15,6 +15,7 @@ import {
 } from "./html-declarations.ts";
 import { type ParsedHtmlResult, parseHtmlDocument } from "./html-parser.ts";
 import { displayPdfTitle, pdfLocatorCheck } from "./pdf-evidence.ts";
+import { resolvePdfLanguages } from "./pdf-language-evidence.ts";
 import { parsePdfDocument } from "./pdf-parser.ts";
 import {
   sanitizeDocumentPii,
@@ -930,6 +931,23 @@ export async function extractDocument(
           pushFragment(field, source.text, source.locator);
         }
       } else if (incomplete || citations.length) unlocatable.add(field);
+      continue;
+    }
+    if (
+      field === "languages" &&
+      cleanDoc.format === "pdf" &&
+      profile.selectPdfLanguageDeclarations
+    ) {
+      const result = resolvePdfLanguages(
+        parsedDoc,
+        sanitized,
+        profile.selectPdfLanguageDeclarations,
+      );
+      for (const { text, locator } of result.citations)
+        pushFragment(field, text, locator);
+      for (const reason of result.reasons)
+        doubtfulFields.push({ field, reason });
+      fields.languages = result.languages;
       continue;
     }
     const rules = profile.fields[field];

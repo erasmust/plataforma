@@ -425,6 +425,16 @@ export type ConnectorExtractionProfile = {
   placeholderPatterns?: RegExp[];
   /** Additional conditional language phrasing specific to this source. */
   conditionalLanguagePattern?: RegExp;
+  /** Offsets in one clean PDF section including all inherited pages, joined
+   * with newlines. Omit the value span for a qualified or incomplete claim. */
+  selectPdfLanguageDeclarations?: (
+    heading: string | null,
+    text: string,
+  ) => {
+    startOffset: number;
+    endOffset: number;
+    value?: { startOffset: number; endOffset: number };
+  }[];
   /** Quote a literal period only within an intact, single-page PDF section.
    * Keep the full value when the pattern cannot isolate a narrower span. */
   pdfPeriodEvidence?: {
