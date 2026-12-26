@@ -1,9 +1,9 @@
 import { getPublicInstitution } from "@ea/institutions";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { buttonVariants } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
+import { CatalogHeader } from "../catalog-header";
+import { CatalogLinks } from "../catalog-links";
 
 export async function generateMetadata() {
   const t = await getTranslations("PublicCatalog");
@@ -24,34 +24,20 @@ export default async function CatalogInstitutionPage({
   if (!institution) notFound();
 
   return (
-    <div className="space-y-6">
-      <Link href="/catalogo" className={buttonVariants({ variant: "outline" })}>
-        {t("backToCatalog")}
-      </Link>
-      <h1 className="text-3xl font-semibold tracking-tight">
-        {institution.name}
-      </h1>
-      <section aria-labelledby="degrees-title" className="space-y-3">
-        <h2 id="degrees-title" className="text-xl font-semibold">
-          {t("degrees")}
-        </h2>
-        {institution.degrees.length ? (
-          <ul className="divide-y rounded-md border">
-            {institution.degrees.map(({ id, name }) => (
-              <li key={id}>
-                <Link
-                  href={`/catalogo/${institution.id}/${id}`}
-                  className="block rounded-sm px-4 py-3 font-medium underline underline-offset-4 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                >
-                  {name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">{t("noDegrees")}</p>
-        )}
-      </section>
+    <div className="space-y-8">
+      <CatalogHeader
+        title={institution.name}
+        parents={[{ href: "/catalogo", name: t("title") }]}
+      >
+        {t("degreesIntro")}
+      </CatalogHeader>
+      <CatalogLinks
+        kind="degrees"
+        items={institution.degrees.map(({ id, name }) => ({
+          href: `/catalogo/${institution.id}/${id}`,
+          name,
+        }))}
+      />
     </div>
   );
 }
