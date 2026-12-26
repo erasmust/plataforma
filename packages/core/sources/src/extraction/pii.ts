@@ -647,10 +647,11 @@ function protectPdfRows(
 function literalPieces(
   line: string,
   clean: ScrubTextResult,
+  language: boolean,
   rules?: PiiProfileRules,
 ) {
   const { text, breakdown } = clean;
-  const contacts = rules?.pdfLanguageLine && sumPiiBreakdown(breakdown) > 0;
+  const contacts = language && rules && sumPiiBreakdown(breakdown) > 0;
   if (!contacts && (!rules?.pdfLiteralEvidence || !breakdown.personalUrls)) {
     const column = line.indexOf(text);
     return column < 0 ? [] : [{ column, text, offset: 0 }];
@@ -854,6 +855,7 @@ export function sanitizeDocumentPii(
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
   const languageLine =
     document.format === "pdf" ? rules?.pdfLanguageLine : undefined;
+  let languageSection = false;
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
   const assignmentRules =
@@ -923,6 +925,11 @@ export function sanitizeDocumentPii(
     },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
+    if (languageLine) {
+      languageSection =
+        (!section.headingOnPage && languageSection) ||
+        languageLine(section.heading, section.text);
+    }
     const reprinted =
       (literalRules &&
         previous &&
@@ -1170,7 +1177,7 @@ export function sanitizeDocumentPii(
     // A language condition may continue on a page with no label or staff
     // rows. Even a single mailbox can interrupt its literal evidence.
     const trackPdf =
-      requirePdfRanges || languageLine || (name?.suffix && removed.size > 0);
+      requirePdfRanges || languageSection || (name?.suffix && removed.size > 0);
     breakdown.inlineZones += count;
     for (const index of contactLines?.keys() ?? []) {
       const original = section.lines[index];
@@ -1247,7 +1254,7 @@ export function sanitizeDocumentPii(
           }
           // A redacted line, or even punctuation removed at a line break,
           // prevents a single literal citation spanning both sides.
-          const pieces = literalPieces(line, scrubbed, rules);
+          const pieces = literalPieces(line, scrubbed, languageSection, rules);
           for (const piece of pieces) {
             const column = origin.column + piece.column;
             if (!sourceLine?.startsWith(piece.text, column)) continue;
