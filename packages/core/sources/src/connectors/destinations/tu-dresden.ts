@@ -480,8 +480,14 @@ const CLOSED_ALTERNATIVE = new RegExp(
 );
 // A schedule can state the teaching medium directly. Match a language,
 // never a room, date or reference to course materials.
-const SCHEDULED_MEDIUM =
-  /\b(?:finde[tn]\s+(?:nicht\s+)?auf\s+(\p{L}+)\s+statt|takes?\s+place\s+in\s+(\p{L}+))(?=[.!?,;]|\s|$)/giu;
+const SCHEDULED_ACTIVITY_VERB =
+  /\b(?:finde[tn]\b[^.!?]*\bstatt|takes?\s+place|is|are)\b/i;
+// Inspect every prepositional phrase and every member of its list. Time
+// and venue adjuncts may occur on either side of the actual medium.
+const SCHEDULED_MEDIUM = new RegExp(
+  String.raw`\b(?:auf|in)\s+(\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*\p{L}+)*)(?:\s+(Sprache))?(?=[.!?,;]|$|\s+(?:statt|in|im|on|during|for|when|at|with|if|auf|bei|am|und|and)\b)`,
+  "giu",
+);
 
 function teachingAlternative(rest: string, declared?: string) {
   if (DELIVERY_CHANGE.test(rest)) return false;
@@ -489,15 +495,18 @@ function teachingAlternative(rest: string, declared?: string) {
   // An optional exercise or a reference to English materials does not
   // change the medium. Require the language itself as the subject.
   const clause = rest.replace(TEMPORAL_LEAD, "");
-  if (DELIVERY_SUBJECT.test(clause)) {
-    for (const [, german, english] of clause.matchAll(SCHEDULED_MEDIUM)) {
-      const medium = german ?? english;
-      if (
-        medium &&
-        mentionsLanguage(medium) &&
-        medium.toLowerCase() !== declared?.toLowerCase()
-      )
-        return true;
+  if (DELIVERY_SUBJECT.test(clause) && SCHEDULED_ACTIVITY_VERB.test(clause)) {
+    for (const [, list, adjective] of clause.matchAll(SCHEDULED_MEDIUM)) {
+      for (const item of list?.split(LANGUAGE_SEPARATOR) ?? []) {
+        const medium = adjective
+          ? item.trim().replace(/er$/i, "")
+          : item.trim();
+        if (
+          mentionsLanguage(medium) &&
+          medium.toLowerCase() !== declared?.toLowerCase()
+        )
+          return true;
+      }
     }
   }
   const subject =

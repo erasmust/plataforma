@@ -279,6 +279,88 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ).toEqual(["Deutsch"]);
   });
 
+  const methodsHeading = "Teaching and learning methods";
+  const englishClaim = "The language of instruction is English.";
+  it.each([
+    ["Die Vorlesung findet im Sommer auf Englisch statt."],
+    ["Die Vorlesung findet auf Deutsch oder Englisch statt."],
+    ["Die Vorlesung findet auf Englisch oder Deutsch statt."],
+    ["Die Vorlesungen finden teilweise in englischer Sprache statt."],
+    ["Die Übungen finden ausschließlich auf Englisch statt."],
+    ["The lectures take place in English or German."],
+    ["The lectures take place in German or English."],
+    ["The lectures take place in winter in German."],
+    ["The lectures take place entirely in German."],
+    ["The lectures are in German."],
+  ])("examines the whole scheduling clause in %s", async (clause) => {
+    const english = clause.startsWith("The");
+    const input = guide([
+      ...(english ? [methodsHeading, englishClaim] : [dedicated, teaching]),
+      clause,
+    ]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map((f) => f.text),
+    ).toEqual([english ? englishClaim : "Deutsch", clause]);
+  });
+
+  it.each([
+    ["The lectures take place in English or", "German."],
+    ["The lectures take place in German or", "English."],
+    ["Die Vorlesung findet auf Deutsch oder", "Englisch statt."],
+    ["Die Vorlesung findet auf Englisch oder", "Deutsch statt."],
+  ])("keeps literal evidence for both orders of %s %s", async (first, last) => {
+    const english = first.startsWith("The");
+    const rows = [
+      ...(english ? [methodsHeading, englishClaim] : [dedicated, teaching]),
+      first,
+    ];
+    for (const next of [
+      undefined,
+      [last],
+      [english ? methodsHeading : teaching, last],
+    ]) {
+      const input = next ? guide(rows, next) : guide([...rows, last]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      expect(
+        result.fragments
+          .filter((f) => f.field === "languages")
+          .map((f) => f.text),
+      ).toEqual([
+        english ? englishClaim : "Deutsch",
+        ...(next ? [first, last] : [[first, last].join("\n")]),
+      ]);
+      if (next)
+        expect(
+          (await computeFingerprints(input, normalizer)).normalizerVersion,
+        ).toBe(`${normalizer.version}+partial`);
+    }
+  });
+
+  it.each(["in English", "in March", "in room 301", "in the lab"])(
+    "keeps the language when lectures take place %s",
+    async (place) => {
+      const input = guide([
+        methodsHeading,
+        englishClaim,
+        `The lectures take place ${place}.`,
+      ]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.needsReview).toBe(false);
+    },
+  );
+
   const protectedContents = [
     "Responsible lecturer",
     "PrivateX",
