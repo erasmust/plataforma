@@ -15,6 +15,7 @@ import {
   type AccreditedPeriod,
   availablePeriodFilters,
   availableYearFilters,
+  creditDelta,
   filterOriginCourses,
   formatCredits,
   type SelectableOriginCourse,
@@ -34,7 +35,7 @@ type ModalState =
 type SaveErrorKind = "generic" | "reference" | "conflict" | null;
 
 const LINK_CLASS =
-  "inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 md:min-h-6 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 min-w-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 md:min-h-6 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function SearchIcon() {
   return (
@@ -191,6 +192,28 @@ export function OriginCoursesSelector({
     query.trim().length > 0 || yearFilter !== null || periodFilter !== null;
 
   const isEmptyCatalog = courses.length === 0;
+  const delta = useMemo(
+    () =>
+      hasUnsavedChanges
+        ? creditDelta(
+            summarizeSelectedCredits(
+              savedSelection,
+              availableById,
+              unavailableById,
+              courses,
+            ),
+            creditsSummary,
+          )
+        : null,
+    [
+      hasUnsavedChanges,
+      savedSelection,
+      availableById,
+      unavailableById,
+      courses,
+      creditsSummary,
+    ],
+  );
   const saveDisabled =
     saving || (savedSelection.length === 0 && draftSelection.length === 0);
 
@@ -543,7 +566,9 @@ export function OriginCoursesSelector({
   const saveStateNode =
     hasUnsavedChanges || savedSelection.length > 0 ? (
       <p className="text-xs text-muted-foreground">
-        {t(hasUnsavedChanges ? "unsavedChanges" : "noChanges")}
+        {delta
+          ? t("creditDelta", delta)
+          : t(hasUnsavedChanges ? "unsavedChanges" : "noChanges")}
       </p>
     ) : null;
 
@@ -984,6 +1009,7 @@ export function OriginCoursesSelector({
             <Button
               type="button"
               onClick={(event) => handleSaveClick(event.currentTarget)}
+              variant={hasUnsavedChanges ? "default" : "outline"}
               disabled={saveDisabled}
               className="min-h-11 w-full font-semibold"
             >
@@ -1019,6 +1045,7 @@ export function OriginCoursesSelector({
           <Button
             type="button"
             onClick={(event) => handleSaveClick(event.currentTarget)}
+            variant={hasUnsavedChanges ? "default" : "outline"}
             disabled={saveDisabled}
             className="min-h-11 w-full font-semibold"
           >
@@ -1209,6 +1236,7 @@ export function OriginCoursesSelector({
               <Button
                 type="button"
                 onClick={(event) => handleSaveClick(event.currentTarget)}
+                variant={hasUnsavedChanges ? "default" : "outline"}
                 disabled={saveDisabled}
                 className="min-h-11 font-semibold"
               >

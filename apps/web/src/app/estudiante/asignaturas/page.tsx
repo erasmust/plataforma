@@ -42,7 +42,7 @@ export default async function StudentOriginCoursesPage() {
         >
           <Link
             href="/estudiante"
-            className="inline-flex min-h-11 items-center rounded-sm font-semibold md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 min-w-11 items-center rounded-sm font-semibold md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("breadcrumbHome")}
           </Link>
@@ -72,7 +72,7 @@ export default async function StudentOriginCoursesPage() {
             </Button>
             <Link
               href="/estudiante"
-              className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 min-w-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t("backToHome")}
             </Link>
