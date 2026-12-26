@@ -299,6 +299,13 @@ async function seedAnalysisScenario() {
   }
 }
 
+/** The explanation of the five steps comes folded on every visit. */
+async function openPipeline(page: Page): Promise<void> {
+  await page
+    .getByRole("heading", { name: "Cómo ha llegado el motor a este resultado" })
+    .click();
+}
+
 test("a visitor is redirected to sign in on /estudiante/analisis and gets 401 on the API", async ({
   page,
   request,
@@ -436,8 +443,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: `¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia?`,
-      exact: true,
+      name: new RegExp(
+        `^¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia ?\\?$`,
+      ),
     }),
   ).toBeVisible();
   await expect(page.getByText(/^1 bloque( para tus|$)/)).toBeVisible();
@@ -449,6 +457,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     page.getByRole("link", { name: "Pasar a mi propuesta" }),
   ).toHaveAttribute("href", `/estudiante/propuestas?analysisId=${analysisId}`);
   // «Cómo ha llegado el motor» with the figures the analysis stores (block 2).
+  await openPipeline(page);
   const pipeline = page.getByRole("list", {
     name: "Cómo ha llegado el motor a este resultado",
   });
@@ -574,6 +583,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     .getByRole("link", { name: scenario.destinationName, exact: true })
     .click();
   await expectPath(page, `${ANALYSIS_PATH}/${analysisId}`);
+  await openPipeline(page);
   await expect(
     reading.getByText("1 cita verificada", { exact: true }),
   ).toBeVisible();
@@ -583,8 +593,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: `¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia?`,
-      exact: true,
+      name: new RegExp(
+        `^¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia ?\\?$`,
+      ),
     }),
   ).toBeVisible();
   await expect(page.getByText("1 bloque", { exact: true })).toBeVisible();
@@ -745,6 +756,7 @@ test("the partial reading keeps its evidence when the student deletes the select
       await page.emulateMedia({ colorScheme });
       await page.goto(detailPath);
       await expect(page.locator("html")).toHaveAttribute("lang", /^es(?:-|$)/);
+      await openPipeline(page);
       const figure = reading.getByText(
         "Sin lectura automática · 1 asignatura sin bloque",
         { exact: true },
@@ -779,6 +791,7 @@ test("the partial reading keeps its evidence when the student deletes the select
     "No hubo lectura automática de las guías",
   );
   // Without a reading the page says so, and vouches for no quote.
+  await openPipeline(page);
   const main = page.getByRole("main");
   await expect(main).toContainText(
     "Sin lectura automática: parecido de temario, sin evaluar",

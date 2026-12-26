@@ -1,0 +1,276 @@
+import AxeBuilder from "@axe-core/playwright";
+import { closeDb } from "@ea/db";
+import { closeJobs } from "@ea/jobs";
+import { expect, type Page } from "@playwright/test";
+import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
+
+// «Tu semestre en …» (M6-25): the draft as a table of two columns. Every
+// change is stored at once, can be undone and never saves a version.
+
+test.afterAll(async () => {
+  await closeJobs();
+  await closeDb();
+});
+
+async function expectNoAxeViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(
+    violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target.join(" ")),
+    })),
+  ).toEqual([]);
+}
+
+async function openPlan(page: Page) {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email, new Date());
+  await page.goto("/estudiante/plan");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^Tu semestre en Bolonia/ }),
+  ).toBeVisible();
+}
+
+const total = (page: Page) =>
+  page.getByRole("main").getByText(/^\d+(,\d+)? de 30 ECTS$/);
+const status = (page: Page) => page.getByRole("main").getByRole("status");
+const aside = (page: Page) =>
+  page.getByRole("complementary", { name: "Asignatura elegida" });
+
+test.describe("study plan (M6-25)", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+
+  test("the semester joins what the analysis offers, undoes it and keeps what is joined by hand unevaluated", async ({
+    page,
+  }) => {
+    await openPlan(page);
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await expect(
+      page.getByText("Quedan 2 asignaturas sin unir."),
+    ).toBeVisible();
+    await expect(aside(page).getByRole("heading", { level: 2 })).toHaveText(
+      "Redes I",
+    );
+    await expectNoAxeViolations(page);
+
+    // Accept the offer of the selected course.
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await expect(status(page).getByText("Unida: Redes I")).toBeVisible();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    await expect(
+      page.getByText("18 recomendados · 6 por aclarar"),
+    ).toBeVisible();
+
+    // Undo with the keyboard; the server keeps it.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(status(page).getByText("Cambio deshecho.")).toBeVisible();
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await page.reload();
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+
+    // All that fits at once.
+    await page
+      .getByRole("button", { name: "Completar con lo que encaja" })
+      .click();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    await expect(
+      page.getByRole("button", { name: "Completar con lo que encaja" }),
+    ).toHaveCount(0);
+
+    // By hand: the port of a course without an offer opens the search.
+    await page
+      .getByRole("button", {
+        name: "Elegir con qué unir Ingeniería del Software",
+      })
+      .click();
+    const search = aside(page).getByRole("searchbox", {
+      name: "Buscar por nombre o código",
+    });
+    await expect(search).toBeFocused();
+    // Every course of the demo is in a block: the list says so, and joining
+    // one makes a single unevaluated block with what was there.
+    await search.fill("reti");
+    const course = aside(page).getByRole("button", {
+      name: /^Reti di Calcolatori/,
+    });
+    await expect(course).toContainText("Ya está en otra unión");
+    await course.click();
+    await expect(total(page)).toHaveText("30 de 30 ECTS");
+    await expect(
+      page.getByText("18 recomendados · 12 sin evaluar"),
+    ).toBeVisible();
+    await expect(
+      aside(page).getByText("Añadida por ti. Sin evaluar."),
+    ).toBeVisible();
+    await expect(page.getByText("Todas tienen pareja.")).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await aside(page)
+      .getByRole("button", { name: "Quitar esta unión" })
+      .click();
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await status(page).getByRole("button", { name: "Deshacer" }).click();
+    await expect(total(page)).toHaveText("30 de 30 ECTS");
+
+    await page.getByRole("link", { name: "Ver mi propuesta" }).click();
+    await expect(page).toHaveURL(/\/estudiante\/propuestas\/[0-9a-f-]{36}$/);
+  });
+
+  test("a course is joined by dragging its port onto another one", async ({
+    page,
+  }) => {
+    await openPlan(page);
+    const port = page.getByRole("button", {
+      name: "Unir Redes I con Reti di Calcolatori",
+    });
+    const from = await port.boundingBox();
+    const to = await page
+      .getByRole("listitem")
+      .filter({ hasText: /^Reti di Calcolatori/ })
+      .first()
+      .boundingBox();
+    if (!from || !to) throw new Error("boxes");
+    await page.mouse.move(from.x + 15, from.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(to.x - 40, to.y + 40, { steps: 5 });
+    // Dropped on nothing, it changes nothing.
+    await page.mouse.up();
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await page.mouse.move(from.x + 15, from.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 60, to.y + 40, { steps: 8 });
+    await page.mouse.up();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    // The pair of the analysis keeps its evaluation.
+    await expect(
+      page.getByText("18 recomendados · 6 por aclarar"),
+    ).toBeVisible();
+  });
+
+  test("a change made in another tab is not overwritten", async ({
+    page,
+    context,
+  }) => {
+    await openPlan(page);
+    const other = await context.newPage();
+    await other.goto("/estudiante/plan");
+    await other
+      .getByRole("button", { name: "Completar con lo que encaja" })
+      .click();
+    await expect(total(other)).toHaveText("24 de 30 ECTS");
+    await other.close();
+
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await expect(
+      status(page).getByText(/^Tu propuesta había cambiado en otra pestaña/),
+    ).toBeVisible();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+  });
+
+  test("the proposal is a document that can be copied and go back to a saved version", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openPlan(page);
+    await page.getByRole("link", { name: "Ver mi propuesta" }).click();
+    const sheet = page.getByRole("article", { name: "Tu propuesta" });
+    await expect(sheet.getByText("NO OFICIAL")).toBeVisible();
+    const rows = sheet.getByRole("table").locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("Sistemas Operativos");
+    await expect(rows.nth(1)).toContainText("Recomendada");
+    await expect(
+      sheet.getByText(/^Guías docentes de Bolonia \(demostración\)/),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole("button", { name: "Copiar la tabla" }).click();
+    await expect(page.getByText("Copiada.")).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/^NO OFICIAL/);
+    expect(copied).toContain("Sistemi Operativi");
+
+    // What is still out leads to that course in the plan.
+    await expect(
+      page.getByRole("link", { name: "Unir Redes I" }),
+    ).toHaveAttribute("href", /^\/estudiante\/plan\?destino=.+&asignatura=/);
+
+    // The version only had one block: the draft goes back to it.
+    await page
+      .getByRole("button", { name: "Recuperar esta versión, la 1" })
+      .click();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(rows).toHaveCount(2);
+    await page
+      .getByRole("button", { name: "Recuperar esta versión, la 1" })
+      .click();
+    await page.getByRole("button", { name: "Sí, recuperarla" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Recomendada");
+
+    // A link to something inside the editor opens it.
+    await expect(
+      page.getByRole("button", { name: "Guardar borrador" }),
+    ).toBeHidden();
+    await page.evaluate(() => {
+      window.location.hash = "draft-doubts-heading";
+    });
+    await expect(
+      page.getByRole("button", { name: "Guardar borrador" }),
+    ).toBeVisible();
+  });
+
+  test("without an academic profile the plan asks for it", async ({ page }) => {
+    await signUpAndVerify(page, newEmail());
+    await page.goto("/estudiante/plan");
+    await expect(
+      page.getByRole("heading", { name: "Primero, tu punto de partida" }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole("link", { name: "Completar mi perfil" }).click();
+    await expectPath(page, "/estudiante/contexto");
+  });
+});
+
+test.describe("study plan on a phone (M6-25)", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+  });
+
+  test("the courses are a list that opens what explains each one", async ({
+    page,
+  }) => {
+    await openPlan(page);
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await page.getByRole("link", { name: /^Estadística II/ }).tap();
+    await expect(page).toHaveURL(/asignatura=.+#por-que$/);
+    await expect(aside(page).getByRole("heading", { level: 2 })).toHaveText(
+      "Estadística II e Inteligencia Artificial con Statistical Learning",
+    );
+    await expect(
+      aside(page).getByRole("heading", { level: 2 }),
+    ).toBeInViewport();
+    const remove = aside(page).getByRole("button", {
+      name: "Quitar esta unión",
+    });
+    expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expectNoAxeViolations(page);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+});

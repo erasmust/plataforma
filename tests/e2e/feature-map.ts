@@ -216,6 +216,14 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
       "enforces degree/plan accreditation, search/filters/credits/modals, concurrency protection, empty confirmation, legacy fragment, and flow to Explorer",
   },
   {
+    route: "/estudiante/plan",
+    actor: "student",
+    status: "covered",
+    spec: "student-plan.spec.ts",
+    testName:
+      "the semester joins what the analysis offers, undoes it and keeps what is joined by hand unevaluated",
+  },
+  {
     route: "/estudiante/comparar",
     actor: "student",
     status: "covered",
@@ -238,6 +246,30 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
     spec: "student-documents.spec.ts",
     testName:
       "versions from deleted drafts stay searchable and accessible across viewports without exports",
+  },
+  {
+    route: "/estudiante/fuentes",
+    actor: "student",
+    status: "covered",
+    spec: "student-sources.spec.ts",
+    testName:
+      "each guide shows its facts, what is quoted from it and where it comes from",
+  },
+  {
+    route: "/estudiante/fuentes/normas",
+    actor: "student",
+    status: "covered",
+    spec: "student-sources.spec.ts",
+    testName:
+      "each rule shows its quote, whom it reaches and what the analyses found",
+  },
+  {
+    route: "/estudiante/fuentes/tuyas",
+    actor: "student",
+    status: "covered",
+    spec: "student-sources.spec.ts",
+    testName:
+      "the student sees which of their guides are there and never uploads one",
   },
   {
     route: "/estudiante/plazos",

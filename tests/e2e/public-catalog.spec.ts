@@ -14,6 +14,9 @@ test("a student can return to their area from the public catalog", async ({
   const menu = page.getByRole("navigation", { name: "Principal" });
   await expect(
     menu.getByRole("link", { name: "Fuentes", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(
+    menu.getByRole("link", { name: "Catálogo", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   const link = menu.getByRole("link", { name: "Inicio", exact: true });
   await expect(link).toHaveAttribute("href", "/estudiante");
