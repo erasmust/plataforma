@@ -2,6 +2,7 @@ import { detectExplicitCreditSystem } from "./credits.ts";
 import {
   agreeHtmlCreditValues,
   type HtmlCreditFormat,
+  isReviewableHtmlCredit,
   parseHtmlCreditValue,
 } from "./html-credit-values.ts";
 import type { ParsedHtmlResult, SelectorMatch } from "./html-parser.ts";
@@ -30,6 +31,7 @@ type Span = {
   end: number;
   selector: string | null;
   selectorOnly?: boolean;
+  pair?: KeyValuePair;
 };
 
 function matches(pattern: RegExp | undefined, text: string) {
@@ -38,17 +40,28 @@ function matches(pattern: RegExp | undefined, text: string) {
   return pattern.test(text);
 }
 
-// Legacy profiles lack valueOffset. Only accept the complete serialized pair,
-// advancing past previous rows even when the literal is repeated.
+function* ancestorsOf(selector: string) {
+  let end = selector.lastIndexOf(" > ");
+  while (end > 0) {
+    yield selector.slice(0, end);
+    end = selector.lastIndexOf(" > ", end - 1);
+  }
+}
+
+// Without a verified offset the first and last possible placements must
+// agree, including when a line of prose happens to look like a table row.
 function pairOffset(
   section: StructuredSection,
   pair: KeyValuePair,
   from: number,
+  reverse: boolean,
 ) {
   if (pair.valueOffset !== undefined) return pair.valueOffset;
   const { text } = section;
-  let index = text.indexOf(pair.label, from);
-  while (index >= 0) {
+  const find = (at: number) =>
+    reverse ? text.lastIndexOf(pair.label, at) : text.indexOf(pair.label, at);
+  let index = find(from);
+  while (index >= 0 && pair.label) {
     const after = index + pair.label.length;
     if (
       !index ||
@@ -59,6 +72,7 @@ function pairOffset(
         const start = after + separator.length;
         const end = start + pair.value.length;
         if (
+          (!reverse || end <= from) &&
           text.startsWith(separator + pair.value, after) &&
           (end === text.length ||
             text[end] === "\n" ||
@@ -68,7 +82,8 @@ function pairOffset(
           return start;
       }
     }
-    index = text.indexOf(pair.label, index + 1);
+    if (reverse && !index) break;
+    index = find(index + (reverse ? -1 : 1));
   }
   return -1;
 }
@@ -79,15 +94,28 @@ function labeledSpans(
 ) {
   const spans: Span[] = [];
   let from = 0;
-  for (const pair of section.pairs) {
+  const pairs = creditPairs(section, rules);
+  for (const pair of pairs) {
     const rule = rules.find((r) => matches(r.labelPattern, pair.label));
     if (!rule) continue;
-    const start = pairOffset(section, pair, from);
-    if (start < from || !section.text.startsWith(pair.value, start))
+    const start = pairOffset(section, pair, from, false);
+    if (
+      !Number.isInteger(start) ||
+      start < from ||
+      !section.text.startsWith(pair.value, start)
+    )
       return null;
     const end = start + pair.value.length;
-    spans.push({ rule, start, end, selector: pair.selector });
+    spans.push({ rule, start, end, selector: pair.selector, pair });
     from = end;
+  }
+  let limit = section.text.length;
+  for (let i = pairs.length - 1; i >= 0; i--) {
+    const pair = pairs[i];
+    if (!pair) return null;
+    const start = pairOffset(section, pair, limit, true);
+    if (start !== spans[i]?.start) return null;
+    limit = start;
   }
   return spans;
 }
@@ -101,14 +129,23 @@ function completeHit(
   rule: HtmlCreditRule,
 ) {
   if (end < text.length && text[end] !== "\n") return false;
-  if (!start || text[start - 1] === "\n") return true;
+  if (!start) return true;
+  const separateLine = text[start - 1] === "\n";
+  if (separateLine) {
+    const previous = text.slice(
+      text.lastIndexOf("\n", start - 2) + 1,
+      start - 1,
+    );
+    return !TRAILING_OPERATOR.test(previous);
+  }
   if (!rule.creditMarker || text[start - 1] !== " ") return false;
   const prefix = text
     .slice(text.lastIndexOf("\n", start - 1) + 1, start)
     .trimEnd();
   return (
     !matches(rule.creditMarker, prefix) &&
-    !/(?:[\d.,+\-−–—‑‒/=&±~≈<>≤≥]|\b(?:or|and|to))$/i.test(prefix)
+    !/[\d.,:]$/.test(prefix) &&
+    !TRAILING_OPERATOR.test(prefix)
   );
 }
 
@@ -119,6 +156,7 @@ function placements(
   text: string,
   rule: HtmlCreditRule,
   hits: SelectorMatch[],
+  labeled: ReadonlyMap<number, Span>,
   reverse: boolean,
 ) {
   const starts: number[] = [];
@@ -135,15 +173,32 @@ function placements(
   for (const hit of reverse ? hits.toReversed() : hits) {
     const literal = hit.text;
     let start: number;
-    // A serialized label already has its own pair and section offsets.
-    do {
+    for (;;) {
       start = find(literal);
       if (start < 0) return null;
       cursor = advance(start, literal.length);
-    } while (start >= 2 && text.slice(start - 2, start) === ": ");
-    // A clipped hit must veto the match. Skipping it would let an unrelated
-    // example later in the document stand in for the selected node.
-    if (!completeHit(text, start, start + literal.length, rule)) return null;
+      const pair = labeled.get(start);
+      if (!pair || pair.end - pair.start !== literal.length) {
+        if (!completeHit(text, start, start + literal.length, rule))
+          return null;
+        break;
+      }
+      // Only a known, disjoint labelled node can be excluded. A colon
+      // alone never tells us which occurrence the selector belongs to.
+      if (!hit.selector || !pair.selector) return null;
+      if (
+        hit.selector === pair.selector ||
+        hit.selector.startsWith(`${pair.selector} > `)
+      ) {
+        if (
+          pair.rule.defaultCreditSystem !== rule.defaultCreditSystem ||
+          pair.rule.htmlCreditFormat !== rule.htmlCreditFormat
+        )
+          return null;
+        break;
+      }
+      if (pair.selector.startsWith(`${hit.selector} > `)) return null;
+    }
     starts.push(start);
   }
   return reverse ? starts.reverse() : starts;
@@ -153,11 +208,12 @@ function placeHits(
   text: string,
   rule: HtmlCreditRule,
   hits: SelectorMatch[],
+  labeled: ReadonlyMap<number, Span>,
   sections: readonly StructuredSection[],
   bySection: Map<StructuredSection, Span[]>,
 ) {
-  const starts = placements(text, rule, hits, false);
-  const last = placements(text, rule, hits, true);
+  const starts = placements(text, rule, hits, labeled, false);
+  const last = placements(text, rule, hits, labeled, true);
   if (!starts || !last || starts.some((start, i) => start !== last[i]))
     return false;
   let base = 0;
@@ -184,21 +240,41 @@ function placeHits(
   return true;
 }
 
-function selectorSpans(
+function fieldSpans(
   sections: readonly StructuredSection[],
   rules: readonly HtmlCreditRule[],
-  query: ParsedHtmlResult["querySelectorAll"],
+  html: Pick<ParsedHtmlResult, "document" | "querySelectorAll">,
 ) {
   const bySection = new Map<StructuredSection, Span[]>();
+  const labeled = new Map<number, Span>();
+  let base = 0;
+  for (const section of sections) {
+    const spans = labeledSpans(section, rules);
+    if (!spans) return null;
+    for (const span of spans) labeled.set(base + span.start, span);
+    bySection.set(section, spans);
+    base += section.text.length + 1;
+  }
   if (!rules.some((rule) => rule.selector)) return bySection;
   const text = sections.map((s) => s.text).join("\n");
+  // Headings are outside the body stream even if a body line repeats them.
+  const headings = new Set(
+    html.document.sections.filter((s) => s.heading).map((s) => s.selector),
+  );
   for (const rule of rules) {
     if (!rule.selector) continue;
-    const hits = query(rule.selector).filter(
-      (hit) => !rule.creditMarker || matches(rule.creditMarker, hit.text),
-    );
-    if (hits.some((hit) => !hit.text)) return null;
-    if (!placeHits(text, rule, hits, sections, bySection)) return null;
+    const hits = html
+      .querySelectorAll(rule.selector)
+      .filter(
+        (hit) => !rule.creditMarker || matches(rule.creditMarker, hit.text),
+      );
+    for (const hit of hits) {
+      if (!hit.text || !hit.selector || headings.has(hit.selector)) return null;
+      for (const parent of ancestorsOf(hit.selector)) {
+        if (headings.has(parent)) return null;
+      }
+    }
+    if (!placeHits(text, rule, hits, labeled, sections, bySection)) return null;
   }
   return bySection;
 }
@@ -232,6 +308,8 @@ function titleSpans(
   rule: HtmlCreditRule,
   pairs: Span[],
 ) {
+  // The caller must establish the title block before enabling this rule.
+  // Heading and comma alone cannot distinguish a title from an example.
   const { text, selector } = section;
   const spans: Span[] = [];
   let offset = 0;
@@ -254,31 +332,89 @@ function titleSpans(
   return spans;
 }
 
+const TRAILING_OPERATOR =
+  /(?:[\p{Sm}\p{Pd}…·*/&]|\b(?:or|and|to|bis|oder|und|a|x))$/iu;
 const CONTINUATION =
-  /^(?:[\d.,+\-−–—‑‒/=&±~≈<>≤≥(]|\b(?:or|and|to|credits?|ects|cfu|hp|h[oö]gskolepo[aä]ng|hours?)\b(?!\s*:))/i;
+  /^(?:[\d.,\p{Sm}\p{Pd}…·*/&(]|(?:or|and|to|bis|oder|und|a|x)\b)/iu;
+
+function couldContinue(line: string) {
+  if (CONTINUATION.test(line)) return true;
+  const word = /^\p{L}+/u.exec(line)?.[0];
+  if (!word) return false;
+  return (
+    line === word ||
+    /^(?:credits?|points?|hours?|units?)$/i.test(word) ||
+    !!detectExplicitCreditSystem(word)
+  );
+}
 
 function extend(text: string, end: number, limit: number) {
   while (end < limit && text[end] === "\n") {
     const next = text.indexOf("\n", end + 1);
     const stop = next < 0 ? text.length : next;
-    if (stop > limit || !CONTINUATION.test(text.slice(end + 1, stop))) break;
+    if (stop > limit || !couldContinue(text.slice(end + 1, stop))) break;
     end = stop;
   }
   return end;
+}
+
+// A section's selector can point to its first paragraph. For expansions
+// require a unique literal inside an actual ancestor of the selected node.
+function expansionLocator(query: ParsedHtmlResult["querySelectorAll"]) {
+  const cache = new Map<string, Map<string | null, string>>();
+  return (span: Span, text: string) => {
+    if (!span.selector) return null;
+    const { selector, defaultCreditSystem, htmlCreditFormat } = span.rule;
+    // A row or definition can only be extended for review, and only from a
+    // verified start. A standalone unit in the next block proves no value.
+    const valid = parseHtmlCreditValue(
+      text,
+      defaultCreditSystem,
+      htmlCreditFormat,
+    ).ok;
+    if (span.pair && (valid || span.pair.valueOffset === undefined))
+      return null;
+    if (selector && typeof selector !== "string") return null;
+    // A successful expansion must stay in the same paragraph across a
+    // line break. A shared container alone may contain unrelated blocks.
+    const css = span.pair
+      ? "*:has(> dl, > table)"
+      : valid
+        ? `p:has(> ${selector}):has(> br)`
+        : `*:has(> ${selector})`;
+    let parents = cache.get(css);
+    if (!parents) {
+      parents = new Map(query(css).map((hit) => [hit.selector, hit.text]));
+      cache.set(css, parents);
+    }
+    for (const parent of ancestorsOf(span.selector)) {
+      const source = parents.get(parent);
+      if (source !== undefined) {
+        if (valid) return source === text ? parent : null;
+        const index = source.indexOf(text);
+        return index >= 0 && index === source.lastIndexOf(text) ? parent : null;
+      }
+      if (!span.pair) break;
+    }
+    return null;
+  };
 }
 
 function cite(
   section: StructuredSection,
   span: Span,
   end: number,
+  locate: ReturnType<typeof expansionLocator>,
 ): Citation | null {
   const { start } = span;
   const local = span.selectorOnly && end === span.end;
-  const selector =
-    span.selectorOnly && !local ? section.selector : span.selector;
-  if (!selector || selector.includes("#")) return null;
   const text = section.text.slice(start, end);
   if (!text || text !== text.trim()) return null;
+  const selector =
+    (span.selectorOnly || span.pair) && end !== span.end
+      ? locate(span, text)
+      : span.selector;
+  if (!selector || selector.includes("#")) return null;
   // A continuation outside the selected node cannot use that node's offsets.
   const startOffset = local ? 0 : start;
   return {
@@ -349,6 +485,7 @@ function intactPairs(
       const clean = after[index];
       return (
         clean &&
+        (!pair.htmlValueAnchor || clean.valueOffset !== undefined) &&
         clean.selector === pair.selector &&
         clean.label === pair.label &&
         clean.value === pair.value
@@ -368,10 +505,9 @@ function sectionSpans(
       matches(r.sectionHeadingPattern, original.heading ?? "") ||
       matches(r.sectionHeadingPattern, section.heading ?? ""),
   );
-  const pairs = labeledSpans(section, rules);
-  if (!pairs || !intactPairs(original, section, rules)) return null;
+  const pairs = selected.filter((span) => span.pair);
+  if (!intactPairs(original, section, rules)) return null;
   const spans = [
-    ...pairs,
     ...selected,
     ...(heading ? headingSpans(section, heading, pairs) : []),
   ]
@@ -388,13 +524,45 @@ function sectionSpans(
   return spans;
 }
 
-function sectionCitations(section: StructuredSection, spans: Span[]) {
+function sectionCitations(
+  section: StructuredSection,
+  spans: Span[],
+  locate: ReturnType<typeof expansionLocator>,
+) {
   const declarations = [];
   for (const [index, span] of spans.entries()) {
-    const limit = spans[index + 1]?.start ?? section.text.length;
+    const next = spans[index + 1];
+    const limit = next?.start ?? section.text.length;
     if (span.end > limit) return null;
+    if (
+      span.selectorOnly &&
+      section.text[span.start - 1] === "\n" &&
+      spans[index - 1]?.end !== span.start - 1
+    ) {
+      const start = section.text.lastIndexOf("\n", span.start - 2) + 1;
+      const previous = section.text.slice(start, span.start - 1);
+      if (/^[\d., ]+$/.test(previous) || isReviewableHtmlCredit(previous))
+        return null;
+    }
+    if (span.pair) {
+      const separator = ` | ${span.pair.label} | `;
+      const before = span.start - separator.length;
+      if (
+        before >= 0 &&
+        section.text.startsWith(separator, before) &&
+        spans[index - 1]?.end !== before
+      )
+        return null;
+    }
+    if (
+      span.pair &&
+      section.text.startsWith(" | ", span.end) &&
+      (!next?.pair ||
+        section.text.slice(span.end, limit) !== ` | ${next.pair.label} | `)
+    )
+      return null;
     const end = extend(section.text, span.end, limit);
-    const citation = cite(section, span, end);
+    const citation = cite(section, span, end, locate);
     if (!citation) return null;
     declarations.push({ citation, rule: span.rule });
   }
@@ -406,6 +574,7 @@ function collect(
   originals: StructuredSection[],
   rules: readonly HtmlCreditRule[],
   selected: Map<StructuredSection, Span[]>,
+  locate: ReturnType<typeof expansionLocator>,
 ) {
   const all = [];
   const clean = new Map(
@@ -429,7 +598,7 @@ function collect(
       rules,
       selected.get(section) ?? [],
     );
-    const declarations = spans && sectionCitations(section, spans);
+    const declarations = spans && sectionCitations(section, spans, locate);
     if (!declarations) return null;
 
     for (const declaration of declarations) all.push(declaration);
@@ -437,23 +606,43 @@ function collect(
   return all;
 }
 
-// Never quote arbitrary prose from an invalid field as credit evidence.
-function reviewable({ text }: Citation) {
-  return (
-    !/[<>@]/.test(text) &&
-    (text.match(/\p{L}+/gu) ?? []).every(
-      (word) =>
-        /^(?:credits?|or|and|to|hours?)$/i.test(word) ||
-        detectExplicitCreditSystem(word),
-    )
-  );
-}
-
 const damaged = {
   credits: null,
   reason: "unlocatable_evidence",
   citations: [],
 } as const;
+
+// A numeric link can be inside the field or wrap it. For headings the
+// selector identifies the heading, so we cannot exclude a link by ancestry.
+function linkedEvidence(
+  declarations: readonly { citation: Citation; rule: HtmlCreditRule }[],
+  query: ParsedHtmlResult["querySelectorAll"],
+) {
+  const links = query("a[href]").filter(({ text }) => /\d/.test(text));
+  if (!links.length) return false;
+  const paths = new Set<string>();
+  const ancestors = new Set<string>();
+  const numbers = new Set<string>();
+  for (const { selector, text } of links) {
+    if (!selector) return true;
+    paths.add(selector);
+    for (const number of text.match(/\d+/g) ?? []) numbers.add(number);
+    for (const parent of ancestorsOf(selector)) ancestors.add(parent);
+  }
+  return declarations.some(({ citation: { text, locator }, rule }) => {
+    const path = locator.selector;
+    if (!path || ancestors.has(path) || paths.has(path)) return true;
+    if (
+      rule.sectionHeadingPattern &&
+      text.match(/\d+/g)?.some((number) => numbers.has(number))
+    )
+      return true;
+    for (const parent of ancestorsOf(path)) {
+      if (paths.has(parent)) return true;
+    }
+    return false;
+  });
+}
 
 /**
  * Call after the course identity and interruption guards, before first-match
@@ -470,16 +659,19 @@ export function resolveHtmlCreditDeclarations(
   isPlaceholder: (text: string) => boolean,
 ) {
   if (html.creditEvidenceInterrupted) return damaged;
-  const selected = selectorSpans(
-    document.sections,
-    rules,
-    html.querySelectorAll,
-  );
+  const selected = fieldSpans(document.sections, rules, html);
   if (!selected) return damaged;
-  const all = collect(document, html.document.sections, rules, selected);
+  const all = collect(
+    document,
+    html.document.sections,
+    rules,
+    selected,
+    expansionLocator(html.querySelectorAll),
+  );
   if (!all) return damaged;
   if (!all.length) return { credits: null, reason: null, citations: [] };
   const citations = all.map(({ citation }) => citation);
+  if (linkedEvidence(all, html.querySelectorAll)) return damaged;
   if (citations.some((citation) => isPlaceholder(citation.text)))
     return { credits: null, reason: "placeholder", citations: [] };
   const parsed = all.map(({ citation, rule }) =>
@@ -495,7 +687,8 @@ export function resolveHtmlCreditDeclarations(
     credits: null,
     reason: result.reason,
     citations:
-      result.reason === "non_positive_credits" || !citations.every(reviewable)
+      result.reason === "non_positive_credits" ||
+      !citations.every(({ text }) => isReviewableHtmlCredit(text))
         ? []
         : citations,
   };
