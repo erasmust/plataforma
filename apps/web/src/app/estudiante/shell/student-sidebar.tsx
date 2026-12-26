@@ -228,7 +228,11 @@ export function StudentSidebar(props: SidebarProps) {
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  const manualScroll = useRef(false);
+  const gestureStart = useRef<number | null>(null);
+
+  function rememberScrollPosition() {
+    if (drawer.current) gestureStart.current ??= drawer.current.scrollTop;
+  }
 
   useEffect(() => {
     const desktop = sidebar.current;
@@ -246,8 +250,13 @@ export function StudentSidebar(props: SidebarProps) {
       }
 
       // Rotation can clip a keyboard target without firing another focus event.
-      // Scroll only the drawer and respect a gesture until focus moves again.
-      if (manualScroll.current) return;
+      // Respect manual scrolling, but not a gesture stopped at the scroll limit.
+      if (
+        gestureStart.current !== null &&
+        gestureStart.current !== panel.scrollTop
+      )
+        return;
+      gestureStart.current = null;
       const focused = panel.querySelector(":focus-visible");
       if (!focused) return;
       const box = focused.getBoundingClientRect();
@@ -307,14 +316,10 @@ export function StudentSidebar(props: SidebarProps) {
         ref={drawer}
         aria-label={t("navLabel")}
         onFocusCapture={() => {
-          manualScroll.current = false;
+          gestureStart.current = null;
         }}
-        onTouchMove={() => {
-          manualScroll.current = true;
-        }}
-        onWheel={() => {
-          manualScroll.current = true;
-        }}
+        onTouchStart={rememberScrollPosition}
+        onWheel={rememberScrollPosition}
         onClick={(event) => {
           // A click on the backdrop (the dialog itself) closes it.
           if (event.target === event.currentTarget) event.currentTarget.close();
