@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createPrivacyPort,
   expectPiiBlocked,
@@ -171,6 +171,54 @@ describe("ai-port input privacy controls (I2-02a)", () => {
       secret,
     );
     await expectPiiBlocked([sample], kind, "texts[0]", secret);
+  });
+
+  it("rejects a grouped phone in embedding text before estimation or storage with a populated cache", async () => {
+    const { adapter, store, port } = createPrivacyPort();
+    const estimate = vi.spyOn(adapter, "estimateEmbedMaxCostMicroEur");
+    const prepare = vi.spyOn(store, "prepareOperation");
+    const settle = vi.spyOn(store, "settleReservation");
+    const embed = (text: string) =>
+      port.embedTexts({
+        model: "fake-embed-v1",
+        schemaVersion: "v1",
+        texts: [text],
+      });
+    const expectOnlyCleanOperation = () => {
+      expect(estimate).toHaveBeenCalledOnce();
+      expect(prepare).toHaveBeenCalledOnce();
+      expect(adapter.callCount).toBe(1);
+      expect(settle).toHaveBeenCalledOnce();
+      expect(store.runs).toHaveLength(1);
+      expect(store.reservations).toHaveLength(1);
+      expect(store.settlements.size).toBe(1);
+      expect(store.reconciliations.size).toBe(0);
+      expect(store.cache.size).toBe(1);
+    };
+
+    const text = "Grafos, caminos y árboles.";
+    await expect(embed(text)).resolves.toMatchObject({
+      ok: true,
+      cacheHit: false,
+    });
+    expectOnlyCleanOperation();
+
+    const contact = "00999 (000) 0";
+    await expect(
+      embed(`${text} Contacto ficticio: ${contact}`),
+    ).rejects.toMatchObject({
+      code: "AI_PII_DETECTED",
+      violations: [{ kind: "phone", path: "embeddings.texts[0]" }],
+      message: expect.not.stringContaining(contact),
+    });
+    expectOnlyCleanOperation();
+
+    await expect(embed(text)).resolves.toMatchObject({
+      ok: true,
+      cacheHit: true,
+    });
+    expect(adapter.callCount).toBe(1);
+    expect(store.reservations).toHaveLength(1);
   });
 
   it("rejects PII before writing disabled runs when AI_ENABLED=false", async () => {
