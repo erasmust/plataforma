@@ -247,7 +247,8 @@ function staffListNormalizer(
         .map((line) => normalizeLine(line))
         .filter(Boolean)
         .join("\n");
-      const partial = !!parsed.ambiguousNameBoundary;
+      const partial =
+        !!parsed.ambiguousNameBoundary || !!parsed.withheldPeriodDeclaration;
       return text || partial
         ? { text: withDeclarationEvidence(text, document, profile), partial }
         : null;

@@ -232,6 +232,61 @@ function isWrapped(section: StructuredSection, pairs: KeyValuePair[]): boolean {
   return section.text.slice(end).trim().length === 0;
 }
 
+// Only a self-contained note about consulting or obtaining course materials
+// can be separated from the offer. Keep the entire block as the citation.
+export function isMaterialNote(text: string): boolean {
+  const reference =
+    /^(?:students (?:may|can) )?(?:see|consult|refer to) (?:the )?(?:(.+) )?(?:syllabus|course materials|materials)$/i.exec(
+      text,
+    );
+  if (reference)
+    return !reference[1] || explicitLanguageList(reference[1]) !== null;
+  const availability =
+    /^(?:the )?(?:course )?(?:materials|syllabus|slides) (?:are|is|may be) available(?: online)?(?: in (.+))?$/i.exec(
+      text,
+    );
+  return (
+    !!availability &&
+    (!availability[1] || explicitLanguageList(availability[1]) !== null)
+  );
+}
+
+// In a separate container, check the entire body before treating a deeper
+// heading as independent evidence. A label alone cannot vouch for prose.
+export function isBoundedPeriodBody(
+  section: StructuredSection,
+  periodRules: FieldExtractionRule[] | undefined,
+): boolean {
+  const { pairs, lines } = section;
+  if (!periodRules) return false;
+  const isPeriod = (label: string) =>
+    periodRules.some(
+      (rule) => rule.labelPattern && matches(label, rule.labelPattern),
+    );
+  // Only release complete numbered declarations. A free continuation, even
+  // under an apparent period label, could still be a name.
+  return (
+    lines.length > 0 &&
+    pairs.length === lines.length &&
+    pairs.every(({ label, value, htmlValueAnchor }, index) => {
+      const line = lines[index];
+      if (!line || htmlValueAnchor?.lineIndex !== index || !isPeriod(label))
+        return false;
+      const prefix = line
+        .slice(0, htmlValueAnchor.column)
+        .trim()
+        .replace(/:$/, "");
+      const numbered = /^(.+?)\s+\d+$/u.exec(value);
+      return (
+        prefix === label &&
+        line.slice(htmlValueAnchor.column) === value &&
+        !!numbered?.[1] &&
+        isPeriod(numbered[1])
+      );
+    })
+  );
+}
+
 export function resolveHtmlDeclarations(
   document: StructuredDocument,
   rules: FieldExtractionRule[],
@@ -248,7 +303,8 @@ export function resolveHtmlDeclarations(
   const conditionalLabels: Citation[] = [];
   const nestedQualifiers: Citation[] = [];
   let missingQualifier =
-    !!options.parseLanguage && !!document.withheldLanguageSubdivision;
+    (!!options.parseLanguage && !!document.withheldLanguageSubdivision) ||
+    (options.field === "period" && !!document.withheldPeriodDeclaration);
   const citedAncestors = new Map<string, Citation>();
   let ancestors: { section: StructuredSection; heading: string }[] = [];
   const { field, conditionalPattern } = options;

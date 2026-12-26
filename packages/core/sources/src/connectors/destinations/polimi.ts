@@ -1,6 +1,9 @@
 import { type HTMLElement, parse } from "node-html-parser";
 import { withDeclarationEvidence } from "../../extraction/extractor.ts";
-import { explicitLanguageList } from "../../extraction/html-declarations.ts";
+import {
+  explicitLanguageList,
+  isMaterialNote,
+} from "../../extraction/html-declarations.ts";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -58,25 +61,6 @@ const LANGUAGE_LABEL =
   /^(?:language(?:\s+of\s+instruction)?|teaching\s+language)\b/i;
 const INTERNATIONALIZATION =
   /^information\s+in\s+english\s+to\s+support\s+internationalization\b/i;
-
-// Only a self-contained note about consulting or obtaining course materials
-// can be separated from the offer. Keep the entire block as the citation.
-function isMaterialNote(text: string): boolean {
-  const reference =
-    /^(?:students (?:may|can) )?(?:see|consult|refer to) (?:the )?(?:(.+) )?(?:syllabus|course materials|materials)$/i.exec(
-      text,
-    );
-  if (reference)
-    return !reference[1] || explicitLanguageList(reference[1]) !== null;
-  const availability =
-    /^(?:the )?(?:course )?(?:materials|syllabus|slides) (?:are|is|may be) available(?: online)?(?: in (.+))?$/i.exec(
-      text,
-    );
-  return (
-    !!availability &&
-    (!availability[1] || explicitLanguageList(availability[1]) !== null)
-  );
-}
 
 // A print stamp after a complete sentence is not part of the offer.
 const OFFER_FOOTER = new RegExp(

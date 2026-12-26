@@ -82,6 +82,8 @@ export type StructuredDocument = {
   ambiguousNameBoundary?: boolean;
   /** A language subsection could not be separated from possible staff data. */
   withheldLanguageSubdivision?: true;
+  /** A private HTML range contained a period that cannot be compared. */
+  withheldPeriodDeclaration?: true;
   /** Transient candidate text for a repeated interior top-margin header. */
   pdfRunningHeaderCandidate?: string;
 };
