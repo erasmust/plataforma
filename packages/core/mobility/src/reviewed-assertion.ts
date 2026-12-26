@@ -90,10 +90,15 @@ export type VerifiedAssertionResult =
       reason: AssertionFailureReason;
     }>;
 
-export type CaptureIndex = ReadonlyMap<
-  string,
-  readonly PublicSourceCaptureRecord[]
->;
+type FragmentMatch = Readonly<{
+  record: PublicSourceCaptureRecord;
+  fragment: PublicSourceFragment;
+}>;
+
+export type CaptureIndex = Readonly<{
+  byExtraction: ReadonlyMap<string, readonly PublicSourceCaptureRecord[]>;
+  byFragment: ReadonlyMap<string, FragmentMatch | null>;
+}>;
 
 const captureFileKeyPattern = /^captures\/[0-9a-f]{64}$/;
 const uuid = z.uuid();
@@ -202,13 +207,20 @@ export function indexCaptures(
   captures: readonly PublicSourceCaptureRecord[],
 ): CaptureIndex {
   const byExtraction = new Map<string, PublicSourceCaptureRecord[]>();
-  for (const record of captures) {
+  const byFragment = new Map<string, FragmentMatch | null>();
+  for (const record of structuredClone(captures)) {
     const key = record.extractionId.toLowerCase();
     const existing = byExtraction.get(key);
     if (existing) existing.push(record);
     else byExtraction.set(key, [record]);
+    // Fragment IDs are global. A collision, even across extractions, is
+    // ambiguous regardless of the order or spelling of the UUIDs.
+    for (const fragment of record.fragments) {
+      const id = fragment.id.toLowerCase();
+      byFragment.set(id, byFragment.has(id) ? null : { record, fragment });
+    }
   }
-  return byExtraction;
+  return { byExtraction, byFragment };
 }
 
 export function checkCapturePublicAndReviewed(
@@ -264,7 +276,7 @@ export function lookupUniqueCapture(
 ):
   | Readonly<{ ok: true; record: PublicSourceCaptureRecord }>
   | Readonly<{ ok: false; reason: "missing_source" | "ambiguous_source" }> {
-  const matches = captures.get(extractionId.toLowerCase());
+  const matches = captures.byExtraction.get(extractionId.toLowerCase());
   if (!matches || matches.length === 0) {
     return { ok: false, reason: "missing_source" };
   }
@@ -275,23 +287,6 @@ export function lookupUniqueCapture(
     return { ok: false, reason: "missing_source" };
   }
   return { ok: true, record: matches[0] };
-}
-
-// A fragment UUID is a global primary key, even across extractions of one
-// capture. Reject collisions in the projection without merging UUID spellings.
-function lookupFragment(captures: CaptureIndex, fragmentId: string) {
-  const key = fragmentId.toLowerCase();
-  let match: PublicSourceFragment | undefined;
-  for (const records of captures.values()) {
-    for (const record of records) {
-      for (const fragment of record.fragments) {
-        if (fragment.id.toLowerCase() !== key) continue;
-        if (match) return null;
-        match = fragment;
-      }
-    }
-  }
-  return match;
 }
 
 /** Locates a literal excerpt. Only the caller can check its full context. */
@@ -332,13 +327,14 @@ export function locateReviewedQuote(
     return { status: "unaccredited", reason: "unreviewed_assertion" };
   }
 
-  const fragment = lookupFragment(captures, ref.fragmentId);
-  if (fragment === null) {
+  const match = captures.byFragment.get(ref.fragmentId.toLowerCase());
+  if (match === null) {
     return { status: "unaccredited", reason: "ambiguous_fragment" };
   }
-  if (fragment?.id !== ref.fragmentId || !record.fragments.includes(fragment)) {
+  if (match?.record !== record || match.fragment.id !== ref.fragmentId) {
     return { status: "unaccredited", reason: "missing_fragment" };
   }
+  const { fragment } = match;
   if (!safeIdentifier(fragment.field) || !isSafeCitationText(fragment.text)) {
     return { status: "unaccredited", reason: "invalid_citation" };
   }
@@ -372,11 +368,19 @@ export function verifyPublicReviewedAssertion(
   captures: readonly PublicSourceCaptureRecord[],
   allowedInstitutionIds: readonly string[],
 ): VerifiedAssertionResult {
-  const found = locateReviewedQuote(
+  return verifyIndexedAssertion(
     ref,
     indexCaptures(captures),
     allowedInstitutionIds,
   );
+}
+
+export function verifyIndexedAssertion(
+  ref: AssertionEvidenceRef,
+  captures: CaptureIndex,
+  allowedInstitutionIds: readonly string[],
+): VerifiedAssertionResult {
+  const found = locateReviewedQuote(ref, captures, allowedInstitutionIds);
 
   if (found.status === "unaccredited") return found;
   if (found.excerpt !== ref.sourceQuote)
