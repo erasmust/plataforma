@@ -92,6 +92,21 @@ const PRACTICAL_WORK = new RegExp(
   String.raw`^Im Praktikum werden ${TOPIC.source} (?:geprüft|getestet|analysiert|entwickelt)\.$`,
 );
 
+function independentAcademicSentence(line: string) {
+  const subject =
+    /^(?:(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+|(?:Thema|Topic)\s*:\s+)/i.exec(
+      line,
+    );
+  if (!subject || !/[.!?]$/.test(line)) return false;
+  // An academic subject can still introduce the person teaching the course.
+  // Keep attribution clauses and possible personal names under the guard.
+  const body = line.slice(subject[0].length);
+  return (
+    !/\b(?:by|von|durch)\b/i.test(body) &&
+    !/\p{Lu}[\p{L}\p{M}'’-]*\s+\p{Lu}/u.test(body)
+  );
+}
+
 // The same local vocabulary can raise a doubt in prose. Only a dedicated
 // field can use it to establish a further language.
 let languageNames: Set<string> | undefined;
@@ -389,11 +404,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       GUARDED_LANGUAGE_FIELD.test(line) ||
       GUARDED_CONDITION.test(line) ||
       guardedSubstitution(line) ||
-      (/[.!?]$/.test(line) &&
-        (/^(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+/i.test(
-          line,
-        ) ||
-          /^(?:Thema|Topic)\s*:\s+\S/i.test(line))),
+      independentAcademicSentence(line),
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line, inLanguageSection) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
