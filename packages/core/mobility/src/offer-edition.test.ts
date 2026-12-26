@@ -668,9 +668,11 @@ describe("D39 offer inventory from reviewed evidence", () => {
     for (const ids of [
       ["edition", "EDITION"],
       ["EDITION", "edition"],
+      ["Edition", "EDITION"],
+      ["EDITION", "Edition"],
     ]) {
       expect(inventoryOfferEditions(data, scope, current, ids)).toMatchObject({
-        entries: [{ result: pending("ambiguous_edition") }],
+        entries: [{ editionId: null, result: pending("ambiguous_edition") }],
       });
     }
     const unsafe = "test@example.invalid";

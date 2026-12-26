@@ -45,8 +45,8 @@ function selectedIds(ids: readonly string[]) {
 }
 
 function candidates(ids: ReadonlyMap<string, string | null>, target: Ready) {
-  return Array.from(ids, ([key, id]) => ({
-    editionId: safeIdentifier(id ?? key) || null,
+  return Array.from(ids.values(), (id) => ({
+    editionId: (id && safeIdentifier(id)) || null,
     result:
       id === null
         ? ({ status: "not_analyzed", reason: "ambiguous_edition" } as const)
