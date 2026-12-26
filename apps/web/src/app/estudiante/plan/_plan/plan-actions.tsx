@@ -1,0 +1,368 @@
+"use client";
+
+import type {
+  MobilityPeriod,
+  ProposalBlock,
+  ProposalBlockItem,
+  ProposalDoubt,
+} from "@ea/mobility";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { Button } from "../../../../components/ui/button";
+import { Icon } from "../../_home/icons";
+import { itemKey, joinByHand, planHref } from "./join";
+
+/**
+ * What the plan can do (M6-25): every change is stored at once on the draft
+ * at the revision in view, and can be undone. It never saves a version.
+ */
+
+export type PlanDraft = {
+  id: string;
+  revision: number;
+  title: string;
+  academicYear: string | null;
+  period: MobilityPeriod;
+  blocks: ProposalBlock[];
+  doubts: ProposalDoubt[];
+};
+
+type Snapshot = Pick<PlanDraft, "blocks" | "doubts">;
+
+type Message =
+  | {
+      kind: "joined" | "completed" | "removed";
+      courses: string;
+      undo: Snapshot;
+      /** Revision this change left: undoing it on any other would also undo
+       * what came later, perhaps in another tab. */
+      revision?: number;
+    }
+  | { kind: "undone" | "conflict" | "notReady" | "error" };
+
+type Actions = {
+  busy: boolean;
+  /** Adds blocks of the analysis, all or none. */
+  join: (blockIds: string[], courses: string) => void;
+  joinCourses: (originKey: string, destination: ProposalBlockItem) => void;
+  /** Same, for a course already on the table. */
+  joinKeys: (originKey: string, destinationKey: string) => void;
+  remove: (blockId: string) => void;
+};
+
+const PlanContext = createContext<Actions | null>(null);
+
+export function usePlan(): Actions {
+  const actions = use(PlanContext);
+  if (!actions) throw new Error("usePlan outside PlanActions");
+  return actions;
+}
+
+export function PlanActions({
+  draft,
+  empty,
+  analysisId,
+  selected,
+  origins,
+  destinations,
+  children,
+}: {
+  draft: PlanDraft | null;
+  /** To create the draft with the first course joined by hand. */
+  empty: {
+    destinationInstitutionId: string;
+    title: string;
+    academicYear: string | null;
+    period: MobilityPeriod;
+  };
+  analysisId: string | null;
+  /** The course in view, which stays in view after a change. */
+  selected: string | null;
+  /** Current guides that can be joined by hand. */
+  origins: readonly ProposalBlockItem[];
+  destinations: readonly ProposalBlockItem[];
+  children: ReactNode;
+}) {
+  const t = useTranslations("StudentPlan");
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [refreshing, refresh] = useTransition();
+  const [message, setMessage] = useState<Message | null>(null);
+  const busy = sending || refreshing;
+  const now: Snapshot = {
+    blocks: draft?.blocks ?? [],
+    doubts: draft?.doubts ?? [],
+  };
+
+  async function send(
+    path: string,
+    method: "POST" | "PUT",
+    body: unknown,
+    done: Message,
+    course = selected,
+  ) {
+    if (busy) return;
+    setSending(true);
+    setMessage(null);
+    let next: Message = done;
+    try {
+      const response = await fetch(`/api/estudiante/propuestas/${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const answer = (await response.json().catch(() => null)) as {
+        error?: string;
+        revision?: number;
+        draft?: { revision?: number };
+      } | null;
+      if (response.ok) {
+        if ("undo" in done)
+          next = {
+            ...done,
+            revision: answer?.draft?.revision ?? answer?.revision,
+          };
+      } else {
+        next = {
+          kind:
+            answer?.error === "conflict" || answer?.error === "overlap"
+              ? "conflict"
+              : answer?.error === "not_ready"
+                ? "notReady"
+                : "error",
+        };
+      }
+    } catch {
+      next = { kind: "error" };
+    }
+    setSending(false);
+    setMessage(next);
+    // Also after a refusal: the table was not what the server has.
+    refresh(() => {
+      if (course)
+        router.replace(planHref(empty.destinationInstitutionId, course), {
+          scroll: false,
+        });
+      router.refresh();
+    });
+  }
+
+  const save = (next: Snapshot, done: Message, course = selected) =>
+    draft
+      ? send(
+          `borradores/${draft.id}`,
+          "PUT",
+          {
+            title: draft.title,
+            academicYear: draft.academicYear,
+            period: draft.period,
+            blocks: next.blocks,
+            doubts: next.doubts,
+            expectedRevision: draft.revision,
+          },
+          done,
+          course,
+        )
+      : send("borradores", "PUT", { ...empty, ...next }, done, course);
+
+  const join: Actions["join"] = (blockIds, courses) => {
+    const [blockId, ...alsoBlockIds] = blockIds;
+    if (!analysisId || !blockId) return;
+    void send(
+      "bloques",
+      "POST",
+      {
+        analysisId,
+        blockId,
+        alsoBlockIds,
+        expectedRevision: draft?.revision ?? null,
+      },
+      {
+        kind: blockIds.length > 1 ? "completed" : "joined",
+        courses,
+        undo: now,
+      },
+    );
+  };
+
+  const joinCourses: Actions["joinCourses"] = (originKey, destination) => {
+    const origin =
+      origins.find((i) => itemKey(i) === originKey) ??
+      now.blocks
+        .flatMap((b) => b.originItems)
+        .find((i) => itemKey(i) === originKey);
+    if (!origin) return;
+    const { blocks, moved } = joinByHand(now.blocks, origin, destination, () =>
+      crypto.randomUUID(),
+    );
+    void save(
+      {
+        blocks,
+        doubts: now.doubts.map((d) =>
+          moved && d.blockId && moved.from.includes(d.blockId)
+            ? { ...d, blockId: moved.to }
+            : d,
+        ),
+      },
+      {
+        kind: "joined",
+        courses: `${origin.title} · ${destination.title}`,
+        undo: now,
+      },
+      originKey,
+    );
+  };
+
+  const joinKeys: Actions["joinKeys"] = (originKey, destinationKey) => {
+    const destination =
+      destinations.find((i) => itemKey(i) === destinationKey) ??
+      now.blocks
+        .flatMap((b) => b.destinationItems)
+        .find((i) => itemKey(i) === destinationKey);
+    if (destination) joinCourses(originKey, destination);
+  };
+
+  const remove: Actions["remove"] = (blockId) => {
+    const block = now.blocks.find((b) => b.id === blockId);
+    if (!block) return;
+    void save(
+      {
+        blocks: now.blocks.filter((b) => b.id !== blockId),
+        // The question stays with the student; only its block is gone.
+        doubts: now.doubts.map((d) =>
+          d.blockId === blockId ? { ...d, blockId: null } : d,
+        ),
+      },
+      {
+        kind: "removed",
+        courses: block.originItems.map((i) => i.title).join(" + "),
+        undo: now,
+      },
+    );
+  };
+
+  const undoable =
+    message &&
+    "undo" in message &&
+    message.revision !== undefined &&
+    message.revision === draft?.revision
+      ? message.undo
+      : null;
+  const undo = () => {
+    if (undoable) void save(undoable, { kind: "undone" });
+  };
+
+  // Ctrl or Cmd + Z, except while writing.
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== "z" ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.shiftKey ||
+        event.altKey ||
+        (event.target as HTMLElement).closest("input, textarea, select")
+      )
+        return;
+      undoRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <PlanContext value={{ busy, join, joinCourses, joinKeys, remove }}>
+      {children}
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-3 bottom-[76px] z-40 flex justify-center lg:bottom-24 lg:left-[248px]"
+      >
+        {sending ? <span className="sr-only">{t("saving")}</span> : null}
+        {message ? (
+          <div className="pointer-events-auto flex max-w-[560px] items-center gap-3 rounded-md bg-foreground py-2 pr-2 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.25)]">
+            <span className="min-w-0 text-pretty wrap-break-word">
+              {t(`message_${message.kind}`, {
+                courses: "courses" in message ? message.courses : "",
+              })}
+            </span>
+            {undoable ? (
+              <button
+                type="button"
+                onClick={undo}
+                disabled={busy}
+                className="min-h-11 shrink-0 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-current disabled:opacity-60 md:min-h-8"
+              >
+                {t("undo")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setMessage(null)}
+              aria-label={t("closeMessage")}
+              className="flex size-11 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-current md:size-8"
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </PlanContext>
+  );
+}
+
+/** Adds what the analysis offers for one course, or for all the rest. */
+export function JoinButton({
+  blockIds,
+  courses,
+  variant = "default",
+  children,
+}: {
+  blockIds: string[];
+  /** For the message once it is done. */
+  courses: string;
+  variant?: "default" | "outline";
+  children: ReactNode;
+}) {
+  const plan = usePlan();
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      disabled={plan.busy}
+      onClick={() => plan.join(blockIds, courses)}
+      className="h-auto min-h-11 text-left whitespace-normal md:min-h-9"
+    >
+      {children}
+    </Button>
+  );
+}
+
+export function RemoveButton({
+  blockId,
+  children,
+}: {
+  blockId: string;
+  children: ReactNode;
+}) {
+  const plan = usePlan();
+  return (
+    <button
+      type="button"
+      disabled={plan.busy}
+      onClick={() => plan.remove(blockId)}
+      className="min-h-11 self-start rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 md:min-h-6"
+    >
+      {children}
+    </button>
+  );
+}
