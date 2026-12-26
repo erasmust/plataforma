@@ -53,7 +53,12 @@ const PARENTHESIZED_ROLE = String.raw`\(\s*(?:${STAFF_LABEL}|${STAFF_ROLE.source
 // In a separate column the role may be followed directly by its value.
 const ROLE_ASSIGNMENT = String.raw`${STAFF_ROLE.source}(?:\s+(?:is|are)\b|\s*[:：\p{Dash}]|$)|^${STAFF_ROLE.source}(?=\s)`;
 const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${TEACHING_ACTIVITY.source}|students)\s+)?(?:(?:is|are)\s+)?(?:taught|delivered|held|led|supervised|coordinated|given)\s+by\b`;
-const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:hält|halten|betreut|leitet|koordiniert|unterrichtet|(?:wird|werden)\s+von)\b`;
+const GERMAN_TEACHING_VERB =
+  /(?:hält|halten|betreut|leitet|koordiniert|unterrichtet)/;
+const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${GERMAN_TEACHING_ACTIVITY.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|(?:wird|werden)\s+von)\b`;
+// In subject-first order the private span starts before the verb. Anchor it
+// at the sentence boundary and require a teaching activity as its object.
+const GERMAN_SUBJECT_FIRST = String.raw`(?:^|(?<=[.!?]\s))(?:[^.!?:\n]+\n)?[^.!?\n]+?\s${GERMAN_TEACHING_VERB.source}\s+(?:das|die|den)\s+(?=${GERMAN_TEACHING_ACTIVITY.source}\b)`;
 const STAFF_FIELD = new RegExp(String.raw`^${STAFF_LABEL}\s*[:：]?$`, "iu");
 const GERMAN_LANGUAGE_HEADING =
   /^(?:Unterrichts|Lehr)sprache(?:\s*:\s*|\s*$|\s+(?=Deutsch\b|Englisch\b|GER\b|ENG\b))/i;
@@ -588,7 +593,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfInlineNameSuffix: new RegExp(
-      String.raw`${PARENTHESIZED_ROLE}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
+      String.raw`${PARENTHESIZED_ROLE}|${GERMAN_SUBJECT_FIRST}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)|\b(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`,
       "iu",
     ),
     pdfAcademicPrefix: (line) =>
