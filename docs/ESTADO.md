@@ -157,6 +157,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-21 (#541, #61). La selección de asignaturas y el análisis se leen de principio a fin. El análisis abre con la pregunta, la recomendación y las dos guías citadas.
 - 26/12/2026 · M6-20 (#541, #63). Destinos muestra cómo encaja cada asignatura, separa lo que falta por analizar y compara dos o tres destinos. La comparación se guarda en la URL.
 - 26/12/2026 · M6-19 (#541). Inicio reúne el destino en foco, el próximo paso, las etapas con datos y las próximas fechas. El titular dice que los créditos son recomendados.
 - 26/12/2026 · M6-18 (#541, #177). Entrar, registro y recuperación comparten un marco propio. La contraseña se puede mostrar antes de enviarla. La autenticación y sus mensajes no cambian.
@@ -166,4 +167,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · I1-11 (#21). Brno, Milán y Łódź contrastan los idiomas. Brno mantiene separadas las citas académicas de las continuaciones de los datos docentes. Łódź excluye los bloques docentes al cotejar las citas del periodo. Jönköping distingue el título de la cifra de créditos y deja sin afirmar las sumas interrumpidas. Milán conserva las citas de importes contradictorios solo si puede atribuirlos a la misma ficha. Si los códigos discrepan, descarta la atribución y mantiene los avisos independientes de pérdida de evidencia. Solo se usaron fichas ficticias.
 - 26/12/2026 · M7-01 (#415). El ensayo de normas contrasta la fuente y el vínculo con la oferta. Se abstiene si faltan datos sobre sustituciones o fallan los parámetros.
 - 26/12/2026 · M7-01 (#415). El recuento ficticio de destinos ocultos distingue la falta de datos de una exclusión por norma. Una selección parcial no permite calcular la cifra del lote.
-- 26/12/2026 · M7-01 (#415). El ensayo de guías verifica el código y el título de cada publicación y distingue dos cursos de la misma asignatura en una extracción compartida.
