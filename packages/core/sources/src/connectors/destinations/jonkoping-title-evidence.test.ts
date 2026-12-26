@@ -57,11 +57,56 @@ function expectLocated(
   );
 }
 
+async function expectPublicCredit(
+  { result, root, input }: Awaited<ReturnType<typeof inspect>>,
+  selector: string,
+) {
+  expect(result.fields.credits).toEqual({
+    value: "6",
+    raw: "6 hp",
+    system: "hp",
+  });
+  const quotes = result.fragments.filter((f) => f.field === "credits");
+  expect(quotes.map(({ text }) => text)).toEqual(["6 hp"]);
+  const locator = quotes[0]?.locator;
+  if (!locator?.selector) throw new Error("Missing original credit selector");
+  const nodes = root.querySelectorAll(locator.selector);
+  expect(nodes).toHaveLength(1);
+  expect(nodes[0] === root.querySelector(selector)).toBe(true);
+  const source = locator.section
+    ? result.document.sections.find((s) => s.heading === locator.section)
+    : nodes[0];
+  expect(source?.text.slice(locator.startOffset, locator.endOffset)).toBe(
+    "6 hp",
+  );
+  const projection = await normalizer.normalizeForCapture?.(input);
+  expect(projection?.partial).toBe(false);
+  return projection?.text;
+}
+
 describe("FU-04 · course title evidence", () => {
   const firstLine = `<p>${subject}, 9 hp</p>`;
   const code = "<p>Course code: SYN401</p>";
   const literature = "<h2>Course literature</h2>";
   const inline = `<span class="huvudBenamning">${subject}</span>`;
+
+  it.each(["", "<p>Fictional Marker</p>"])(
+    "keeps independent credits after a removed marked staff value with copy %s",
+    async (copy) => {
+      const role =
+        '<div><span>Examiner:</span></div><p class="huvudBenamning">Fictional Marker</p>';
+      const observed = await inspect(role + credits + copy, heading, "");
+      expectMissing(observed);
+      expect(observed.result.qualityReport.reasons).toEqual(["missing:title"]);
+      const projection = await expectPublicCredit(observed, "dd");
+      const clean = await inspect(credits + copy, heading, "");
+      expect(projection).toBe(await normalizer.normalize(clean.input));
+      expect(JSON.stringify(observed.result.fragments)).not.toContain(
+        "Fictional Marker",
+      );
+      expect(observed.result.pii.totalRemoved).toBeGreaterThan(0);
+    },
+  );
 
   const semanticSections = [
     (name: string) =>

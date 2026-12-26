@@ -476,12 +476,13 @@ function protectLines(
               !independentContact(line)) ||
             (!!marked && line.nodes.some((node) => hasAncestor(node, marked)));
         } else {
-          // A standalone staff block may precede a marked name. Track
-          // that name in both inventories even when it moves up a line.
-          // Never promote a later amount or start a continuation here.
+          // A marked name can move up when a standalone contact disappears.
+          // Immediately after a bare staff label it is the value being
+          // removed. Never start a credit continuation from that name.
           if (
             heading.titleEvidence?.blocks &&
             marked?.size &&
+            !previous?.metadata &&
             !/\d/.test(text) &&
             !matches(heading.creditMarker, text) &&
             line.nodes.some((node) => hasAncestor(node, marked))
