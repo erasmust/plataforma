@@ -217,6 +217,42 @@ export function courseCreditScope(
   noise: readonly string[],
 ) {
   const owners = new Set(["section", "article", "aside"]);
+  const rules = profile.htmlCourseRows;
+  const excluded = [
+    ...noise.filter((tag) => tag !== "noscript"),
+    ...(profile.excludeSelectors ?? []).filter((css) => css !== "header"),
+    ...(profile.pii?.sectionSelectors ?? []),
+  ];
+  const selectors = excluded.join(",");
+  function titleCodes(title: string | undefined) {
+    return rules && title && /^\d+\s*[-–—]\s*\p{L}/u.test(title)
+      ? rules.inspectCodes(title).codes
+      : [];
+  }
+  // An accessible name establishes a boundary only when its referenced
+  // heading belongs to this section and identifies the original course.
+  function labelledCourse(section: HTMLElement) {
+    const label = section.getAttribute("aria-labelledby")?.trim();
+    const code = course.courseCode;
+    if (!label || !code) return false;
+    const ids = new Set(label.split(/\s+/));
+    const outside = `${selectors},noscript,table`;
+    return section
+      .querySelectorAll("h1,h2,h3,h4,h5,h6,[role=heading]")
+      .some((heading) => {
+        const id = heading.getAttribute("id");
+        if (
+          !id ||
+          !ids.has(id) ||
+          heading.closest("section,article,aside") !== section ||
+          heading.closest(outside) ||
+          heading.querySelector(outside)
+        )
+          return false;
+        const codes = titleCodes(heading.text.trim());
+        return codes.length === 1 && codes[0] === code;
+      });
+  }
   const sections = new Map<number, boolean>();
   let local = true;
   for (
@@ -227,11 +263,10 @@ export function courseCreditScope(
     const tag = node.rawTagName?.toLowerCase();
     if (!owners.has(tag)) continue;
     sections.set(node.range[0], local);
-    // An article or aside has its own identity. A wider container needs
-    // an explicit matching course title to extend past this boundary.
-    if (tag !== "section") local = false;
+    // A wider container needs an explicit matching course title to
+    // extend past the card. Ordinary facts sections remain transparent.
+    if (local && (tag !== "section" || labelledCourse(node))) local = false;
   }
-  const rules = profile.htmlCourseRows;
   function headingCourse(element: Element) {
     if (!rules || !course.courseCode) return;
     const subjects = new Set<string>();
@@ -248,9 +283,7 @@ export function courseCreditScope(
         for (const part of elements(child)) pending.push(part);
         continue;
       }
-      const title = labelText(child, outsideLabel);
-      if (!title || !/^\d+\s*[-–—]\s*\p{L}/u.test(title)) continue;
-      const { codes } = rules.inspectCodes(title);
+      const codes = titleCodes(labelText(child, outsideLabel));
       if (codes.includes(course.courseCode)) return course.courseCode;
       for (const code of codes) subjects.add(code);
     }
@@ -259,12 +292,6 @@ export function courseCreditScope(
   const programmes = new Set(
     [...course.programmeTables].map((table) => table.range[0]),
   );
-  const excluded = [
-    ...noise.filter((tag) => tag !== "noscript"),
-    ...(profile.excludeSelectors ?? []).filter((css) => css !== "header"),
-    ...(profile.pii?.sectionSelectors ?? []),
-  ];
-  const selectors = excluded.join(",");
   function outsideLabel(element: Element) {
     // Alternative content may contradict the card, but it cannot change
     // ownership of the surrounding header.
