@@ -1716,15 +1716,17 @@ function formatRow(values: string[]): string {
     : values.join(" | ");
 }
 
-// The sole citation must cover precisely one unextended pair in both
-// readings. A repeated amount in an unrelated note cannot prove the offset.
-function standaloneCreditRow(
+// Each standalone pair must occupy its own line in both readings.
+// The same ID or amount in an unrelated note cannot prove the offset.
+function standaloneCourseRow(
   original: StructuredSection[],
   clean: StructuredDocument,
-  { text, locator }: SoleCredit,
+  selector: string | null,
+  text: string,
+  startOffset: number | undefined,
 ) {
-  const { selector, startOffset, endOffset } = locator;
-  if (!selector) return false;
+  if (!selector || startOffset === undefined) return false;
+  const endOffset = startOffset + text.length;
   for (const section of original) {
     const pair = section.pairs.find((p) => p.selector === selector);
     const anchor = pair?.htmlValueAnchor;
@@ -1941,7 +1943,7 @@ function captureCourseRows(
   const checkIdentity = (
     pairs: KeyValuePair[],
     requireSelector: boolean,
-    standalone = false,
+    proveRows?: (id: KeyValuePair) => boolean,
   ): QualityIssue | null => {
     if (multipleCodes || codes.size > 1)
       return { field: "code", reason: "multiple_course_codes" };
@@ -1961,7 +1963,11 @@ function captureCourseRows(
       return { field: "code", reason: "unlocatable_evidence" };
     // Keep the title issue for the card and AR-13. Only the exact citation
     // from the single original credit row can use this narrower proof.
-    return rules.validate(identity, standalone && simpleCard);
+    const [id] = identity;
+    return rules.validate(
+      identity,
+      Boolean(simpleCard && identity.length === 1 && id && proveRows?.(id)),
+    );
   };
   const checkCourseRows = (clean: StructuredDocument): QualityIssue | null => {
     if (multipleCodes || codes.size > 1)
@@ -3128,7 +3134,22 @@ export function parseHtmlDocument(
             courseRows.checkIdentity(
               clean.sections.flatMap((section) => section.pairs),
               !courseCreditAnchor,
-              sole && standaloneCreditRow(finalizedSections, clean, sole),
+              sole &&
+                ((id) =>
+                  standaloneCourseRow(
+                    finalizedSections,
+                    clean,
+                    id.selector,
+                    id.value,
+                    id.valueOffset,
+                  ) &&
+                  standaloneCourseRow(
+                    finalizedSections,
+                    clean,
+                    sole.locator.selector,
+                    sole.text,
+                    sole.locator.startOffset,
+                  )),
             ) === null,
         }
       : {}),
