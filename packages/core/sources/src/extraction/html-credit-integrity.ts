@@ -52,6 +52,7 @@ type Line = {
   text: string;
   evidence: boolean;
   field?: "credit" | "independent" | "continuation";
+  titleAnchor?: HTMLElement;
   privateField?: "amount" | "other";
   labelled: boolean;
   metadata: boolean;
@@ -190,6 +191,59 @@ function inlineOperand(
   );
 }
 
+// A word operator can be the first part of the course name. Only the
+// profile's guarded title may disambiguate it, and only for the whole run.
+// Keep an amount, sign or credit unit on either side under review.
+function inlineTitleAnchor(
+  line: Line,
+  label: string,
+  value: string,
+  rule: HtmlCreditRule,
+  profile: Scope["profile"],
+  selectorText: (node: HTMLElement) => string,
+) {
+  const css = rule.titleEvidence?.selector;
+  if (
+    !css ||
+    !/^\p{L}+$/u.test(label) ||
+    !/^\p{L}/u.test(value) ||
+    /[\p{N}\p{Sm}\p{Pd}…·*/&()]/u.test(value) ||
+    startsContinuation(value, false) ||
+    BEFORE.test(value) ||
+    matches(rule.creditMarker, line.text)
+  )
+    return;
+  const node = line.nodes
+    .find((part) => part.text.trim())
+    ?.parentNode?.closest(css);
+  if (
+    node &&
+    whollyInside(line.nodes, new Set([node])) &&
+    selectorText(node) === line.text &&
+    profile?.fields?.title?.some(
+      ({ selector }) =>
+        typeof selector === "object" &&
+        node.matches(selector.css) &&
+        selector.accepts(node),
+    )
+  )
+    return node;
+}
+
+// A name such as "Networks 2 A" has no open calculation. A marked
+// fragment beginning with a sign or ending in an unfinished sum does.
+function titleOperand(text: string, rule: HtmlCreditRule) {
+  const end = BEFORE.exec(text);
+  return (
+    matches(rule.creditMarker, text) ||
+    (followsOperand(text) && !/^\p{L}+$/u.test(text)) ||
+    text.endsWith("(") ||
+    (!!end &&
+      (!/\p{L}/u.test(end[0]) ||
+        (end.index > 0 && !/\p{L}/u.test(text.slice(0, end.index)))))
+  );
+}
+
 // Inventory protection also covers names and metadata. Only a credit field
 // or a loose fragment at a protected boundary can supply an operand. The
 // right edge may begin with a closing parenthesis outside the inventory.
@@ -309,7 +363,7 @@ function syllabusScope(
   ]
     .filter(Boolean)
     .join(", ");
-  return { includes, classify, fieldBoundaries };
+  return { includes, classify, fieldBoundaries, title };
 }
 
 function numericLink(node: Node) {
@@ -585,10 +639,18 @@ function inventory(
         line.field = "credit";
         line.uncovered?.delete(source);
       } else {
-        line.field ??=
-          ownership && inlineOperand(line, label, rules)
-            ? "continuation"
-            : "independent";
+        if (ownership && inlineOperand(line, label, rules)) {
+          if (!line.field)
+            line.titleAnchor = inlineTitleAnchor(
+              line,
+              label,
+              value,
+              ownership.title,
+              scope.profile,
+              selectorText,
+            );
+          line.field = "continuation";
+        } else line.field ??= "independent";
         // Empty headings still scope their child labels but emit no lines.
         const depth = line.section.path.findLastIndex((parent, index) =>
           rules.some(
@@ -627,6 +689,7 @@ function inventory(
   if (ownership && lostOperand(observed)) return null;
   for (const {
     evidence,
+    titleAnchor,
     section,
     nodes,
     text,
@@ -641,6 +704,7 @@ function inventory(
     }
     if (uncovered?.size) return null;
     if (!evidence) continue;
+    if (titleAnchor) tokens.push(titleAnchor);
     // A numeric link in another paragraph can share the same parent selector.
     // Test only contributors, in both inventories, before losing their identity.
     if (origin === "mixed" || (ownership && contributors.some(numericLink)))
@@ -748,19 +812,26 @@ function protectLines(
               (!prose && continuation(line)));
         }
         if (title) line.evidence = true;
-        // An isolated sign or opening bracket cannot establish a name
-        // boundary, even in the first marked line of the section.
+        // A whole name can override an inferred inline pair. Leave both
+        // edges of a possible calculation open for lostOperand.
         if (
-          /[\p{L}\p{N}]/u.test(text) &&
+          line.field !== "credit" &&
+          (line.field !== "continuation" || line.titleAnchor) &&
           ((!sameSection && labelledTitles.get(section) === text) ||
             ((!sameSection || !previous?.evidence) &&
               marked &&
               whollyInside(line.nodes, marked)))
-        )
-          line.field ??= "independent";
+        ) {
+          if (ownership && titleOperand(text, heading)) line.field = "credit";
+          else if (/[\p{L}\p{N}]/u.test(text)) line.field = "independent";
+        }
         // Titles may themselves declare credits after a comma, even if a
         // colon in the title produced an inline pair.
-        if (line.evidence && (title || line.labelled)) {
+        if (
+          line.field !== "continuation" &&
+          line.evidence &&
+          (title || line.labelled)
+        ) {
           const comma = text.indexOf(",");
           if (
             subtitle ||
