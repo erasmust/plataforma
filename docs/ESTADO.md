@@ -44,7 +44,7 @@
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.14` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.16, comprobar en revisión privada la retirada de datos docentes entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Antes de reextraer con FU-08 1.2.17, comprobar en revisión privada la retirada de datos docentes tras rótulos en plural y entre páginas y cotejar cada tramo de las citas de idioma con su página de origen.
 
 **Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.18 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
@@ -159,7 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.16 retira las atribuciones de tutorías y comprueba las condiciones de docencia junto al campo de idioma. Si dos páginas declaran los mismos idiomas en distinto orden, conserva la primera lista y cita ambas. Si discrepan, pide revisión.
+- 26/12/2026 · I1-11 (#21). En las pruebas con guías ficticias de TU Dresden, FU-08 1.2.17 retira los datos docentes tras rótulos en plural y las atribuciones de tutorías. Comprueba las condiciones de docencia junto al campo de idioma. Si dos páginas declaran los mismos idiomas en distinto orden, conserva la primera lista y cita ambas. Si discrepan, pide revisión.
 - 26/12/2026 · M6-16 y M6-22 (#541). Una dirección que no existe lo dice en español, con la identidad y un enlace para volver. En el área del estudiante conserva el menú. El mapa de pruebas enlaza la ruta con el caso que verifica la redirección sin sesión y el 404 con sesión.
 - 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
