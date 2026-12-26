@@ -141,12 +141,45 @@ function labelText(element: Element, excluded: (node: Element) => boolean) {
   return text.trim();
 }
 
+const numberedTitle = /^\d+\s*[-–—]\s*\p{L}/u;
+type CourseRules = NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>;
+
+// A column heading may govern more than one body, but the identity of
+// an individual course never carries over into the next row group.
+function rowOwner(
+  cells: string[],
+  column: number,
+  rules: CourseRules,
+  courseCode: string | undefined,
+) {
+  const subjects = new Set<string>();
+  const record = cells[column];
+  if (record && numberedTitle.test(record)) {
+    const { codes } = rules.inspectCodes(record);
+    for (const code of codes) subjects.add(code);
+  }
+  for (let i = 0; i < cells.length; i += 2) {
+    const key = normalizePiiLabel(cells[i] ?? "");
+    if (!rules.labels.some((pattern) => pattern.test(key))) continue;
+    const value = cells[i + 1] ?? "";
+    // A separate title without a number leaves the preceding ID in force.
+    if (!/\d/.test(value)) continue;
+    const { codes, multiple } = rules.inspectCodes(value, key);
+    if (multiple || !codes.length) return "uncertain";
+    for (const code of codes) subjects.add(code);
+  }
+  if (!subjects.size) return;
+  return courseCode && subjects.size === 1 && !subjects.has(courseCode)
+    ? "foreign"
+    : "local";
+}
+
 // A plan owns its caption and column headings. A body can also contain
 // independent course pairs, even before the grid or in the same row group.
 // Only an explicit foreign identity can take subsequent pairs out of scope.
 function markInertProgramme(
   table: Element,
-  rules: NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>,
+  rules: CourseRules,
   courseCode: string | undefined,
   excluded: (node: Element) => boolean,
   ignored: WeakSet<Element>,
@@ -154,6 +187,7 @@ function markInertProgramme(
   if (!table.sourceCodeLocation?.endTag) return;
   const headings: Element[] = [];
   const foreignRows: Element[] = [];
+  let courseColumn = -1;
   for (const group of elements(table)) {
     if (!/^(?:thead|tbody|tfoot)$/.test(group.tagName) || excluded(group))
       continue;
@@ -177,24 +211,14 @@ function markInertProgramme(
       }
       if (rules.isProgrammeHeader(header)) {
         headings.push(row);
+        courseColumn = labels.findIndex((key) =>
+          rules.labels.some((pattern) => pattern.test(normalizePiiLabel(key))),
+        );
         foreign = false;
         continue;
       }
-      let subject: string | undefined;
-      let ambiguous = false;
-      for (let i = 0; i < labels.length; i += 2) {
-        const key = normalizePiiLabel(labels[i] ?? "");
-        if (!rules.labels.some((pattern) => pattern.test(key))) continue;
-        const { codes, multiple } = rules.inspectCodes(
-          labels[i + 1] ?? "",
-          key,
-        );
-        if (multiple || !codes[0] || (subject && subject !== codes[0]))
-          ambiguous = true;
-        subject = codes[0];
-      }
-      if (subject || ambiguous)
-        foreign = !ambiguous && !!courseCode && subject !== courseCode;
+      const owner = rowOwner(labels, courseColumn, rules, courseCode);
+      if (owner) foreign = owner === "foreign";
       if (foreign) foreignRows.push(row);
     }
   }
@@ -225,7 +249,7 @@ export function courseCreditScope(
   ];
   const selectors = excluded.join(",");
   function titleCodes(title: string | undefined) {
-    return rules && title && /^\d+\s*[-–—]\s*\p{L}/u.test(title)
+    return rules && title && numberedTitle.test(title)
       ? rules.inspectCodes(title).codes
       : [];
   }
