@@ -39,12 +39,14 @@ async function inspect(body: string, wrap = false) {
   const root = parse(html);
   const quotes = result.fragments.filter(({ field }) => field === "credits");
   const sources = quotes.map(({ text, locator }) => {
-    expect(locator.section).toBe(heading);
-    expect(section?.text.slice(locator.startOffset, locator.endOffset)).toBe(
-      text,
-    );
     if (!locator.selector) throw new Error("Missing original credit selector");
     const node = root.querySelector(locator.selector);
+    const local = node?.classList.contains("course-credits");
+    expect(locator.section).toBe(local ? null : heading);
+    const source = local ? node : section;
+    expect(source?.text.slice(locator.startOffset, locator.endOffset)).toBe(
+      text,
+    );
     if (node?.tagName !== "H1") expect(node?.text).toContain(text);
     return node;
   });
@@ -89,6 +91,25 @@ function withheld(reason?: string, ...quotes: string[]) {
 describe("FU-04 · bilingual credit evidence", () => {
   const subtitle = "Nätverk: grundkurs, 9 högskolepoäng";
   const second = translation("Nätverk, 7,250 högskolepoäng");
+
+  it("keeps explicit fields in scope without importing fields from a separate example", async () => {
+    for (const field of [
+      plain("Credits: 9 hp"),
+      '<p class="course-credits">9 hp</p>',
+    ]) {
+      const local = await inspect(marked() + field);
+      expect(local.evidence).toEqual(
+        withheld("conflicting_values", amount, "9 hp"),
+      );
+      for (const element of ["aside", "section"]) {
+        const separate = await inspect(
+          `${marked()}<${element}>${field}</${element}>`,
+        );
+        expect(separate.evidence).toEqual(retained());
+        expect(separate.hash).not.toBe(local.hash);
+      }
+    }
+  });
 
   it("allows an enclosing section and ignores the language of a nested example", async () => {
     const body = `${marked()}<div lang="sv">${subtitle}<aside lang="en">${subtitle}</aside></div>`;
