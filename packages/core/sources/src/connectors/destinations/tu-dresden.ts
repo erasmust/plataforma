@@ -120,6 +120,15 @@ function dedicatedLanguage(value: string) {
   if (word && localizedLanguages().has(word.toLowerCase())) return word;
 }
 
+// Inside a staff list, require the entire substitute clause to be accounted
+// for, including a known language as its subject.
+function guardedSubstitution(line: string) {
+  const subject = /^(\p{L}+)\s+is used (?:on|upon) request\.$/iu.exec(
+    line,
+  )?.[1];
+  return !!subject && !!dedicatedLanguage(subject);
+}
+
 function mentionsLanguage(text: string) {
   if (/\b(?:GER|ENG)\b/i.test(text)) return true;
   const names = localizedLanguages();
@@ -379,6 +388,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||
       GUARDED_CONDITION.test(line) ||
+      guardedSubstitution(line) ||
       (/[.!?]$/.test(line) &&
         (/^(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+/i.test(
           line,

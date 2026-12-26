@@ -959,12 +959,9 @@ export function sanitizeDocumentPii(
     const field = name?.suffix && rules?.pdfGuardedLanguageField;
     const dedicated =
       field && section.heading && field.heading.test(section.heading);
-    if (name && field) {
+    if (name && field)
       name.guardedFieldValue =
         section.headingOnPage && dedicated ? field.value : undefined;
-      if (name.guardedFieldValue && previous && isPiiSection(previous))
-        name.active = true;
-    }
     const reprinted =
       (literalRules &&
         previous &&
@@ -978,7 +975,6 @@ export function sanitizeDocumentPii(
           section.heading,
           rules?.pdfLanguageHeadingGroups,
         ));
-    if (name?.suffix && !dedicated) staffHeading = section.heading;
     const guard =
       (name?.assignment || name?.bareTutor) && rules?.pdfAnonymousAssignment;
     const canRetainAssignment = assignmentSections.has(section.id);
@@ -1049,8 +1045,12 @@ export function sanitizeDocumentPii(
     if (unknownHeading && name) name.ambiguous = true;
     if (unknownHeading || isPiiSection(section)) {
       omitSection();
+      // A standalone staff label opens the same guard as an inline one.
+      // Neither it nor a nested language field replaces the outer heading.
+      if (name && field) name.active = true;
       continue;
     }
+    if (name?.suffix && !dedicated) staffHeading = section.heading;
 
     if (languageLine && pdfLanguageSections) {
       const prior = cleanSections.at(-1);
