@@ -4,6 +4,7 @@ import {
   indexCaptures,
   locateReviewedQuote,
   type PublicSourceCaptureRecord,
+  verifyIndexedAssertion,
   verifyPublicReviewedAssertion,
 } from "./reviewed-assertion.ts";
 
@@ -50,6 +51,19 @@ describe("reviewed public assertion", () => {
     sourceQuote: "Oferta Campus Norte S1.",
     reviewed: true,
   };
+
+  it("reuses a snapshot of fragment ownership and review dates across assertions", () => {
+    const records = [structuredClone(capture)] as const;
+    const index = indexCaptures(records);
+    records[0].reviewDecidedAt?.setTime(0);
+    const verify = () => verifyIndexedAssertion(validRef, index, [ORIGIN_ID]);
+    const first = verify();
+    if (first.status !== "accredited") throw new Error(first.reason);
+    first.citation.reviewDecidedAt.setTime(0);
+    expect(verify()).toEqual(
+      verifyPublicReviewedAssertion(validRef, [capture], [ORIGIN_ID]),
+    );
+  });
 
   it("does not mistake the numeric prefix of a UUID for a contact number", () => {
     const institutionId = "00123456-1234-4abc-9abc-abcdefabcdef";
