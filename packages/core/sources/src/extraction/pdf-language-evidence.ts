@@ -1,4 +1,4 @@
-import { parseLanguagesList } from "./html-declarations.ts";
+import { declarationTextKey, parseLanguagesList } from "./html-declarations.ts";
 import { pdfLocatorCheck } from "./pdf-evidence.ts";
 import type { SanitizedDocumentResult } from "./pii.ts";
 import type {
@@ -122,7 +122,8 @@ export function resolvePdfLanguages(
         const languages = parseLanguagesList(
           value.conjunction ? literal.replace(value.conjunction, ",") : literal,
         );
-        values.set(JSON.stringify(languages).toLowerCase(), languages);
+        const key = JSON.stringify(languages.map(declarationTextKey).sort());
+        if (!values.has(key)) values.set(key, languages);
         cite(
           intact.section,
           value.startOffset - intact.base,
