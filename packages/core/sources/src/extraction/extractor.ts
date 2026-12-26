@@ -1373,8 +1373,12 @@ export async function extractDocument(
         sanitized,
         profile.selectPdfLanguageDeclarations,
       );
-      for (const { text, locator } of result.citations)
+      for (const { text, locator } of result.citations) {
+        // A notice between two parts of a declaration interrupts it, but
+        // belongs only in the supplementary section evidence below.
+        if (profile.pii?.pdfStaffNotice?.test(text)) continue;
         pushFragment(field, text, locator);
+      }
       for (const reason of result.reasons)
         doubtfulFields.push({ field, reason });
       fields.languages = result.languages;

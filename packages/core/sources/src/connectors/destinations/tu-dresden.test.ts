@@ -166,6 +166,27 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     },
   );
 
+  it("never cites an intervening notice as a teaching language", async () => {
+    const input = guide([
+      "Unterrichtssprache: Deutsch",
+      ...wrappedNotice,
+      "oder Englisch.",
+    ]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map((f) => f.text),
+    ).toEqual(["Deutsch", "oder Englisch."]);
+    expect(
+      result.fragments.some((f) => f.field === "section" && f.text === legend),
+    ).toBe(true);
+  });
+
   it("keeps a wrapped notice after an interrupted period", async () => {
     const result = await readInterruptedGuide([
       `Module frequency ${sentence}`,
