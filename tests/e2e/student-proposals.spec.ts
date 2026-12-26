@@ -8,7 +8,9 @@ import {
   publishCourseEdition,
   resolveCourse,
 } from "@ea/catalog";
+import { closeDb } from "@ea/db";
 import { type EntryKind, saveEntry } from "@ea/institutions";
+import { closeJobs } from "@ea/jobs";
 import {
   containsForbiddenAcademicStatusTerm,
   PROPOSAL_RECOMMENDATION_NOTICE,
@@ -20,8 +22,9 @@ import {
   recordCaptureReview,
   registerSource,
 } from "@ea/sources";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import pg from "pg";
+import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
   attachRandomAuthIp,
@@ -34,6 +37,7 @@ import {
 } from "./helpers.ts";
 
 const PROPOSALS_PATH = "/estudiante/propuestas";
+const VERSIONS_API = "/api/estudiante/propuestas/versiones";
 const REGISTRY_URL = "https://example.test/i2-10-registro";
 const ACTOR_TEAM = "synthetic-e2e-proposals-team";
 
@@ -220,6 +224,180 @@ async function seedProposalScenario() {
     await sql.end();
   }
 }
+
+test.afterAll(async () => {
+  await closeJobs();
+  await closeDb();
+});
+
+async function openVersionableDraft(page: Page) {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  const { destinations } = await seedDemo(email);
+  const {
+    versions: [first],
+  } = await (await page.request.get(VERSIONS_API)).json();
+  await page.goto(`${PROPOSALS_PATH}/${first.draftId}`);
+  await page.getByText("Datos de la propuesta", { exact: true }).click();
+  const save = page
+    .getByRole("region", { name: /Balance de la propuesta/ })
+    .getByRole("button", {
+      name: /^(Guardar como versión|Guardando…)$/,
+    });
+  const title = page.getByLabel("Título de la propuesta");
+  async function retitle(value: string) {
+    await title.fill(value);
+    await expect(save).toBeDisabled();
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(value);
+  }
+  await retitle("Antes del corte");
+  await expect(save).toBeEnabled();
+  return { save, title, retitle, first, destinations };
+}
+
+// Commit a real version, leaving delivery of its response under test control.
+async function holdVersionResponse(page: Page, save: Locator) {
+  const intercepted = Promise.withResolvers<Route>();
+  await page.route(`**${VERSIONS_API}`, (route) => intercepted.resolve(route), {
+    times: 1,
+  });
+  await save.click();
+  const route = await intercepted.promise;
+  const response = await route.fetch();
+  expect(response.status()).toBe(201);
+  await expect(page.getByRole("button", { name: "Guardando…" })).toBeDisabled();
+  return { route, response, version: (await response.json()).version };
+}
+
+for (const edit of [false, true]) {
+  test(`retry after a lost 201 ${edit ? "freezes the edited draft" : "recovers the same version"} (#499)`, async ({
+    page,
+  }) => {
+    const { save, title, first } = await openVersionableDraft(page);
+    const { route, version: second } = await holdVersionResponse(page, save);
+    expect(second.versionNumber).toBe(2);
+    expect(second.snapshot.title).toBe("Antes del corte");
+    await route.abort("failed");
+    const error = page.getByText(
+      "No se pudo confirmar el guardado de la versión. Inténtalo de nuevo.",
+    );
+    await expect(error).toBeVisible();
+    if (edit) {
+      const path = new URL(page.url()).pathname;
+      const refresh = Promise.withResolvers<Route>();
+      await page.route(
+        (url) => url.pathname === path,
+        (route) => refresh.resolve(route),
+        { times: 1 },
+      );
+      await title.fill("Tras el corte");
+      await expect(save).toBeDisabled();
+      await page.getByRole("button", { name: "Guardar borrador" }).click();
+      const updated = await refresh.promise;
+      await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 4");
+      await expect(save).toBeDisabled();
+      await updated.continue();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Tras el corte",
+      );
+      await expect(error).toHaveCount(0);
+    }
+
+    const retry = page.waitForResponse(
+      (res) =>
+        res.url().endsWith(VERSIONS_API) && res.request().method() === "POST",
+    );
+    await save.click();
+    const response = await retry;
+    expect(response.status()).toBe(edit ? 201 : 200);
+    const { version } = await response.json();
+    const number = edit ? 3 : 2;
+    expect(version.versionNumber).toBe(number);
+    expect(version.snapshot.title).toBe(
+      edit ? "Tras el corte" : "Antes del corte",
+    );
+    if (edit) expect(version.idempotencyKey).not.toBe(second.idempotencyKey);
+    else expect(version).toEqual(second);
+    const status = page.getByText(/Guardada la versión/);
+    await expect(status).toHaveText(
+      `Guardada la versión ${number}. Ya no cambiará.`,
+    );
+    await expect(save).toBeDisabled();
+    await title.fill("Cambios aún sin guardar");
+    await expect(status).toHaveCount(0);
+    await expect(save).toBeDisabled();
+
+    await page.reload();
+    await expect(
+      page.getByText(`Sin cambios desde la v${number}.`),
+    ).toBeVisible();
+    const { versions } = await (await page.request.get(VERSIONS_API)).json();
+    expect(versions).toEqual(edit ? [version, second, first] : [second, first]);
+    for (const saved of edit ? [second, version] : [second]) {
+      const pdf = await page.request.post(
+        `${VERSIONS_API}/${saved.id}/exportar`,
+      );
+      expect(pdf.ok()).toBe(true);
+      const content = (await pdf.body()).toString("latin1");
+      expect(content).toContain("NO OFICIAL");
+      expect(content).toContain(saved.snapshot.title);
+    }
+  });
+}
+
+test("a late version response cannot confirm a newer revision or another draft (#499)", async ({
+  page,
+}) => {
+  const { save, retitle, destinations, first } =
+    await openVersionableDraft(page);
+  // Even an unchanged draft advances to a new revision on PUT.
+  const put = Promise.withResolvers<Route>();
+  await page.route(
+    `**/borradores/${first.draftId}`,
+    (route) => put.resolve(route),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  const updating = await put.promise;
+  await expect(save).toBeDisabled();
+  await updating.continue();
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 4");
+  await expect(save).toBeEnabled();
+  const delayed = await holdVersionResponse(page, save);
+  await retitle("Otra revisión");
+  await delayed.route.fulfill({ response: delayed.response });
+  await expect(save).toBeEnabled();
+  await expect(page.getByText(/Guardada la versión/)).toHaveCount(0);
+
+  const other = await page.request.put(
+    "/api/estudiante/propuestas/borradores",
+    {
+      data: {
+        destinationInstitutionId: destinations[1],
+        period: "desconocido",
+        title: "Otra propuesta",
+      },
+    },
+  );
+  expect(other.status()).toBe(201);
+  await page.reload();
+  const pending = await holdVersionResponse(page, save);
+  await page
+    .getByRole("navigation", { name: "Propuestas por destino" })
+    .getByRole("link", { name: /^Brno/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Otra propuesta",
+  );
+  await pending.route.fulfill({ response: pending.response });
+  await expect(save).toBeEnabled();
+  await expect(page.getByText(/Guardada la versión/)).toHaveCount(0);
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 1. Ya no cambiará."),
+  ).toBeVisible();
+});
 
 test("a visitor is redirected to sign in on /estudiante/propuestas and gets 401 on the API", async ({
   page,

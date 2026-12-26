@@ -1285,7 +1285,7 @@
     "saveDirty": "Guarda primero los cambios del borrador.",
     "saveNothing": "Sin cambios desde la v{number}.",
     "saved": "Guardada la versión {number}. Ya no cambiará.",
-    "saveError": "No se pudo guardar la versión. Inténtalo de nuevo.",
+    "saveError": "No se pudo confirmar el guardado de la versión. Inténtalo de nuevo.",
     "pdfNeedsVersion": "El PDF «NO OFICIAL» sale de una versión guardada.",
     "deletedVersions": "Propuestas borradas · {count, plural, one {# versión} other {# versiones}}",
     "mobileSummary": "Origen {origin} · Destino {destination} · {sign}{difference} {system}",

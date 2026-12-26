@@ -158,10 +158,10 @@ export function ProposalDraftEditor({
   const dirty = JSON.stringify(payload) !== savedJson;
   const busy = saving || deleting;
 
-  // The frame's «Guardar como versión» waits for these changes (M6-11).
+  // Even a clean PUT advances the revision. Wait for the refreshed frame.
   useEffect(() => {
-    setDraftDirty(dirty);
-  }, [dirty]);
+    setDraftDirty(dirty || busy || revision > draft.revision);
+  }, [dirty, busy, revision, draft.revision]);
   useEffect(() => () => setDraftDirty(false), []);
 
   function updateBlock(id: string, change: Partial<ProposalBlock>) {
