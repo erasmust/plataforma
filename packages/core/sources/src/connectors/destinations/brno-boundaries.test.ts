@@ -50,6 +50,67 @@ async function check(body: string, name = title) {
 }
 
 describe("I1-11 · Brno FIT original declaration boundaries", () => {
+  it.each([
+    '<p><a href="mailto:test@fixture.invalid">only if requested</a></p>',
+    '<p class="course-staff">only if requested</p>',
+    '<div><p><a href="tel:+0000000000">only if requested</a></p></div><h2>Course materials</h2><p>Read notes.</p>',
+    '<p><span class="course-staff">only if requested</span></p>',
+  ])("withholds a language whose next paragraph was lost #%#", async (body) => {
+    const result = await check(`${heading}<p>English</p>${body}`);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:unlocatable_evidence",
+    );
+    expect(result.fragments.some((f) => f.field === "languages")).toBe(false);
+    expect(result.projection?.text).not.toMatch(/English|only if requested/);
+  });
+
+  it.each([
+    ["<p>only if requested</p>", "English\nonly if requested"],
+    [
+      '<p>Teacher: <a href="mailto:test@fixture.invalid">FictitiousMarker</a></p>',
+      "English",
+    ],
+    ['<p class="course-staff">Teacher: FictitiousMarker</p>', "English"],
+    [
+      '<h2>Course materials</h2><p class="course-staff">FictitiousMarker</p>',
+      "English",
+    ],
+  ])("retains the intact language declaration #%#", async (body, literal) => {
+    const input = {
+      bytes: Buffer.from(`<html><body><main><h1>${title}</h1>
+        ${row("Abbr.", "SYN_Q")}${row("Credits", "6,25 credits")}
+        ${heading}<p>English</p>${body}
+        <h2>Syllabus</h2><p>Symbolic maps.</p></main></body></html>`),
+      contentType: "text/html",
+      url: "https://fixture.invalid/",
+    };
+    const result = await extractDocument(input, brnoFitExtractionProfile);
+    const conditional = literal !== "English";
+    expect(result.fields.languages).toEqual(conditional ? [] : ["English"]);
+    expect(result.qualityReport.needsReview).toBe(conditional);
+    if (conditional)
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+    const quotes = result.fragments.filter((f) => f.field === "languages");
+    expect(quotes.map((f) => f.text)).toEqual([literal]);
+    for (const { locator } of quotes) {
+      const { section, selector, startOffset, endOffset } = locator;
+      const cited = result.document.sections.find((s) => s.heading === section);
+      expect(cited?.text.slice(startOffset, endOffset)).toBe(literal);
+      expect(
+        parse(input.bytes.toString())
+          .querySelectorAll(selector ?? "")
+          .map((node) => node.text),
+      ).toEqual(["Language of instruction"]);
+    }
+    const projection = await normalizer.normalizeForCapture?.(input);
+    expect(projection?.partial).toBe(false);
+    expect(JSON.stringify([result, projection])).not.toContain("Fictitious");
+  });
+
   it("keeps an independent language line before an explicitly labelled contact", async () => {
     const input = {
       bytes: Buffer.from(`<main><h1>${title}</h1>

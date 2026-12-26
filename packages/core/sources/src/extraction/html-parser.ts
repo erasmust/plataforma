@@ -2734,23 +2734,31 @@ function extractInlineKeyValue(
 // FU-03. Record the original boundaries without retaining private text.
 // Runs detect joins across a removed block. An inline removal can also
 // erase a leading or trailing condition without joining two surviving words.
-function capturePrivateGaps({
-  scopedRoot,
-  profile,
-  privateElements,
-}: HtmlWalk) {
-  const selector = [
-    ...NOISE_TAGS,
-    ...(profile.excludeSelectors ?? []),
-    ...(profile.pii?.sectionSelectors ?? []),
-  ].join(", ");
-  const privateNodes = new Set<Node>(privateElements);
-  for (const node of scopedRoot.querySelectorAll(selector))
-    privateNodes.add(node);
-  if (!privateNodes.size) return;
+function capturePrivateGaps(
+  walk: HtmlWalk,
+  headings: ReadonlySet<HTMLElement>,
+) {
+  const { scopedRoot, profile, privateElements } = walk;
+  const noise = [...NOISE_TAGS, ...(profile.excludeSelectors ?? [])];
+  const excluded = new Set(scopedRoot.querySelectorAll(noise.join(", ")));
+  const privateNodes = new Set(privateElements);
+  const sections = profile.pii?.sectionSelectors;
+  if (sections?.length)
+    for (const node of scopedRoot.querySelectorAll(sections.join(", ")))
+      privateNodes.add(node);
+  if (!privateNodes.size && !excluded.size) return;
   const runs = new WeakMap<Node, number>();
   const damaged = new WeakSet<Node>();
   const interruptedParagraph = new WeakSet<Node>();
+  // A language heading governs all its paragraphs up to the next heading.
+  // A removed paragraph may qualify a value on either side of it.
+  const languageHeadings = profile.fields.languages?.flatMap(
+    ({ sectionHeadingPattern }) =>
+      sectionHeadingPattern ? [sectionHeadingPattern] : [],
+  );
+  const declarations = new WeakMap<Node, { lostText: boolean }>();
+  let declaration: { lostText: boolean } | undefined;
+  let lostText = false;
   const paragraph: Node[] = [];
   let lineStart = 0;
   let paragraphCut = false;
@@ -2761,10 +2769,12 @@ function capturePrivateGaps({
       for (const node of line) damaged.add(node);
       // A qualifier can wrap at BR. An explicit role on its own line
       // identifies an independent contact instead of an offer condition.
-      paragraphCut ||= !isBarePiiLabel(
+      const independent = isBarePiiLabel(
         normalizeLine(line.map((node) => node.text).join("")),
         profile.pii?.inlineLabelPatterns,
       );
+      paragraphCut ||= !independent;
+      if (declaration && lostText && !independent) declaration.lostText = true;
     }
     if (!softBreak) {
       if (paragraphCut)
@@ -2774,21 +2784,35 @@ function capturePrivateGaps({
     }
     lineStart = paragraph.length;
     cut = false;
+    lostText = false;
   }
   let run = 0;
   function visit(node: Node) {
     if (node.nodeType === NodeType.TEXT_NODE) {
       runs.set(node, run);
-      if (node.text.trim()) paragraph.push(node);
+      if (node.text.trim()) {
+        paragraph.push(node);
+        if (declaration) declarations.set(node, declaration);
+      }
       return;
     }
-    const tag = (node as HTMLElement).tagName;
+    const element = node as HTMLElement;
+    const tag = element.tagName;
     if (tag === "BR") return flush(true);
-    const boundary = BLOCK_TAGS.has(tag);
+    const heading = HEADING_TAGS.has(tag) || headings.has(element);
+    const boundary = BLOCK_TAGS.has(tag) || heading;
     if (boundary) flush();
-    if (privateNodes.has(node)) {
+    if (heading) declaration = undefined;
+    if (privateNodes.has(element) || excluded.has(element)) {
       run++;
       cut = !boundary;
+      if (declaration && privateNodes.has(element)) {
+        const text = normalizeLine(node.text);
+        if (text && !isInlinePiiLine(text, profile.pii?.inlineLabelPatterns)) {
+          if (boundary) declaration.lostText = true;
+          else lostText = true;
+        }
+      }
       for (
         let parent = node.parentNode;
         parent && !damaged.has(parent);
@@ -2797,6 +2821,8 @@ function capturePrivateGaps({
         damaged.add(parent);
     } else for (const child of node.childNodes) visit(child);
     if (boundary) flush();
+    if (heading && matchesAny(normalizeLine(node.text), languageHeadings))
+      declaration = { lostText: false };
   }
   visit(scopedRoot);
   flush();
@@ -2804,7 +2830,11 @@ function capturePrivateGaps({
     let first: number | undefined;
     for (const node of nodes) {
       if (scope !== "join" && damaged.has(node)) return true;
-      if (scope === "language" && interruptedParagraph.has(node)) return true;
+      if (
+        scope === "language" &&
+        (interruptedParagraph.has(node) || declarations.get(node)?.lostText)
+      )
+        return true;
       if (!node.text.trim()) continue;
       const current = runs.get(node);
       first ??= current;
@@ -2828,7 +2858,8 @@ function captureCodePairs(walk: HtmlWalk) {
   const labels = profile.fields.code?.flatMap(({ labelPattern }) =>
     labelPattern ? [labelPattern] : [],
   );
-  const crossesGap = capturePrivateGaps(walk);
+  const headings = customHeadings(walk);
+  const crossesGap = capturePrivateGaps(walk, headings);
   const originals = new Map<
     Node,
     {
@@ -2841,7 +2872,7 @@ function captureCodePairs(walk: HtmlWalk) {
     }
   >();
   let interrupted = false;
-  readHtmlSections(walk, customHeadings(walk), {
+  readHtmlSections(walk, headings, {
     observePair(selector, source, label, value, labelSelector, nodes) {
       if (!matchesAny(label, labels)) return;
       const literal = nodes
