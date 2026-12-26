@@ -46,7 +46,9 @@ test("a visitor must sign in and a new student can reach Plazos from the palette
     .getByRole("button", { name: /Busca asignatura, destino o sección/ })
     .click();
   const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
-  await expect(palette.getByRole("option", { name: "Plazos" })).toBeVisible();
+  await expect(
+    palette.getByRole("option", { name: "Calendario" }),
+  ).toBeVisible();
   await palette.getByRole("combobox").fill("plazos");
   await page.keyboard.press("Enter");
   await expectPath(page, path);
@@ -136,7 +138,7 @@ test("one call across four destinations, full dates, evidence, filtering and key
   await page.getByRole("link", { name: "Ver todos los plazos" }).click();
   await expectPath(page, path);
   const nav = page.getByRole("navigation", { name: "Principal" });
-  await expect(nav.getByRole("link", { name: "Plazos" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: "Calendario" })).toHaveAttribute(
     "aria-current",
     "page",
   );

@@ -14,8 +14,8 @@ import {
   isNavItemActive,
   STUDENT_CONTEXT_PATH,
   STUDENT_HOME_PATH,
-  STUDENT_NAV,
   STUDENT_NAV_GROUPS,
+  type StudentNavItem,
   type StudentNavKey,
 } from "./navigation";
 
@@ -40,6 +40,16 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
     <svg {...ICON_PROPS} aria-hidden="true">
       <circle cx="10" cy="10" r="7" />
       <path d="M12.8 7.2 11.2 11.2 7.2 12.8 8.8 8.8z" />
+    </svg>
+  ),
+  courses: (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12" />
+    </svg>
+  ),
+  sources: (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <path d="M3 3h4v14H3zM7 5h4v12H7zM11 5l4-1 3 12-4 1z" />
     </svg>
   ),
   engine: (
@@ -67,23 +77,31 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
 };
 
 const GROUP_LABEL = {
-  prepare: "groupPrepare",
-  process: "groupProcess",
+  mobility: "groupMobility",
+  tools: "groupTools",
 } as const;
+
+type SidebarProps = {
+  context: StudentContextSummary | null;
+  navigation: readonly StudentNavItem[];
+};
 
 function SidebarContent({
   context,
+  navigation,
   pathname,
-}: {
-  context: StudentContextSummary | null;
+  onNavigate,
+}: SidebarProps & {
   pathname: string;
+  onNavigate?: () => void;
 }) {
   const t = useTranslations("StudentShell");
-  const contextActive = pathname.startsWith(STUDENT_CONTEXT_PATH);
+  const contextActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
   return (
     <div className="flex min-h-full flex-col gap-6 px-4 pt-7 pb-6">
       <Link
         href={STUDENT_HOME_PATH}
+        onNavigate={onNavigate}
         className="self-start rounded-md px-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Logotipo label={t("logoLabel")} />
@@ -96,13 +114,15 @@ function SidebarContent({
               {t(GROUP_LABEL[group])}
             </p>
             <ul className="flex flex-col gap-0.5">
-              {STUDENT_NAV.filter((item) => item.group === group).map(
-                (item) => {
+              {navigation
+                .filter((item) => item.group === group)
+                .map((item) => {
                   const active = isNavItemActive(pathname, item.href);
                   return (
                     <li key={item.key}>
                       <Link
                         href={item.href}
+                        onNavigate={onNavigate}
                         aria-current={active ? "page" : undefined}
                         className={cn(
                           "flex min-h-10 items-center gap-3 rounded-md border px-2.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -116,8 +136,7 @@ function SidebarContent({
                       </Link>
                     </li>
                   );
-                },
-              )}
+                })}
             </ul>
           </div>
         ))}
@@ -126,6 +145,7 @@ function SidebarContent({
       <div className="mt-auto flex flex-col gap-4 border-t pt-4">
         <Link
           href={STUDENT_CONTEXT_PATH}
+          onNavigate={onNavigate}
           aria-current={contextActive ? "page" : undefined}
           className={cn(
             "flex flex-col gap-0.5 rounded-md border px-3 py-2.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -187,6 +207,7 @@ function SidebarContent({
         </div>
         <Link
           href="/cuenta/seguridad"
+          onNavigate={onNavigate}
           className="px-1 text-sm text-accent-text underline underline-offset-2 hover:text-accent-hover"
         >
           {t("accountSecurity")}
@@ -202,14 +223,26 @@ function SidebarContent({
  * Student frame navigation: a fixed sidebar from 1024 px and a top bar with a
  * modal drawer below it. Both render the same content.
  */
-export function StudentSidebar({
-  context,
-}: {
-  context: StudentContextSummary | null;
-}) {
+export function StudentSidebar(props: SidebarProps) {
   const t = useTranslations("StudentShell");
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+
+  // CSS can hide a modal without releasing the rest of the page from inertness.
+  useEffect(() => {
+    const desktop = sidebar.current;
+    if (!desktop) return;
+    const observer = new ResizeObserver(() => {
+      if (!drawer.current?.open || !desktop.clientWidth) return;
+      drawer.current.close();
+      desktop
+        .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+        ?.focus();
+    });
+    observer.observe(desktop);
+    return () => observer.disconnect();
+  }, []);
 
   // Close the drawer after navigating.
   useEffect(() => {
@@ -281,11 +314,18 @@ export function StudentSidebar({
             </svg>
           </button>
         </div>
-        <SidebarContent context={context} pathname={pathname} />
+        <SidebarContent
+          {...props}
+          pathname={pathname}
+          onNavigate={() => drawer.current?.close()}
+        />
       </dialog>
 
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block">
-        <SidebarContent context={context} pathname={pathname} />
+      <aside
+        ref={sidebar}
+        className="sticky top-0 hidden h-screen w-[248px] shrink-0 overflow-y-auto border-r bg-background lg:block"
+      >
+        <SidebarContent {...props} pathname={pathname} />
       </aside>
     </>
   );

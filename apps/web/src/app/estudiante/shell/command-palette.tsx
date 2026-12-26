@@ -18,11 +18,7 @@ import {
 import { cn } from "../../../lib/utils";
 import { requestEvidenceReveal } from "../_home/reveal";
 import { type Command, type CommandGroup, searchCommands } from "./commands";
-import {
-  STUDENT_CONTEXT_PATH,
-  STUDENT_COURSES_PATH,
-  STUDENT_NAV,
-} from "./navigation";
+import { STUDENT_CONTEXT_PATH, type StudentNavItem } from "./navigation";
 
 /**
  * Command palette of the student area (M6-07, #168): ⌘K or Ctrl+K, or the
@@ -129,9 +125,11 @@ const GROUP_LABEL = {
 function CommandDialog({
   dialog,
   extra,
+  navigation,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   extra: Command[];
+  navigation: readonly StudentNavItem[];
 }) {
   const t = useTranslations("StudentCommands");
   const nav = useTranslations("StudentShell");
@@ -143,11 +141,12 @@ function CommandDialog({
 
   const sectionCommands = useMemo<Command[]>(
     () => [
-      ...STUDENT_NAV.map((item) => ({
+      ...navigation.map((item) => ({
         id: `nav:${item.key}`,
         group: "secciones" as const,
         label: nav(item.key),
         href: item.href,
+        keywords: item.keywords ? t(item.keywords).split(" ") : [],
       })),
       {
         id: "nav:context",
@@ -157,20 +156,13 @@ function CommandDialog({
         keywords: t("contextKeywords").split(" "),
       },
       {
-        id: "nav:courses",
-        group: "secciones",
-        label: t("coursesSection"),
-        href: STUDENT_COURSES_PATH,
-        keywords: t("coursesSectionKeywords").split(" "),
-      },
-      {
         id: "nav:security",
         group: "secciones",
         label: nav("accountSecurity"),
         href: "/cuenta/seguridad",
       },
     ],
-    [nav, t],
+    [nav, navigation, t],
   );
 
   const sections = useMemo(
@@ -268,7 +260,7 @@ function CommandDialog({
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="min-h-13 grow bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="min-h-13 min-w-0 grow bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <span
           aria-hidden="true"
@@ -354,7 +346,13 @@ function CommandDialog({
   );
 }
 
-export function CommandPaletteProvider({ children }: { children: ReactNode }) {
+export function CommandPaletteProvider({
+  children,
+  navigation,
+}: {
+  children: ReactNode;
+  navigation: readonly StudentNavItem[];
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [extra, setExtra] = useState<Command[]>([]);
 
@@ -391,7 +389,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   return (
     <PaletteContext.Provider value={value}>
       {children}
-      <CommandDialog dialog={dialog} extra={extra} />
+      <CommandDialog dialog={dialog} extra={extra} navigation={navigation} />
     </PaletteContext.Provider>
   );
 }

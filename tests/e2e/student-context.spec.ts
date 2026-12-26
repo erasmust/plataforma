@@ -567,6 +567,13 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
 
       await page.getByRole("button", { name: "Guardar perfil" }).click();
       await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
+      const sources = page
+        .getByRole("navigation", { name: "Principal" })
+        .getByRole("link", { name: "Fuentes" });
+      await expect(sources).toHaveAttribute(
+        "href",
+        `/catalogo/${uniAId}/${degreeA1Id}`,
+      );
       await expect(
         page.locator('main [role="status"][data-slot="alert"]'),
       ).toContainText("Hemos guardado tu perfil.");
@@ -601,6 +608,19 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       ).toContainText("Hemos guardado tu selección de asignaturas.");
       await expect(
         page.getByRole("heading", { name: "Explora tus destinos", level: 1 }),
+      ).toBeVisible();
+
+      // The palette uses the same public degree as the profile's sidebar.
+      await page.keyboard.press("ControlOrMeta+k");
+      const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
+      await palette.getByRole("combobox").fill("fuentes");
+      await palette.getByRole("combobox").press("Enter");
+      await expectPath(page, `/catalogo/${uniAId}/${degreeA1Id}`);
+      await expect(
+        page.getByRole("heading", {
+          name: `Grado Alfa Uno ${suffix}`,
+          level: 1,
+        }),
       ).toBeVisible();
 
       // Open «Mi perfil»: shows saved course summary without stealing focus to delete.
@@ -663,6 +683,10 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         page.getByRole("heading", { name: "Mi perfil", level: 1 }),
       ).toBeVisible();
       const changedDegree = await page.request.get("/api/estudiante/contexto");
+      await expect(sources).toHaveAttribute(
+        "href",
+        `/catalogo/${uniAId}/${degreeA2Id}`,
+      );
       expect(changedDegree.status()).toBe(200);
       expect((await changedDegree.json()).context).toMatchObject({
         degreeId: degreeA2Id,
@@ -744,6 +768,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       // option), cancelling returns focus to Borrar mi perfil without firing
       // DELETE, and explicit keyboard confirmation still deletes the profile.
       await verifyInlineDeleteKeyboardFocus(page, { confirmDelete: true });
+      await expect(sources).toHaveAttribute("href", "/catalogo");
       await expect(page).toHaveTitle(/Mi perfil/);
       await checkAxe(page);
 
