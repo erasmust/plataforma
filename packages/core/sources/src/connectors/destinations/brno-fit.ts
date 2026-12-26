@@ -1,5 +1,8 @@
 import { type HTMLElement, NodeType, parse } from "node-html-parser";
-import { projectHtmlEvidence } from "../../extraction/extractor.ts";
+import {
+  extractDocument,
+  projectHtmlEvidence,
+} from "../../extraction/extractor.ts";
 import { parseHtmlCreditValue } from "../../extraction/html-credit-values.ts";
 import { explicitLanguageList } from "../../extraction/html-declarations.ts";
 import {
@@ -32,6 +35,7 @@ const summaryCode = {
   css: ".b-detail__summary > .b-detail__annot > .b-detail__annot-item:first-child",
   accepts: isSummaryAbbreviation,
 };
+const DEDICATED_CODE = "[data-field='code'], .course-abbr, .course-code";
 
 // Only the first slot of the complete FIT summary identifies an abbreviation.
 // Check the same structure before and after redaction so removing a staff
@@ -138,7 +142,7 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
           /^(?:abbreviation|course\s+code|code|short\s+name|abbr\.?)$/i,
       },
       { selector: summaryCode, valuePattern: ABBREVIATION },
-      { selector: "[data-field='code'], .course-abbr, .course-code" },
+      { selector: DEDICATED_CODE },
     ],
     title: [
       { labelPattern: /^(?:course\s+)?(?:title|name)$/i },
@@ -204,9 +208,8 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   criticalFields: ["code", "title", "credits", "contents"],
 };
 
-// AR-13: losing the summary structure can change the code decision without
-// changing the visible text. Keep only the validated slot, never a DOM path.
-function normalizeBrnoFit({ bytes, contentType }: NormalizeInput) {
+// AR-13: the same visible text may lose the summary or dedicated code selector.
+async function normalizeBrnoFit({ bytes, contentType }: NormalizeInput) {
   try {
     const profile = brnoFitExtractionProfile;
     const parsed = parseHtmlDocument(
@@ -223,19 +226,43 @@ function normalizeBrnoFit({ bytes, contentType }: NormalizeInput) {
       .join("\n");
     const projection = projectHtmlEvidence(text, document, profile, parsed);
     if (!projection.text && !projection.partial) return null;
-    const codes = parsed.querySelectorAll(summaryCode);
-    const visible = codes
-      .map((hit) => hit.text)
-      .filter((code) => text.includes(code));
     const lines = projection.text
       .split("\n")
       .map((line) => normalizeLine(line))
       .filter(Boolean);
-    if (visible.length) lines.push(JSON.stringify({ summaryCodes: visible }));
-    return {
-      text: lines.join("\n"),
-      partial: projection.partial || visible.length !== codes.length,
-    };
+    const summary = parsed.querySelectorAll(summaryCode);
+    const dedicated = parsed.querySelectorAll(DEDICATED_CODE);
+    let partial = projection.partial;
+    if (summary.length || dedicated.length) {
+      // Reuse the extractor's redaction, placeholder and conflict decisions.
+      // Selector hits alone can still contain inline contacts or rejected codes.
+      const { fields, qualityReport } = await extractDocument(
+        { bytes, contentType },
+        profile,
+      );
+      const code = fields.code;
+      const hits = [...summary, ...dedicated];
+      partial ||= hits.some((hit) => !text.includes(hit.text));
+      if (
+        qualityReport.reasons.includes("doubtful:code:multiple_course_codes")
+      ) {
+        lines.push(JSON.stringify({ multipleCourseCodes: true }));
+      } else if (code) {
+        const start = text.indexOf(code);
+        if (start < 0) partial = true;
+        else {
+          const agrees = (hit: { text: string }) =>
+            hit.text.toUpperCase() === code.toUpperCase();
+          if (summary.some(agrees))
+            lines.push(JSON.stringify({ summaryCodes: [code] }));
+          // Identify the accepted value in the clean text without copying
+          // arbitrary selector content, IDs or DOM paths into the marker.
+          if (dedicated.some(agrees))
+            lines.push(JSON.stringify({ dedicatedCode: [start, code.length] }));
+        }
+      }
+    }
+    return { text: lines.join("\n"), partial };
   } catch {
     return null;
   }
@@ -250,8 +277,8 @@ export const brnoFitConnector: SourceConnector<typeof BRNO_FIT_CONNECTOR_ID> =
     legalNoticeUrl: BRNO_FIT_LEGAL_NOTICE_URL,
     normalizer: {
       version: BRNO_FIT_NORMALIZER_VERSION,
-      normalize: (input) => normalizeBrnoFit(input)?.text ?? null,
-      normalizeForCapture: async (input) => normalizeBrnoFit(input),
+      normalize: async (input) => (await normalizeBrnoFit(input))?.text ?? null,
+      normalizeForCapture: normalizeBrnoFit,
     },
     extractionProfile: brnoFitExtractionProfile,
   });

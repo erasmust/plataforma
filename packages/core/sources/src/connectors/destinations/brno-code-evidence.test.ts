@@ -139,6 +139,21 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     },
   );
 
+  it("tracks which visible value is selected without copying it into the marker", async () => {
+    const { normalizer } = brnoFitConnector;
+    const first = `${dedicated("SYN_A")}<span>SYN_B</span>`;
+    const second = `${dedicated("SYN_A", "")}<span data-field="code">SYN_B</span>`;
+    expect((await extract(first)).fields.code).toBe("SYN_A");
+    expect((await extract(second)).fields.code).toBe("SYN_B");
+    const a = await normalizer.normalize(card(first));
+    const b = await normalizer.normalize(card(second));
+    expect(a).not.toBe(b);
+    for (const text of [a, b]) {
+      expect(text?.match(/SYN_[AB]/g)).toEqual(["SYN_A", "SYN_B"]);
+      expect(text).not.toMatch(/data-field|nth-child|nth-of-type/);
+    }
+  });
+
   it("does not promote a redacted selector or a placeholder to code evidence", async () => {
     const { normalizer } = brnoFitConnector;
     for (const value of ["Lecturer: SyntheticStaff", "TBD"]) {
