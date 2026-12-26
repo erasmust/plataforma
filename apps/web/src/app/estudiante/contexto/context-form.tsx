@@ -21,6 +21,7 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { Icon } from "../_home/icons";
 import {
   ACADEMIC_YEAR_OTHER,
   applyDegreeChange,
@@ -38,8 +39,10 @@ import {
   needsDegreeChangeConfirmation,
   needsUniversityChangeConfirmation,
   PROFILE_STEP_KEYS,
+  type PresetLanguage,
   type ProfileDraft,
   type ProfileStep,
+  parseCustomLanguages,
   type StepValidationError,
   suggestedAcademicYears,
   validateStep,
@@ -50,6 +53,7 @@ import {
   PrivacySection,
   ProfileAnswers,
   ProfileCourses,
+  ProfileLanguages,
   TOUCH_LINK_CLASS,
 } from "./profile-sections";
 import { buildProfileSummaryRows } from "./profile-summary";
@@ -383,9 +387,10 @@ export function StudentContextForm({
     navigateStage("profile");
   }
 
-  async function handleSaveProfile() {
+  /** `inPlace`: a change made on the profile itself, which keeps the focus. */
+  async function saveProfile(answers: ProfileDraft, inPlace = false) {
     if (submitting || deleting) return;
-    const payload = buildContextPayload(draft);
+    const payload = buildContextPayload(answers);
     if (!payload) {
       setSaveErrors({ summary: t("errorInvalid") });
       return;
@@ -411,6 +416,7 @@ export function StudentContextForm({
       if ("error" in result) {
         setSaveConflict(result.error === "errorConflict");
         setSaveErrors({ summary: t(result.error) });
+        if (inPlace && saved) setDraft(draftFromContext(saved, yearPresets));
         setSubmitting(false);
         return;
       }
@@ -428,12 +434,25 @@ export function StudentContextForm({
       }
 
       setStatusMessage(t("saveSuccess"));
-      navigateStage("profile");
+      if (!inPlace) navigateStage("profile");
       router.refresh();
     } catch {
       setSaveErrors({ summary: t("errorGeneric") });
+      if (inPlace && saved) setDraft(draftFromContext(saved, yearPresets));
       setSubmitting(false);
     }
+  }
+
+  function handleToggleLanguage(language: PresetLanguage) {
+    const on = draft.selectedLanguages.includes(language);
+    const answers = {
+      ...draft,
+      selectedLanguages: on
+        ? draft.selectedLanguages.filter((l) => l !== language)
+        : [...draft.selectedLanguages, language],
+    };
+    setDraft(answers);
+    void saveProfile(answers, true);
   }
 
   async function handleDelete() {
@@ -513,6 +532,7 @@ export function StudentContextForm({
     <div className="space-y-6">
       <nav
         aria-label={t("breadcrumbLabel")}
+        hidden={screen === "profile"}
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
         <Link href="/estudiante" className={CRUMB_CLASS}>
@@ -685,18 +705,35 @@ export function StudentContextForm({
             </aside>
           </div>
         ) : (
-          <div className="max-w-[960px] space-y-7">
-            <header>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                {screen === "profile"
-                  ? t("profileTitle")
-                  : saved
-                    ? t("reviewEditedTitle")
-                    : t("reviewTitle")}
-              </h1>
-              <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
-                {screen === "profile" ? t("profileLead") : t("reviewLead")}
-              </p>
+          <div className="mx-auto max-w-[1080px] space-y-9">
+            <header className="flex items-start gap-[18px]">
+              {screen === "profile" ? (
+                <span
+                  aria-hidden="true"
+                  className="grid size-16 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text"
+                >
+                  <Icon name="user" size={28} />
+                </span>
+              ) : null}
+              <div className="min-w-0">
+                <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                  {screen === "profile"
+                    ? t("profileTitle")
+                    : saved
+                      ? t("reviewEditedTitle")
+                      : t("reviewTitle")}
+                </h1>
+                {screen === "profile" ? (
+                  <p className="mt-1 leading-normal text-pretty wrap-anywhere text-muted-foreground">
+                    <span className="block">{summaryRows[1]?.value}</span>
+                    <span className="block">{summaryRows[0]?.value}</span>
+                  </p>
+                ) : (
+                  <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+                    {t("reviewLead")}
+                  </p>
+                )}
+              </div>
             </header>
 
             {saveErrors ? (
@@ -715,6 +752,22 @@ export function StudentContextForm({
                   </Button>
                 ) : null}
               </div>
+            ) : null}
+
+            {saved && screen === "profile" ? (
+              <>
+                <ProfileLanguages
+                  selected={draft.selectedLanguages}
+                  others={
+                    draft.otherLanguageEnabled
+                      ? parseCustomLanguages(draft.otherLanguageText)
+                      : []
+                  }
+                  onToggle={handleToggleLanguage}
+                  busy={busy}
+                />
+                <ProfileCourses courses={savedSelectedCourses} />
+              </>
             ) : null}
 
             <ProfileAnswers
@@ -749,22 +802,18 @@ export function StudentContextForm({
                 <Button
                   type="button"
                   size="lg"
-                  onClick={handleSaveProfile}
+                  onClick={() => saveProfile(draft)}
                   disabled={busy}
                 >
                   {submitting ? t("savingButton") : t("saveButton")}
                 </Button>
               </div>
             ) : null}
-
-            {saved && screen === "profile" ? (
-              <ProfileCourses courses={savedSelectedCourses} />
-            ) : null}
           </div>
         )}
       </div>
 
-      <div className="max-w-[960px] pt-1">
+      <div className="mx-auto max-w-[1080px] border-t pt-9">
         <PrivacySection>
           {saved && screen === "profile" ? (
             <div className="mt-6 space-y-3">
