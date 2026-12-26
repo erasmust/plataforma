@@ -33,6 +33,10 @@ const titles: HtmlCreditRule[] = [
     htmlCreditFormat: "unit_required",
     defaultCreditSystem: "hp",
     creditMarker: units,
+    titleEvidence: {
+      selector: ".primary-title",
+      labelPattern: /^course title$/i,
+    },
   },
 ];
 const rows: HtmlCreditRule[] = [
@@ -55,6 +59,7 @@ const pair = (text: string, label = "Credits") =>
 const section = (text: string) => `<h2>ECTS Credits</h2>${text}`;
 const title = (text: string) =>
   `<h1>COURSE SYLLABUS</h1>Synthetic Web, ${text}`;
+const details = "<h2>Details</h2><p>Course title: Synthetic Web</p>";
 const row = (label: string, text: string) =>
   `<table><tr><td>${label}</td><td>${text}</td></tr></table>`;
 const annotation = (text: string) => `<span class="annotation">${text}</span>`;
@@ -187,7 +192,8 @@ describe("source order and literal evidence", () => {
   it("recognizes both title languages, including direct text and decimal commas", () => {
     const result = select(
       title("7,50 hp") +
-        "<p>Fiction, 7.5 högskolepoäng</p><p>Valid From: Jan 18, 2027</p>",
+        "<p>Fiction, 7.5 högskolepoäng</p><p>Valid From: Jan 18, 2027</p>" +
+        details,
       titles,
     );
     expect(result.credits).toEqual({
@@ -198,7 +204,7 @@ describe("source order and literal evidence", () => {
     expect(result.quotes).toEqual(["7,50 hp", "7.5 högskolepoäng"]);
   });
   it("keeps a split title and a decimal-comma row distinct", () => {
-    const body = `${title("7.5")}<p>credits</p>${pair("7,50 hp")}`;
+    const body = `${title("7.5")}<p>credits</p>${pair("7,50 hp")}${details}`;
     expect(select(body, titles)).toMatchObject({
       credits: { raw: "7.5\ncredits", value: "7.5", system: "hp" },
       quotes: ["7.5\ncredits", "7,50 hp"],
@@ -224,6 +230,96 @@ describe("source order and literal evidence", () => {
   });
 });
 
+describe("independent title evidence", () => {
+  const heading = "<h1>Course syllabus</h1>";
+  const primary = (line: string) => `<p class="primary-title">${line}</p>`;
+
+  it("does not derive title authority from a heading and marker rule", () => {
+    const body = heading + primary("Synthetic Web, 7.5 hp") + details;
+    expect(
+      select(body, [
+        {
+          ...single,
+          sectionHeadingPattern: /^course syllabus$/i,
+          creditMarker: units,
+          defaultCreditSystem: "hp",
+        },
+      ]),
+    ).toMatchObject({ credits: null, quotes: [] });
+  });
+  it.each(["For illustrative purposes, 8 hp", "Synthetic Subject, 7,25 hp"])(
+    "requires a separate title anchor for %s",
+    (line) => {
+      const body = `${heading}<p>${line}</p>`;
+      expect(select(body, titles)).toMatchObject({ credits: null, quotes: [] });
+      expect(select(body + details, titles)).toMatchObject({
+        credits: null,
+        quotes: [],
+      });
+    },
+  );
+  it("uses a designated header alone and retains the original decimal", () => {
+    const body = heading + primary("Synthetic Subject, 7,25 hp");
+    const result = select(body, titles);
+    expect(result.credits).toEqual({
+      value: "7.25",
+      system: "hp",
+      raw: "7,25 hp",
+    });
+    expect(result.quotes).toEqual(["7,25 hp"]);
+    expect(result.citations[0]?.locator.startOffset).toBe(
+      "Synthetic Subject, ".length,
+    );
+  });
+  it("takes the complete suffix after an explicit title containing a comma", () => {
+    const body = `${heading}<p>Topics, II, 7,50 / 10 credits</p>
+      <h2>Details</h2>${pair("Topics, II", "Course title")}`;
+    expect(select(body, titles)).toMatchObject({
+      credits: null,
+      reason: "unparseable_credits",
+      quotes: ["7,50 / 10 credits"],
+    });
+  });
+  it.each([
+    title("7.5 hp") + "<h1>Another course</h1>" + details,
+    title("7.5 hp") + details + pair("Different", "Course title"),
+    title("7.5 hp") +
+      "<h2>Details</h2>" +
+      pair("Synthetic Web test@example.invalid", "Course title"),
+    title("7.5 hp") + "<h2>Example</h2>" + primary("Synthetic Web, 7.5 hp"),
+    title("7.5 hp") + "<p>Example</p>" + primary("Synthetic Web, 7.5 hp"),
+    heading + "<p>Introduction</p><p>Synthetic Web, 7.5 hp</p>" + details,
+  ])("cannot borrow a title for %s", (body) => {
+    expect(select(body, titles)).toMatchObject({ credits: null, quotes: [] });
+  });
+  it.each([
+    "<p>Background text.</p><p>Other, 9 hp</p>",
+    "<p>Example: Other, 9 hp</p>",
+    "<p>Valid From: Jan 18, 2027</p><p>Other, 9 hp</p>",
+    "<h2>Examples</h2><p>Synthetic Web, 9 hp</p>",
+  ])("bounds the bilingual header before %s", (tail) => {
+    const body = heading + primary("Synthetic Web, 7,50 credits") + tail;
+    const result = select(body, titles);
+    expect(result.credits).toEqual({
+      value: "7.50",
+      system: "hp",
+      raw: "7,50 credits",
+    });
+    expect(result.quotes).toEqual(["7,50 credits"]);
+  });
+  it("keeps a second conflicting declaration in the marked header", () => {
+    const body =
+      heading +
+      primary("Synthetic Web, 7.5 credits") +
+      "<p>Fiction, 10 högskolepoäng</p><p>Other, 9 hp</p>";
+    expect(select(body, titles)).toMatchObject({
+      credits: null,
+      reason: "conflicting_values",
+      quotes: ["7.5 credits", "10 högskolepoäng"],
+    });
+  });
+});
+
 describe("complete declarations", () => {
   it.each([
     [pair("5") + pair("3", "ECTS credits"), rules, ["5", "3"]],
@@ -236,7 +332,7 @@ describe("complete declarations", () => {
     [section("<p>5 ECTS</p><p>+ 3 ECTS</p>"), rules, ["5 ECTS\n+ 3 ECTS"]],
     [pair("5<br>+ 3 ECTS"), rules, ["5\n+ 3 ECTS"]],
     [
-      `${title("7.5")}<p>+ 2 hp</p>${pair("7.5")}`,
+      `${title("7.5")}<p>+ 2 hp</p>${pair("7.5")}${details}`,
       titles,
       ["7.5\n+ 2 hp", "7.5"],
     ],
@@ -246,16 +342,20 @@ describe("complete declarations", () => {
       rules,
       ["5 credits", "6 credits"],
     ],
-    [title("7.5 credits") + pair("10"), titles, ["7.5 credits", "10"]],
     [
-      `${title("7.5 credits")}<p>+ 2.5 hp</p>`,
+      title("7.5 credits") + pair("10") + details,
+      titles,
+      ["7.5 credits", "10"],
+    ],
+    [
+      `${title("7.5 credits")}<p>+ 2.5 hp</p>${details}`,
       titles,
       ["7.5 credits\n+ 2.5 hp"],
     ],
-    [title("7,5 / 10 credits"), titles, ["7,5 / 10 credits"]],
-    [title("7.5 credits + 2.5 hp"), titles, ["7.5 credits + 2.5 hp"]],
+    [title("7,5 / 10 credits") + details, titles, ["7,5 / 10 credits"]],
+    [title("7.5 credits + 2.5 hp") + details, titles, ["7.5 credits + 2.5 hp"]],
     [
-      `${title("7.5 credits")}<p>Synthetic, 10 högskolepoäng</p>`,
+      `${title("7.5 credits")}<p>Synthetic, 10 högskolepoäng</p>${details}`,
       titles,
       ["7.5 credits", "10 högskolepoäng"],
     ],
@@ -557,7 +657,7 @@ describe("integrity", () => {
   it.each([
     row("Number of ECTS credits", "−4 ECTS"),
     annotation("−5 credits"),
-    title("−7.5 hp"),
+    title("−7.5 hp") + details,
   ])("does not lose the negative sign in %s", (body) => {
     expect(select(body, [...rows, ...rules, ...titles])).toMatchObject({
       credits: null,
