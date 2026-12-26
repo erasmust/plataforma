@@ -98,6 +98,22 @@ describe("FU-09 programme boundaries", () => {
         row("Note", "MARKER"),
     ],
     [
+      "group under an inline heading",
+      header,
+      spanning("<span>Faculty contacts</span><p>Group A</p>") +
+        row("Note", "MARKER"),
+    ],
+    [
+      "a mixed staff header",
+      header,
+      row("Faculty contact", "Staff ID") + row("Note", "MARKER"),
+    ],
+    [
+      "an unlabelled continuation of a course title",
+      header,
+      data("Programme A", "045678 - Synthetic module<br>MARKER"),
+    ],
+    [
       "standalone heading",
       header,
       spanning("<h3>Course staff</h3>") + spanning("MARKER Fictitious"),
