@@ -295,6 +295,16 @@ describe("motorBlocks (M6-09, block 3)", () => {
     },
   );
 
+  it("opens the block that covers a course asked for by the course", () => {
+    const view = motorBlocks(input({ selected: "curso-est" }));
+    expect(view?.detail).toMatchObject({
+      kind: "bloque",
+      blockId: "b0",
+      courseIds: ["est"],
+    });
+    expect(view?.rows.filter((row) => row.selected)).toHaveLength(1);
+  });
+
   it("says «sin candidata» only of a course that was read and evaluated", () => {
     const shown = (result: "sin_candidata" | "sin_evaluar" | "sin_leer") =>
       shownStatus({ kind: "sin_bloque", result });
@@ -320,6 +330,7 @@ describe("motorBlocks (M6-09, block 3)", () => {
       )?.detail,
     ).toEqual({
       kind: "sin_bloque",
+      courseIds: ["ia"],
       result: "sin_candidata",
       course: "Inteligencia Artificial",
       destination: "Bolonia",

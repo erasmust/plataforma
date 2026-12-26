@@ -14,12 +14,17 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { HomeNotice } from "../../_home/home-proposal";
-import { motorBlocks, proposalChecks } from "../_motor/blocks";
+import {
+  type ExplorerData,
+  loadExplorer,
+} from "../../comparar/_explorer/load-explorer";
+import { PAGE } from "../../comparar/_explorer/page-class";
+import { motorBlocks, proposalChecks, shownStatus } from "../_motor/blocks";
 import { motorReview } from "../_motor/changes";
 import { motorHeader } from "../_motor/header";
 import { MotorBlocksView } from "../_motor/motor-blocks";
 import { MotorCommands } from "../_motor/motor-commands";
-import { MotorHeaderView } from "../_motor/motor-header";
+import { MotorFacts, MotorQuestion } from "../_motor/motor-header";
 import { MotorPipelineView, MotorStepsView } from "../_motor/motor-pipeline";
 import { MotorReviewBand } from "../_motor/motor-review";
 import {
@@ -29,6 +34,7 @@ import {
 } from "../_motor/motor-states";
 import { verifiedOriginCoverage } from "../_motor/origin-coverage";
 import { motorPipeline } from "../_motor/pipeline";
+import { ReanalyzeButton } from "../_motor/reanalyze-button";
 import { AnalysisProgressWatcher } from "../analysis-progress-watcher";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,7 +69,7 @@ export default async function StudentAnalysisDetailPage({
   return (
     <Suspense
       fallback={
-        <div role="status">
+        <div role="status" className={PAGE}>
           <span className="sr-only">{t("loading")}</span>
           <MotorSkeleton />
         </div>
@@ -88,6 +94,7 @@ async function AnalysisDetail({
   searchParams: DetailPageProps["searchParams"];
 }) {
   const { bloque } = await searchParams;
+  const tm = await getTranslations("StudentMotor");
   const editionIds = new Set<string>();
   const fragmentIds = new Set<string>();
   for (const block of analysis.blocks) {
@@ -100,17 +107,24 @@ async function AnalysisDetail({
     if (change.kind === "course_edition_superseded")
       editionIds.add(change.previousVersionId);
 
-  const [institutions, blockEditions, fragments, contextResult, draftsResult] =
-    await Promise.all([
-      listInstitutionsByIds([
-        analysis.originInstitutionId,
-        analysis.destinationInstitutionId,
-      ]),
-      listEditionSnapshotsByIds([...editionIds]),
-      listFragmentsByIds([...fragmentIds]),
-      getStudentContext(actor),
-      listProposalDrafts(actor),
-    ]);
+  const [
+    institutions,
+    blockEditions,
+    fragments,
+    contextResult,
+    draftsResult,
+    explorer,
+  ] = await Promise.all([
+    listInstitutionsByIds([
+      analysis.originInstitutionId,
+      analysis.destinationInstitutionId,
+    ]),
+    listEditionSnapshotsByIds([...editionIds]),
+    listFragmentsByIds([...fragmentIds]),
+    getStudentContext(actor),
+    listProposalDrafts(actor),
+    loadExplorer(actor),
+  ]);
   const context = contextResult.ok ? contextResult.context : null;
   // A chosen course without a block is proven by the edition the analysis
   // recorded as input; those snapshots are read only when there is one.
@@ -217,70 +231,173 @@ async function AnalysisDetail({
   const review = motorReview({ analysis, editions });
   const checks = proposalChecks(analysis);
   const running = analysis.status === "queued" || analysis.status === "running";
+  const destinationName = destinationRecord?.name ?? "";
+  const others = await otherDestinations({
+    explorer,
+    currentId: analysis.destinationInstitutionId,
+    courseId: blocks?.detail?.courseIds[0] ?? null,
+  });
   const row = blocks?.rows.find((r) => r.selected);
-  const canAdd =
-    blocks?.detail?.kind === "bloque" && blocks.detail.add !== null;
+  const status = row ? shownStatus(row) : null;
+  const now = new Date();
+  const reanalyze = (main: boolean) =>
+    header.reanalyze ? (
+      <ReanalyzeButton
+        destinationId={header.reanalyze.destinationId}
+        currentId={analysis.id}
+        main={main}
+      />
+    ) : null;
 
   return (
-    <div className="flex flex-col gap-8">
-      <MotorHeaderView
-        header={header}
-        courses={row ? (row.kind === "bloque" ? row.origin : [row.course]) : []}
-        // One filled button per page: a stale or failed analysis is asked
-        // for again, then the block in view is added, then the proposal.
-        mainAction={
-          analysis.status === "needs_review" || analysis.status === "failed"
-            ? "reanalyze"
-            : canAdd
-              ? null
-              : "proposal"
-        }
-        analysisId={analysis.id}
-        now={new Date()}
-      />
-
-      {review && review.length > 0 ? (
-        <MotorReviewBand
-          items={review}
-          origin={originRecord?.name ?? ""}
-          destination={destinationRecord?.name ?? ""}
-        />
-      ) : null}
-
-      {running ? (
-        <div className="flex flex-col divide-y rounded-lg border bg-surface">
-          <AnalysisProgressWatcher
-            analysisId={analysis.id}
-            initialStatus={analysis.status}
-          />
-          <MotorStepsView />
-        </div>
-      ) : null}
-      {analysis.status === "failed" ? <MotorFailed /> : null}
-
+    <div className={`${PAGE} gap-[26px]`}>
       {blocks ? (
         <MotorBlocksView
           view={blocks}
           origin={originRecord?.name ?? ""}
-          destination={destinationRecord?.name ?? ""}
+          destination={destinationName}
+          headline={header.headline}
+          destinations={[
+            {
+              id: analysis.destinationInstitutionId,
+              name: destinationName,
+              href: row?.href ?? `/estudiante/analisis/${analysis.id}`,
+              current: true,
+              review: row?.kind === "bloque" && row.review,
+              status:
+                status === null || status === "sin_leer"
+                  ? "sin_analisis"
+                  : status,
+            },
+            ...others.map((d) => ({ ...d, current: false })),
+          ]}
+          // Only when this one has nothing firm to offer.
+          elsewhere={
+            status === "recomendada"
+              ? []
+              : others.filter((d) => d.recommended).slice(0, 4)
+          }
+          notice={
+            review && review.length > 0 ? (
+              <MotorReviewBand
+                items={review}
+                origin={originRecord?.name ?? ""}
+                destination={destinationName}
+              >
+                {reanalyze(true)}
+              </MotorReviewBand>
+            ) : null
+          }
         />
+      ) : (
+        <MotorQuestion
+          headline={header.headline}
+          blocks={null}
+          courses={[]}
+          destinations={[]}
+        />
+      )}
+
+      {running ? (
+        <>
+          <MotorFacts header={header} now={now} />
+          <div className="flex flex-col divide-y rounded-lg border bg-surface">
+            <AnalysisProgressWatcher
+              analysisId={analysis.id}
+              initialStatus={analysis.status}
+            />
+            <MotorStepsView />
+          </div>
+        </>
+      ) : null}
+      {analysis.status === "failed" ? (
+        <>
+          <MotorFacts header={header} now={now}>
+            {reanalyze(true)}
+          </MotorFacts>
+          <MotorFailed />
+        </>
       ) : null}
 
       {blocks ? (
         <MotorCommands
           view={blocks}
-          destination={destinationRecord?.name ?? ""}
+          destination={destinationName}
           proposalHref={
             header.proposal?.kind === "abrir" ? header.proposal.href : null
           }
         />
       ) : null}
 
-      <MotorProposalChecks rules={checks.rules} doubts={checks.doubts} />
+      <MotorProposalChecks
+        rules={checks.rules}
+        doubts={checks.doubts}
+        proposal={blocks ? header.proposal : null}
+      />
 
-      {pipeline ? <MotorPipelineView pipeline={pipeline} /> : null}
+      {pipeline ? (
+        <section
+          id="datos"
+          aria-labelledby="datos-titulo"
+          className="flex scroll-mt-16 flex-col gap-6 border-t pt-[22px]"
+        >
+          <h2
+            id="datos-titulo"
+            className="-mb-3 font-display text-[17px] font-bold text-foreground"
+          >
+            {tm("dataTitle")}
+          </h2>
+          <MotorFacts header={header} now={now}>
+            {review && review.length > 0 ? null : reanalyze(false)}
+          </MotorFacts>
+          <MotorPipelineView pipeline={pipeline} />
+        </section>
+      ) : null}
 
       <HomeNotice />
     </div>
   );
+}
+
+/**
+ * The other analysed destinations with what they say of the course in view,
+ * the ones that recommend something first.
+ */
+async function otherDestinations({
+  explorer,
+  currentId,
+  courseId,
+}: {
+  explorer: ExplorerData | null;
+  currentId: string;
+  courseId: string | null;
+}) {
+  if (!explorer) return [];
+  const ids = [...explorer.latest.keys()].filter((id) => id !== currentId);
+  const names = new Map(
+    (await listInstitutionsByIds(ids)).map((i) => [i.id, i.name]),
+  );
+  return ids
+    .flatMap((id) => {
+      const name = names.get(id);
+      if (!name) return [];
+      const cell = explorer.fit.byDestination
+        .get(id)
+        ?.find((c) => c.courseId === courseId);
+      return {
+        id,
+        name,
+        href: cell?.href ?? `/estudiante/analisis/${explorer.latest.get(id)}`,
+        status: cell?.status ?? ("sin_analisis" as const),
+        review: cell?.needsReview ?? false,
+        titles: cell?.titles ?? [],
+        recommended:
+          cell?.status === "recomendada" && !cell.needsReview && !cell.previous,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.recommended) - Number(a.recommended) ||
+        a.name.localeCompare(b.name, "es"),
+    );
 }

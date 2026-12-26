@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import type { ReviewItem, TimelineEntry } from "./changes";
 
 /**
@@ -35,15 +36,18 @@ function GuideIcon() {
   );
 }
 
-/** What changed since the analysis («Volver a analizar» is in the header). */
+/** What changed since the analysis, with the way to bring it up to date. */
 export async function MotorReviewBand({
   items,
   origin,
   destination,
+  children,
 }: {
   items: ReviewItem[];
   origin: string;
   destination: string;
+  /** «Volver a analizar». */
+  children?: ReactNode;
 }) {
   const t = await getTranslations("StudentMotorChanges");
   return (
@@ -76,6 +80,11 @@ export async function MotorReviewBand({
         ))}
       </ul>
       <p className="pl-6 text-sm text-pretty text-ink-2">{t("bandBody")}</p>
+      {children ? (
+        <div className="flex flex-wrap items-center gap-2 pt-1 pl-6">
+          {children}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -99,7 +108,7 @@ export async function BlockTimeline({
     <section aria-labelledby="cambios" className="flex flex-col gap-3">
       <h3
         id="cambios"
-        className="font-display text-lg font-bold text-foreground"
+        className="font-display text-[17px] font-bold text-foreground"
       >
         {t("timelineTitle")}
       </h3>

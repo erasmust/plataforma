@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { Icon } from "./icons";
 import { ProposalMark } from "./status-icon";
 import { BUTTON } from "./ui";
 
@@ -41,6 +42,7 @@ export function AddToProposal({
   destination,
   blockIndex,
   originTitles,
+  main = false,
   children,
 }: {
   add: Add | null;
@@ -49,6 +51,8 @@ export function AddToProposal({
   destination: string;
   blockIndex: number;
   originTitles: string[];
+  /** The main action of the page: a filled button and, once in, its link. */
+  main?: boolean;
   /** Secondary actions beside the button (the engine link). */
   children?: ReactNode;
 }) {
@@ -108,7 +112,7 @@ export function AddToProposal({
 
   return (
     <div className="flex flex-col gap-2.5">
-      {inProposal ? (
+      {inProposal && !main ? (
         <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-medium text-accent-text">
           <span className="inline-flex items-center gap-1.5">
             <ProposalMark />
@@ -131,13 +135,21 @@ export function AddToProposal({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
+        {main && inProposal && draftHref ? (
+          <Button asChild variant="outline" className={`bg-surface ${BUTTON}`}>
+            <Link href={draftHref}>
+              <Icon name="check" />
+              {t("inProposal")}
+            </Link>
+          </Button>
+        ) : null}
         {showAdd ? (
           <Button
             type="button"
             onClick={() => send()}
             disabled={state.kind === "pending"}
             aria-busy={state.kind === "pending"}
-            variant="secondary"
+            variant={main ? "default" : "secondary"}
             className={`h-auto text-left whitespace-normal ${BUTTON}`}
           >
             {state.kind === "pending" ? t("adding") : label}

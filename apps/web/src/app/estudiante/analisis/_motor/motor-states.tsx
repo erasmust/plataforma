@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Button } from "../../../../components/ui/button";
 import type { MotorRule } from "./blocks";
+import type { MotorHeader } from "./header";
 import { DoubtList, RuleList } from "./motor-blocks";
 
 /**
@@ -16,36 +19,22 @@ function Bone({ className }: { className: string }) {
   );
 }
 
-/** The list and the detail in their places, so nothing jumps on arrival. */
+/** The question, its answer and the two guides, so nothing jumps on arrival. */
 export function MotorSkeleton() {
   return (
-    <div
-      aria-hidden="true"
-      className="flex flex-wrap items-start gap-x-10 gap-y-8"
-    >
-      <div className="flex min-w-0 flex-[1_1_270px] flex-col gap-3">
-        <Bone className="h-6 w-36" />
-        <Bone className="h-2 w-full" />
-        <div className="flex flex-col divide-y rounded-lg border bg-surface">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex flex-col gap-2 px-4 py-3">
-              <Bone className="h-3 w-[55%]" />
-              <Bone className="h-4 w-[75%]" />
-              <Bone className="h-3 w-[40%]" />
-            </div>
-          ))}
-        </div>
+    <div aria-hidden="true" className="flex flex-col gap-[26px]">
+      <div className="flex flex-col gap-3">
+        <Bone className="h-8 w-[min(100%,460px)]" />
+        <Bone className="h-8 w-[min(80%,420px)]" />
       </div>
-      <div className="hidden min-w-0 flex-[999_1_540px] flex-col gap-7 md:flex">
-        <div className="flex flex-col gap-3">
-          <Bone className="h-6 w-28" />
-          <Bone className="h-8 w-[60%]" />
-          <Bone className="h-4 w-[85%]" />
-        </div>
-        <div className="grid grid-cols-2 gap-10 rounded-lg border p-5">
-          <Bone className="h-44 w-full" />
-          <Bone className="h-44 w-full" />
-        </div>
+      <div className="flex flex-col gap-3">
+        <Bone className="h-4 w-28" />
+        <Bone className="h-9 w-[min(70%,360px)]" />
+        <Bone className="h-4 w-[min(90%,560px)]" />
+      </div>
+      <div className="-mx-4 grid items-center gap-3.5 bg-background p-3.5 sm:mx-0 sm:rounded-xl sm:px-7 sm:py-[26px] lg:grid-cols-2 lg:gap-[150px]">
+        <div className="h-56 rounded-md border bg-surface" />
+        <div className="h-56 rounded-md border bg-surface" />
       </div>
     </div>
   );
@@ -66,24 +55,43 @@ const subtitle = "font-sans text-base font-semibold tracking-normal";
 export async function MotorProposalChecks({
   rules,
   doubts,
+  proposal,
 }: {
   rules: MotorRule[];
   doubts: { key: string; message: string; href: string | null }[];
+  /** Takes the whole analysis to the proposal, or opens the one there is. */
+  proposal: MotorHeader["proposal"];
 }) {
-  if (rules.length === 0 && doubts.length === 0) return null;
+  if (rules.length === 0 && doubts.length === 0 && !proposal) return null;
+  const tm = await getTranslations("StudentMotor");
   const t = await getTranslations("StudentMotorChanges");
   return (
     <section
       aria-labelledby="propuesta-completa"
-      className="flex flex-col gap-4 border-t pt-7"
+      className="flex flex-col gap-4 border-t pt-[22px]"
     >
-      <h2
-        id="propuesta-completa"
-        className="font-display text-lg font-bold text-foreground"
-      >
-        {t("proposalTitle")}
-      </h2>
-      <div className="grid gap-x-10 gap-y-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))]">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2
+          id="propuesta-completa"
+          className="font-display text-[17px] font-bold text-foreground"
+        >
+          {t("proposalTitle")}
+        </h2>
+        {proposal ? (
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11 bg-surface md:min-h-9"
+          >
+            <Link href={proposal.href}>
+              {tm(
+                proposal.kind === "abrir" ? "proposalOpen" : "proposalCreate",
+              )}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+      <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
         {rules.length > 0 ? (
           <div className="flex flex-col gap-3">
             <h3 className={subtitle}>{t("proposalRules")}</h3>

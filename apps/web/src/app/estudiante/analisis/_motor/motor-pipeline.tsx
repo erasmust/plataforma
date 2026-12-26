@@ -98,12 +98,12 @@ export async function MotorPipelineView({
       : t("readingOffFigure");
   return (
     <section aria-labelledby="pipeline" className="flex flex-col gap-3">
-      <h2
+      <h3
         id="pipeline"
-        className="font-display text-lg font-bold text-foreground"
+        className="font-sans text-base font-semibold tracking-normal text-foreground"
       >
         {t("title")}
-      </h2>
+      </h3>
       <ol
         aria-labelledby="pipeline"
         className="grid gap-x-5 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]"

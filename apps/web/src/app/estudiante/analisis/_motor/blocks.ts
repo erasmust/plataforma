@@ -69,7 +69,10 @@ export type MotorBlocksInput = {
   /** Total origin credits of the student's context (header), if known. */
   originTotal: { credits: string; system: string } | null;
   drafts: readonly Draft[];
-  /** Raw `?bloque=` value. */
+  /**
+   * Raw `?bloque=` value: a block, or a course (`curso-…`), which opens the
+   * block that covers it when there is one.
+   */
   selected: string | null;
 };
 
@@ -164,6 +167,8 @@ export type MotorDetail =
   | {
       kind: "bloque";
       blockId: string;
+      /** Origin courses of the block. */
+      courseIds: string[];
       index: number;
       shape: string | null;
       status: AnalysisBlockStatus;
@@ -193,6 +198,7 @@ export type MotorDetail =
     }
   | {
       kind: "sin_bloque";
+      courseIds: string[];
       result: ReturnType<typeof uncoveredResult>["kind"];
       course: string;
       destination: string;
@@ -277,9 +283,13 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
     ...input.uncovered.map((c) => `${COURSE_PREFIX}${c.courseId}`),
   ];
   // Without a valid `?bloque=`: the first conditional block, else the first row.
+  const covering = blocks.find((b) =>
+    courseIds(b).some((id) => `${COURSE_PREFIX}${id}` === input.selected),
+  );
+  const asked = covering?.id ?? input.selected;
   const selected =
-    input.selected && rowKeys.includes(input.selected)
-      ? input.selected
+    asked && rowKeys.includes(asked)
+      ? asked
       : (blocks.find((b) => statusOf(b) === "condicional")?.id ??
         rowKeys[0] ??
         null);
@@ -346,6 +356,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
       return course
         ? {
             kind: "sin_bloque",
+            courseIds: [course.courseId],
             result: resultFor(course.courseId),
             course: course.title,
             destination: input.destination.name,
@@ -444,6 +455,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
     return {
       kind: "bloque",
       blockId: b.id,
+      courseIds: courseIds(b),
       index: b.blockIndex + 1,
       shape: shapeOf(b),
       status,

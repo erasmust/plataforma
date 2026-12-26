@@ -28,6 +28,8 @@ export type ExplorerData = {
   /** The Explorer for a query, without reading anything again. */
   viewOf: (query: ExplorerQuery) => ExplorerView;
   fit: CourseFit;
+  /** The latest analysis of each destination, whatever its state. */
+  latest: ReadonlyMap<string, string>;
   summary: ExplorerContextSummary;
   /** Country of the student's university, as stored. */
   originCountry: string | null;
@@ -156,6 +158,9 @@ export async function loadExplorer(actor: Actor): Promise<ExplorerData | null> {
         query: forChosenCourses(query, (id) => chosen.has(id)),
       }),
     fit,
+    latest: new Map(
+      latestAnalyses.map((a) => [a.destinationInstitutionId, a.id]),
+    ),
     summary,
     originCountry: originInstitution?.country ?? null,
     unread: {

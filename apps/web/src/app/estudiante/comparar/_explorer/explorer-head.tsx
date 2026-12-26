@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { MenuPopover } from "../../shell/menu-popover";
@@ -8,6 +7,7 @@ import {
   STUDENT_CONTEXT_PATH,
   STUDENT_COURSES_PATH,
 } from "../../shell/navigation";
+import { SentencePart } from "../../shell/sentence-part";
 import {
   EXPLORER_FILTERS,
   type ExplorerContextSummary,
@@ -45,46 +45,6 @@ const EVALUATED = new Set<string>(["recomendada", "condicional", "sin_cubrir"]);
 
 const option = `flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-stone aria-[current=true]:bg-stone data-on:bg-stone md:min-h-[38px] ${FOCUS}`;
 
-function Part({
-  label,
-  set = true,
-  value,
-  children,
-}: {
-  /** Name of the panel. */
-  label: string;
-  /** False while the part does not narrow anything. */
-  set?: boolean;
-  value: string;
-  children: ReactNode;
-}) {
-  return (
-    <MenuPopover
-      label={label}
-      // On a phone the target is taller than the line, which keeps its height.
-      buttonClassName={`group/part -my-1.5 inline cursor-pointer py-1.5 text-left font-semibold ${set ? "text-accent-text" : "text-muted-foreground"} ${FOCUS}`}
-      button={
-        <span
-          className={`inline-block border-b-[1.5px] transition-colors group-hover/part:bg-tint ${set ? "border-accent-text" : "border-border-strong"}`}
-        >
-          {value}
-          <span className="whitespace-nowrap">
-            {"\u2060"}
-            <Icon
-              name="chevron"
-              size={16}
-              strokeWidth={2}
-              className="ml-0.5 inline align-[-2px]"
-            />
-          </span>
-        </span>
-      }
-    >
-      {children}
-    </MenuPopover>
-  );
-}
-
 function PanelHead({ title, body }: { title: string; body: string }) {
   return (
     <div className="px-2.5 pt-2 pb-2">
@@ -120,7 +80,7 @@ async function Sentence({
     <ViewTitle key="table" view="table" sentence>
       {t.rich("sentence", {
         period: () => (
-          <Part
+          <SentencePart
             label={t("periodPanel")}
             value={t("sentencePeriod", {
               length: ["S1", "S2"].includes(summary.period)
@@ -136,10 +96,10 @@ async function Sentence({
               body={t("periodPanelBody")}
             />
             {profile}
-          </Part>
+          </SentencePart>
         ),
         languages: () => (
-          <Part
+          <SentencePart
             label={t("languagePanel")}
             set={english || summary.languages.length > 0}
             value={
@@ -178,10 +138,10 @@ async function Sentence({
               ))}
             </ul>
             {profile}
-          </Part>
+          </SentencePart>
         ),
         must: () => (
-          <Part
+          <SentencePart
             label={t("mustPanel")}
             set={must.length > 0}
             value={
@@ -239,7 +199,7 @@ async function Sentence({
             >
               {t("changeCourses")}
             </Link>
-          </Part>
+          </SentencePart>
         ),
       })}
     </ViewTitle>

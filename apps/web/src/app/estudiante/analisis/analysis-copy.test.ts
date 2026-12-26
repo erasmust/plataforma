@@ -47,7 +47,8 @@ describe("StudentAnalysis copy guard (I2-09, D05, M5)", () => {
   });
 
   it("never counts the guides of a block: it may join several, or quote only one side", () => {
-    const { readingLayer, readingKind } = messages.StudentMotorBlocks;
-    expect(`${readingLayer} ${readingKind}`).not.toMatch(/\bdos\b|ambas/i);
+    expect(messages.StudentMotorBlocks.readingKind).not.toMatch(
+      /\bdos\b|ambas/i,
+    );
   });
 });

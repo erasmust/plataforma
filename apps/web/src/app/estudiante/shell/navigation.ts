@@ -41,6 +41,7 @@ export type StudentNavItem = {
     | "engineKeywords";
 };
 
+export const STUDENT_ENGINE_PATH = "/estudiante/analisis";
 export const STUDENT_DOCUMENTS_PATH = "/estudiante/documentos";
 export const STUDENT_DEADLINES_PATH = "/estudiante/plazos";
 export const STUDENT_SOURCES_PATH = "/catalogo";
@@ -85,7 +86,7 @@ export function studentNavigation(
     },
     {
       key: "engine",
-      href: "/estudiante/analisis",
+      href: STUDENT_ENGINE_PATH,
       parent: "courses",
       keywords: "engineKeywords",
     },
@@ -158,7 +159,11 @@ export function isNavItemActive(pathname: string, href: string): boolean {
 /** Pages that reach every edge and set their own margins. */
 export function isEdgeToEdgePage(pathname: string): boolean {
   const path = normalize(pathname);
-  return path === STUDENT_HOME_PATH || isNavItemActive(path, EXPLORER_PATH);
+  return (
+    path === STUDENT_HOME_PATH ||
+    isNavItemActive(path, EXPLORER_PATH) ||
+    isNavItemActive(path, STUDENT_ENGINE_PATH)
+  );
 }
 
 /**

@@ -929,6 +929,20 @@ html:has(.home-sheet[open]) {
   }
 }
 
+/* The threads of the two guides grow from the student's to the quotes. */
+@media (prefers-reduced-motion: no-preference) {
+  .motor-thread {
+    stroke-dasharray: 1;
+    animation: motor-thread 0.7s ease both;
+  }
+}
+
+@keyframes motor-thread {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-progress {
     animation: none;

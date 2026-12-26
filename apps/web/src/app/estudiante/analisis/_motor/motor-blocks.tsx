@@ -1,36 +1,33 @@
-import type { AnalysisBlockStatus } from "@ea/engine";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AddToProposal } from "../../_home/add-to-proposal";
-import { EvidenceRegion } from "../../_home/evidence-region";
+import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits as credits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
-import {
-  ProposalMark,
-  STATUS_BADGE,
-  STATUS_TEXT,
-  StatusIcon,
-  VERDICT_TEXT,
-  VerdictIcon,
-} from "../../_home/status-icon";
-import { BlockList, DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
+import { Icon } from "../../_home/icons";
+import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
+import { DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
 import {
   type MotorBlocks,
   type MotorCitation,
-  type MotorCourse,
   type MotorDetail,
-  type MotorRow,
   type MotorRule,
   type MotorSide,
   shownStatus,
 } from "./blocks";
+import { CitationThreads } from "./citation-threads";
+import {
+  joinCourses,
+  type MotorDestination,
+  MotorQuestion,
+  StatusDot,
+} from "./motor-header";
 import { BlockTimeline } from "./motor-review";
 
 /**
- * Blocks and detail of the Motor (M6-09, block 3; M6-21): the student's
- * courses on the left and, on the right, the recommendation for the chosen
- * one, its two guides face to face, and the rules and doubts below. On a
- * phone the detail opens in the bottom sheet.
+ * The answer of the Motor (M6-09, M6-25): what to take instead of the chosen
+ * course, its two guides face to face with a thread to every literal quote,
+ * and below them the rules that apply and what is still open.
  */
 
 const KNOWN_REASONS = new Set([
@@ -46,15 +43,6 @@ const linkClass =
 
 /** A link on its own line: a full touch target on a phone. */
 const lineLinkClass = `inline-flex min-h-11 items-center text-sm md:min-h-6 ${linkClass}`;
-
-const sectionTitle = "font-display text-lg font-bold text-foreground";
-
-const captured = new Intl.DateTimeFormat("es-ES", {
-  timeZone: "Europe/Madrid",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 async function ExternalLink({
   href,
@@ -80,246 +68,155 @@ async function ExternalLink({
   );
 }
 
-function CitationNumber({ n }: { n: number }) {
+const sectionTitle = "font-display text-[17px] font-bold text-foreground";
+
+/** What a guide says of a course; what it does not say, said as unknown. */
+async function Datum({
+  known,
+  children,
+}: {
+  known: boolean;
+  children: string;
+}) {
   return (
-    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-border-strong bg-accent-soft font-data text-xs font-semibold text-accent-text">
-      {n}
+    <span className="inline-flex min-h-8 items-center gap-2 text-sm">
+      <span
+        aria-hidden="true"
+        className={`size-2 shrink-0 rounded-full ${known ? "bg-status-recommended-bar" : "border-[1.5px] border-muted-foreground"}`}
+      />
+      <span className={known ? "" : "text-muted-foreground"}>{children}</span>
     </span>
   );
 }
 
-async function StatusPill({
-  status,
+async function QuoteRow({
+  citation,
+  rationale,
+  lang,
 }: {
-  status: AnalysisBlockStatus | "sin_cubrir" | "sin_leer";
+  citation: MotorCitation;
+  rationale: string | null;
+  lang: "origen" | "destino" | null;
 }) {
-  const style = status === "sin_leer" ? "sin_evaluar" : status;
   const t = await getTranslations("StudentMotorBlocks");
   return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[style]}`}
+    <li
+      data-thread-to={lang === "destino" ? citation.n : undefined}
+      className="flex min-h-[46px] flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-3.5 py-2.5 sm:px-[22px]"
     >
-      <span className={STATUS_TEXT[style]}>
-        <StatusIcon status={style} size={12} />
+      <span className="flex min-w-0 flex-[1_1_14rem] flex-col gap-0.5">
+        <q className="leading-snug font-medium wrap-break-word text-foreground [quotes:'«'_'»']">
+          {citation.quotedText}
+        </q>
+        {rationale ? (
+          <span className="text-sm text-pretty wrap-break-word text-muted-foreground">
+            {rationale}
+          </span>
+        ) : null}
       </span>
-      {t("status", { value: status })}
-    </span>
-  );
-}
-
-async function ReviewPill() {
-  const t = await getTranslations("StudentMotorBlocks");
-  return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-status-needs-review-border bg-status-needs-review-bg px-2.5 py-0.5 text-xs font-medium text-status-needs-review">
-      {t("review")}
-    </span>
-  );
-}
-
-const SEGMENT: Record<AnalysisBlockStatus | "sin_cubrir", string> = {
-  recomendada: "bg-status-recommended-bar",
-  condicional: "bg-status-conditional-bar",
-  sin_evaluar: "bg-status-not-evaluated-bar",
-  sin_cubrir: "border border-dashed border-status-not-evaluated-bar",
-};
-
-/**
- * One segment per row, as wide as its credits (never zero: the database
- * rejects it for guides and blocks). The list says the same.
- */
-function CoverageBar({ rows }: { rows: MotorRow[] }) {
-  return (
-    <div aria-hidden="true" className="flex h-2 gap-1">
-      {rows.map((row) => (
-        <span
-          key={row.key}
-          style={{ flexGrow: Number(row.credits.origin) }}
-          className={`basis-0 rounded-sm ${SEGMENT[row.kind === "bloque" ? row.status : "sin_cubrir"]}`}
-        />
-      ))}
-    </div>
-  );
-}
-
-async function Row({ row }: { row: MotorRow }) {
-  const t = await getTranslations("StudentMotorBlocks");
-  const bloque = row.kind === "bloque";
-  const status = shownStatus(row);
-  const style = status === "sin_leer" ? "sin_evaluar" : status;
-  return (
-    <li>
-      <Link
-        href={row.href}
-        scroll={false}
-        data-block-row=""
-        data-select=""
-        data-sheet=""
-        aria-current={row.selected ? "true" : undefined}
-        className={`flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${row.selected ? "bg-accent-soft shadow-[inset_4px_0_0_var(--color-action)]" : "hover:bg-stone"}`}
-      >
-        <span className="text-sm text-muted-foreground">
-          {bloque ? row.origin.join(" + ") : row.course}
-        </span>
-        <span
-          className={`leading-snug font-semibold ${bloque ? "text-foreground" : "text-muted-foreground"}`}
-        >
-          <span className="sr-only">{t("versus")} </span>
-          {bloque ? row.destination.join(" + ") : t("noBlockTag")}
-        </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span
-            className={`inline-flex items-center gap-1.5 font-medium ${STATUS_TEXT[style]}`}
-          >
-            <StatusIcon status={style} />
-            {t("status", { value: status })}
-          </span>
-          <span className="font-data">
-            {bloque
-              ? t("credits", {
-                  origin: credits(row.credits.origin),
-                  destination: credits(row.credits.destination),
-                  system: row.credits.system,
-                })
-              : t("creditsAlone", {
-                  origin: credits(row.credits.origin),
-                  system: row.credits.system,
-                })}
-          </span>
-          {bloque && row.review ? <ReviewPill /> : null}
-          {bloque && row.inProposal ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-accent-text">
-              <ProposalMark />
-              {t("inProposal")}
-            </span>
-          ) : null}
-        </span>
-      </Link>
+      {citation.href ? (
+        <ExternalLink href={citation.href}>{t("sourceLink")}</ExternalLink>
+      ) : null}
     </li>
-  );
-}
-
-/** The literal quote leads; the bar tells the two guides apart. */
-const QUOTE_BAR = {
-  origen: "border-accent-text",
-  destino: "border-coral",
-} as const;
-
-async function Quotes({
-  citations,
-  side,
-}: {
-  citations: MotorCitation[];
-  side?: MotorSide["side"];
-}) {
-  const t = await getTranslations("StudentMotorBlocks");
-  return (
-    <ol className="flex flex-col gap-5">
-      {citations.map((c) => (
-        <li key={c.n} className="flex gap-3">
-          <CitationNumber n={c.n} />
-          <span
-            className={`flex min-w-0 flex-col gap-1 border-l-[3px] pl-3 ${side ? QUOTE_BAR[side] : "border-border-strong"}`}
-          >
-            <blockquote className="text-md leading-snug wrap-break-word text-ink-quote">
-              {t("quote", { text: c.quotedText })}
-            </blockquote>
-            {c.href ? (
-              <span>
-                <ExternalLink href={c.href}>{t("sourceLink")}</ExternalLink>
-              </span>
-            ) : null}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** What the guide says of a course; what it does not say, said as unknown. */
-async function CourseFacts({ course }: { course: MotorCourse }) {
-  const t = await getTranslations("StudentMotorBlocks");
-  return (
-    <span className="text-xs text-muted-foreground">
-      {[
-        t("period", { value: course.period ?? "desconocido" }),
-        course.languages.length
-          ? course.languages.join(", ")
-          : t("languageUnknown"),
-      ].join(" · ")}
-    </span>
   );
 }
 
 async function Guide({
   side,
   institution,
+  rationales,
 }: {
   side: MotorSide;
   institution: string;
+  rationales: ReadonlyMap<number, string>;
 }) {
   const t = await getTranslations("StudentMotorBlocks");
   return (
-    <figure className="m-0 flex min-w-0 flex-col rounded-md border bg-surface">
-      <figcaption className="flex flex-col gap-2 border-b px-4 py-4">
-        <span className="text-xs text-muted-foreground wrap-anywhere">
+    <figure className="relative m-0 min-w-0 rounded-md bg-surface pt-5 pb-2 shadow-[0_0_0_1px_var(--border),0_6px_22px_rgb(14_24_30/0.06)]">
+      <figcaption
+        data-thread-from={side.side === "origen" ? "" : undefined}
+        className="flex flex-col gap-3 px-3.5 pb-3.5 sm:px-[22px]"
+      >
+        <span className="text-sm wrap-anywhere text-muted-foreground">
           {t("side", {
             side: side.side,
             institution: institution || side.institution,
           })}
         </span>
-        <ul className="flex flex-col gap-3">
-          {side.courses.map((course) => (
-            <li key={course.editionId} className="flex flex-col gap-0.5">
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 font-display text-md leading-snug font-bold wrap-break-word text-foreground">
+        {side.courses.map((course) => (
+          <span
+            key={course.editionId}
+            className="-mt-3 flex flex-wrap items-baseline justify-between gap-x-3 not-first-of-type:mt-0"
+          >
+            <span className="min-w-0 font-display text-lg leading-snug font-semibold tracking-[-0.02em] wrap-break-word text-foreground md:text-xl">
+              {course.title}
+            </span>
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {t("creditsAlone", {
+                origin: credits(course.credits),
+                system: course.system,
+              })}
+            </span>
+          </span>
+        ))}
+      </figcaption>
+      {side.citations.length > 0 ? (
+        <ol className="flex flex-col">
+          {side.citations.map((c) => (
+            <QuoteRow
+              key={c.n}
+              citation={c}
+              rationale={rationales.get(c.n) ?? null}
+              lang={side.side}
+            />
+          ))}
+        </ol>
+      ) : (
+        <p className="flex min-h-[46px] items-center border-t px-3.5 py-2.5 text-muted-foreground sm:px-[22px]">
+          {t("noQuote")}
+        </p>
+      )}
+      <ul className="flex flex-col border-t px-3.5 pt-2 pb-1 sm:px-[22px]">
+        {side.courses.map((course, i) => {
+          const guide = side.guides[i];
+          return (
+            <li
+              key={course.editionId}
+              className="flex flex-wrap items-center gap-x-5"
+            >
+              {side.courses.length > 1 ? (
+                <span className="basis-full pt-1 text-xs text-muted-foreground">
                   {course.title}
                 </span>
-                <span className="shrink-0 font-data text-sm font-medium text-foreground">
-                  {t("creditsAlone", {
-                    origin: credits(course.credits),
-                    system: course.system,
-                  })}
+              ) : null}
+              <Datum known={course.languages.length > 0}>
+                {course.languages.length
+                  ? course.languages.join(", ")
+                  : t("languageUnknown")}
+              </Datum>
+              <Datum
+                known={
+                  course.period !== null && course.period !== "desconocido"
+                }
+              >
+                {t("period", { value: course.period ?? "desconocido" })}
+              </Datum>
+              {guide?.href ? (
+                <span className="sm:ml-auto">
+                  <ExternalLink href={guide.href}>
+                    {t("guide", { year: guide.year })}
+                  </ExternalLink>
                 </span>
-              </span>
-              <CourseFacts course={course} />
+              ) : null}
             </li>
-          ))}
-        </ul>
-      </figcaption>
-      <div className="flex-1 px-4 py-4">
-        {side.citations.length > 0 ? (
-          <Quotes citations={side.citations} side={side.side} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("noQuote")}</p>
-        )}
-      </div>
-      {side.guides.some((g) => g.href) ? (
-        <ul className="flex flex-col border-t px-4 py-2">
-          {side.guides.map((g, i) =>
-            g.href ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: one guide per course, in order
-              <li key={i}>
-                <ExternalLink href={g.href}>
-                  {side.guides.length > 1 && side.courses[i]
-                    ? `${side.courses[i].title} · `
-                    : null}
-                  {g.capturedAt
-                    ? t("guideCaptured", {
-                        year: g.year,
-                        date: captured.format(new Date(g.capturedAt)),
-                      })
-                    : t("guide", { year: g.year })}
-                </ExternalLink>
-              </li>
-            ) : null,
-          )}
-        </ul>
-      ) : null}
+          );
+        })}
+      </ul>
     </figure>
   );
 }
 
-/** The two guides, and below them what the reading says links their quotes. */
+/** The two guides, with what the reading says of every quote beside it. */
 async function FaceToFace({
   detail,
   institutions,
@@ -328,96 +225,109 @@ async function FaceToFace({
   institutions: { origen: string; destino: string };
 }) {
   const t = await getTranslations("StudentMotorBlocks");
+  const { reading } = detail;
+  const rationales = new Map(
+    reading.kind === "activa"
+      ? reading.items.map((item) => [item.n, item.rationale])
+      : [],
+  );
   return (
-    <div className="@container rounded-lg bg-stone p-3 sm:p-5">
-      <div className="relative grid gap-3 @xl:grid-cols-2 @xl:gap-10">
-        <span
-          aria-hidden="true"
-          className="absolute top-14 left-1/2 hidden h-0.5 w-10 -translate-x-1/2 items-center justify-between bg-art @xl:flex"
-        >
-          <span className="-ml-1 size-2 rounded-full bg-art" />
-          <span className="-mr-1 size-2 rounded-full bg-art" />
-        </span>
-        {detail.sides.map((side) => (
-          <Guide
-            key={side.side}
-            side={side}
-            institution={institutions[side.side]}
-          />
-        ))}
-      </div>
-      <div className="flex flex-col gap-3 px-1 pt-5 pb-1">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="font-display text-base font-bold text-foreground">
-            {t("readingLayer")}
-          </h3>
-          {/* Without a verified quote there is nothing to vouch for. */}
-          {detail.reading.kind !== "apagada" &&
-          detail.reading.items.length > 0 ? (
-            <p className="text-sm text-pretty text-muted-foreground">
-              {t("readingKind")}
-            </p>
-          ) : null}
+    <section aria-label={t("guidesLabel")} className="flex flex-col gap-3">
+      <div className="@container -mx-4 bg-background p-3.5 sm:mx-0 sm:rounded-xl sm:px-7 sm:py-[26px]">
+        <div className="relative grid items-center gap-3.5 @3xl:grid-cols-2 @3xl:gap-[clamp(70px,15cqi,190px)]">
+          {detail.sides.map((side) => (
+            <Guide
+              key={side.side}
+              side={side}
+              institution={institutions[side.side]}
+              rationales={rationales}
+            />
+          ))}
+          <CitationThreads />
         </div>
-        {detail.reading.kind === "apagada" ? (
-          <p className="text-sm">{t("readingOff")}</p>
-        ) : detail.reading.items.length > 0 ? (
-          <ul className="flex flex-col gap-2 text-sm">
-            {detail.reading.items.map((item) => (
-              <li key={item.n} className="flex gap-3">
-                <CitationNumber n={item.n} />
-                <span className="min-w-0 pt-0.5 wrap-break-word">
-                  {item.rationale}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm">{t("readingNone")}</p>
-        )}
       </div>
-    </div>
+      <p className="text-sm text-pretty text-muted-foreground">
+        {t(
+          reading.kind === "apagada"
+            ? "readingOff"
+            : reading.items.length > 0
+              ? "readingKind"
+              : "readingNone",
+        )}
+      </p>
+    </section>
   );
 }
 
-/** Rule verdicts with their reason, quote and source (rules layer). */
+/** Rules as rows: the verdict in view, its quote and source one tap away. */
 export async function RuleList({ rules }: { rules: MotorRule[] }) {
   const t = await getTranslations("StudentMotorBlocks");
   const te = await getTranslations("StudentHomeEvidence");
   return (
-    <ul className="flex flex-col divide-y">
-      {rules.map((r, i) => (
-        <li
-          // biome-ignore lint/suspicious/noArrayIndexKey: verdicts have no id and keep their order
-          key={`${r.type}:${i}`}
-          className="flex flex-col gap-1 py-3 text-sm first:pt-0 last:pb-0"
-        >
-          <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="font-semibold">
-              {te("ruleType", { value: r.type })}
+    <ul className="flex flex-col">
+      {rules.map((r, i) => {
+        const head = (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">
+                {te("ruleType", { value: r.type })}
+              </span>
+              <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                <span
+                  className={`inline-flex items-center gap-1.5 font-medium ${VERDICT_TEXT[r.verdict]}`}
+                >
+                  <VerdictIcon verdict={r.verdict} />
+                  {te("ruleVerdict", { value: r.verdict })}
+                </span>
+                {r.reason && KNOWN_REASONS.has(r.reason) ? (
+                  <span className="text-pretty">
+                    {te("ruleReason", { value: r.reason })}
+                  </span>
+                ) : null}
+              </span>
             </span>
-            <span
-              className={`inline-flex items-center gap-1.5 font-medium ${VERDICT_TEXT[r.verdict]}`}
-            >
-              <VerdictIcon verdict={r.verdict} />
-              {te("ruleVerdict", { value: r.verdict })}
-            </span>
-          </span>
-          {r.reason && KNOWN_REASONS.has(r.reason) ? (
-            <span>{te("ruleReason", { value: r.reason })}</span>
-          ) : null}
-          {r.quote ? (
-            <span className="wrap-break-word text-muted-foreground">
-              {t("quote", { text: r.quote })}
-            </span>
-          ) : null}
-          {r.href ? (
-            <span>
-              <ExternalLink href={r.href}>{te("ruleSourceLink")}</ExternalLink>
-            </span>
-          ) : null}
-        </li>
-      ))}
+          </>
+        );
+        const row = "flex min-h-16 items-center gap-3 py-2.5";
+        return (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: verdicts have no id and keep their order
+            key={`${r.type}:${i}`}
+            className="border-b last:border-b-0"
+          >
+            {r.quote || r.href ? (
+              <details className="group/rule">
+                <summary
+                  className={`${row} cursor-pointer list-none rounded-sm hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
+                >
+                  {head}
+                  <Icon
+                    name="chevron"
+                    size={18}
+                    className="shrink-0 text-muted-foreground transition-transform group-open/rule:rotate-180 motion-reduce:transition-none"
+                  />
+                </summary>
+                <div className="flex flex-col gap-1 pb-3 text-sm">
+                  {r.quote ? (
+                    <span className="wrap-break-word text-ink-quote">
+                      {t("quote", { text: r.quote })}
+                    </span>
+                  ) : null}
+                  {r.href ? (
+                    <span>
+                      <ExternalLink href={r.href}>
+                        {te("ruleSourceLink")}
+                      </ExternalLink>
+                    </span>
+                  ) : null}
+                </div>
+              </details>
+            ) : (
+              <div className={row}>{head}</div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -454,218 +364,254 @@ export async function DoubtList({
  */
 const DETAIL_STATUS_ID = "detalle-estado";
 
-const detailTitle =
-  "scroll-mt-6 rounded-sm font-display text-[28px] leading-tight font-bold text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-async function BlockDetail({
-  detail,
-  institutions,
-}: {
-  detail: Extract<MotorDetail, { kind: "bloque" }>;
-  institutions: { origen: string; destino: string };
-}) {
+async function Answer({ detail }: { detail: MotorDetail }) {
   const t = await getTranslations("StudentMotorBlocks");
-  const te = await getTranslations("StudentHomeEvidence");
-  const v = detail.verdict;
-  const origin = detail.origin.join(" + ");
+  const block = detail.kind === "bloque" ? detail : null;
+  const v = block?.verdict;
+  const status = shownStatus(detail);
   return (
-    <>
-      <div className="flex flex-col gap-2">
-        <div
-          id={DETAIL_STATUS_ID}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <StatusPill status={detail.status} />
-          {detail.review ? <ReviewPill /> : null}
-          <span className="text-xs text-muted-foreground">
-            {t("blockTag", {
-              index: detail.index,
-              shape: detail.shape ?? "none",
-            })}
-          </span>
-        </div>
-        {/* In the sheet of a phone the question of the page is out of view. */}
-        <p
-          aria-hidden="true"
-          className="text-sm text-muted-foreground md:hidden"
-        >
-          {t("instead", { courses: origin })}
-        </p>
-        <h2
-          id={DETAIL_HEADING_ID}
-          tabIndex={-1}
-          aria-describedby={DETAIL_STATUS_ID}
-          className={detailTitle}
-        >
-          <span className="sr-only">
-            {origin} {t("versus")}{" "}
-          </span>
-          {detail.destination.join(" + ")}
-        </h2>
-        <p className="max-w-[68ch] text-pretty text-foreground">
-          {t(`verdict_${v.kind}`, {
-            checks: "checks" in v ? v.checks : 0,
-            warnings: "warnings" in v ? v.warnings : 0,
-          })}
-        </p>
-      </div>
-
-      {/* Full touch targets on a phone for the shared control of the home. */}
-      <div className="flex flex-col [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center md:[&_a]:min-h-6 [&_button]:min-h-11 md:[&_button]:min-h-10">
-        <AddToProposal
-          add={detail.add}
-          inProposal={detail.inProposal}
-          draftHref={detail.draftHref}
-          destination={institutions.destino}
-          blockIndex={detail.index}
-          originTitles={detail.origin}
-        />
-        {detail.cannotAdd ? (
-          <p className="text-sm text-pretty text-muted-foreground">
-            {t(`cannotAdd_${detail.cannotAdd}`)}
-          </p>
+    <div className="flex min-w-0 flex-[1_1_420px] flex-col">
+      <p
+        id={DETAIL_STATUS_ID}
+        className="flex flex-wrap items-center gap-x-2 text-body font-medium text-foreground"
+      >
+        <StatusDot status={status} className="size-3" />
+        {t("status", { value: status })}
+        {block?.review ? (
+          <span className="text-status-needs-review">· {t("review")}</span>
         ) : null}
-      </div>
-
-      <FaceToFace detail={detail} institutions={institutions} />
-
-      {detail.otherCitations.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <h3 className={sectionTitle}>{t("otherCitations")}</h3>
-          <Quotes citations={detail.otherCitations} />
-        </div>
-      ) : null}
-
-      <div className="grid gap-x-10 gap-y-7 [grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))]">
-        <section aria-labelledby="normas" className="flex flex-col gap-3">
-          <div className="flex flex-col">
-            <h3 id="normas" className={sectionTitle}>
-              {t("rulesLayer")}
-            </h3>
-            <span className="text-xs text-muted-foreground">
-              {t("rulesKind")}
+      </p>
+      <h2
+        id={DETAIL_HEADING_ID}
+        tabIndex={-1}
+        aria-describedby={DETAIL_STATUS_ID}
+        className="mt-2 scroll-mt-20 rounded-sm font-display text-[25px] leading-[1.15] font-semibold tracking-[-0.035em] text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring md:text-[34px]"
+      >
+        {detail.kind === "bloque" ? (
+          <>
+            <span className="sr-only">
+              {joinCourses(detail.origin)} {t("versus")}{" "}
             </span>
-          </div>
-          {detail.rules.length > 0 ? (
-            <RuleList rules={detail.rules} />
-          ) : (
-            <p className="text-sm">{te("noRules")}</p>
-          )}
-        </section>
-        <div className="flex flex-col gap-7">
-          {detail.doubts.length > 0 ? (
-            <section aria-labelledby="dudas" className="flex flex-col gap-3">
-              <h3 id="dudas" className={sectionTitle}>
-                {te("doubtsTitle")}
-              </h3>
-              <DoubtList doubts={detail.doubts} />
-            </section>
-          ) : null}
-          <BlockTimeline
-            entries={detail.timeline}
-            destination={institutions.destino}
-          />
-        </div>
-      </div>
-    </>
+            {joinCourses(detail.destination)}
+          </>
+        ) : (
+          t("noBlockTitle", {
+            course: detail.course,
+            destination: detail.destination,
+          })
+        )}
+      </h2>
+      <p className="mt-1.5 max-w-[62ch] text-[17px] leading-[1.5] text-pretty text-muted-foreground">
+        {detail.kind === "sin_bloque"
+          ? t("noBlockBody", {
+              result: detail.result,
+              destination: detail.destination,
+            })
+          : v
+            ? t(`verdict_${v.kind}`, {
+                checks: "checks" in v ? v.checks : 0,
+                warnings: "warnings" in v ? v.warnings : 0,
+              })
+            : null}
+      </p>
+      {block?.cannotAdd ? (
+        <p className="mt-1.5 max-w-[62ch] text-sm text-pretty text-muted-foreground">
+          {t(`cannotAdd_${block.cannotAdd}`)}
+        </p>
+      ) : null}
+    </div>
   );
 }
+
+/** Other destinations whose current analysis recommends something for it. */
+async function Elsewhere({
+  course,
+  destinations,
+}: {
+  course: string;
+  destinations: MotorElsewhere[];
+}) {
+  const t = await getTranslations("StudentMotorBlocks");
+  return (
+    <section aria-labelledby="otros-destinos" className="flex flex-col gap-3">
+      <h2 id="otros-destinos" className={sectionTitle}>
+        {t("elsewhere", { course })}
+      </h2>
+      <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {destinations.map((d) => (
+          <li key={d.id}>
+            <Link
+              href={d.href}
+              className="group/city flex flex-col rounded-md leading-[1.4] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              <span className="mb-2.5 block aspect-4/3 overflow-hidden rounded-md">
+                <DestinationArt name={d.name} />
+              </span>
+              <span className="font-semibold wrap-break-word text-foreground underline-offset-[3px] group-hover/city:underline">
+                {d.name}
+              </span>
+              <span className="text-sm wrap-break-word text-muted-foreground">
+                {joinCourses(d.titles)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export type MotorElsewhere = {
+  id: string;
+  name: string;
+  href: string;
+  titles: string[];
+};
 
 export async function MotorBlocksView({
   view,
   origin,
   destination,
+  headline,
+  destinations,
+  elsewhere,
+  notice,
 }: {
   view: MotorBlocks;
   origin: string;
   destination: string;
+  headline: Parameters<typeof MotorQuestion>[0]["headline"];
+  destinations: MotorDestination[];
+  elsewhere: MotorElsewhere[];
+  /** What changed since the analysis, between the question and its answer. */
+  notice?: React.ReactNode;
 }) {
   const t = await getTranslations("StudentMotorBlocks");
+  const te = await getTranslations("StudentHomeEvidence");
   const d = view.detail;
+  const block = d?.kind === "bloque" ? d : null;
+  const courses = !d ? [] : d.kind === "bloque" ? d.origin : [d.course];
   const selection = view.rows.find((r) => r.selected)?.key ?? "";
   return (
-    <HomeInteractions className="flex flex-wrap items-start gap-x-10 gap-y-8">
-      <section
-        aria-labelledby="bloques"
-        className="flex min-w-0 flex-[1_1_270px] flex-col gap-3"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 id="bloques" className={sectionTitle}>
-            {t("title")}
-          </h2>
-          {view.coverage ? (
-            <span className="font-data text-xs text-muted-foreground">
-              {view.coverage.total
-                ? t("coverage", {
-                    covered: credits(view.coverage.covered),
-                    total: credits(view.coverage.total),
-                    system: view.coverage.system,
-                  })
-                : t("coverageOnly", {
-                    covered: credits(view.coverage.covered),
-                    system: view.coverage.system,
-                  })}
-            </span>
-          ) : null}
-        </div>
-        {view.rows.length > 0 ? (
-          <>
-            <CoverageBar rows={view.rows} />
-            <BlockList
-              label={t("listLabel", { destination })}
-              className="flex flex-col divide-y overflow-hidden rounded-lg border bg-surface"
-            >
-              {view.rows.map((row) => (
-                <Row key={row.key} row={row} />
-              ))}
-            </BlockList>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        )}
-      </section>
-
+    <HomeInteractions className="flex flex-col gap-[26px]">
+      <MotorQuestion
+        headline={headline}
+        blocks={view}
+        courses={courses}
+        destinations={destinations}
+      />
+      {notice}
+      <DetailFocus selection={selection} />
       {d ? (
-        <EvidenceRegion
-          selection={selection}
-          headingId={DETAIL_HEADING_ID}
-          landmark="section"
-          escapeTo="[data-block-row][aria-current='true']"
-          className="home-evidence min-w-0 flex-[999_1_540px]"
-          innerClassName="flex flex-col gap-7"
+        <section
+          key={selection}
+          aria-labelledby={DETAIL_HEADING_ID}
+          className="home-evidence flex flex-col gap-[26px]"
         >
-          <DetailFocus selection={selection} />
-          {d.kind === "bloque" ? (
-            <BlockDetail
-              detail={d}
-              institutions={{ origen: origin, destino: destination }}
-            />
-          ) : (
-            <div className="flex flex-col items-start gap-2">
-              <div id={DETAIL_STATUS_ID}>
-                <StatusPill status={shownStatus(d)} />
-              </div>
-              <h2
-                id={DETAIL_HEADING_ID}
-                tabIndex={-1}
-                aria-describedby={DETAIL_STATUS_ID}
-                className={detailTitle}
-              >
-                {t("noBlockTitle", {
-                  course: d.course,
-                  destination: d.destination,
-                })}
-              </h2>
-              <p className="max-w-[68ch] text-pretty">
-                {t("noBlockBody", {
-                  result: d.result,
-                  destination: d.destination,
-                })}
-              </p>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
+            <Answer detail={d} />
+            <div className="flex flex-wrap items-end gap-2">
+              {block ? (
+                <AddToProposal
+                  main
+                  add={block.add}
+                  inProposal={block.inProposal}
+                  draftHref={block.draftHref}
+                  destination={destination}
+                  blockIndex={block.index}
+                  originTitles={block.origin}
+                >
+                  <DataLink label={t("dataLink")} />
+                </AddToProposal>
+              ) : (
+                <DataLink label={t("dataLink")} />
+              )}
             </div>
-          )}
-        </EvidenceRegion>
-      ) : null}
+          </div>
+
+          {block ? (
+            <>
+              <FaceToFace
+                detail={block}
+                institutions={{ origen: origin, destino: destination }}
+              />
+              {block.otherCitations.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  <h3 className={sectionTitle}>{t("otherCitations")}</h3>
+                  <ol className="rounded-md border border-t-0">
+                    {block.otherCitations.map((c) => (
+                      <QuoteRow
+                        key={c.n}
+                        citation={c}
+                        rationale={null}
+                        lang={null}
+                      />
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
+              <div className="mt-2 grid gap-x-12 gap-y-7 lg:grid-cols-2">
+                <section
+                  aria-labelledby="normas"
+                  className="flex min-w-0 flex-col gap-2"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <h3 id="normas" className={sectionTitle}>
+                      {t("rulesLayer")}
+                    </h3>
+                    <span className="text-sm text-muted-foreground">
+                      {t("rulesKind")}
+                    </span>
+                  </div>
+                  {block.rules.length > 0 ? (
+                    <RuleList rules={block.rules} />
+                  ) : (
+                    <p className="text-sm">{te("noRules")}</p>
+                  )}
+                </section>
+                <div className="flex min-w-0 flex-col gap-7">
+                  <section
+                    aria-labelledby="dudas"
+                    className="flex flex-col gap-2"
+                  >
+                    <h3 id="dudas" className={sectionTitle}>
+                      {te("doubtsTitle")}
+                    </h3>
+                    {block.doubts.length > 0 ? (
+                      <DoubtList doubts={block.doubts} />
+                    ) : (
+                      <p className="py-2.5 text-muted-foreground">
+                        {t("noDoubts")}
+                      </p>
+                    )}
+                  </section>
+                  <BlockTimeline
+                    entries={block.timeline}
+                    destination={destination}
+                  />
+                </div>
+              </div>
+            </>
+          ) : null}
+          {elsewhere.length > 0 ? (
+            <Elsewhere course={joinCourses(courses)} destinations={elsewhere} />
+          ) : null}
+        </section>
+      ) : (
+        <p className="text-muted-foreground">{t("empty")}</p>
+      )}
     </HomeInteractions>
+  );
+}
+
+/** To the sources of the result, at the foot of the page. */
+function DataLink({ label }: { label: string }) {
+  return (
+    <a
+      href="#datos"
+      className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9"
+    >
+      {label}
+    </a>
   );
 }

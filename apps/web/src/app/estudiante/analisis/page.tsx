@@ -13,6 +13,7 @@ import { AnalyzedAt } from "../_home/analyzed-at";
 import { formatCredits } from "../_home/hero";
 import { HomeNotice } from "../_home/home-proposal";
 import { STATUS_TEXT, StatusIcon } from "../_home/status-icon";
+import { PAGE } from "../comparar/_explorer/page-class";
 import {
   type AnalysisListRow,
   analysisList,
@@ -165,7 +166,7 @@ export default async function StudentAnalysisListPage() {
   );
   const t = await getTranslations("StudentMotorList");
   return (
-    <div className="flex flex-col gap-8">
+    <div className={`${PAGE} gap-8`}>
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-display font-bold text-foreground">
           {t("title")}
