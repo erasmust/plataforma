@@ -124,10 +124,14 @@ function pending(reason: string) {
   return { status: "not_analyzed", reason };
 }
 
+type GuideCitation = NonNullable<
+  OfferEditionData["publications"][number]["citation"]
+>;
+
 function citedGuide(
   field: "title" | "code",
   sourceQuote: string,
-  codeLabel?: string,
+  codeLabel?: GuideCitation["codeLabel"],
 ) {
   const fragments = guide.fragments.map((fragment) =>
     fragment.field === field ? { ...fragment, text: sourceQuote } : fragment,
@@ -496,6 +500,16 @@ describe("D39 reviewed links for exact editions", () => {
       pending("guide_fragment_mismatch"),
     );
   });
+
+  it.each(["Retirada", "Anulada", "Texto"])(
+    "rejects an arbitrary label even when the review repeats it verbatim: %s",
+    (codeLabel) => {
+      const data = citedGuide("code", `${codeLabel} M1.`);
+      for (const row of data.publications)
+        Object.assign(row.citation, { codeLabel });
+      expect(resolve(data)).toEqual(pending("guide_fragment_mismatch"));
+    },
+  );
 
   it.each([
     ["title", "Retirada: Materia de ensayo"],

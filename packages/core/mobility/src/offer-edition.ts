@@ -38,12 +38,18 @@ const versionFields = [
 ] as const;
 type GuideVersion = Pick<EditionSnapshotRecord, (typeof versionFields)[number]>;
 
+// Closed formats for the synthetic trial only. A review cannot define new ones.
+const trialCodeLabels = ["Código", "Clave"] as const;
+type GuideCitation = AssertionEvidenceRef & {
+  codeLabel?: (typeof trialCodeLabels)[number];
+};
+
 // Read the publication and its replacement independently of the candidates.
 // A missing successor in a selection says nothing about current publication.
 type Publication = {
   version: GuideVersion;
   supersededByEditionId: string | null;
-  citation: (AssertionEvidenceRef & { codeLabel?: string }) | null;
+  citation: GuideCitation | null;
 };
 
 // Editorial decision for this specific version of both the offer and the guide.
@@ -111,18 +117,17 @@ function ownsFragments(version: GuideVersion, index: CaptureIndex) {
 function matchesGuideValue(
   version: GuideVersion,
   field: "title" | "code",
-  citation: NonNullable<Publication["citation"]>,
+  citation: GuideCitation,
 ) {
   const value = version[field];
   if (!isSafeCitationText(value)) return false;
   const { sourceQuote, codeLabel } = citation;
   if (sourceQuote === value) return true;
-  // Only the reviewed label may introduce a code. Never infer one from the quote.
   return (
     field === "code" &&
-    !!codeLabel &&
-    /^\p{L}+$/u.test(codeLabel) &&
-    sourceQuote === `${codeLabel} ${value}.`
+    trialCodeLabels.some(
+      (label) => codeLabel === label && sourceQuote === `${label} ${value}.`,
+    )
   );
 }
 
