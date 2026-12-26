@@ -87,6 +87,10 @@ export type StructuredDocument = {
   droppedPiiInlineZonesCount?: number;
   /** A possible personal continuation was withheld without a structural end marker. */
   ambiguousNameBoundary?: boolean;
+  /** A language subsection could not be separated from possible staff data. */
+  withheldLanguageSubdivision?: true;
+  /** A private HTML range contained a period that cannot be compared. */
+  withheldPeriodDeclaration?: true;
   /** Transient candidate text for a repeated interior top-margin header. */
   pdfRunningHeaderCandidate?: string;
 };
@@ -143,6 +147,12 @@ export type RawHtmlSectionAnchors = {
   hasSectionLabel: boolean;
   withinSection?: boolean;
 };
+
+/** Return a complete list, null for doubtful evidence, or undefined for unrelated text. */
+export type HtmlLanguageParser = (
+  text: string,
+  label: string,
+) => string | null | undefined;
 
 export type HtmlLanguageDeclaration = {
   text: string;
@@ -205,7 +215,71 @@ export type GuardedHtmlSelector = {
   citePreviousHeading?: boolean;
 };
 
-export type FieldExtractionRule = {
+export type SelectorMatch = {
+  text: string;
+  selector: string | null;
+  section: string | null;
+};
+
+export type SoleCredit = { text: string; locator: FragmentLocator };
+
+export type ParsedHtmlResult = {
+  creditEvidenceInterrupted?: boolean;
+  codeEvidenceInterrupted?: boolean;
+  /** FU-09 only. Internal proof for one retained pair, never a public path. */
+  courseCreditAnchor?: { pair: KeyValuePair; selector: string };
+  document: StructuredDocument;
+  /** FU-09 only. Include the plan in the general text, never in field decisions. */
+  sectionsWithProgrammes?: StructuredSection[];
+  checkCourseRows?: (clean: StructuredDocument) => QualityIssue | null;
+  /** FU-09 only. A relative credit anchor cannot repair a damaged identity. */
+  hasCreditIdentity?: (clean: StructuredDocument, sole?: SoleCredit) => boolean;
+  checkCourseSections?: (clean: StructuredDocument) => {
+    interrupted: Set<string>;
+    fields: Set<ExtractedFieldName>;
+    partial: boolean;
+    evidence: StructuredDocument;
+  };
+  querySelectorAll: (selector: string | GuardedHtmlSelector) => SelectorMatch[];
+  textAnchors?: Map<string, RawHtmlSectionAnchors>;
+};
+
+/**
+ * Select by profile rule before parsing. A dedicated field can use "single"
+ * (unit optional), while a mixed annotation requires "unit_required".
+ * "with_workload" also permits parenthesized hours after a credit unit.
+ * Reserve "equal_pair" for a dual label that explicitly warrants two
+ * equivalent bare numbers. The slash alone never establishes equivalence.
+ */
+export type HtmlCreditFormat =
+  "single" | "unit_required" | "with_workload" | "equal_pair";
+
+export type HtmlCreditOptions = {
+  htmlCreditFormat: HtmlCreditFormat;
+  /** Exact ordinal metadata pair allowed beside a complete credit in the same row. */
+  ordinalPeer?: { creditLabel: RegExp; label: string; value: string };
+  /** Gate a mixed annotation or a "Title, amount" line. Never capture just a number. */
+  creditMarker?: RegExp;
+  /** For heading rules only. The first line must be the designated title
+   * node or match a separately labelled title in this course's subtree. */
+  titleEvidence?: {
+    selector?: string;
+    labelPattern?: RegExp;
+    /** Additional unit evidence for a differently named adjacent translation. */
+    translatedCreditMarker?: RegExp;
+    /** Bound title continuations to their own block. A language marker
+     * distinguishes a translated subtitle from ordinary "Label: value" prose. */
+    blocks?: {
+      selector: string;
+      translated: string;
+      /** A header may live inside a section, but may not cross into another. */
+      scope: string;
+      independent: string;
+    };
+  };
+};
+
+export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   /** CSS selector (HTML only) matched against the scoped document root. */
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */
@@ -256,8 +330,14 @@ export type PiiProfileRules = {
   continueInlineAcrossPages?: boolean;
   /** CSS selectors (HTML) for blocks containing faculty/staff personal data. */
   sectionSelectors?: string[];
+  /** HTML elements whose privacy depends on their original attributes or text. */
+  htmlPrivateElements?: GuardedHtmlSelector;
   /** Section heading patterns whose entire section must be discarded as PII. */
   sectionHeadingPatterns?: RegExp[];
+  /** Bound staff redaction and independent academic headings by semantic HTML sections. */
+  htmlSemanticSections?: boolean;
+  /** Private subheadings that may also qualify an enclosing HTML language offer. */
+  htmlAmbiguousLanguageStaffHeadings?: RegExp[];
   /** Table column header patterns (HTML) whose column cells must be discarded as PII. */
   tableColumnPatterns?: RegExp[];
   /** Explicit name fields in HTML, including wrapped values and TD headers. */
@@ -374,19 +454,32 @@ export type ConnectorExtractionProfile = {
   compactInlineImages?: boolean;
   /** Locate citations on the original HTML5 tree without persisting attributes. */
   originalHtmlAnchors?: boolean;
+  /** FU-03: cite a dedicated code only from its intact original element. */
+  htmlLiteralCodeSelector?: string;
+  /** Standalone HTML fields whose text cannot extend an adjacent credit value. */
+  htmlCreditBoundaries?: { selector: string; rowLabels: RegExp[] };
   /** Check course identity only against intact, originally anchored table rows. */
   htmlCourseRows?: {
     labels: RegExp[];
     creditLabels: RegExp[];
+    /** Additional programme annotations that do not supply extracted fields. */
+    annotationLabels?: RegExp[];
     isProgrammeHeader: (row: HTMLElement) => boolean;
+    /** Original rows eligible for the general text only, before redaction. */
+    programmeRecords: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     teachingTables: (rows: readonly HTMLElement[]) => Set<HTMLElement>;
     containsContact: (text: string) => boolean;
     codeSelector: string;
+    /** Compare complete identifiers for vetoes only. An absent label denotes a selector. */
+    codeKey: (value: string, label?: string) => string | undefined;
     inspectCodes: (
       value: string,
       label?: string,
     ) => { codes: string[]; multiple: boolean };
-    validate: (pairs: readonly KeyValuePair[]) => QualityIssue | null;
+    validate: (
+      pairs: readonly KeyValuePair[],
+      allowCodeOnly: boolean,
+    ) => QualityIssue | null;
   };
   /** Optional CSS selector scoping HTML extraction (e.g. active language tab). */
   rootSelector?: string;
@@ -442,7 +535,7 @@ export type ConnectorExtractionProfile = {
     comparisonKey?: (text: string) => string;
   };
   /** Read and compare all HTML language declarations with original structural anchors. */
-  collectLanguageEvidence?: boolean;
+  collectLanguageEvidence?: boolean | HtmlLanguageParser;
   /** Select language declarations and qualifiers from sanitized HTML evidence. */
   selectHtmlLanguageDeclarations?: (
     document: StructuredDocument,

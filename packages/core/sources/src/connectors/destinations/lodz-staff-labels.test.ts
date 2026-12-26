@@ -1,3 +1,5 @@
+import { parse } from "node-html-parser";
+import { parse as parseHtml, serialize } from "parse5";
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
 import type { ExtractionOutput } from "../../extraction/types.ts";
@@ -75,10 +77,10 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
   it("bumps only FU-10 extractor and normalizer versions while preserving FU-07 untouched", async () => {
     expect(lodzExtractionProfile.profileId).toBe(LODZ_CONNECTOR_ID);
-    expect(lodzExtractionProfile.version).toBe("1.3.2");
-    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.2");
+    expect(lodzExtractionProfile.version).toBe("1.3.14");
+    expect(LODZ_NORMALIZER_VERSION).toBe("lodz-sylabus-html-norm@1.3.14");
     expect(lodzConnector.normalizer.version).toBe(
-      "lodz-sylabus-html-norm@1.3.2",
+      "lodz-sylabus-html-norm@1.3.14",
     );
 
     const sample = lodzInput(`<html><body><main>
@@ -95,14 +97,14 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const lodzExtraction = await extractDocument(sample, lodzExtractionProfile);
     expect(lodzExtraction.extractorVersion).toBe(
-      "rules@1.0.0+lodz-sylabus-html@1.3.2",
+      "rules@1.0.0+lodz-sylabus-html@1.3.14",
     );
 
     // FU-07 (AGH) must remain completely unchanged.
     expect(aghExtractionProfile.profileId).toBe(AGH_CONNECTOR_ID);
-    expect(aghExtractionProfile.version).toBe("1.4.1");
-    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.0");
-    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.0");
+    expect(aghExtractionProfile.version).toBe("1.4.2");
+    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.1");
+    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.1");
     expect(aghExtractionProfile.pii?.inlineLinePatterns).toBeUndefined();
     expect(
       aghExtractionProfile.pii?.htmlStructuredInlineFields,
@@ -132,7 +134,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const aghExtraction = await extractDocument(aghGuide, aghExtractionProfile);
     expect(aghExtraction.extractorVersion).toBe(
-      "rules@1.0.0+agh-sylabus-html@1.4.1",
+      "rules@1.0.0+agh-sylabus-html@1.4.2",
     );
     expect(aghExtraction.fields.contents).toContain(
       "Memory models, scheduling and synchronization.",
@@ -406,6 +408,12 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     "Person responsible for the course / Osoba odpowiedzialna za przedmiot",
     "Academic teacher / Nauczyciel akademicki",
     "Course instructor(s) / Prowadzący zajęcia",
+    "Course Lecturer(s)",
+    "Course lecturers",
+    "Course Lecturer / Wykładowca",
+    "Lecturer(s)",
+    "Instructor(s)",
+    "Course coordinator(s)",
   ])(
     "strips English, Polish and bilingual label variant %j across heading, table, dl and inline forms",
     async (label) => {
@@ -2017,6 +2025,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     "Academic teacher-led discussions",
     "Lecturer-led discussions on graphs",
     "Lecturer-led Discussions on Graph Theory",
+    "Course Lecturer-led discussions on graphs",
     "Course instructor-led Workshops on Data Structures",
     "Lecturer-led interactive small group exercises",
     "Lecturer-led problem-based learning",
@@ -2647,5 +2656,908 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
       expect.soft(actual.fileSha256).not.toBe(clean.fileSha256);
       expect.soft(actual.normalizedTextSha256).toBe(clean.normalizedTextSha256);
     }
+  });
+});
+
+describe("FU-10 · staff heading boundaries", () => {
+  const { extractionProfile, normalizer } = lodzConnector;
+  const topic = "Compare two finite grammars.";
+  const offer = "<h3>Teaching language</h3><p>English</p>";
+  const contents = `<h3>Course contents</h3><p>${topic}</p>`;
+  const period = "<dl><dt>Period</dt><dd>MARKER</dd></dl>";
+
+  async function checkLayout(
+    layout: string,
+    withheldPeriod = false,
+    interruptedCredits = false,
+  ) {
+    const sample = (marker: string) =>
+      lodzInput(`<main><div class="syllabus-name">Synthetic grammar lab</div>
+        <h2>Basic information</h2><table>
+          <tr><th>Course code</th><td>SYN-GA-88</td></tr>
+          <tr><th>Total ECTS points</th><td>4,375</td></tr>
+          <tr><th>Semester</th><td>Semester 7</td></tr>
+        </table>${layout.replaceAll("MARKER", marker)}</main>`);
+    const input = sample("SYN_PERSON_A");
+    const result = await extractDocument(input, extractionProfile);
+    const text = await normalizer.normalize(input);
+    assertStaffExcluded(result, text, ["SYN_PERSON_", "Course Lecturer(s)"]);
+    const first = await computeFingerprints(input, normalizer);
+    const changed = sample("SYN_PERSON_BETA");
+    const second = await computeFingerprints(changed, normalizer);
+    expect(await normalizer.normalize(changed)).toBe(text);
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+    expect(first.normalizerVersion).toBe(
+      LODZ_NORMALIZER_VERSION + (withheldPeriod ? "+partial" : ""),
+    );
+    expect(result.fields.period).toBe(withheldPeriod ? null : "Semester 7");
+    expect(result.fields.contents).toBe(topic);
+    if (interruptedCredits) {
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.reasons.toSorted()).toEqual([
+        "doubtful:credits:unlocatable_evidence",
+        "doubtful:period:unlocatable_evidence",
+        "missing:credits",
+      ]);
+    } else {
+      expect(result.fields.credits?.value).toBe("4.375");
+    }
+    for (const [field, literal] of [
+      ["period", "Semester 7"],
+      ["credits", "4,375"],
+      ["contents", topic],
+      ["languages", "English"],
+    ] as const) {
+      const quotes = result.fragments.filter((f) => f.field === field);
+      expect(quotes.map((f) => f.text)).toEqual(
+        interruptedCredits && field === "credits" ? [] : [literal],
+      );
+      expect(text).toContain(literal);
+      for (const { locator } of quotes) {
+        expect(locator.selector).toBeTruthy();
+        expect(
+          result.document.sections.some(
+            (section) =>
+              section.heading === locator.section &&
+              section.text.slice(locator.startOffset, locator.endOffset) ===
+                literal,
+          ),
+        ).toBe(true);
+      }
+    }
+    return { result, text, input };
+  }
+
+  it.each([
+    ["section", "<div><h2>Availability</h2></div>"],
+    ["article", "<section><div><h1>Schedule</h1></div></section>"],
+    ["section", "<div><div><h4>Office hours</h4></div></div>"],
+    ["article", "<h2>Schedule</h2>"],
+  ])("keeps the period private inside %s after %s", async (tag, inner) => {
+    const { result, text } = await checkLayout(
+      `<${tag}><h2>Course Lecturer(s)</h2>${inner}${period}</${tag}>
+       <section>${offer}</section><article>${contents}</article>`,
+      true,
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+    expect(text).toContain("unlocatable_evidence");
+  });
+
+  it.each([
+    ["before", false],
+    ["after", false],
+    ["before", true],
+    ["after", true],
+  ] as const)(
+    "preserves academic siblings %s staff (nested %s)",
+    async (order, nested) => {
+      const staff =
+        "<section><h2>Course Lecturer(s)</h2><p>MARKER</p></section>";
+      const academic = `<section>${offer}</section><article>${contents}</article>`;
+      const blocks = order === "before" ? academic + staff : staff + academic;
+      const { result } = await checkLayout(
+        nested
+          ? `<article><div>${blocks.replaceAll("h3", "h5")}</div></article>`
+          : blocks,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["h4", "<div><section>STAFF</section></div>"],
+    ["h6", "<section><div>STAFF</div></section>"],
+    ["h4", "STAFF"],
+    ["h5", "<div>STAFF</div>"],
+  ])(
+    "keeps uncertainty when removing a %s qualifier in %s",
+    async (tag, wrapper) => {
+      const staff = `<${tag}>Course Lecturer(s)</${tag}><div><h2>Schedule</h2></div>${period}`;
+      const { result, text } = await checkLayout(
+        `<article><div>${offer}</div>${wrapper.replace("STAFF", staff)}</article>
+        <section>${contents}</section>`,
+        true,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons.toSorted()).toEqual([
+        "doubtful:languages:unlocatable_evidence",
+        "doubtful:period:unlocatable_evidence",
+      ]);
+      expect(text).toContain("unlocatable_evidence");
+    },
+  );
+
+  it("keeps an unlabelled continuation private until an academic sibling heading", async () => {
+    const { result } = await checkLayout(
+      `<section><h2>Course Lecturer(s)</h2></section>
+       <div><table><tr><td><h2>Schedule</h2></td></tr></table>${period}</div>
+       <article>${offer}</article><section>${contents}</section>`,
+      true,
+    );
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+    expect(result.fields.languages).toEqual(["English"]);
+  });
+
+  it.each(["before", "after"])(
+    "keeps a deeper contents chapter with a language chapter %s staff",
+    async (order) => {
+      const language = `<section>${offer.replaceAll("h3", "h2")}</section>`;
+      const staff =
+        "<section><h2>Course Lecturer(s)</h2><p>MARKER</p></section>";
+      const { result } = await checkLayout(
+        (order === "before" ? language + staff : staff + language) +
+          `<article>${contents}</article>`,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it("tracks the outer language across a separately headed child section", async () => {
+    const { result } = await checkLayout(
+      `<article>${offer}
+       <section><h3>Chair of the Programme Board</h3><p>MARKER</p></section>
+       <section><h4>Course Lecturer(s)</h4><p>MARKER</p></section>
+       </article><article>${contents}</article>`,
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:languages:unlocatable_evidence",
+    ]);
+  });
+
+  it("resumes a flat staff range at an independently labelled chapter", async () => {
+    const { result } = await checkLayout(
+      `<h2>Course Lecturer(s)</h2>
+       <div><h2>Availability</h2></div>${period}
+       <section>${offer.replaceAll("h3", "h2")}</section>
+       <article>${contents}</article>`,
+      true,
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+  });
+
+  const wrap = (tag: string, body: string) =>
+    tag !== "flat" ? `<${tag}>${body}</${tag}>` : body;
+  const staffTitle = "<h2>Course Lecturer(s)</h2>";
+  const row = (label: string, value: string) =>
+    `<tr><th>${label}</th><td>${value}</td></tr>`;
+  const table = (code: string, amount: string) =>
+    `<table>${row("Course code", code)}${row("Total ECTS points", amount)}${row("Period", "MARKER")}</table>`;
+  const list = (code: string, language: string) =>
+    `<dl><div><dt>Course code</dt><dd>${code}</dd></div>
+      <div><dt>Teaching language</dt><dd>${language}</dd></div>
+      <dt>Period</dt><dd>MARKER</dd></dl>`;
+  const custom = (heading: string, body: string) =>
+    `<div class="table-responsive"><span class="cc-table-header">${heading}</span>${body}</div>`;
+  const availability = `<aside><div><h1>Availability</h1></div>${period}</aside>`;
+  const emptyTitle = "<h3>Learning outcomes</h3>";
+  const noIdentity = table("", "");
+  const firstOutcome = "Explain an invariant for the graph.";
+  const secondOutcome = "Compare two accepting paths.";
+  it.each([
+    [
+      "Language of instruction",
+      `<table>${row("Language of instruction", "English")}</table>`,
+      "English",
+      "TD",
+    ],
+    [
+      "Lecture languages",
+      `<table>${row("Teaching language", "English")}</table>`,
+      "English",
+      "TD",
+    ],
+    [
+      "Teaching language",
+      "<dl><div><dt>Lecture language</dt><dd>English</dd></div></dl>",
+      "English",
+      "DD",
+    ],
+    [
+      "Lecture language",
+      '<div><table><tr><td><div class="row_header">Teaching language</div><div>English</div></td></tr></table></div>',
+      "English",
+      "TD",
+    ],
+    ["Teaching language", "<p>Teaching language: English</p>", "English", "P"],
+    [
+      "Learning outcomes",
+      `<div><p>${firstOutcome}</p><p>${secondOutcome}</p></div>`,
+      `${firstOutcome}\n${secondOutcome}`,
+      "DIV",
+    ],
+    [
+      "Learning outcomes",
+      `<p><span aria-hidden="true">→</span> ${firstOutcome}</p>`,
+      `→ ${firstOutcome}`,
+      "P",
+    ],
+    [
+      "Course’s learning outcomes",
+      `<ul><li>${firstOutcome}</li><li>${secondOutcome}</li></ul>`,
+      `${firstOutcome}\n${secondOutcome}`,
+      "UL",
+    ],
+  ] as const)(
+    "keeps a local %s value with its original citation in %s",
+    async (heading, body, literal, tag) => {
+      const language = literal === "English";
+      const staff = `<section>${staffTitle}<p>MARKER</p></section>`;
+      const peers =
+        (language ? "" : `<section>${offer}</section>`) +
+        `<aside>${contents}</aside>`;
+      for (const rank of ["h2", "h6"]) {
+        const chapter = `<article><div>${wrap(rank, heading)}${body}</div></article>`;
+        for (const layout of [
+          staff + chapter + peers,
+          peers + staff + chapter,
+          chapter + staff + peers,
+        ]) {
+          const { result, text, input } = await checkLayout(layout);
+          expect(result.qualityReport.reasons).toEqual([]);
+          expect(result.fields.languages).toEqual(["English"]);
+          expect(result.fields.learningOutcomes).toBe(
+            language ? null : literal,
+          );
+          expect(text).toContain(literal);
+          const quotes = result.fragments.filter(
+            (f) => f.field === (language ? "languages" : "learningOutcomes"),
+          );
+          expect(quotes.map((f) => f.text)).toEqual([literal]);
+          const original = parse(
+            serialize(parseHtml(new TextDecoder().decode(input.bytes))),
+          );
+          for (const { locator } of quotes) {
+            expect(locator.section).toBe(heading);
+            const section = result.document.sections.find(
+              (s) => s.heading === heading,
+            );
+            expect(
+              section?.text.slice(locator.startOffset, locator.endOffset),
+            ).toBe(literal);
+            const nodes = original.querySelectorAll(locator.selector ?? "");
+            expect(nodes).toHaveLength(1);
+            const value = language ? nodes[0] : nodes[0]?.nextElementSibling;
+            expect(value?.tagName).toBe(tag);
+            if (language) {
+              expect(value?.text).toContain(literal);
+            } else
+              expect(
+                literal.includes("\n")
+                  ? value?.children.map((child) => child.text).join("\n")
+                  : value?.text,
+              ).toBe(literal);
+          }
+        }
+      }
+    },
+  );
+
+  it.each([
+    ["empty heading", `<div>${emptyTitle}</div>${availability}`],
+    [
+      "adjacent chapter",
+      `<section>${emptyTitle}</section><article><p>Unrelated prose.</p>${period}</article>`,
+    ],
+    ["separators", `${emptyTitle}<p> &nbsp; — • : | … </p>${period}`],
+    [
+      "hidden heading",
+      `<h3 hidden>Learning outcomes</h3><p>Unrelated prose.</p>${period}`,
+    ],
+    [
+      "hidden heading text",
+      `<h3><span hidden>Learning outcomes</span></h3><p>Unrelated prose.</p>${period}`,
+    ],
+    [
+      "nested custom heading",
+      `${emptyTitle}${custom("Availability", "<p>MARKER</p>")}${period}`,
+    ],
+    [
+      "hidden code label",
+      list("SYN-GA-88", "English").replace("<dt>", "<dt hidden>"),
+    ],
+    [
+      "unpaired definition",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><div><blockquote><dt>Teaching language</dt><dd>English</dd></blockquote></div><dt>Period</dt><dd>MARKER</dd></dl>`,
+    ],
+    ["empty blocks", `${emptyTitle}<div><p><br></p></div>${period}`],
+    [
+      "staff lines",
+      `${emptyTitle}<div><p>Course Lecturer(s)</p><p>MARKER</p></div>${period}`,
+    ],
+    [
+      "split staff role",
+      `${emptyTitle}<div><p>Chair of the</p><p>Programme Board</p><p>MARKER</p></div>${period}`,
+    ],
+    [
+      "empty language definition",
+      `<h3>Teaching language</h3><dl><dt>Teaching language</dt><dd></dd><dd>English</dd></dl>${period}`,
+    ],
+    [
+      "split period",
+      `${emptyTitle}<div><p>Semester</p><p>MARKER</p></div>${period}`,
+    ],
+    [
+      "decorated empty language",
+      `<h3>Teaching language</h3><table>${row("Lecture languages", "<span hidden>English</span>")}</table>${period}`,
+    ],
+    [
+      "shifted language",
+      `<h3>Teaching language</h3><table><tr><th>Teaching language</th><td></td><td>English</td></tr></table>${period}`,
+    ],
+    [
+      "staff language",
+      `<h3>Teaching language</h3><table>${row("Lecture languages", "MARKER")}</table>${period}`,
+    ],
+    [
+      "different language field",
+      `<h3>Teaching language</h3><table>${row("Semester", "English")}</table>${period}`,
+    ],
+    [
+      "decoration",
+      `${emptyTitle}<p><span aria-hidden="true">Icon</span></p>${period}`,
+    ],
+    ["nested period", `${emptyTitle}<div><p>Semester: MARKER</p></div>`],
+    ["different field", `${emptyTitle}<p>Course code: SYN-GA-88</p>${period}`],
+    [
+      "unrelated header row",
+      `${emptyTitle}<table><tr><th>Period</th><th>Semester</th></tr><tr><td>Semester 2</td><td>Semester 4</td></tr></table>${availability}`,
+    ],
+    [
+      "indices alone",
+      `${emptyTitle}<table><tr><td>1</td><td>3</td></tr></table>${availability}`,
+    ],
+    [
+      "partial label",
+      list("SYN-GA-88", "English").replace(
+        "Teaching language",
+        "Teaching language details",
+      ),
+    ],
+    [
+      "empty topic column",
+      `${emptyTitle}<table><tr><th>Index</th><th>Learning outcomes</th><th>Other</th></tr><tr><td>1.</td><td></td><td>Unrelated prose.</td></tr></table>${availability}`,
+    ],
+    ["empty table", `<h3>Availability</h3>${noIdentity}`],
+    ["empty definition", list("&nbsp;", "<span></span>")],
+    ["missing code", table("—", "4,375"), true],
+    ["missing credit", table("SYN-GA-88", "<div><br></div>")],
+    ["incomplete credit", table("SYN-GA-88", "4,375 +"), true],
+    ["incomplete language", list("SYN-GA-88", "English /")],
+    ["label as value", list("Course code", "English")],
+    [
+      "nested record",
+      table("SYN-GA-88", `<table>${row("Total ECTS points", "4,375")}</table>`),
+      true,
+    ],
+    [
+      "detached value",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><dt>Teaching language</dt><div><dd>English</dd></div><dt>Period</dt><dd>MARKER</dd></dl>`,
+    ],
+    [
+      "labels alone",
+      `${emptyTitle}<table><tr><th>Course code</th><th>Total ECTS points</th></tr></table>${period}`,
+    ],
+    ["unrelated pair", `<h3>Teaching language</h3>${table("", "4,375")}`, true],
+    ["hidden value", list("SYN-GA-88", "<span hidden>English</span>")],
+    [
+      "nested chapter",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><section><dt>Teaching language</dt><dd>English</dd></section><dt>Period</dt><dd>MARKER</dd></dl>`,
+    ],
+    [
+      "separate row group",
+      `<table><tbody>${row("Course code", "SYN-GA-88")}${row("Period", "MARKER")}</tbody><tbody>${row("Teaching language", "English")}</tbody></table>`,
+    ],
+    [
+      "intervening heading",
+      `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><dt>Period</dt><dd>MARKER</dd><div><h4>Other</h4><dt>Teaching language</dt><dd>English</dd></div></dl>`,
+    ],
+    ["incomplete code", list("SYN-", "English")],
+    [
+      "unrelated prose after inline period",
+      `${emptyTitle}Period: MARKER<p>Unrelated prose.</p>`,
+    ],
+  ] as const)(
+    "requires local academic evidence after staff with %s",
+    async (_, body, interruptedCredits: boolean = false) => {
+      const staff = `<section>${staffTitle}</section>${body}`;
+      const academic = `<article>${offer}</article><aside>${contents}</aside>`;
+      for (const layout of [
+        staff + academic,
+        `<article>${academic}<div>${staff}</div></article>`,
+      ]) {
+        const { result, text } = await checkLayout(
+          layout,
+          true,
+          interruptedCredits,
+        );
+        expect(result.fields.languages).toEqual(["English"]);
+        expect(result.fields.learningOutcomes).toBeNull();
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:period:unlocatable_evidence",
+        );
+        expect(text).not.toContain("Learning outcomes");
+      }
+    },
+  );
+
+  it.each(["<tr><th>Index</th><th>Learning outcomes</th></tr>", ""])(
+    "retains an academic table with local data after staff and header %s",
+    async (header) => {
+      const outcome = "Explain an invariant for the example.";
+      for (const cell of [
+        outcome,
+        `<p>${outcome}</p><p>${secondOutcome}</p>`,
+      ]) {
+        const chapter = `<article>${emptyTitle}<table>${header}
+          <tr><td>1.</td><td>${cell}</td></tr></table></article>`;
+        const { result, text } = await checkLayout(
+          `<section>${staffTitle}<p>MARKER</p></section>${chapter}
+           <aside>${offer}</aside><section>${contents}</section>`,
+        );
+        const expected =
+          cell === outcome ? outcome : `${outcome}\n${secondOutcome}`;
+        expect(result.fields.learningOutcomes).toContain(expected);
+        expect(result.qualityReport.reasons).toEqual([]);
+        expect(text).toContain(expected);
+      }
+    },
+  );
+
+  it.each([
+    [
+      "Period",
+      "<tr><th>Period</th><th>Other</th></tr><tr><td>Semester 2</td><td>Semester 4</td></tr>",
+    ],
+    ["Semester", "<tr><td>1.</td><td>Semester 4</td></tr>"],
+  ])(
+    "cannot use a custom %s table as its own evidence",
+    async (label, rows) => {
+      const { result } = await checkLayout(
+        custom("Course Lecturer(s)", "<table><tr><td>Staff</td></tr></table>") +
+          custom(label, `<table>${rows}</table>`) +
+          availability +
+          `<section>${offer}</section><aside>${contents}</aside>`,
+        true,
+      );
+      expect(result.qualityReport.reasons).toEqual([
+        "doubtful:period:unlocatable_evidence",
+      ]);
+    },
+  );
+
+  it.each([
+    noIdentity,
+    table("SYN-GA-88", ""),
+    `<table>${row("Period", "MARKER")}</table>`,
+  ])(
+    "does not resume at an adjacent custom table without its own data %s",
+    async (body) => {
+      const { result } = await checkLayout(
+        custom(
+          "Course Lecturer(s)",
+          "<table><tr><td>MARKER</td></tr></table>",
+        ) +
+          custom("Schedule", body) +
+          `<section>${offer}</section><aside>${contents}</aside>`,
+        true,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+    },
+  );
+
+  it.each([
+    "<p>—</p>",
+    "<div><span></span></div>",
+    "<table><tr><th>Course code</th></tr></table>",
+    '<div><p><span aria-hidden="true">→</span></p><p>—</p></div>',
+    `<table>${row("Learning outcomes", "")}</table>`,
+  ])(
+    "does not let a title with %s end an enclosing language offer",
+    async (body) => {
+      const declaration = `<article><div>${offer}</div><div>${emptyTitle}${body}</div>
+        <section><h5>Instructor (s):</h5><p>MARKER</p></section></article>`;
+      const topics = `<aside>${contents.replaceAll("h3", "h6")}</aside>`;
+      for (const layout of [declaration + topics, topics + declaration]) {
+        const { result } = await checkLayout(layout);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.qualityReport.reasons).toEqual([
+          "doubtful:languages:unlocatable_evidence",
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    [
+      "table",
+      table("<span>SYN-GA-88</span>", "4,375"),
+      `<section>${offer}</section>`,
+    ],
+    [
+      "list",
+      list("SYN-GA-88", "<span>English</span>"),
+      `<table>${row("Total ECTS points", "4,375")}</table>`,
+    ],
+  ])(
+    "resumes at a complete local %s record after staff",
+    async (_, record, other) => {
+      const sample = (marker: string) =>
+        lodzInput(`<main><div class="syllabus-name">Synthetic grammar lab</div>
+        <section>${staffTitle}</section><div><h2>${marker}</h2></div>
+        <article><div>${record.replace("MARKER", "Semester 7")}</div></article>
+        ${other}<aside>${contents}</aside></main>`);
+      const first = sample("SYN_PERSON_A");
+      const result = await extractDocument(first, extractionProfile);
+      assertStaffExcluded(result, await normalizer.normalize(first), [
+        "SYN_PERSON_",
+      ]);
+      expect(result.qualityReport.reasons).toEqual([]);
+      expect(result.fields).toMatchObject({
+        code: "SYN-GA-88",
+        period: "Semester 7",
+        languages: ["English"],
+        contents: topic,
+        credits: { value: "4.375" },
+      });
+      expect(result.fragments.map(({ text }) => text)).toEqual(
+        expect.arrayContaining([
+          "SYN-GA-88",
+          "4,375",
+          "English",
+          "Semester 7",
+          topic,
+        ]),
+      );
+      const a = await computeFingerprints(first, normalizer);
+      const b = await computeFingerprints(
+        sample("SYN_PERSON_BETA"),
+        normalizer,
+      );
+      expect(a.normalizerVersion).toBe(LODZ_NORMALIZER_VERSION);
+      expect(a.fileSha256).not.toBe(b.fileSha256);
+      expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+    },
+  );
+
+  const chapters = ["section", "article", "aside", "div", "flat"];
+  it.each(
+    chapters.flatMap((staff) =>
+      chapters.map((continuation, index) => ({ staff, continuation, index })),
+    ),
+  )(
+    "keeps staff private from $staff through $continuation until the academic blocks",
+    async ({ staff, continuation, index }) => {
+      const rank = index % 2 ? "h1" : "h4";
+      const privateBlock =
+        wrap(staff, `<div>${staffTitle}</div>`) +
+        wrap(continuation, `<div>${wrap(rank, "Schedule")}</div>${period}`);
+      const language = wrap(
+        "article",
+        wrap("div", offer.replaceAll("h3", "h4")),
+      );
+      const topics = wrap(
+        index % 2 ? "div" : "aside",
+        wrap("div", contents.replaceAll("h3", "h5")),
+      );
+      for (const layout of [
+        privateBlock + language + topics,
+        `<article><div>${topics}${language}${privateBlock}</div></article>`,
+      ]) {
+        const { result, text } = await checkLayout(layout, true);
+        expect(result.fields.languages).toEqual(["English"]);
+        expect(result.qualityReport.reasons).toEqual([
+          "doubtful:period:unlocatable_evidence",
+        ]);
+        expect(text).not.toContain("Schedule");
+      }
+    },
+  );
+
+  it.each([
+    `<section>${staffTitle}<article><h1>Course contents</h1>${period}</article></section>`,
+    `<div>${staffTitle}<h4>Teaching language</h4>${period}</div>`,
+    `${staffTitle}<div><h4>Teaching language</h4>${period}</div>`,
+    `<div class="table-responsive">
+      <span class="cc-table-header">Course Lecturer(s)</span>
+      <table><tr><td>MARKER</td></tr></table></div>
+      <div class="table-responsive"><span class="cc-table-header">Schedule</span>
+      <table><tr><th>Period</th><td>MARKER</td></tr></table></div>`,
+    `<aside>${staffTitle}</aside><div class="table-responsive">
+      <span class="cc-table-header">Schedule</span>
+      <table><tr><th>Period</th><td>MARKER</td></tr></table></div>`,
+  ])("rejects a subordinate or unverified boundary in %s", async (staff) => {
+    const { result } = await checkLayout(
+      `${staff}<div>${offer}</div><div>${contents.replaceAll("h3", "h6")}</div>`,
+      true,
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+  });
+
+  it("keeps a deeper academic chapter after an unverified language subdivision", async () => {
+    const { result } = await checkLayout(
+      `${offer}<div><h4>Unknown</h4></div>
+       <section><h5>Course Lecturer(s)</h5><p>MARKER</p></section>
+       <aside><div>${contents.replaceAll("h3", "h6")}</div></aside>`,
+    );
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:languages:unlocatable_evidence",
+    ]);
+  });
+
+  it.each(["section", "article", "aside", "div"])(
+    "retains the enclosing language uncertainty through an editorial title in %s",
+    async (tag) => {
+      const heading = offer.replaceAll("h3", "h2");
+      const editorial = wrap(tag, "<div><div><h2>Details</h2></div></div>");
+      const qualifier = wrap(
+        tag,
+        "<div><h5>Instructor (s):</h5><p>MARKER</p></div>",
+      );
+      const declaration = `<article><div>${heading}</div>${editorial}${qualifier}</article>`;
+      const topics = `<aside>${contents.replaceAll("h3", "h6")}</aside>`;
+      for (const layout of [declaration + topics, topics + declaration]) {
+        const { result, text } = await checkLayout(layout);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.qualityReport.reasons).toEqual([
+          "doubtful:languages:unlocatable_evidence",
+        ]);
+        expect(text).toContain("unlocatable_evidence");
+      }
+    },
+  );
+});
+
+describe("FU-10 · conditional languages and conflicting period evidence", () => {
+  const buildLodzGuide = (options: {
+    language?: string;
+    periodCells?: string;
+    beforeBasics?: string;
+    afterTable?: string;
+  }) =>
+    lodzInput(`<html><body><main>
+      <div class="syllabus-name">Synthetic Software Verification</div>
+      ${options.beforeBasics ?? ""}
+      <h2>Basic information</h2>
+      <dl>
+        <dt>Course code</dt><dd>W02-SYN-001</dd>
+        <dt>Language of instruction</dt><dd>${options.language ?? "English"}</dd>
+        <dt>Course coordinator</dt><dd>SYNTHETIC-LODZ-STAFF</dd>
+      </dl>
+      <table><tr>
+        ${options.periodCells ?? `<td><div class="row_header">Period</div><div>Semester 3</div></td>`}
+        <td><div class="row_header">Total ECTS points</div><div>5</div></td>
+      </tr></table>
+      ${options.afterTable ?? ""}
+      <h2>Course contents</h2>
+      <p>Static analysis and model checking.</p>
+    </main></body></html>`);
+
+  it.each([
+    "English if requested",
+    "English on request",
+    "English upon request",
+    "English if required",
+    "English, if necessary",
+    "English at request",
+    "English, conditionally",
+  ])(
+    "flags conditional language declaration %j for review without asserting it",
+    async (rawLanguage) => {
+      const extraction = await extractDocument(
+        buildLodzGuide({ language: rawLanguage }),
+        lodzExtractionProfile,
+      );
+
+      expect(extraction.fields.languages).toEqual([]);
+      expect(extraction.qualityReport.needsReview).toBe(true);
+      expect(extraction.qualityReport.doubtfulFields).toContainEqual({
+        field: "languages",
+        reason: "conditional_language",
+      });
+      expect(extraction.qualityReport.reasons).toContain(
+        "doubtful:languages:conditional_language",
+      );
+      const languageFragments = extraction.fragments.filter(
+        (fragment) => fragment.field === "languages",
+      );
+      expect(languageFragments).toHaveLength(1);
+      expect(languageFragments[0]?.text).toBe(rawLanguage);
+    },
+  );
+
+  it.each([
+    "Course Lecturer(s)",
+    "Course Lecturer",
+    "COURSE LECTURERS",
+    "Course Lecturer (s):",
+    "Lecturer(s)",
+    "Instructor(s)",
+    "Course instructor(s)",
+    "Course coordinator(s)",
+  ])("withholds a period inside an independent %s section", async (role) => {
+    const sample = (marker: string) =>
+      buildLodzGuide({
+        afterTable: `<section><h2>${role}</h2>
+          <dl><dt>Period</dt><dd>${marker}</dd></dl></section>`,
+      });
+    const input = sample("PRIVATE_MARKER_A");
+    const result = await extractDocument(input, lodzExtractionProfile);
+    const { normalizer } = lodzConnector;
+    assertStaffExcluded(result, await normalizer.normalize(input), [
+      "PRIVATE_MARKER_A",
+    ]);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+    expect(result.fields.credits).toEqual({
+      value: "5",
+      system: "ECTS",
+      raw: "5",
+    });
+    const quotes = (field: string) =>
+      result.fragments.filter((f) => f.field === field).map((f) => f.text);
+    expect(quotes("period")).toEqual(["Semester 3"]);
+    expect(quotes("credits")).toEqual(["5"]);
+    const first = await computeFingerprints(input, normalizer);
+    const second = await computeFingerprints(
+      sample("PRIVATE_MARKER_B"),
+      normalizer,
+    );
+    expect(first.normalizerVersion).toBe(`${LODZ_NORMALIZER_VERSION}+partial`);
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+  });
+
+  it.each([
+    ["beforeBasics", ""],
+    ["afterTable", ""],
+    [
+      "afterTable",
+      "<section><h3>Teaching language</h3><p>English</p></section>",
+    ],
+  ] as const)(
+    "keeps uncertainty for a lecturer subsection at %s after %j",
+    async (position, preceding) => {
+      const sample = (marker: string) =>
+        buildLodzGuide({
+          [position]: `<section><h2>Teaching language</h2><p>English</p>
+            ${preceding}<section><h3>Course Lecturer(s)</h3>
+              <dl><dt>Period</dt><dd>${marker}</dd></dl>
+            </section></section>`,
+        });
+      const input = sample("PRIVATE_MARKER_A");
+      const result = await extractDocument(input, lodzExtractionProfile);
+      const { normalizer } = lodzConnector;
+      assertStaffExcluded(result, await normalizer.normalize(input), [
+        "PRIVATE_MARKER_A",
+        "Course Lecturer(s)",
+      ]);
+      expect(result.fields.languages).toEqual([]);
+      expect(result.fields.period).toBeNull();
+      expect(result.qualityReport.reasons.toSorted()).toEqual([
+        "doubtful:languages:unlocatable_evidence",
+        "doubtful:period:unlocatable_evidence",
+      ]);
+      const first = await computeFingerprints(input, normalizer);
+      const second = await computeFingerprints(
+        sample("PRIVATE_MARKER_B"),
+        normalizer,
+      );
+      expect(first.normalizerVersion).toBe(
+        `${LODZ_NORMALIZER_VERSION}+partial`,
+      );
+      expect(first.fileSha256).not.toBe(second.fileSha256);
+      expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+    },
+  );
+
+  it.each([
+    ["language first", "OFFER STAFF"],
+    ["language last", "STAFF OFFER"],
+    [
+      "peer heading",
+      "<section><h2>Teaching language</h2><p>English</p><h2>Course Lecturer</h2><p>PRIVATE_MARKER</p></section>",
+    ],
+  ])(
+    "keeps independent language and period evidence with %s",
+    async (_, layout) => {
+      const offer =
+        "<section><h2>Teaching language</h2><p>English</p></section>";
+      const staff =
+        "<section><h3>Course Lecturer(s)</h3><p>PRIVATE_MARKER</p></section>";
+      const input = buildLodzGuide({
+        afterTable: layout.replace("OFFER", offer).replace("STAFF", staff),
+      });
+      const result = await extractDocument(input, lodzExtractionProfile);
+      assertStaffExcluded(
+        result,
+        await lodzConnector.normalizer.normalize(input),
+        ["PRIVATE_MARKER"],
+      );
+      expect(result.fields.period).toBe("Semester 3");
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.needsReview).toBe(false);
+      expect(
+        (await computeFingerprints(input, lodzConnector.normalizer))
+          .normalizerVersion,
+      ).toBe(LODZ_NORMALIZER_VERSION);
+    },
+  );
+
+  it("fails closed on conflicting period declarations with parity to AGH", async () => {
+    const sample = buildLodzGuide({
+      periodCells: `
+        <td><div class="row_header">Period</div><div>Semester 3</div></td>
+        <td><div class="row_header">Semester</div><div>Semester 4</div></td>
+      `,
+    });
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+
+    expect(extraction.fields.period).toBeNull();
+    expect(extraction.qualityReport.needsReview).toBe(true);
+    expect(extraction.qualityReport.doubtfulFields).toContainEqual({
+      field: "period",
+      reason: "conflicting_values",
+    });
+    expect(extraction.qualityReport.reasons).toContain(
+      "doubtful:period:conflicting_values",
+    );
+    expect(
+      extraction.fragments
+        .filter((fragment) => fragment.field === "period")
+        .map((fragment) => fragment.text),
+    ).toEqual(["Semester 3", "Semester 4"]);
+  });
+
+  it("keeps agreed repeated period declarations without spurious review flags", async () => {
+    const sample = buildLodzGuide({
+      periodCells: `
+        <td><div class="row_header">Period</div><div>Semester 3</div></td>
+        <td><div class="row_header">Semester</div><div>Semester 3</div></td>
+      `,
+    });
+
+    const extraction = await extractDocument(sample, lodzExtractionProfile);
+
+    expect(extraction.fields.period).toBe("Semester 3");
+    expect(extraction.qualityReport.needsReview).toBe(false);
   });
 });

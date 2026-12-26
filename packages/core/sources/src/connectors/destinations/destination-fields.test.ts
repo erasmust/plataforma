@@ -68,7 +68,7 @@ describe("Bergen field evidence", () => {
       bergenExtractionProfile,
     );
     expect(extraction.extractorVersion).toBe(
-      "rules@1.0.0+bergen-uib-html@1.4.1",
+      "rules@1.0.0+bergen-uib-html@1.4.2",
     );
     expect(extraction.fields.code).toBe("SYN01");
     expect(
@@ -135,7 +135,7 @@ describe("Bergen field evidence", () => {
       bergenExtractionProfile,
     );
 
-    expect(extraction.extractorVersion).toContain("bergen-uib-html@1.4.1");
+    expect(extraction.extractorVersion).toContain("bergen-uib-html@1.4.2");
     expect(extraction.fields.languages).toEqual([]);
     expect(extraction.qualityReport.needsReview).toBe(true);
     expect(extraction.qualityReport.reasons).toEqual([
@@ -458,9 +458,9 @@ describe("AGH field evidence", () => {
         url: "https://university.test/synthetic.html",
       });
 
-      expect(extraction.extractorVersion).toContain("agh-sylabus-html@1.4.1");
+      expect(extraction.extractorVersion).toContain("agh-sylabus-html@1.4.2");
       expect(aghConnector.normalizer.version).toBe(
-        "agh-sylabus-html-norm@1.3.0",
+        "agh-sylabus-html-norm@1.3.1",
       );
       expect(extraction.fields.period).toBe("Semester 3");
       expect(evidenceFor(extraction, "period")).toEqual([
