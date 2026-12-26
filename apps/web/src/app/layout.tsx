@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Lexend, Vollkorn } from "next/font/google";
+import { Bricolage_Grotesque, Nunito_Sans } from "next/font/google";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -10,24 +9,16 @@ import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
-// Brand typefaces (MA-03), self-hosted by next/font at build time.
-const lexend = Lexend({
+// Brand typefaces (MA-04), variable and self-hosted by next/font at build time.
+const bricolage = Bricolage_Grotesque({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  variable: "--font-lexend",
+  variable: "--font-bricolage",
   display: "swap",
 });
-const vollkorn = Vollkorn({
+const nunitoSans = Nunito_Sans({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
   style: ["normal", "italic"],
-  variable: "--font-vollkorn",
-  display: "swap",
-});
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-nunito-sans",
   display: "swap",
 });
 
@@ -52,7 +43,7 @@ export default async function RootLayout({
   return (
     <html
       lang="es"
-      className={`${lexend.variable} ${vollkorn.variable} ${jetbrainsMono.variable}`}
+      className={`${bricolage.variable} ${nunitoSans.variable}`}
       // The theme script below may set data-theme before React hydrates.
       suppressHydrationWarning
     >
@@ -71,22 +62,7 @@ export default async function RootLayout({
           >
             {t("Layout.skipToContent")}
           </a>
-          <SiteChrome
-            header={
-              <header className="border-b">
-                <div className="mx-auto flex max-w-3xl items-center px-6 py-4">
-                  <Link
-                    href="/"
-                    className="rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {t("Common.appName")}
-                  </Link>
-                </div>
-              </header>
-            }
-          >
-            {children}
-          </SiteChrome>
+          <SiteChrome>{children}</SiteChrome>
         </NextIntlClientProvider>
       </body>
     </html>

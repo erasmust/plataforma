@@ -15,12 +15,15 @@ const port = process.env.PORT ?? "3100";
 const webEnv = { ...process.env };
 delete webEnv.DATABASE_ADMIN_URL;
 
-const build = spawnSync(process.execPath, [next, "build"], {
-  cwd: webDir,
-  stdio: "inherit",
-  env: { ...webEnv, NODE_ENV: "production" },
-});
-if (build.status !== 0) process.exit(build.status ?? 1);
+// scripts/e2e-parallel.mjs builds once and starts one server per slot.
+if (process.env.E2E_SKIP_BUILD !== "1") {
+  const build = spawnSync(process.execPath, [next, "build"], {
+    cwd: webDir,
+    stdio: "inherit",
+    env: { ...webEnv, NODE_ENV: "production" },
+  });
+  if (build.status !== 0) process.exit(build.status ?? 1);
+}
 
 const server = spawn(process.execPath, [next, "start", "--port", port], {
   cwd: webDir,

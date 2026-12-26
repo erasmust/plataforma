@@ -160,6 +160,21 @@ async function verifyInlineDeleteKeyboardFocus(
   }
 }
 
+async function fitsWidths(page: Page) {
+  const original = page.viewportSize();
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(0);
+  }
+  if (original) await page.setViewportSize(original);
+}
+
 async function checkAxe(page: Page) {
   await page.waitForFunction(() =>
     document
@@ -170,6 +185,9 @@ async function checkAxe(page: Page) {
           animation.effect?.getTiming().iterations === Number.POSITIVE_INFINITY,
       ),
   );
+  // axe measures only the uncovered part of a target: from the top, no row is
+  // half hidden under the sticky bar.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -457,7 +475,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         "2029-30",
       );
       await page.getByRole("button", { name: "Continuar" }).click();
-      await page.getByRole("radio", { name: /Segundo cuatrimestre/ }).check();
+      await page.getByRole("radio", { name: /Segundo semestre/ }).check();
       await page.getByRole("button", { name: "Continuar" }).click();
 
       // Step 5: Languages + «Otro» validation.
@@ -487,9 +505,9 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         `Grado Alfa Uno ${suffix}`,
       );
       await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
-      await expect(page.locator("main")).toContainText("Cohorte 2025-26");
-      await expect(page.locator("main")).toContainText("2029-30");
-      await expect(page.locator("main")).toContainText("Segundo cuatrimestre");
+      await expect(page.locator("main")).toContainText("Cohorte 2025/26");
+      await expect(page.locator("main")).toContainText("2029/30");
+      await expect(page.locator("main")).toContainText("Segundo semestre");
       await expect(page.locator("main")).toContainText("Inglés, Polaco");
       await checkAxe(page);
 
@@ -534,7 +552,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         `Grado Alfa Uno ${suffix}`,
       );
       await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
-      await expect(page.locator("main")).toContainText("Cohorte 2025-26");
+      await expect(page.locator("main")).toContainText("Cohorte 2025/26");
 
       // A stale profile and a temporary failure must both keep the answers.
       const failures = [
@@ -633,11 +651,27 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         page.getByRole("button", { name: "Borrar mi perfil" }),
       ).not.toBeFocused();
       await expect(page.locator("#asignaturas")).toContainText(`CTX-${suffix}`);
+      // Every answer says what it is used for.
+      await expect(
+        page
+          .getByRole("region", { name: "Tu movilidad" })
+          .getByRole("listitem")
+          .filter({ hasText: "Idiomas" }),
+      ).toContainText("Los comparamos con el idioma");
+      await fitsWidths(page);
 
       // Editing an unrelated profile field (Periodo) MUST preserve selected courses, plan, cohort and future year.
       await page.getByRole("button", { name: "Editar Periodo" }).click();
       await page.getByRole("radio", { name: /Curso completo/ }).check();
       await page.getByRole("button", { name: "Ver resumen" }).click();
+      // Only the answer that differs from the saved profile is marked.
+      await expect(page.getByText("Cambiado", { exact: true })).toHaveCount(1);
+      await expect(
+        page
+          .getByRole("listitem")
+          .filter({ hasText: "Cambiado" })
+          .getByRole("button", { name: "Editar Periodo" }),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Guardar perfil" }).click();
       await expect(
         page.locator('main [role="status"][data-slot="alert"]'),
@@ -752,7 +786,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         .check();
       await page.getByRole("button", { name: "Ver resumen" }).click();
       await expect(page.locator("main")).toContainText("Curso completo");
-      await expect(page.locator("main")).toContainText("2029-30");
+      await expect(page.locator("main")).toContainText("2029/30");
       await expect(page.locator("main")).toContainText("Inglés, Polaco");
       // Discard unsaved changes returns to «Mi perfil» with original Uni A and course intact.
       await page.getByRole("button", { name: "Descartar cambios" }).click();
@@ -808,6 +842,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
     await page.getByRole("link", { name: "Completar mi perfil" }).click();
     await expectPath(page, CONTEXT_PATH);
     await checkAxe(page);
+    await fitsWidths(page);
 
     // Complete wizard with keyboard / radio taps for institution with 0 published courses and 0 plans/cohorts.
     await page
@@ -830,7 +865,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
     // Academic year optional: continue directly with default «Aún no lo sé».
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    await page.getByRole("radio", { name: /Primer cuatrimestre/ }).check();
+    await page.getByRole("radio", { name: /Primer semestre/ }).check();
     await page.getByRole("button", { name: "Continuar" }).click();
 
     // Languages optional: continue directly with none selected.

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Button } from "./ui/button";
 import {
@@ -12,7 +13,6 @@ import {
   CardHeader,
   CardTitle,
 } from "./ui/card";
-import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 export function DeleteAccountSection() {
@@ -63,27 +63,28 @@ export function DeleteAccountSection() {
     <Card>
       <CardHeader>
         <CardTitle as="h2">{t("DeleteAccount.title")}</CardTitle>
-        <CardDescription>{t("DeleteAccount.description")}</CardDescription>
+        <CardDescription className="max-w-[70ch] text-pretty">
+          {t("DeleteAccount.description")}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-[70ch] text-sm text-pretty text-muted-foreground">
           {t("DeleteAccount.auditNote")}
         </p>
         <form
           onSubmit={onSubmit}
           noValidate
-          className="flex flex-col gap-5"
+          className="flex max-w-md flex-col items-start gap-5"
           aria-label={t("DeleteAccount.formLabel")}
         >
           <FormErrorSummary errors={errors} id="eliminar-cuenta-errores" />
-          <div className="flex flex-col gap-2">
+          <div className="flex w-full flex-col gap-2">
             <Label htmlFor="delete-account-password">
               {t("DeleteAccount.passwordLabel")}
             </Label>
-            <Input
+            <PasswordInput
               id="delete-account-password"
               name="password"
-              type="password"
               autoComplete="current-password"
               required
               aria-invalid={errors?.fields?.password ? true : undefined}
@@ -99,12 +100,12 @@ export function DeleteAccountSection() {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <div className="flex items-start gap-2">
+            <Label className="flex min-h-11 cursor-pointer items-center gap-3 leading-snug font-normal">
               <input
                 id="delete-account-confirm"
                 name="confirm"
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-input"
+                className="size-5 shrink-0 accent-action"
                 aria-invalid={errors?.fields?.confirm ? true : undefined}
                 aria-describedby={
                   errors?.fields?.confirm
@@ -112,10 +113,8 @@ export function DeleteAccountSection() {
                     : undefined
                 }
               />
-              <Label htmlFor="delete-account-confirm" className="font-normal">
-                {t("DeleteAccount.confirmLabel")}
-              </Label>
-            </div>
+              {t("DeleteAccount.confirmLabel")}
+            </Label>
             <FieldError
               id="delete-account-confirm-error"
               message={errors?.fields?.confirm}

@@ -70,7 +70,7 @@ export type ProposalFrame = {
   tabs: ProposalTab[];
   state: DraftState;
   balance: ProposalBalance;
-  /** For «PDF NO OFICIAL»: only a saved version can be exported. */
+  /** For the «NO OFICIAL» PDF: only a saved version can be exported. */
   lastVersion: { id: string; number: number; filename: string } | null;
   /** Saved versions of destinations whose draft was deleted. */
   deletedVersions: number;

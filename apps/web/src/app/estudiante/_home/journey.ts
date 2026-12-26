@@ -1,0 +1,112 @@
+import type { MobilityPeriod } from "@ea/mobility";
+import { destinationTabs, type TabMetric } from "./destinations";
+import { formatAcademicYear } from "./hero";
+import type { Decimal, StudentHome } from "./types";
+
+/**
+ * Stages of the route for the destination in focus (M6-19). Only stages the
+ * platform has data for: it does not know whether the student applied, was
+ * accepted or signed anything, so the route ends at the saved proposal.
+ */
+
+export type StageStatus = "hecho" | "actual" | "pendiente";
+
+export type AnalysisStage =
+  "analizado" | "a_revisar" | Exclude<TabMetric["kind"], "resultado">;
+
+export type Stage = { status: StageStatus; href: string } & (
+  | {
+      key: "perfil";
+      academicYear: string | null;
+      period: MobilityPeriod;
+    }
+  | {
+      key: "asignaturas";
+      count: number;
+      /** Only when every course has credits in the same system. */
+      credits: { total: Decimal; system: string } | null;
+    }
+  | { key: "analisis"; state: AnalysisStage }
+  | {
+      key: "propuesta";
+      state: "sin_empezar" | "borrador" | "con_cambios" | "guardada";
+      version: number | null;
+    }
+);
+
+function analysisStage(metric: TabMetric): AnalysisStage {
+  if (metric.kind !== "resultado") return metric.kind;
+  return metric.review ? "a_revisar" : "analizado";
+}
+
+function proposalStage(home: StudentHome) {
+  const p = home.proposal;
+  const version = p?.versions.at(-1)?.versionNumber ?? null;
+  if (!p || (p.blockCount === 0 && version === null))
+    return { state: "sin_empezar", version } as const;
+  if (version === null) return { state: "borrador", version } as const;
+  return {
+    state: p.hasUnversionedChanges ? "con_cambios" : "guardada",
+    version,
+  } as const;
+}
+
+/** Null until there is a destination in focus: the first visit has its own route. */
+export function journeyStages(home: StudentHome): Stage[] | null {
+  const tab = destinationTabs(home).find((d) => d.current);
+  if (home.state !== "en_marcha" || !home.context || !home.origin || !tab)
+    return null;
+  const { courses, creditsTotal, creditsSystem } = home.origin;
+  const analysis = analysisStage(tab.metric);
+  const proposal = proposalStage(home);
+  const analysisId = home.destinations.find((d) => d.institutionId === tab.id)
+    ?.analysis?.id;
+
+  const done = [
+    true,
+    !courses.some((c) => c.outsidePlan),
+    analysis === "analizado",
+    proposal.state === "guardada",
+  ];
+  const current = done.indexOf(false);
+  const status = (index: number): StageStatus =>
+    index === current ? "actual" : done[index] ? "hecho" : "pendiente";
+
+  return [
+    {
+      key: "perfil",
+      status: status(0),
+      href: "/estudiante/contexto",
+      academicYear: home.context.academicYear
+        ? formatAcademicYear(home.context.academicYear)
+        : null,
+      period: home.context.period,
+    },
+    {
+      key: "asignaturas",
+      status: status(1),
+      href: "/estudiante/asignaturas",
+      count: courses.length,
+      credits:
+        creditsSystem && courses.every((c) => c.credits !== null)
+          ? { total: creditsTotal, system: creditsSystem }
+          : null,
+    },
+    {
+      key: "analisis",
+      status: status(2),
+      href: analysisId
+        ? `/estudiante/analisis/${analysisId}`
+        : "/estudiante/analisis",
+      state: analysis,
+    },
+    {
+      key: "propuesta",
+      status: status(3),
+      href: home.proposal
+        ? `/estudiante/propuestas/${home.proposal.draftId}`
+        : "/estudiante/propuestas",
+      ...proposal,
+    },
+  ];
+}

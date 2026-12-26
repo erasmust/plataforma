@@ -1,4 +1,5 @@
 import type { MobilityPeriod } from "@ea/mobility";
+import { formatAcademicYear } from "../_home/hero";
 
 /** What the sidebar shows about the student's academic context. */
 export type StudentContextSummary = {
@@ -40,7 +41,7 @@ export function summarizeStudentContext(
     degree: matches ? degree.name : null,
     degreePath: matches ? `/catalogo/${institution.id}/${degree.id}` : null,
     academicYear: context.academicYear
-      ? context.academicYear.replace("-", "/")
+      ? formatAcademicYear(context.academicYear)
       : null,
     period: context.period,
     languages: [...context.languages],

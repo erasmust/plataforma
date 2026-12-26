@@ -324,8 +324,11 @@ for (const edit of [false, true]) {
       `Guardada la versión ${number}. Ya no cambiará.`,
     );
     await expect(save).toBeDisabled();
+    const open = page.getByRole("link", { name: "Abrir en Documentos" });
+    await expect(open).toHaveAttribute("href", new RegExp(`${version.id}$`));
     await title.fill("Cambios aún sin guardar");
     await expect(status).toHaveCount(0);
+    await expect(open).toHaveCount(0);
     await expect(save).toBeDisabled();
 
     await page.reload();
@@ -602,6 +605,21 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     bar.getByRole("button", { name: "Guardar como versión" }),
   ).toBeDisabled();
   await expect(bar).toContainText("Sin cambios desde la v1.");
+  // The confirmation is announced and leads to that version in Documentos.
+  await expect(
+    bar
+      .getByRole("status")
+      .filter({ hasText: "Guardada la versión 1. Ya no cambiará." }),
+  ).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^Descargar PDF/ })).toHaveCount(
+    1,
+  );
+  const openSaved = bar.getByRole("link", { name: "Abrir en Documentos" });
+  await expect(openSaved).toHaveAttribute(
+    "href",
+    /^\/estudiante\/documentos\?version=[0-9a-f-]{36}$/,
+  );
+  await checkAxe(page);
   // The version is listed beside the blocks, with the draft unchanged since.
   const versionsPanel = page.getByRole("region", { name: "Versiones" });
   const versionRow = versionsPanel
@@ -609,11 +627,13 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     .filter({ hasText: "Versión 1 ·" });
   await expect(versionRow).toBeVisible();
   await expect(versionsPanel).toContainText(
-    "Sin cambios en los bloques respecto a la v1.",
+    "Mismas asignaturas en cada bloque que en la última versión.",
   );
 
+  // It belongs to the moment of saving: it is not there on a later visit.
   await page.reload();
   await expect(versionRow).toHaveCount(1);
+  await expect(openSaved).toHaveCount(0);
   await expect(versionRow).toBeVisible();
   await expectRecommendationNotice(page, PROPOSAL_RECOMMENDATION_NOTICE);
 
@@ -651,8 +671,24 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   ).toBeVisible();
 
   await expectSamePdf(
-    bar.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
+    bar.getByRole("button", {
+      name: "Descargar PDF de la versión v1 (NO OFICIAL)",
+    }),
   );
+
+  // On a phone both PDF buttons are a full touch target (M6-21).
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const button of [
+    bar.getByRole("button", {
+      name: "Descargar PDF de la versión v1 (NO OFICIAL)",
+    }),
+    versionRow.getByRole("button", { name: /^Descargar PDF/ }),
+  ]) {
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  if (desktop) await page.setViewportSize(desktop);
 
   // The palette knows this proposal: it goes to its versions on this page.
   const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
@@ -768,4 +804,39 @@ test("student creates, edits, saves with conflict handling, versions, exports an
       .locator("#document-detail")
       .getByRole("button", { name: /Descargar PDF/ }),
   );
+});
+
+test("a draft from an analysis keeps each block's literal quote and its source, and the doubts for coordination (M6-21)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  const { versions } = await (await page.request.get(VERSIONS_API)).json();
+  const [first] = versions;
+  const { analysisId } = first.snapshot.blocks[0];
+  // One draft per destination: free Bologna before starting from its analysis.
+  const removed = await page.request.delete(
+    `/api/estudiante/propuestas/borradores/${first.draftId}`,
+  );
+  expect(removed.ok()).toBe(true);
+  await page.goto(`${PROPOSALS_PATH}?analysisId=${analysisId}`);
+  await page.getByRole("button", { name: "Crear borrador" }).click();
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 1");
+
+  const block = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Bloque 2" }) });
+  await expect(block).toContainText("Condicional");
+  const quote = block.getByText("Architettura TCP/IP");
+  await expect(quote).toBeHidden();
+  await block.getByText("1 cita literal guardada").click();
+  await expect(quote).toBeVisible();
+  await expect(
+    block.getByRole("link", { name: "Ver la fuente" }),
+  ).toHaveAttribute("href", /^https:\/\//);
+  await expect(
+    page.getByRole("region", { name: "Dudas para coordinación" }),
+  ).toContainText("Relacionada con el bloque 2");
+  await checkAxe(page);
 });

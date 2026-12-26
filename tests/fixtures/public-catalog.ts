@@ -83,7 +83,8 @@ async function save(kind: EntryKind, values: object) {
 }
 
 export async function seedPublicCatalog() {
-  const institutionName = "Institución ficticia del catálogo";
+  // Unique, so tests sharing a database never find each other's.
+  const institutionName = `Institución ficticia del catálogo ${randomUUID()}`;
   const degreeName = "Titulación ficticia del catálogo";
   const institutionId = await save("institution", {
     code: randomUUID(),

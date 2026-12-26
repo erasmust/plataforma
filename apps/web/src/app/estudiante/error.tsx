@@ -29,7 +29,7 @@ export default function StudentError({
       role="alert"
       className="flex max-w-[60ch] flex-col gap-3 rounded-[14px] border bg-surface px-6 py-5"
     >
-      <h1 className="font-serif text-[26px] leading-[1.2] font-semibold text-foreground">
+      <h1 className="font-display text-[26px] leading-[1.2] font-semibold text-foreground">
         {t("title")}
       </h1>
       <p className="text-sm text-pretty text-ink-2">{t("body")}</p>
@@ -37,7 +37,7 @@ export default function StudentError({
         <button
           type="button"
           onClick={() => retry()}
-          className="inline-flex min-h-10 items-center rounded-[9px] bg-burgundy px-4 text-sm font-medium text-on-burgundy hover:bg-burgundy-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-10 items-center rounded-[9px] bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t("retry")}
         </button>
@@ -49,7 +49,7 @@ export default function StudentError({
         </Link>
       </div>
       {digest ? (
-        <p className="font-mono text-xs text-muted-foreground">
+        <p className="font-data text-xs text-muted-foreground">
           {t("code", { digest })}
         </p>
       ) : null}

@@ -90,14 +90,14 @@ export function LandingPlatform() {
         <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-10">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-5">
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-gold-text">
+              <p className="font-data text-xs uppercase tracking-[0.12em] text-label">
                 <RevealLine revealed={platformRevealed} delayMs={0}>
                   {t("platformLabel")}
                 </RevealLine>
               </p>
               <h2
                 ref={platformHeadingRef}
-                className="mt-3 font-serif text-[clamp(30px,3.6vw,48px)] font-normal leading-[1.08] tracking-[-0.02em] text-foreground"
+                className="mt-3 font-display text-[clamp(30px,3.6vw,48px)] font-normal leading-[1.08] tracking-[-0.02em] text-foreground"
               >
                 <RevealLine revealed={platformRevealed} delayMs={90}>
                   {t("platformHeading")}
@@ -127,14 +127,14 @@ export function LandingPlatform() {
         <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-10">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-10 lg:col-start-2">
-              <p className="mb-4 font-mono text-xs uppercase tracking-[0.14em] text-gold-text">
+              <p className="mb-4 font-data text-xs uppercase tracking-[0.14em] text-label">
                 <RevealLine revealed={capabilitiesRevealed} delayMs={0}>
                   {t("capabilitiesEyebrow")}
                 </RevealLine>
               </p>
               <h2
                 ref={capabilitiesHeadingRef}
-                className="font-serif text-[clamp(28px,3.6vw,50px)] font-normal leading-[1.1] tracking-[-0.02em] text-foreground"
+                className="font-display text-[clamp(28px,3.6vw,50px)] font-normal leading-[1.1] tracking-[-0.02em] text-foreground"
               >
                 <RevealLine
                   as="span"
@@ -241,12 +241,12 @@ export function LandingPlatform() {
                             isActive && "translate-x-2",
                           )}
                         >
-                          <span className="font-mono text-xs tracking-[0.12em] text-accent-text">
+                          <span className="font-data text-xs tracking-[0.12em] text-accent-text">
                             {item.index}
                           </span>
                           <span
                             className={cn(
-                              "font-serif text-[clamp(24px,2.8vw,38px)] font-normal leading-[1.1] tracking-[-0.015em] transition-colors duration-300 group-hover:text-foreground group-focus-visible:text-foreground",
+                              "font-display text-[clamp(24px,2.8vw,38px)] font-normal leading-[1.1] tracking-[-0.015em] transition-colors duration-300 group-hover:text-foreground group-focus-visible:text-foreground",
                               isActive
                                 ? "text-foreground"
                                 : "text-muted-foreground",
@@ -271,11 +271,11 @@ export function LandingPlatform() {
                             "mt-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors duration-300 lg:h-11 lg:w-11",
                             isActive
                               ? cn(
-                                  "border-burgundy bg-burgundy text-on-burgundy",
+                                  "border-action bg-action text-on-action",
                                   mediaTransition.changeCount > 0 &&
                                     "landing-cap-badge-pop",
                                 )
-                              : "scale-90 border-border-strong bg-stone text-foreground group-hover:border-burgundy group-hover:text-accent-text",
+                              : "scale-90 border-border-strong bg-stone text-foreground group-hover:border-action group-hover:text-accent-text",
                           )}
                         >
                           <svg

@@ -365,6 +365,19 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     }),
   ).toBeVisible();
   await expect(page.getByText("Analizando destino…")).toBeVisible();
+  // The steps are listed, but the page does not know which one it is in.
+  const steps = page.getByRole("list", { name: "Qué hace el análisis" });
+  await expect(steps.getByRole("listitem")).toHaveText([
+    /Guías/,
+    /Candidatas/,
+    /Normas/,
+    /Lectura y citas/,
+  ]);
+  await expect(steps.locator("[aria-current]")).toHaveCount(0);
+  await expect(
+    page.getByText("No podemos decirte en cuál está ahora."),
+  ).toBeVisible();
+  await checkAxe(page);
   await expectRecommendationNotice(page, ANALYSIS_DISCLAIMER);
 
   // Execute the queued analysis deterministically with FakeAiAdapter.
@@ -415,10 +428,15 @@ test("student launches an analysis, sees progress, reads verified evidence and d
 
   await page.reload();
 
-  // Motor header (M6-09): headline, status and the two actions.
+  // Motor header (M6-21): the question, the result, status and two actions.
   await expect(
-    page.getByRole("heading", { level: 1, name: /: 1 bloque( para tus|$)/ }),
+    page.getByRole("heading", {
+      level: 1,
+      name: `¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia?`,
+      exact: true,
+    }),
   ).toBeVisible();
+  await expect(page.getByText(/^1 bloque( para tus|$)/)).toBeVisible();
   await expect(page.getByText(/^Análisis completado/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Volver a analizar" }),
@@ -462,8 +480,31 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     detail.getByRole("heading", { level: 2, name: /Database Systems E2E/ }),
   ).toBeVisible();
   await expect(detail.getByText("Recomendada", { exact: true })).toBeVisible();
+  // Enter on the open row takes the focus to the heading, past the status: the
+  // heading is described by it.
+  const detailHeading = detail.getByRole("heading", { level: 2 });
+  await rows.first().press("Enter");
+  await expect(detailHeading).toBeFocused();
+  await expect(detailHeading).toHaveAccessibleDescription(/^Recomendada/);
+  await expect(detailHeading).not.toHaveAccessibleDescription(/A revisar/);
   await expect(detail.getByText(scenario.destinationQuote)).toBeVisible();
-  await expect(detail).toContainText("Las dos capas del veredicto");
+  // The two layers of the verdict stay apart: fixed rules and AI reading.
+  const rules = detail.getByRole("region", { name: "Normas que se aplican" });
+  await expect(rules).toContainText("Comprobación automática");
+  await expect(rules.getByRole("listitem")).toHaveCount(3);
+  await expect(
+    detail.getByRole("heading", { name: "Qué relaciona la lectura" }),
+  ).toBeVisible();
+  await expect(detail).toContainText(
+    "Lectura automática. Las citas mostradas están comprobadas en el texto original.",
+  );
+  await expect(steps).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(/\bIA\b/);
+  await expect(
+    detail.getByText(
+      "El temario del destino cubre el modelo relacional, SQL y transacciones ACID.",
+    ),
+  ).toBeVisible();
   await expect(detail).toContainText("Recomendada: hay citas verificadas");
   await expect(
     detail.getByText(
@@ -488,15 +529,11 @@ test("student launches an analysis, sees progress, reads verified evidence and d
 
   await checkAxe(page);
 
-  // Regression (#178): while the context matches the analysis, the headline
+  // Regression (#178): while the context matches the analysis, the header
   // shows the verified 6 ECTS total; after modifying the context to 18 ECTS,
   // reopening the historical analysis shows only the block count.
   await expect(
-    page.getByRole("heading", {
-      level: 1,
-      name: `${scenario.destinationName}: 1 bloque para tus 6 ECTS`,
-      exact: true,
-    }),
+    page.getByText("1 bloque para tus 6 ECTS", { exact: true }),
   ).toBeVisible();
   const updatedContextRes = await page.request.put("/api/estudiante/contexto", {
     data: {
@@ -538,10 +575,12 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: `${scenario.destinationName}: 1 bloque`,
+      name: `¿Qué cursar en ${scenario.destinationName} en lugar de Bases de Datos Ficticia?`,
       exact: true,
     }),
   ).toBeVisible();
+  await expect(page.getByText("1 bloque", { exact: true })).toBeVisible();
+  await expect(page.getByText(/para tus/)).toHaveCount(0);
 
   // A new version of the destination guide puts the analysis under review
   // (block 4): the band names the guide, the block is marked «A revisar»,
@@ -569,6 +608,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     .getByRole("link");
   await expect(reviewRows.first()).toContainText("A revisar");
   const reviewDetail = page.locator("section[aria-labelledby=detalle]");
+  await expect(
+    reviewDetail.getByRole("heading", { level: 2 }),
+  ).toHaveAccessibleDescription(/^Recomendada.*A revisar/);
   await expect(
     reviewDetail.getByRole("heading", { name: "Cambios en el tiempo" }),
   ).toBeVisible();
@@ -693,9 +735,10 @@ test("the partial reading keeps its evidence when the student deletes the select
       await page.emulateMedia({ colorScheme });
       await page.goto(detailPath);
       await expect(page.locator("html")).toHaveAttribute("lang", /^es(?:-|$)/);
-      const figure = reading.getByText("Sin IA · 1 asignatura sin bloque", {
-        exact: true,
-      });
+      const figure = reading.getByText(
+        "Sin lectura automática · 1 asignatura sin bloque",
+        { exact: true },
+      );
       await figure.scrollIntoViewIfNeeded();
       await expect(figure).toBeInViewport();
       await checkAxe(page);
@@ -718,8 +761,23 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
   await expect(rows.nth(1)).toContainText("Sin bloque");
   await expect(page.locator("section[aria-labelledby=detalle]")).toContainText(
-    "Sin evaluar: la IA estaba apagada",
+    "Sin evaluar: no hubo lectura automática de las guías",
   );
+  // Without a reading the page says so, and vouches for no quote.
+  const main = page.getByRole("main");
+  await expect(main).toContainText(
+    "Sin lectura automática: parecido de temario, sin evaluar",
+  );
+  await expect(main).toContainText(
+    "No hubo lectura automática de las guías: solo se comparó el parecido de temario.",
+  );
+  await expect(main).not.toContainText("Sus citas están comprobadas");
+  // The general doubts are not checked: the engine stores their wording.
+  for (const part of [
+    page.locator("section[aria-labelledby=detalle]"),
+    pipeline,
+  ])
+    await expect(part).not.toContainText(/\bIA\b/);
   await rows.first().focus();
   await page.keyboard.press("ArrowDown");
   await expect(rows.nth(1)).toBeFocused();
@@ -727,10 +785,30 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(page).toHaveURL(/\?bloque=curso-/);
   await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
   await expect(page.locator("#detalle")).toBeFocused();
-  await expect(page.locator("section[aria-labelledby=detalle]")).toContainText(
-    `El motor no propone ninguna asignatura de ${scenario.destinationName} con cita suficiente.`,
+  await expect(rows.nth(1)).toContainText("Sin evaluar");
+  await expect(rows.nth(1)).not.toContainText("Sin candidata");
+  const uncoveredDetail = page.locator("section[aria-labelledby=detalle]");
+  await expect(uncoveredDetail).toContainText(scenario.destinationName);
+  await expect(uncoveredDetail).toContainText(
+    "El análisis se hizo sin lectura automática de las guías.",
   );
+  await expect(uncoveredDetail).not.toContainText("Sin candidata");
   await checkAxe(page);
+  // The command palette says the same as the row.
+  const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
+  const paletteInput = palette.getByRole("combobox");
+  await expect(async () => {
+    if (!(await palette.isVisible()))
+      await page.keyboard.press("ControlOrMeta+k");
+    await expect(paletteInput).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await paletteInput.fill("sin bloque");
+  const uncovered = palette.getByRole("option", { name: /^Sin bloque: / });
+  await expect(uncovered).toHaveCount(1);
+  await expect(uncovered).toContainText("Sin evaluar");
+  await expect(uncovered).not.toContainText("Sin candidata");
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
   await page.goBack();
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
 
@@ -741,7 +819,9 @@ test("the partial reading keeps its evidence when the student deletes the select
     .getByRole("link", { name: scenario.destinationName, exact: true })
     .click();
   await expectPath(page, detailPath);
-  await expect(reading.getByText("Sin IA", { exact: true })).toBeVisible();
+  await expect(
+    reading.getByText("Sin lectura automática", { exact: true }),
+  ).toBeVisible();
   await expect(reading).not.toContainText(
     /\d+ (?:asignaturas? sin bloque|abstenci)/,
   );

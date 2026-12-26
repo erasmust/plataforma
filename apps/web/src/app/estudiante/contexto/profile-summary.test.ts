@@ -44,10 +44,10 @@ it("keeps all five labels, values and edit steps in display order", () => {
       value: [
         "Grado de prueba",
         t("summaryPlanDetail", { plan: "P-1" }),
-        t("summaryCohortDetail", { cohort: "2025-26" }),
+        t("summaryCohortDetail", { cohort: "2025/26" }),
       ].join(" · "),
     },
-    { step: 2, label: t("stepLabel_academicYear"), value: "2029-30" },
+    { step: 2, label: t("stepLabel_academicYear"), value: "2029/30" },
     {
       step: 3,
       label: t("stepLabel_period"),
@@ -90,7 +90,7 @@ it("marks a missing institution without adding unavailable plan or cohort detail
 
   expect(rows[0]?.value).toBe(t("summaryUnavailableValue"));
   expect(rows[1]?.value).toBe("Grado de prueba");
-  expect(rows[2]?.value).toBe("2027-28");
+  expect(rows[2]?.value).toBe("2027/28");
 });
 
 it("keeps a known cohort even when the degree and plan are unavailable", () => {
@@ -107,6 +107,6 @@ it("keeps a known cohort even when the degree and plan are unavailable", () => {
 
   expect(rows[0]?.value).toBe("");
   expect(rows[1]?.value).toBe(
-    `${t("summaryUnavailableValue")} · ${t("summaryCohortDetail", { cohort: "2025-26" })}`,
+    `${t("summaryUnavailableValue")} · ${t("summaryCohortDetail", { cohort: "2025/26" })}`,
   );
 });

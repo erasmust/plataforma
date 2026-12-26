@@ -64,8 +64,6 @@ export type Balance =
       destination: string;
       segments: BalanceSegment[];
       courses: CourseSegment[];
-      /** Six evenly spaced labels from 0 to the origin total. */
-      ticks: string[];
       origin: Decimal;
       destinationCredits: Decimal;
       /** Signed difference destination − origin, exact. */
@@ -99,9 +97,10 @@ function metricOf(
   if (a.status === "queued" || a.status === "running")
     return { kind: "analizando" };
   if (a.status === "failed" || !d.totals) return { kind: "fallido" };
-  if (a.isPartial) return { kind: "parcial" };
+  // Same order as the headline and the balance of the destination.
   if (!d.totals.comparable)
     return { kind: missingGuides ? "sin_guias" : "sin_comparar" };
+  if (a.isPartial) return { kind: "parcial" };
   return {
     kind: "resultado",
     recommended: d.totals.recomendada,
@@ -171,26 +170,16 @@ function courseSegments(home: StudentHome, column: number): CourseSegment[] {
         sharedBlock:
           cell.siblingCourseIds.length > 0 ? cell.blockIndex + 1 : null,
       });
-    } else if (cell.kind === "sin_bloque") {
+    } else if (cell.kind === "sin_bloque" || cell.kind === "sin_evaluar") {
       segments.push({
         ...base,
-        kind: "sin_cubrir",
+        kind: cell.kind === "sin_bloque" ? "sin_cubrir" : "sin_evaluar",
         destination: null,
         sharedBlock: null,
       });
     }
   }
   return segments;
-}
-
-/** "0", "6", …, "30": one decimal at most, Spanish notation. */
-export function balanceTicks(total: Decimal): string[] {
-  const value = Number(total);
-  if (!(value > 0)) return [];
-  return [0, 1, 2, 3, 4, 5].map((i) => {
-    const tick = Math.round(((value * i) / 5) * 10) / 10;
-    return String(tick).replace(".", ",");
-  });
 }
 
 export function balanceFor(home: StudentHome): Balance | null {
@@ -224,7 +213,7 @@ export function balanceFor(home: StudentHome): Balance | null {
   const all: [SegmentKind, Decimal][] = [
     ["recomendada", t.recomendada],
     ["condicional", t.condicional],
-    ["sin_evaluar", t.sinEvaluar],
+    ["sin_evaluar", sumExactCredits([t.sinEvaluar, t.sinBloqueSinEvaluar])],
     ["sin_cubrir", t.sinBloque],
   ];
   const origin = home.origin?.creditsTotal ?? "0";
@@ -235,7 +224,6 @@ export function balanceFor(home: StudentHome): Balance | null {
       .filter(([, credits]) => parseExactDecimalUnits(credits) > 0n)
       .map(([kind, credits]) => ({ kind, credits, weight: weightOf(credits) })),
     courses: courseSegments(home, home.destinations.indexOf(focus)),
-    ticks: balanceTicks(origin),
     origin,
     destinationCredits: t.destino,
     difference: exactDifference(t.destino, origin),

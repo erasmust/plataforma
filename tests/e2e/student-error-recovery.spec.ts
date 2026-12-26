@@ -17,6 +17,14 @@ async function withAdminClient<T>(
   }
 }
 
+/** Superusers are exempt, so the admin login can always lift the limit. */
+async function setConnectionLimit(admin: pg.Client, limit: 0 | -1) {
+  const { rows } = await admin.query("SELECT current_database() AS name");
+  await admin.query(
+    `ALTER DATABASE ${admin.escapeIdentifier(rows[0].name)} CONNECTION LIMIT ${limit}`,
+  );
+}
+
 test.describe("student error boundary and DB pool recovery", () => {
   test("shows the Spanish error page inside the student shell when the DB drops and recovers on Reintentar", async ({
     page,
@@ -31,8 +39,9 @@ test.describe("student error boundary and DB pool recovery", () => {
     try {
       // Simulate a temporary PostgreSQL drop on the isolated test database:
       // terminate ea_app's idle pool connections and block new logins briefly.
+      // The limit is per database: a role limit would reach parallel runs.
       await withAdminClient(async (admin) => {
-        await admin.query("ALTER ROLE ea_app CONNECTION LIMIT 0");
+        await setConnectionLimit(admin, 0);
         blocked = true;
         await admin.query(`
           SELECT pg_terminate_backend(pid)
@@ -72,7 +81,7 @@ test.describe("student error boundary and DB pool recovery", () => {
 
       // Restore PostgreSQL connectivity before retrying.
       await withAdminClient(async (admin) => {
-        await admin.query("ALTER ROLE ea_app CONNECTION LIMIT -1");
+        await setConnectionLimit(admin, -1);
       });
       blocked = false;
 
@@ -89,7 +98,7 @@ test.describe("student error boundary and DB pool recovery", () => {
     } finally {
       if (blocked) {
         await withAdminClient(async (admin) => {
-          await admin.query("ALTER ROLE ea_app CONNECTION LIMIT -1");
+          await setConnectionLimit(admin, -1);
         });
       }
     }

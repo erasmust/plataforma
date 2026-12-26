@@ -20,7 +20,7 @@ test.afterAll(async () => {
 });
 
 async function expectNoAxeViolations(page: Page) {
-  // The evidence fades in after each selection; measure contrast once the
+  // The evidence settles in after each selection; measure contrast once the
   // animations have finished, not halfway through them.
   await page.waitForFunction(() =>
     document
@@ -73,6 +73,9 @@ test.describe("student home, first visit (M6-04, M6-12)", () => {
     await expect(steps.nth(0)).toContainText("Perfil");
     await expect(steps.nth(1)).toContainText("Asignaturas");
     await expect(steps.nth(2)).toContainText("Destinos");
+    // What each step gives, without promising published guides or a result.
+    await expect(steps.nth(0)).toContainText("si ya están publicadas");
+    await expect(steps.nth(2)).toContainText("lo que no se puede comprobar");
     await expectNoAxeViolations(page);
     await captureJourneyEvidence(page, testInfo, "student-home-new-account");
 
@@ -154,12 +157,12 @@ for (const mobile of [false, true]) {
         await expect(panel).toBeVisible();
       }
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
-      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
       await expect(profile).toBeFocused();
-      if (mobile) {
-        await page.clock.resume();
-        await expect(loading).toHaveCount(0);
-      }
+      if (mobile) await page.clock.resume();
+      // The streamed home fades in: axe would read its contrast halfway.
+      await expect(loading).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(profile).toHaveAttribute("href", "/estudiante/contexto");
       const summary = profile.getByText(
         `DEMO-ORIG-${run} · Grado en Ingeniería Informática (demostración)`,
@@ -211,7 +214,7 @@ test.describe("student drawer resizing", () => {
       const panel = page.getByRole("dialog", { name: "Principal" });
       const profile = panel.getByRole("link", { name: /Tu perfil/i });
       await expect(profile).toContainText(`DEMO-ORIG-${run}`);
-      await panel.getByRole("link", { name: "Documentos" }).press("Tab");
+      await panel.getByRole("link", { name: "Fuentes" }).press("Tab");
       async function expectProfileInView() {
         await expect(profile).toBeFocused();
         await expect(profile).toBeInViewport({ ratio: 1 });
@@ -283,7 +286,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toHaveAttribute("aria-current", "true");
     await expect(
       page.getByRole("heading", {
-        name: "Balanza de créditos · Bolonia (demostración)",
+        name: "Tu semestre en Bolonia (demostración)",
       }),
     ).toBeVisible();
     const balance = page.getByRole("list", {
@@ -297,6 +300,22 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       page.locator("section[aria-labelledby=balanza] time"),
     ).toHaveText(/^Analizado /);
 
+    // The main piece (M6-19): demonstrable credits, one primary button and
+    // the stages of the route that have data.
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "En Bolonia (demostración) hay 18 de 30 créditos recomendados",
+      }),
+    ).toBeVisible();
+    await expect(page.locator("main .bg-primary")).toHaveCount(1);
+    const stages = page
+      .getByRole("list", { name: "Tu recorrido" })
+      .getByRole("listitem");
+    await expect(stages).toHaveCount(4);
+    await expect(stages.nth(2)).toContainText("Analizado");
+    await expect(stages.nth(3)).toHaveAttribute("aria-current", "step");
+
     const matrix = page.getByRole("table", {
       name: "Tus asignaturas en cada destino",
     });
@@ -308,7 +327,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(evidence.getByText("Normas de tu centro")).toBeVisible();
 
     // Block 5: sourced deadlines, the proposal in focus and the fixed notice.
-    const deadlines = page.getByRole("region", { name: "Plazos con fuente" });
+    const deadlines = page.getByRole("region", { name: "Próximas fechas" });
     await expect(deadlines.getByText("Learning Agreement")).toBeVisible();
     await deadlines.getByText("Fuente", { exact: true }).click();
     await expect(
@@ -355,6 +374,220 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(matrix).toBeVisible();
     await expectNoAxeViolations(page);
   });
+
+  test("the first evidence is still, and new evidence only moves, never fades (A3)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { settled: seen });
+      document.addEventListener("animationstart", (event) => {
+        if (event.animationName === "home-settle")
+          seen.push(getComputedStyle(event.target as Element).opacity);
+      });
+    });
+    const settled = () =>
+      page.evaluate(() => (window as unknown as { settled: string[] }).settled);
+    await page.goto("/estudiante");
+    await expect(page.locator("#evidencia")).toBeVisible();
+    expect(await settled()).toEqual([]);
+
+    await page
+      .getByRole("table", { name: "Tus asignaturas en cada destino" })
+      .getByRole("link", { name: /^Sistemas Operativos en Bolonia/ })
+      .click();
+    await expect(page.locator("#evidencia")).toHaveAccessibleName(
+      "Sistemas Operativos frente a Sistemi Operativi",
+    );
+    await expect.poll(settled).toEqual(["1"]);
+  });
+
+  test("the ring moves to the new destination and its legend marks the courses (M6-19)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    const semester = page.locator("section[aria-labelledby=balanza]");
+    const legend = semester.getByRole("list", {
+      name: "Resaltar asignaturas por estado",
+    });
+    const marked = semester.locator("li[data-hl]");
+    const conditional = legend.getByRole("button", { name: /^Condicional/ });
+    // The status names its courses, so it never depends on seeing the mark.
+    await expect(conditional).toHaveAccessibleName(
+      "Condicional 6 ECTS: Redes I",
+    );
+
+    // The pointer has to arrive again if it was there before hydration.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await conditional.hover();
+      await expect(marked).toHaveCount(1, { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    await expect(marked).toContainText("Redes I");
+    await expect(semester.locator("circle[data-hl]")).toHaveCount(1);
+    await page.mouse.move(0, 0);
+    await expect(marked).toHaveCount(0);
+
+    // The same with the keyboard; Enter keeps the mark after leaving.
+    await conditional.focus();
+    await expect(marked).toHaveCount(1);
+    await page.keyboard.press("Shift+Tab");
+    await expect(marked).toHaveCount(3);
+    await page.keyboard.press("Enter");
+    await expect(
+      legend.getByRole("button", { name: /^Recomendada/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await expect(marked).toHaveCount(3);
+    await expectNoAxeViolations(page);
+
+    // Same arcs, new lengths: they travel instead of being drawn again.
+    const arcs = semester.locator("circle.home-arc");
+    await expect(arcs).toHaveCount(5);
+    await arcs.evaluateAll((nodes) => {
+      const moved: string[] = [];
+      Object.assign(window, { moved });
+      for (const node of nodes) {
+        node.setAttribute("data-same", "");
+        node.addEventListener("transitionrun", (event) =>
+          moved.push((event as TransitionEvent).propertyName),
+        );
+      }
+    });
+    await page
+      .getByRole("navigation", { name: "Destino en foco" })
+      .getByRole("link", { name: /^Brno/ })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Tu semestre en Brno (demostración)" }),
+    ).toBeVisible();
+    await expect(semester.locator("circle[data-same]")).toHaveCount(5);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { moved: string[] }).moved),
+      )
+      .toContain("stroke-dashoffset");
+    // The mark belonged to the other destination.
+    await expect(legend.locator('[aria-pressed="true"]')).toHaveCount(0);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(arcs.first()).toHaveCSS("transition-duration", "0s");
+  });
+
+  test("the desktop page has no empty column and no width scrolls sideways (M4)", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/estudiante");
+    // The page streams in behind its skeleton: measure it once it is in place.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const box = async (id: string) => {
+      const found = await page
+        .locator(`section[aria-labelledby=${id}]`)
+        .boundingBox();
+      if (!found) throw new Error(`${id} has no box`);
+      return found;
+    };
+    const [hero, dates, proposal, semester] = await Promise.all([
+      box("titular"),
+      box("plazos"),
+      box("propuesta"),
+      box("balanza"),
+    ]);
+    expect(dates.y).toBeCloseTo(hero.y, 0);
+    expect(proposal.y + proposal.height).toBeCloseTo(hero.y + hero.height, 0);
+    expect(semester.x + semester.width).toBeCloseTo(dates.x + dates.width, 0);
+
+    for (const width of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        )
+        .toBe(0);
+    }
+  });
+
+  test("an analysis older than the saved selection is not shown as the current fit (M6-19)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    const matrix = page.getByRole("table", {
+      name: "Tus asignaturas en cada destino",
+    });
+    // The analysis read the guide of this course and found nothing.
+    const software = matrix.getByRole("link", {
+      name: /^Ingeniería del Software en Bolonia/,
+    });
+    await expect(software).toContainText("Sin candidata");
+
+    // Another period, same courses.
+    const { context } = await (
+      await page.request.get("/api/estudiante/contexto")
+    ).json();
+    const saved = await page.request.put("/api/estudiante/contexto", {
+      data: {
+        institutionId: context.institutionId,
+        degreeId: context.degreeId,
+        studyPlanId: context.studyPlanId,
+        academicYear: context.academicYear,
+        period: "S1",
+        languages: context.languages,
+        originCourseIds: context.originCourseIds,
+      },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.reload();
+
+    await expect(software).toContainText("Sin analizar");
+    await expect(
+      matrix.getByRole("link", { name: /^Redes I en Bolonia/ }),
+    ).toContainText("Resultado anterior");
+    // Still running, but asked for the other selection.
+    const running = matrix.getByRole("link", { name: /^Redes I en Łódź/ });
+    await expect(running).toContainText("Sin analizar");
+    await expect(running).not.toContainText("Analizando");
+    await expect(matrix).not.toContainText(
+      /Recomendada|Condicional|Sin candidata/,
+    );
+    await expect(
+      page.getByRole("list", { name: "Tus asignaturas en Bolonia" }),
+    ).not.toContainText(/Recomendada|Condicional|Sin candidata/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "vuelve a analizar con tus asignaturas de hoy",
+    );
+    const evidence = page.getByRole("complementary", {
+      name: / en Bolonia \(demostración\)$/,
+    });
+    await expect(evidence).toContainText("es anterior a tu selección actual");
+    await expect(
+      evidence.getByRole("link", { name: "Abrir en el motor" }),
+    ).toHaveAttribute("href", /\/estudiante\/analisis\/.+/);
+    await expectNoAxeViolations(page);
+  });
+
   test("on a phone the evidence opens in a bottom sheet", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const email = newEmail();

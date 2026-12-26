@@ -1,0 +1,42 @@
+/* Access frame: dark-mode scene balance and reduced-motion-safe entrance. */
+.auth-scene-image {
+  transform-origin: center center;
+}
+
+:root[data-theme="dark"] .auth-scene-image {
+  filter: brightness(0.84) contrast(1.04) saturate(0.92);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-scene-image {
+    filter: brightness(0.84) contrast(1.04) saturate(0.92);
+  }
+}
+
+@keyframes auth-scene-settle {
+  from {
+    transform: scale(1.025);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes auth-panel-rise {
+  from {
+    transform: translateY(6px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-scene-image {
+    animation: auth-scene-settle 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .auth-panel-enter {
+    animation: auth-panel-rise 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}

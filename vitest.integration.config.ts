@@ -2,6 +2,13 @@ import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 import { testDatabaseEnv } from "./tests/test-database.ts";
 
+// scripts/integration-parallel.mjs gives each shard its own files.
+const files = join(
+  import.meta.dirname,
+  ".tmp",
+  process.env.INTEGRATION_FILES ?? "",
+);
+
 const testEnv = {
   ...testDatabaseEnv("ea_test"),
   BETTER_AUTH_SECRET:
@@ -10,9 +17,9 @@ const testEnv = {
   BETTER_AUTH_URL: "http://localhost:3000",
   NODE_ENV: "test",
   EMAIL_TRANSPORT: "file",
-  EMAIL_OUTBOX_FILE: join(import.meta.dirname, ".tmp", "test-outbox.jsonl"),
+  EMAIL_OUTBOX_FILE: join(files, "test-outbox.jsonl"),
   FILES_DRIVER: "local",
-  FILES_LOCAL_DIR: join(import.meta.dirname, ".tmp", "test-files"),
+  FILES_LOCAL_DIR: join(files, "test-files"),
 };
 // Set here so globalSetup and the test workers see the same values.
 Object.assign(process.env, testEnv);

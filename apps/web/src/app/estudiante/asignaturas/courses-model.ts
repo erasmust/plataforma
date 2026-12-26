@@ -10,6 +10,10 @@ const EXACT_DECIMAL_RE = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,18})?$/;
  * into the client bundle.
  */
 export function sumExactDecimalCredits(amounts: readonly string[]): string {
+  return decimalString(scaledCredits(amounts));
+}
+
+function scaledCredits(amounts: readonly string[]) {
   let total = 0n;
   for (const raw of amounts) {
     const value = raw.trim();
@@ -19,6 +23,10 @@ export function sumExactDecimalCredits(amounts: readonly string[]): string {
     const [whole, fraction = ""] = value.split(".");
     total += BigInt(`${whole}${fraction.padEnd(DECIMAL_SCALE, "0")}`);
   }
+  return total;
+}
+
+function decimalString(total: bigint) {
   const whole = total / SCALE_FACTOR;
   const remainder = total % SCALE_FACTOR;
   if (remainder === 0n) return whole.toString();
@@ -327,4 +335,23 @@ export function safeGuideUrl(url: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+export function creditDelta(
+  saved: SelectionCreditsSummary,
+  draft: SelectionCreditsSummary,
+) {
+  if ((saved.count && !saved.exact) || (draft.count && !draft.exact))
+    return null;
+  const system = saved.exact?.system ?? draft.exact?.system;
+  if (!system || (draft.exact && draft.exact.system !== system)) return null;
+  const difference =
+    scaledCredits([draft.exact?.total ?? "0"]) -
+    scaledCredits([saved.exact?.total ?? "0"]);
+  if (!difference) return null;
+  const magnitude = decimalString(difference < 0n ? -difference : difference);
+  return {
+    system,
+    value: (difference < 0n ? "−" : "+") + formatCredits(magnitude),
+  };
 }

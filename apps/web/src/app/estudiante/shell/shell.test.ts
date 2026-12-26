@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   parseThemePreference,
@@ -5,20 +7,21 @@ import {
   THEME_STORAGE_KEY,
   themeAttributeFor,
 } from "../../../lib/theme";
+import { StatusIcon } from "../_home/status-icon";
 import { summarizeStudentContext } from "./context-summary";
 import {
   isNavItemActive,
   isWideStudentPage,
+  STUDENT_BAR_KEYS,
+  sectionCurrent,
   studentNavigation,
 } from "./navigation";
 
 describe("student navigation", () => {
-  it("groups the five mobility links before the existing tools", () => {
+  it("lists five sections and keeps the study plan tools below theirs", () => {
     const navigation = studentNavigation();
     expect(
-      navigation
-        .filter((item) => item.group === "mobility")
-        .map((item) => item.href),
+      navigation.filter((item) => !item.parent).map((item) => item.href),
     ).toEqual([
       "/estudiante",
       "/estudiante/comparar",
@@ -28,12 +31,50 @@ describe("student navigation", () => {
     ]);
     expect(
       navigation
-        .filter((item) => item.group === "tools")
+        .filter((item) => item.parent === "courses")
         .map((item) => item.href),
     ).toEqual([
       "/estudiante/analisis",
       "/estudiante/propuestas",
       "/estudiante/documentos",
+    ]);
+  });
+
+  it("tells the open page from the section that contains it", () => {
+    const navigation = studentNavigation();
+    const current = (pathname: string) =>
+      STUDENT_BAR_KEYS.map((key) => {
+        const section = navigation.find((item) => item.key === key);
+        return section && sectionCurrent(pathname, section, navigation);
+      });
+    expect(current("/estudiante")).toEqual([
+      "page",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(current("/estudiante/asignaturas")[2]).toBe("page");
+    expect(current("/estudiante/propuestas/abc")).toEqual([
+      undefined,
+      undefined,
+      "true",
+      undefined,
+    ]);
+    const sources = (pathname: string, degreePath?: string) => {
+      const all = studentNavigation(degreePath);
+      const section = all.find((item) => item.key === "sources");
+      return section && sectionCurrent(pathname, section, all);
+    };
+    expect(sources("/catalogo")).toBe("page");
+    expect(sources("/catalogo/i1/d1", "/catalogo/i1/d1")).toBe("page");
+    expect(sources("/catalogo", "/catalogo/i1/d1")).toBe("true");
+    expect(sources("/catalogo/i2", "/catalogo/i1/d1")).toBe("true");
+    expect(sources("/catalogos", "/catalogo/i1/d1")).toBeUndefined();
+    expect(current("/estudiante/contexto")).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
     ]);
   });
 
@@ -69,6 +110,23 @@ describe("student navigation", () => {
     expect(isWideStudentPage("/estudiante/comparar")).toBe(true);
     expect(isWideStudentPage("/estudiante/propuestas/abc")).toBe(true);
     expect(isWideStudentPage("/estudiante/propuestas")).toBe(false);
+  });
+});
+
+describe("status icons", () => {
+  it("draws «A revisar» unlike any other status", () => {
+    const draw = (status: Parameters<typeof StatusIcon>[0]["status"]) =>
+      renderToStaticMarkup(createElement(StatusIcon, { status }));
+    for (const other of [
+      "recomendada",
+      "condicional",
+      "sin_evaluar",
+      "sin_cubrir",
+      "sin_analisis",
+      "analizando",
+      "fallido",
+    ] as const)
+      expect(draw("a_revisar")).not.toBe(draw(other));
   });
 });
 

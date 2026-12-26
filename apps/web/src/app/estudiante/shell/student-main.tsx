@@ -4,14 +4,11 @@ import type { MobilityPeriod } from "@ea/mobility";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { cn } from "../../../lib/utils";
-import { CommandTrigger } from "./command-palette";
 import { isWideStudentPage, STUDENT_HOME_PATH } from "./navigation";
 
 /**
- * Main landmark of the student frame. The home page uses the full width; the
- * pages that already existed keep their previous reading width until their own
- * section is redesigned (PLAN.md, section 7.3).
+ * Main landmark of the student frame. Every page starts on the same left edge;
+ * the ones that are not wide only end earlier, at a reading width.
  */
 export function StudentMain({
   course,
@@ -31,33 +28,18 @@ export function StudentMain({
     <main
       id="contenido"
       tabIndex={-1}
-      className="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-8 lg:px-14 lg:py-8"
+      className="min-w-0 flex-1 px-4 pt-6 pb-28 focus:outline-none sm:px-8 lg:px-10 lg:py-9"
     >
-      <div
-        className={cn("mx-auto w-full", wide ? "max-w-[1200px]" : "max-w-3xl")}
-      >
-        <div className="mb-8 hidden flex-wrap items-center justify-between gap-3 lg:flex">
-          {home && course ? (
-            <p className="font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase">
-              {t("eyebrow", {
-                year: course.academicYear,
-                period: course.period,
-              })}
-            </p>
-          ) : (
-            <span />
-          )}
-          <CommandTrigger />
-        </div>
+      <div className="mx-auto w-full max-w-[1200px]">
         {home && course ? (
-          <p className="mb-6 font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase lg:hidden">
+          <p className="mb-4 text-sm font-semibold text-muted-foreground">
             {t("eyebrow", {
               year: course.academicYear,
               period: course.period,
             })}
           </p>
         ) : null}
-        {children}
+        <div className={wide ? undefined : "max-w-3xl"}>{children}</div>
       </div>
     </main>
   );

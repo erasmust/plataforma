@@ -95,6 +95,57 @@ test("the sign-in form reports empty fields accessibly", async ({ page }) => {
   ).toHaveAccessibleDescription("Escribe tu correo electrónico.");
 });
 
+test("the password can be shown and hidden without losing it", async ({
+  page,
+}) => {
+  await page.goto("/entrar");
+  const password = page.getByLabel("Contraseña");
+  await password.fill(PASSWORD);
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Mostrar la clave" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue(PASSWORD);
+  await page.getByRole("button", { name: "Ocultar la clave" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue(PASSWORD);
+  await expectPath(page, "/entrar");
+});
+
+test("on a phone the scene leaves the sign-in form in reach (M6-18)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/entrar");
+  // Decorative, so it has no accessible name to look it up by.
+  const scene = page.locator('img[src*="bled"]');
+  await expect(scene).toBeVisible();
+  await expect
+    .poll(() =>
+      scene.evaluate(
+        (img: HTMLImageElement) => img.complete && img.naturalWidth,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await expect(
+    page.getByRole("button", { name: "Entrar", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  for (const target of [
+    page.getByRole("button", { name: "Mostrar la clave" }),
+    page.getByRole("link", { name: "¿Has olvidado tu contraseña?" }),
+    page.getByRole("link", { name: "Crear cuenta" }),
+  ]) {
+    const box = await target.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
 test("an external ?siguiente= is ignored after sign-in", async ({ page }) => {
   const email = newEmail();
   await signUpAndVerify(page, email);
@@ -177,7 +228,7 @@ test("password recovery via email resets the password and rejects the old one (S
   await page.getByRole("button", { name: "Enviar enlace" }).click();
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo", level: 1 }),
-  ).toBeVisible();
+  ).toBeFocused();
 
   await page.goto("/recuperar-contrasena");
   await page.getByLabel("Correo electrónico").fill(email);

@@ -25,6 +25,19 @@ test.afterAll(async () => {
   await closeDb();
 });
 
+async function fitsWidths(page: Page, widths: number[]) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(0);
+  }
+}
+
 async function accessible(page: Page) {
   await waitForAnimations(page);
   const { violations } = await new AxeBuilder({ page })
@@ -180,6 +193,13 @@ test("versions from deleted drafts stay searchable and accessible across viewpor
   await expect(
     detail.getByRole("list", { name: "Asignaturas de origen" }),
   ).toHaveCount(2);
+  // Each course keeps the credits it was saved with.
+  await expect(
+    detail
+      .getByRole("listitem")
+      .filter({ hasText: "Statistical Learning" })
+      .getByText("12 ECTS", { exact: true }),
+  ).toBeVisible();
   for (const [width, height] of [
     [1440, 1000],
     [390, 844],
@@ -194,7 +214,9 @@ test("versions from deleted drafts stay searchable and accessible across viewpor
       });
     }
   }
+  await fitsWidths(page, [1024, 320, 390]);
   await expect(detail).toContainText("¿Coinciden los horarios de prácticas?");
+  await expect(detail.getByText("NO OFICIAL", { exact: true })).toBeVisible();
   await main.getByRole("button", { name: /^Bolonia.*v3/ }).click();
   await expect(
     detail.getByRole("heading", { name: /Bolonia.*v3/ }),
@@ -325,7 +347,9 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     bar
-      .getByRole("button", { name: "PDF NO OFICIAL de la versión v4" })
+      .getByRole("button", {
+        name: "Descargar PDF de la versión v4 (NO OFICIAL)",
+      })
       .click(),
   ]);
   const pdf = readFileSync(await download.path()).toString("latin1");

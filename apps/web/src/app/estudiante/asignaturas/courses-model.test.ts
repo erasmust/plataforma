@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   availablePeriodFilters,
   availableYearFilters,
+  creditDelta,
   filterOriginCourses,
   normalizeSearchText,
   type SelectableOriginCourse,
@@ -262,4 +263,38 @@ describe("exact credit aggregation and unavailable selection preservation (M6-13
     expect(safeGuideUrl("javascript:alert(1)")).toBeNull();
     expect(safeGuideUrl(null)).toBeNull();
   });
+});
+
+it("only shows exact same-system changes, including adding the first and removing the last course", () => {
+  const courses = ["ECTS", "ECTS", "other"].map((creditsSystem, i) =>
+    makeCourse({
+      courseId: String(i),
+      code: String(i),
+      title: String(i),
+      creditsSystem,
+      creditsValue: i ? "0.125" : "6",
+    }),
+  );
+  const summary = (...ids: string[]) =>
+    summarizeSelectedCredits(
+      ids,
+      new Map(courses.map((c) => [c.courseId, c])),
+      new Map(),
+      courses,
+    );
+  expect(creditDelta(summary(), summary("0"))).toEqual({
+    system: "ECTS",
+    value: "+6",
+  });
+  expect(creditDelta(summary("0", "1"), summary("0"))?.value).toBe("−0,125");
+  expect(creditDelta(summary("0"), summary())?.value).toBe("−6");
+  for (const invalid of [
+    summary("missing"),
+    summary("0", "2"),
+    summary("2"),
+    summary("0"),
+  ]) {
+    expect(creditDelta(summary("0"), invalid)).toBeNull();
+    expect(creditDelta(invalid, summary("0"))).toBeNull();
+  }
 });

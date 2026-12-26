@@ -97,13 +97,13 @@ function DirectionalGuideRow({ row }: { row: GuideRowConfig }) {
         className="group grid grid-cols-12 items-center gap-5 px-3 py-7 transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:gap-6 lg:py-8"
       >
         <div className="col-span-2">
-          <span className="inline-flex rounded-sm border border-border bg-stone px-2.5 py-1 font-mono text-xs uppercase tracking-[0.06em] text-ink-2">
+          <span className="inline-flex rounded-sm border border-border bg-stone px-2.5 py-1 font-data text-xs uppercase tracking-[0.06em] text-ink-2">
             {t(row.tagKey)}
           </span>
         </div>
 
         <div className="col-span-5 lg:col-span-6">
-          <h3 className="font-serif text-[clamp(20px,2vw,26px)] font-normal leading-[1.2] text-foreground transition-[color,transform,translate] duration-[450ms] ease-out group-hover:text-accent-text lg:group-hover:translate-x-2">
+          <h3 className="font-display text-[clamp(20px,2vw,26px)] font-normal leading-[1.2] text-foreground transition-[color,transform,translate] duration-[450ms] ease-out group-hover:text-accent-text lg:group-hover:translate-x-2">
             {t(row.titleKey)}
           </h3>
         </div>
@@ -146,7 +146,7 @@ function DirectionalGuideRow({ row }: { row: GuideRowConfig }) {
         </div>
 
         <div className="col-span-2 flex items-center justify-end gap-3">
-          <span className="font-mono text-xs text-muted-foreground">
+          <span className="font-data text-xs text-muted-foreground">
             {t(row.metaKey)}
           </span>
           <span
@@ -187,17 +187,17 @@ export function LandingGuides() {
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-8">
           <div className="flex flex-col justify-between gap-6 lg:col-span-5">
             <div className="flex flex-col items-start gap-3.5">
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-gold-text">
+              <p className="font-data text-xs uppercase tracking-[0.12em] text-label">
                 <RevealLine revealed={headingRevealed} delayMs={0}>
                   {t("guidesLabel")}
                 </RevealLine>
               </p>
-              <span className="rounded-sm border border-border-strong bg-stone px-2.5 py-1 font-mono text-xs text-ink-2">
+              <span className="rounded-sm border border-border-strong bg-stone px-2.5 py-1 font-data text-xs text-ink-2">
                 {t("guidesFeaturedPill")}
               </span>
               <h2
                 ref={headingRef}
-                className="mt-1 font-serif text-[clamp(26px,3.2vw,42px)] font-normal leading-[1.12] tracking-[-0.02em] text-foreground"
+                className="mt-1 font-display text-[clamp(26px,3.2vw,42px)] font-normal leading-[1.12] tracking-[-0.02em] text-foreground"
               >
                 <RevealLine revealed={headingRevealed} delayMs={90}>
                   {t("guidesFeaturedTitle")}
@@ -240,7 +240,7 @@ export function LandingGuides() {
             <Link
               key={row.id}
               href={row.href}
-              className="group flex w-[82vw] max-w-[320px] shrink-0 snap-start flex-col justify-between gap-4 border border-border-strong bg-stone p-4 transition-colors hover:border-burgundy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group flex w-[82vw] max-w-[320px] shrink-0 snap-start flex-col justify-between gap-4 border border-border-strong bg-stone p-4 transition-colors hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <div className="flex flex-col gap-3">
                 <div className="aspect-[16/9] w-full overflow-hidden border border-border bg-background">
@@ -253,20 +253,20 @@ export function LandingGuides() {
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-accent-text">
+                  <span className="font-data text-xs text-accent-text">
                     {row.index}
                   </span>
-                  <span className="rounded-sm border border-border bg-background px-2 py-0.5 font-mono text-xs uppercase tracking-[0.06em] text-ink-2">
+                  <span className="rounded-sm border border-border bg-background px-2 py-0.5 font-data text-xs uppercase tracking-[0.06em] text-ink-2">
                     {t(row.tagKey)}
                   </span>
                 </div>
-                <h3 className="font-serif text-lg font-normal leading-[1.2] text-foreground">
+                <h3 className="font-display text-lg font-normal leading-[1.2] text-foreground">
                   {t(row.titleKey)}
                 </h3>
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="font-data text-xs text-muted-foreground">
                   {t(row.metaKey)}
                 </span>
                 <span

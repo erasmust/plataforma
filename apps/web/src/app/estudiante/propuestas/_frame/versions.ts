@@ -35,16 +35,30 @@ export type VersionChanges = {
   removed: string[];
 };
 
-const keyOf = (b: Block) =>
-  b.originItems
-    .map((i) => i.courseId ?? i.editionId ?? `${i.code}:${i.title}`)
-    .sort()
-    .join("|") +
-  "→" +
-  b.destinationItems
-    .map((i) => i.courseId ?? i.editionId ?? `${i.code}:${i.title}`)
-    .sort()
-    .join("|");
+type Item = Block["originItems"][number];
+
+/**
+ * A saved version always knows the course of each edition; a draft may only
+ * carry the edition. Both have to give the same key for the same course.
+ */
+function blockKeys(blocks: readonly Block[]) {
+  const items = blocks.flatMap((b) => [
+    ...b.originItems,
+    ...b.destinationItems,
+  ]);
+  const courseOf = new Map(
+    items.flatMap((i) =>
+      i.editionId && i.courseId ? [[i.editionId, i.courseId] as const] : [],
+    ),
+  );
+  const itemKey = (i: Item) =>
+    i.courseId ??
+    (i.editionId
+      ? (courseOf.get(i.editionId) ?? i.editionId)
+      : `${i.code}:${i.title}`);
+  const side = (list: readonly Item[]) => list.map(itemKey).sort().join("|");
+  return (b: Block) => `${side(b.originItems)}→${side(b.destinationItems)}`;
+}
 
 const nameOf = (b: Block) =>
   `${b.originItems.map((i) => i.title).join(" + ")} ↔ ${b.destinationItems
@@ -75,6 +89,7 @@ export function versionChanges(
     (a, b) => b.versionNumber - a.versionNumber,
   )[0];
   if (!last) return null;
+  const keyOf = blockKeys([...last.snapshot.blocks, ...draftBlocks]);
   const before = new Map(last.snapshot.blocks.map((b) => [keyOf(b), b]));
   const now = new Map(draftBlocks.map((b) => [keyOf(b), b]));
   return {

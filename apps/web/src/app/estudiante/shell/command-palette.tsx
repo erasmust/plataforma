@@ -18,7 +18,11 @@ import {
 import { cn } from "../../../lib/utils";
 import { requestEvidenceReveal } from "../_home/reveal";
 import { type Command, type CommandGroup, searchCommands } from "./commands";
-import { STUDENT_CONTEXT_PATH, type StudentNavItem } from "./navigation";
+import {
+  ACCOUNT_SECURITY_PATH,
+  STUDENT_CONTEXT_PATH,
+  type StudentNavItem,
+} from "./navigation";
 
 /**
  * Command palette of the student area (M6-07, #168): ⌘K or Ctrl+K, or the
@@ -59,6 +63,7 @@ function SearchIcon({ size = 16 }: { size?: number }) {
       strokeWidth="1.6"
       strokeLinecap="round"
       aria-hidden="true"
+      className="shrink-0"
     >
       <circle cx="7.2" cy="7.2" r="4.6" />
       <path d="M10.6 10.6l3 3" />
@@ -75,7 +80,7 @@ function useShortcutLabel(): string {
   return apple ? "⌘K" : "Ctrl K";
 }
 
-/** The search field of the top bar (canvas Main), or an icon on phones. */
+/** The search button of the sidebar, or an icon on phones. */
 export function CommandTrigger({ compact = false }: { compact?: boolean }) {
   const t = useTranslations("StudentCommands");
   const { open } = usePalette();
@@ -99,13 +104,17 @@ export function CommandTrigger({ compact = false }: { compact?: boolean }) {
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onClick={open}
-      className="flex min-h-10 w-full items-center gap-2.5 rounded-[10px] border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto sm:min-w-[300px]"
+      className="flex min-h-10 w-full items-center gap-2.5 rounded-md border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <SearchIcon />
-      <span className="grow">{t("placeholder")}</span>
+      <span className="grow">
+        {t.rich("rail", {
+          what: (chunks) => <span className="sr-only">{chunks}</span>,
+        })}
+      </span>
       <span
         aria-hidden="true"
-        className="rounded-[5px] border px-1.5 py-px font-mono text-[11px] text-muted-foreground"
+        className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
       >
         {shortcut}
       </span>
@@ -159,7 +168,7 @@ function CommandDialog({
         id: "nav:security",
         group: "secciones",
         label: nav("accountSecurity"),
-        href: "/cuenta/seguridad",
+        href: ACCOUNT_SECURITY_PATH,
       },
     ],
     [nav, navigation, t],
@@ -264,7 +273,7 @@ function CommandDialog({
         />
         <span
           aria-hidden="true"
-          className="rounded-[5px] border px-1.5 py-px font-mono text-[11px] text-muted-foreground"
+          className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
         >
           {t("escKey")}
         </span>
@@ -288,7 +297,7 @@ function CommandDialog({
             <div
               id={`${id}-${section.group}`}
               role="presentation"
-              className="px-2.5 pt-2 pb-1 font-mono text-[11px] tracking-[0.08em] text-gold-text uppercase"
+              className="px-2.5 pt-2 pb-1 font-data text-xs tracking-[0.06em] text-label uppercase"
             >
               {t(GROUP_LABEL[section.group])}
             </div>
@@ -336,7 +345,7 @@ function CommandDialog({
       </p>
       <p
         aria-hidden="true"
-        className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 font-mono text-[11px] text-muted-foreground"
+        className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 font-data text-xs text-muted-foreground"
       >
         <span>{t("hintMove")}</span>
         <span>{t("hintOpen")}</span>

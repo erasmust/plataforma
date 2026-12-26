@@ -212,7 +212,7 @@ export function LandingHeader({
             <Link
               href="/registro"
               onClick={closeForNavigation}
-              className="inline-flex h-[35px] items-center justify-center rounded-full border border-burgundy bg-burgundy px-4 text-xs font-medium text-on-burgundy transition-[transform,translate,color,background-color,border-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-burgundy-hover hover:bg-burgundy-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="inline-flex h-[35px] items-center justify-center rounded-full border border-action bg-action px-4 text-xs font-medium text-on-action transition-[transform,translate,color,background-color,border-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-action-hover hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               {t("navSignUp")}
             </Link>
@@ -228,7 +228,7 @@ export function LandingHeader({
                 "relative inline-flex h-[35px] w-12 cursor-pointer items-center justify-center rounded-full border transition-[transform,translate,scale,opacity,width,border-color,background-color,color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
                 transparentOverHero
                   ? "border-foreground/70 bg-background/35 text-foreground hover:border-foreground hover:bg-background/55"
-                  : "border-border-strong bg-background text-foreground hover:border-burgundy hover:bg-stone",
+                  : "border-border-strong bg-background text-foreground hover:border-action hover:bg-stone",
                 showMenuPill
                   ? "scale-100 opacity-100"
                   : "lg:pointer-events-none lg:-ml-3 lg:w-0 lg:scale-[0.4] lg:overflow-hidden lg:border-0 lg:px-0 lg:opacity-0",
@@ -275,7 +275,7 @@ export function LandingHeader({
         <div className="mx-auto flex min-h-[100svh] w-full max-w-[1440px] flex-col justify-between px-5 pt-24 pb-10 sm:px-8 lg:px-10">
           <div className="grid flex-1 grid-cols-1 items-center gap-12 lg:grid-cols-12">
             <div className="hidden lg:col-span-4 lg:flex lg:flex-col lg:gap-4">
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-gold-text">
+              <p className="font-data text-xs uppercase tracking-[0.12em] text-label">
                 {t("drawerEyebrow")}
               </p>
               <div className="relative aspect-[0.9] w-full max-w-[340px] overflow-hidden border border-border-strong bg-background">
@@ -331,10 +331,10 @@ export function LandingHeader({
                         className="group flex items-baseline justify-between gap-4 py-4 transition-colors duration-300 hover:text-accent-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:py-5"
                       >
                         <span className="flex items-baseline gap-4">
-                          <span className="font-mono text-xs text-gold-text">
+                          <span className="font-data text-xs text-label">
                             {item.index}
                           </span>
-                          <span className="font-serif text-[clamp(28px,3.6vw,48px)] leading-[1.08] tracking-[-0.015em] text-foreground transition-colors duration-300 group-hover:text-accent-text">
+                          <span className="font-display text-[clamp(28px,3.6vw,48px)] leading-[1.08] tracking-[-0.015em] text-foreground transition-colors duration-300 group-hover:text-accent-text">
                             {t(item.labelKey)}
                           </span>
                         </span>

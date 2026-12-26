@@ -71,32 +71,40 @@ export function AnalysisRequestForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <FormErrorSummary id="analysis-request-errors" errors={errors} />
-      <div className="space-y-2">
-        <Label htmlFor="destination-institution">{t("destinationLabel")}</Label>
-        <select
-          id="destination-institution"
-          name="destinationInstitutionId"
-          value={destinationId}
-          onChange={(event) => setDestinationId(event.target.value)}
-          disabled={submitting}
-          required
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value="" disabled>
-            {t("destinationPlaceholder")}
-          </option>
-          {destinations.map((destination) => (
-            <option key={destination.id} value={destination.id}>
-              {destination.name}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">
+          <Label htmlFor="destination-institution">
+            {t("destinationLabel")}
+          </Label>
+          <select
+            id="destination-institution"
+            name="destinationInstitutionId"
+            value={destinationId}
+            onChange={(event) => setDestinationId(event.target.value)}
+            disabled={submitting}
+            required
+            className="h-11 w-full min-w-0 rounded-md border border-input bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="" disabled>
+              {t("destinationPlaceholder")}
             </option>
-          ))}
-        </select>
+            {destinations.map((destination) => (
+              <option key={destination.id} value={destination.id}>
+                {destination.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button
+          type="submit"
+          disabled={submitting || !destinationId}
+          className="h-11 max-sm:w-full"
+        >
+          {submitting ? t("requestSubmitting") : t("requestSubmit")}
+        </Button>
       </div>
-      <Button type="submit" disabled={submitting || !destinationId}>
-        {submitting ? t("requestSubmitting") : t("requestSubmit")}
-      </Button>
     </form>
   );
 }

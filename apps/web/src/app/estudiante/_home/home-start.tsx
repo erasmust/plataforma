@@ -5,7 +5,7 @@ import { formatCredits } from "./hero";
 import { type StartStep, startSteps } from "./start";
 import type { StudentHome } from "./types";
 
-/** Done: check on the recommended tint; next: number on burgundy; pending: outline. */
+/** Done: check on the recommended tint; next: number on the action colour; pending: outline. */
 function StepMark({ step, index }: { step: StartStep; index: number }) {
   if (step.status === "hecho")
     return (
@@ -31,9 +31,9 @@ function StepMark({ step, index }: { step: StartStep; index: number }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex size-7 shrink-0 items-center justify-center self-start rounded-full font-mono sm:self-center text-[13px] ${
+      className={`flex size-7 shrink-0 items-center justify-center self-start rounded-full font-data sm:self-center text-[13px] ${
         step.status === "siguiente"
-          ? "bg-burgundy text-on-burgundy"
+          ? "bg-action text-on-action"
           : "border border-border-strong text-muted-foreground"
       }`}
     >
@@ -81,12 +81,12 @@ export async function HomeStart({ home }: { home: StudentHome }) {
       className="flex flex-col gap-4 rounded-lg border bg-surface p-6"
     >
       <div className="flex flex-col gap-1">
-        <p className="font-mono text-xs tracking-[0.08em] text-gold-text uppercase">
+        <p className="font-data text-xs tracking-[0.08em] text-label uppercase">
           {t("eyebrow")}
         </p>
         <h2
           id="empieza"
-          className="font-serif text-[22px] leading-tight font-semibold text-foreground"
+          className="font-display text-[22px] leading-tight font-semibold text-foreground"
         >
           {t("title")}
         </h2>

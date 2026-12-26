@@ -52,6 +52,7 @@ const totals = (over: Partial<NonNullable<HomeDestination["totals"]>>) => ({
   condicional: "6",
   sinEvaluar: "0",
   sinBloque: "6",
+  sinBloqueSinEvaluar: "0",
   destino: "24",
   system: "ECTS",
   comparable: true,

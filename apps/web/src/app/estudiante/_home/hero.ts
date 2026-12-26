@@ -215,6 +215,7 @@ export function nextStepView(home: StudentHome): NextStepView {
         primaryLabel: step.rule,
       };
     case "revisar_guia_cambiada":
+    case "repetir_analisis":
       return {
         rule: step.rule,
         values: { destination: nameOf(step.destinationId) },
@@ -229,7 +230,12 @@ export function nextStepView(home: StudentHome): NextStepView {
     case "esperar_analisis":
       return {
         rule: step.rule,
-        values: { destination: nameOf(step.destinationId) },
+        values: {
+          destination: nameOf(step.destinationId),
+          ...(step.rule === "esperar_analisis"
+            ? { outdated: String(step.outdated ?? false) }
+            : {}),
+        },
         primary: { kind: "internal", href: "/estudiante/analisis" },
         primaryLabel: step.rule,
       };

@@ -6,12 +6,13 @@ import { requireAccess } from "../../lib/access";
 import { getStudentHome } from "./_home/get-student-home";
 import { HomeAlerts } from "./_home/home-alerts";
 import { HomeCommands } from "./_home/home-commands";
-import { HomeDestinations } from "./_home/home-destinations";
-import { HomeHero } from "./_home/home-hero";
+import { HomeDeadlines } from "./_home/home-deadlines";
+import { HomeGreeting, HomeHero } from "./_home/home-hero";
 import { HomeInteractions } from "./_home/home-interactions";
 import { HomeMatrix } from "./_home/home-matrix";
 import { HomeOnboarding } from "./_home/home-onboarding";
 import { HomeNotice, HomeProposal } from "./_home/home-proposal";
+import { HomeSemester } from "./_home/home-semester";
 import { HomeSkeleton } from "./_home/home-skeleton";
 import { HomeStart } from "./_home/home-start";
 import { HomeVisitRecorder } from "./_home/home-visit-recorder";
@@ -28,12 +29,14 @@ function single(value: string | string[] | undefined): string | null {
 }
 
 /**
- * Student home (M6-04). `?destino=` and `?asignatura=` only choose among the
+ * Student home (M6-04, layout of M6-19). `?destino=` and `?asignatura=` only choose among the
  * student's own destinations and courses (getStudentHome ignores the rest).
- * Built block by block (ficha, section 5): headline and next step, alerts,
- * «Empieza aquí» on a first visit, destinations and balance, matrix and evidence, deadlines and proposal, and
- * the fixed notice, which is always last. The data streams in behind a
- * skeleton of the same shape; client feedback lives in HomeInteractions.
+ * The main piece holds the headline and the next step, with the dates and the
+ * proposal beside it, as tall as it is; below, across the page, what is
+ * pending and the credits; then the matrix
+ * with its evidence, and the fixed notice, always last. A first visit gets
+ * HomeOnboarding instead. The data streams in behind a skeleton of the same
+ * shape; client feedback lives in HomeInteractions.
  */
 type Query = Promise<{
   destino?: string | string[];
@@ -90,12 +93,20 @@ async function HomeContent({
               </AlertDescription>
             </Alert>
           ) : null}
-          <HomeHero home={home} now={now} />
-          <HomeAlerts home={home} />
+          <HomeGreeting home={home} now={now} />
           <HomeStart home={home} />
-          <HomeDestinations home={home} now={now} />
+          <div className="@container">
+            <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_296px]">
+              <HomeHero home={home} />
+              <HomeAlerts home={home} className="@4xl:col-span-2" />
+              <HomeSemester home={home} now={now} className="@4xl:col-span-2" />
+              <div className="grid gap-6 @2xl:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] @4xl:col-start-2 @4xl:row-start-1 @4xl:flex @4xl:flex-col">
+                <HomeDeadlines home={home} className="@4xl:grow" />
+                <HomeProposal home={home} />
+              </div>
+            </div>
+          </div>
           <HomeMatrix home={home} now={now} />
-          <HomeProposal home={home} />
         </>
       )}
       <HomeNotice />

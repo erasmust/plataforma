@@ -104,14 +104,14 @@ export function LandingFooter() {
 
           <div className="mt-10 flex flex-col justify-between gap-8 md:mt-12 md:gap-10 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-text">
+              <p className="font-data text-xs uppercase tracking-[0.14em] text-accent-text">
                 <RevealLine revealed={headingRevealed} delayMs={0}>
                   {t("footerEyebrow")}
                 </RevealLine>
               </p>
               <h2
                 ref={headingRef}
-                className="mt-4 font-serif text-[clamp(30px,4.5vw,64px)] font-normal leading-[1.04] tracking-[-0.02em] text-foreground"
+                className="mt-4 font-display text-[clamp(30px,4.5vw,64px)] font-normal leading-[1.04] tracking-[-0.02em] text-foreground"
               >
                 <RevealLine revealed={headingRevealed} delayMs={90}>
                   {t("footerHeading")}
@@ -122,7 +122,7 @@ export function LandingFooter() {
             <Link
               href="/registro"
               aria-label={t("footerCtaLabel")}
-              className="group relative inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-burgundy bg-burgundy text-on-burgundy transition-colors duration-300 hover:border-burgundy-hover hover:bg-burgundy-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:h-28 sm:w-28"
+              className="group relative inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-action bg-action text-on-action transition-colors duration-300 hover:border-action-hover hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:h-28 sm:w-28"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -167,7 +167,7 @@ export function LandingFooter() {
           />
           <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-8 md:gap-10 md:py-12 lg:grid-cols-12">
             <div className="col-span-1 lg:col-span-4">
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-gold-text">
+              <p className="font-data text-xs uppercase tracking-[0.12em] text-label">
                 {t("footerColExplore")}
               </p>
               <ul className="mt-4 flex flex-col gap-3">
@@ -185,7 +185,7 @@ export function LandingFooter() {
             </div>
 
             <div className="col-span-1 lg:col-span-4">
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-gold-text">
+              <p className="font-data text-xs uppercase tracking-[0.12em] text-label">
                 {t("footerColAccess")}
               </p>
               <ul className="mt-4 flex flex-col gap-3">

@@ -1,11 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
+import { grantTeamRole } from "@ea/identity";
 import { expect, type Page } from "@playwright/test";
+import pg from "pg";
 import {
   expectPath,
   newEmail,
   signOut,
   signUpAndVerify,
   test,
+  waitForAnimations,
 } from "./helpers.ts";
 
 async function expectNoAxeViolations(page: Page) {
@@ -36,11 +39,11 @@ test.describe("student frame (M6-02)", () => {
       ["Inicio", "/estudiante"],
       ["Destinos", "/estudiante/comparar"],
       ["Plan de estudios", "/estudiante/asignaturas"],
-      ["Calendario", "/estudiante/plazos"],
-      ["Fuentes", "/catalogo"],
       ["Motor de equivalencias", "/estudiante/analisis"],
       ["Mis propuestas", "/estudiante/propuestas"],
       ["Documentos", "/estudiante/documentos"],
+      ["Calendario", "/estudiante/plazos"],
+      ["Fuentes", "/catalogo"],
     ] as const;
     await expect(nav.getByRole("link")).toHaveText(links.map(([name]) => name));
     for (const [name, path] of links) {
@@ -75,6 +78,42 @@ test.describe("student frame (M6-02)", () => {
     await signOut(page);
   });
 
+  test("an unknown address says so in Spanish and offers a way out", async ({
+    page,
+  }) => {
+    const title = "No encontramos esta página";
+    const home = page
+      .getByRole("main")
+      .getByRole("link", { name: "Volver al inicio" });
+    const open = async (path: string) => {
+      const response = await page.goto(path);
+      await expect(
+        page.getByRole("heading", { level: 1, name: title }),
+      ).toBeVisible();
+      await expect(page.getByRole("main")).toHaveCount(1);
+      return response?.status();
+    };
+
+    expect(await open("/no-existe")).toBe(404);
+    await expect(page).toHaveTitle(new RegExp(title));
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/");
+    await expectNoAxeViolations(page);
+
+    // Without a session the student area asks for one, whatever the address.
+    await page.goto("/estudiante/no-existe");
+    await expect(page).toHaveURL(/\/entrar/);
+
+    // In the student area the menu stays.
+    await signUpAndVerify(page, newEmail());
+    expect(await open("/estudiante/no-existe")).toBe(404);
+    await expect(
+      page.getByRole("navigation", { name: "Principal" }),
+    ).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/estudiante");
+    await expectNoAxeViolations(page);
+  });
+
   test("the theme choice applies at once, survives a reload and can follow the system again", async ({
     page,
   }) => {
@@ -87,6 +126,8 @@ test.describe("student frame (M6-02)", () => {
 
     await theme.getByText("Oscuro").click();
     await expect(html).toHaveAttribute("data-theme", "dark");
+    // The theme attribute changes before the search button finishes fading.
+    await waitForAnimations(page);
     await expectNoAxeViolations(page);
 
     await page.reload();
@@ -221,7 +262,7 @@ test.describe("student frame (M6-02)", () => {
     for (const [current, next, path] of [
       ["Inicio", "Destinos", "/estudiante/comparar"],
       ["Destinos", "Plan de estudios", "/estudiante/asignaturas"],
-      ["Plan de estudios", "Calendario", "/estudiante/plazos"],
+      ["Documentos", "Calendario", "/estudiante/plazos"],
     ] as const) {
       await nav.getByRole("link", { name: current, exact: true }).focus();
       await page.keyboard.press("Tab");
@@ -242,6 +283,112 @@ test.describe("student frame (M6-02)", () => {
   });
 });
 
+test.describe("one frame for the whole student product", () => {
+  test("a student keeps the menu, the search and the left edge in every section", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signUpAndVerify(page, newEmail());
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+    for (const path of [
+      "/estudiante/comparar",
+      "/estudiante/asignaturas",
+      "/estudiante/analisis",
+      "/estudiante/propuestas",
+      "/estudiante/documentos",
+      "/estudiante/plazos",
+      "/catalogo",
+      "/cuenta/seguridad",
+    ]) {
+      await page.goto(path);
+      await expect(nav).toBeVisible();
+      await expect(page.getByRole("main")).toHaveCount(1);
+      await expect(page.getByRole("banner")).toHaveCount(0);
+      await expect(heading).toBeVisible();
+      // The page itself, not its title: an empty state can be a padded card.
+      const content = page.locator("main > div > div:last-child > :visible");
+      expect((await content.first().boundingBox())?.x, path).toBe(280);
+    }
+
+    const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });
+    expect((await logo.boundingBox())?.x).toBe(12);
+    const security = page.getByRole("link", { name: "Seguridad de la cuenta" });
+    await expect(security).toHaveAttribute("aria-current", "page");
+    await expect(heading).toHaveText("Seguridad de la cuenta");
+    await expectNoAxeViolations(page);
+    for (const width of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          ),
+        )
+        .toBeLessThanOrEqual(0);
+    }
+    const confirm = page.getByRole("checkbox");
+    const box = await confirm.boundingBox();
+    expect(box?.width).toBe(20);
+    expect(box?.height).toBe(20);
+    const label = await page.locator("label", { has: confirm }).boundingBox();
+    expect(label?.height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(
+      page.getByRole("dialog", { name: "Buscar en tu área" }),
+    ).toBeVisible();
+  });
+
+  test("a visitor never sees the student menu", async ({ page }) => {
+    await page.goto("/catalogo");
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Catálogo público", level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(page.locator('a[href^="/estudiante"]')).toHaveCount(0);
+    await page.goto("/cuenta/seguridad");
+    await expectPath(page, "/entrar");
+  });
+
+  test("someone in the team who is not a student never sees the student menu", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await grantTeamRole({ email });
+    const db = new pg.Pool({
+      connectionString: process.env.DATABASE_ADMIN_URL,
+    });
+    try {
+      const { rowCount } = await db.query(
+        `UPDATE identity.membership SET revoked_at = now()
+         WHERE role = 'student' AND user_id =
+           (SELECT id FROM identity."user" WHERE email = $1)`,
+        [email],
+      );
+      expect(rowCount).toBe(1);
+    } finally {
+      await db.end();
+    }
+    for (const [path, title] of [
+      ["/catalogo", "Catálogo público"],
+      ["/cuenta/seguridad", "Seguridad de la cuenta"],
+    ] as const) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("heading", { name: title, level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByRole("banner")).toBeVisible();
+      await expect(
+        page.getByRole("navigation", { name: "Principal" }),
+      ).toHaveCount(0);
+      await expect(page.locator('a[href^="/estudiante"]')).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /Busca/ })).toHaveCount(0);
+    }
+  });
+});
+
 test.describe("student navigation on a small touch screen", () => {
   test.use({
     viewport: { width: 320, height: 640 },
@@ -249,6 +396,44 @@ test.describe("student navigation on a small touch screen", () => {
     hasTouch: true,
     colorScheme: "dark",
     reducedMotion: "reduce",
+  });
+
+  test("the bottom bar reaches the main sections and marks the open one", async ({
+    page,
+  }) => {
+    await signUpAndVerify(page, newEmail());
+    const bar = page.getByRole("navigation", { name: "Secciones" });
+    await expect(bar.getByRole("link")).toHaveCount(4);
+    for (const [name, path] of [
+      ["Destinos", "/estudiante/comparar"],
+      ["Plan de estudios", "/estudiante/asignaturas"],
+      ["Calendario", "/estudiante/plazos"],
+      ["Inicio", "/estudiante"],
+    ] as const) {
+      const link = bar.getByRole("link", { name, exact: true });
+      await link.tap();
+      await expectPath(page, path);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(bar.locator("[aria-current]")).toHaveCount(1);
+      const box = await link.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+    }
+    await expectNoAxeViolations(page);
+
+    // The last control of a page can scroll clear of the bar.
+    await page.goto("/estudiante/propuestas");
+    await expect(
+      bar.getByRole("link", { name: "Plan de estudios" }),
+    ).toHaveAttribute("aria-current", "true");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const control = page.locator("main a, main button").last();
+    await expect(control).toBeVisible();
+    await expect(bar).toBeVisible();
+    const last = await control.boundingBox();
+    const top = await bar.boundingBox();
+    if (!last || !top) throw new Error("the control and the bar need a box");
+    expect(last.y + last.height).toBeLessThanOrEqual(top.y);
   });
 
   test("the drawer and palette reach the same routes in dark mode with reduced motion", async ({

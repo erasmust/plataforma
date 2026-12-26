@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   balanceFor,
-  balanceTicks,
   destinationTabs,
   exactDifference,
   formatBalanceCredits,
 } from "./destinations";
+import { headlineFor } from "./hero";
 import type { HomeDestination, MatrixCell, StudentHome } from "./types";
 
 const completed = (
@@ -24,6 +24,7 @@ const totals = {
   condicional: "6",
   sinEvaluar: "0",
   sinBloque: "6",
+  sinBloqueSinEvaluar: "0",
   destino: "27",
   system: "ECTS",
   comparable: true,
@@ -90,6 +91,14 @@ describe("destinationTabs", () => {
       ["fa", false, { kind: "fallido" }],
     ]);
     expect(tabs[1]?.href).toBe("/estudiante?destino=br");
+  });
+
+  it("asks to analyse again an old analysis without the AI, as its headline does", () => {
+    const old = destination("pa", completed({ isPartial: true }));
+    old.totals = { ...totals, comparable: false };
+    const h = home([old], "pa");
+    expect(destinationTabs(h)[0]?.metric).toEqual({ kind: "sin_comparar" });
+    expect(headlineFor(h).kind).toBe("sin_comparar");
   });
 });
 
@@ -273,19 +282,6 @@ describe("course segments of the balance (canvas Main)", () => {
       ["is", "sin_cubrir", "6", null, null, 6],
       ["par", "sin_evaluar", "4.5", "6", null, 4.5],
     ]);
-  });
-
-  it("labels the scale from 0 to the origin total", () => {
-    expect(balanceTicks("30")).toEqual(["0", "6", "12", "18", "24", "30"]);
-    expect(balanceTicks("27")).toEqual([
-      "0",
-      "5,4",
-      "10,8",
-      "16,2",
-      "21,6",
-      "27",
-    ]);
-    expect(balanceTicks("0")).toEqual([]);
   });
 });
 
