@@ -38,12 +38,15 @@ function planAfterForeign(subject: string, courseFirst = false) {
 const courseType = row("Course Type", "Synthetic elective");
 const academicYear = row("Academic Year", "2026/27");
 const separator = row("", "<br>");
+const matchingTitle = row("Course Title", "FIRST MODULE");
+const foreignCredits = row("Credits (CFU / ECTS)", "8.0 / 8.00");
+const competingCredits = row("Credits (CFU / ECTS)", "7.25 / 7.25");
+const foreignRecord = (courseFirst: boolean) =>
+  planRecord(courseFirst, "045678 - OTHER MODULE 2026");
 function annotatedPlan(courseFirst: boolean, following: string) {
   return planWithRows(
     courseFirst,
-    planRecord(courseFirst, "045678 - OTHER MODULE 2026") +
-      following +
-      row("Credits (CFU / ECTS)", "8.0 / 8.00"),
+    foreignRecord(courseFirst) + following + foreignCredits,
   );
 }
 const site =
@@ -242,6 +245,18 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
           "</section></section>",
         ],
         [inertPlan(planGrid + ownFacts), "</section>"],
+        ...[false, true].flatMap((courseFirst) => {
+          const previous = foreignRecord(courseFirst) + foreignCredits;
+          return [
+            previous + matchingTitle,
+            previous + matchingTitle + courseType + separator,
+            previous + matchingTitle + academicYear,
+            foreignId + datedTitle + foreignCredits + separator + matchingTitle,
+          ].map((rows) => [
+            planWithRows(courseFirst, rows + competingCredits),
+            "</section>",
+          ]);
+        }),
         ...[false, true].flatMap((courseFirst) =>
           [
             courseType + planRecord(courseFirst, "012<br>345 - FIRST MODULE"),
@@ -506,6 +521,12 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     ...[false, true].flatMap((courseFirst) => {
       const pairs = `</tbody><tbody>${foreignId}${datedTitle}`;
       return [
+        datedTitle + courseType + separator + academicYear,
+        foreignCredits +
+          row("ID Code", "067890") +
+          matchingTitle +
+          courseType +
+          separator,
         pairs + courseType,
         pairs + academicYear,
         courseType,
@@ -513,6 +534,17 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         separator,
       ].map((rows) => [annotatedPlan(courseFirst, rows), "</section>"]);
     }),
+    [
+      planWithRows(
+        false,
+        foreignRecord(false) +
+          foreignCredits +
+          matchingTitle +
+          courseType +
+          separator,
+      ),
+      "</section>",
+    ],
     [
       annotatedPlan(
         true,
