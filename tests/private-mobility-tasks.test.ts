@@ -38,14 +38,30 @@ describe("M5-05 · seguimiento privado ficticio", () => {
       quote: "Registro antes del 2 de febrero de 2031.",
       officialDeadline: "2031-02-02",
     };
-    const { read, update } = privateMobilityTasks({ arrival: instruction });
+    const { prepare, read, update } = privateMobilityTasks({
+      arrival: instruction,
+    });
     const forged = {
       ...schedule,
       officialDeadline: "2031-04-04",
       confirmedByCentre: true,
     };
-    expect(update(owner, "arrival", start, 0, forged)).toBe("updated");
-    expect(update(owner, "arrival", due, 1, complete)).toBe("updated");
+    expect(
+      update(
+        owner,
+        "arrival",
+        start,
+        prepare(read(owner, "arrival", start), forged),
+      ),
+    ).toBe("updated");
+    expect(
+      update(
+        owner,
+        "arrival",
+        due,
+        prepare(read(owner, "arrival", due), complete),
+      ),
+    ).toBe("updated");
     const completed = read(owner, "arrival", due);
     expect(completed.evidence).toEqual(instruction);
     expect(completed.pending.officialDeadline).toBe("2031-02-02");
@@ -53,10 +69,15 @@ describe("M5-05 · seguimiento privado ficticio", () => {
     instruction.quote = "Cambio posterior";
     if (completed.evidence) completed.evidence.quote = "Alteración externa";
     expect(
-      update(owner, "arrival", due, 2, {
-        kind: "reopen",
-        remindAt: due.getTime() + 1000,
-      }),
+      update(
+        owner,
+        "arrival",
+        due,
+        prepare(read(owner, "arrival", due), {
+          kind: "reopen",
+          remindAt: due.getTime() + 1000,
+        }),
+      ),
     ).toBe("updated");
     const reopened = read(owner, "arrival", due);
     expect(reopened.evidence?.quote).toBe(
@@ -69,19 +90,27 @@ describe("M5-05 · seguimiento privado ficticio", () => {
   it.each(["choice", "arrival", "incident", "return"] as const)(
     "permite programar, completar y reabrir en %s sin confirmar el trámite",
     (stage) => {
-      const { read, update } = privateMobilityTasks();
+      const { prepare, read, update } = privateMobilityTasks();
       const initial = read(owner, stage, start);
       expect(initial.pending).toEqual({
         procedure: expect.any(String),
         confirmedByCentre: null,
         officialDeadline: null,
       });
-      expect(update(owner, stage, start, 0, schedule)).toBe("updated");
+      expect(
+        update(
+          owner,
+          stage,
+          start,
+          prepare(read(owner, stage, start), schedule),
+        ),
+      ).toBe("updated");
       expect(read(owner, stage, new Date(due.getTime() - 1)).reminderDue).toBe(
         false,
       );
       expect(read(owner, stage, due).reminderDue).toBe(true);
-      expect(update(owner, stage, due, 1, complete)).toBe("updated");
+      const finish = prepare(read(owner, stage, due), complete);
+      expect(update(owner, stage, due, finish)).toBe("updated");
       expect(read(owner, stage, due)).toEqual({
         ...initial,
         completedAt: due.getTime(),
@@ -91,8 +120,10 @@ describe("M5-05 · seguimiento privado ficticio", () => {
         kind: "reopen",
         remindAt: due.getTime() + 1000,
       } as const;
-      expect(update(owner, stage, due, 2, reopen)).toBe("updated");
-      expect(update(owner, stage, due, 1, complete)).toBe("stale");
+      expect(
+        update(owner, stage, due, prepare(read(owner, stage, due), reopen)),
+      ).toBe("updated");
+      expect(update(owner, stage, due, finish)).toBe("stale");
       expect(read(owner, stage, due)).toEqual({
         ...initial,
         remindAt: reopen.remindAt,
@@ -102,10 +133,18 @@ describe("M5-05 · seguimiento privado ficticio", () => {
   );
 
   it("al cambiar de etapa conserva el recordatorio anterior y aísla los reintentos", () => {
-    const { read, update } = privateMobilityTasks();
-    expect(update(owner, "arrival", start, 0, schedule)).toBe("updated");
-    expect(update(owner, "incident", start, 0, complete)).toBe("updated");
-    expect(update(owner, "arrival", start, 0, schedule)).toBe("stale");
+    const { prepare, read, update } = privateMobilityTasks();
+    const reminder = prepare(read(owner, "arrival", start), schedule);
+    expect(update(owner, "arrival", start, reminder)).toBe("updated");
+    expect(
+      update(
+        owner,
+        "incident",
+        start,
+        prepare(read(owner, "incident", start), complete),
+      ),
+    ).toBe("updated");
+    expect(update(owner, "arrival", start, reminder)).toBe("stale");
     expect(read(owner, "arrival", due)).toMatchObject({
       action: "prepare-documents",
       responsible: "owner-462",
@@ -122,10 +161,25 @@ describe("M5-05 · seguimiento privado ficticio", () => {
   });
 
   it("rechaza recordatorios pasados y reaperturas de una tarea abierta", () => {
-    const { read, update } = privateMobilityTasks();
-    expect(update(owner, "return", due, 0, schedule)).toBe("invalid");
+    const { prepare, read, update } = privateMobilityTasks();
     expect(
-      update(owner, "return", start, 0, { ...schedule, kind: "reopen" }),
+      update(
+        owner,
+        "return",
+        due,
+        prepare(read(owner, "return", due), schedule),
+      ),
+    ).toBe("invalid");
+    expect(
+      update(
+        owner,
+        "return",
+        start,
+        prepare(read(owner, "return", start), {
+          ...schedule,
+          kind: "reopen",
+        }),
+      ),
     ).toBe("invalid");
     expect(read(owner, "return", due).revision).toBe(0);
   });
@@ -144,32 +198,111 @@ describe("M5-05 · seguimiento privado ficticio", () => {
   it.each(Object.entries(denied))(
     "deniega consulta y modificación a %s",
     (_, actor) => {
-      const { read, update } = privateMobilityTasks();
-      update(owner, "arrival", start, 0, schedule);
-      expect(() => read(actor, "arrival", due)).toThrow("forbidden");
-      expect(() => update(actor, "arrival", due, 1, complete)).toThrow(
-        "forbidden",
+      const { prepare, read, update } = privateMobilityTasks();
+      update(
+        owner,
+        "arrival",
+        start,
+        prepare(read(owner, "arrival", start), schedule),
       );
+      expect(() => read(actor, "arrival", due)).toThrow("forbidden");
+      const finish = prepare(read(owner, "arrival", due), complete);
+      expect(() => update(actor, "arrival", due, finish)).toThrow("forbidden");
       expect(read(owner, "arrival", due).reminderDue).toBe(true);
     },
   );
 
   it("revalida el permiso al vencer, incluso al reintentar o reabrir", () => {
-    const { read, update } = privateMobilityTasks();
+    const { prepare, read, update } = privateMobilityTasks();
     const before = new Date(end.getTime() - 1);
-    expect(update(owner, "return", before, 0, complete)).toBe("updated");
+    const finish = prepare(read(owner, "return", before), complete);
+    expect(update(owner, "return", before, finish)).toBe("updated");
     expect(() => read(owner, "return", end)).toThrow("forbidden");
-    expect(() => update(owner, "return", end, 0, complete)).toThrow(
-      "forbidden",
-    );
+    expect(() => update(owner, "return", end, finish)).toThrow("forbidden");
     expect(() =>
-      update(owner, "return", end, 1, {
-        kind: "reopen",
-        remindAt: end.getTime() + 1000,
-      }),
+      update(
+        owner,
+        "return",
+        end,
+        prepare(read(owner, "return", before), {
+          kind: "reopen",
+          remindAt: end.getTime() + 1000,
+        }),
+      ),
     ).toThrow("forbidden");
     expect(read(user({ validUntil: null }), "return", end).completedAt).toBe(
       before.getTime(),
     );
+  });
+});
+
+describe("M5-05 · reintentos de una operación ya preparada", () => {
+  it.each([
+    ["arrival", "return"],
+    ["return", "arrival"],
+  ] as const)(
+    "reintentar en %s no cambia %s con el mismo contador inicial",
+    (stage, other) => {
+      const a = privateMobilityTasks();
+      const b = privateMobilityTasks();
+      const source = a.read(owner, stage, start);
+      const otherStage = a.read(owner, other, start);
+      const otherStay = b.read(owner, stage, start);
+      expect(source.revision).toBe(otherStage.revision);
+      expect(source.revision).toBe(otherStay.revision);
+      const operation = a.prepare(source, complete);
+      expect(a.update(owner, other, start, operation)).toBe("stale");
+      expect(b.update(owner, stage, start, operation)).toBe("stale");
+      expect(a.update(owner, stage, start, operation)).toBe("updated");
+      expect(a.update(owner, stage, due, operation)).toBe("stale");
+      expect(a.update(owner, other, due, operation)).toBe("stale");
+      expect(b.update(owner, stage, due, operation)).toBe("stale");
+      expect(a.read(owner, other, due)).toStrictEqual(otherStage);
+      expect(b.read(owner, stage, due)).toStrictEqual(otherStay);
+      expect(a.read(owner, stage, due)).toMatchObject({
+        completedAt: start.getTime(),
+        revision: 1,
+        pending: { confirmedByCentre: null, officialDeadline: null },
+      });
+      expect(a.update(owner, other, due, a.prepare(otherStage, complete))).toBe(
+        "updated",
+      );
+      expect(b.update(owner, stage, due, b.prepare(otherStay, complete))).toBe(
+        "updated",
+      );
+    },
+  );
+
+  it("conserva el cambio inicial y rechaza una copia alterada o una lectura antigua", () => {
+    const a = privateMobilityTasks();
+    const b = privateMobilityTasks();
+    const before = a.read(owner, "arrival", start);
+    const change = { ...schedule };
+    const operation = a.prepare(before, change);
+    if (!operation) throw new Error("Falta la operación de llegada");
+    change.remindAt = end.getTime();
+    expect(
+      a.update(owner, "arrival", start, { ...operation, change: complete }),
+    ).toBe("stale");
+    expect(
+      a.update(owner, "arrival", start, a.prepare({ ...before }, complete)),
+    ).toBe("stale");
+    expect(b.prepare(before, complete)).toBeNull();
+    expect(a.read(owner, "arrival", start)).toStrictEqual(before);
+    expect(a.update(owner, "arrival", start, operation)).toBe("updated");
+    expect(a.update(owner, "arrival", due, a.prepare(before, complete))).toBe(
+      "stale",
+    );
+    expect(a.read(owner, "arrival", due)).toMatchObject({
+      revision: 1,
+      remindAt: due.getTime(),
+      reminderDue: true,
+      completedAt: null,
+      pending: {
+        procedure: "registration",
+        confirmedByCentre: null,
+        officialDeadline: null,
+      },
+    });
   });
 });
