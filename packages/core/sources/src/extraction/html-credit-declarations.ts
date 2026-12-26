@@ -631,20 +631,63 @@ function sectionSpans(
 // Multi-field rows may also carry independent metadata. Require the exact
 // neighbouring pair and its verified value position. An operator or a unit
 // serialized as a label must never delimit an academic field.
-function independentPeers(section: StructuredSection) {
+function independentPeers(
+  section: StructuredSection,
+  original: StructuredSection,
+  spans: Span[],
+) {
+  // A digit normally continues the amount. Only a complete credit can
+  // delimit a profile's literal ordinal on its own verified row.
+  const ordinals = new Map<
+    string,
+    NonNullable<HtmlCreditRule["ordinalPeer"]>
+  >();
+  for (const { pair, rule, start } of spans) {
+    if (
+      rule.ordinalPeer &&
+      pair?.selector &&
+      matches(rule.ordinalPeer.creditLabel, pair.label) &&
+      pair.valueOffset === start &&
+      parseHtmlCreditValue(
+        pair.value,
+        rule.defaultCreditSystem,
+        rule.htmlCreditFormat,
+      ).ok
+    )
+      ordinals.set(pair.selector, rule.ordinalPeer);
+  }
+  const intactOrdinals = new Set<string>();
+  if (ordinals.size) {
+    for (const { selector, label, value, htmlValueAnchor } of original.pairs) {
+      if (!selector || !htmlValueAnchor) continue;
+      const peer = ordinals.get(selector);
+      if (peer?.label === label && peer.value === value)
+        intactOrdinals.add(selector);
+    }
+  }
   const fields: { start: number; end: number }[] = [];
   for (const { label, value, valueOffset, selector } of section.pairs) {
     if (
       !selector ||
       valueOffset === undefined ||
       !/^\p{L}+(?: \p{L}+)*$/u.test(label) ||
-      !/^\p{L}+(?:[ -]\p{L}+)*(?: \d+)?$/u.test(value) ||
       CONTINUATION.test(label) ||
-      CONTINUATION.test(value) ||
       /\b(?:credits?|points?|hours?|units?)\b/i.test(`${label} ${value}`) ||
       detectExplicitCreditSystem(`${label} ${value}`)
     )
       continue;
+    if (
+      !/^\p{L}+(?:[ -]\p{L}+)*(?: \d+)?$/u.test(value) ||
+      CONTINUATION.test(value)
+    ) {
+      const peer = ordinals.get(selector);
+      if (
+        peer?.label !== label ||
+        peer.value !== value ||
+        !intactOrdinals.has(selector)
+      )
+        continue;
+    }
     for (const separator of [" | ", "\n"]) {
       const start = valueOffset - separator.length - label.length;
       if (
@@ -685,10 +728,11 @@ function sectionCitations(
   section: StructuredSection,
   spans: Span[],
   locate: ReturnType<typeof expansionLocator>,
+  original: StructuredSection,
 ) {
   const declarations = [];
   const peers = spans.some(({ pair }) => pair)
-    ? independentPeers(section)
+    ? independentPeers(section, original, spans)
     : undefined;
   for (const [index, span] of spans.entries()) {
     const next = spans[index + 1];
@@ -771,7 +815,8 @@ function collect(
       selected.get(section) ?? [],
       { html, index, clean, isPlaceholder },
     );
-    const declarations = spans && sectionCitations(section, spans, locate);
+    const declarations =
+      spans && sectionCitations(section, spans, locate, original);
     if (!declarations) return null;
 
     for (const declaration of declarations) all.push(declaration);

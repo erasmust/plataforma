@@ -110,7 +110,7 @@ describe("FU-09 · ordinal period in a mixed credit row", () => {
           period: "1st semester",
           credits: { value: "5.00", system: "CFU", raw: "5.00" },
         });
-        if (hasLanguage) expect(fields.languages).toEqual(["English"]);
+        expect(fields.languages).toEqual(hasLanguage ? ["English"] : []);
         const section = document.sections[0];
         const selector = `body > :nth-child(${before ? 2 : 1}) > :nth-child(1) > :nth-child(3)`;
         expect(section?.text.indexOf("5.00")).toBe(36);
@@ -131,6 +131,8 @@ describe("FU-09 · ordinal period in a mixed credit row", () => {
         ]);
         const capture = await polimiHtmlNormalizer.normalizeForCapture?.(input);
         expect(capture?.partial).toBe(false);
+        expect(capture?.text).toContain('"field":"credits"');
+        expect(capture?.text).toContain('"citations":["5.00"]');
         expect(await polimiHtmlNormalizer.normalize(input)).toBe(capture?.text);
       },
     );
@@ -138,6 +140,7 @@ describe("FU-09 · ordinal period in a mixed credit row", () => {
 
   it.each([
     row(...cfu, "Note", "1st semester"),
+    row("Credits", "5.00", ...period),
     row(...cfu, "Period", "1 semester"),
     row(...cfu, "Period", "1st semester + 2 CFU"),
     row(...cfu, "Period", "1st semester;"),
@@ -145,6 +148,7 @@ describe("FU-09 · ordinal period in a mixed credit row", () => {
     row(...cfu, ...period, "+", "2 CFU"),
     row("+", "2 CFU", ...period, ...cfu),
     row("Cfu", "5.00 6.00", ...period),
+    row("Cfu", "5.00 + 2.00", ...period),
     row("Cfu", '5.00<span class="lecturers">STAFFMARK</span>', ...period),
     row(
       ...cfu,

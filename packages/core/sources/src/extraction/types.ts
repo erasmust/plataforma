@@ -211,6 +211,8 @@ export type GuardedHtmlSelector = {
 
 export type HtmlCreditOptions = {
   htmlCreditFormat: HtmlCreditFormat;
+  /** Exact ordinal metadata pair allowed beside a complete credit in the same row. */
+  ordinalPeer?: { creditLabel: RegExp; label: string; value: string };
   /** Gate a mixed annotation or a "Title, amount" line. Never capture just a number. */
   creditMarker?: RegExp;
   /** For heading rules only. The first line must be the designated title
