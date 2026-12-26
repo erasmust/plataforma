@@ -1,0 +1,76 @@
+import { type AlertView, alertsView } from "./alerts";
+import { matrixView } from "./matrix";
+import type { StudentHome } from "./types";
+
+/**
+ * «Te toca» (M6-23): what waits for the student besides the next step, which
+ * has its own place above. Everything comes from data the home already has, in
+ * this order: alerts, unsaved proposal and courses of the destination in focus
+ * without a recommended equivalence. Nothing is said twice.
+ */
+export type TodoItem =
+  | { kind: "aviso"; key: string; alert: AlertView }
+  | { kind: "propuesta"; key: string; destination: string; href: string }
+  | {
+      kind: "condicional" | "sin_cubrir";
+      key: string;
+      course: string;
+      doubts: number;
+      href: string;
+    };
+
+/** Alerts are never cut; what the platform suggests is. */
+export const MAX_SUGGESTIONS = 3;
+
+export function todoItems(home: StudentHome): TodoItem[] {
+  if (home.state !== "en_marcha") return [];
+  const step = home.nextStep;
+  const alerts: TodoItem[] = alertsView(home).map((alert) => ({
+    kind: "aviso",
+    key: alert.key,
+    alert,
+  }));
+
+  const column = home.destinations.findIndex(
+    (d) => d.institutionId === home.focus.destinationId,
+  );
+  const focus = home.destinations[column];
+  if (!focus) return alerts;
+  const items: TodoItem[] = [];
+
+  // An empty draft cannot be saved as a version yet.
+  if (
+    home.proposal?.hasUnversionedChanges &&
+    home.proposal.blockCount > 0 &&
+    step.rule !== "guardar_version"
+  )
+    items.push({
+      kind: "propuesta",
+      key: "propuesta",
+      destination: focus.name,
+      href: `/estudiante/propuestas/${home.proposal.draftId}`,
+    });
+
+  // Without comparable totals the cells are older than today's selection.
+  if (focus.totals?.comparable)
+    for (const row of matrixView(home).rows) {
+      const cell = row.cells[column];
+      if (!cell || cell.previous || cell.block?.needsReview) continue;
+      if (cell.status !== "condicional" && cell.status !== "sin_cubrir")
+        continue;
+      if (
+        "courseId" in step &&
+        step.courseId === row.courseId &&
+        step.destinationId === focus.institutionId
+      )
+        continue;
+      items.push({
+        kind: cell.status,
+        key: `${cell.status}:${row.courseId}`,
+        course: row.title,
+        doubts: cell.block?.doubts ?? 0,
+        href: `${cell.href}#evidencia`,
+      });
+    }
+  return [...alerts, ...items.slice(0, MAX_SUGGESTIONS)];
+}

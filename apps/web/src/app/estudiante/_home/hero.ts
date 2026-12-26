@@ -3,27 +3,11 @@ import type { NextStep, StudentHome } from "./types";
 
 /**
  * View model of the first block of the student home (M6-04, block 1): the
- * greeting, the headline about the destination in focus and the next step.
+ * headline about the destination in focus and the next step.
  * It only chooses which message to show and with which values; every text
  * lives in messages/es.json. Conditional credits are never counted as
  * recommended (ficha, sections 5.1 and 5.3).
  */
-
-export type Greeting = "morning" | "afternoon" | "evening";
-
-/** Time of day in Madrid (ARQUITECTURA: presentation in Europe/Madrid). */
-export function greetingFor(now: Date): Greeting {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Madrid",
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(now),
-  );
-  if (hour >= 6 && hour < 14) return "morning";
-  if (hour >= 14 && hour < 21) return "afternoon";
-  return "evening";
-}
 
 /** "2026-27" → "2026/27"; anything else is shown as stored. */
 export function formatAcademicYear(value: string): string {

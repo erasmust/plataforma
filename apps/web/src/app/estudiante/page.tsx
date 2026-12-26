@@ -4,20 +4,25 @@ import { Suspense } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { requireAccess } from "../../lib/access";
 import { getStudentHome } from "./_home/get-student-home";
-import { HomeAlerts } from "./_home/home-alerts";
 import { HomeCommands } from "./_home/home-commands";
 import { HomeDeadlines } from "./_home/home-deadlines";
-import { HomeGreeting, HomeHero } from "./_home/home-hero";
+import { HomeHero } from "./_home/home-hero";
 import { HomeInteractions } from "./_home/home-interactions";
 import { HomeMatrix } from "./_home/home-matrix";
+import { HomeMonth } from "./_home/home-month";
 import { HomeOnboarding } from "./_home/home-onboarding";
+import { HomePreferences } from "./_home/home-preferences";
 import { HomeNotice, HomeProposal } from "./_home/home-proposal";
+import { HomeSaved } from "./_home/home-saved";
 import { HomeSemester } from "./_home/home-semester";
+import { HomeSince } from "./_home/home-since";
 import { HomeSkeleton } from "./_home/home-skeleton";
-import { HomeStart } from "./_home/home-start";
+import { HomeTodo } from "./_home/home-todo";
 import { HomeVisitRecorder } from "./_home/home-visit-recorder";
 import { HomeAnalysisWatcher } from "./_home/home-watcher";
+import { deadlineMarks } from "./_home/proposal";
 import { watchedAnalyses } from "./_home/watch";
+import { CommandBar } from "./shell/command-palette";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Student");
@@ -29,14 +34,14 @@ function single(value: string | string[] | undefined): string | null {
 }
 
 /**
- * Student home (M6-04, layout of M6-19). `?destino=` and `?asignatura=` only choose among the
- * student's own destinations and courses (getStudentHome ignores the rest).
- * The main piece holds the headline and the next step, with the dates and the
- * proposal beside it, as tall as it is; below, across the page, what is
- * pending and the credits; then the matrix
- * with its evidence, and the fixed notice, always last. A first visit gets
- * HomeOnboarding instead. The data streams in behind a skeleton of the same
- * shape; client feedback lives in HomeInteractions.
+ * Student home (M6-04, composition of M6-24). `?destino=` and `?asignatura=`
+ * only choose among the student's own destinations and courses (getStudentHome
+ * ignores the rest). The search and the preferences go first, then the main
+ * piece with the result, the semester beside what is waiting, and the saved
+ * destinations. The matrix with its evidence stays below until the comparison
+ * takes it. The month, the dates and the proposal go in the side column. A
+ * first visit gets HomeOnboarding instead. The data streams in behind a
+ * skeleton; client feedback lives in HomeInteractions.
  */
 type Query = Promise<{
   destino?: string | string[];
@@ -75,7 +80,13 @@ async function HomeContent({
   const coursesSaved = coursesParam === "guardadas";
   const coursesCleared = coursesParam === "vaciadas";
   return (
-    <HomeInteractions>
+    <HomeInteractions
+      className={
+        onboarding
+          ? "mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-6 pb-28 sm:px-7 lg:py-[22px]"
+          : "@container/home"
+      }
+    >
       {onboarding ? (
         <HomeOnboarding
           home={home}
@@ -84,32 +95,38 @@ async function HomeContent({
           coursesCleared={coursesCleared}
         />
       ) : (
-        <>
-          {coursesSaved ? (
-            <Alert role="status">
-              <AlertTitle>{tOnboarding("coursesSavedHeading")}</AlertTitle>
-              <AlertDescription>
-                {tOnboarding("coursesSavedBody")}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <HomeGreeting home={home} now={now} />
-          <HomeStart home={home} />
-          <div className="@container">
-            <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_296px]">
-              <HomeHero home={home} />
-              <HomeAlerts home={home} className="@4xl:col-span-2" />
-              <HomeSemester home={home} now={now} className="@4xl:col-span-2" />
-              <div className="grid gap-6 @2xl:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] @4xl:col-start-2 @4xl:row-start-1 @4xl:flex @4xl:flex-col">
-                <HomeDeadlines home={home} className="@4xl:grow" />
-                <HomeProposal home={home} />
-              </div>
+        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px]">
+          <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-4 pb-5 sm:px-5 sm:pt-[22px] @min-[1000px]/home:px-7">
+            {coursesSaved ? (
+              <Alert role="status">
+                <AlertTitle>{tOnboarding("coursesSavedHeading")}</AlertTitle>
+                <AlertDescription>
+                  {tOnboarding("coursesSavedBody")}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <CommandBar />
+            <HomePreferences home={home} />
+            <HomeSince home={home} now={now} />
+            <HomeHero home={home} />
+            <div className="grid gap-5 @min-[1130px]/home:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
+              <HomeSemester home={home} now={now} />
+              <HomeTodo home={home} />
             </div>
+            <HomeSaved home={home} />
+            <HomeMatrix home={home} now={now} />
           </div>
-          <HomeMatrix home={home} now={now} />
-        </>
+          <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] lg:pb-10">
+            <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />
+            <HomeDeadlines home={home} />
+            <HomeProposal home={home} />
+          </div>
+          <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 pb-28 sm:px-5 lg:pb-11 @min-[1000px]/home:px-7">
+            <HomeNotice />
+          </div>
+        </div>
       )}
-      <HomeNotice />
+      {onboarding ? <HomeNotice /> : null}
       <HomeAnalysisWatcher watched={watchedAnalyses(home)} />
       <HomeCommands home={home} />
       <HomeVisitRecorder />

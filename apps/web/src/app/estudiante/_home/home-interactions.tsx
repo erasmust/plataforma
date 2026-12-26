@@ -12,6 +12,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * - Selection: a click on a cell, tab or column header (`data-select`) moves
  *   the highlight and dims the evidence at once (`data-home-pending`), until
  *   the new render arrives with the new URL.
+ *   If that render takes the link away, the headline gets the focus.
  * - Linked courses: hovering or focusing a course in the balance, a matrix
  *   row, a cell or an arc of the ring marks the same course everywhere
  *   (`data-hl`), and the column of the cell.
@@ -38,6 +39,7 @@ export function HomeInteractions({
   const t = useTranslations("StudentHome");
   const root = useRef<HTMLDivElement>(null);
   const search = useSearchParams().toString();
+  const selected = useRef<HTMLElement | null>(null);
   const [pending, setPending] = useState(false);
 
   // A new URL means the server render with the new focus is in place.
@@ -53,6 +55,11 @@ export function HomeInteractions({
     clearMarks(el, "data-hl");
     el.removeAttribute("data-hl-active");
     setPending(false);
+    // The link of a destination goes away once it is the one in focus: the
+    // keyboard continues from the headline, which now tells about it.
+    if (selected.current && !selected.current.isConnected)
+      document.getElementById("titular")?.focus({ preventScroll: true });
+    selected.current = null;
   }, [search]);
 
   useEffect(() => {
@@ -101,6 +108,7 @@ export function HomeInteractions({
       clearMarks(home, "data-pending-on");
       link.setAttribute("data-pending-on", "");
       home.setAttribute("data-home-pending", "");
+      selected.current = link;
       setPending(true);
     }
 

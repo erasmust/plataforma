@@ -294,14 +294,14 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     });
     await expect(balance.getByRole("listitem")).toHaveCount(5);
     await expect(balance.getByRole("listitem").first()).toContainText(
-      "CondicionalRedes I",
+      /Redes I.*Condicional/,
     );
     await expect(
       page.locator("section[aria-labelledby=balanza] time"),
     ).toHaveText(/^Analizado /);
 
     // The main piece (M6-19): demonstrable credits, one primary button and
-    // the stages of the route that have data.
+    // the phases of the mobility.
     await expect(
       page.getByRole("heading", {
         level: 1,
@@ -310,11 +310,16 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     await expect(page.locator("main .bg-primary")).toHaveCount(1);
     const stages = page
-      .getByRole("list", { name: "Tu recorrido" })
+      .getByRole("list", { name: "Fases de tu movilidad" })
       .getByRole("listitem");
-    await expect(stages).toHaveCount(4);
-    await expect(stages.nth(2)).toContainText("Analizado");
-    await expect(stages.nth(3)).toHaveAttribute("aria-current", "step");
+    await expect(stages).toHaveCount(5);
+    await expect(stages.first()).toHaveAttribute("aria-current", "step");
+    await expect(stages.first()).toContainText("3 de 4 pasos");
+    await expect(stages.nth(3)).toContainText("Segundo semestre");
+    const todo = page.getByRole("region", { name: "Te toca" });
+    await expect(
+      todo.getByRole("link", { name: /^Revisa Redes I/ }),
+    ).toBeVisible();
 
     const matrix = page.getByRole("table", {
       name: "Tus asignaturas en cada destino",
@@ -502,15 +507,21 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       if (!found) throw new Error(`${id} has no box`);
       return found;
     };
-    const [hero, dates, proposal, semester] = await Promise.all([
+    const [hero, dates, proposal, semester, todo, month] = await Promise.all([
       box("titular"),
       box("plazos"),
       box("propuesta"),
       box("balanza"),
+      box("te-toca"),
+      box("mes"),
     ]);
-    expect(dates.y).toBeCloseTo(hero.y, 0);
-    expect(proposal.y + proposal.height).toBeCloseTo(hero.y + hero.height, 0);
-    expect(semester.x + semester.width).toBeCloseTo(dates.x + dates.width, 0);
+    // Main column and side column, each aligned with its own edge.
+    expect(semester.x).toBeCloseTo(hero.x, 0);
+    expect(todo.x + todo.width).toBeCloseTo(hero.x + hero.width, 0);
+    expect(dates.x).toBeCloseTo(month.x, 0);
+    expect(proposal.x).toBeCloseTo(month.x, 0);
+    expect(month.x).toBeGreaterThan(hero.x + hero.width);
+    expect(month.y).toBeLessThan(hero.y);
 
     for (const width of [1440, 1024, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
@@ -523,6 +534,42 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
           ),
         )
         .toBe(0);
+    }
+  });
+
+  test("changing destination with the keyboard goes on from the headline (M6-24)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    const other = page
+      .getByRole("navigation", { name: "Cambiar de destino" })
+      .getByRole("link", { name: /^Brno/ });
+    // The feedback of the selection needs the page hydrated.
+    await expect(
+      page.getByRole("button", { name: "Mes siguiente" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await other.focus();
+    await page.keyboard.press("Enter");
+    const headline = page.getByRole("heading", { level: 1 });
+    await expect(headline).toContainText("Brno (demostración)");
+    await expect(headline).toBeFocused();
+
+    // On a phone two saved destinations show, and one is always the current.
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const name of ["Łódź", "Dresde"]) {
+      await page
+        .getByRole("navigation", { name: "Cambiar de destino" })
+        .getByRole("link", { name: new RegExp(`^${name}`) })
+        .click();
+      await expect(headline).toContainText(name);
+      const saved = page.getByRole("navigation", { name: "Destino en foco" });
+      await expect(saved.getByRole("link")).toHaveCount(2);
+      await expect(saved.locator('[aria-current="true"]')).toBeVisible();
     }
   });
 

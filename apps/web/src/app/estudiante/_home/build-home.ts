@@ -33,7 +33,6 @@ export type HomeSources = {
   context: {
     id: string;
     updatedAt: Date;
-    /** Read only on the first visit, where «Empieza aquí» shows them. */
     institutionName?: string | null;
     degreeName?: string | null;
     academicYear: string | null;

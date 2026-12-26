@@ -89,3 +89,12 @@ export function deadlinesView(home: StudentHome): DeadlineView[] {
     href: httpUrl(d.sourceUrl),
   }));
 }
+
+/** Days to mark in the small calendar, with the name of each deadline. */
+export function deadlineMarks(
+  home: StudentHome,
+): { date: string; label: string }[] {
+  return home.deadlines.flatMap((d) =>
+    d.endsAt ? [{ date: d.endsAt.slice(0, 10), label: d.label }] : [],
+  );
+}

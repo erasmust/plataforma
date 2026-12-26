@@ -13,14 +13,13 @@ export const STATUS_TEXT: Record<CellStatus, string> = {
 
 /** Soft background and border of a matrix cell (canvas Main). */
 export const STATUS_CELL: Record<CellStatus, string> = {
-  recomendada: "border-status-recommended-border bg-status-recommended-bg",
-  condicional: "border-status-conditional-border bg-status-conditional-bg",
-  sin_evaluar: "border-status-not-evaluated-border bg-status-not-evaluated-bg",
-  sin_cubrir:
-    "border-dashed border-status-not-evaluated-border bg-status-not-evaluated-bg",
+  recomendada: "bg-surface",
+  condicional: "bg-surface",
+  sin_evaluar: "bg-soft",
+  sin_cubrir: "border-dashed border-border-strong bg-surface",
   sin_analisis: "border-dashed border-border-strong bg-transparent",
-  analizando: "border-status-not-evaluated-border bg-status-not-evaluated-bg",
-  fallido: "border-status-unconfirmed-border bg-status-unconfirmed-bg",
+  analizando: "bg-soft",
+  fallido: "bg-surface",
 };
 
 const PATHS: Record<CellStatus | "a_revisar", React.ReactNode> = {

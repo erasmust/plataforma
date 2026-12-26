@@ -6,10 +6,10 @@ import {
   type Balance,
   balanceFor,
   type CourseSegment,
-  formatBalanceCredits,
   type SegmentKind,
 } from "./destinations";
 import { formatCredits } from "./hero";
+import { Icon } from "./icons";
 import {
   type CellView,
   type MatrixRowView,
@@ -17,9 +17,8 @@ import {
   matrixView,
 } from "./matrix";
 import { formatCourseList } from "./missing-guides";
-import { ProposalMark, STATUS_TEXT, StatusIcon } from "./status-icon";
 import type { StudentHome } from "./types";
-import { BLOCK_TITLE, BUTTON, CARD, TEXT_LINK } from "./ui";
+import { BLOCK_TITLE, BUTTON, CARD, HEADER_LINK } from "./ui";
 
 const listFormat = new Intl.ListFormat("es", {
   style: "long",
@@ -28,16 +27,16 @@ const listFormat = new Intl.ListFormat("es", {
 
 /** Colour of each status in the ring and its legend; the words are beside it. */
 const SEGMENT_COLOR: Record<SegmentKind, string> = {
-  recomendada: "var(--status-recommended-bar)",
-  condicional: "var(--status-conditional-bar)",
-  sin_evaluar: "var(--status-not-evaluated-bar)",
-  sin_cubrir: "var(--brand-border)",
+  recomendada: "var(--accent-text)",
+  condicional: "var(--fit-partial)",
+  sin_evaluar: "var(--fit-rest)",
+  sin_cubrir: "var(--fit-rest)",
 };
 const SEGMENT_ORDER = Object.keys(SEGMENT_COLOR) as SegmentKind[];
 
-const RADIUS = 56;
+const RADIUS = 52;
 const LENGTH = 2 * Math.PI * RADIUS;
-const GAP = 5;
+const GAP = 7;
 
 /**
  * One arc per course, as wide as its origin credits, grouped by status. The
@@ -62,7 +61,7 @@ function Ring({
     start += (c.weight / total) * LENGTH;
   }
   return (
-    <svg viewBox="0 0 128 128" aria-hidden="true" className="size-full">
+    <svg viewBox="0 0 124 124" aria-hidden="true" className="size-full">
       {courses.map((c) => {
         const arc = (c.weight / total) * LENGTH;
         const visible = courses.length > 1 ? Math.max(arc - GAP, 1) : arc;
@@ -71,13 +70,13 @@ function Ring({
             key={c.courseId}
             className="home-arc"
             data-link-row={rowOf.get(c.courseId)}
-            cx="64"
-            cy="64"
+            cx="62"
+            cy="62"
             r={RADIUS}
             fill="none"
             strokeDasharray={`${visible} ${LENGTH - visible}`}
             strokeDashoffset={offsets.get(c.courseId)}
-            transform="rotate(-90 64 64)"
+            transform="rotate(-90 62 62)"
             style={{ stroke: SEGMENT_COLOR[c.kind] }}
           />
         );
@@ -101,11 +100,11 @@ async function CreditRing({
   // Without evaluation there is no recommended figure to put in the centre.
   const centre = balance.partial ? "sin_evaluar" : "recomendada";
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 @xl:w-48 @xl:shrink-0 @xl:flex-col @xl:items-start">
-      <div className="relative size-36 @4xl:size-48">
+    <div className="flex flex-col items-center gap-3 @max-[600px]/home:hidden">
+      <div className="relative size-[132px]">
         <Ring courses={balance.courses} rowOf={rowOf} />
         <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-display text-[32px] leading-none font-semibold text-foreground [font-variant-numeric:lining-nums_tabular-nums]">
+          <span className="font-display text-[32px] leading-[1.15] font-bold text-foreground [font-variant-numeric:lining-nums_tabular-nums]">
             {formatCredits(creditsOf(centre))}
           </span>{" "}
           <span className="font-data text-xs text-muted-foreground">
@@ -115,7 +114,7 @@ async function CreditRing({
       </div>
       <ul
         aria-label={t("legendLabel")}
-        className="-mx-2 flex min-w-40 flex-1 flex-col text-xs @xl:w-full @xl:flex-none"
+        className="flex w-full flex-col text-xs"
       >
         {balance.segments.map((s) => (
           <li key={s.kind}>
@@ -123,11 +122,11 @@ async function CreditRing({
               type="button"
               data-link-status={s.kind}
               aria-pressed="false"
-              className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-muted-foreground hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-text md:min-h-8"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-left text-muted-foreground hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-text md:min-h-7"
             >
               <span
                 aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-full"
+                className="size-2 shrink-0 rounded-full"
                 style={{ background: SEGMENT_COLOR[s.kind] }}
               />
               <span className="flex-1">
@@ -224,32 +223,6 @@ async function NoBalance({
   );
 }
 
-async function CourseFlags({ block }: { block: CellView["block"] }) {
-  if (!block || !(block.inProposal || block.needsReview || block.doubts > 0))
-    return null;
-  const t = await getTranslations("StudentHomeMatrix");
-  return (
-    <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-xs @4xl:col-span-1 @4xl:col-start-2 @4xl:row-start-2">
-      {block.inProposal ? (
-        <span className="inline-flex items-center gap-1 font-medium text-accent-text">
-          <ProposalMark />
-          {t("inProposal")}
-        </span>
-      ) : null}
-      {block.needsReview ? (
-        <span className="font-medium text-status-needs-review">
-          {t("review")}
-        </span>
-      ) : null}
-      {block.doubts > 0 ? (
-        <span className="text-status-conditional">
-          {t("doubts", { count: block.doubts })}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 /**
  * One origin course in the destination in focus: a link to its evidence,
  * which on a phone opens in the bottom sheet (`data-sheet`).
@@ -268,52 +241,84 @@ async function Course({
   const t = await getTranslations("StudentHomeDestinations");
   const tMatrix = await getTranslations("StudentHomeMatrix");
   const credits = (value: string | null | undefined) =>
-    value ? formatBalanceCredits(value) : null;
+    value ? formatCredits(value) : null;
   const origin = credits(row.credits);
   const destination = credits(cell.block?.credits);
+  const recommended = cell.status === "recomendada";
+  // Beyond what is recommended, the row says its status and what to do.
+  const action =
+    cell.status === "condicional"
+      ? "review"
+      : cell.status === "sin_cubrir"
+        ? "search"
+        : null;
+  const status = tMatrix("status", { value: cell.status });
+  const detail = [
+    recommended ? null : status,
+    cell.block?.needsReview ? tMatrix("review") : null,
+    cell.block?.titles.join(" + "),
+    cell.block && cell.block.siblingTitles.length > 0
+      ? t("sharedWith", {
+          courses: listFormat.format(cell.block.siblingTitles),
+        })
+      : null,
+  ].filter(Boolean);
   return (
     <li
       data-link-row={index}
       data-course-status={kind}
-      className="home-course border-t first:border-t-0"
+      className="home-course flex border-t first:border-t-0"
     >
       <Link
         href={`${cell.href}#evidencia`}
         data-select=""
         data-sheet=""
         aria-current={cell.selected ? "true" : undefined}
-        className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] content-center items-start gap-x-4 gap-y-0.5 rounded-sm px-3 py-3 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_6rem_7.5rem] @4xl:gap-x-6 transition-colors hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[pending-on]:bg-background"
+        className="group flex min-h-[52px] w-full items-center gap-[11px] rounded-sm py-2 leading-[1.3] focus-visible:outline-2 focus-visible:outline-ring data-[pending-on]:bg-soft"
       >
         <span
-          className={`col-start-2 row-start-1 inline-flex items-center gap-1.5 text-xs font-medium @4xl:col-start-4 @4xl:min-h-5 ${STATUS_TEXT[cell.status]}`}
+          aria-hidden="true"
+          className={`flex size-[22px] shrink-0 items-center justify-center rounded-full ${recommended ? "bg-accent-text text-on-action" : "border-[1.5px] border-border-strong text-muted-foreground"}`}
         >
-          <StatusIcon status={cell.status} />
-          {tMatrix("status", { value: cell.status })}
+          {recommended ? (
+            <Icon name="check" size={13} strokeWidth={2.6} />
+          ) : cell.status === "sin_cubrir" || cell.status === "sin_analisis" ? (
+            <Icon name="plus" size={13} strokeWidth={2.2} />
+          ) : (
+            <span className="text-xs leading-none font-semibold">?</span>
+          )}
         </span>
-        <span className="col-start-1 row-start-1 text-sm font-semibold text-foreground">
-          {row.title}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-semibold wrap-break-word text-foreground underline-offset-[3px] group-hover:underline">
+            {row.title}
+          </span>
+          {recommended ? <span className="sr-only">{status}</span> : null}
+          <span className="line-clamp-2 text-xs text-muted-foreground">
+            {detail.join(" · ")}
+          </span>
         </span>
-        {cell.block ? (
-          <span className="col-start-1 row-start-2 text-xs text-muted-foreground @4xl:col-start-2 @4xl:row-start-1 @4xl:text-sm">
-            {cell.block.titles.join(" + ")}
-            {cell.block.siblingTitles.length > 0
-              ? ` · ${tMatrix("cellBlock", {
-                  index: cell.block.index,
-                  courses: listFormat.format(cell.block.siblingTitles),
-                })}`
-              : null}
+        {action ? (
+          <span className="shrink-0 text-xs font-semibold text-accent-text">
+            {t(action)}
           </span>
         ) : null}
         {origin ? (
-          <span className="col-start-2 row-start-2 text-right font-data text-xs text-muted-foreground @4xl:col-start-3 @4xl:row-start-1 @4xl:min-h-5 @4xl:leading-5">
-            <span aria-hidden="true">
-              {destination
-                ? t("coursePair", { origin, destination })
-                : t("courseCredits", {
-                    credits: origin,
-                    system: row.system ?? "",
-                  })}
-            </span>
+          <>
+            {action ? null : (
+              <span
+                aria-hidden="true"
+                className="shrink-0 font-data text-xs text-muted-foreground"
+              >
+                {cell.block && cell.block.siblingTitles.length > 0
+                  ? t("sharedBlock", { index: cell.block.index })
+                  : destination
+                    ? t("coursePair", { origin, destination })
+                    : t("courseCredits", {
+                        credits: origin,
+                        system: row.system ?? "",
+                      })}
+              </span>
+            )}
             <span className="sr-only">
               {t("coursePairSr", {
                 origin,
@@ -321,9 +326,8 @@ async function Course({
                 system: row.system ?? "",
               })}
             </span>
-          </span>
+          </>
         ) : null}
-        <CourseFlags block={cell.block} />
       </Link>
     </li>
   );
@@ -341,8 +345,11 @@ async function Courses({
   const t = await getTranslations("StudentHomeDestinations");
   const column = view.columns.findIndex((c) => c.current);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <ol aria-label={t("coursesLabel", { destination })} className="-mx-2">
+    <div className="flex min-w-0 flex-1 flex-col">
+      <ol
+        aria-label={t("coursesLabel", { destination })}
+        className="grid min-w-0 grow auto-rows-fr grid-cols-[minmax(0,1fr)]"
+      >
         {view.rows.map((row, index) => {
           const cell = row.cells[column];
           return cell ? (
@@ -356,45 +363,12 @@ async function Courses({
           ) : null;
         })}
       </ol>
-      {view.rows.some((row) => row.cells[column]?.block) ? (
-        <p className="mt-1 text-xs text-muted-foreground">{t("coursesHint")}</p>
-      ) : null}
     </div>
   );
 }
 
-/** Exact credits on each side and how old the analysis is. */
-async function Totals({
-  balance,
-}: {
-  balance: Extract<Balance, { kind: "resultado" }>;
-}) {
-  const t = await getTranslations("StudentHomeDestinations");
-  const items = [
-    ["origin", formatBalanceCredits(balance.origin)],
-    ["destinationCredits", formatBalanceCredits(balance.destinationCredits)],
-    [
-      "difference",
-      t("differenceValue", {
-        sign: balance.difference.sign,
-        value: formatBalanceCredits(balance.difference.value),
-      }),
-    ],
-  ] as const;
-  return (
-    <dl className="flex flex-wrap gap-x-5 gap-y-1 font-data text-xs text-muted-foreground">
-      {items.map(([key, value]) => (
-        <div key={key} className="flex gap-1.5">
-          <dt>{t(key)}</dt>
-          <dd className="font-semibold text-foreground">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /**
- * «Tu semestre en …» (M6-19): the credits of the destination in focus and its
+ * «Tu semestre en …» (M6-24): the credits of the destination in focus and its
  * courses, each with its own status and a way to its evidence. Conditional,
  * not evaluated and uncovered are never merged.
  */
@@ -422,9 +396,9 @@ export async function HomeSemester({
   return (
     <section
       aria-labelledby="balanza"
-      className={`@container flex flex-col gap-5 p-5 sm:p-6 ${CARD} ${className}`}
+      className={`flex flex-col px-5 pt-[18px] pb-3 ${CARD} ${className}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 id="balanza" className={BLOCK_TITLE}>
           {t("title", {
             period: home.context?.period ?? "other",
@@ -434,14 +408,24 @@ export async function HomeSemester({
         {focus?.analysis ? (
           <Link
             href={`/estudiante/analisis/${focus.analysis.id}`}
-            className={TEXT_LINK}
+            className={HEADER_LINK}
           >
-            {t("openAnalysis")}
+            {t("open")}
+            <span className="sr-only">
+              {" "}
+              {t("openHint", { destination: balance.destination })}
+            </span>
           </Link>
         ) : null}
       </div>
-      {balance.kind === "resultado" ? null : <NoBalance balance={balance} />}
-      <div className="flex flex-col gap-x-8 gap-y-5 @xl:flex-row">
+      {balance.kind === "resultado" ? null : (
+        <div className="py-3">
+          <NoBalance balance={balance} />
+        </div>
+      )}
+      <div
+        className={`mt-2.5 grow ${result && result.courses.length > 0 ? "grid items-center gap-[22px] *:last:h-full @min-[600px]/home:grid-cols-[132px_minmax(0,1fr)]" : "flex"}`}
+      >
         {result && result.courses.length > 0 ? (
           <CreditRing balance={result} system={system} rowOf={rowOf} />
         ) : null}
@@ -452,11 +436,8 @@ export async function HomeSemester({
         />
       </div>
       {result ? (
-        <div className="flex flex-col gap-2 border-t pt-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-            <Totals balance={result} />
-            {analyzedAt ? <AnalyzedAt at={analyzedAt} now={now} /> : null}
-          </div>
+        <div className="mt-1 flex flex-col gap-1 border-t pt-2.5">
+          {analyzedAt ? <AnalyzedAt at={analyzedAt} now={now} /> : null}
           {result.partial ? (
             <p className="text-xs text-pretty text-muted-foreground">
               {t("partialNote")}

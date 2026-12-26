@@ -82,12 +82,6 @@ export async function getStudentHome(
     .filter((a) => destinationIds.includes(a.destinationInstitutionId))
     .flatMap((a) => a.blocks);
 
-  // «Empieza aquí» names the student's university and degree; once the home
-  // is under way nothing shows them, so they are not read.
-  const firstVisit =
-    context !== null &&
-    (context.originCourseIds.length === 0 || interests.length === 0);
-
   const [
     selection,
     screeningResult,
@@ -110,7 +104,7 @@ export async function getStudentHome(
     listFragmentsByIds(
       latestBlocks.flatMap((b) => b.claims.map((c) => c.fragmentId)),
     ),
-    firstVisit
+    context
       ? getPublicDegree(context.institutionId, context.degreeId)
       : Promise.resolve(null),
   ]);

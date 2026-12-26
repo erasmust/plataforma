@@ -7,8 +7,9 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { DestinationArt } from "./destination-art";
 import { formatAcademicYear, formatCredits } from "./hero";
-import { CheckMark, HomeLazo } from "./home-lazo";
+import { Icon } from "./icons";
 import type { StudentHome } from "./types";
 import { BLOCK_TITLE, TEXT_LINK } from "./ui";
 
@@ -163,7 +164,7 @@ export async function HomeOnboarding({
 
       <section
         aria-labelledby="titular"
-        className="profile-stage-enter grid grid-cols-1 overflow-hidden rounded-lg border bg-surface md:grid-cols-[1.35fr_1fr]"
+        className="profile-stage-enter grid grid-cols-1 overflow-hidden rounded-lg border bg-surface md:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"
       >
         <div className="flex min-w-0 flex-col justify-center p-5 sm:p-8 lg:p-10">
           <p className="text-xs font-semibold text-accent-text">
@@ -178,7 +179,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-2 font-display text-display font-semibold text-balance text-foreground"
+                className="mt-2 font-display text-display font-bold text-balance text-foreground"
               >
                 {t("firstTitle")}
               </h1>
@@ -198,7 +199,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-2 font-display text-display font-semibold text-balance text-foreground"
+                className="mt-2 font-display text-display font-bold text-balance text-foreground"
               >
                 {t("destinationsTitle")}
               </h1>
@@ -236,7 +237,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-2 font-display text-display font-semibold text-balance text-foreground"
+                className="mt-2 font-display text-display font-bold text-balance text-foreground"
               >
                 {t("coursesTitle")}
               </h1>
@@ -262,7 +263,7 @@ export async function HomeOnboarding({
             <>
               <h1
                 id="titular"
-                className="mt-2 font-display text-display font-semibold text-balance text-foreground"
+                className="mt-2 font-display text-display font-bold text-balance text-foreground"
               >
                 {t("unavailableTitle")}
               </h1>
@@ -270,7 +271,7 @@ export async function HomeOnboarding({
                 <p className="mt-3 text-base text-ink-2">{profileSummary}</p>
               ) : null}
               <div className="mt-5 max-w-[60ch] border-t pt-4">
-                <h2 className="font-display text-lg font-semibold text-foreground">
+                <h2 className="font-display text-lg font-bold text-foreground">
                   {t("unavailableHeading")}
                 </h2>
                 <p className="mt-1.5 text-sm text-pretty text-muted-foreground">
@@ -289,8 +290,10 @@ export async function HomeOnboarding({
           )}
         </div>
 
-        <div className="flex items-center justify-center bg-accent-soft px-6 py-7 sm:p-8">
-          <HomeLazo current={activeStepIndex} />
+        <div className="relative min-h-[320px] overflow-hidden max-md:hidden">
+          <div className="absolute inset-0">
+            <DestinationArt name="" fallback="/images/auth/bled.webp" />
+          </div>
         </div>
 
         <aside
@@ -319,14 +322,7 @@ export async function HomeOnboarding({
                     }`}
                   >
                     {isDone ? (
-                      <svg
-                        aria-hidden="true"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                      >
-                        <CheckMark />
-                      </svg>
+                      <Icon name="check" size={16} strokeWidth={2.4} />
                     ) : (
                       index + 1
                     )}

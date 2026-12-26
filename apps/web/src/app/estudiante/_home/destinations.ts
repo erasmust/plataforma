@@ -123,6 +123,66 @@ export function destinationTabs(home: StudentHome): DestinationTab[] {
   }));
 }
 
+/** One card of «Tus destinos guardados» (M6-23). */
+export type DestinationCard = DestinationTab & {
+  country: string;
+  /**
+   * Bar of the card, only with a result comparable with today's credits.
+   * `open` is what is still conditional or not evaluated, never counted as
+   * recommended.
+   */
+  fit: {
+    recommended: Decimal;
+    open: Decimal;
+    /** Read by the analysis, without a candidate. */
+    uncovered: Decimal;
+    total: Decimal;
+    recommendedShare: number;
+    openShare: number;
+  } | null;
+};
+
+export function destinationCards(home: StudentHome): DestinationCard[] {
+  return destinationTabs(home).map((tab, index) => {
+    const d = home.destinations[index] as HomeDestination;
+    const total = home.origin?.creditsTotal ?? "0";
+    const units = parseExactDecimalUnits(total);
+    if (tab.metric.kind !== "resultado" || !d.totals || units <= 0n)
+      return { ...tab, country: d.country, fit: null };
+    const open = sumExactCredits([
+      d.totals.condicional,
+      d.totals.sinEvaluar,
+      d.totals.sinBloqueSinEvaluar,
+    ]);
+    const share = (value: Decimal) =>
+      Math.min(1, Number(value) / Number(total));
+    const recommendedShare = share(d.totals.recomendada);
+    return {
+      ...tab,
+      country: d.country,
+      fit: {
+        recommended: d.totals.recomendada,
+        open,
+        uncovered: d.totals.sinBloque,
+        total,
+        recommendedShare,
+        openShare: Math.min(1 - recommendedShare, share(open)),
+      },
+    };
+  });
+}
+
+/** The first ones, always with the destination in focus among them. */
+export function shownCards(
+  cards: DestinationCard[],
+  max: number,
+): DestinationCard[] {
+  const shown = cards.slice(0, max);
+  const current = cards.find((card) => card.current);
+  if (current && !shown.includes(current)) shown[max - 1] = current;
+  return shown;
+}
+
 /** Exact signed difference `left − right` of two decimal strings. */
 export function exactDifference(
   left: Decimal,

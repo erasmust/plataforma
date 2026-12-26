@@ -37,7 +37,7 @@ export async function HomeSince({
   const t = await getTranslations("StudentHomeSince");
   const ago = formatAge(ageOf(view.since, now));
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-foreground">
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-1 text-sm text-foreground">
       <span className="font-semibold">{t("title")}</span>
       {ago ? (
         <time dateTime={view.since} className="text-muted-foreground">

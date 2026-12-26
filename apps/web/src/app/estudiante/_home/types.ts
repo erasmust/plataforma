@@ -200,7 +200,7 @@ export type StudentHome = {
   asOf: string;
   state: HomeState;
   context: {
-    /** Names for the first visit only; null once the home is «en marcha». */
+    /** Null when the degree is no longer in the catalogue. */
     institutionName: string | null;
     degreeName: string | null;
     academicYear: string | null;

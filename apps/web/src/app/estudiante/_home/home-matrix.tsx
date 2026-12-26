@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { countryName } from "./country";
 import { formatBalanceCredits } from "./destinations";
 import { HomeEvidence } from "./home-evidence";
 import { type CellView, type MatrixView, matrixView } from "./matrix";
@@ -18,16 +19,6 @@ const listFormat = new Intl.ListFormat("es", {
   style: "long",
   type: "conjunction",
 });
-const countryNames = new Intl.DisplayNames("es", { type: "region" });
-
-function countryName(code: string): string {
-  try {
-    return code ? (countryNames.of(code) ?? code) : "";
-  } catch {
-    return code;
-  }
-}
-
 async function CellBody({
   cell,
   course,
@@ -108,7 +99,7 @@ async function CellBody({
 
 function cellClass(cell: CellView) {
   return [
-    "home-cell flex h-full min-h-[84px] w-full flex-col items-start gap-1 rounded-md border px-[11px] py-2.5 text-left transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(.2,.7,.2,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:hover:-translate-y-px",
+    "home-cell flex h-full min-h-[84px] w-full flex-col items-start gap-1 rounded-md border px-[11px] py-2.5 text-left transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(.2,.7,.2,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:border-border-strong",
     STATUS_CELL[cell.status],
     cell.sibling
       ? "outline-[1.5px] outline-offset-2 outline-ring outline-dashed"
@@ -122,7 +113,7 @@ async function Grid({ view, label }: { view: MatrixView; label: string }) {
   return (
     <MatrixGrid
       label={label}
-      className="w-full table-fixed border-separate border-spacing-1.5"
+      className="w-full table-fixed border-separate border-spacing-1"
       minWidth={166 + n * 128}
     >
       <colgroup>

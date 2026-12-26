@@ -4,7 +4,7 @@ import type { HomeAlert, StudentHome } from "./types";
  * View model of block 2 of the student home (M6-04): the alerts strip. An
  * alert that is already the next step is left out, so the home never says
  * the same thing twice (critique of the first prototype). Texts live in
- * messages/es.json (StudentHomeAlerts).
+ * messages/es.json (StudentHomeTodo).
  */
 export type AlertView =
   | {
