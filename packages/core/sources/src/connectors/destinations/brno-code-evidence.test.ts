@@ -34,6 +34,56 @@ async function extract(body: string) {
 
 describe("I1-11 · Brno FIT course code evidence", () => {
   it.each([
+    ...["Course Guarantor", "Course Coordinator", "Lecturer", "Instructor"].map(
+      (role) => codeRow(role, "<b>NAME</b>"),
+    ),
+    "<table><tbody><tr><th>Lecturers</th><td>NAME</td></tr><tr><th>Instructor</th><td>NAME</td></tr></tbody></table>",
+    '<p><a href="/person/12345/.en"><strong>NAME</strong></a></p>',
+    '<p><a href="https://fixture.invalid/person/12345/.en">NAME</a></p>',
+    "<p>Lecturer</p><p>NAME</p>",
+  ])(
+    "removes isolated staff evidence before projection #%#",
+    async (markup) => {
+      const { normalizer } = brnoFitConnector;
+      const body = dedicated("SYN_A") + codeRow("Semester", "Winter");
+      const clean = await computeFingerprints(card(body), normalizer);
+      for (const name of ["SyntheticStaff", "Synthetic Staff Á-B"]) {
+        const { input, ...result } = await extract(
+          markup.replaceAll("NAME", name) + body,
+        );
+        const text = await normalizer.normalize(input);
+        expect(JSON.stringify([result, text])).not.toMatch(
+          /SyntheticStaff|Synthetic Staff|person\/12345/,
+        );
+        expect(result.fields).toMatchObject({
+          code: "SYN_A",
+          credits: { raw: "5 credits" },
+          period: "Winter",
+        });
+        expect(result.fields.contents).toContain("Graph traversal");
+        const fp = await computeFingerprints(input, normalizer);
+        expect(fp.fileSha256).not.toBe(clean.fileSha256);
+        expect(fp.normalizerVersion).toBe(normalizer.version);
+        expect(fp.normalizedTextSha256).toBe(clean.normalizedTextSha256);
+      }
+    },
+  );
+
+  it("keeps academic rows and unrelated links following a staff pair", async () => {
+    const { input, ...result } = await extract(`<table>
+      <tr><th>Lecturer</th><td>HiddenStaff</td></tr>
+      <tr><th>Abbr.</th><td><a href="/study/course/01">SYN_A</a></td></tr>
+      <tr><th>Credits</th><td>5 credits</td></tr>
+    </table>`);
+    expect(result.fields.code).toBe("SYN_A");
+    expect(result.fields.credits?.raw).toBe("5 credits");
+    expect(JSON.stringify(result)).not.toContain("HiddenStaff");
+    expect(await brnoFitConnector.normalizer.normalize(input)).not.toContain(
+      "HiddenStaff",
+    );
+  });
+
+  it.each([
     "Acad. year 9 example",
     "Acad. year 2026",
     "Acad. year 2026/27",
@@ -164,6 +214,94 @@ describe("I1-11 · Brno FIT course code evidence", () => {
       expect(text).not.toContain("SyntheticStaff");
       expect(text).toBe(await normalizer.normalize(card(dedicated(value, ""))));
     }
+  });
+
+  describe.each([
+    'data-field="code"',
+    'class="course-abbr"',
+    'class="course-code"',
+  ])("literal evidence for %s", (attribute) => {
+    it.each([
+      'SYN_<span class="course-staff">HiddenStaff</span>A',
+      'SYN_<a href="/person/12345/.en">HiddenStaff</a>A',
+      'SYN_A<span class="course-staff"></span>',
+      '<span class="course-teachers">HiddenStaff</span>',
+      "hidden@example.invalid SYN_A",
+      "SYN_A hidden@example.invalid",
+      "<div>SYN_</div><div>A</div>",
+      " SYN_A",
+    ])(
+      "rejects damaged or unanchored code despite a repetition #%#",
+      async (value) => {
+        const { normalizer } = brnoFitConnector;
+        const body = `<p>Reference SYN_A</p>${dedicated(value, attribute)}`;
+        const { input, ...result } = await extract(body);
+        expect(result.fields.code).toBeNull();
+        expect(result.quotes).toEqual([]);
+        expect(result.qualityReport.reasons).toContain("missing:code");
+        const projection = await normalizer.normalizeForCapture?.(input);
+        expect(projection?.partial).toBe(true);
+        expect(projection?.text).not.toContain("dedicatedCode");
+        expect(JSON.stringify([result, projection])).not.toMatch(
+          /HiddenStaff|example\.invalid|person\/12345/,
+        );
+      },
+    );
+
+    it("anchors the exact interval on the original node after staff removal", async () => {
+      const result = await extract(
+        `<span class="course-staff">HiddenStaff</span><span>SYN_A</span>${dedicated("<b>SYN_A</b>", attribute)}`,
+      );
+      expect(result.fields.code).toBe("SYN_A");
+      expect(result.quotes).toHaveLength(1);
+      const [quote] = result.quotes;
+      if (!quote) throw new Error("Missing code citation");
+      const { selector, startOffset, endOffset } = quote.locator;
+      const original = parse(result.input.bytes.toString());
+      const nodes = original.querySelectorAll(selector ?? "");
+      expect(nodes).toHaveLength(1);
+      expect(nodes[0]).toBe(
+        original.querySelector(
+          "[data-field='code'], .course-abbr, .course-code",
+        ),
+      );
+      expect(nodes[0]?.text.slice(startOffset, endOffset)).toBe("SYN_A");
+    });
+  });
+
+  it("keeps only independent declarations and their conflict veto after damage", async () => {
+    const damaged = 'SYN_<span class="course-staff">HiddenStaff</span>B';
+    const body = codeRow("Abbr.", "SYN_A") + dedicated(damaged);
+    const result = await extract(body);
+    expect(result.fields.code).toBe("SYN_A");
+    expect(result.quotes.map(({ text }) => text)).toEqual(["SYN_A"]);
+    const projection = await brnoFitConnector.normalizer.normalizeForCapture?.(
+      result.input,
+    );
+    expect(projection?.partial).toBe(true);
+    expect(projection?.text).not.toMatch(/dedicatedCode|multipleCourseCodes/);
+    const conflict = await extract(
+      body + '<span class="course-code">SYN_C</span>',
+    );
+    expect(conflict.qualityReport.reasons).toContain(
+      "doubtful:code:multiple_course_codes",
+    );
+    expect(conflict.fragments).toEqual([]);
+  });
+
+  it("cannot recover a damaged selector through its enclosing label", async () => {
+    const result = await extract(
+      codeRow(
+        "Abbr.",
+        '<span class="course-code">SYN_<span class="course-staff">HiddenStaff</span>B</span>',
+      ) + credits,
+    );
+    expect(result.fields.code).toBeNull();
+    expect(result.quotes).toEqual([]);
+    expect(
+      (await brnoFitConnector.normalizer.normalizeForCapture?.(result.input))
+        ?.partial,
+    ).toBe(true);
   });
 
   it("keeps damaged coverage partial without fingerprinting the contact", async () => {
