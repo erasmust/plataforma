@@ -442,9 +442,26 @@ describe("analysis-base-layer · origin courses left without a candidate (I2-05,
 
   it("keeps the allocation rule as it was: same blocks as before", () => {
     const origins = [algorithms, graphTheory, sculpture];
-    for (const topK of [1, 2, 3, 10]) {
+    const algorithmsPair = [[algorithms.editionId], [dGraph.editionId]];
+    const graphTheoryPair = [[graphTheory.editionId], [dSort.editionId]];
+    const sculpturePair = [[sculpture.editionId], [dArt.editionId]];
+    const expectedPairsByK = [
+      [1, [algorithmsPair]],
+      [2, [algorithmsPair, graphTheoryPair]],
+      [3, [algorithmsPair, graphTheoryPair, sculpturePair]],
+      [10, [algorithmsPair, graphTheoryPair, sculpturePair]],
+    ] as const;
+
+    for (const [topK, expectedPairs] of expectedPairsByK) {
       const base = baseFor(origins, topK);
       const blocks = buildPartialModeProposals(origins, base.topCandidates);
+      expect(
+        blocks.map((b) => [
+          b.originCourseEditionIds,
+          b.destinationCourseEditionIds,
+        ]),
+        `K=${topK}`,
+      ).toEqual(expectedPairs);
       expect(
         allocatePartialMode(origins, base.topCandidates).proposals,
       ).toEqual(blocks);

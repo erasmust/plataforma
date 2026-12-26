@@ -8,7 +8,13 @@ import {
 } from "../../http-polite.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
-import { readPazmanyCards } from "./pazmany-cards.ts";
+import {
+  pazmanyCourseBreaks,
+  pazmanyCreditContinuations,
+  pazmanyCreditRule,
+  pazmanyStaffLine,
+  readPazmanyCards,
+} from "./pazmany-cards.ts";
 
 export const PAZMANY_CONNECTOR_ID = "pazmany-itk-pdf" as const;
 /** FU-06: 1 request every 5 seconds with conditional `ETag`/`Last-Modified`. */
@@ -16,7 +22,8 @@ export const PAZMANY_MIN_INTERVAL_SECONDS = 5;
 export const PAZMANY_DEFAULT_BASE_URL =
   "https://itk.ppke.hu/en/courses-in-english";
 export const PAZMANY_LEGAL_NOTICE_URL = "https://itk.ppke.hu/en/impressum";
-export const PAZMANY_NORMALIZER_VERSION = "pazmany-itk-pdf-norm@1.2.0";
+const PAZMANY_VERSION = "1.3.18";
+export const PAZMANY_NORMALIZER_VERSION = `pazmany-itk-pdf-norm@${PAZMANY_VERSION}`;
 /** FU-06: pages 11–12 hold the coordinators directory ("COORDINATORS AND TUITION FEES"). */
 export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
   11, 12,
@@ -30,15 +37,19 @@ export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
  *   coordinator directory pages 11–12 (`piiPages`), discards any
  *   `COORDINATORS AND TUITION FEES` section regardless of page number, and
  *   strips `LECTURER` lines plus emails/phones.
- * - Credit ranges such as `1-4` or `1-4 CREDITS` fail exact credit parsing
- *   (`credit_range`) and placeholder descriptions (`NA.`) fail placeholder
- *   validation -> both automatically mark `needsReview = true` (`in_review`).
+ * - Requires explicit ECTS and agreement across credit declarations. Ranges,
+ *   compound values and placeholder descriptions (`NA.`) require review.
  * - Never assumes English instruction when no explicit language field exists.
  */
 export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
   profileId: PAZMANY_CONNECTOR_ID,
-  version: "1.2.2",
+  version: PAZMANY_VERSION,
   format: "pdf",
+  pdfCreditRows: {
+    declaration: pazmanyCreditRule.labelPattern,
+    continuations: pazmanyCreditContinuations,
+    courseBreaks: pazmanyCourseBreaks,
+  },
   piiPages: [...PAZMANY_PII_DIRECTORY_PAGES],
   sectionHeadingPatterns: [
     /^COORDINATORS?\s+AND\s+TUITION\s+FEES\b/i,
@@ -52,7 +63,7 @@ export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
       /^COORDINATORS?\b/i,
     ],
     inlineLabelPatterns: [/^LECTURER(?:S)?$/i, /^COORDINATOR(?:S)?$/i],
-    inlineLinePatterns: [/\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/i],
+    inlineLinePatterns: [pazmanyStaffLine],
   },
   placeholderPatterns: [/^n\.?a\.?$/i, /^not\s+applicable\.?$/i],
   fields: {
@@ -79,21 +90,7 @@ export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
           /^(?:SUBJECT\s+NAME|COURSE\s+TITLE|COURSE\s+NAME)\s+(.+)$/i,
       },
     ],
-    credits: [
-      {
-        labelPattern: /^ECTS\s+CREDIT\s+VALUE$/i,
-        defaultCreditSystem: "ECTS",
-      },
-      {
-        labelPattern: /^ECTS\s+CREDIT\s+VALUE\s+\S/i,
-        valuePattern: /^ECTS\s+CREDIT\s+VALUE\s+(.+)$/i,
-        defaultCreditSystem: "ECTS",
-      },
-      {
-        labelPattern: /^(?:ECTS\s+)?CREDITS?$/i,
-        defaultCreditSystem: "ECTS",
-      },
-    ],
+    credits: [pazmanyCreditRule],
     period: [
       { labelPattern: /^SEMESTER$/i },
       {
