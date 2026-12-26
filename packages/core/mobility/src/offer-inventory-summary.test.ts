@@ -86,6 +86,46 @@ function compare(
 }
 
 describe("D39 destinations hidden by the applied filter", () => {
+  it("accepts identical duplicates but rejects conflicting filters on one reference", () => {
+    const inventories = compareOfferInventories(
+      {
+        conditions: [review()],
+        captures: [capture()],
+        editions: [],
+        publications: [],
+        links: [],
+      },
+      [{ scope }, { scope }],
+      { context, offers: [offer()], asOf: "2026-10-01" },
+    );
+    const [first, repeated] = inventories;
+    if (first?.status !== "ready" || repeated?.status !== "ready")
+      throw Error("Expected two accredited inventories");
+    expect(first.reference).toEqual(repeated.reference);
+    const filters = ["missing_data", "visible", "excluded_by_rule"] as const;
+    for (const filter of filters) {
+      for (const other of filters) {
+        const rows = [
+          { ...first, filter },
+          { ...repeated, filter: other },
+        ];
+        if (filter === other)
+          expect(countDestinationsHiddenByMissingData(rows)).toBe(
+            filter === "missing_data" ? 1 : 0,
+          );
+        else expect(countDestinationsHiddenByMissingData(rows)).toBeNull();
+      }
+    }
+  });
+
+  it("allows a different cause at another site of the same destination", () => {
+    const offers = compare([
+      ["first", "north", "missing_data"],
+      ["first", "south", "excluded_by_rule"],
+    ]);
+    expect(countDestinationsHiddenByMissingData(offers)).toBe(1);
+  });
+
   it("counts a missing destination once, keeping each site's own outcome", () => {
     const offers = compare([
       ["first", "north", "missing_data"],
