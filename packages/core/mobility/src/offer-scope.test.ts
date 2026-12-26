@@ -228,6 +228,26 @@ describe("D39 offer scope", () => {
     }
   });
 
+  it("requires unique evidence for the exact scope before reporting availability", () => {
+    const sibling = { ...claim, scope: { ...scope, siteId: "south" } };
+    const invalid = {
+      ...claim,
+      evidence: { ...claim.evidence, reviewed: false },
+    };
+    for (const asOf of ["2025-12-31", "2026-02-29", "2026-05-01"]) {
+      for (const [claims, reason] of [
+        [[sibling], "missing_scope"],
+        [[claim, sibling, claim], "ambiguous_scope"],
+        [[sibling, invalid], "invalid_scope_evidence"],
+      ] as const) {
+        expect(resolveOfferScope(scope, { ...data, claims, asOf })).toEqual({
+          status: "not_analyzed",
+          reason,
+        });
+      }
+    }
+  });
+
   it("does not substitute a sibling or mix its terms, scope or sources", () => {
     const sibling = { ...scope, offerId: "offer-b" };
     const other = { ...offer, id: sibling.offerId, places: 8 };
