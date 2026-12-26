@@ -2677,10 +2677,9 @@ describe("FU-10 · staff heading boundaries", () => {
     const text = await normalizer.normalize(input);
     assertStaffExcluded(result, text, ["SYN_PERSON_", "Course Lecturer(s)"]);
     const first = await computeFingerprints(input, normalizer);
-    const second = await computeFingerprints(
-      sample("SYN_PERSON_B"),
-      normalizer,
-    );
+    const changed = sample("SYN_PERSON_BETA");
+    const second = await computeFingerprints(changed, normalizer);
+    expect(await normalizer.normalize(changed)).toBe(text);
     expect(first.fileSha256).not.toBe(second.fileSha256);
     expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
     expect(first.normalizerVersion).toBe(
@@ -2829,6 +2828,65 @@ describe("FU-10 · staff heading boundaries", () => {
       "doubtful:period:unlocatable_evidence",
     ]);
   });
+
+  const wrap = (tag: string, body: string) =>
+    tag ? `<${tag}>${body}</${tag}>` : body;
+  const staffTitle = "<h2>Course Lecturer(s)</h2>";
+  const chapters = ["section", "article", "aside", "div", ""];
+  it.each(
+    chapters.flatMap((staff) =>
+      chapters.map((continuation, index) => ({ staff, continuation, index })),
+    ),
+  )(
+    "keeps a $staff staff range through $continuation until the academic blocks",
+    async ({ staff, continuation, index }) => {
+      const rank = index % 2 ? "h1" : "h4";
+      const privateBlock =
+        wrap(staff, `<div>${staffTitle}</div>`) +
+        wrap(continuation, `<div>${wrap(rank, "Schedule")}</div>${period}`);
+      const language = wrap(
+        "article",
+        wrap("div", offer.replaceAll("h3", "h4")),
+      );
+      const topics = wrap(
+        index % 2 ? "div" : "aside",
+        wrap("div", contents.replaceAll("h3", "h5")),
+      );
+      for (const layout of [
+        privateBlock + language + topics,
+        `<article><div>${topics}${language}${privateBlock}</div></article>`,
+      ]) {
+        const { result, text } = await checkLayout(layout, true);
+        expect(result.fields.languages).toEqual(["English"]);
+        expect(result.qualityReport.reasons).toEqual([
+          "doubtful:period:unlocatable_evidence",
+        ]);
+        expect(text).not.toContain("Schedule");
+      }
+    },
+  );
+
+  it.each(["section", "article", "aside", "div"])(
+    "retains the enclosing language uncertainty through an editorial title in %s",
+    async (tag) => {
+      const heading = offer.replaceAll("h3", "h2");
+      const editorial = wrap(tag, "<div><div><h2>Details</h2></div></div>");
+      const qualifier = wrap(
+        tag,
+        "<div><h5>Instructor (s):</h5><p>MARKER</p></div>",
+      );
+      const declaration = `<article><div>${heading}</div>${editorial}${qualifier}</article>`;
+      const topics = `<aside>${contents.replaceAll("h3", "h6")}</aside>`;
+      for (const layout of [declaration + topics, topics + declaration]) {
+        const { result, text } = await checkLayout(layout);
+        expect(result.fields.languages).toEqual([]);
+        expect(result.qualityReport.reasons).toEqual([
+          "doubtful:languages:unlocatable_evidence",
+        ]);
+        expect(text).toContain("unlocatable_evidence");
+      }
+    },
+  );
 });
 
 describe("FU-10 · conditional languages and conflicting period evidence", () => {
