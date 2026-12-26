@@ -73,10 +73,10 @@ const SELECT_CLASS =
   "flex h-10 w-full rounded-md border border-input bg-surface px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 const OPTION_CARD_CLASS =
-  "flex min-h-11 cursor-pointer items-center gap-3 rounded-[8px] border border-input bg-surface px-3.5 py-2.5 text-left transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-burgundy-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
+  "flex min-h-11 cursor-pointer items-center gap-3 rounded-[8px] border border-input bg-surface px-3.5 py-2.5 text-left transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
 
 const PILL_CLASS =
-  "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[8px] border border-input bg-surface px-3.5 py-2 text-sm font-medium transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-burgundy-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
+  "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[8px] border border-input bg-surface px-3.5 py-2 text-sm font-medium transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
 
 const LINK_CLASS =
   "rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -602,7 +602,7 @@ export function StudentContextForm({
           aria-label={t("railHeading")}
           className="hidden border-r border-border-strong bg-stone p-7 md:block"
         >
-          <h2 className="font-serif text-[22px] leading-tight font-medium text-foreground">
+          <h2 className="font-display text-[22px] leading-tight font-medium text-foreground">
             {t("railHeading")}
           </h2>
           <ol className="mt-7 flex flex-col gap-3.5">
@@ -621,9 +621,9 @@ export function StudentContextForm({
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border font-mono text-xs ${
+                    className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border font-data text-xs ${
                       isCurrent
-                        ? "border-burgundy bg-burgundy text-on-burgundy"
+                        ? "border-action bg-action text-on-action"
                         : isDone
                           ? "border-accent-text text-accent-text"
                           : "border-input text-muted-foreground"
@@ -644,7 +644,7 @@ export function StudentContextForm({
         >
           {screen === "step" ? (
             <>
-              <p className="font-mono text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
+              <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
                 {t("stepProgress", {
                   current: step + 1,
                   total: PROFILE_STEP_KEYS.length,
@@ -666,7 +666,7 @@ export function StudentContextForm({
                 id="profile-question"
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-serif text-[clamp(30px,3.6vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-balance text-foreground focus:outline-none"
+                className="font-display text-[clamp(30px,3.6vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-balance text-foreground focus:outline-none"
               >
                 {t(`stepQuestion_${currentStepKey}`)}
               </h1>
@@ -724,7 +724,7 @@ export function StudentContextForm({
                                 {entry.name}
                               </span>
                               {entry.code && entry.code !== entry.name ? (
-                                <span className="block font-mono text-xs text-muted-foreground">
+                                <span className="block font-data text-xs text-muted-foreground">
                                   {entry.code}
                                 </span>
                               ) : null}
@@ -740,7 +740,7 @@ export function StudentContextForm({
                   <div className="space-y-5">
                     {degreesForInstitution.length === 0 ? (
                       <div className="rounded-[10px] border border-border-strong bg-background p-4">
-                        <h2 className="font-serif text-lg font-medium text-foreground">
+                        <h2 className="font-display text-lg font-medium text-foreground">
                           {t("noDegreesTitle")}
                         </h2>
                         <p className="mt-1 text-sm text-muted-foreground">
@@ -996,7 +996,7 @@ export function StudentContextForm({
                           <span className="block font-medium text-foreground">
                             {t("periodOption", { value })}
                           </span>
-                          <span className="block font-mono text-xs text-muted-foreground">
+                          <span className="block font-data text-xs text-muted-foreground">
                             {t("periodOptionCode", { value })}
                           </span>
                         </span>
@@ -1117,7 +1117,7 @@ export function StudentContextForm({
             </>
           ) : (
             <>
-              <p className="font-mono text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
+              <p className="font-data text-xs font-semibold tracking-[0.12em] text-accent-text uppercase">
                 {screen === "profile"
                   ? t("profileKicker")
                   : saved
@@ -1127,7 +1127,7 @@ export function StudentContextForm({
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="mt-2 font-serif text-[clamp(30px,3.6vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-balance text-foreground focus:outline-none"
+                className="mt-2 font-display text-[clamp(30px,3.6vw,46px)] leading-[1.13] font-medium tracking-[-0.03em] text-balance text-foreground focus:outline-none"
               >
                 {screen === "profile"
                   ? t("profileTitle")
@@ -1175,7 +1175,7 @@ export function StudentContextForm({
                       onClick={() => handleEditRow(row.step)}
                       disabled={busy}
                       aria-label={t("summaryEditAria", { label: row.label })}
-                      className={`shrink-0 py-1 ${LINK_CLASS}`}
+                      className={`min-h-6 min-w-6 shrink-0 py-1 ${LINK_CLASS}`}
                     >
                       {t("summaryEditButton")}
                     </button>
@@ -1250,7 +1250,7 @@ export function StudentContextForm({
             <div className="space-y-1">
               <h2
                 id="courses-section-heading"
-                className="font-serif text-2xl font-medium text-foreground"
+                className="font-display text-2xl font-medium text-foreground"
               >
                 {t("coursesSectionTitle")}
               </h2>
@@ -1287,7 +1287,7 @@ export function StudentContextForm({
                       {course.title ?? tCourses("unavailableFallbackTitle")}
                     </span>
                     {course.code ? (
-                      <span className="ml-2 font-mono text-xs text-muted-foreground">
+                      <span className="ml-2 font-data text-xs text-muted-foreground">
                         {course.code}
                       </span>
                     ) : null}
@@ -1297,7 +1297,7 @@ export function StudentContextForm({
                       </span>
                     ) : null}
                   </div>
-                  <span className="font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+                  <span className="font-data text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
                     {course.creditsValue && course.creditsSystem
                       ? tCourses("creditsAmount", {
                           value: course.creditsValue.replace(".", ","),
@@ -1335,7 +1335,7 @@ export function StudentContextForm({
         >
           <h2
             id="delete-context-heading"
-            className="font-serif text-lg font-medium text-foreground"
+            className="font-display text-lg font-medium text-foreground"
           >
             {t("deleteHeading")}
           </h2>
@@ -1401,7 +1401,7 @@ export function StudentContextForm({
       >
         <h2
           id="confirm-change-title"
-          className="font-serif text-2xl font-medium text-foreground"
+          className="font-display text-2xl font-medium text-foreground"
         >
           {pendingChange?.kind === "degree"
             ? t("confirmDegreeTitle")
