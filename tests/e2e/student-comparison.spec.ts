@@ -36,6 +36,8 @@ import {
 } from "./helpers.ts";
 
 const COMPARISON_PATH = "/estudiante/comparar";
+// The detail is a region beside the table; with less width, a sheet.
+test.use({ viewport: { width: 1440, height: 900 } });
 const REGISTRY_URL = "https://example.test/i3-05-registro";
 const DEADLINE_URL = "https://example.test/i3-05-plazos";
 const ACTOR_TEAM = "synthetic-e2e-comparison-team";
@@ -542,7 +544,7 @@ test("student compares studied destinations with viability, unknown metadata kep
   // The Explorer (M6-10, #223) lists the whole offer and remembers the real
   // degree, period and empty selection with a link to /estudiante/asignaturas.
   await expect(
-    page.getByRole("heading", { level: 1, name: "Explorador de destinos" }),
+    page.getByRole("heading", { level: 1, name: /^Busco un destino/ }),
   ).toBeVisible();
   const reminder = page.getByRole("region", {
     name: "Tu contexto y selección de origen",
@@ -566,7 +568,8 @@ test("student compares studied destinations with viability, unknown metadata kep
   ).toHaveAttribute("aria-pressed", "true");
 
   // «Solo en estudio» keeps both studied destinations.
-  await page.getByRole("link", { name: "Solo en estudio" }).click();
+  await page.getByRole("button", { name: "Buscar y filtrar" }).click();
+  await page.getByRole("link", { name: /^Solo en estudio/ }).click();
   await expect(page).toHaveURL(/filtro=estudio/);
   const results = page.getByRole("region", { name: /destinos?$/ });
   await expect(results.getByText(scenario.destReadyName)).toBeVisible();
@@ -750,20 +753,15 @@ test("a bookmark never selects one of two offers by position and the saved offer
       r.url().endsWith("/api/estudiante/destinos") &&
       r.request().method() === "POST",
   );
-  await page
-    .getByRole("button", {
-      name: `Añadir ${scenario.destReadyName} a destinos en estudio`,
-    })
-    .click();
+  // Beside the detail the row has no room for its bookmark: the detail has it.
+  await detail.getByRole("button", { name: "Añadir a estudio" }).click();
   const response = await added;
   expect(response.status()).toBe(201);
   expect(response.request().postDataJSON()).toEqual({
     destinationInstitutionId: scenario.destReadyId,
   });
   await expect(
-    page.getByRole("button", {
-      name: `Quitar ${scenario.destReadyName} de destinos en estudio`,
-    }),
+    detail.getByRole("button", { name: "Quitar de estudio" }),
   ).toBeVisible();
   // Read back the persisted bookmark after the UI refresh.
   const saved = await page.request.get("/api/estudiante/destinos");
@@ -1111,6 +1109,8 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   await expect(staleReminder.getByText("1 sin guía publicada")).toBeVisible();
   await expect(staleReminder).not.toContainText("ECTS");
 
+  await page.locator("a[data-destination-row]").first().click();
+
   // A separate correction deadline must not hide the application window (#281).
   const application = page
     .getByRole("listitem")
@@ -1205,7 +1205,8 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   ).toBeVisible();
 
   // Empty «Solo en estudio» state is distinct from no-offer and no-matches.
-  await page.getByRole("link", { name: "Solo en estudio" }).click();
+  await page.getByRole("button", { name: "Buscar y filtrar" }).click();
+  await page.getByRole("link", { name: /^Solo en estudio/ }).click();
   await expect(page).toHaveURL(/filtro=estudio/);
   await expect(
     page.getByText("Aún no has guardado destinos en estudio"),
@@ -1217,10 +1218,11 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   const searchForm = page.locator(
     `form[method="get"][action="${COMPARISON_PATH}"]`,
   );
-  await expect(searchForm).toBeVisible();
+  await expect(searchForm).toBeAttached();
   const searchInput = page.getByRole("searchbox", { name: "Buscar destino" });
-  await page.locator("h1").click();
+  // `/` opens the panel with the field ready.
   await page.keyboard.press("/");
+  await expect(searchForm).toBeVisible();
   await expect(searchInput).toBeFocused();
   await searchInput.fill("inexistente-xyz");
   await page.keyboard.press("Enter");
@@ -1228,15 +1230,21 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   await expect(
     page.getByText("Ningún destino cumple todos los filtros."),
   ).toBeVisible();
+  await expect(searchForm).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: "Quitar «inexistente-xyz»" }),
+  ).toBeVisible();
+  await page.keyboard.press("/");
   await expect(
     page.getByRole("link", { name: "Limpiar búsqueda" }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Quitar filtros y búsqueda" }).click();
   await expect(page).toHaveURL(new RegExp(`${COMPARISON_PATH}$`));
-  await expect(searchInput).toHaveValue("");
+  await expect(page.locator("input[type=search]")).toHaveValue("");
 
   // 5. Responsive internal scroll on desktop (1440x900) and mobile (390x844),
-  // keeping search visible above, with axe WCAG 2.2 AA in light and dark.
+  // keeping the way to search above, with axe WCAG 2.2 AA in light and dark.
   await page.setViewportSize({ width: 1440, height: 900 });
   const listContainer = page.locator("[data-explorer-list]");
   await expect(listContainer).toBeVisible();
@@ -1249,7 +1257,9 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   });
   expect(desktopScroll.overflows).toBe(true);
   expect(desktopScroll.scrollTop).toBeGreaterThan(0);
-  await expect(searchInput).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Buscar y filtrar" }),
+  ).toBeVisible();
   await checkAxe(page);
 
   await page.emulateMedia({ colorScheme: "dark" });

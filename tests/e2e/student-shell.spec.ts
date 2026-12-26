@@ -332,7 +332,10 @@ test.describe("one frame for the whole student product", () => {
       await expect(heading).toBeVisible();
       // The page itself, not its title: an empty state can be a padded card.
       const content = page.locator("main > div > div:last-child > :visible");
-      expect((await content.first().boundingBox())?.x, path).toBe(264);
+      // Destinos has the wider margin of its design (M6-25).
+      expect((await content.first().boundingBox())?.x, path).toBe(
+        path === "/estudiante/comparar" ? 272 : 264,
+      );
     }
 
     const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });

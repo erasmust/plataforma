@@ -12,6 +12,8 @@ import {
 } from "./helpers.ts";
 
 const COMPARISON_PATH = "/estudiante/comparar";
+/** The main action once these two are ticked. */
+const PAIR = /^Comparar Bolonia.* y Brno/;
 
 async function checkAxe(page: Page) {
   // The detail and the phone sheet fade in; axe must see the final colours.
@@ -65,10 +67,14 @@ test.describe("mobile Explorer (#500)", () => {
       const rows = page.locator("a[data-destination-row]");
       const first = rows.filter({ hasText: "Bolonia" });
       const other = rows.filter({ hasText: "Brno" });
-      await expect(first).toHaveAttribute("aria-current", "true");
-      const otherUrl = await other.evaluate(
-        (link: HTMLAnchorElement) => link.href,
-      );
+      // Nothing opens by itself.
+      await expect(rows).toHaveCount(4);
+      await expect(
+        page.locator("[data-destination-row][aria-current]"),
+      ).toHaveCount(0);
+      const urlOf = (link: typeof first) =>
+        link.evaluate((a: HTMLAnchorElement) => a.href);
+      const otherUrl = await urlOf(other);
       const historyLength = await page.evaluate(() => history.length);
 
       const row = rows.filter({ hasText: destination });
@@ -85,9 +91,9 @@ test.describe("mobile Explorer (#500)", () => {
         await expect(row).toBeFocused();
       }
 
+      expect(await page.evaluate(() => history.length)).toBe(historyLength + 1);
       if (destination === "Bolonia") {
-        await expect(page).toHaveURL(filtered);
-        expect(await page.evaluate(() => history.length)).toBe(historyLength);
+        await expect(page).toHaveURL(await urlOf(first));
         await other.tap();
         await expect(page.getByRole("dialog", { name: /Brno/ })).toBeVisible();
         await page.keyboard.press("Escape");
@@ -97,11 +103,13 @@ test.describe("mobile Explorer (#500)", () => {
       await expect(page).toHaveURL(
         /q=demo&filtro=estudio&orden=nombre&destino=/,
       );
-      expect(await page.evaluate(() => history.length)).toBe(historyLength + 1);
+      if (destination === "Bolonia") await page.goBack();
       await page.goBack();
       await expect(page).toHaveURL(filtered);
-      await expect(first).toHaveAttribute("aria-current", "true");
-      await expect(page.getByRole("searchbox")).toHaveValue("demo");
+      await expect(
+        page.locator("[data-destination-row][aria-current]"),
+      ).toHaveCount(0);
+      await expect(page.locator("input[type=search]")).toHaveValue("demo");
     });
   }
 });
@@ -120,18 +128,21 @@ test("Enter on the selected row opens its detail at 640 and 320 px (#63)", async
     await expect(
       page.locator("dialog[aria-labelledby=detalle]"),
     ).toBeAttached();
-    const row = page.locator("a[data-destination-row][aria-current=true]");
-    await expect(row).toHaveCount(1);
-    const url = page.url();
-    await row.focus();
-    await page.keyboard.press("Enter");
+    const row = page.locator("a[data-destination-row]").first();
     const sheet = page.getByRole("dialog", { name: /demostración/ });
-    await expect(sheet).toBeVisible();
-    await expect(sheet.locator(":focus")).toHaveCount(1);
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-    await expect(row).toBeFocused();
-    await expect(page).toHaveURL(url);
+    const url = await row.evaluate((link: HTMLAnchorElement) => link.href);
+    await row.focus();
+    // The first time it selects the row; the second it is already selected.
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Enter");
+      await expect(sheet).toBeVisible();
+      await expect(row).toHaveAttribute("aria-current", "true");
+      await expect(sheet.locator(":focus")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await expect(row).toBeFocused();
+      await expect(page).toHaveURL(url);
+    }
   }
 });
 
@@ -143,6 +154,8 @@ test("the table shows how each course fits and compares destinations side by sid
   await seedDemo(email);
   await closeJobs();
   await closeDb();
+  // Wide enough for every column; with less room the last ones go.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(COMPARISON_PATH);
 
   // One column per chosen course, one row per analysed destination.
@@ -154,7 +167,8 @@ test("the table shows how each course fits and compares destinations side by sid
     "Ingeniería del Software",
     "Inteligencia Artificial",
     "Créditos recomendados",
-    "Estado",
+    "Plazas",
+    "Estancia",
   ])
     await expect(table.getByRole("columnheader", { name })).toBeVisible();
   const bologna = table.getByRole("row", { name: /Bolonia/ });
@@ -208,7 +222,7 @@ test("the table shows how each course fits and compares destinations side by sid
       }),
     ).toBeVisible();
   }
-  await page.getByRole("link", { name: "Comparar 2 destinos" }).focus();
+  await page.getByRole("link", { name: PAIR }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/elegidos=.+&vista=comparar/);
   await expect(
@@ -308,14 +322,13 @@ test("the focus and the chosen destinations survive removing one and an empty se
 
   // A search without results keeps both the way in and the way out.
   await page.getByRole("link", { name: "Volver a los destinos" }).click();
+  await page.getByRole("button", { name: "Buscar y filtrar" }).click();
   await page.getByRole("searchbox").fill("zzz");
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await expect(
     page.getByText("Ningún destino cumple todos los filtros."),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Comparar 2 destinos" }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: PAIR })).toBeVisible();
   await page.getByRole("link", { name: "Quitar selección" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).not.toHaveURL(/elegidos/);
@@ -377,9 +390,178 @@ test("a result of another selection is not shown as the current fit (M6-20)", as
       page.getByRole("link", { name: new RegExp(`^Quitar ${name}`) }),
     ).toBeVisible();
   }
-  await page.getByRole("link", { name: "Comparar 2 destinos" }).click();
+  await page.getByRole("link", { name: PAIR }).click();
   const course = page.getByRole("row", { name: /^Estadística II/ });
   await expect(course).toContainText("Sin analizar");
   await expect(course).toContainText("Resultado anterior");
   await expect(course).not.toContainText(/Recomendada|Condicional|candidata/);
+});
+
+test("the detail opens beside the table, follows the arrows and closes; columns and an indispensable course change the answer (M6-25)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(COMPARISON_PATH);
+  const rows = page.locator("a[data-destination-row]");
+  const detail = page.getByRole("region", { name: /demostración/ });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^Busco un destino en el segundo semestre.+ en inglés o italiano.+ sin ninguna imprescindible/,
+  );
+  await expect(page.getByText(/Es Bolonia.+ con 18 de 30 ECTS/)).toBeVisible();
+  await expect(detail).toHaveCount(0);
+
+  // Beside the table: both are in view, and the arrows change it.
+  await rows.filter({ hasText: "Bolonia" }).click();
+  await expect(detail).toHaveAccessibleName(/Bolonia/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const table = page.getByRole("table", { name: "Destinos analizados" });
+  const [left, right] = [await table.boundingBox(), await detail.boundingBox()];
+  expect((left?.x ?? 0) + (left?.width ?? 0)).toBeLessThanOrEqual(
+    right?.x ?? 0,
+  );
+  expect((right?.x ?? 0) + (right?.width ?? 0)).toBe(1440);
+  await expect(
+    detail.getByRole("list", { name: "Tus asignaturas" }).getByRole("listitem"),
+  ).toHaveCount(5);
+  await checkAxe(page);
+  await rows.filter({ hasText: "Bolonia" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.filter({ hasText: "Brno" })).toBeFocused();
+  await expect(detail).toHaveAccessibleName(/Brno/);
+  await expect(rows.filter({ hasText: "Brno" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${COMPARISON_PATH}$`));
+  await expect(rows.filter({ hasText: "Brno" })).toBeFocused();
+
+  // Escape right after an arrow wins over the destination it was opening.
+  await rows.filter({ hasText: "Brno" }).click();
+  await expect(detail).toHaveAccessibleName(/Brno/);
+  await rows.filter({ hasText: "Brno" }).focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(new RegExp(`${COMPARISON_PATH}$`));
+  await rows.filter({ hasText: "Brno" }).focus();
+
+  // C ticks the destination under the focus and G takes it out of study.
+  await page.keyboard.press("c");
+  await expect(page).toHaveURL(/elegidos=/);
+  await expect(
+    page.getByRole("link", { name: /^Quitar Brno.* de la comparación$/ }),
+  ).toBeVisible();
+  await rows.filter({ hasText: "Brno" }).focus();
+  await page.keyboard.press("g");
+  await expect(
+    page.getByRole("button", { name: /^Añadir Brno.* a destinos en estudio$/ }),
+  ).toBeVisible();
+
+  // Two ticks in a row add up, although the first is not on screen yet.
+  await page.goto(COMPARISON_PATH);
+  for (const name of [/^Comparar Bolonia/, /^Comparar Brno/])
+    await table.getByRole("link", { name }).click({ noWaitAfter: true });
+  await expect(page.getByRole("link", { name: PAIR })).toBeVisible();
+
+  // The course found for a cell, by pointer or focus.
+  const tip = page.locator("[data-fit-tip]");
+  await table.getByRole("link", { name: /^Redes I en Bolonia/ }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(tip).toContainText("Reti di Calcolatori");
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+
+  // The heading of a column orders by it, and again turns it round.
+  await page.goto(COMPARISON_PATH);
+  const head = table.getByRole("columnheader", { name: /Destino/ });
+  await head.getByRole("link").click();
+  await expect(head).toHaveAttribute("aria-sort", "ascending");
+  await expect(rows.first()).toContainText("Bolonia");
+  await head.getByRole("link").click();
+  await expect(head).toHaveAttribute("aria-sort", "descending");
+  await expect(rows.first()).toContainText("Łódź");
+
+  // On a phone the same order is in «Buscar y filtrar», not in the headings,
+  // which are only heard there.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(table.locator("thead a:visible")).toHaveCount(0);
+  await page.getByRole("button", { name: "Buscar y filtrar" }).click();
+  await page
+    .getByRole("navigation", { name: "Ordenar por" })
+    .getByRole("link", { name: "Plazas" })
+    .click();
+  await expect(page).toHaveURL(/orden=plazas/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Bologna was read without a candidate for this course; Łódź is unknown.
+  await page.goto(COMPARISON_PATH);
+  await page
+    .getByRole("button", { name: "sin ninguna imprescindible" })
+    .click();
+  const panel = page.getByRole("dialog", { name: "¿Qué no quieres perder?" });
+  await checkAxe(page);
+  // Łódź is still being analysed: neither a yes nor a no.
+  await expect(
+    panel.getByRole("link", { name: /^Ingeniería del Software/ }),
+  ).toContainText("1 de 2");
+  await panel.getByRole("link", { name: /^Ingeniería del Software/ }).click();
+  await expect(page).toHaveURL(/imprescindibles=/);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(rows.filter({ hasText: "Bolonia" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Łódź" })).toBeVisible();
+  const outside = page.locator("details", {
+    hasText: "fuera de lo que buscas",
+  });
+  await outside.locator("summary").click();
+  await expect(outside.getByRole("listitem")).toContainText(
+    "Sin candidata para Ingeniería del Software",
+  );
+  // The only complete analysis is out of the search, and it is not denied.
+  await expect(
+    page.getByText(
+      "Ninguno de los destinos que ves tiene un análisis completo.",
+    ),
+  ).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await checkAxe(page);
+});
+
+test.describe("the detail as a sheet (M6-25)", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("«Atrás» closes it, and a destination out of the search opens it", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email);
+    await closeJobs();
+    await closeDb();
+    await page.goto(COMPARISON_PATH);
+    const rows = page.locator("a[data-destination-row]");
+    const sheet = page.getByRole("dialog", { name: /Bolonia/ });
+    await rows.filter({ hasText: "Bolonia" }).tap();
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/destino=/);
+    await page.goBack();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+
+    await page.goto(`${COMPARISON_PATH}?q=Brno`);
+    await page.locator("details summary").click();
+    await page
+      .locator("details")
+      .getByRole("link", { name: /Bolonia/ })
+      .tap();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(rows.filter({ hasText: "Bolonia" })).toBeFocused();
+  });
 });
