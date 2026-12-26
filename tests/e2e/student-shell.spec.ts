@@ -305,6 +305,38 @@ test.describe("student frame (M6-02)", () => {
     await expectPath(page, "/estudiante/analisis");
   });
 
+  test("a menu opened before the page is ready stays open", async ({
+    page,
+  }) => {
+    await signUpAndVerify(page, newEmail());
+    let release = () => {};
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/_next/static/**/*.js*", async (route) => {
+      await ready;
+      await route.continue();
+    });
+    await page.goto("/estudiante", { waitUntil: "commit" });
+    const account = page.getByRole("button", { name: /^Tu cuenta/ });
+    await account.click();
+    const menu = page.getByRole("dialog", { name: "Tu cuenta" });
+    await expect(menu).toBeVisible();
+    release();
+    // React has arrived once it knows the button.
+    await expect
+      .poll(() =>
+        account.evaluate((el) =>
+          Object.keys(el).some((key) => key.startsWith("__reactProps")),
+        ),
+      )
+      .toBe(true);
+    await page.waitForLoadState("networkidle");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  });
+
   test("the five sections work by keyboard from the sidebar and the palette", async ({
     page,
   }) => {

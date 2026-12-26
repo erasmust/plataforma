@@ -37,8 +37,12 @@ export function MenuPopover({
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the choice changes
+  // Only when the choice changes: the panel is native, so it may be open
+  // before React arrives, and arriving is not a choice.
+  const chosen = useRef(closeOn);
   useEffect(() => {
+    if (chosen.current === closeOn) return;
+    chosen.current = closeOn;
     if (panel.current?.matches(":popover-open")) panel.current.hidePopover();
   }, [closeOn]);
   return (
