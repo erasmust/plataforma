@@ -14,13 +14,17 @@ import type {
 const otherUnit = /(?:CFU|CP|LP|hp|CATS|leistungspunkte?|h[oö]gskolepo[aä]ng)/
   .source;
 const creditUnit = `(?:ECTS(?: credits?)?|credit points?|credits?|${otherUnit})`;
-const creditOperator =
-  /(?:[<>]=?|[-−–—‑‒/+&=~∼…±≥≤≈×÷*]|\b(?:or|and|to|bis|oder|und)\b)/.source;
+const symbol = /(?:[<>]=?|[-−–—‑‒/+&=~∼…±≥≤≈×÷*])/.source;
+const conjunction = /\b(?:or|and|to|bis|oder|und)\b/.source;
 const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
 const missingValue =
   /(?:n[./]?a\.?|not (?:applicable|available)\.?|none|null|tbd|tba|tbc|n\.? ?d\.?|variable|pending|unknown|[?.…-]+)$/
     .source;
-const extension = `${creditOperator} ?(?:$|${operand}|${missingValue})`;
+function extensionAfter(operator: string, value: string) {
+  return `${operator} ?(?:$|${value}|${missingValue})`;
+}
+const symbolExtension = extensionAfter(symbol, operand);
+const extension = `(?:${symbolExtension}|${extensionAfter(conjunction, operand)})`;
 const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
 const amount = String.raw`\d+(?:[.,]\d+)?(?: ?${unitToken})?`;
 const valueEnd = String.raw` ?(?:\.?$|${extension})`;
@@ -38,9 +42,11 @@ export const pazmanyCreditContinuations = [
   ),
 ];
 
-// Require a delimiter, a value-like token or a bare label. The lookahead
-// leaves the value intact for identify(), including signs and dubious units.
-const valueStart = `(?:[:=]|${operand}|${extension}|${missingValue})`;
+// A conjunction after the label can introduce a different noun phrase.
+// Require a credit expression there, while retaining the more conservative
+// continuation check after an amount has actually been declared.
+const joinedValue = String.raw`(?:\( ?)?(?:[+−–—-] ?)?(?:[.,]?${amount}|${unitToken}) ?\)?${valueEnd}`;
+const valueStart = `(?:[:=]|${operand}|${missingValue}|${symbolExtension}|${extensionAfter(conjunction, joinedValue)})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.
