@@ -426,11 +426,19 @@ describe("FU-06 · single-course PDF credits", () => {
     ["(4 per term)", true],
     ["[4 for every semester]", true],
     ["[4 (for 2 weeks)]", true],
+    ["(4 for 1 day)", true],
+    ["(4 due within 2 days per term)", true],
+    ["[4 (optional sessions) per term]", true],
+    ["(4 per 1 CP)", true],
     ["(4 for 1 term or 2 sessions per credit)", true],
     ["(4 ECTS per term)", true],
     ["(4 sessions per term)", false],
     ["(4 sessions per credit)", false],
     ["(4 sessions for 1 CP)", false],
+    ["(4-6 lab sessions per 1 CP)", false],
+    ["(+4 lectures for each credit)", false],
+    ["[4 study hours/credit]", false],
+    ["[4 days (for local credit or 2 LP)]", false],
     ["[4 sessions (per 1 CP or 2 LP) or 3 CFU]", true],
   ] as const)(
     "checks the pending amount in %s across row types",
@@ -1380,9 +1388,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.14");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.15");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.14",
+      "pazmany-itk-pdf-norm@1.3.15",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({

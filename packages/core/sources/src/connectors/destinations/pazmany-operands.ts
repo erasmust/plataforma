@@ -16,6 +16,9 @@ const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}$
 export const annotatedAlternative = `${conjunction} ?(?:(?:ECTS|${otherUnit})${unitEnd}|${initialOperand}(?<operands>.*))`;
 
 const unit = new RegExp(`^${creditUnit}$`, "iu");
+const hours = /^(?:hours?|hrs?|h)$/i;
+const workloadUnit =
+  /^(?:sessions?|days?|lectures?|workshops?|activit(?:y|ies))$/i;
 const distributive = /for (?:each|every)/.source;
 const rateWord = new RegExp(`^(?:per|for|${distributive})$`, "i");
 const separator = new RegExp(`^(?:${conjunction}|${operatorChar}|[,:])$`, "iu");
@@ -64,7 +67,30 @@ function firstOperandHasUnit(denominator: string): boolean {
   return false;
 }
 
+// A terminal group can stand for a pending credit amount. Only the
+// numerator can show what it measures. A duration after "for", or work
+// in a later alternative, says nothing about the initial amount.
+function hasWorkloadNumerator(phrase: string): boolean {
+  let afterAmount = false;
+  for (const [token] of phrase.matchAll(tokens)) {
+    // Skip the opener and sign. A range is a single amount token.
+    if (!afterAmount) {
+      afterAmount = /^[.,]?\d/.test(token);
+      continue;
+    }
+    if (hours.test(token) || workloadUnit.test(token)) return true;
+    if (
+      rateWord.test(token) ||
+      separator.test(token) ||
+      !/^[\p{L}\p{M}]+$/u.test(token)
+    )
+      break;
+  }
+  return false;
+}
+
 function vetoesCredit(phrase: string, pending: boolean): boolean {
+  if (pending && !hasWorkloadNumerator(phrase)) return true;
   const nextAmount = new RegExp(` ?${signedAmount}`, "iy");
   const ends = groupEnds(phrase);
   const notes: Group[] = [];
@@ -123,7 +149,7 @@ function vetoesCredit(phrase: string, pending: boolean): boolean {
         pending = false;
         if (opening) skipUntil = note.end;
       }
-    } else if (operand === "numerator" && /^(?:hours?|hrs?|h)$/i.test(token)) {
+    } else if (operand === "numerator" && hours.test(token)) {
       operand = "workload";
     } else if (separator.test(token)) {
       if (note) note.awaitingUnit = false;
