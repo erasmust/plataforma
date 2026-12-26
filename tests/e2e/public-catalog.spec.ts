@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
-import { expect, test } from "@playwright/test";
+import { type EntryKind, saveEntry } from "@ea/institutions";
+import { expect, type Page, test } from "@playwright/test";
 import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
 
 test("a visitor can browse current editions and their original guides", async ({
@@ -45,6 +46,7 @@ test("a visitor can browse current editions and their original guides", async ({
       item.getByText("Primer semestre", { exact: true }),
     ).toBeVisible();
     await expect(item.getByText("English", { exact: true })).toBeVisible();
+    await expect(item.getByText("2026-27", { exact: true })).toBeVisible();
     const captureDate = item.locator("time");
     await expect(captureDate).toHaveText(
       index === 0 ? "11 de septiembre de 2026" : "12 de septiembre de 2026",
@@ -60,6 +62,8 @@ test("a visitor can browse current editions and their original guides", async ({
     await expect(original).toHaveAttribute("rel", "noopener noreferrer");
   }
 
+  await fitsWidths(page);
+
   const response = await page.request.get(page.url());
   expect(response.ok()).toBe(true);
   const html = await response.text();
@@ -71,4 +75,94 @@ test("a visitor can browse current editions and their original guides", async ({
     expect(html).not.toContain(value);
     expect(dom).not.toContain(value);
   }
+});
+
+async function fitsWidths(page: Page) {
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(0);
+  }
+}
+
+async function save(kind: EntryKind, values: object): Promise<string> {
+  const result = await saveEntry(
+    kind,
+    null,
+    {
+      ...values,
+      sourceUrl: "https://example.test/registro",
+      sourceQuote: "Cita institucional ficticia del catálogo.",
+    },
+    "synthetic-public-catalog-reviewer",
+  );
+  if (!result.ok) throw new Error(result.error);
+  return result.id;
+}
+
+test("a visitor can search a long list and recover from no matches", async ({
+  page,
+}) => {
+  const institutionName = "Institución ficticia con muchas titulaciones";
+  const institutionId = await save("institution", {
+    code: crypto.randomUUID(),
+    name: institutionName,
+    country: "País ficticio",
+    website: "https://example.test/registro",
+  });
+  for (const name of [
+    "Biología",
+    "Economía",
+    "Filosofía",
+    "Física",
+    "Matemáticas",
+    "Química",
+  ])
+    await save("degree", {
+      institutionId,
+      name: `Grado ficticio en ${name}`,
+      level: "Grado ficticio",
+    });
+  await closeDb();
+
+  await page.goto(`/catalogo/${institutionId}`);
+  const degrees = page.getByRole("region", { name: "Titulaciones" });
+  await expect(degrees.getByRole("listitem")).toHaveCount(6);
+  const search = page.getByRole("searchbox", { name: "Busca una titulación" });
+  await search.fill("QUIMICA grado");
+  await expect(degrees.getByRole("listitem")).toHaveText([
+    /Grado ficticio en Química/,
+  ]);
+  await expect(degrees.getByText("1 titulación")).toBeVisible();
+
+  await search.fill("astronomía");
+  await expect(degrees.getByText("No hay coincidencias")).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
+  await fitsWidths(page);
+  await page.getByRole("button", { name: "Borrar la búsqueda" }).click();
+  await expect(search).toBeFocused();
+  await expect(degrees.getByRole("listitem")).toHaveCount(6);
+
+  // A degree without published guides says so, and an unknown one is a 404.
+  await page.getByRole("link", { name: "Grado ficticio en Física" }).click();
+  await expect(
+    page.getByText("Todavía no hay asignaturas publicadas."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: institutionName }).click();
+  await expect(page).toHaveURL(`/catalogo/${institutionId}`);
+  const missing = await page.goto(
+    `/catalogo/${institutionId}/${crypto.randomUUID()}`,
+  );
+  expect(missing?.status()).toBe(404);
+  await expect(
+    page.getByRole("link", { name: "Volver al catálogo" }),
+  ).toHaveAttribute("href", "/catalogo");
 });
