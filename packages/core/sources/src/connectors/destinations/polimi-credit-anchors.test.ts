@@ -13,10 +13,19 @@ const planGrid = `<thead><tr><th>Programme</th><th>Course</th></tr></thead><tbod
 const inertPlan = (rows: string, caption = "Programme overview") =>
   `<section><header><noscript><table><caption>${caption}</caption>${rows}</table></noscript></header>`;
 const ownFacts = `<tbody>${row("Course", "012345 - FIRST MODULE")}${row("Cfu", "8.00")}</tbody>`;
+const foreignId = row("ID Code", "045678");
+const datedTitle = row("Course Title", "OTHER MODULE 2026");
+const planPairs = (pairs: string) =>
+  inertPlan(
+    `${planGrid}<tbody>${pairs}${row("Credits (CFU)", "8.00")}</tbody>`,
+  );
 const site =
   '<section aria-label="Site information"><header><h2>Site</h2><p>Cfu: 8.00</p></header>';
 const ownSection =
   '<section aria-labelledby="own-title"><header><h2 id="own-title">012345 - FIRST MODULE</h2>';
+const outerSection = (title: string, amount: string) =>
+  `<section aria-labelledby="outer-title"><h2 id="outer-title">${title}</h2><header><p>Cfu: ${amount}</p></header>${ownSection}</header><section aria-label="Course facts">`;
+const closeSections = "</section></section></section>";
 const courseHeader = (amount: string) =>
   `<article aria-labelledby="course-title"><header><h2 id="course-title">012345 - FIRST MODULE</h2><p>Cfu: ${amount}</p></header><section aria-label="Course facts">`;
 
@@ -192,6 +201,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         ["<noscript><label>C</label>fu: 8.00</noscript>", ""],
         ["<section><header><h2>Cfu: 8.00</h2></header>", "</section>"],
         [courseHeader("8.00"), "</section></article>"],
+        [outerSection("012345 - FIRST MODULE", "8.00"), closeSections],
         [
           '<section><header><p>Cfu: 8.00</p></header><section aria-labelledby="facts"><header><h2 id="facts">Details</h2></header>',
           "</section></section>",
@@ -205,6 +215,14 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
           "</section></section>",
         ],
         [inertPlan(planGrid + ownFacts), "</section>"],
+        [planPairs(row("ID Code", "012345") + datedTitle), "</section>"],
+        [planPairs(foreignId + row("Code", "2026")), "</section>"],
+        [planPairs(foreignId + row("Course", "012345 / 045678")), "</section>"],
+        [
+          planPairs(foreignId + row("Title", "FIRST MODULE 012345")),
+          "</section>",
+        ],
+        [planPairs(`${foreignId}</tbody><tbody>${datedTitle}`), "</section>"],
         [inertPlan(planGrid + ownFacts.replace("8.00", "5.00")), "</section>"],
         [
           inertPlan(planGrid.replace("</tbody>", `${course}${credit}</tbody>`)),
@@ -293,6 +311,7 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
       it.each([
         ["<header><h2>Cfu: 8.00</h2></header>", ""],
         [`${site}${ownSection}</header>`, "</section></section>"],
+        [outerSection("045678 - OTHER MODULE", "8.00"), closeSections],
         [
           `${site}${ownSection.replace("FIRST MODULE", "<em>FIRST</em> MODULE")}</header><section aria-label="Details">`,
           "</section></section></section>",
@@ -393,14 +412,23 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
   });
 
-  it("keeps the original row for an equivalent enclosing course header only with an absolute selector", async () => {
+  it.each([
+    [courseHeader("5.00"), "</section></article>"],
+    [outerSection("012345 - FIRST MODULE", "5.00"), closeSections],
+    [planPairs(foreignId + datedTitle), "</section>"],
+    [planPairs(foreignId + row("Title", "MODULE 2")), "</section>"],
+  ])("keeps only the absolute citation beside %s", async (before, after) => {
     for (const relative of [false, true]) {
       const input = guide({
-        before: courseHeader("5.00") + (relative ? `<div>${shift}` : ""),
+        before: before + (relative ? `<div>${shift}` : ""),
         identity: course + row("Note", "5.00"),
-        after: `${relative ? "</div>" : ""}</section></article>`,
+        after: `${relative ? "</div>" : ""}${after}`,
       });
       const result = await extractDocument(input, polimiExtractionProfile);
+      expect(result.fields).toMatchObject({
+        code: relative ? null : "012345",
+        title: relative ? null : "FIRST MODULE",
+      });
       const citations = result.fragments.filter(
         ({ field }) => field === "credits",
       );
