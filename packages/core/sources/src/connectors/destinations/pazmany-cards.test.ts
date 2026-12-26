@@ -143,6 +143,7 @@ describe("private FU-06 course boundaries", () => {
     "ECTS CREDITS and (4 for 1 term)",
     "CREDITS and (4 per term)",
     "CREDITS and [4 sessions per credit] or 7 ECTS",
+    "CREDITS and [4 sessions per credit] or 7 ECTS or 3 CFU",
     "CREDITS and [4 (lab) sessions per credit] or 3 CFU",
     "ECTS CREDIT VALUE and (4 per term)",
     "CREDITS and [4 sessions for (local credit or 2 LP) or 3 CFU]",
@@ -238,6 +239,7 @@ describe("private FU-06 course boundaries", () => {
     "ECTS CREDITS and (4 for 1 term) LECTURER: FICTICIO",
     "CREDITS and (4 per term) LECTURER: FICTICIO",
     "CREDITS and [4 sessions per credit] or 7 ECTS LECTURER: FICTICIO",
+    "CREDITS and [4 sessions per credit] or 7 ECTS or 3 CFU LECTURER: FICTICIO",
     "CREDITS and [4 (lab) sessions per credit] or 3 CFU LECTURER: FICTICIO",
     "ECTS CREDIT VALUE and (4 per term) LECTURER: FICTICIO",
     "CREDITS and [4 sessions for (local credit or 2 LP) or 3 CFU] LECTURER: FICTICIO",
@@ -372,6 +374,11 @@ describe("private FU-06 course boundaries", () => {
     ["and (4 per term)", true],
     ["CREDITS and (4 sessions per term)", false],
     ["CREDITS and [4 sessions per credit] or 7 ECTS are listed.", false],
+    [
+      "CREDITS and [4 sessions per credit] or 7 exercises about credits.",
+      false,
+    ],
+    ["and [4 sessions per credit] or 7 ECTS or 3 CFU", true],
     ["CREDITS and [4 sessions for (local credit or 2 LP)]", false],
     ["and [4 sessions per credit] or 7 ECTS", true],
     ["CREDITS and [4 (lab) sessions per 1 CP]", false],
@@ -585,6 +592,10 @@ describe("private FU-06 course boundaries", () => {
     ["ECTS CREDITS N/A", "placeholder"],
     ["CREDITS: 3", "unparseable_credits"],
     ["CREDITS and [4 sessions per credit] or 7 ECTS", "unparseable_credits"],
+    [
+      "CREDITS and [4 sessions per credit] or 7 ECTS or 3 CFU",
+      "unparseable_credits",
+    ],
     ["ECTS CREDIT VALUE: -3", "non_positive_credits"],
     ["ECTS CREDIT VALUE: 1-4 CREDITS", "credit_range"],
   ])("keeps %s only as a literal private quote", async (line, reason) => {
