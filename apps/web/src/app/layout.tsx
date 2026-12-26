@@ -5,6 +5,7 @@ import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { Logotipo } from "../components/brand/logotipo";
 import { SiteChrome } from "../components/site-chrome";
 import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
@@ -69,9 +70,13 @@ export default async function RootLayout({
                 <div className="mx-auto flex max-w-3xl items-center px-6 py-4">
                   <Link
                     href="/"
-                    className="rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    {t("Common.appName")}
+                    <Logotipo
+                      label={t("Common.appName")}
+                      width={136}
+                      height={34}
+                    />
                   </Link>
                 </div>
               </header>

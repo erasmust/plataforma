@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
+import { AuthLink } from "../../../components/auth/auth-link";
+import { AuthPanel } from "../../../components/auth/auth-panel";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("CheckEmail");
@@ -17,19 +11,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RevisaTuCorreoPage() {
   const t = await getTranslations("CheckEmail");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("title")}</CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
+    <AuthPanel title={t("title")} description={t("description")}>
+      <div className="flex flex-col gap-3 text-sm">
         <p>{t("body")}</p>
         <p>
-          <Link href="/entrar" className="underline">
-            {t("signInLink")}
-          </Link>
+          <AuthLink href="/entrar">{t("signInLink")}</AuthLink>
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </AuthPanel>
   );
 }

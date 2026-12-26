@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { safeNextPath } from "../lib/safe-redirect";
+import { AuthLink } from "./auth/auth-link";
+import { AuthPanel } from "./auth/auth-panel";
+import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Button } from "./ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
@@ -59,67 +60,54 @@ export function SignInForm({ next }: { next: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("SignIn.title")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={onSubmit}
-          noValidate
-          className="flex flex-col gap-5"
-          aria-label={t("SignIn.title")}
-        >
-          <FormErrorSummary errors={errors} id="entrar-errores" />
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email">{t("Common.emailLabel")}</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              aria-invalid={errors?.fields?.email ? true : undefined}
-              aria-describedby={
-                errors?.fields?.email ? "email-error" : undefined
-              }
-            />
-            <FieldError id="email-error" message={errors?.fields?.email} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">{t("Common.passwordLabel")}</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              aria-invalid={errors?.fields?.password ? true : undefined}
-              aria-describedby={
-                errors?.fields?.password ? "password-error" : undefined
-              }
-            />
-            <FieldError
-              id="password-error"
-              message={errors?.fields?.password}
-            />
-          </div>
-          <Button type="submit" disabled={pending}>
-            {pending ? t("SignIn.submitting") : t("SignIn.submit")}
-          </Button>
-          <p className="text-sm">
-            <Link href="/recuperar-contrasena" className="underline">
-              {t("SignIn.forgotPasswordLink")}
-            </Link>
-          </p>
-          <p className="text-sm">
-            {t("SignIn.noAccount")}{" "}
-            <Link href="/registro" className="underline">
-              {t("SignIn.signUpLink")}
-            </Link>
-          </p>
-        </form>
-      </CardContent>
-    </Card>
+    <AuthPanel title={t("SignIn.title")} description={t("SignIn.description")}>
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="flex flex-col gap-5"
+        aria-label={t("SignIn.title")}
+      >
+        <FormErrorSummary errors={errors} id="entrar-errores" />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">{t("Common.emailLabel")}</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            aria-invalid={errors?.fields?.email ? true : undefined}
+            aria-describedby={errors?.fields?.email ? "email-error" : undefined}
+          />
+          <FieldError id="email-error" message={errors?.fields?.email} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="password">{t("Common.passwordLabel")}</Label>
+          <PasswordInput
+            id="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            aria-invalid={errors?.fields?.password ? true : undefined}
+            aria-describedby={
+              errors?.fields?.password ? "password-error" : undefined
+            }
+          />
+          <FieldError id="password-error" message={errors?.fields?.password} />
+        </div>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? t("SignIn.submitting") : t("SignIn.submit")}
+        </Button>
+        <p className="text-sm">
+          <AuthLink href="/recuperar-contrasena">
+            {t("SignIn.forgotPasswordLink")}
+          </AuthLink>
+        </p>
+        <p className="text-sm">
+          {t("SignIn.noAccount")}{" "}
+          <AuthLink href="/registro">{t("SignIn.signUpLink")}</AuthLink>
+        </p>
+      </form>
+    </AuthPanel>
   );
 }

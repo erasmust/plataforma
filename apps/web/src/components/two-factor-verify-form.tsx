@@ -4,15 +4,9 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { safeNextPath } from "../lib/safe-redirect";
+import { AuthPanel } from "./auth/auth-panel";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Button } from "./ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
@@ -61,59 +55,56 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
 
   const message = errors?.fields?.code;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("TwoFactorVerify.title")}</CardTitle>
-        <CardDescription>
-          {useBackup
-            ? t("TwoFactorVerify.descriptionBackup")
-            : t("TwoFactorVerify.descriptionTotp")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={onSubmit}
-          noValidate
-          className="flex flex-col gap-5"
-          aria-label={t("TwoFactorVerify.title")}
-        >
-          <FormErrorSummary errors={errors} id="verificacion-errores" />
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="code">
-              {useBackup
-                ? t("TwoFactorVerify.backupLabel")
-                : t("Common.code6Label")}
-            </Label>
-            <Input
-              key={useBackup ? "backup" : "totp"}
-              id="code"
-              name="code"
-              inputMode={useBackup ? "text" : "numeric"}
-              autoComplete="one-time-code"
-              required
-              aria-invalid={message ? true : undefined}
-              aria-describedby={message ? "code-error" : undefined}
-            />
-            <FieldError id="code-error" message={message} />
-          </div>
-          <Button type="submit" disabled={pending}>
-            {pending ? t("Common.checking") : t("TwoFactorVerify.submit")}
-          </Button>
-          <Button
-            type="button"
-            variant="link"
-            className="self-start px-0"
-            onClick={() => {
-              setUseBackup((value) => !value);
-              setErrors(null);
-            }}
-          >
+    <AuthPanel
+      title={t("TwoFactorVerify.title")}
+      description={
+        useBackup
+          ? t("TwoFactorVerify.descriptionBackup")
+          : t("TwoFactorVerify.descriptionTotp")
+      }
+    >
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="flex flex-col gap-5"
+        aria-label={t("TwoFactorVerify.title")}
+      >
+        <FormErrorSummary errors={errors} id="verificacion-errores" />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="code">
             {useBackup
-              ? t("TwoFactorVerify.useTotp")
-              : t("TwoFactorVerify.useBackup")}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+              ? t("TwoFactorVerify.backupLabel")
+              : t("Common.code6Label")}
+          </Label>
+          <Input
+            key={useBackup ? "backup" : "totp"}
+            id="code"
+            name="code"
+            inputMode={useBackup ? "text" : "numeric"}
+            autoComplete="one-time-code"
+            required
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? "code-error" : undefined}
+          />
+          <FieldError id="code-error" message={message} />
+        </div>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? t("Common.checking") : t("TwoFactorVerify.submit")}
+        </Button>
+        <Button
+          type="button"
+          variant="link"
+          className="self-start px-0"
+          onClick={() => {
+            setUseBackup((value) => !value);
+            setErrors(null);
+          }}
+        >
+          {useBackup
+            ? t("TwoFactorVerify.useTotp")
+            : t("TwoFactorVerify.useBackup")}
+        </Button>
+      </form>
+    </AuthPanel>
   );
 }

@@ -280,9 +280,13 @@ test.describe("student navigation on a small touch screen", () => {
       bar.getByRole("link", { name: "Plan de estudios" }),
     ).toHaveAttribute("aria-current", "true");
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const last = await page.locator("main a, main button").last().boundingBox();
-    const top = (await bar.boundingBox())?.y ?? 0;
-    expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(top);
+    const control = page.locator("main a, main button").last();
+    await expect(control).toBeVisible();
+    await expect(bar).toBeVisible();
+    const last = await control.boundingBox();
+    const top = await bar.boundingBox();
+    if (!last || !top) throw new Error("the control and the bar need a box");
+    expect(last.y + last.height).toBeLessThanOrEqual(top.y);
   });
 
   test("the drawer and palette reach the same routes in dark mode with reduced motion", async ({

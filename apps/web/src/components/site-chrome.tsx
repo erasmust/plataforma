@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { AuthFrame, isAuthPath } from "./auth/auth-frame";
 
 /**
- * Public and team pages keep the simple header and a centred column. The
+ * Access pages share the AuthFrame. Public and team pages keep the simple header and a centred column. The
  * public landing (/) and the student area (app/estudiante/layout.tsx) bring
  * their own editorial/app frames with their own <main>, so they render
  * without this chrome.
@@ -22,6 +23,7 @@ export function SiteChrome({
     pathname === "/estudiante" ||
     pathname.startsWith("/estudiante/");
   if (ownFrame) return children;
+  if (isAuthPath(pathname)) return <AuthFrame>{children}</AuthFrame>;
   return (
     <>
       {header}

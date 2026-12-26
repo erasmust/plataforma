@@ -242,7 +242,8 @@
     "submitting": "Entrando…",
     "forgotPasswordLink": "¿Has olvidado tu contraseña?",
     "noAccount": "¿No tienes cuenta?",
-    "signUpLink": "Crear cuenta"
+    "signUpLink": "Crear cuenta",
+    "description": "Sigue con tu plan donde lo dejaste."
   },
   "ForgotPassword": {
     "metaTitle": "Recuperar contraseña",
@@ -285,7 +286,8 @@
     "submit": "Crear cuenta",
     "submitting": "Creando cuenta…",
     "haveAccount": "¿Ya tienes cuenta?",
-    "signInLink": "Entrar"
+    "signInLink": "Entrar",
+    "description": "Es gratis. Compara destinos y prepara tu propuesta con las guías a la vista."
   },
   "CheckEmail": {
     "metaTitle": "Revisa tu correo",
@@ -1773,5 +1775,12 @@
     "retry": "Reintentar",
     "home": "Volver al inicio",
     "code": "Código del error: {digest}"
+  },
+  "AuthFrame": {
+    "homeLabel": "erasmust, ir a la portada"
+  },
+  "PasswordInput": {
+    "show": "Mostrar<what> la clave</what>",
+    "hide": "Ocultar<what> la clave</what>"
   }
 }

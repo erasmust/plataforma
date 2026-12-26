@@ -1,20 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { AuthLink } from "./auth/auth-link";
+import { AuthPanel } from "./auth/auth-panel";
+import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
-import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 export function ResetPasswordForm({
@@ -96,32 +90,26 @@ export function ResetPasswordForm({
 
   if (done) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{t("ResetPassword.doneTitle")}</CardTitle>
-          <CardDescription>
-            {t("ResetPassword.doneDescription")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <AuthPanel
+        key="done"
+        focusTitle
+        title={t("ResetPassword.doneTitle")}
+        description={t("ResetPassword.doneDescription")}
+      >
+        <div className="flex flex-col gap-4">
           <p>{t("ResetPassword.doneBody")}</p>
           <p className="text-sm">
-            <Link href="/entrar" className="underline">
-              {t("ResetPassword.signInLink")}
-            </Link>
+            <AuthLink href="/entrar">{t("ResetPassword.signInLink")}</AuthLink>
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </AuthPanel>
     );
   }
 
   if (tokenExpired) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{t("ResetPassword.title")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <AuthPanel title={t("ResetPassword.title")}>
+        <div className="flex flex-col gap-4">
           <Alert variant="destructive">
             <AlertTitle as="h2">
               {t("ResetPassword.invalidTokenTitle")}
@@ -131,61 +119,52 @@ export function ResetPasswordForm({
             </AlertDescription>
           </Alert>
           <p className="text-sm">
-            <Link href="/recuperar-contrasena" className="underline">
+            <AuthLink href="/recuperar-contrasena">
               {t("ResetPassword.requestNewLink")}
-            </Link>
+            </AuthLink>
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </AuthPanel>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("ResetPassword.title")}</CardTitle>
-        <CardDescription>{t("ResetPassword.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={onSubmit}
-          noValidate
-          className="flex flex-col gap-5"
-          aria-label={t("ResetPassword.title")}
-        >
-          <FormErrorSummary errors={errors} id="restablecer-errores" />
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">
-              {t("ResetPassword.newPasswordLabel")}
-            </Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              aria-invalid={errors?.fields?.password ? true : undefined}
-              aria-describedby={
-                errors?.fields?.password
-                  ? "password-help password-error"
-                  : "password-help"
-              }
-            />
-            <p id="password-help" className="text-sm text-muted-foreground">
-              {t("SignUp.passwordHelp")}
-            </p>
-            <FieldError
-              id="password-error"
-              message={errors?.fields?.password}
-            />
-          </div>
-          <Button type="submit" disabled={pending}>
-            {pending
-              ? t("ResetPassword.submitting")
-              : t("ResetPassword.submit")}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <AuthPanel
+      title={t("ResetPassword.title")}
+      description={t("ResetPassword.description")}
+    >
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="flex flex-col gap-5"
+        aria-label={t("ResetPassword.title")}
+      >
+        <FormErrorSummary errors={errors} id="restablecer-errores" />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="password">
+            {t("ResetPassword.newPasswordLabel")}
+          </Label>
+          <PasswordInput
+            id="password"
+            name="password"
+            autoComplete="new-password"
+            required
+            aria-invalid={errors?.fields?.password ? true : undefined}
+            aria-describedby={
+              errors?.fields?.password
+                ? "password-help password-error"
+                : "password-help"
+            }
+          />
+          <p id="password-help" className="text-sm text-muted-foreground">
+            {t("SignUp.passwordHelp")}
+          </p>
+          <FieldError id="password-error" message={errors?.fields?.password} />
+        </div>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? t("ResetPassword.submitting") : t("ResetPassword.submit")}
+        </Button>
+      </form>
+    </AuthPanel>
   );
 }

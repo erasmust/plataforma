@@ -95,6 +95,22 @@ test("the sign-in form reports empty fields accessibly", async ({ page }) => {
   ).toHaveAccessibleDescription("Escribe tu correo electrónico.");
 });
 
+test("the password can be shown and hidden without losing it", async ({
+  page,
+}) => {
+  await page.goto("/entrar");
+  const password = page.getByLabel("Contraseña");
+  await password.fill(PASSWORD);
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Mostrar la clave" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue(PASSWORD);
+  await page.getByRole("button", { name: "Ocultar la clave" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue(PASSWORD);
+  await expectPath(page, "/entrar");
+});
+
 test("an external ?siguiente= is ignored after sign-in", async ({ page }) => {
   const email = newEmail();
   await signUpAndVerify(page, email);
@@ -177,7 +193,7 @@ test("password recovery via email resets the password and rejects the old one (S
   await page.getByRole("button", { name: "Enviar enlace" }).click();
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo", level: 1 }),
-  ).toBeVisible();
+  ).toBeFocused();
 
   await page.goto("/recuperar-contrasena");
   await page.getByLabel("Correo electrónico").fill(email);
