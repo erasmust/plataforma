@@ -406,6 +406,12 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     "Person responsible for the course / Osoba odpowiedzialna za przedmiot",
     "Academic teacher / Nauczyciel akademicki",
     "Course instructor(s) / Prowadzący zajęcia",
+    "Course Lecturer(s)",
+    "Course lecturers",
+    "Course Lecturer / Wykładowca",
+    "Lecturer(s)",
+    "Instructor(s)",
+    "Course coordinator(s)",
   ])(
     "strips English, Polish and bilingual label variant %j across heading, table, dl and inline forms",
     async (label) => {
@@ -2017,6 +2023,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
     "Academic teacher-led discussions",
     "Lecturer-led discussions on graphs",
     "Lecturer-led Discussions on Graph Theory",
+    "Course Lecturer-led discussions on graphs",
     "Course instructor-led Workshops on Data Structures",
     "Lecturer-led interactive small group exercises",
     "Lecturer-led problem-based learning",
@@ -2654,6 +2661,7 @@ describe("FU-10 · conditional languages and conflicting period evidence", () =>
   const buildLodzGuide = (options: {
     language?: string;
     periodCells?: string;
+    afterTable?: string;
   }) =>
     lodzInput(`<html><body><main>
       <div class="syllabus-name">Synthetic Software Verification</div>
@@ -2667,6 +2675,7 @@ describe("FU-10 · conditional languages and conflicting period evidence", () =>
         ${options.periodCells ?? `<td><div class="row_header">Period</div><div>Semester 3</div></td>`}
         <td><div class="row_header">Total ECTS points</div><div>5</div></td>
       </tr></table>
+      ${options.afterTable ?? ""}
       <h2>Course contents</h2>
       <p>Static analysis and model checking.</p>
     </main></body></html>`);
@@ -2703,6 +2712,65 @@ describe("FU-10 · conditional languages and conflicting period evidence", () =>
       expect(languageFragments[0]?.text).toBe(rawLanguage);
     },
   );
+
+  it.each([
+    "Course Lecturer(s)",
+    "Course Lecturer",
+    "COURSE LECTURERS",
+    "Course Lecturer (s):",
+    "Lecturer(s)",
+    "Instructor(s)",
+    "Course instructor(s)",
+    "Course coordinator(s)",
+  ])("withholds a period inside an independent %s section", async (role) => {
+    const sample = (marker: string) =>
+      buildLodzGuide({
+        afterTable: `<section><h2>${role}</h2>
+          <dl><dt>Period</dt><dd>${marker}</dd></dl></section>`,
+      });
+    const input = sample("PRIVATE_MARKER_A");
+    const result = await extractDocument(input, lodzExtractionProfile);
+    const { normalizer } = lodzConnector;
+    assertStaffExcluded(result, await normalizer.normalize(input), [
+      "PRIVATE_MARKER_A",
+    ]);
+    expect(result.fields.period).toBeNull();
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+    expect(result.fields.credits).toEqual({
+      value: "5",
+      system: "ECTS",
+      raw: "5",
+    });
+    const quotes = (field: string) =>
+      result.fragments.filter((f) => f.field === field).map((f) => f.text);
+    expect(quotes("period")).toEqual(["Semester 3"]);
+    expect(quotes("credits")).toEqual(["5"]);
+    const first = await computeFingerprints(input, normalizer);
+    const second = await computeFingerprints(
+      sample("PRIVATE_MARKER_B"),
+      normalizer,
+    );
+    expect(first.normalizerVersion).toBe(`${LODZ_NORMALIZER_VERSION}+partial`);
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+  });
+
+  it("keeps a public period when the lecturer section contains only staff", async () => {
+    const input = buildLodzGuide({
+      afterTable:
+        "<section><h2>Course Lecturer(s)</h2><p>PRIVATE_MARKER</p></section>",
+    });
+    const result = await extractDocument(input, lodzExtractionProfile);
+    assertStaffExcluded(
+      result,
+      await lodzConnector.normalizer.normalize(input),
+      ["PRIVATE_MARKER"],
+    );
+    expect(result.fields.period).toBe("Semester 3");
+    expect(result.qualityReport.needsReview).toBe(false);
+  });
 
   it("fails closed on conflicting period declarations with parity to AGH", async () => {
     const sample = buildLodzGuide({
