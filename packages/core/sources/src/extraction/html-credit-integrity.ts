@@ -185,6 +185,15 @@ function numericDescription(text: string, rules: readonly HtmlCreditRule[]) {
   if (/^\p{L}/u.test(rest) && !startsContinuation(rest, false)) return rest;
 }
 
+function lexicalTitlePart(text: string) {
+  return (
+    /^\p{L}/u.test(text) &&
+    !/[\p{N}\p{Sm}\p{Pd}…·*/&()]/u.test(text) &&
+    !startsContinuation(text, false) &&
+    !BEFORE.test(text)
+  );
+}
+
 // A word operator can be the first part of the course name. Only the
 // profile's guarded title may disambiguate it, and only for the whole run.
 // Keep an amount, sign or credit unit on either side under review.
@@ -195,15 +204,16 @@ function inlineTitleAnchor(
   rule: HtmlCreditRule,
   profile: Scope["profile"],
   selectorText: (node: HTMLElement) => string,
+  description?: string,
 ) {
   const css = rule.titleEvidence?.selector;
+  const lexicalLabel = description
+    ? lexicalTitlePart(description)
+    : /^\p{L}+$/u.test(label);
   if (
     !css ||
-    !/^\p{L}+$/u.test(label) ||
-    !/^\p{L}/u.test(value) ||
-    /[\p{N}\p{Sm}\p{Pd}…·*/&()]/u.test(value) ||
-    startsContinuation(value, false) ||
-    BEFORE.test(value) ||
+    !lexicalLabel ||
+    !lexicalTitlePart(value) ||
     matches(rule.creditMarker, line.text)
   )
     return;
@@ -251,14 +261,16 @@ function operandEdge(line: Line, previous?: Line) {
   return line.evidence || !!previous?.evidence;
 }
 
-function lostOperand(lines: readonly Line[]) {
+function lostOperand(lines: readonly Line[], staffBlocks: ReadonlySet<Node>) {
   let before: Line | undefined;
   let section: Section | undefined;
   let removed = false;
+  let looseStaffFragment = false;
   for (const line of lines) {
     if (line.ownership !== "local" || line.section !== section) {
       before = undefined;
       removed = false;
+      looseStaffFragment = false;
       section = line.section;
       if (line.ownership !== "local") continue;
     }
@@ -270,6 +282,7 @@ function lostOperand(lines: readonly Line[]) {
       }
       continue;
     }
+    if (looseStaffFragment && line.titleAnchor) return true;
     // A guarded word label can be a complete name or an explanation
     // inside a sum. Keep the removed edge pending until its next local
     // neighbour resolves that ambiguity, even across a detached closure.
@@ -278,12 +291,25 @@ function lostOperand(lines: readonly Line[]) {
       continue;
     }
     if (removed && !line.field && /^\)+$/.test(line.text)) continue;
+    // At the start of the section the removed amount may itself be the
+    // only left operand. A loose sign still continues it, even before
+    // the first retained title or credit enters the inventory.
     if (
       removed &&
-      operandEdge(line, before) &&
-      (line.field === "continuation" || followsOperand(line.text))
+      ((line.field === "continuation" && operandEdge(line, before)) ||
+        (line.field !== "independent" && followsOperand(line.text)))
     )
       return true;
+    // A discarded contact cannot separate an operand from its continuation.
+    // Unlike a validated private copy, loose signs or amounts in that block
+    // cannot be disambiguated by the title that moves up after removal.
+    if (whollyInside(line.contributors, staffBlocks)) {
+      const { text } = scrubPiiText(line.text);
+      if (text && !lexicalTitlePart(text)) looseStaffFragment = true;
+      if (operandEdge(line) && opensOperand(line.text)) before = line;
+      continue;
+    }
+    looseStaffFragment = false;
     removed = false;
     before = line;
   }
@@ -651,9 +677,12 @@ function inventory(
         if (
           ownership &&
           line.nodes.some((node) => node.nodeType === NodeType.TEXT_NODE) &&
-          followsOperand(label) &&
-          !numericDescription(label, rules)
+          followsOperand(label)
         ) {
+          // A numeric description establishes a pair boundary. If the
+          // whole run is also the guarded name, inventory it even when a
+          // removed contact will move it to the first line.
+          const description = numericDescription(label, rules);
           if (!line.field)
             line.titleAnchor = inlineTitleAnchor(
               line,
@@ -662,8 +691,10 @@ function inventory(
               ownership.title,
               scope.profile,
               selectorText,
+              description,
             );
-          line.field = "continuation";
+          if (description) line.field ??= "independent";
+          else line.field = "continuation";
         } else line.field ??= "independent";
         // Empty headings still scope their child labels but emit no lines.
         const depth = line.section.path.findLastIndex((parent, index) =>
@@ -726,7 +757,7 @@ function inventory(
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
   if (!protectLines(lines, rules, titles, labelledTitles, headings, ownership))
     return null;
-  if (ownership && lostOperand(observed)) return null;
+  if (ownership && lostOperand(observed, staffBlocks)) return null;
   for (const {
     evidence,
     titleAnchor,
