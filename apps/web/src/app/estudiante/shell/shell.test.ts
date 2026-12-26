@@ -28,8 +28,18 @@ describe("student navigation", () => {
     ).toEqual([
       "/estudiante",
       "/estudiante/comparar",
-      "/estudiante/asignaturas",
+      "/estudiante/plan",
       "/estudiante/plazos",
+      "/estudiante/fuentes",
+    ]);
+    expect(
+      navigation
+        .filter((item) => item.parent === "sources")
+        .map((item) => item.href),
+    ).toEqual([
+      "/estudiante/fuentes",
+      "/estudiante/fuentes/normas",
+      "/estudiante/fuentes/tuyas",
       "/catalogo",
     ]);
     expect(
@@ -37,6 +47,8 @@ describe("student navigation", () => {
         .filter((item) => item.parent === "courses")
         .map((item) => item.href),
     ).toEqual([
+      "/estudiante/plan",
+      "/estudiante/asignaturas",
       "/estudiante/analisis",
       "/estudiante/propuestas",
       "/estudiante/documentos",
@@ -84,7 +96,8 @@ describe("student navigation", () => {
       undefined,
       undefined,
     ]);
-    expect(current("/estudiante/asignaturas")[2]).toBe("page");
+    expect(current("/estudiante/plan")[2]).toBe("true");
+    expect(current("/estudiante/asignaturas")[2]).toBe("true");
     expect(current("/estudiante/propuestas/abc")).toEqual([
       undefined,
       undefined,
@@ -96,8 +109,10 @@ describe("student navigation", () => {
       const section = all.find((item) => item.key === "sources");
       return section && sectionCurrent(pathname, section, all);
     };
-    expect(sources("/catalogo")).toBe("page");
-    expect(sources("/catalogo/i1/d1", "/catalogo/i1/d1")).toBe("page");
+    expect(sources("/estudiante/fuentes")).toBe("true");
+    expect(sources("/estudiante/fuentes/normas")).toBe("true");
+    expect(sources("/catalogo")).toBe("true");
+    expect(sources("/catalogo/i1/d1", "/catalogo/i1/d1")).toBe("true");
     expect(sources("/catalogo", "/catalogo/i1/d1")).toBe("true");
     expect(sources("/catalogo/i2", "/catalogo/i1/d1")).toBe("true");
     expect(sources("/catalogos", "/catalogo/i1/d1")).toBeUndefined();
@@ -134,6 +149,9 @@ describe("student navigation", () => {
     expect(isWideStudentPage("/estudiante/documentos")).toBe(true);
     expect(isWideStudentPage("/estudiante/contexto")).toBe(true);
     expect(isWideStudentPage("/estudiante/asignaturas")).toBe(true);
+    expect(isWideStudentPage("/estudiante/plan")).toBe(true);
+    expect(isEdgeToEdgePage("/estudiante/plan")).toBe(true);
+    expect(isEdgeToEdgePage("/estudiante/asignaturas")).toBe(false);
     expect(isWideStudentPage("/estudiante/analisis/abc")).toBe(true);
     expect(isWideStudentPage("/estudiante/analisis/abc/")).toBe(true);
     expect(isWideStudentPage("/estudiante/analisis")).toBe(false);
@@ -245,7 +263,7 @@ describe("context summary", () => {
     expect(summary).toMatchObject({ degree: null, degreePath: null });
     expect(
       studentNavigation(summary?.degreePath).find(
-        (item) => item.key === "sources",
+        (item) => item.key === "catalog",
       )?.href,
     ).toBe("/catalogo");
   });

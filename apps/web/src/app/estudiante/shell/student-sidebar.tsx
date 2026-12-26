@@ -488,11 +488,11 @@ function SectionPages({
       )}
       button={
         <>
-          <span className="truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+          <span className="max-w-full shrink-0 truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">
             {t(current.key)}
           </span>
           {open ? (
-            <span className="truncate text-[13px] text-muted-foreground">
+            <span className="min-w-0 truncate text-[13px] text-muted-foreground">
               {t(section.key)}
             </span>
           ) : null}
@@ -642,12 +642,17 @@ export function StudentSidebar(props: SidebarProps) {
     return () => observer.disconnect();
   }, []);
 
-  const hasPages = props.navigation.some(
-    (item) =>
-      !item.parent &&
-      sectionCurrent(pathname, item, props.navigation) &&
-      props.navigation.some((other) => other.parent === item.key),
+  const section = props.navigation.find(
+    (item) => !item.parent && sectionCurrent(pathname, item, props.navigation),
   );
+  // A section with pages shows its own switcher instead.
+  const title = section
+    ? props.navigation.some((item) => item.parent === section.key)
+      ? null
+      : t(section.key)
+    : pathname === STUDENT_CONTEXT_PATH
+      ? t("profile")
+      : t("settings");
 
   // Close the drawer after navigating.
   useEffect(() => {
@@ -657,19 +662,23 @@ export function StudentSidebar(props: SidebarProps) {
   return (
     <>
       <div className="sticky top-0 z-30 flex items-center gap-3 border-b bg-surface px-4 py-[3px] lg:hidden">
-        <Link
-          href={STUDENT_HOME_PATH}
-          className={cn("flex min-h-11 items-center rounded-md", FOCUS)}
-        >
-          {hasPages ? (
-            <Isotipo label={t("logoLabel")} size={26} />
-          ) : (
-            <Logotipo label={t("logoLabel")} width={104} height={26} />
-          )}
-        </Link>
+        {title ? (
+          <p className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.02em]">
+            {title}
+          </p>
+        ) : null}
         <SectionPages navigation={props.navigation} pathname={pathname} />
         <div className="ml-auto flex items-center gap-1">
           <CommandTrigger compact />
+          <Link
+            href={STUDENT_HOME_PATH}
+            className={cn(
+              "flex size-11 items-center justify-center rounded-md",
+              FOCUS,
+            )}
+          >
+            <Isotipo label={t("logoLabel")} size={26} />
+          </Link>
         </div>
       </div>
       <BottomBar

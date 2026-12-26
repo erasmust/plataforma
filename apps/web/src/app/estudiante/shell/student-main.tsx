@@ -16,7 +16,7 @@ export function StudentMain({ children }: { children: ReactNode }) {
     <main
       id="contenido"
       tabIndex={-1}
-      className={`min-w-0 flex-1 focus:outline-none ${edge ? "" : "px-4 pt-6 pb-28 sm:px-7 lg:py-[22px]"}`}
+      className={`min-w-0 flex-1 focus:outline-none ${edge ? "" : "min-h-[calc(100dvh-52px)] bg-surface px-4 pt-5 pb-28 sm:px-7 lg:min-h-dvh lg:px-9 lg:pt-7 lg:pb-12"}`}
     >
       {edge ? (
         children
