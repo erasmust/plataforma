@@ -83,12 +83,12 @@ const STAFF_ATTRIBUTION = String.raw`(?:(?:the\s+)?(?:${DELIVERY_SUBJECT.source}
 const GERMAN_TEACHING_VERB =
   /(?:hält|halten|gibt|geben|betreut|leitet|koordiniert|unterrichtet)/;
 const RESOURCES =
-  /(?:materials?|(?:text)?books?|readings?|Unterlagen|Lehrmaterialien|Lehrbücher(?:n)?)/;
+  /(?:materials?|(?:text|work)?books?|readings?|Unterlagen|(?:Lehr)?(?:materialien|bücher(?:n)?))/;
 const TITLE_ABBREVIATION = /(?:Prof|Dr|Dipl|Ing)/;
 // Each dot in an initial, title or dotted compound belongs to the
 // name, including the last dot before a row or page boundary. Keep
 // sentence punctuation outside the span so completed topics survive.
-const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.\p{Dash}?\p{L}{1,4})\.|\.(?=\p{Dash}?\p{L})`;
+const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|\.(?=\p{Dash}?\p{L})`;
 const PERSON_SPAN = String.raw`(?:[^.!?;:]|${PERSON_DOT})+?`;
 // A companion in a scheduled teaching activity can identify its teacher.
 // A clause introducing course resources has a different object.
@@ -103,7 +103,7 @@ const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))(?:von|durch)\s+${PERSON_SPAN}
 // Bind the introductory subject to the same verbs with or without a
 // page break. An explicit medium or activity can qualify the verb.
 const ACTIVE_MEDIUM = String.raw`(?:teaches|unterrichtet)\s+(?:in|auf)\s+\p{L}+`;
-const ACTIVE_DELIVERY = String.raw`(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)`;
+const ACTIVE_DELIVERY = String.raw`(?:${GERMAN_TEACHING_VERB.source}|teaches|delivers|leads|supervises)\s+${ADJUNCT}(?=${DELIVERY_SUBJECT.source}\b)|(?:führt|führen)\s+${ADJUNCT}${DELIVERY_SUBJECT.source}\s+durch\b`;
 // Either side of a role assignment can contain the person. Redact from
 // the subject boundary even when the subject itself wraps across rows.
 const STAFF_PREDICATE = String.raw`(?:^|(?<=[.!?]\s))(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${PERSON_SPAN}\s+(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
@@ -561,7 +561,7 @@ const SCHEDULED_ACTIVITY_VERB =
 // A determiner or modifier can introduce the second noun of a shared
 // subject. A previous activity with its own predicate cannot do so.
 const JOINT_SUBJECT = new RegExp(
-  String.raw`${DELIVERY_SUBJECT.source},?\s+(?:and|und|sowie|as\s+well\s+as|together\s+with|zusammen\s+mit)\s+(?:[\p{L}\p{M}-]+\s+){0,3}$`,
+  String.raw`${DELIVERY_SUBJECT.source},?\s+(?:and|und|sowie|as\s+well\s+as|together\s+with|zusammen\s+mit)\s+(?:(?!${SCHEDULED_ACTIVITY_VERB.source})[\p{L}\p{M}-]+\s+){0,3}$`,
   "iu",
 );
 // Bind each medium to its own activity or resource. A new activity
@@ -573,7 +573,7 @@ const MEDIUM_CONTEXT = new RegExp(
 // Inspect every prepositional phrase and every member of its list. Time
 // and venue adjuncts may occur on either side of the actual medium.
 const SCHEDULED_MEDIUM = new RegExp(
-  String.raw`\b(?:auf|in)\s+(\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*(?!(?:auf|in)\b)\p{L}+)*)(?:\s+(Sprache))?(?![\p{L}\p{M}-]|\s+(?:materials?|books?|readings?)\b)`,
+  String.raw`\b(?:auf|in)\s+(\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*(?!(?:auf|in)\b)\p{L}+)*)(?:\s+(Sprache))?(?![\p{L}\p{M}-]|\s+${RESOURCES.source}\b)`,
   "giu",
 );
 

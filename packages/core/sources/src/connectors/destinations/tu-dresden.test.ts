@@ -713,6 +713,8 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     "The lectures take place in English with materials in German.",
     "The lectures take place in English using books in German.",
     "The readings for the course are in German.",
+    "The lectures and tutorials are using materials in German.",
+    "The seminars are in English and the workbooks are in German.",
     "The materials are in German.",
     "The lectures are in English. The books are in German.",
     "The lectures are in English but the materials for the labs are in German.",
@@ -757,6 +759,9 @@ describe("FU-08 · independent review of sanitized evidence", () => {
   it.each([
     "Die Vorlesung findet auf Deutsch mit Unterlagen auf Englisch statt.",
     "Die Unterlagen sind auf Englisch.",
+    "Die Vorlesung ist auf Deutsch und die Bücher sind auf Englisch.",
+    "Die Vorlesung ist auf Deutsch und die Materialien sind auf Englisch.",
+    "Die Bücher für die Vorlesung sind auf Englisch.",
     "Die Vorlesung findet auf Deutsch statt. Die Unterlagen sind auf Englisch.",
     "Die Vorlesung findet am 2. Dez. um 10:30 Uhr auf Deutsch statt.",
     "Die Vorlesung findet am 2.12. auf Deutsch statt.",
@@ -5619,7 +5624,16 @@ describe("FU-08 · staff protection after independent evidence", () => {
     syllabus,
   ];
 
-  it.each(["A.B.", "A.-B.", "A.–B.", "A. B.", "Dr.", "Dr.-Ing.", "Ph.D."])(
+  it.each([
+    "A.B.",
+    "A.-B.",
+    "A.–B.",
+    "A. B.",
+    "Dr.",
+    "Dr.-Ing.",
+    "Ph.D.",
+    "Dr. rer. nat.",
+  ])(
     "guards internal subject punctuation %s before the role or verb",
     async (suffix) => {
       const subject = `MarkerX ${suffix}`;
@@ -5630,6 +5644,7 @@ describe("FU-08 · staff protection after independent evidence", () => {
         "PrivateX is the responsible lecturer.",
         "PrivateX ist der Dozent.",
         "PrivateX delivers the lectures.",
+        "PrivateX führt das Seminar durch.",
         "PrivateX unterrichtet auf Deutsch.",
       ]) {
         for (const pages of [
