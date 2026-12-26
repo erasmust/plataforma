@@ -8,6 +8,9 @@ const row = (label: string, value: string) =>
 const course = row("Course", "012345 - FIRST<br>MODULE");
 const credit = row("Cfu", "5.00");
 const shift = "<noscript><table></noscript>";
+const programme = `<table><caption>Cfu: 8.00</caption><tr><th>Programme</th><th>Course</th></tr>${row("Plan A", "045678 - OTHER MODULE")}</table>`;
+const courseHeader = (amount: string) =>
+  `<article aria-labelledby="course-title"><header><h2 id="course-title">012345 - FIRST MODULE</h2><p>Cfu: ${amount}</p></header><section aria-label="Course facts">`;
 
 function guide({
   before = shift,
@@ -180,6 +183,19 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         ["<noscript>Cre<em>dits (CFU)</em>: 8.00</noscript>", ""],
         ["<noscript><label>C</label>fu: 8.00</noscript>", ""],
         ["<section><header><h2>Cfu: 8.00</h2></header>", "</section>"],
+        [courseHeader("8.00"), "</section></article>"],
+        [
+          "<article><header><h2>012345 - FIRST MODULE</h2><p>Cfu: 8.00</p></header><section><section>",
+          "</section></section></article>",
+        ],
+        [
+          `<section><header><noscript>${programme}<p>Cfu: 8.00</p></noscript></header>`,
+          "</section>",
+        ],
+        [
+          `<noscript><table><caption>Cfu: 8.00</caption>${row("Course", "012345 - FIRST MODULE")}</table></noscript>`,
+          "",
+        ],
         ["<section><header><label>C</label>fu: 8.00</header>", "</section>"],
         [
           "<article><header><h2>Cre<br>dits (CFU): 8.00</h2></header><div>",
@@ -227,6 +243,14 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
         ["<header><h2>Cfu: 8.00</h2></header>", ""],
         ["<section><header><h2>Cfu: 8.00</h2></header></section>", ""],
         ["<section><header><nav>Cfu: 8.00</nav></header>", "</section>"],
+        [
+          "<article><header><h2>045678 - OTHER MODULE</h2><p>Cfu: 8.00</p></header><section>",
+          "</section></article>",
+        ],
+        [
+          "<section><header><section><h2>045678 - OTHER MODULE</h2><p>Cfu: 8.00</p></section></header>",
+          "</section>",
+        ],
         ["<section><header><h2>Note: 8.00 CFU</h2></header>", "</section>"],
         [
           '<section><header><div class="lecturers"><h2>Cfu: 8.00 STAFFMARK</h2></div></header>',
@@ -264,7 +288,9 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     "<section><header><h2>Cfu: 5,0 CFU</h2></header>",
     "<section><header><h2>Cfu:<br>5.00</h2></header>",
     "<section><header><h2>Credits (CFU / ECTS): 5.0 / 5.00</h2></header>",
-    `<section><header><table><caption>Cfu: 8.00</caption><tr><th>Programme</th><th>Course</th></tr>${row("Plan A", "045678 - OTHER MODULE")}</table></header>`,
+    `<section><header>${programme}</header>`,
+    `<section><header><noscript>${programme}</noscript></header>`,
+    `<section><noscript>${programme}</noscript>`,
     "<section><header><textarea>Cfu: 8.00</textarea></header>",
     "<section><noscript><textarea>Cfu: 8.00</textarea></noscript>",
     "<section><noscript><strong>Note: 8.00 CFU</strong></noscript>",
@@ -287,6 +313,39 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     const normalized = await polimiHtmlNormalizer.normalizeForCapture?.(input);
     expect(normalized?.partial).toBe(false);
     expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
+  });
+
+  it("keeps the original row for an equivalent enclosing course header only with an absolute selector", async () => {
+    for (const relative of [false, true]) {
+      const input = guide({
+        before: courseHeader("5.00") + (relative ? `<div>${shift}` : ""),
+        identity: course + row("Note", "5.00"),
+        after: `${relative ? "</div>" : ""}</section></article>`,
+      });
+      const result = await extractDocument(input, polimiExtractionProfile);
+      const citations = result.fragments.filter(
+        ({ field }) => field === "credits",
+      );
+      if (relative) {
+        expect(result.fields.credits).toBeNull();
+        expect(citations).toEqual([]);
+      } else {
+        expect(result.fields.credits?.value).toBe("5.00");
+        expect(citations).toMatchObject([
+          {
+            text: "5.00",
+            locator: {
+              selector: expect.stringMatching(/^body > /),
+              startOffset: 46,
+              endOffset: 50,
+            },
+          },
+        ]);
+      }
+      expect(
+        (await polimiHtmlNormalizer.normalizeForCapture?.(input))?.partial,
+      ).toBe(relative);
+    }
   });
 
   it("compares whole declarations under their own formats and retains both agreeing citations", async () => {
@@ -601,6 +660,13 @@ describe("FU-09 · original credit rows across noscript parsing modes", () => {
     [
       "extra text in one mode",
       { before: `<noscript><p>Cfu: 8.00</p></noscript>${shift}` },
+    ],
+    [
+      "programme literals in only one reading",
+      {
+        before: `<section><header><noscript>${programme}</noscript></header><div>${shift}`,
+        after: "</div></section>",
+      },
     ],
     ["an implicit table end", { end: "" }],
     ["an implicit cell end", { credits: credit.replace("</td>", "") }],
