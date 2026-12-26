@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import {
+  application,
+  capture,
+  context,
+  independent,
+  offer,
+  ref,
+  review,
+  scope,
+} from "../../../../tests/fixtures/offer-conditions.ts";
+import { createOfferConditionsVerifier } from "./offer-conditions.ts";
+import { createSavedOfferConditions } from "./saved-offer-conditions.ts";
+
+const data = { asOf: "2026-10-01", context, offers: [offer()] };
+const conflicting = review({ deadlines: [application] });
+
+describe("saved offer conditions (M7-07)", () => {
+  it("keeps the D39 revision without returning editorial evidence", () => {
+    const checked = createOfferConditionsVerifier([review()], [capture()])(
+      scope,
+      data,
+    );
+    if (checked.status !== "accredited") throw new Error(checked.reason);
+    const resolve = createSavedOfferConditions({
+      reviews: [review()],
+      captures: [capture()],
+    });
+    expect(resolve(scope, data)).toStrictEqual({
+      status: "accredited",
+      reference: checked.reference,
+    });
+  });
+
+  it.each([
+    [{ context: null, offers: [] }, "context_changed"],
+    [{ context: { ...context, period: "S2" } }, "context_changed"],
+    [{ context: { ...context, degreeId: "other" } }, "context_changed"],
+    [{ offers: [] }, "unavailable"],
+    [{ offers: [offer(), offer()] }, "ambiguous_offer"],
+    [{ offers: [{ ...offer(), degreeId: "other" }] }, "scope_mismatch"],
+    [{ offers: [{ ...offer(), sourceQuote: "" }] }, "invalid_offer_source"],
+    [{ offers: [{ ...offer(), places: 3 }] }, "conditions_changed"],
+  ] as const)(
+    "checks context and row before editorial failures (%s)",
+    (patch, reason) => {
+      const resolve = createSavedOfferConditions({
+        reviews: [conflicting],
+        captures: [capture()],
+      });
+      expect(resolve(scope, { ...data, ...patch })).toStrictEqual({
+        status: "not_analyzed",
+        reason,
+      });
+    },
+  );
+
+  it("isolates reviews by site, type and semester within a single catalog row", () => {
+    const south = { ...scope, siteId: "south" };
+    const resolve = createSavedOfferConditions({
+      reviews: [
+        review(),
+        review({
+          scope: south,
+          deadlines: [{ ...independent, relation: null }],
+        }),
+      ],
+      captures: [capture()],
+    });
+    expect(resolve(scope, data).status).toBe("accredited");
+    expect(resolve(south, data)).toStrictEqual({
+      status: "not_analyzed",
+      reason: "unknown_deadline_relation",
+    });
+    expect(resolve({ ...scope, siteType: "centre" }, data)).toStrictEqual({
+      status: "not_analyzed",
+      reason: "missing_review",
+    });
+    expect(
+      resolve(
+        { ...scope, period: "S2" },
+        { ...data, context: { ...context, period: "S2" } },
+      ),
+    ).toStrictEqual({ status: "not_analyzed", reason: "missing_review" });
+  });
+
+  it("rechecks a deadline-only closing date even when the positive revision stays the same", () => {
+    const call = "Solicitud desde el 1 de septiembre. Plazos en el anexo.";
+    const record = capture();
+    for (const fragment of record.fragments)
+      if (fragment.id === "call") fragment.text = call;
+    const terms = () => ({
+      ...offer(),
+      applicationClosesAt: null,
+      callSourceQuote: call,
+    });
+    const check = (deadline: typeof application | typeof independent) =>
+      createSavedOfferConditions({
+        reviews: [
+          review({
+            offer: terms(),
+            callCitation: { ...ref("call"), sourceQuote: call },
+            deadlines: [deadline],
+          }),
+        ],
+        captures: [record],
+      });
+    const binding = check(application);
+    const separate = check(independent);
+    const early = { ...data, offers: [terms()], asOf: "2026-09-30" };
+    const late = { ...early, asOf: "2026-10-01" };
+    expect(binding(scope, early).status).toBe("accredited");
+    expect(binding(scope, early)).toStrictEqual(separate(scope, early));
+    expect(binding(scope, late)).toStrictEqual({
+      status: "not_analyzed",
+      reason: "expired",
+    });
+    expect(separate(scope, late).status).toBe("accredited");
+  });
+});
