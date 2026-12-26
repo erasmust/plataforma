@@ -224,27 +224,34 @@ function stripHeadingRanges(
   options?: {
     programmeTables?: ReadonlySet<HTMLElement>;
     onWithheldProgramme: () => void;
+    isPeriodBlock: (node: HTMLElement) => boolean;
   },
 ): number {
   let blocked: { level: number; scope: HTMLElement } | null = null;
+  let possibleContinuation = false;
   let dropped = 0;
 
   const visit = (parent: HTMLElement): boolean => {
-    let keepParent = blocked === null;
+    let keepParent = blocked === null && !possibleContinuation;
     parent.childNodes = parent.childNodes.filter((node) => {
       if (node.nodeType !== NodeType.ELEMENT_NODE) {
-        return blocked === null;
+        return blocked === null && !possibleContinuation;
       }
 
       const element = node as HTMLElement;
       if (options?.programmeTables?.has(element)) {
         if (blocked !== null) options.onWithheldProgramme();
+        else keepParent = true;
         return blocked === null;
       }
+      // The period can share a wrapper with another, still private heading.
+      if (possibleContinuation && options?.isPeriodBlock(element))
+        possibleContinuation = false;
       const level = headingLevel(element, customHeadings);
       if (level !== null) {
         const title = normalizeLine(element.text);
         if (title) {
+          possibleContinuation = false;
           if (blocked && level <= blocked.level) {
             blocked = null;
           }
@@ -266,7 +273,12 @@ function stripHeadingRanges(
       keepParent = true;
       return true;
     });
-    if (parent === blocked?.scope) blocked = null;
+    if (parent === blocked?.scope) {
+      blocked = null;
+      // Only a new heading or independently verified structure can separate
+      // a subsequent value from a staff entry split across containers.
+      possibleContinuation = !!options;
+    }
     return keepParent;
   };
 
@@ -1826,6 +1838,16 @@ function stripUnverifiedLanguageRanges(
     omitProgrammes: true,
   });
   const byId = new Map(sections.map((section) => [section.id, section]));
+  const periodBlocks = new Set(
+    sections.flatMap((section) =>
+      profile.periodEvidence &&
+      !section.heading &&
+      section.selector &&
+      isBoundedPeriodBody(section, profile.fields.period)
+        ? [section.selector]
+        : [],
+    ),
+  );
   let language: { level: number; scope: HTMLElement } | undefined;
   coverage.dropped = stripHeadingRanges(
     scopedRoot,
@@ -1843,12 +1865,11 @@ function stripUnverifiedLanguageRanges(
       if (section && isCitableLanguageSubdivision(title, section.text))
         return null;
 
-      // A wrapper inside a language declaration can contain just the start of
-      // a staff record. Keep the guard until the owning declaration ends.
+      // A private subdivision may end before the language declaration.
       for (let parent = node.parentNode; parent; parent = parent.parentNode) {
         if (parent === language.scope) {
           coverage.language = true;
-          return language.scope;
+          return headingScope(node, scopedRoot);
         }
       }
       // A lower-level heading outside that container no longer qualifies the
@@ -1890,6 +1911,8 @@ function stripUnverifiedLanguageRanges(
     },
     {
       programmeTables,
+      isPeriodBlock: (node) =>
+        periodBlocks.size > 0 && periodBlocks.has(walk.selectorFor(node) ?? ""),
       onWithheldProgramme: () => {
         coverage.programme = true;
       },

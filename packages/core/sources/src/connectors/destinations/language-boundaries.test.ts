@@ -178,6 +178,7 @@ describe.each([
     "<section>OFFER</section><section><table><tr><td><h3>Unknown</h3></td></tr><tr><td>MARKER</td></tr></table></section>",
     "<section>OFFER<div><h3>Unknown</h3><p>Initial</p></div><p>MARKER</p></section>",
     "<section>OFFER<section><h3>Unknown</h3></section><section><p>MARKER</p></section></section>",
+    "<section>OFFER<h3>Unknown</h3><p>Initial</p></section><section><p>MARKER</p></section>",
     "<section>OFFER<div><h3>Details</h3><p>Only if approved by MARKER.</p></div></section>",
   ])(
     "keeps doubtful staff headings private across containers %s",
@@ -361,6 +362,30 @@ describe("FU-10 period coverage across language boundaries", () => {
   const { extractionProfile, normalizer } = lodzConnector;
   const rows = english + row("Period", "Semester 3");
   const offer = `${heading}<p>English</p>`;
+  it.each([
+    "<p>Semester: Semester 4</p>",
+    "<div>Semester: Semester 4<h3>Unknown</h3><p>StaffMarkerB Fictitious</p></div>",
+  ])(
+    "retains an anonymous period without releasing a later subsection %s",
+    async (peer) => {
+      const source = card(
+        false,
+        rows,
+        `<section>${offer}<h3>Unknown</h3><p>StaffMarkerA Fictitious</p></section><section>${peer}</section>`,
+      );
+      const result = await extractDocument(source, extractionProfile);
+      expect(result.fields.period).toBeNull();
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:period:conflicting_values",
+      );
+      expect(
+        result.fragments.filter((f) => f.field === "period").map((f) => f.text),
+      ).toEqual(["Semester 3", "Semester 4"]);
+      expect(
+        JSON.stringify([result, await normalizer.normalize(source)]),
+      ).not.toContain("StaffMarker");
+    },
+  );
   it.each(independentBlocks)(
     "compares both declarations with %s",
     async (_, layout) => {
@@ -551,6 +576,31 @@ describe("FU-09 language evidence", () => {
       );
       expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
       expect(a.normalizedTextSha256).toBe(c.normalizedTextSha256);
+    },
+  );
+  it.each([true, false])(
+    "keeps a programme in a sibling of a nested staff block (staff first: %s)",
+    async (first) => {
+      const sample = (value: string) => {
+        const staff =
+          "<section><h3>Course Lecturer(s)</h3><p>StaffMarkerA Fictitious</p></section>";
+        const continuation = first ? "<p>StaffMarkerB Fictitious</p>" : "";
+        const plan = `<section>${continuation}<table><tr><th>Programme</th><th>Course</th></tr>${row("Note", value)}</table></section>`;
+        return card(
+          true,
+          english,
+          `<section>${international}<p>Course offered in English.</p>${first ? staff + plan : plan + staff}</section>`,
+        );
+      };
+      const source = sample("Alpha plan");
+      const result = await extractDocument(source, extractionProfile);
+      const projection = await normalizer.normalize(source);
+      expect(projection).toContain("Note: Alpha plan");
+      expect(JSON.stringify(result)).not.toContain("Alpha plan");
+      expect(JSON.stringify([result, projection])).not.toContain("StaffMarker");
+      const a = await computeFingerprints(source, normalizer);
+      const b = await computeFingerprints(sample("Beta plan"), normalizer);
+      expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
     },
   );
   it.each([
