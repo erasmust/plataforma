@@ -2,8 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { type CSSProperties, type ReactNode, useRef, useState } from "react";
-import { Calendar, type CalendarTarget } from "./calendar";
-import { timeline } from "./timeline";
+import { Calendar, DETAIL_ID } from "./calendar";
+import { calendarTargets, timeline } from "./timeline";
+import { fullDay } from "./wording";
 
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -32,7 +33,7 @@ type RowProps = {
 const rowState = (current: boolean) =>
   ({
     type: "button",
-    "aria-controls": "plazo-detalle",
+    "aria-controls": DETAIL_ID,
     "aria-current": current ? "true" : undefined,
   }) as const;
 
@@ -125,13 +126,17 @@ export function Planner({
 }) {
   const t = useTranslations("StudentDeadlines");
   const [selected, setSelected] = useState(items[0]?.id ?? "");
+  /** The calendar day that opened the detail; null when it was a list. */
+  const [day, setDay] = useState<string | null>(null);
   const detail = useRef<HTMLElement>(null);
+  const months = useRef<HTMLDivElement>(null);
   const lists = useRef<HTMLDivElement>(null);
   const active = items.find((item) => item.id === selected) ?? items[0];
   if (!active) return children;
 
-  function show(id: string) {
+  function show(id: string, from: string | null = null) {
     setSelected(id);
+    setDay(from);
     // Below the lists on phones, beside them on wide screens: in both cases
     // reading continues in the detail that has just changed.
     requestAnimationFrame(() => {
@@ -140,20 +145,22 @@ export function Planner({
     });
   }
   function back() {
-    const row = lists.current?.querySelector<HTMLElement>("[aria-current]");
-    row?.focus({ preventScroll: true });
-    row?.scrollIntoView({ block: "center" });
+    const origin = day
+      ? months.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)
+      : null;
+    // The month may have been folded since: the list is always there.
+    const target = origin?.checkVisibility()
+      ? origin
+      : lists.current?.querySelector<HTMLElement>("[aria-current]");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
   }
 
   const of = (section: PlannerItem["section"]) =>
     items.filter((item) => item.section === section);
   const upcoming = of("upcoming");
   const { ticks, place } = timeline(today, upcoming);
-  const targets: CalendarTarget[] = items.flatMap(({ id, date, end }) =>
-    [...new Set([date, end])].flatMap((d) =>
-      d ? [{ date: d, id, opens: d !== end }] : [],
-    ),
-  );
+  const targets = calendarTargets(items);
   const row = (item: PlannerItem) => ({
     item,
     current: item.id === active.id,
@@ -228,7 +235,7 @@ export function Planner({
         <div className="min-w-0 self-start @4xl:sticky @4xl:top-6 @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1">
           <article
             ref={detail}
-            id="plazo-detalle"
+            id={DETAIL_ID}
             tabIndex={-1}
             aria-labelledby="plazo-titulo"
             className={`scroll-my-24 rounded-lg border bg-surface p-5 [overflow-wrap:anywhere] sm:p-6 @4xl:scroll-my-6 ${focus}`}
@@ -238,19 +245,21 @@ export function Planner({
           <button
             type="button"
             onClick={back}
-            className={`mt-2 min-h-11 cursor-pointer rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 @4xl:hidden ${focus}`}
+            className={`mt-2 min-h-11 cursor-pointer rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 ${day ? "" : "@4xl:sr-only @4xl:focus:not-sr-only"} ${focus}`}
           >
             <span aria-hidden="true">↑ </span>
-            {t("back")}
+            {day ? t("backToDay", { date: fullDay(day) }) : t("back")}
           </button>
         </div>
         {targets.length ? (
-          <Calendar
-            today={today}
-            targets={targets}
-            selected={active.id}
-            onSelect={show}
-          />
+          <div ref={months} className="min-w-0">
+            <Calendar
+              today={today}
+              targets={targets}
+              selected={active.id}
+              onSelect={show}
+            />
+          </div>
         ) : null}
       </div>
     </div>

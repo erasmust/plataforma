@@ -1,9 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { monthGrid } from "./agenda";
-import { calendarMonths } from "./timeline";
+import {
+  type CalendarTarget,
+  calendarMonths,
+  type DayMark,
+  dayMark,
+  legendReach,
+  type Reach,
+} from "./timeline";
+import { fullDay } from "./wording";
 
 const title = new Intl.DateTimeFormat("es-ES", {
   month: "long",
@@ -16,21 +24,23 @@ const full = new Intl.DateTimeFormat("es-ES", {
 });
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+export const DETAIL_ID = "plazo-detalle";
 /** Months drawn before asking for the rest. */
 const PHONE = 2;
 const WIDE = 4;
-
-export type CalendarTarget = {
-  date: string;
-  id: string;
-  opens: boolean;
+const reachClass: Record<Reach, string> = {
+  always: "",
+  wide: "max-sm:hidden",
+  never: "hidden",
 };
 
-const mark = {
+const mark: Record<DayMark, string> = {
   closing: "bg-action text-on-action hover:bg-action-hover",
   opening: "border-2 border-action text-accent-text hover:bg-accent-soft",
   past: "border border-border-strong text-muted-foreground hover:bg-stone",
 };
+/** Below the day, clear of the mark of a step and of its selection ring. */
+const todayMark = "h-[3px] w-5 rounded-full bg-foreground";
 
 function Month({
   month,
@@ -38,14 +48,32 @@ function Month({
   targets,
   selected,
   onSelect,
+  open,
+  onOpen,
 }: {
   month: string;
   today: string;
   targets: ReadonlyMap<string, CalendarTarget[]>;
   selected: string;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, date: string) => void;
+  /** The day whose steps are listed, when several share it. */
+  open: string | null;
+  onOpen: (date: string | null) => void;
 }) {
   const t = useTranslations("StudentDeadlines");
+  const choices = useRef<HTMLFieldSetElement>(null);
+  const days = useRef<HTMLTableSectionElement>(null);
+  const shared = open?.startsWith(month) ? targets.get(open) : undefined;
+  function press(date: string, items: readonly CalendarTarget[]) {
+    const [only, another] = items;
+    if (only && !another) {
+      onOpen(null);
+      onSelect(only.id, date);
+      return;
+    }
+    onOpen(open === date ? null : date);
+    if (open !== date) requestAnimationFrame(() => choices.current?.focus());
+  }
   const weekdays = t("weekdays").split(" ");
   const heading = `mes-${month}`;
   return (
@@ -73,9 +101,9 @@ function Month({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={days}>
           {monthGrid(month).map((week) => (
-            <tr key={week.join("")}>
+            <tr key={week.join("")} className="align-top">
               {week.map((date, i) => {
                 if (!date) return <td key={weekdays[i]} />;
                 const items = targets.get(date);
@@ -83,44 +111,60 @@ function Month({
                 const now = date === today;
                 const shape =
                   "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:h-8 sm:max-w-8";
+                const cell = `relative mx-auto max-w-11 sm:max-w-9 ${now ? "pb-2.5" : ""}`;
+                const bar = now ? (
+                  <span
+                    aria-hidden="true"
+                    data-today-mark
+                    className={`absolute bottom-0 left-1/2 -translate-x-1/2 ${todayMark}`}
+                  />
+                ) : null;
                 if (!items)
                   return (
                     <td key={date}>
-                      <span
-                        aria-current={now ? "date" : undefined}
-                        className={`${shape} ${now ? "bg-tint font-bold" : date < today ? "text-muted-foreground" : ""}`}
-                      >
-                        {day}
-                      </span>
+                      <div className={cell}>
+                        <span
+                          aria-current={now ? "date" : undefined}
+                          className={`${shape} ${now ? "font-bold" : date < today ? "text-muted-foreground" : ""}`}
+                        >
+                          {day}
+                        </span>
+                        {bar}
+                      </div>
                     </td>
                   );
                 const current = items.some((item) => item.id === selected);
-                const kind =
-                  date < today
-                    ? "past"
-                    : items.every((item) => item.opens)
-                      ? "opening"
-                      : "closing";
+                const several = items.length > 1;
                 return (
                   <td key={date}>
-                    <button
-                      type="button"
-                      aria-controls="plazo-detalle"
-                      aria-pressed={current}
-                      aria-current={now ? "date" : undefined}
-                      aria-label={t("calendarLink", {
-                        date: full.format(new Date(date)),
-                      })}
-                      onClick={() => {
-                        // Several steps can share a day: each press moves on.
-                        const index = items.findIndex((i) => i.id === selected);
-                        const next = items[(index + 1) % items.length];
-                        if (next) onSelect(next.id);
-                      }}
-                      className={`${shape} cursor-pointer font-bold ${mark[kind]} ${current ? "ring-2 ring-accent-text ring-offset-2 ring-offset-background" : ""} ${focus}`}
-                    >
-                      {day}
-                    </button>
+                    <div className={cell}>
+                      <button
+                        type="button"
+                        data-day={date}
+                        aria-controls={several ? `dia-${month}` : DETAIL_ID}
+                        aria-expanded={several ? open === date : undefined}
+                        aria-pressed={several ? undefined : current}
+                        aria-current={now ? "date" : undefined}
+                        aria-label={t("calendarLink", {
+                          count: items.length,
+                          date: full.format(new Date(date)),
+                        })}
+                        onClick={() => press(date, items)}
+                        className={`cursor-pointer font-bold ${shape} ${mark[dayMark(date, items, today)]} ${current ? "ring-2 ring-accent-text ring-offset-2 ring-offset-background" : ""} ${focus}`}
+                      >
+                        {day}
+                      </button>
+                      {bar}
+                      {/* The name of the button already says how many. */}
+                      {several ? (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-xs font-bold text-foreground"
+                        >
+                          {items.length}
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                 );
               })}
@@ -128,6 +172,45 @@ function Month({
           ))}
         </tbody>
       </table>
+      {open && shared ? (
+        <fieldset
+          ref={choices}
+          id={`dia-${month}`}
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            onOpen(null);
+            days.current
+              ?.querySelector<HTMLElement>(`[data-day="${open}"]`)
+              ?.focus();
+          }}
+          className={`mt-3 min-w-0 scroll-my-24 rounded-md border bg-surface px-1 pb-1 ${focus}`}
+        >
+          <legend className="ml-2 px-1 text-sm font-semibold">
+            {t("sameDay", { count: shared.length, date: fullDay(open) })}
+          </legend>
+          <ul className="divide-y">
+            {shared.map((item) => (
+              <li key={item.id} className="py-0.5">
+                <button
+                  type="button"
+                  aria-controls={DETAIL_ID}
+                  aria-current={item.id === selected ? "true" : undefined}
+                  onClick={() => onSelect(item.id, open)}
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-sm px-3 py-1.5 text-left hover:bg-accent-soft aria-current:bg-accent-soft ${focus}`}
+                >
+                  <span className="min-w-0 leading-snug font-semibold [overflow-wrap:anywhere]">
+                    {item.label}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {t(item.opens ? "opening" : "closing")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      ) : null}
     </>
   );
 }
@@ -141,10 +224,12 @@ export function Calendar({
   today: string;
   targets: readonly CalendarTarget[];
   selected: string;
-  onSelect: (id: string) => void;
+  /** Keeps the day, to be able to come back to it from the detail. */
+  onSelect: (id: string, date: string) => void;
 }) {
   const t = useTranslations("StudentDeadlines");
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const { past, ahead } = calendarMonths(
     today,
     targets.map((item) => item.date),
@@ -152,29 +237,31 @@ export function Calendar({
   const byDate = new Map<string, CalendarTarget[]>();
   for (const item of targets)
     byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
-  const visibility = (index: number) =>
-    all || index < PHONE ? "" : index < WIDE ? "max-sm:hidden" : "hidden";
-  const months = [
-    ...past.map((month) => ({ month, className: all ? "" : "hidden" })),
-    ...ahead.map((month, i) => ({ month, className: visibility(i) })),
-  ];
+  const months = [...past, ...ahead];
+  const reach = (month: string): Reach => {
+    if (all) return "always";
+    const index = ahead.indexOf(month);
+    if (index < 0 || index >= WIDE) return "never";
+    return index < PHONE ? "always" : "wide";
+  };
   const more = past.length > 0 || ahead.length > WIDE;
+  const seen = legendReach(byDate, today, reach);
   const legend = [
-    { key: "monthToday", show: true, className: "bg-tint" },
+    { key: "monthToday", reach: "always", className: todayMark },
     {
       key: "closing",
-      show: targets.some((i) => !i.opens && i.date >= today),
-      className: "bg-action",
+      reach: seen.closing,
+      className: "size-3.5 rounded-full bg-action",
     },
     {
       key: "opening",
-      show: targets.some((i) => i.opens && i.date >= today),
-      className: "border-2 border-action",
+      reach: seen.opening,
+      className: "size-3.5 rounded-full border-2 border-action",
     },
     {
       key: "ended",
-      show: all && past.length > 0,
-      className: "border border-border-strong",
+      reach: seen.past,
+      className: "size-3.5 rounded-full border border-border-strong",
     },
   ] as const;
   return (
@@ -195,29 +282,31 @@ export function Calendar({
         ) : null}
       </div>
       <div className="mt-4 grid gap-x-8 gap-y-7 @lg:grid-cols-2 @3xl:grid-cols-3">
-        {months.map(({ month, className }) => (
-          <div key={month} className={`min-w-0 ${className}`}>
+        {months.map((month) => (
+          <div key={month} className={`min-w-0 ${reachClass[reach(month)]}`}>
             <Month
               month={month}
               today={today}
               targets={byDate}
               selected={selected}
               onSelect={onSelect}
+              open={open}
+              onOpen={setOpen}
             />
           </div>
         ))}
       </div>
       <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-        {legend.map(({ key, show, className }) =>
-          show ? (
-            <li key={key} className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`size-3.5 rounded-full ${className}`}
-              />
+        {legend.map(({ key, reach, className }) =>
+          reach === "never" ? null : (
+            <li
+              key={key}
+              className={`flex items-center gap-2 ${reachClass[reach]}`}
+            >
+              <span aria-hidden="true" className={className} />
               {t(key)}
             </li>
-          ) : null,
+          ),
         )}
       </ul>
     </section>
