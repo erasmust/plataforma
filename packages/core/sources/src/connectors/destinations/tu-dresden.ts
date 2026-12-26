@@ -53,10 +53,9 @@ const LANGUAGE_DECLARATION =
 // Initials in abbreviations such as "z. B." and "e.g." do not end a
 // declaration. Apply the same boundary on both sides of the qualifier.
 const LANGUAGE_CLAUSE = String.raw`(?:[^.!?]|(?<=\b[a-z]|\bbzw|\binsb)\.)*`;
-const LANGUAGE_CORRECTION =
-  /(?:\s+(?:It\s+is\s+(?:English|German)|Sie\s+ist\s+(?:Deutsch|Englisch))\b[.!?]?)?/i;
+const LANGUAGE_CORRECTION = String.raw`(?:\s+(?:It\s+is\s+(?:English|German)|Sie\s+ist\s+(?:Deutsch|Englisch))\b${LANGUAGE_CLAUSE}[.!?]?)?`;
 const QUALIFIED_LANGUAGE_SENTENCE = new RegExp(
-  `${LANGUAGE_DECLARATION.source}${LANGUAGE_CLAUSE}?${LANGUAGE_QUALIFIER.source}${LANGUAGE_CLAUSE}[.!?]?${LANGUAGE_CORRECTION.source}`,
+  `${LANGUAGE_DECLARATION.source}${LANGUAGE_CLAUSE}?${LANGUAGE_QUALIFIER.source}${LANGUAGE_CLAUSE}[.!?]?${LANGUAGE_CORRECTION}`,
   "i",
 );
 const TEACHING_METHODS_HEADING =
@@ -280,8 +279,10 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
     if (!text) return null;
     return {
       text,
-      partial:
-        checkPdfPeriodEvidence(parsed, document, profile)?.partial ?? false,
+      partial: Boolean(
+        document.ambiguousNameBoundary ||
+          checkPdfPeriodEvidence(parsed, document, profile)?.partial,
+      ),
     };
   } catch {
     return null;

@@ -1003,7 +1003,7 @@ export function sanitizeDocumentPii(
     const breaks = pdfLineBreaks && new Set(pdfLineBreaks);
     const titles = literalRules ? pdfTitleSpans(section, literalRules) : [];
     const intactRows = new Map<number, IntactRow>();
-    const trackPdf =
+    const requirePdfRanges =
       literalRules ||
       contactLines ||
       (document.format === "pdf" &&
@@ -1018,7 +1018,8 @@ export function sanitizeDocumentPii(
             isInlinePiiLine(line.trim(), [assignment.label]),
           )));
     const anchors: NonNullable<KeyValuePair["htmlValueAnchor"]>[] | undefined =
-      trackPdf ||
+      requirePdfRanges ||
+      name?.suffix ||
       languageLine ||
       rawTextAnchors ||
       section.pairs.some((pair) => pair.htmlValueAnchor)
@@ -1117,6 +1118,9 @@ export function sanitizeDocumentPii(
       !literalRules && !section.headingOnPage ? repeatedTitle : undefined,
     );
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
+    // Staff may interrupt an otherwise continuous academic section. Do not
+    // cite across an omitted row or the missing end of a mixed row.
+    const trackPdf = requirePdfRanges || (name?.suffix && removed.size > 0);
     breakdown.inlineZones += count;
     for (const index of contactLines?.keys() ?? []) {
       const original = section.lines[index];
