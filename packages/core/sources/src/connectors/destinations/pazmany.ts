@@ -8,7 +8,11 @@ import {
 } from "../../http-polite.ts";
 import { createConfigurableConnector } from "../configurable.ts";
 import type { SourceConnector } from "../types.ts";
-import { pazmanyCreditRule, readPazmanyCards } from "./pazmany-cards.ts";
+import {
+  pazmanyCreditContinuations,
+  pazmanyCreditRule,
+  readPazmanyCards,
+} from "./pazmany-cards.ts";
 
 export const PAZMANY_CONNECTOR_ID = "pazmany-itk-pdf" as const;
 /** FU-06: 1 request every 5 seconds with conditional `ETag`/`Last-Modified`. */
@@ -16,7 +20,8 @@ export const PAZMANY_MIN_INTERVAL_SECONDS = 5;
 export const PAZMANY_DEFAULT_BASE_URL =
   "https://itk.ppke.hu/en/courses-in-english";
 export const PAZMANY_LEGAL_NOTICE_URL = "https://itk.ppke.hu/en/impressum";
-export const PAZMANY_NORMALIZER_VERSION = "pazmany-itk-pdf-norm@1.3.0";
+const PAZMANY_VERSION = "1.3.1";
+export const PAZMANY_NORMALIZER_VERSION = `pazmany-itk-pdf-norm@${PAZMANY_VERSION}`;
 /** FU-06: pages 11–12 hold the coordinators directory ("COORDINATORS AND TUITION FEES"). */
 export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
   11, 12,
@@ -36,15 +41,11 @@ export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
  */
 export const pazmanyExtractionProfile: ConnectorExtractionProfile = {
   profileId: PAZMANY_CONNECTOR_ID,
-  version: "1.3.0",
+  version: PAZMANY_VERSION,
   format: "pdf",
   pdfCreditRows: {
     declaration: pazmanyCreditRule.labelPattern,
-    continuations: [
-      /^(?:[+&/−–—-]|(?:or|and|to)\b)\s*(?:$|[+−–—-]?\s*[.,]?\d)/i,
-      /^[.,]\s*(?:$|\d)/,
-      /^\d+(?:[.,]\d+)?(?:\s*(?:ECTS(?:\s+credits?)?|credits?|CFU|CP|LP|hp|CATS))?\.?$/i,
-    ],
+    continuations: pazmanyCreditContinuations,
   },
   piiPages: [...PAZMANY_PII_DIRECTORY_PAGES],
   sectionHeadingPatterns: [

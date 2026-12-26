@@ -9,12 +9,48 @@ import type {
   StructuredDocument,
 } from "../../extraction/types.ts";
 
+// PDF lines have normalized spaces. These units signal ambiguity, never a
+// conversion to ECTS. Only exactCreditPattern can admit a value.
+const otherUnit = /(?:CFU|CP|LP|hp|CATS|leistungspunkte?|h[oö]gskolepo[aä]ng)/
+  .source;
+const creditUnit = `(?:ECTS(?: credits?)?|credit points?|credits?|${otherUnit})`;
+const creditOperator =
+  /(?:[<>]=?|[-−–—‑‒/+&=~∼…±≥≤≈×÷*]|\b(?:or|and|to|bis|oder|und)\b)/.source;
+const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
+const missingValue =
+  /(?:n[./]?a\.?|not (?:applicable|available)\.?|none|null|tbd|tba|tbc|n\.? ?d\.?|variable|pending|unknown|[?.…-]+)$/
+    .source;
+const extension = `${creditOperator} ?(?:$|${operand}|${missingValue})`;
+const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
+const amount = String.raw`\d+(?:[.,]\d+)?(?: ?${unitToken})?`;
+const valueEnd = String.raw` ?(?:\.?$|${extension})`;
+
+// A detached unit or a second amount can invalidate the preceding line even
+// without a visible separator. A new labelled declaration is compared separately.
+export const pazmanyCreditContinuations = [
+  new RegExp(`^${extension}`, "i"),
+  /^[.,]\s*(?:$|\d)/,
+  new RegExp(String.raw`^${otherUnit} ?\d`, "i"),
+  new RegExp(String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`, "i"),
+  new RegExp(
+    String.raw`^(?:ECTS|credit points?|${otherUnit}|\( ?${creditUnit} ?\))${valueEnd}`,
+    "i",
+  ),
+];
+
+// Require a delimiter, a value-like token or a bare label. The lookahead
+// leaves the value intact for identify(), including signs and dubious units.
+const valueStart = `(?:[:=]|${operand}|${extension}|${missingValue})`;
+
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.
 // Without explicit ECTS, retain the label so the exact check rejects the
 // entire declaration, even if a different row supplies a valid number.
 export const pazmanyCreditRule = {
-  labelPattern: /^(?:ECTS CREDIT VALUE|(?:ECTS )?CREDITS?)\b/i,
+  labelPattern: new RegExp(
+    String.raw`^(?:ECTS CREDIT VALUE|(?:ECTS )?CREDITS?)\b(?=$|(?: (?:VALUE|POINTS?))? ?${valueStart})`,
+    "i",
+  ),
   matchWholeLine: true,
   valuePattern:
     /^(?:(?:ECTS (?:CREDIT VALUE|CREDITS?)|CREDITS?(?=.*\bECTS\b))(?:\s*:\s*|\s+))?(.+)$/i,
