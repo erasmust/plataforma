@@ -122,7 +122,11 @@ function elements(node: Element) {
 
 // Only read a single structural label. Nested grids and literal controls
 // cannot supply a course title or a programme column.
-function labelText(element: Element, excluded: (node: Element) => boolean) {
+function labelText(
+  element: Element,
+  excluded: (node: Element) => boolean,
+  lineBreak = " ",
+) {
   const pending = element.childNodes.toReversed();
   let text = "";
   for (let child = pending.pop(); child; child = pending.pop()) {
@@ -134,7 +138,7 @@ function labelText(element: Element, excluded: (node: Element) => boolean) {
         excluded(child)
       )
         return;
-      if (layoutBreak.test(child.tagName)) text += " ";
+      if (layoutBreak.test(child.tagName)) text += lineBreak;
       for (const part of child.childNodes.toReversed()) pending.push(part);
     }
   }
@@ -151,6 +155,7 @@ function rowOwner(
   column: number,
   rules: CourseRules,
   courseCode: string | undefined,
+  fields: ConnectorExtractionProfile["fields"],
 ) {
   const subjects = new Set<string>();
   const record = cells[column];
@@ -162,10 +167,19 @@ function rowOwner(
     const key = normalizePiiLabel(cells[i] ?? "");
     if (!rules.labels.some((pattern) => pattern.test(key))) continue;
     const value = cells[i + 1] ?? "";
-    // A separate title without a number leaves the preceding ID in force.
     if (!/\d/.test(value)) continue;
     const { codes, multiple } = rules.inspectCodes(value, key);
-    if (multiple || !codes.length) return "uncertain";
+    // A code reconstructed across a break can veto, never prove ownership.
+    if (multiple || codes.some((code) => !value.includes(code)))
+      return "uncertain";
+    if (!codes.length) {
+      // Only a standalone title can contain ordinary numbers without
+      // calling the preceding ID into question. A combined label cannot.
+      const matches = (field: "title" | "code") =>
+        fields[field]?.some(({ labelPattern }) => labelPattern?.test(key));
+      if (matches("title") && !matches("code")) continue;
+      return "uncertain";
+    }
     for (const code of codes) subjects.add(code);
   }
   if (!subjects.size) return;
@@ -179,12 +193,13 @@ function rowOwner(
 // Only an explicit foreign identity can take subsequent pairs out of scope.
 function markInertProgramme(
   table: Element,
-  rules: CourseRules,
+  profile: ConnectorExtractionProfile,
   courseCode: string | undefined,
   excluded: (node: Element) => boolean,
   ignored: WeakSet<Element>,
 ) {
-  if (!table.sourceCodeLocation?.endTag) return;
+  const rules = profile.htmlCourseRows;
+  if (!rules || !table.sourceCodeLocation?.endTag) return;
   const headings: Element[] = [];
   const foreignRows: Element[] = [];
   let courseColumn = -1;
@@ -198,7 +213,9 @@ function markInertProgramme(
       const cells = elements(row);
       const labels: string[] = [];
       for (const cell of cells) {
-        const label = excluded(cell) ? undefined : labelText(cell, excluded);
+        const label = excluded(cell)
+          ? undefined
+          : labelText(cell, excluded, "\n");
         if (label === undefined) break;
         labels.push(label);
         const column = new HTMLElement(cell.tagName, {});
@@ -217,7 +234,13 @@ function markInertProgramme(
         foreign = false;
         continue;
       }
-      const owner = rowOwner(labels, courseColumn, rules, courseCode);
+      const owner = rowOwner(
+        labels,
+        courseColumn,
+        rules,
+        courseCode,
+        profile.fields,
+      );
       if (owner) foreign = owner === "foreign";
       if (foreign) foreignRows.push(row);
     }
@@ -345,12 +368,12 @@ export function courseCreditScope(
   function ignores(element: Element, tag: string, extra?: Extra) {
     if (isExcluded(element)) return true;
     const start = element.sourceCodeLocation?.startTag?.startOffset;
-    if (extra === "inert" && rules) {
+    if (extra === "inert") {
       if (inertGrid.has(element)) return true;
       if (tag === "table")
         markInertProgramme(
           element,
-          rules,
+          profile,
           course.courseCode,
           outsideLabel,
           inertGrid,
