@@ -86,12 +86,18 @@ export function resolvePdfLanguages(
           ? undefined
           : parsed.sections[sourceIndex + 1];
       const declaration = text.slice(startOffset, endOffset);
+      // An uncertain staff continuation can hide a qualification on either
+      // side, even when the remaining row ends in a period.
+      const interrupted =
+        sanitized.document.ambiguousNameBoundary &&
+        sourceIndex !== undefined &&
+        parsed.sections[sourceIndex]?.text !== intact?.section.text;
       const closed =
         /[.!?]$/.test(declaration) ||
         (sourceIndex !== undefined &&
           parsed.sections[sourceIndex]?.text.endsWith(declaration) &&
           (!next || (next.headingOnPage && retained.has(next.id))));
-      if (value && intact && closed) {
+      if (value && intact && closed && !interrupted) {
         const languages = parseLanguagesList(
           text.slice(value.startOffset, value.endOffset),
         );

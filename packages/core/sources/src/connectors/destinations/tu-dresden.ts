@@ -58,8 +58,14 @@ const LEADING_CONDITION = new RegExp(
 // language in the value column, even when the verb falls outside the page.
 const LANGUAGE_PREFIX =
   /^(?:\s*:\s*|(?:\s+(?:for|of the)\s+[a-z\s]{1,60}?)?(?:\s+(?:ist|is|(?:may|can)\s+be)\s+(?:learning methods\s+)?|\nlearning methods\s+))/i;
-const LANGUAGE_VALUE =
-  /^(?:Deutsch|Englisch|English|German|GER|ENG)(?:\s*(?:\/|und|oder|and|or|,)\s*(?:Deutsch|Englisch|English|German|GER|ENG))*\b/i;
+const LANGUAGE_TOKEN = /(?:Deutsch|Englisch|English|German|GER|ENG)\b/;
+const LANGUAGE_LIST = String.raw`${LANGUAGE_TOKEN.source}(?:\s*(?:\/|und\b|oder\b|and\b|or\b|,)\s*${LANGUAGE_TOKEN.source})*`;
+const LANGUAGE_VALUE = new RegExp(`^${LANGUAGE_LIST}`, "i");
+// This certifies only the current row. A following line may still be staff.
+const GUARDED_LANGUAGE_FIELD = new RegExp(
+  String.raw`^Language\s*:\s*${LANGUAGE_LIST}\.?$`,
+  "i",
+);
 
 // Only a complete, positive language list can close at a full stop. In a
 // qualification it could be an abbreviation, so keep the remaining evidence
@@ -206,13 +212,15 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       "i",
     ),
     pdfAcademicPrefix: (line) =>
-      /[.!?]$/.test(line) &&
-      (/^(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+/i.test(
-        line,
-      ) ||
-        /^(?:Thema|Topic)\s*:\s+\S/i.test(line) ||
-        LANGUAGE_DECLARATION.exec(line)?.index === 0 ||
-        LANGUAGE_QUALIFIER.exec(line)?.index === 0),
+      GUARDED_LANGUAGE_FIELD.test(line) ||
+      /^(?:Only )?if requested\.$/i.test(line) ||
+      (/[.!?]$/.test(line) &&
+        (/^(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+/i.test(
+          line,
+        ) ||
+          /^(?:Thema|Topic)\s*:\s+\S/i.test(line) ||
+          LANGUAGE_DECLARATION.exec(line)?.index === 0 ||
+          LANGUAGE_QUALIFIER.exec(line)?.index === 0)),
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
