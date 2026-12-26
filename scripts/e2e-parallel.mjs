@@ -46,20 +46,27 @@ mkdirSync(logs, { recursive: true });
 const args = [...positionals, ...(values.grep ? ["--grep", values.grep] : [])];
 
 const children = new Set();
-/** Playwright and its web server share the group of the shard. */
-function stopChildren() {
+/** Playwright closes its web server on SIGINT, not on SIGTERM. */
+function stopChildren(signal = "SIGINT") {
   for (const child of children) {
     try {
-      process.kill(-child.pid, "SIGTERM");
+      process.kill(-child.pid, signal);
     } catch {
       // Already gone.
     }
   }
-  children.clear();
 }
-process.on("exit", stopChildren);
+let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => process.exit(1));
+  process.on(signal, () => {
+    stopping = true;
+    stopChildren();
+    // The run ends when every shard has closed; do not wait forever.
+    setTimeout(() => {
+      stopChildren("SIGKILL");
+      process.exit(1);
+    }, 15_000).unref();
+  });
 }
 
 function runShard(index) {
@@ -118,4 +125,6 @@ for (const { index, code, log, output } of results) {
 console.log(`${Math.round((Date.now() - started) / 1000)} s after the build`);
 const ran = results.some(({ output }) => /\bpassed\b/.test(output));
 if (!ran) console.error("No test ran: check the filters.");
-process.exit(ran && results.every(({ code }) => code === 0) ? 0 : 1);
+process.exit(
+  !stopping && ran && results.every(({ code }) => code === 0) ? 0 : 1,
+);

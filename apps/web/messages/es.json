@@ -521,7 +521,7 @@
     "proposalVersionsHint": "{count, plural, =0 {Sin versiones} one {# versión} other {# versiones}}",
     "proposalBlockHint": "En tu propuesta para {destination}",
     "explorerStudyFilter": "Ver solo los destinos en estudio",
-    "explorerDestinationHint": "{places} · {status}{inStudy, select, yes { · En estudio} other {}}",
+    "explorerDestinationHint": "{places} · {status}{inStudy, select, yes { · En estudio} other {}}"
   },
   "Team": {
     "metaTitle": "Back-office del equipo",
