@@ -19,11 +19,25 @@ import {
   saveStudentContext,
 } from "@ea/mobility";
 import { afterAll, describe, expect, it } from "vitest";
+import {
+  createOfferConditionsVerifier,
+  type OfferConditionReview,
+} from "../../packages/core/mobility/src/offer-conditions.ts";
 import type {
   OfferScope,
   OfferScopeData,
 } from "../../packages/core/mobility/src/offer-scope.ts";
 import { createSavedOfferService } from "../../packages/core/mobility/src/saved-offer.ts";
+import {
+  application,
+  capture,
+  independent,
+  item,
+  offer,
+  quotes,
+  review,
+  sourceUrl,
+} from "../fixtures/offer-conditions.ts";
 import {
   closeSql,
   cookieHeaders,
@@ -260,7 +274,16 @@ async function seedOffer() {
       return claims.filter(({ scope }) => offerIds.has(scope.offerId));
     },
   );
-  return { service, centre, campus, secondPeriod, input, agreement, claims };
+  return {
+    service,
+    centre,
+    campus,
+    secondPeriod,
+    input,
+    agreement,
+    claims,
+    suffix,
+  };
 }
 
 function scopeClaim(scope: OfferScope) {
@@ -335,6 +358,116 @@ afterAll(closeDb);
 afterAll(closeSql);
 
 describe("saved offers in PostgreSQL (M7-07)", () => {
+  it("only passes supported conditions to the saved-offer port and preserves the original", async () => {
+    const { centre, input, agreement, suffix } = await seedOffer();
+    const owner = await persistedStudent();
+    await setContext(owner, centre);
+    await savedId(
+      saveCall(
+        input.callId,
+        {
+          programmeId: agreement.programmeId,
+          institutionId: centre.originInstitutionId,
+          academicYear: centre.academicYear,
+          title: "Convocatoria ficticia de movilidad",
+          applicationOpensAt: "2026-09-01",
+          applicationClosesAt: "2026-10-31",
+          deadlines: [item],
+          sourceUrl,
+          sourceQuote: quotes.call,
+        },
+        teamActor,
+      ),
+    );
+    await savedId(
+      saveAgreement(
+        input.agreementId,
+        {
+          ...agreement,
+          sourceUrl,
+          sourceQuote: quotes.agreement,
+        },
+        teamActor,
+      ),
+    );
+    await savedId(
+      saveOffer(
+        centre.offerId,
+        {
+          ...input,
+          languages: ["en", "fr"],
+          sourceUrl,
+          sourceQuote: quotes.scope,
+        },
+        teamActor,
+      ),
+    );
+
+    // Independent fixture + generated identities, never a copy of the rows
+    // supplied to the reader. The test fixes the same day and profile as save.
+    const institutionId = centre.originInstitutionId;
+    const snapshot = {
+      ...offer(),
+      id: centre.offerId,
+      originInstitutionId: institutionId,
+      degreeId: centre.degreeId,
+      destinationInstitutionId: centre.destinationInstitutionId,
+      destinationCentreId: centre.siteId,
+      destinationInstitutionCode: `SAVE-DEST-${suffix}`,
+      programmeCode: `SAVE-PROG-${suffix}`,
+      programmeId: agreement.programmeId,
+      callId: input.callId,
+      agreementId: input.agreementId,
+    };
+    function serviceFor(deadlines: OfferConditionReview["deadlines"]) {
+      const verify = createOfferConditionsVerifier(
+        [review({ scope: centre, offer: snapshot, deadlines })],
+        [{ ...capture(), institutionId }],
+      );
+      return createSavedOfferService(async (offers) => {
+        const result = verify(centre, {
+          offers,
+          asOf: "2026-10-01",
+          context: {
+            institutionId,
+            degreeId: centre.degreeId,
+            academicYear: centre.academicYear,
+            period: centre.period,
+          },
+        });
+        if (result.status !== "accredited") return [];
+        return [
+          {
+            scope: result.reference.scope,
+            evidence: {
+              ...result.citation,
+              excerpt: result.citation.sourceQuote,
+              public: true,
+              reviewed: true,
+            },
+          },
+        ];
+      });
+    }
+
+    const pending = [
+      serviceFor([application]),
+      serviceFor([{ ...independent, relation: null }]),
+    ];
+    for (const service of pending) {
+      expect(await service.save(owner, centre, now)).toEqual({
+        ok: false,
+        error: "unavailable",
+      });
+    }
+    await expectNoSavedOffers(owner.userId);
+    const supported = serviceFor([independent]);
+    const saved = await saveSelection(supported, owner, centre);
+    for (const service of pending)
+      await expectReview(service, owner, saved, "missing_scope");
+    await expectReview(supported, owner, saved, null);
+  });
+
   it("rejects malformed selectors before consulting scope evidence", async () => {
     const { centre } = await seedOffer();
     const owner = await persistedStudent();
