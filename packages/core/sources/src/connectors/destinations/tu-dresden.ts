@@ -123,9 +123,24 @@ function openCondition(before: string) {
 
 // A label inside a sentence can be part of a question, example or condition.
 // Require a real boundary before it, preserving the whole lead-in otherwise.
-function startsStatement(heading: string | null, before: string) {
+function startsStatement(
+  heading: string | null,
+  before: string,
+  labelled: boolean,
+) {
   if (!before.trim() || /[.!?]\s+$/.test(before)) return true;
   if (/(?:^|\n)Module (?:number|code|name):[^\n]+\n$/i.test(before))
+    return true;
+  // An inline key-value row can follow the value of the previous PDF field.
+  // Require an isolated numeric row, not an unfinished prose introduction.
+  if (
+    labelled &&
+    heading &&
+    (GERMAN_CREDITS.test(heading) ||
+      /^(?:Credits and grades|Credit points\b)/i.test(heading)) &&
+    /^\d+(?:[.,]\d+)?(?: +\p{L}+){0,2}\n$/u.test(before) &&
+    !LANGUAGE_QUALIFIER.test(before)
+  )
     return true;
   // The left column wraps "Forms of teaching and learning".
   return (
@@ -169,12 +184,15 @@ function selectLanguages(
   const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
     const before = text.slice(previousLabel, match.index);
     const lead = openCondition(before);
-    const qualified = lead !== undefined || !startsStatement(heading, before);
+    const afterLabel = match.index + match[0].length;
+    const labelled = /^\s*:/.test(text.slice(afterLabel));
+    const qualified =
+      lead !== undefined || !startsStatement(heading, before, labelled);
     const startOffset = qualified
       ? previousLabel + (lead ?? before.length - before.trimStart().length)
       : match.index;
-    previousLabel = match.index + match[0].length;
-    return { startOffset, afterLabel: previousLabel, qualified };
+    previousLabel = afterLabel;
+    return { startOffset, afterLabel, qualified };
   });
   if (
     heading &&

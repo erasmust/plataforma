@@ -2080,6 +2080,30 @@ describe("FU-08 · qualified teaching language", () => {
     },
   );
 
+  it("recognizes a labelled language after a separate unpunctuated numeric field", async () => {
+    const start = [
+      "Module number: SYN42",
+      "Module name: Fictional Systems",
+      "Content: A fully synthetic sample.",
+      "Credits and grades: 6 credit points",
+    ];
+    const field = "Language of instruction: Portuguese";
+    const { result } = await checkPdfEvidence(
+      [[...start, field, "Module duration One semester"]],
+      "languages",
+      [{ page: 1, text: "Portuguese" }],
+    );
+    expect(result.fields.languages).toEqual(["Portuguese"]);
+    expect(result.qualityReport.needsReview).toBe(false);
+    const conditional = await checkPdfEvidence(
+      [[...start, "Only if requested,", field, "Module duration One semester"]],
+      "languages",
+      [{ page: 1, text: field }],
+    );
+    expect(conditional.result.fields.languages).toEqual([]);
+    expect(conditional.result.qualityReport.needsReview).toBe(true);
+  });
+
   it.each([
     [
       "Lehr- und Lernformen",
