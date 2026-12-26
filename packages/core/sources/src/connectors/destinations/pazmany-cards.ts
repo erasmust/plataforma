@@ -14,14 +14,18 @@ import type {
 const otherUnit = /(?:CFU|CP|LP|hp|CATS|leistungspunkte?|h[oö]gskolepo[aä]ng)/
   .source;
 const creditUnit = `(?:ECTS(?: credits?)?|credit points?|credits?|${otherUnit})`;
-const operatorChar = /[-−–—‑‒/=~∼…±≥≤≈×÷*<>]/.source;
+const operatorChar = /[-−‐‑‒–—/=~∼…±≥≤≈×÷*<>]/.source;
 const symbol = `(?:[<>]=|${operatorChar})`;
 const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
+const note = String.raw`(?:\([^()]+\)|\[[^\]]+\])`;
+const trailingNote = String.raw`${note}\.?$`;
+// A pending marker must finish the row, optionally with one note. Apply
+// the same boundary after a label, an operator or a conjunction.
 const missingMarker =
-  /(?:n[./]?a\.?|not (?:applicable|available)\.?|none|null|tbd|tba|tbc|n\.? ?d\.?|variable|pending|unknown|[?.…-]+)/
+  /(?:(?:n[./]?a|not (?:applicable|available)|none|null|tbd|tba|tbc|n\.? ?d|variable|pending|unknown)\.?|[?.…-]+)/
     .source;
-const missingValue = `${missingMarker}$`;
+const missingValue = `${missingMarker}(?:$| ?${trailingNote})`;
 function extensionAfter(operator: string, value: string) {
   return `${operator} ?(?:$|${value}|${missingValue})`;
 }
@@ -52,8 +56,6 @@ export const pazmanyCreditContinuations = [
 // Check the entire coordinated phrase, including ranges and alternatives.
 // Consume one unit word at a time so multi-word units have a single reading.
 const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
-const note = String.raw`(?:\([^()]+\)|\[[^\]]+\])`;
-const trailingNote = String.raw`${note}\.?$`;
 const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
 const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
 // A detached plus joins phrases. An attached sign still introduces a value.
@@ -61,8 +63,7 @@ const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension
 // The full label can also start a sentence. With that label, an alternative
 // reaching a credit unit warrants review even if free text follows the unit.
 const annotatedAlternative = String.raw`${conjunction} ?(?:${joinedExpression}${creditUnit}|ECTS|${otherUnit})\b`;
-const annotatedMissing = `(?:${conjunction} ?)?${missingMarker} ?${trailingNote}`;
-const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative}|${annotatedMissing})`;
+const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.
