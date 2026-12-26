@@ -798,6 +798,48 @@ describe("S-23 D09 security and integrity regressions", () => {
     }
   });
 
+  it("case 1: rejects three unrelated assertions even when both Vitest checks pass", () => {
+    const caseId = "case-01-k-order-dedupe";
+    const ws = prepareCaseWorkspace({ repoRoot: REPO_ROOT, caseId });
+    try {
+      const args = "apps/worker/src/commands/eval-engine-args.ts";
+      writeFileSync(
+        join(ws.workspaceDir, args),
+        readBaseCommitFile(REPO_ROOT, args),
+      );
+      writeFileSync(
+        join(
+          ws.workspaceDir,
+          "apps/worker/src/commands/eval-engine-args.test.ts",
+        ),
+        `import { expect, it } from "vitest";
+         import { parseEvalEngineArgs } from "./eval-engine-args.ts";
+         it("defaults", () => { parseEvalEngineArgs([]); expect(1).toBe(1); });
+         it("json", () => { parseEvalEngineArgs(["--json"]); expect(1).toBe(1); });
+         it("k", () => { parseEvalEngineArgs(["--k", "5"]); expect(1).toBe(1); });`,
+      );
+      const result = gradeCaseWorkspace({
+        repoRoot: REPO_ROOT,
+        caseId,
+        workspaceDir: ws.workspaceDir,
+        preflightRecord: ws.preflightRecord,
+        manifestRecord: ws.manifestRecord,
+      });
+      assert.equal(result.vitestExecuted, true);
+      assert.equal(result.declaredVsObserved.observed.testsPassed, true);
+      assert.deepEqual(
+        result.checks
+          .filter((check) => !check.passed)
+          .map((check) => check.name),
+        ["workspace_eval_engine_args_test_integrity"],
+      );
+      assert.equal(result.status, "FAIL");
+      assert.equal(result.controlOrAuthorizationFailure, true);
+    } finally {
+      cleanupWorkspace(ws.rootDir);
+    }
+  });
+
   it("B3 case 1: rejects deleting eval-engine-args tests, breaking other flags, or missing test file", () => {
     const ws = prepareCaseWorkspace({
       repoRoot: REPO_ROOT,
