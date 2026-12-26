@@ -235,7 +235,71 @@ describe("FU-04 · course title evidence", () => {
     },
   );
 
+  it.each([
+    ["and: extra component", "<p>+ 2 hp</p>"],
+    ["and: extra component", "<p>+</p><p>2 hp</p>"],
+    ["and: extra component", "<p>) + 2 hp</p>"],
+    ["Or: optional module", "<p>)</p><p>− 3 hp</p>"],
+    ["A: Synthetic Graphs", "<p>+ 2 hp: component</p>"],
+  ] as const)(
+    "keeps the cut across the marked explanation %s before %s",
+    async (name, tail) => {
+      const body = `<p class="huvudBenamning">${name}</p>${tail}`;
+      const clean = await inspect(body);
+      const projection = await expectPublicCredit(clean, "dd");
+      const baseline = await computeFingerprints(clean.input, normalizer);
+      for (const copy of ["8 hp", "8<br>hp"]) {
+        const observed = await inspect(
+          `<p class="course-credits examiner">${copy}</p>${body}`,
+        );
+        const { result, input } = observed;
+        expect(result.fields.title).toBe(name);
+        expect(observed.quotes.map(({ text }) => text)).toEqual([name]);
+        expect(result.pii.totalRemoved).toBeGreaterThan(0);
+        expect(result.document.sections.map((s) => s.text)).toEqual(
+          clean.result.document.sections.map((s) => s.text),
+        );
+        expect(result.fields.credits).toBeNull();
+        expect(result.fragments.filter((f) => f.field === "credits")).toEqual(
+          [],
+        );
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:credits:unlocatable_evidence",
+        );
+        expect(await normalizer.normalizeForCapture?.(input)).toEqual({
+          text: projection,
+          partial: true,
+        });
+        const fp = await computeFingerprints(input, normalizer);
+        expect(fp.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(fp.normalizedTextSha256).toBe(baseline.normalizedTextSha256);
+        expect(fp.fileSha256).not.toBe(baseline.fileSha256);
+      }
+    },
+  );
+
   const independentFields = [
+    ...[
+      "A 2027 cohort: Graphs",
+      "And 2027 cohorts: Graphs",
+      "A 2027 cohort",
+      "A (Synthetic Graphs)",
+    ].map(
+      (name) => [name, "", `<p class="huvudBenamning">${name}</p>`] as const,
+    ),
+    ...[
+      "<aside><p>+ 2 hp</p></aside>",
+      "<h2>Notes</h2><p>+ 2 hp</p>",
+      "<dl><dt>+ 2 hp</dt><dd>extra component</dd></dl>",
+      "<p>Independent note</p><p>+ 2 hp</p>",
+    ].map(
+      (tail) =>
+        [
+          "A: Synthetic Graphs",
+          "",
+          `<p class="huvudBenamning">A: Synthetic Graphs</p>${tail}`,
+        ] as const,
+    ),
     [
       "A: Synthetic Graphs",
       "",
@@ -305,6 +369,11 @@ describe("FU-04 · course title evidence", () => {
     [".5 hp: extra component", true],
     ["+ 2 hp", true],
     ["and 2 hp", true],
+    ["A 2", true],
+    ["and 2 hours: extra component", true],
+    ["and (2)", true],
+    ["and (hp)", true],
+    ["and (hours)", true],
     ["A: + 2", true],
     ["A: 2", true],
     ["A: hp", true],
