@@ -396,6 +396,8 @@ export type ConnectorExtractionProfile = {
   originalHtmlAnchors?: boolean;
   /** FU-03: cite a dedicated code only from its intact original element. */
   htmlLiteralCodeSelector?: string;
+  /** Standalone HTML fields whose text cannot extend an adjacent credit value. */
+  htmlCreditBoundaries?: { selector: string; rowLabels: RegExp[] };
   /** Check course identity only against intact, originally anchored table rows. */
   htmlCourseRows?: {
     labels: RegExp[];

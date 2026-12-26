@@ -3456,6 +3456,10 @@ function readHtmlSections(
     }
   };
 
+  // Only the credit inventory examines neighbouring lines for continuations.
+  // Keep the boundary, nodes and all label/value observations, but do not
+  // interpret a separate name or code as part of the neighbouring amount.
+  const boundaries = observeLine && profile.htmlCreditBoundaries;
   const addLine = (
     sec: StructuredSection,
     line: string,
@@ -3465,7 +3469,13 @@ function readHtmlSections(
     nodes?: readonly Node[],
   ) => {
     if (shouldExcludeLine(line, profile.excludeLinePatterns)) return;
-    sec.lines.push(line);
+    const independent =
+      boundaries &&
+      nodes?.every(
+        (node) =>
+          !node.text.trim() || node.parentNode?.closest(boundaries.selector),
+      );
+    sec.lines.push(independent ? "" : line);
     observeLine?.(sec, nodes ?? [source]);
     if (anchor) recordAnchor(sec, sec.lines.length - 1, 0, anchor);
     const kv = extractInlineKeyValue(line, sec.heading, selector);
@@ -3775,7 +3785,12 @@ function readHtmlSections(
                 !matchesAny(normalizePiiLabel(text), languageLabels),
             ));
         const line = split ? cellTexts.join("\n") : formatted;
-        sec.lines.push(line);
+        const independent =
+          boundaries &&
+          cells.length === 2 &&
+          cells[0] &&
+          isBarePiiLabel(cells[0].text, boundaries.rowLabels);
+        sec.lines.push(independent ? "" : line);
         observeLine?.(sec, [row], cells);
         // Plans contribute sanitized text to AR-13, never course evidence.
         if (programmeTables?.has(el)) continue;

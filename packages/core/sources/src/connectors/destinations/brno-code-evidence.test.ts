@@ -70,7 +70,7 @@ describe("I1-11 · Brno FIT course code evidence", () => {
 
   it("still removes a teacher following a bare label", async () => {
     const { input, ...result } = await extract(
-      "<p>Lecturer</p><p>HiddenStaff</p>" + dedicated("SYN_A"),
+      `<p>Lecturer</p><p>HiddenStaff</p>${dedicated("SYN_A")}`,
     );
     expect(JSON.stringify(result)).not.toContain("HiddenStaff");
     expect(await brnoFitConnector.normalizer.normalize(input)).not.toContain(
@@ -91,6 +91,24 @@ describe("I1-11 · Brno FIT course code evidence", () => {
       "HiddenStaff",
     );
   });
+
+  it.each([
+    '<a href="/person/12345/.en"> + 2</a>',
+    '<span class="course-code"> + 2<span class="course-staff">HiddenStaff</span></span>',
+  ])(
+    "still withholds credits when removal changes their own value #%#",
+    async (removed) => {
+      const result = await extract(codeRow("Credits", `5${removed}`));
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.reasons).toContain(
+        "doubtful:credits:unlocatable_evidence",
+      );
+      const projection =
+        await brnoFitConnector.normalizer.normalizeForCapture?.(result.input);
+      expect(projection?.partial).toBe(true);
+      expect(projection?.text).not.toMatch(/HiddenStaff|\+ 2|person\/12345/);
+    },
+  );
 
   it.each([
     "Acad. year 9 example",
@@ -291,7 +309,7 @@ describe("I1-11 · Brno FIT course code evidence", () => {
     expect(projection?.partial).toBe(true);
     expect(projection?.text).not.toMatch(/dedicatedCode|multipleCourseCodes/);
     const conflict = await extract(
-      body + '<span class="course-code">SYN_C</span>',
+      `${body}<span class="course-code">SYN_C</span>`,
     );
     expect(conflict.qualityReport.reasons).toContain(
       "doubtful:code:multiple_course_codes",

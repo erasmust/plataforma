@@ -36,6 +36,13 @@ const summaryCode = {
   accepts: isSummaryAbbreviation,
 };
 const DEDICATED_CODE = "[data-field='code'], .course-abbr, .course-code";
+const PERSON_LINK = "a[href*='/person/' i]";
+const STAFF_LABELS = [
+  /^(?:course\s+)?guarantor(?:s)?$/i,
+  /^(?:course\s+)?coordinator(?:s)?$/i,
+  /^lecturer(?:s)?$/i,
+  /^instructor(?:s)?$/i,
+];
 
 // Only the first slot of the complete FIT summary identifies an abbreviation.
 // Check the same structure before and after redaction so removing a staff
@@ -91,6 +98,10 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
   profileId: BRNO_FIT_CONNECTOR_ID,
   version: "1.1.10",
   htmlLiteralCodeSelector: DEDICATED_CODE,
+  htmlCreditBoundaries: {
+    selector: `${DEDICATED_CODE}, ${PERSON_LINK}`,
+    rowLabels: STAFF_LABELS,
+  },
   collectLanguageEvidence: explicitLanguageList,
   format: "html",
   defaultEncoding: "utf-8",
@@ -103,7 +114,7 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       sectionHeadingPatterns: [LANGUAGE_LABEL],
     },
     sectionSelectors: [
-      "a[href*='/person/' i]",
+      PERSON_LINK,
       "#schedule",
       ".schedule",
       "table.schedule",
@@ -120,19 +131,8 @@ export const brnoFitExtractionProfile: ConnectorExtractionProfile = {
       /^instructor(?:s)?\b/i,
       /^teaching\s+staff\b/i,
     ],
-    tableColumnPatterns: [
-      /^(?:course\s+)?guarantor(?:s)?$/i,
-      /^(?:course\s+)?coordinator(?:s)?$/i,
-      /^lecturer(?:s)?$/i,
-      /^instructor(?:s)?$/i,
-      /^teacher(?:s)?$/i,
-    ],
-    inlineLabelPatterns: [
-      /^(?:course\s+)?guarantor(?:s)?$/i,
-      /^(?:course\s+)?coordinator(?:s)?$/i,
-      /^lecturer(?:s)?$/i,
-      /^instructor(?:s)?$/i,
-    ],
+    tableColumnPatterns: [...STAFF_LABELS, /^teacher(?:s)?$/i],
+    inlineLabelPatterns: STAFF_LABELS,
     personalUrlPatterns: [
       /https?:\/\/www\.fit\.vut\.cz\/person\/[^\s"'<>)]*/i,
       /\/person\/\d+[^\s"'<>)]*/i,
