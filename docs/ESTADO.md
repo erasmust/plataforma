@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Tema oscuro (#559).** Comprobar en CI que el buscador cumple el contraste al terminar la transición de tema.
+**Interfaz del estudiante (M6-16 a M6-22, #541).** Las pantallas del área del estudiante y las de acceso siguen MA-04. Recorrerlas en `pruebas` con una cuenta de estudiante ficticia, en móvil y escritorio, y abrir una issue por cada fallo. El rediseño de la portada queda para después y conserva mientras tanto su composición.
 
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
 
@@ -159,8 +159,8 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
-- 26/12/2026 · M6-02 (#559). La prueba de accesibilidad espera a que termine el cambio de tema antes de medir el contraste del buscador.
 - 26/12/2026 · M6-21 y M6-22 (#541). Las citas encabezan el análisis, que dice que la lectura es automática sin insignias «IA». Guardar una versión ofrece descargarla y abrirla en Documentos.
 - 26/12/2026 · M6-20 a M6-22 (#541). La comparación se desliza en el móvil y agrupa un plazo solo si coinciden convocatoria, fechas y cita. Asignaturas enseña los créditos sin guardar.
 - 26/12/2026 · M6-19 (#541). La primera visita se lee como un recorrido sobre el Lazo. El anillo de créditos cambia con el destino y su leyenda resalta las asignaturas de cada estado.

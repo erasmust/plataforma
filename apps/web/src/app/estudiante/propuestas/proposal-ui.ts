@@ -1,4 +1,4 @@
-import type { MobilityPeriod, ProposalBlockStatus } from "@ea/mobility";
+import type { MobilityPeriod } from "@ea/mobility";
 
 // Client components cannot import `@ea/mobility` values (it reaches the
 // database), so the enum values are restated here and type-checked against it.
@@ -8,12 +8,6 @@ export const PERIOD_OPTIONS = [
   "anual",
   "desconocido",
 ] as const satisfies readonly MobilityPeriod[];
-
-export const BLOCK_STATUS_OPTIONS = [
-  "recomendada",
-  "condicional",
-  "sin_evaluar",
-] as const satisfies readonly ProposalBlockStatus[];
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";

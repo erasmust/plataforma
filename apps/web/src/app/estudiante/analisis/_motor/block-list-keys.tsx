@@ -33,13 +33,6 @@ export function BlockList({
     if (!row) return;
     if (event.key === "Enter") {
       if (row.getAttribute("aria-current") === "true") {
-        // On mobile, let Enter click the Explorer link. EvidenceRegion opens
-        // the sheet and prevents another navigation to the current destination.
-        if (
-          row.hasAttribute("data-destination-row") &&
-          document.getElementById(DETAIL_HEADING_ID)?.closest("dialog")
-        )
-          return;
         event.preventDefault();
         focusDetail();
       } else {
