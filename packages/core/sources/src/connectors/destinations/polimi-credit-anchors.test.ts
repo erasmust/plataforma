@@ -164,6 +164,125 @@ describe.each(["", "<noscript></noscript>"])(
 );
 
 describe("FU-09 · original credit rows across noscript parsing modes", () => {
+  describe.each(["", "<noscript></noscript>", shift])(
+    "credit evidence outside the cleaned tree with prefix %j",
+    (prefix) => {
+      // Isolate the path change so preceding content cannot also change
+      // the table's ordinal within its parent in only one reading.
+      const fixture = (before: string, after: string) =>
+        prefix === shift
+          ? guide({ before: before + "<div>" + shift, after: "</div>" + after })
+          : guide({ before: prefix + before, after });
+
+      it.each([
+        ["<noscript><p>Cfu: 8.00</p></noscript>", ""],
+        ["<noscript><strong>Cfu: 8.00</strong></noscript>", ""],
+        ["<noscript>Cre<em>dits (CFU)</em>: 8.00</noscript>", ""],
+        ["<section><header><h2>Cfu: 8.00</h2></header>", "</section>"],
+        [
+          "<article><header><h2>Cre<br>dits (CFU): 8.00</h2></header><div>",
+          "</div></article>",
+        ],
+        ["<section><header><p>Cfu: 5.00 ECTS</p></header>", "</section>"],
+        [
+          '<section><header><h2>Cfu: 5.00<span class="lecturers"> + 3 STAFFMARK</span></h2></header>',
+          "</section>",
+        ],
+      ])("vetoes an unaccounted declaration in %s", async (before, after) => {
+        const input = fixture(before, after);
+        const result = await extractDocument(input, polimiExtractionProfile);
+        const relative = prefix === shift;
+        expect(result.fields).toMatchObject({
+          code: relative ? null : "012345",
+          title: relative ? null : "FIRST MODULE",
+          credits: null,
+        });
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.qualityReport.doubtfulFields).toContainEqual({
+          field: "credits",
+          reason: "unlocatable_evidence",
+        });
+        expect(result.fragments.some(({ field }) => field === "credits")).toBe(
+          false,
+        );
+        expect(
+          result.fragments
+            .filter(({ field }) => field === "code" || field === "title")
+            .map(({ text }) => text),
+        ).toEqual(relative ? [] : ["012345", "FIRST\nMODULE"]);
+        const normalized =
+          await polimiHtmlNormalizer.normalizeForCapture?.(input);
+        expect(normalized?.partial).toBe(true);
+        expect(normalized?.text).not.toContain('"field":"credits"');
+        expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
+        expect(
+          (await computeFingerprints(input, polimiHtmlNormalizer))
+            .normalizerVersion,
+        ).toBe(`${polimiHtmlNormalizer.version}+partial`);
+      });
+
+      it.each([
+        ["<header><h2>Cfu: 8.00</h2></header>", ""],
+        ["<section><header><h2>Cfu: 8.00</h2></header></section>", ""],
+        ["<section><header><nav>Cfu: 8.00</nav></header>", "</section>"],
+        ["<section><header><h2>Note: 8.00 CFU</h2></header>", "</section>"],
+        [
+          '<section><header><div class="lecturers"><h2>Cfu: 8.00 STAFFMARK</h2></div></header>',
+          "</section>",
+        ],
+      ])(
+        "keeps the row beside unrelated material in %s",
+        async (before, after) => {
+          const input = fixture(before, after);
+          const result = await extractDocument(input, polimiExtractionProfile);
+          expect(result.fields.credits?.value).toBe("5.00");
+          expect(
+            result.fragments.filter(({ field }) => field === "credits"),
+          ).toMatchObject([
+            {
+              text: "5.00",
+              locator: {
+                selector:
+                  prefix === shift ? null : expect.stringMatching(/^body > /),
+              },
+            },
+          ]);
+          const normalized =
+            await polimiHtmlNormalizer.normalizeForCapture?.(input);
+          expect(normalized?.partial).toBe(prefix === shift);
+          expect(JSON.stringify([result, normalized])).not.toContain(
+            "STAFFMARK",
+          );
+        },
+      );
+    },
+  );
+
+  it.each([
+    "<section><header><h2>Cfu: 5,0 CFU</h2></header>",
+    "<section><header><h2>Credits (CFU / ECTS): 5.0 / 5.00</h2></header>",
+    "<section><noscript><strong>Note: 8.00 CFU</strong></noscript>",
+    '<section><noscript><p class="lecturers">Cfu: 8.00 STAFFMARK</p></noscript>',
+    "<section><noscript><nav>Cfu: 8.00</nav></noscript>",
+    "<section><noscript><script>Cfu: 8.00</script></noscript>",
+  ])("keeps only the stable row for %s", async (before) => {
+    const input = guide({ before, after: "</section>" });
+    const result = await extractDocument(input, polimiExtractionProfile);
+    expect(result.qualityReport.needsReview).toBe(false);
+    expect(result.fields.credits?.value).toBe("5.00");
+    expect(
+      result.fragments.filter(({ field }) => field === "credits"),
+    ).toMatchObject([
+      {
+        text: "5.00",
+        locator: { selector: expect.stringMatching(/^body > /) },
+      },
+    ]);
+    const normalized = await polimiHtmlNormalizer.normalizeForCapture?.(input);
+    expect(normalized?.partial).toBe(false);
+    expect(JSON.stringify([result, normalized])).not.toContain("STAFFMARK");
+  });
+
   it("compares whole declarations under their own formats and retains both agreeing citations", async () => {
     const input = guide({
       before: "<noscript><p>Note: 8.00 CFU</p></noscript>",
