@@ -1275,9 +1275,12 @@ async function checkPdfEvidence(
     const matches = (s: (typeof original.sections)[number]) =>
       s.page === page && s.heading === section;
     // Clean offsets alone cannot detect a join across a redacted row.
-    expect(
-      original.sections.some((s) => matches(s) && s.text.includes(text)),
-    ).toBe(true);
+    expect
+      .soft(
+        original.sections.some((s) => matches(s) && s.text.includes(text)),
+        text,
+      )
+      .toBe(true);
     expect(
       result.document.sections.some(
         (s) => matches(s) && s.text.slice(startOffset, endOffset) === text,
@@ -1286,26 +1289,28 @@ async function checkPdfEvidence(
   }
   // Require coverage, allowing any split into literal, page-local quotes.
   for (const part of expected) {
-    expect(
-      result.document.sections.some((s) => {
-        const start = s.text.indexOf(part.text);
-        if (s.page !== part.page || start < 0) return false;
-        return part.text
-          .split("")
-          .every(
-            (char, index) =>
-              !char.trim() ||
-              quotes.some(
-                ({ locator }) =>
-                  locator.page === part.page &&
-                  locator.section === s.heading &&
-                  locator.startOffset <= start + index &&
-                  start + index < locator.endOffset,
-              ),
-          );
-      }),
-      part.text,
-    ).toBe(true);
+    expect
+      .soft(
+        result.document.sections.some((s) => {
+          const start = s.text.indexOf(part.text);
+          if (s.page !== part.page || start < 0) return false;
+          return part.text
+            .split("")
+            .every(
+              (char, index) =>
+                !char.trim() ||
+                quotes.some(
+                  ({ locator }) =>
+                    locator.page === part.page &&
+                    locator.section === s.heading &&
+                    locator.startOffset <= start + index &&
+                    start + index < locator.endOffset,
+                ),
+            );
+        }),
+        part.text,
+      )
+      .toBe(true);
   }
   return { result, projection, fingerprint };
 }
@@ -1561,8 +1566,8 @@ describe("FU-08 · qualified teaching language", () => {
       ...(index === rows.length - 1 ? ["Arbeitsaufwand: 90 Stunden"] : []),
     ]);
     const { result } = await checkPdfEvidence(pages, "languages", evidence);
-    expect(result.fields.languages).toEqual([]);
-    expect(result.qualityReport.needsReview).toBe(true);
+    expect.soft(result.fields.languages).toEqual([]);
+    expect.soft(result.qualityReport.needsReview).toBe(true);
     expect(result.qualityReport.reasons).toContain(
       "doubtful:languages:conditional_language",
     );
@@ -1585,6 +1590,41 @@ describe("FU-08 · qualified teaching language", () => {
           { page: 1, text: condition },
         ],
       );
+    },
+  );
+
+  const englishMethods = "Teaching and learning methods";
+  const englishDeclaration = "The language of instruction is English";
+  const englishCondition = "if enough participants speak English.";
+
+  it.each([
+    [methods, declaration, condition],
+    [methods, `${declaration},`, condition],
+    [englishMethods, englishDeclaration, englishCondition],
+    [englishMethods, `${englishDeclaration},`, englishCondition],
+  ])(
+    "withholds Lcross and cites the continuation of %s / %s",
+    async (label, start, end) => {
+      await checkConditionalLanguage(
+        [[label, start], [end]],
+        [
+          { page: 1, text: start },
+          { page: 2, text: end },
+        ],
+      );
+    },
+  );
+
+  it.each([
+    [
+      methods,
+      `${declaration}, wenn bspw. internationale Teilnehmende anwesend sind.`,
+    ],
+    [englishMethods, `${englishDeclaration} if min. ten students request it.`],
+  ])(
+    "cites the entire Lshort condition after an abbreviation in %s",
+    async (label, text) => {
+      await checkConditionalLanguage([[label, text]], [{ page: 1, text }]);
     },
   );
 
