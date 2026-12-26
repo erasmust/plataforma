@@ -1343,6 +1343,11 @@ describe("FU-08 · boundaries of staff fields in academic text", () => {
       first: ["Dozent/in", "Ficticio Uno"],
       second: ["Ficticio Dos (Vertretung)"],
     },
+    {
+      id: "RoleSplitSlash between pages",
+      first: ["Dozent/"],
+      second: ["Inhalte", "–in: Ficticio Uno", "Ficticio Dos (Vertretung)"],
+    },
     ...[
       ["Dozent/", "–in"],
       ["Dozent ⁄‑", "in"],
