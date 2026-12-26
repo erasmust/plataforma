@@ -319,6 +319,127 @@ describe("complete declarations", () => {
 
 describe("integrity", () => {
   it.each([
+    `<p>−<br>${annotation("5 credits")}</p>`,
+    `<p>2 × ${annotation("5 credits")}</p>`,
+    `<p>2 ÷<br>${annotation("5 credits")}</p>`,
+    `<p>2 or<br>${marked("5")}</p>`,
+    `<p>${annotation("5 credits")}<br>∼ 8 credits</p>`,
+    `<p>${marked("5")}<br>CP</p>`,
+    `<p>${marked("5")}<br>LP</p>`,
+    `<p>${marked("5")}<br>CATS</p>`,
+    `<p>${marked("5")}<br>units</p>`,
+    pair("5") + "<p>credit points</p>",
+    pair("5") + "<p>× 2</p>",
+    row("Credits", "5") + row("or", "2 ECTS"),
+  ])("never asserts a separated operand or drops a unit in %s", (body) => {
+    expect(select(body)).toMatchObject({
+      credits: null,
+      reason: expect.any(String),
+    });
+  });
+  it.each(["+", "or", "×", "CFU"])(
+    "does not discard a trailing %s cell in a labelled row",
+    (operator) => {
+      const body = section(
+        `<table><tr><td>Credits</td><td>5</td><td>${operator}</td><td>2 ECTS</td></tr></table>`,
+      );
+      for (const options of [{}, { periodEvidence: {} }]) {
+        expect(fixture(body, options).resolve()).toMatchObject({
+          credits: null,
+          reason: expect.any(String),
+          citations: [],
+        });
+      }
+    },
+  );
+  it("does not borrow a later example for a selector after a colon", () => {
+    for (const prefix of ["Other: ", "Other: test@example.invalid "]) {
+      const body = `<p>${prefix}${annotation("5 credits")}<br>+ 2 credits</p>`;
+      expect(select(`${body}<h2>Example</h2><p>5 credits</p>`)).toMatchObject({
+        credits: null,
+        reason: "unlocatable_evidence",
+        quotes: [],
+      });
+    }
+  });
+  it("requires a verified offset when prose mimics a pair on either side", () => {
+    const example = "<p>Illustration | Credits | 5</p>";
+    for (const body of [example + pair("5"), pair("5") + example]) {
+      expect(select(body)).toMatchObject({
+        credits: null,
+        reason: "unlocatable_evidence",
+        quotes: [],
+      });
+    }
+    const body = `<p>Other: observer@example.invalid</p>${example}${pair("5")}<p>+ 2 ECTS</p>`;
+    const { document, resolve } = fixture(body, { periodEvidence: {} });
+    const startOffset = document.sections[0]?.text.indexOf("5\n+ 2 ECTS");
+    expect(resolve()).toMatchObject({
+      credits: null,
+      citations: [{ text: "5\n+ 2 ECTS", locator: { startOffset } }],
+    });
+  });
+  it("counts a labelled and selected value once at its actual position", () => {
+    const body = pair(marked("5"));
+    for (const options of [{}, { periodEvidence: {} }]) {
+      const { document, resolve } = fixture(body, options);
+      expect(resolve()).toMatchObject({
+        credits: { value: "5" },
+        citations: [
+          {
+            text: "5",
+            locator: {
+              startOffset: 9,
+              selector: document.sections[0]?.pairs[0]?.selector,
+            },
+          },
+        ],
+      });
+    }
+  });
+  it("does not cite an unrelated paragraph for an extended selector", () => {
+    const { parsed, resolve } = fixture(
+      `<p>Summary</p><p>${marked("5")}<br>ECTS</p>`,
+    );
+    const [, parent] = parsed.querySelectorAll("main > p");
+    const result = resolve();
+    expect(result).toMatchObject({
+      credits: { value: "5" },
+      citations: [
+        {
+          text: "5\nECTS",
+          locator: { selector: parent?.selector, startOffset: 8 },
+        },
+      ],
+    });
+  });
+  it("does not source a missing unit from a sibling paragraph", () => {
+    expect(select(`<p>${marked("5")}</p><p>ECTS</p>`)).toMatchObject({
+      credits: null,
+      reason: "unlocatable_evidence",
+      quotes: [],
+    });
+  });
+  it.each([
+    pair("5 ECTS") + '<p><a href="tel:5550100">555 0100</a></p>',
+    pair("5 ECTS") + "<p>5550100</p>",
+    pair("5 ECTS") + "<p>+ 5550100</p>",
+    pair("5 ECTS<br>555 0100"),
+    section("<p>5 ECTS</p><p>555-0100</p>"),
+    pair("555 0100"),
+    pair('<a href="tel:5550100">5550100</a>'),
+    pair('5 + <a href="tel:5550100">5550100</a>'),
+    pair("5 ECTS") + "<p>555 / 0100</p>",
+  ])("never returns unrelated numeric evidence from %s", (body) => {
+    const result = select(body);
+    expect(result).toMatchObject({
+      credits: null,
+      reason: expect.any(String),
+      quotes: [],
+    });
+    expect(JSON.stringify(result)).not.toContain("555");
+  });
+  it.each([
     `<p>−${annotation("5 credits")}</p>`,
     `<p>−${annotation("5 credits")}</p><h2>Example</h2><p>5 credits</p>`,
     `<p>5 / ${annotation("6 credits")}</p>`,
