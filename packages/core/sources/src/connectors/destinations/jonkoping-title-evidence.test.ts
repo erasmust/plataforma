@@ -178,7 +178,14 @@ describe("FU-04 · course title evidence", () => {
   const independentFields = [
     ["Networks 2 A", '<p class="huvudBenamning">Networks 2 A</p>', ""],
     ["Networks 2 A", labelled("Networks 2 A"), ""],
+    ["Networks 2, A", labelled("Networks 2, A"), ""],
+    ["Networks 2 A", "<p>Networks 2 A</p>", labelled("Networks 2 A")],
     ["A", '<p class="huvudBenamning">A</p>', ""],
+    [
+      "A",
+      '<dl><dt>Group</dt><dd>Graphs</dd></dl><p class="huvudBenamning">A</p>',
+      "",
+    ],
     [subject, publicTitle, "<dl><dt>A 2027 cohort</dt><dd>Graphs</dd></dl>"],
   ] as const;
 
@@ -451,6 +458,9 @@ describe("FU-04 · course title evidence", () => {
     `${marked().replace("6 hp", "6 hp<br>+")}${splitCopy}`,
     `${marked().replace("6 hp", "6 hp +")}${splitCopy}`,
     `${labelled("Graphs, 6 hp +")}${splitCopy}`,
+    `${labelled("Graphs, (")}${splitCopy}<p>)</p>`,
+    `${labelled("Graphs, Level II, (")}${splitCopy}<p>)</p>`,
+    `${credits}<p class="huvudBenamning">+</p>${splitCopy}`,
     `${splitCopy}<p>+</p>${selectedCredit}`,
     `${credits}<p>+</p>${splitCopy}`,
     `${credits}<p>+</p><p class="examiner">2</p>`,
