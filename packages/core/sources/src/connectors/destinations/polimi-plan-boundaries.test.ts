@@ -510,6 +510,81 @@ describe("FU-09 programme boundaries", () => {
     expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
   });
 
+  const namedPlan = (layout: string, title: string) =>
+    probeBody(
+      layout.replace(
+        "GRID",
+        `<tbody>${heading("Semester", "Programme", "Course")}${data("Semester 3", "Programme B", `045679 - ${title}`)}</tbody>`,
+      ),
+    );
+  const splitName =
+    '<span id="start" hidden>Lectur</span><span id="end" hidden>er(s)</span>';
+
+  it.each([
+    ["direct name", '<table aria-label="Lectur er(s)">GRID</table>'],
+    [
+      "hidden labels after the table",
+      `<table aria-labelledby="start end">GRID</table>${splitName}`,
+    ],
+    [
+      "visible labels in reverse DOM order around the table",
+      '<span id="end">er(s)</span><table aria-labelledby="start end">GRID</table><span id="start">Lectur</span>',
+    ],
+    [
+      "fragmented section name before a group",
+      '<section aria-labelledby="a b:c d"><span id="a">L<b>ec</b></span><span id="b:c">t&#x200b;u</span><span id="d">r<em>er</em>(s)</span><h2>Group A</h2><table>GRID</table></section>',
+    ],
+    [
+      "a referenced ARIA label and text",
+      '<table aria-labelledby="a b">GRID</table><span id="a" aria-label="Lectur">Group</span><span id="b">er(s)</span>',
+    ],
+    [
+      "an image alternative and a title fallback",
+      '<img id="a" alt="Doc"><span id="b" title="ente"></span><table aria-labelledby="a b">GRID</table>',
+    ],
+    [
+      "original text despite alternative labels",
+      '<table aria-label="Study plans" aria-labelledby="a b">GRID</table><span id="a" aria-label="Study">Lectur</span><span id="b" aria-label="plans">er(s)</span>',
+    ],
+    [
+      "an individual ARIA label after an unrelated prefix",
+      '<span id="a">Group</span><span id="b" aria-label="Faculty contacts">B</span><table aria-labelledby="a b">GRID</table>',
+    ],
+  ])("excludes a grid named for staff by %s", async (_, layout) => {
+    const a = await namedPlan(layout, "StaffMarkerB");
+    const b = await namedPlan(layout, "StaffMarkerC");
+    expect(a.fileSha256).not.toBe(b.fileSha256);
+    for (const { projection, normalizerVersion } of [a, b]) {
+      expect(projection).not.toMatch(
+        /StaffMarker|045679|Semester 3|Programme B/,
+      );
+      expect(normalizerVersion).toBe(`${normalizer.version}+partial`);
+    }
+    expect(a.normalizedTextSha256).toBe(b.normalizedTextSha256);
+  });
+
+  it.each([
+    [
+      "an academic name",
+      '<span id="b">plans</span><table aria-labelledby="a b">GRID</table><span id="a">Study</span>',
+    ],
+    [
+      "references reversed relative to a staff label",
+      `<table aria-labelledby="end start">GRID</table>${splitName}`,
+    ],
+    [
+      "independent table and section names",
+      `<section aria-labelledby="end"><table aria-labelledby="start">GRID</table></section>${splitName}`,
+    ],
+  ])("retains a real plan with %s", async (_, layout) => {
+    const a = await namedPlan(layout, "Networks");
+    const b = await namedPlan(layout, "Graph theory");
+    expect(a.projection).toContain("045679 - Networks");
+    expect(b.projection).toContain("045679 - Graph theory");
+    expect(a.projection).toContain("Semester 3");
+    expect(a.normalizedTextSha256).not.toBe(b.normalizedTextSha256);
+  });
+
   it.each([
     ["section", `<section>${teaching}</section>`],
     ["flat", teaching],
