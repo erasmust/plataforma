@@ -13,6 +13,11 @@
     "tooManyAttemptsShort": "Demasiados intentos. Espera un momento.",
     "checking": "Comprobando…"
   },
+  "NotFound": {
+    "title": "No encontramos esta página",
+    "body": "Puede que el enlace esté incompleto o que la página ya no exista.",
+    "home": "Volver al inicio"
+  },
   "Layout": {
     "titleTemplate": "%s · Erasmust",
     "description": "Plataforma para estudiantes universitarios que preparan una movilidad internacional saliente.",
