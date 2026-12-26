@@ -15,6 +15,7 @@ import {
   operatorChar,
   otherUnit,
   PazmanyCreditPattern,
+  signedAmount,
 } from "./pazmany-operands.ts";
 
 const symbol = `(?:[<>]=|${operatorChar})`;
@@ -44,7 +45,12 @@ function extensionAfter(operator: string, value: string) {
 }
 const symbolExtension = extensionAfter(symbol, operand);
 const joinedExtension = extensionAfter(conjunction, joinedValue);
-const extension = `(?:${symbolExtension}|${joinedExtension}|${annotatedAlternative})`;
+// A terminal group after a conjunction might be the whole rate, not just
+// a note on a pending value. Keep the pending veto unless the scan finds
+// a rate without a credit numerator or a separate credit alternative.
+const pendingOperand = `${conjunction} ?(?<pendingOperand>(?=${signedAmount})${trailingNote})`;
+const checkedJoin = `(?:${pendingOperand}|${joinedExtension}|${annotatedAlternative})`;
+const extension = `(?:${symbolExtension}|${checkedJoin})`;
 const unitToken = String.raw`(?:${creditUnit}|\( ?${creditUnit} ?\))`;
 const quantity = String.raw`\d+(?:[.,]\d+)?`;
 const amount = `${quantity}(?: ?${unitToken})?`;
@@ -70,8 +76,9 @@ export const pazmanyCreditContinuations = [
 ];
 
 // A detached plus joins phrases. An attached sign still introduces a value.
-const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension}|${joinedExtension})`;
-const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative})`;
+const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension})`;
+const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${checkedJoin})`;
+const shortLabelValue = `(?:${valueStart}|${joinedExtension})`;
 
 // Read the sanitized line, not the separately trimmed pair ("-3" becomes
 // "3" there). One rule compares colon and space declarations together.
@@ -80,7 +87,7 @@ const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${annotatedAlternative})`
 export const pazmanyCreditRule = {
   // Keep VALUE and POINTS in the label even if cleanup trimmed a trailing dash.
   labelPattern: new PazmanyCreditPattern(
-    String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?: (?:VALUE|POINTS?))?(?=$| ?${valueStart}))`,
+    String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?: (?:VALUE|POINTS?))?(?=$| ?${shortLabelValue}))`,
     "iu",
   ),
   matchWholeLine: true,

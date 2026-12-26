@@ -8,7 +8,7 @@ export const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 
 const unitEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
 const number = /(?:\d+(?:[.,]\d+)?|[.,]\d+)/.source;
-const signedAmount = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?${number}`;
+export const signedAmount = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?${number}`;
 // Keep the opening delimiter of a grouped amount in the scanned phrase.
 const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}${unitEnd})`;
 // Keep the label match and its exact span intact. Only the annotated
@@ -16,12 +16,13 @@ const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}$
 export const annotatedAlternative = `${conjunction} ?(?:(?:ECTS|${otherUnit})${unitEnd}|${initialOperand}(?<operands>.*))`;
 
 const unit = new RegExp(`^${creditUnit}$`, "iu");
-const rateWord = /^(?:per|for)$/i;
+const distributive = /for (?:each|every)/.source;
+const rateWord = new RegExp(`^(?:per|for|${distributive})$`, "i");
 const separator = new RegExp(`^(?:${conjunction}|${operatorChar}|[,:])$`, "iu");
 // Consume both ends of a range together. Its dash cannot start an alternative.
 const range = `${number}(?: ?(?:[-−‐‑‒–—]|to|bis) ?${number})*`;
 const tokens = new RegExp(
-  String.raw`${range}|[\p{L}\p{M}_][\p{L}\p{M}\p{N}_]*|[^ ]`,
+  String.raw`${range}|${distributive}${unitEnd}|[\p{L}\p{M}_][\p{L}\p{M}\p{N}_]*|[^ ]`,
   "giu",
 );
 
@@ -44,21 +45,36 @@ function groupEnds(phrase: string) {
 
 type Operand = "numerator" | "workload" | "denominator";
 
-function hasCreditUnit(phrase: string): boolean {
+type Group = {
+  first: number;
+  end: number;
+  operand: Operand;
+  left: string;
+  awaitingUnit: boolean;
+};
+
+function vetoesCredit(phrase: string, pending: boolean): boolean {
   const nextAmount = new RegExp(` ?${signedAmount}`, "iy");
   const ends = groupEnds(phrase);
-  const notes: { end: number; operand: Operand }[] = [];
+  const notes: Group[] = [];
   let operand: Operand = "numerator";
   let previous = "";
   let skipUntil = 0;
   for (const { 0: token, index } of phrase.matchAll(tokens)) {
     if (index < skipUntil) continue;
     const note = notes.at(-1);
+    const opening = note?.first === index;
+    const left = opening ? note.left : previous;
     const end = ends.get(index);
     if (end !== undefined) {
-      notes.push({ end, operand });
-      // Coordination inside a grouped denominator belongs to that rate.
-      if (operand === "denominator") skipUntil = end;
+      const first = index + (phrase[index + 1] === " " ? 2 : 1);
+      // The completed rate is workload. A following group can introduce
+      // a separate alternative, as in "per [1 CP or 2 LP] (or 3 CFU)".
+      if (operand === "denominator") {
+        skipUntil = end;
+        operand = "workload";
+      }
+      notes.push({ first, end, operand, left, awaitingUnit: false });
     } else if (index === note?.end) {
       operand = note.operand;
       notes.pop();
@@ -67,37 +83,57 @@ function hasCreditUnit(phrase: string): boolean {
       // qualifier still belongs to the amount before it.
       if (!note) break;
       skipUntil = note.end;
-    } else if (operand === "numerator" && unit.test(token)) {
-      return true;
+    } else if (unit.test(token)) {
+      if (operand === "numerator") return true;
+      if (operand === "denominator") {
+        pending = false;
+        if (note?.awaitingUnit) skipUntil = note.end;
+      }
     } else if (rateWord.test(token)) {
       operand = "denominator";
+      // Only a leading marker owns the group. In "(4 sessions per 1 CP
+      // or 2 LP)" the group includes the numerator and its alternative.
+      // "for" may introduce a qualifier. Without an amount, wait for
+      // a unit ("for local credit") before excluding any coordination.
+      nextAmount.lastIndex = index + token.length;
+      const needsUnit = /^for$/i.test(token) && !nextAmount.test(phrase);
+      if (note) note.awaitingUnit = opening && needsUnit;
+      if (!needsUnit) {
+        pending = false;
+        if (opening) skipUntil = note.end;
+      }
     } else if (operand === "numerator" && /^(?:hours?|hrs?|h)$/i.test(token)) {
       operand = "workload";
     } else if (separator.test(token)) {
+      if (note) note.awaitingUnit = false;
       // Only a new coordinated amount can resume the search. Numbers in
       // the denominator and arbitrary numbers in prose are not candidates.
       nextAmount.lastIndex = index + token.length;
       const newOperand = nextAmount.test(phrase);
-      if (token === "/" && /[\p{L}\p{M})\]]$/u.test(previous)) {
+      if (token === "/" && /[\p{L}\p{M})\]]$/u.test(left)) {
         // After a word, only a detached slash with a separate amount
         // coordinates alternatives ("40 hours / (+4 transferable CP)").
         operand =
           newOperand && phrase[index - 1] === " " && phrase[index + 1] === " "
             ? "numerator"
             : "denominator";
+        if (operand === "denominator") {
+          pending = false;
+          if (opening) skipUntil = note.end;
+        }
       } else if (
         newOperand &&
-        !rateWord.test(previous) &&
-        /[\p{L}\p{M}\d)\]]$/u.test(previous)
+        !rateWord.test(left) &&
+        /[\p{L}\p{M}\d)\]]$/u.test(left)
       ) {
         // A binary operator needs a left operand. A sign immediately
-        // after "per", a slash or an opener belongs to the denominator.
+        // after "per" or a rate slash belongs to the denominator.
         operand = "numerator";
       }
     }
     previous = token;
   }
-  return false;
+  return pending;
 }
 
 // The PDF profile consumes RegExp via both test (row flags) and exec
@@ -105,7 +141,9 @@ function hasCreditUnit(phrase: string): boolean {
 export class PazmanyCreditPattern extends RegExp {
   override exec(line: string): RegExpExecArray | null {
     const match = super.exec(line);
-    const operands = match?.groups?.operands;
-    return operands !== undefined && !hasCreditUnit(operands) ? null : match;
+    const pending = match?.groups?.pendingOperand;
+    const operands = pending ?? match?.groups?.operands;
+    if (operands === undefined) return match;
+    return vetoesCredit(operands, pending !== undefined) ? match : null;
   }
 }
