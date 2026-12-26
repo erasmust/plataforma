@@ -546,6 +546,12 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["The lectures take place on 2nd Dec. at 10:30 in German."],
     ["The lectures with English materials are in German."],
     ["The lectures and books are in German."],
+    ["The lectures and the materials are in German."],
+    ["The lectures as well as the materials are in German."],
+    ["The lectures and their books are in German."],
+    ["Die Vorlesungen und die Unterlagen sind auf Englisch."],
+    ["Die Vorlesungen sind auf Englisch."],
+    ["Die Übung ist auf Englisch."],
     ["Die Vorlesung findet am Di., 2. Dez. um 10 Uhr auf Englisch statt."],
     ["Die Vorlesung findet mit Unterlagen auf Deutsch auf Englisch statt."],
     ["Die Vorlesung findet mit deutschen Unterlagen auf Englisch statt."],
@@ -648,6 +654,8 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     "The lectures take place in English with materials in German.",
     "The lectures take place in English using books in German.",
     "The readings for the course are in German.",
+    "The materials are in German.",
+    "The lectures are in English. The books are in German.",
     "The lectures are in English but the materials for the labs are in German.",
     "The lectures are in English, the books are in German.",
     "The lectures take place on 1. Dec. in English.",
@@ -689,6 +697,8 @@ describe("FU-08 · independent review of sanitized evidence", () => {
 
   it.each([
     "Die Vorlesung findet auf Deutsch mit Unterlagen auf Englisch statt.",
+    "Die Unterlagen sind auf Englisch.",
+    "Die Vorlesung findet auf Deutsch statt. Die Unterlagen sind auf Englisch.",
     "Die Vorlesung findet am 2. Dez. um 10:30 Uhr auf Deutsch statt.",
     "Die Vorlesung findet am 2.12. auf Deutsch statt.",
   ])(

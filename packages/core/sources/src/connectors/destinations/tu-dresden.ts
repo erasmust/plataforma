@@ -556,13 +556,16 @@ const CLOSED_ALTERNATIVE = new RegExp(
 // never a room, date or reference to course materials.
 // A PDF can clip the end of a schedule. A competing medium already
 // attached to the activity calls for review even if the verb is incomplete.
-const SCHEDULED_ACTIVITY_VERB = /\b(?:finde[tn]|takes?\s+place|is|are)\b/i;
-// Bind each medium to its own activity or resource. A new activity
-// (including a resumed teaching verb) ends the scope of the resource.
+const SCHEDULED_ACTIVITY_VERB =
+  /\b(?:finde[tn]|takes?\s+place|is|are|ist|sind)\b/i;
+// A determiner or modifier can introduce the second noun of a shared
+// subject. A previous activity with its own predicate cannot do so.
 const JOINT_SUBJECT = new RegExp(
-  String.raw`${DELIVERY_SUBJECT.source}\s+(?:and|und)\s+$`,
+  String.raw`${DELIVERY_SUBJECT.source},?\s+(?:and|und|sowie|as\s+well\s+as|together\s+with|zusammen\s+mit)\s+(?:[\p{L}\p{M}-]+\s+){0,3}$`,
   "iu",
 );
+// Bind each medium to its own activity or resource. A new activity
+// (including a resumed teaching verb) ends the scope of the resource.
 const MEDIUM_CONTEXT = new RegExp(
   String.raw`(?<!\p{L})(${RESOURCES.source})(?!\p{L})(?:\s+(?:for|für|zum)\s+(?:(?:the|die|den|das)\s+)?${DELIVERY_SUBJECT.source})?|${DELIVERY_SUBJECT.source}|\b(?:finde[tn]|takes?\s+place|taught|conducted|delivered|held|unterrichtet|gelehrt)\b`,
   "giu",
