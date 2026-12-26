@@ -15,7 +15,7 @@ export default async function CatalogInstitutionPage({
 }: {
   params: Promise<{ institutionId: string }>;
 }) {
-  await requireAccess("catalog.public.read", "/catalogo");
+  const actor = await requireAccess("catalog.public.read", "/catalogo");
   const { institutionId } = await params;
   const [institution, t] = await Promise.all([
     getPublicInstitution(institutionId),
@@ -26,6 +26,7 @@ export default async function CatalogInstitutionPage({
   return (
     <div className="space-y-8">
       <CatalogHeader
+        actor={actor}
         title={institution.name}
         parents={[{ href: "/catalogo", name: t("title") }]}
       >
