@@ -245,6 +245,7 @@ function stripHeadingRanges(
     element: HTMLElement,
     title: string,
     level: number,
+    insidePrivateRange: boolean,
   ) => HTMLElement | "heading" | null,
   options?: {
     programmeTables?: ReadonlySet<HTMLElement>;
@@ -286,7 +287,7 @@ function stripHeadingRanges(
           if (blocked && level <= blocked.level) {
             blocked = null;
           }
-          const scope = privateRange(element, title, level);
+          const scope = privateRange(element, title, level, blocked !== null);
           if (scope === "heading") {
             dropped++;
             // Keep the boundary. Removing the node would let the leaf-block
@@ -2060,6 +2061,27 @@ function customHeadings({ scopedRoot, profile }: HtmlWalk) {
   );
 }
 
+// The language pass runs after staff removal. Remember only the enclosing
+// language scopes by heading level, never the private heading or its values.
+function trackLanguageSubdivisions({ profile, languageScope }: HtmlWalk) {
+  const patterns = profile.pii?.htmlAmbiguousLanguageStaffHeadings;
+  if (!patterns?.length || !languageScope) return;
+  const scopes: (HTMLElement | undefined)[] = [];
+  return (node: HTMLElement, title: string, level: number, staff: boolean) => {
+    // A peer closes its predecessor even within the same semantic section.
+    scopes.length = level;
+    if (!staff) {
+      scopes[level] = languageScope(node, title);
+      return false;
+    }
+    if (!matchesAny(title, patterns)) return false;
+    for (let parent = node.parentNode; parent; parent = parent.parentNode) {
+      if (scopes.includes(parent)) return true;
+    }
+    return false;
+  };
+}
+
 // Check every heading before a table or definition list can flatten it into
 // prose. A range rejected here is absent from selectors, fragments and AR-13.
 function stripUnverifiedLanguageRanges(
@@ -3571,22 +3593,29 @@ export function parseHtmlDocument(
     structuredInlineFields,
   );
   const staffHeadings = profile.pii?.sectionHeadingPatterns;
+  const losesQualifier = trackLanguageSubdivisions(walk);
+  let lostLanguageSubdivision = false;
   if (staffHeadings?.length)
     droppedPiiSectionsCount += stripHeadingRanges(
       scopedRoot,
       customHeadingSet,
-      (element, title) =>
-        (
-          structuredInlineFields
-            ? structuredInlineFields.classify(
-                element,
-                staffHeadings,
-                profile.excludeLinePatterns,
-              ).privateField
-            : matchesAny(title, staffHeadings)
-        )
-          ? scopedRoot
-          : null,
+      (element, title, level, insidePrivateRange) => {
+        const staff = structuredInlineFields
+          ? structuredInlineFields.classify(
+              element,
+              staffHeadings,
+              profile.excludeLinePatterns,
+            ).privateField
+          : matchesAny(title, staffHeadings);
+        if (losesQualifier && !insidePrivateRange)
+          lostLanguageSubdivision ||= losesQualifier(
+            element,
+            title,
+            level,
+            staff,
+          );
+        return staff ? scopedRoot : null;
+      },
     );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
@@ -3634,6 +3663,7 @@ export function parseHtmlDocument(
     }
   }
   const withheld = stripUnverifiedLanguageRanges(walk, customHeadingSet);
+  withheld.language ||= lostLanguageSubdivision;
   droppedPiiSectionsCount += withheld.dropped;
   if (courseRows) {
     // Save the general text before removing plans. Both purposes then use
