@@ -244,14 +244,21 @@ function isChapter(node: HTMLElement, root: HTMLElement) {
   );
 }
 
-function hasExactHeading(
+const ACADEMIC_SECTIONS = [
+  "languages",
+  "contents",
+  "learningOutcomes",
+] as const;
+type AcademicSection = (typeof ACADEMIC_SECTIONS)[number];
+
+function matchesAcademicField(
   profile: ConnectorExtractionProfile,
-  field: "languages" | "contents" | "learningOutcomes",
+  field: AcademicSection,
   title: string,
+  pattern: "sectionHeadingPattern" | "labelPattern" = "sectionHeadingPattern",
 ) {
   return profile.fields[field]?.some(
-    ({ sectionHeadingPattern }) =>
-      sectionHeadingPattern?.exec(title)?.[0] === title,
+    (rule) => rule[pattern]?.exec(title)?.[0] === title,
   );
 }
 
@@ -274,6 +281,17 @@ function attachedElement(label: HTMLElement) {
 const NESTED_FIELD = "h1,h2,h3,h4,h5,h6,section,article,aside,main,table,dl";
 const DECORATION = "[hidden],[aria-hidden=true]";
 
+// Keep citation text untouched. A decorative glyph carries no evidence,
+// and hidden words cannot establish a public field or its value.
+function hasHiddenText(node: HTMLElement) {
+  return (
+    node.closest(DECORATION) ||
+    node
+      .querySelectorAll(DECORATION)
+      .some((item) => /[\p{L}\p{N}]/u.test(item.text))
+  );
+}
+
 function isFieldLabel(value: string, profile: ConnectorExtractionProfile) {
   const label = normalizePiiLabel(value.split(/[:：]/u, 1)[0] ?? "");
   return Object.values(profile.fields).some((rules) =>
@@ -281,7 +299,7 @@ function isFieldLabel(value: string, profile: ConnectorExtractionProfile) {
   );
 }
 
-function localValue(node: HTMLElement, profile: ConnectorExtractionProfile) {
+function localScalar(node: HTMLElement, profile: ConnectorExtractionProfile) {
   if (
     node.closest(DECORATION) ||
     node.querySelector(`${NESTED_FIELD},.row_header,${DECORATION}`)
@@ -314,53 +332,131 @@ function provesLanguage(
   );
 }
 
+// Read exactly the attached body with the ordinary section reader. Its
+// pairs include inline fields, definitions, row headers and vertical rows.
+// A skipped empty slot must never move another value under this heading.
+function attachedFieldValue(
+  walk: HtmlWalk,
+  body: HTMLElement,
+  field: AcademicSection | undefined,
+) {
+  const { profile, staffBlocks } = walk;
+  if (!staffBlocks || hasHiddenText(body)) return "";
+  let needsPair = false;
+  if (body.tagName === "TABLE") {
+    const [row, extra] = tableRows(body);
+    if (!row || extra) return "";
+    const cells = rowCells(row);
+    if (cells.length === 1 && cells[0]?.tagName === "TD") {
+      needsPair = !!body.querySelector(".row_header");
+    } else {
+      if (cells.length !== 2 || !isKeyValuePairRow(cells)) return "";
+      needsPair = true;
+    }
+  } else if (body.tagName === "DL") {
+    const [term, extra] = body.querySelectorAll("dt");
+    if (
+      !term ||
+      extra ||
+      body.querySelectorAll("dd").length !== 1 ||
+      attachedElement(term)?.tagName !== "DD"
+    )
+      return "";
+    needsPair = true;
+  } else if (
+    (body.tagName !== "TD" && !VALUE_CONTAINER_TAGS.has(body.tagName)) ||
+    body.classList.contains("row_header") ||
+    body.querySelector(".row_header")
+  )
+    return "";
+
+  const [section] = readHtmlSections(
+    { ...walk, scopedRoot: body, selectorFor: () => null },
+    new Set(),
+    {},
+  );
+  if (!section) return "";
+  const [pair, other] = section.pairs;
+  const labelled =
+    field &&
+    pair &&
+    !other &&
+    section.lines.length === 1 &&
+    matchesAcademicField(profile, field, pair.label, "labelPattern");
+  if (needsPair && !labelled) return "";
+  const value = labelled ? pair.value : section.text;
+  // A second field or a split staff label is not a paragraph of prose.
+  for (const { kind } of staffBlocks.fields.read(
+    structuredLines(value),
+    profile.pii?.inlineLabelPatterns,
+  ))
+    if (kind !== "text") return "";
+  if (scrubPiiText(value, profile.pii).text !== value) return "";
+  return value;
+}
+
 // A separately labelled block can have any rank. Within the same block
 // the rank still distinguishes peers from subordinate headings.
 function isAcademicPeer(
-  profile: ConnectorExtractionProfile,
-  root: HTMLElement,
+  walk: HtmlWalk,
   previous: HeadingBlock | null,
   node: HTMLElement,
   title: string,
   level: number,
 ) {
+  const { profile, scopedRoot } = walk;
   if (
-    node.closest(`table,dl,${DECORATION}`) ||
+    node.closest("table,dl") ||
+    hasHiddenText(node) ||
     (previous &&
       level > previous.level &&
-      headingScope(node, root) === previous.block)
+      headingScope(node, scopedRoot) === previous.block)
   )
     return false;
-  const body = attachedElement(node);
-  if (!body) return false;
-  const language = hasExactHeading(profile, "languages", title);
-  const topic =
-    hasExactHeading(profile, "contents", title) ||
-    hasExactHeading(profile, "learningOutcomes", title) ||
-    profile.pii?.htmlTeachingMethod?.method.test(title);
-  if (body.tagName !== "TABLE") {
+  const attached = attachedElement(node);
+  if (!attached) return false;
+  // A wrapper is transparent only if it contains this one block and no
+  // other text. Never look through a chapter or across sibling blocks.
+  let body: HTMLElement = attached;
+  while (body.tagName === "DIV" && body.children.length === 1) {
+    const child = body.firstElementChild;
     if (
-      (!topic && !language) ||
-      !VALUE_CONTAINER_TAGS.has(body.tagName) ||
-      body.classList.contains("row_header")
+      !child ||
+      !["DIV", "TABLE", "DL"].includes(child.tagName) ||
+      body.childNodes.some(
+        (sibling) => sibling !== child && normalizeLine(sibling.text),
+      )
     )
-      return false;
-    const value = localValue(body, profile);
-    return language
-      ? provesLanguage(profile, value, title)
-      : /\p{L}/u.test(value);
+      break;
+    body = child;
+  }
+  // A custom selector can depend on the wrapper itself. Use the headings
+  // matched from the document root before projecting this smaller scope.
+  const headings = walk.staffBlocks?.headings;
+  if (
+    body.querySelector(NESTED_FIELD) ||
+    (headings?.size &&
+      body.querySelectorAll("*").some((child) => headings.has(child)))
+  )
+    return false;
+  const field = ACADEMIC_SECTIONS.find((name) =>
+    matchesAcademicField(profile, name, title),
+  );
+  const method = profile.pii?.htmlTeachingMethod?.method.test(title);
+  if (field || method) {
+    const value = attachedFieldValue(walk, body, field);
+    if (field === "languages") return provesLanguage(profile, value, title);
+    if (/\p{L}/u.test(value)) return true;
   }
 
-  // Adjacent custom tables can also be peers. Require a data row of
-  // their own. Labelled metadata must prove its identity separately.
+  // Indexed topic tables and adjacent custom tables need a data row
+  // of their own. Labelled metadata must prove its identity separately.
+  if (body.tagName !== "TABLE") return false;
   const adjacent =
     previous?.customTable &&
     !HEADING_TAGS.has(node.tagName) &&
     node.parentNode?.previousElementSibling === previous.block;
-  if (
-    (!topic && (!adjacent || isFieldLabel(title, profile))) ||
-    body.querySelector(NESTED_FIELD)
-  )
+  if (!field && !method && (!adjacent || isFieldLabel(title, profile)))
     return false;
   const [first, second] = tableRows(body);
   if (!first) return false;
@@ -375,7 +471,7 @@ function isAcademicPeer(
     return (
       !!value &&
       value.tagName === "TD" &&
-      /\p{L}/u.test(localValue(value, profile))
+      /\p{L}/u.test(attachedFieldValue(walk, value, field))
     );
   }
   const [key, value] = cells;
@@ -384,8 +480,8 @@ function isAcademicPeer(
     !!value &&
     key.tagName === "TD" &&
     value.tagName === "TD" &&
-    !!localValue(key, profile) &&
-    /\p{L}/u.test(localValue(value, profile))
+    !!localScalar(key, profile) &&
+    /\p{L}/u.test(attachedFieldValue(walk, value, field))
   );
 }
 
@@ -422,12 +518,17 @@ function startsCourseRecord(
     const credit = creditRules?.find(({ labelPattern }) =>
       labelPattern?.test(label),
     );
-    const language = hasExactHeading(profile, "languages", label);
+    const language = matchesAcademicField(
+      profile,
+      "languages",
+      label,
+      "labelPattern",
+    );
     if (!code && index === 0) return false;
     if (!code && !credit && !language) continue;
     const value =
       !extra && cell?.tagName === (list ? "DD" : "TD")
-        ? localValue(cell, profile)
+        ? localScalar(cell, profile)
         : "";
     if (code) {
       if (index !== 0 || !/^[\p{L}\p{N}]+(?:[._-][\p{L}\p{N}]+)*$/u.test(value))
@@ -460,7 +561,7 @@ function stripHeadingRanges(
   ) => HTMLElement | "heading" | null,
   policy?:
     | {
-        staffProfile: ConnectorExtractionProfile;
+        staffWalk: HtmlWalk;
       }
     | {
         isAcademicPeer: (
@@ -475,8 +576,9 @@ function stripHeadingRanges(
       },
 ): number {
   const options = policy && "isPeriodBlock" in policy ? policy : undefined;
-  const staff = policy && "staffProfile" in policy ? policy : undefined;
-  const staffProfile = staff?.staffProfile;
+  const staffWalk =
+    policy && "staffWalk" in policy ? policy.staffWalk : undefined;
+  const staffProfile = staffWalk?.profile;
   const headedSections = staffProfile ? new Set<HTMLElement>() : undefined;
   let blocked: (HeadingBlock & { ownsSection?: boolean }) | null = null;
   let possibleContinuation = false;
@@ -516,22 +618,13 @@ function stripHeadingRanges(
       if (level !== null) {
         const title = normalizeLine(element.text);
         if (title) {
-          if (staffProfile) {
+          if (staffWalk) {
             // A staff chapter owns all descendants. Else only a proven public
             // heading can end the range, even after its container closes.
             if (blocked?.ownsSection) return false;
             if (blocked || possibleContinuation) {
               if (element.closest("table, dl")) return false;
-              if (
-                isAcademicPeer(
-                  staffProfile,
-                  root,
-                  blocked,
-                  element,
-                  title,
-                  level,
-                )
-              ) {
+              if (isAcademicPeer(staffWalk, blocked, element, title, level)) {
                 blocked = null;
                 possibleContinuation = false;
               }
@@ -2309,6 +2402,10 @@ function captureCourseRows(
 }
 
 type HtmlWalk = {
+  staffBlocks?: {
+    fields: StructuredFields;
+    headings: ReadonlySet<HTMLElement>;
+  };
   scopedRoot: HTMLElement;
   privateElements?: ReadonlySet<HTMLElement>;
   profile: ConnectorExtractionProfile;
@@ -2343,11 +2440,8 @@ function customHeadings({ scopedRoot, profile }: HtmlWalk) {
 
 // The language pass runs after staff removal. Remember only the enclosing
 // language blocks, never the private heading or its values.
-function trackLanguageSubdivisions({
-  profile,
-  languageScope,
-  scopedRoot,
-}: HtmlWalk) {
+function trackLanguageSubdivisions(walk: HtmlWalk) {
+  const { profile, languageScope, scopedRoot } = walk;
   const patterns = profile.pii?.htmlAmbiguousLanguageStaffHeadings;
   if (!patterns?.length || !languageScope) return;
   const scopes = new Map<HTMLElement, HeadingBlock>();
@@ -2357,10 +2451,7 @@ function trackLanguageSubdivisions({
     const section = headingScope(node, scopedRoot, "section");
     const active = scopes.get(section);
     if (!staff) {
-      if (
-        active &&
-        !isAcademicPeer(profile, scopedRoot, active, node, title, level)
-      )
+      if (active && !isAcademicPeer(walk, active, node, title, level))
         return false;
       if (languageScope(node, title)) {
         if (!active || level <= active.level)
@@ -2422,7 +2513,7 @@ function stripUnverifiedLanguageRanges(
       language &&
       profile.pii?.htmlSemanticSections &&
       ids.has(node) &&
-      isAcademicPeer(profile, scopedRoot, language, node, title, level) &&
+      isAcademicPeer(walk, language, node, title, level) &&
       !languageScope(node, title)
     );
   coverage.dropped = stripHeadingRanges(
@@ -2463,7 +2554,7 @@ function stripUnverifiedLanguageRanges(
         const scope = languageScope(node, title);
         if (scope) {
           language = { level, scope, block: headingScope(node, scopedRoot) };
-          const exact = hasExactHeading(profile, "languages", title);
+          const exact = matchesAcademicField(profile, "languages", title);
           if (exact && parseLanguage(section.text, title)) {
             if (sameSection) walk.independentHeadings.add(node);
             return null;
@@ -3906,6 +3997,11 @@ export function parseHtmlDocument(
     structuredInlineFields,
   );
   const staffHeadings = profile.pii?.sectionHeadingPatterns;
+  if (profile.pii?.htmlSemanticSections && structuredInlineFields)
+    walk.staffBlocks = {
+      fields: structuredInlineFields,
+      headings: customHeadingSet,
+    };
   const losesQualifier = trackLanguageSubdivisions(walk);
   let lostLanguageSubdivision = false;
   if (staffHeadings?.length)
@@ -3929,7 +4025,7 @@ export function parseHtmlDocument(
           );
         return staff ? scopedRoot : null;
       },
-      profile.pii?.htmlSemanticSections ? { staffProfile: profile } : undefined,
+      profile.pii?.htmlSemanticSections ? { staffWalk: walk } : undefined,
     );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;

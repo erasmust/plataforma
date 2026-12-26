@@ -1,3 +1,5 @@
+import { parse } from "node-html-parser";
+import { parse as parseHtml, serialize } from "parse5";
 import { describe, expect, it } from "vitest";
 import { extractDocument } from "../../extraction/extractor.ts";
 import type { ExtractionOutput } from "../../extraction/types.ts";
@@ -2724,7 +2726,7 @@ describe("FU-10 · staff heading boundaries", () => {
         ).toBe(true);
       }
     }
-    return { result, text };
+    return { result, text, input };
   }
 
   it.each([
@@ -2861,6 +2863,107 @@ describe("FU-10 · staff heading boundaries", () => {
   const availability = `<aside><div><h1>Availability</h1></div>${period}</aside>`;
   const emptyTitle = "<h3>Learning outcomes</h3>";
   const noIdentity = table("", "");
+  const firstOutcome = "Explain an invariant for the graph.";
+  const secondOutcome = "Compare two accepting paths.";
+  it.each([
+    [
+      "Language of instruction",
+      `<table>${row("Language of instruction", "English")}</table>`,
+      "English",
+      "TD",
+    ],
+    [
+      "Lecture languages",
+      `<table>${row("Teaching language", "English")}</table>`,
+      "English",
+      "TD",
+    ],
+    [
+      "Teaching language",
+      "<dl><div><dt>Lecture language</dt><dd>English</dd></div></dl>",
+      "English",
+      "DD",
+    ],
+    [
+      "Lecture language",
+      '<div><table><tr><td><div class="row_header">Teaching language</div><div>English</div></td></tr></table></div>',
+      "English",
+      "TD",
+    ],
+    ["Teaching language", "<p>Teaching language: English</p>", "English", "P"],
+    [
+      "Learning outcomes",
+      `<div><p>${firstOutcome}</p><p>${secondOutcome}</p></div>`,
+      `${firstOutcome}\n${secondOutcome}`,
+      "DIV",
+    ],
+    [
+      "Learning outcomes",
+      `<p><span aria-hidden="true">→</span> ${firstOutcome}</p>`,
+      `→ ${firstOutcome}`,
+      "P",
+    ],
+    [
+      "Course’s learning outcomes",
+      `<ul><li>${firstOutcome}</li><li>${secondOutcome}</li></ul>`,
+      `${firstOutcome}\n${secondOutcome}`,
+      "UL",
+    ],
+  ] as const)(
+    "keeps a local %s value with its original citation in %s",
+    async (heading, body, literal, tag) => {
+      const language = literal === "English";
+      const staff = `<section>${staffTitle}<p>MARKER</p></section>`;
+      const peers =
+        (language ? "" : `<section>${offer}</section>`) +
+        `<aside>${contents}</aside>`;
+      for (const rank of ["h2", "h6"]) {
+        const chapter = `<article><div>${wrap(rank, heading)}${body}</div></article>`;
+        for (const layout of [
+          staff + chapter + peers,
+          peers + staff + chapter,
+          chapter + staff + peers,
+        ]) {
+          const { result, text, input } = await checkLayout(layout);
+          expect(result.qualityReport.reasons).toEqual([]);
+          expect(result.fields.languages).toEqual(["English"]);
+          expect(result.fields.learningOutcomes).toBe(
+            language ? null : literal,
+          );
+          expect(text).toContain(literal);
+          const quotes = result.fragments.filter(
+            (f) => f.field === (language ? "languages" : "learningOutcomes"),
+          );
+          expect(quotes.map((f) => f.text)).toEqual([literal]);
+          const original = parse(
+            serialize(parseHtml(new TextDecoder().decode(input.bytes))),
+          );
+          for (const { locator } of quotes) {
+            expect(locator.section).toBe(heading);
+            const section = result.document.sections.find(
+              (s) => s.heading === heading,
+            );
+            expect(
+              section?.text.slice(locator.startOffset, locator.endOffset),
+            ).toBe(literal);
+            const nodes = original.querySelectorAll(locator.selector ?? "");
+            expect(nodes).toHaveLength(1);
+            const value = language ? nodes[0] : nodes[0]?.nextElementSibling;
+            expect(value?.tagName).toBe(tag);
+            if (language) {
+              expect(value?.text).toContain(literal);
+            } else
+              expect(
+                literal.includes("\n")
+                  ? value?.children.map((child) => child.text).join("\n")
+                  : value?.text,
+              ).toBe(literal);
+          }
+        }
+      }
+    },
+  );
+
   it.each([
     ["empty heading", `<div>${emptyTitle}</div>${availability}`],
     [
@@ -2873,6 +2976,14 @@ describe("FU-10 · staff heading boundaries", () => {
       `<h3 hidden>Learning outcomes</h3><p>Unrelated prose.</p>${period}`,
     ],
     [
+      "hidden heading text",
+      `<h3><span hidden>Learning outcomes</span></h3><p>Unrelated prose.</p>${period}`,
+    ],
+    [
+      "nested custom heading",
+      `${emptyTitle}${custom("Availability", "<p>MARKER</p>")}${period}`,
+    ],
+    [
       "hidden code label",
       list("SYN-GA-88", "English").replace("<dt>", "<dt hidden>"),
     ],
@@ -2881,6 +2992,38 @@ describe("FU-10 · staff heading boundaries", () => {
       `<dl><dt>Course code</dt><dd>SYN-GA-88</dd><div><blockquote><dt>Teaching language</dt><dd>English</dd></blockquote></div><dt>Period</dt><dd>MARKER</dd></dl>`,
     ],
     ["empty blocks", `${emptyTitle}<div><p><br></p></div>${period}`],
+    [
+      "staff lines",
+      `${emptyTitle}<div><p>Course Lecturer(s)</p><p>MARKER</p></div>${period}`,
+    ],
+    [
+      "split staff role",
+      `${emptyTitle}<div><p>Chair of the</p><p>Programme Board</p><p>MARKER</p></div>${period}`,
+    ],
+    [
+      "empty language definition",
+      `<h3>Teaching language</h3><dl><dt>Teaching language</dt><dd></dd><dd>English</dd></dl>${period}`,
+    ],
+    [
+      "split period",
+      `${emptyTitle}<div><p>Semester</p><p>MARKER</p></div>${period}`,
+    ],
+    [
+      "decorated empty language",
+      `<h3>Teaching language</h3><table>${row("Lecture languages", "<span hidden>English</span>")}</table>${period}`,
+    ],
+    [
+      "shifted language",
+      `<h3>Teaching language</h3><table><tr><th>Teaching language</th><td></td><td>English</td></tr></table>${period}`,
+    ],
+    [
+      "staff language",
+      `<h3>Teaching language</h3><table>${row("Lecture languages", "MARKER")}</table>${period}`,
+    ],
+    [
+      "different language field",
+      `<h3>Teaching language</h3><table>${row("Semester", "English")}</table>${period}`,
+    ],
     [
       "decoration",
       `${emptyTitle}<p><span aria-hidden="true">Icon</span></p>${period}`,
@@ -2973,15 +3116,22 @@ describe("FU-10 · staff heading boundaries", () => {
     "retains an academic table with local data after staff and header %s",
     async (header) => {
       const outcome = "Explain an invariant for the example.";
-      const chapter = `<article>${emptyTitle}<table>${header}
-        <tr><td>1.</td><td>${outcome}</td></tr></table></article>`;
-      const { result, text } = await checkLayout(
-        `<section>${staffTitle}<p>MARKER</p></section>${chapter}
-         <aside>${offer}</aside><section>${contents}</section>`,
-      );
-      expect(result.fields.learningOutcomes).toContain(outcome);
-      expect(result.qualityReport.reasons).toEqual([]);
-      expect(text).toContain(outcome);
+      for (const cell of [
+        outcome,
+        `<p>${outcome}</p><p>${secondOutcome}</p>`,
+      ]) {
+        const chapter = `<article>${emptyTitle}<table>${header}
+          <tr><td>1.</td><td>${cell}</td></tr></table></article>`;
+        const { result, text } = await checkLayout(
+          `<section>${staffTitle}<p>MARKER</p></section>${chapter}
+           <aside>${offer}</aside><section>${contents}</section>`,
+        );
+        const expected =
+          cell === outcome ? outcome : `${outcome}\n${secondOutcome}`;
+        expect(result.fields.learningOutcomes).toContain(expected);
+        expect(result.qualityReport.reasons).toEqual([]);
+        expect(text).toContain(expected);
+      }
     },
   );
 
@@ -3031,6 +3181,8 @@ describe("FU-10 · staff heading boundaries", () => {
     "<p>—</p>",
     "<div><span></span></div>",
     "<table><tr><th>Course code</th></tr></table>",
+    '<div><p><span aria-hidden="true">→</span></p><p>—</p></div>',
+    `<table>${row("Learning outcomes", "")}</table>`,
   ])(
     "does not let a title with %s end an enclosing language offer",
     async (body) => {
