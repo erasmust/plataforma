@@ -75,7 +75,8 @@ const GUARDED_CONDITION = new RegExp(
 
 // Capitalised German nouns inside staff lists are indistinguishable from
 // names by shape alone. Require a complete phrase of known academic terms.
-const TOPIC = /(?:Entwurfsmuster|Testverfahren|Datenmodelle|Algorithmen|Datenstrukturen)/;
+const TOPIC =
+  /(?:Entwurfsmuster|Testverfahren|Datenmodelle|Algorithmen|Datenstrukturen)/;
 const ACADEMIC_TOPICS = new RegExp(
   String.raw`^${TOPIC.source}(?:, ${TOPIC.source})* und ${TOPIC.source}\.$`,
 );
@@ -108,6 +109,14 @@ function dedicatedLanguage(value: string) {
   return languageNames.has(word.toLowerCase()) ? word : undefined;
 }
 
+// Punctuation within a condition can be an abbreviation at a line break.
+function openCondition(before: string) {
+  const lead = LANGUAGE_CONDITION.exec(before);
+  if (!lead) return;
+  const tail = before.slice(lead.index).trimEnd();
+  if (!/[.!?]$/.test(tail) || /(?:\p{L}\.){2,}$/u.test(tail)) return lead.index;
+}
+
 // A label inside a sentence can be part of a question, example or condition.
 // Require a real boundary before it, preserving the whole lead-in otherwise.
 function startsStatement(heading: string | null, before: string) {
@@ -123,29 +132,42 @@ function startsStatement(heading: string | null, before: string) {
 
 function continuesStatement(rest: string) {
   if (!rest) return false;
-  // A change of language can be a new sentence, including after a page break.
+  // Resolve an explicit alternative even in a sentence of its own.
+  const alternative =
+    /\b(?:it|sie)\s+(?:switches|changes|wechselt|(?:may|can)\s+(?:also\s+)?be|is|ist)\b/i;
+  const language = /\b(?:English|German|Deutsch|Englisch|GER|ENG)\b/i;
   if (
-    /\b(?:switch(?:es)?|wechselt|wechseln|instead|otherwise|alternativ(?:ely)?|sonst|andernfalls)\b/i.test(
-      rest,
-    ) ||
-    (/\b(?:English|German|Deutsch|Englisch)\b/i.test(rest) &&
-      LANGUAGE_QUALIFIER.test(rest))
+    alternative.test(rest) &&
+    (language.test(rest) || LANGUAGE_QUALIFIER.test(rest))
+  )
+    return true;
+  if (
+    language.test(rest) &&
+    /\b(?:used|taught|instead|wechselt|unterrichtet|stattdessen)\b/i.test(rest)
   )
     return true;
   if (LANGUAGE_CONDITION.exec(rest)?.index !== 0) return false;
   // A complete independent clause can qualify another academic activity.
-  return !/,\s+(?:(?:the|die|das)\s+)?(?:labs?|laboratory|exercises?|practicals?|exam|Praktikum|Übungen|Klausur)\b/i.test(
-    rest,
+  return (
+    language.test(rest) ||
+    !/,\s+(?:(?:the|die|das)\s+)?(?:labs?|laboratory|exercises?|practicals?|seminars?|exam|Praktikum|Übungen|Klausur)\b/i.test(
+      rest,
+    )
   );
 }
 
-function selectLanguages(heading: string | null, text: string) {
+function selectLanguages(
+  heading: string | null,
+  text: string,
+  nextHeading?: string | null,
+) {
   let previousLabel = 0;
   const starts = Array.from(text.matchAll(LANGUAGE_START), (match) => {
     const before = text.slice(previousLabel, match.index);
-    const qualified = !startsStatement(heading, before);
+    const lead = openCondition(before);
+    const qualified = lead !== undefined || !startsStatement(heading, before);
     const startOffset = qualified
-      ? previousLabel + before.length - before.trimStart().length
+      ? previousLabel + (lead ?? before.length - before.trimStart().length)
       : match.index;
     previousLabel = match.index + match[0].length;
     return { startOffset, afterLabel: previousLabel, qualified };
@@ -157,6 +179,18 @@ function selectLanguages(heading: string | null, text: string) {
   )
     starts.unshift({ startOffset: 0, afterLabel: 0, qualified: false });
 
+  // The parser puts a dedicated German field in its own section. Cite a
+  // preceding open condition where it appears, never across that boundary.
+  if (
+    !starts.length &&
+    nextHeading &&
+    GERMAN_LANGUAGE_HEADING.test(nextHeading)
+  ) {
+    const lead = openCondition(text);
+    if (lead !== undefined)
+      return [{ startOffset: lead, endOffset: text.length }];
+  }
+
   return starts.map(({ startOffset, afterLabel, qualified }, index) => {
     const body = text
       .slice(afterLabel, starts[index + 1]?.startOffset)
@@ -165,11 +199,22 @@ function selectLanguages(heading: string | null, text: string) {
       afterLabel === startOffset
         ? /^\s*/.exec(body)?.[0]
         : LANGUAGE_PREFIX.exec(body)?.[0];
-    if (!qualified && prefix !== undefined && !LANGUAGE_QUALIFIER.test(prefix)) {
+    if (
+      !qualified &&
+      prefix !== undefined &&
+      !LANGUAGE_QUALIFIER.test(prefix)
+    ) {
       const raw = body.slice(prefix.length);
       const dedicated = afterLabel === startOffset || prefix.includes(":");
-      const token = LANGUAGE_VALUE.exec(raw)?.[0] ?? (dedicated ? dedicatedLanguage(raw) : undefined);
-      if (!token) return { startOffset, endOffset: afterLabel + body.length };
+      const token =
+        LANGUAGE_VALUE.exec(raw)?.[0] ??
+        (dedicated ? dedicatedLanguage(raw) : undefined);
+      if (
+        !token ||
+        (/\b(?:may|can)\s+be\b/i.test(prefix) &&
+          !/\b(?:or|oder)\b/i.test(token))
+      )
+        return { startOffset, endOffset: afterLabel + body.length };
       const start = afterLabel + prefix.length;
       const end = start + token.length;
       const suffix = body.slice(prefix.length + token.length);

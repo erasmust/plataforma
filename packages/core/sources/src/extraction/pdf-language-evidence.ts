@@ -43,7 +43,7 @@ export function resolvePdfLanguages(
       index++;
     }
     const text = pages.map((s) => s.text).join("\n");
-    const declarations = select(first.heading, text);
+    const declarations = select(first.heading, text, sections[index]?.heading);
     if (!declarations.length) continue;
 
     let offset = 0;
