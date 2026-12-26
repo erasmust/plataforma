@@ -11,7 +11,7 @@ import {
 import { listFragmentsByIds } from "@ea/sources";
 import { createTranslator } from "next-intl";
 import messages from "../../../../messages/es.json";
-import { planAddBlock } from "./add-block";
+import { planAddBlocks } from "./add-block";
 import { attributeProposal } from "./honest-status-service";
 import { buildProposalSeed } from "./proposal-seed";
 
@@ -27,6 +27,8 @@ import { buildProposalSeed } from "./proposal-seed";
 export type AddBlockInput = {
   analysisId: string;
   blockId: string;
+  /** More blocks of the same analysis, saved together or not at all. */
+  alsoBlockIds: string[];
   /** Revision of the draft the student saw; absent when there was none. */
   expectedRevision: number | null;
   /** Blocks the student agreed to replace after an overlap warning. */
@@ -54,6 +56,11 @@ export type AddBlockResult =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const isIdList = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.length <= 50 &&
+  value.every((id) => typeof id === "string" && id.length <= 100);
+
 /** Strict reading of the request body: nothing else is accepted. */
 export function parseAddBlockInput(body: unknown): AddBlockInput | null {
   if (typeof body !== "object" || body === null || Array.isArray(body))
@@ -61,6 +68,7 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
   const allowed = new Set([
     "analysisId",
     "blockId",
+    "alsoBlockIds",
     "expectedRevision",
     "replaceBlockIds",
   ]);
@@ -82,17 +90,14 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
   )
     return null;
   const replace = b.replaceBlockIds ?? [];
-  if (
-    !Array.isArray(replace) ||
-    replace.length > 50 ||
-    replace.some((id) => typeof id !== "string" || id.length > 100)
-  )
-    return null;
+  const also = b.alsoBlockIds ?? [];
+  if (!isIdList(replace) || !isIdList(also)) return null;
   return {
     analysisId: b.analysisId,
     blockId: b.blockId,
+    alsoBlockIds: also,
     expectedRevision: revision as number | null,
-    replaceBlockIds: replace as string[],
+    replaceBlockIds: replace,
   };
 }
 
@@ -127,26 +132,35 @@ export async function addAnalysisBlockToDraft(
     analysis.originInstitutionId !== context.institutionId
   )
     return { ok: false, error: "not_ready" };
-  const source = analysis.blocks.find((b) => b.id === input.blockId);
-  if (!source) return { ok: false, error: "invalid" };
+  const wanted = [...new Set([input.blockId, ...input.alsoBlockIds])];
+  const sources = wanted.flatMap(
+    (id) => analysis.blocks.find((b) => b.id === id) ?? [],
+  );
+  if (sources.length !== wanted.length) return { ok: false, error: "invalid" };
 
   const [editions, fragments] = await Promise.all([
-    listEditionSnapshotsByIds([
-      ...source.originCourseEditionIds,
-      ...source.destinationCourseEditionIds,
-    ]),
-    listFragmentsByIds(source.claims.map((c) => c.fragmentId)),
+    listEditionSnapshotsByIds(
+      sources.flatMap((b) => [
+        ...b.originCourseEditionIds,
+        ...b.destinationCourseEditionIds,
+      ]),
+    ),
+    listFragmentsByIds(
+      sources.flatMap((b) => b.claims.map((c) => c.fragmentId)),
+    ),
   ]);
   // Same mapping as a draft created from the analysis: exact editions,
   // honest status, rule references and only quotes with a public source.
   const seed = buildProposalSeed(
-    { ...analysis, blocks: [source], doubts: [] },
+    { ...analysis, blocks: sources, doubts: [] },
     editions,
     fragments,
   );
-  const block = seed.blocks[0];
   // Without an evaluation there is nothing to propose yet (canvas InicioV2).
-  if (!block || block.status === "sin_evaluar")
+  if (
+    seed.blocks.length !== wanted.length ||
+    seed.blocks.some((b) => b.status === "sin_evaluar")
+  )
     return { ok: false, error: "not_ready" };
 
   const draft =
@@ -160,11 +174,7 @@ export async function addAnalysisBlockToDraft(
       currentRevision: draft?.revision ?? 0,
     };
 
-  const plan = planAddBlock(
-    draft,
-    { block, doubts: seed.doubts },
-    input.replaceBlockIds,
-  );
+  const plan = planAddBlocks(draft, seed, input.replaceBlockIds);
   if (plan.kind === "already_included" && draft)
     return {
       ok: true,
