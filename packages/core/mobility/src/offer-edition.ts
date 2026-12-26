@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { EditionSnapshotRecord } from "@ea/catalog";
+import { isCanonicalAcademicYear } from "@ea/institutions";
 import {
   createIndexedOfferConditionsVerifier,
   type OfferConditionReview,
@@ -15,8 +16,10 @@ import {
   type AssertionEvidenceRef,
   type CaptureIndex,
   indexCaptures,
+  isSafeCitationText,
   lookupUniqueCapture,
   type PublicSourceCaptureRecord,
+  type PublicSourceFragment,
   safeIdentifier,
   verifyIndexedAssertion,
 } from "./reviewed-assertion.ts";
@@ -37,12 +40,18 @@ const versionFields = [
 ] as const;
 type GuideVersion = Pick<EditionSnapshotRecord, (typeof versionFields)[number]>;
 
+// Closed formats for the synthetic trial only. A review cannot define new ones.
+const trialCodeLabels = ["Código", "Clave"] as const;
+type GuideCitation = AssertionEvidenceRef & {
+  codeLabel?: (typeof trialCodeLabels)[number];
+};
+
 // Read the publication and its replacement independently of the candidates.
 // A missing successor in a selection says nothing about current publication.
 type Publication = {
   version: GuideVersion;
   supersededByEditionId: string | null;
-  citation: AssertionEvidenceRef | null;
+  citation: GuideCitation | null;
 };
 
 // Editorial decision for this specific version of both the offer and the guide.
@@ -90,7 +99,11 @@ function declaration({ reference, citation }: LinkReview) {
   ]);
 }
 
-function ownsFragments(version: GuideVersion, index: CaptureIndex) {
+function ownsFragments(
+  version: GuideVersion,
+  citation: GuideCitation,
+  index: CaptureIndex,
+) {
   for (const [field, ids] of Object.entries(version.fieldFragmentRefs)) {
     if (!ids.length || new Set(ids).size !== ids.length) return false;
     for (const id of ids) {
@@ -102,23 +115,66 @@ function ownsFragments(version: GuideVersion, index: CaptureIndex) {
         match.fragment.field !== field
       )
         return false;
+      if (
+        (field === "code" || field === "title") &&
+        !matchesGuideValue(version, field, match.fragment, citation)
+      )
+        return false;
     }
   }
   return true;
 }
 
-function checkGuide(
-  edition: GuideVersion,
+function matchesGuideValue(
+  version: GuideVersion,
+  field: "title" | "code",
+  fragment: PublicSourceFragment,
+  citation: GuideCitation,
+) {
+  const value = version[field];
+  if (!safeIdentifier(fragment.id) || !isSafeCitationText(value)) return false;
+  if (fragment.text === value) return true;
+  // Corroboration must fit a trial format. Citing it also requires the
+  // review to name that exact format.
+  return (
+    field === "code" &&
+    trialCodeLabels.some(
+      (label) =>
+        (fragment.id !== citation.fragmentId || citation.codeLabel === label) &&
+        fragment.text === `${label} ${value}.`,
+    )
+  );
+}
+
+function validGuideYear({ academicYear }: GuideVersion) {
+  return (
+    typeof academicYear === "string" && isCanonicalAcademicYear(academicYear)
+  );
+}
+
+function checkPublication(
   publication: Publication,
+  candidate: GuideVersion | null | undefined,
   index: CaptureIndex,
 ) {
   const { version, citation } = publication;
+  // An owner may be outside the selection. A supplied candidate must be
+  // unique and match the entire published version, even for another year.
+  if (
+    !validGuideYear(version) ||
+    candidate === null ||
+    (candidate &&
+      versionFields.some(
+        (key) => !isDeepStrictEqual(version[key], candidate[key]),
+      ))
+  )
+    return pending("guide_edition_mismatch");
   if (
     version.status !== "published" ||
     !(version.publishedAt instanceof Date) ||
     !Number.isFinite(version.publishedAt.getTime()) ||
     !safeIdentifier(version.courseId) ||
-    versionFields.some((key) => !isDeepStrictEqual(version[key], edition[key]))
+    !safeIdentifier(version.editionId)
   )
     return pending("guide_edition_mismatch");
   if (publication.supersededByEditionId !== null)
@@ -141,13 +197,26 @@ function checkGuide(
   if (
     (field !== "code" && field !== "title") ||
     !version.fieldFragmentRefs[field]?.includes(citation.fragmentId) ||
-    !ownsFragments(version, index)
+    !ownsFragments(version, citation, index)
   )
     return pending("guide_fragment_mismatch");
-  return result;
+  return { ...result, record: capture.record };
 }
 
-function indexEditions(data: OfferEditionData) {
+function indexGuideOwners(publications: readonly Publication[]) {
+  const owners = new Map<string, Publication | null>();
+  for (const publication of publications) {
+    const { code, title } = publication.version.fieldFragmentRefs;
+    const ids = new Set([...(code ?? []), ...(title ?? [])]);
+    if (publication.citation) ids.add(publication.citation.fragmentId);
+    for (const id of ids) {
+      owners.set(id, owners.has(id) ? null : publication);
+    }
+  }
+  return owners;
+}
+
+function indexEditions(data: OfferEditionData, index: CaptureIndex) {
   const editions = uniqueBy(structuredClone(data.editions), (e) =>
     e.editionId.toLowerCase(),
   );
@@ -162,8 +231,45 @@ function indexEditions(data: OfferEditionData) {
     ),
     courseYear,
   );
+  const byFragment = indexGuideOwners(publications);
+  const coverage = new Map<string, boolean>();
+
+  // Both fields must be accounted for, even outside the selection. Repeated
+  // fragments may belong to one publication, never to competing versions.
+  function coversIdentity(
+    record: PublicSourceCaptureRecord,
+    checked: Publication,
+  ) {
+    const cached = coverage.get(record.extractionId);
+    if (cached !== undefined) return cached;
+    const ownersByCourseYear = new Map<string, Publication>();
+    const complete = record.fragments.every((fragment) => {
+      if (fragment.field !== "code" && fragment.field !== "title") return true;
+      const owner = byFragment.get(fragment.id);
+      if (!owner) return false;
+      const { version } = owner;
+      const key = courseYear(owner);
+      const previous = ownersByCourseYear.get(key);
+      if (previous) return previous === owner;
+      const id = version.editionId.toLowerCase();
+      if (
+        published.get(id) !== owner ||
+        current.get(key) !== owner ||
+        (owner !== checked &&
+          checkPublication(owner, editions.get(id), index).status !==
+            "accredited")
+      )
+        return false;
+      ownersByCourseYear.set(key, owner);
+      return true;
+    });
+    coverage.set(record.extractionId, complete);
+    return complete;
+  }
+
   const links = structuredClone(data.links);
   return {
+    coversIdentity,
     editions,
     published,
     current,
@@ -232,10 +338,7 @@ function resolveEdition(
   if (linked.status !== "accredited" && linked.reason !== "guide_year_mismatch")
     return linked;
   if (
-    !offerScopeKey({
-      ...offer.reference.scope,
-      academicYear: edition.academicYear,
-    }) ||
+    !validGuideYear(edition) ||
     edition.institutionId !== offer.reference.scope.destinationInstitutionId
   )
     return pending("guide_edition_mismatch");
@@ -244,8 +347,10 @@ function resolveEdition(
   if (!publication) return pending("missing_publication");
   if (rows.current.get(courseYear(publication)) === null)
     return pending("ambiguous_publication");
-  const guide = checkGuide(edition, publication, index);
+  const guide = checkPublication(publication, edition, index);
   if (guide.status !== "accredited") return guide;
+  if (!rows.coversIdentity(guide.record, publication))
+    return pending("guide_fragment_mismatch");
   if (linked.status !== "accredited")
     return { ...linked, guideCitation: guide.citation };
   return {
@@ -259,7 +364,7 @@ function resolveEdition(
 export function createOfferEditionVerifier(data: OfferEditionData) {
   const index = indexCaptures(data.captures);
   const verify = createIndexedOfferConditionsVerifier(data.conditions, index);
-  const rows = indexEditions(data);
+  const rows = indexEditions(data, index);
   return (scope: OfferScope, current: Omit<OfferScopeData, "claims">) => {
     const offer = verify(scope, current);
     if (offer.status !== "accredited") return offer;
