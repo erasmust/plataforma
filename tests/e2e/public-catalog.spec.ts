@@ -11,7 +11,11 @@ test("a student can return to their area from the public catalog", async ({
 }) => {
   await signUpAndVerify(page, newEmail());
   await page.goto("/catalogo");
-  const link = page.getByRole("link", { name: "Volver a mi área" });
+  const menu = page.getByRole("navigation", { name: "Principal" });
+  await expect(
+    menu.getByRole("link", { name: "Fuentes", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  const link = menu.getByRole("link", { name: "Inicio", exact: true });
   await expect(link).toHaveAttribute("href", "/estudiante");
   await link.click();
   await expect(page).toHaveURL("/estudiante");
@@ -32,9 +36,11 @@ test("a visitor can browse current editions and their original guides", async ({
     await expect(
       page.getByRole("heading", { name: heading, level: 1, exact: true }),
     ).toBeVisible();
+    await expect(page.getByRole("banner")).toHaveCount(1);
     await expect(
-      page.getByRole("link", { name: "Volver a mi área" }),
+      page.getByRole("navigation", { name: "Principal" }),
     ).toHaveCount(0);
+    await expect(page.locator('a[href^="/estudiante"]')).toHaveCount(0);
     const { violations } = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
@@ -62,7 +68,7 @@ test("a visitor can browse current editions and their original guides", async ({
       item.getByText("Primer semestre", { exact: true }),
     ).toBeVisible();
     await expect(item.getByText("English", { exact: true })).toBeVisible();
-    await expect(item.getByText("2026-27", { exact: true })).toBeVisible();
+    await expect(item.getByText("2026/27", { exact: true })).toBeVisible();
     const captureDate = item.locator("time");
     await expect(captureDate).toHaveText(
       index === 0 ? "11 de septiembre de 2026" : "12 de septiembre de 2026",

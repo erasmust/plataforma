@@ -11,6 +11,7 @@ import { cn } from "../../../lib/utils";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
 import {
+  ACCOUNT_SECURITY_PATH,
   isNavItemActive,
   STUDENT_BAR_KEYS,
   STUDENT_CONTEXT_PATH,
@@ -80,6 +81,17 @@ const ICONS: Record<StudentNavKey, ReactNode> = {
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+/** Row of the menu: a bordered surface marks the open one. */
+function rowClass(active: boolean): string {
+  return cn(
+    "flex items-center gap-3 rounded-md border px-2.5 text-sm transition-colors",
+    FOCUS,
+    active
+      ? "border-border bg-surface font-bold text-accent-text"
+      : "border-transparent font-semibold text-muted-foreground hover:bg-surface hover:text-foreground",
+  );
+}
+
 type SidebarProps = {
   context: StudentContextSummary | null;
   navigation: readonly StudentNavItem[];
@@ -89,30 +101,30 @@ function SidebarContent({
   context,
   navigation,
   pathname,
-  onNavigate,
+  onClose,
 }: SidebarProps & {
   pathname: string;
-  onNavigate?: () => void;
+  /** Only in the drawer: closes it, also after choosing a page. */
+  onClose?: () => void;
 }) {
   const t = useTranslations("StudentShell");
   const contextActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
+  const securityActive = isNavItemActive(pathname, ACCOUNT_SECURITY_PATH);
   const sections = navigation.filter((item) => !item.parent);
 
   function link(item: StudentNavItem) {
-    const active = isNavItemActive(pathname, item.href);
+    const onPage = isNavItemActive(pathname, item.href);
+    const active =
+      onPage || (item.root ? isNavItemActive(pathname, item.root) : false);
     const open = sectionCurrent(pathname, item, navigation) !== undefined;
     return (
       <Link
         href={item.href}
-        onNavigate={onNavigate}
-        aria-current={active ? "page" : undefined}
+        onNavigate={onClose}
+        aria-current={onPage ? "page" : active ? "true" : undefined}
         className={cn(
-          "flex items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
-          FOCUS,
+          rowClass(active),
           item.parent ? "min-h-11 lg:min-h-9" : "min-h-11 lg:min-h-10",
-          active
-            ? "bg-surface font-bold text-accent-text shadow-[inset_0_0_0_1px_var(--brand-border)]"
-            : "font-semibold text-muted-foreground hover:bg-surface hover:text-foreground",
           !active && open && "text-foreground",
         )}
       >
@@ -123,16 +135,52 @@ function SidebarContent({
   }
 
   return (
-    <div className="flex min-h-full flex-col gap-5 px-3 pt-5 pb-5">
-      <Link
-        href={STUDENT_HOME_PATH}
-        onNavigate={onNavigate}
-        className={cn("self-start rounded-md px-2", FOCUS)}
-      >
-        <Logotipo label={t("logoLabel")} width={136} height={34} />
-      </Link>
+    <div
+      className={cn(
+        "flex min-h-full flex-col px-3 pb-5",
+        onClose ? "gap-3 pt-2" : "gap-5 pt-5",
+      )}
+    >
+      {/* The close button goes first, so the drawer opens with the focus on it. */}
+      <div className="flex flex-row-reverse items-center justify-between">
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className={cn(
+              "flex size-11 items-center justify-center rounded-md hover:bg-surface",
+              FOCUS,
+            )}
+          >
+            <span className="sr-only">{t("closeMenu")}</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+            </svg>
+          </button>
+        ) : null}
+        <Link
+          href={STUDENT_HOME_PATH}
+          onNavigate={onClose}
+          className={cn(
+            "mr-auto flex items-center rounded-md px-2",
+            onClose && "min-h-11",
+            FOCUS,
+          )}
+        >
+          <Logotipo label={t("logoLabel")} width={136} height={34} />
+        </Link>
+      </div>
 
-      {onNavigate ? null : <CommandTrigger rail />}
+      {onClose ? null : <CommandTrigger />}
 
       <nav aria-label={t("navLabel")}>
         <ul className="flex flex-col gap-0.5">
@@ -159,7 +207,7 @@ function SidebarContent({
       <div className="mt-auto flex flex-col gap-4">
         <Link
           href={STUDENT_CONTEXT_PATH}
-          onNavigate={onNavigate}
+          onNavigate={onClose}
           aria-current={contextActive ? "page" : undefined}
           className={cn(
             "flex flex-col gap-0.5 rounded-lg border bg-surface px-3 py-2.5 text-foreground transition-colors hover:border-border-strong",
@@ -195,12 +243,10 @@ function SidebarContent({
         <ThemeToggle />
         <div className="flex flex-col gap-2">
           <Link
-            href="/cuenta/seguridad"
-            onNavigate={onNavigate}
-            className={cn(
-              "flex min-h-11 items-center rounded-md px-2.5 text-sm font-semibold text-muted-foreground hover:bg-surface hover:text-foreground lg:min-h-9",
-              FOCUS,
-            )}
+            href={ACCOUNT_SECURITY_PATH}
+            onNavigate={onClose}
+            aria-current={securityActive ? "page" : undefined}
+            className={cn(rowClass(securityActive), "min-h-11 lg:min-h-9")}
           >
             {t("accountSecurity")}
           </Link>
@@ -291,9 +337,7 @@ export function StudentSidebar(props: SidebarProps) {
       // Hiding a modal with CSS alone leaves the rest of the page inert.
       if (desktop.clientWidth) {
         panel.close();
-        desktop
-          .querySelector<HTMLAnchorElement>('a[aria-current="page"]')
-          ?.focus();
+        desktop.querySelector<HTMLAnchorElement>("a[aria-current]")?.focus();
         return;
       }
 
@@ -334,7 +378,7 @@ export function StudentSidebar(props: SidebarProps) {
       <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background px-4 py-1.5 lg:hidden">
         <Link
           href={STUDENT_HOME_PATH}
-          className="rounded-md text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className={cn("flex min-h-11 items-center rounded-md", FOCUS)}
         >
           <Logotipo label={t("logoLabel")} width={128} height={32} />
         </Link>
@@ -361,31 +405,10 @@ export function StudentSidebar(props: SidebarProps) {
         }}
         className="m-0 h-dvh max-h-none w-[min(320px,88vw)] max-w-none overflow-y-auto border-r bg-stone p-0 text-foreground backdrop:bg-black/40 lg:hidden"
       >
-        <div className="flex justify-end px-3 pt-3">
-          <button
-            type="button"
-            onClick={() => drawer.current?.close()}
-            className="flex size-11 items-center justify-center rounded-md hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <span className="sr-only">{t("closeMenu")}</span>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-            </svg>
-          </button>
-        </div>
         <SidebarContent
           {...props}
           pathname={pathname}
-          onNavigate={() => drawer.current?.close()}
+          onClose={() => drawer.current?.close()}
         />
       </dialog>
 

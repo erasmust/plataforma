@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   parseThemePreference,
@@ -5,6 +7,7 @@ import {
   THEME_STORAGE_KEY,
   themeAttributeFor,
 } from "../../../lib/theme";
+import { StatusIcon } from "../_home/status-icon";
 import { summarizeStudentContext } from "./context-summary";
 import {
   isNavItemActive,
@@ -57,6 +60,16 @@ describe("student navigation", () => {
       "true",
       undefined,
     ]);
+    const sources = (pathname: string, degreePath?: string) => {
+      const all = studentNavigation(degreePath);
+      const section = all.find((item) => item.key === "sources");
+      return section && sectionCurrent(pathname, section, all);
+    };
+    expect(sources("/catalogo")).toBe("page");
+    expect(sources("/catalogo/i1/d1", "/catalogo/i1/d1")).toBe("page");
+    expect(sources("/catalogo", "/catalogo/i1/d1")).toBe("true");
+    expect(sources("/catalogo/i2", "/catalogo/i1/d1")).toBe("true");
+    expect(sources("/catalogos", "/catalogo/i1/d1")).toBeUndefined();
     expect(current("/estudiante/contexto")).toEqual([
       undefined,
       undefined,
@@ -97,6 +110,23 @@ describe("student navigation", () => {
     expect(isWideStudentPage("/estudiante/comparar")).toBe(true);
     expect(isWideStudentPage("/estudiante/propuestas/abc")).toBe(true);
     expect(isWideStudentPage("/estudiante/propuestas")).toBe(false);
+  });
+});
+
+describe("status icons", () => {
+  it("draws «A revisar» unlike any other status", () => {
+    const draw = (status: Parameters<typeof StatusIcon>[0]["status"]) =>
+      renderToStaticMarkup(createElement(StatusIcon, { status }));
+    for (const other of [
+      "recomendada",
+      "condicional",
+      "sin_evaluar",
+      "sin_cubrir",
+      "sin_analisis",
+      "analizando",
+      "fallido",
+    ] as const)
+      expect(draw("a_revisar")).not.toBe(draw(other));
   });
 });
 

@@ -1,0 +1,76 @@
+import { type Actor, authorize, GLOBAL_RESOURCE, getActor } from "@ea/identity";
+import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
+import { getStudentContext } from "@ea/mobility";
+import { headers } from "next/headers";
+import type { ReactNode } from "react";
+import { PublicFrame } from "../../../components/public-frame";
+import { CommandPaletteProvider } from "./command-palette";
+import {
+  type StudentContextSummary,
+  summarizeStudentContext,
+} from "./context-summary";
+import { studentNavigation } from "./navigation";
+import { StudentMain } from "./student-main";
+import { StudentSidebar } from "./student-sidebar";
+
+/**
+ * Reads the context shown in the sidebar. Access to each page is still
+ * decided by `requireAccess` in its page.tsx (layouts do not re-run on
+ * client navigation); here a visitor or a user without permission simply
+ * gets no summary.
+ */
+async function loadContextSummary(
+  actor: Actor,
+): Promise<StudentContextSummary | null> {
+  if (actor.kind !== "user") return null;
+  const result = await getStudentContext(actor);
+  if (!result.ok || !result.context) return null;
+  const { context } = result;
+  const [institutions, degree] = await Promise.all([
+    listInstitutionsByIds([context.institutionId]),
+    getPublicDegree(context.institutionId, context.degreeId),
+  ]);
+  return summarizeStudentContext(context, institutions[0], degree);
+}
+
+/** Menu, search and main landmark of the student area. */
+export async function StudentFrame({
+  actor,
+  children,
+}: {
+  actor: Actor;
+  children: ReactNode;
+}) {
+  const context = await loadContextSummary(actor);
+  const navigation = studentNavigation(context?.degreePath);
+  return (
+    <CommandPaletteProvider navigation={navigation}>
+      <div className="min-h-screen lg:flex">
+        <StudentSidebar context={context} navigation={navigation} />
+        <StudentMain
+          course={
+            context?.academicYear
+              ? { academicYear: context.academicYear, period: context.period }
+              : null
+          }
+        >
+          {children}
+        </StudentMain>
+      </div>
+    </CommandPaletteProvider>
+  );
+}
+
+/**
+ * Frame of the pages students share with other people: students keep their
+ * menu; visitors and people who are not students get the public header. It
+ * only chooses the frame: the page still checks its own access.
+ */
+export async function SharedPageFrame({ children }: { children: ReactNode }) {
+  const actor = await getActor(await headers());
+  return authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
+    <StudentFrame actor={actor}>{children}</StudentFrame>
+  ) : (
+    <PublicFrame>{children}</PublicFrame>
+  );
+}

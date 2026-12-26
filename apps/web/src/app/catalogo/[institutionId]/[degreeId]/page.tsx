@@ -51,7 +51,7 @@ export default async function CatalogDegreePage({
   params: Promise<{ institutionId: string; degreeId: string }>;
 }) {
   // Access and the 404 are decided before anything is streamed.
-  const actor = await requireAccess("catalog.public.read", "/catalogo");
+  await requireAccess("catalog.public.read", "/catalogo");
   const { institutionId, degreeId } = await params;
   const [degree, t] = await Promise.all([
     getPublicDegree(institutionId, degreeId),
@@ -62,7 +62,6 @@ export default async function CatalogDegreePage({
   return (
     <div className="space-y-8">
       <CatalogHeader
-        actor={actor}
         title={degree.name}
         parents={[
           { href: "/catalogo", name: t("title") },

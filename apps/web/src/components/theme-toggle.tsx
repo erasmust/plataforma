@@ -76,11 +76,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
         {t("themeLabel")}
       </legend>
       <div
-        className={
-          compact
-            ? "inline-grid grid-cols-3 gap-1 rounded-md border border-border-strong bg-background p-1"
-            : "grid grid-cols-3 gap-1 rounded-md bg-stone p-1"
-        }
+        className={`grid-cols-3 gap-1 rounded-md border bg-background p-1 ${compact ? "inline-grid border-border-strong" : "grid"}`}
       >
         {THEME_PREFERENCES.map((option) => {
           const id = `${name}-${option}`;
@@ -97,11 +93,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
               />
               <label
                 htmlFor={id}
-                className={
-                  compact
-                    ? "flex min-h-8 cursor-pointer items-center justify-center rounded-sm border border-transparent px-2.5 text-xs text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
-                    : "flex min-h-9 cursor-pointer items-center justify-center rounded-sm border border-transparent px-2 text-xs text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
-                }
+                className={`flex cursor-pointer items-center justify-center rounded-sm border border-transparent text-xs text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${compact ? "min-h-8 px-2.5" : "min-h-11 px-1.5 lg:min-h-8"}`}
               >
                 {t(LABEL_KEYS[option])}
               </label>

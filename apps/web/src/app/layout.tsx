@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Nunito_Sans } from "next/font/google";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { Logotipo } from "../components/brand/logotipo";
 import { SiteChrome } from "../components/site-chrome";
 import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
@@ -64,26 +62,7 @@ export default async function RootLayout({
           >
             {t("Layout.skipToContent")}
           </a>
-          <SiteChrome
-            header={
-              <header className="border-b">
-                <div className="mx-auto flex max-w-3xl items-center px-6 py-4">
-                  <Link
-                    href="/"
-                    className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <Logotipo
-                      label={t("Common.appName")}
-                      width={136}
-                      height={34}
-                    />
-                  </Link>
-                </div>
-              </header>
-            }
-          >
-            {children}
-          </SiteChrome>
+          <SiteChrome>{children}</SiteChrome>
         </NextIntlClientProvider>
       </body>
     </html>
