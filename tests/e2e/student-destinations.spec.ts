@@ -358,6 +358,12 @@ test("a result of another selection is not shown as the current fit (M6-20)", as
     "Este análisis es anterior a tu selección actual.",
   );
   await expect(bologna).not.toContainText(/Recomendada|Condicional|candidata/);
+  // Still running, but its result will not be of this selection.
+  await expect(
+    page
+      .getByRole("table", { name: "Destinos analizados" })
+      .getByRole("row", { name: /Łódź/ }),
+  ).toContainText("se pidió antes de tu selección actual");
   await expect(
     bologna.getByRole("link", { name: /^Ver el análisis anterior/ }),
   ).toHaveAttribute("href", /^\/estudiante\/analisis\/[^?]+$/);

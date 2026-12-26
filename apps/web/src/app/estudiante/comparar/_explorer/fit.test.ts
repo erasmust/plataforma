@@ -136,6 +136,25 @@ describe("courseFit (M6-20)", () => {
     ).toMatchObject({ status: "sin_cubrir", href: null });
   });
 
+  it("does not say a course added later is being analysed or failed", () => {
+    // Only «net» was chosen when the analysis was asked; then «os» came in.
+    const context = {
+      id: "ctx",
+      originCourseIds: ["net", "os"],
+      updatedAt: new Date("2026-12-09T10:00:00Z"),
+    };
+    for (const status of ["queued", "running", "failed"] as const) {
+      const fit = run({
+        context,
+        analyses: [analysis({ status, blocks: [] })],
+      });
+      expect(fit.byDestination.get("bo")).toMatchObject(
+        Array(2).fill({ status: "sin_analisis", previous: false, href: null }),
+      );
+      expect(fit.outdated.get("bo")).toBe("/estudiante/analisis/a1");
+    }
+  });
+
   it("shows no result while an analysis runs, fails or has no evaluation", () => {
     for (const status of ["queued", "running"] as const)
       expect(statuses({ analyses: [analysis({ status })] })).toEqual(

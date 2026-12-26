@@ -1,5 +1,6 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import { isOpenQuestion } from "../../_home/build-home";
+import { courseResult, isOutdated } from "../../_home/course-result";
 import type { CellStatus } from "../../_home/matrix";
 
 /**
@@ -29,7 +30,7 @@ export type CourseFit = {
   courses: FitCourse[];
   /** Cells in the order of `courses`; no entry without an analysis. */
   byDestination: ReadonlyMap<string, FitCell[]>;
-  /** Results older than the current selection: destination to its analysis. */
+  /** Attempts and results older than the current selection: destination to its analysis. */
   outdated: ReadonlyMap<string, string>;
 };
 
@@ -77,13 +78,6 @@ export type CourseFitInput = {
   evidence: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
-/** A result of the saved selection: nothing was saved after it ran (D20). */
-function isCurrent(a: Analysis, context: CourseFitInput["context"]) {
-  return a.contextId === context.id && context.updatedAt < a.createdAt;
-}
-const hasResult = (a: Analysis) =>
-  a.status === "completed" || a.status === "needs_review";
-
 export function courseFit(input: CourseFitInput): CourseFit {
   const { context } = input;
   const origin = new Map(input.originEditions.map((e) => [e.courseId, e]));
@@ -103,51 +97,53 @@ export function courseFit(input: CourseFitInput): CourseFit {
       needsReview: false,
       previous: false,
     };
-    if (a.status === "queued" || a.status === "running")
-      return { ...base, status: "analizando" };
-    if (a.status === "failed") return { ...base, status: "fallido" };
     const motor = (bloque: string) =>
       `/estudiante/analisis/${a.id}?${new URLSearchParams({ bloque })}`;
     const needsReview = a.status === "needs_review";
-    const block = a.blocks.find((b) =>
-      b.originCourseEditionIds.some(
-        (id) => editions.get(id)?.courseId === courseId,
-      ),
+    const result = courseResult(
+      a,
+      context,
+      courseId,
+      (id) => editions.get(id)?.courseId,
     );
-    // Computed for another selection: a way to the old result, never a fit.
-    if (!isCurrent(a, context))
-      return {
-        ...base,
-        status: "sin_analisis",
-        href: block ? motor(block.id) : null,
-        previous: block !== undefined,
-      };
-    if (block)
-      return {
-        ...base,
-        status: a.isPartial ? "sin_evaluar" : block.status,
-        href: motor(block.id),
-        titles: block.destinationCourseEditionIds.flatMap(
-          (id) => editions.get(id)?.title || [],
-        ),
-        doubts: a.isPartial ? 0 : block.doubts.filter(isOpenQuestion).length,
-        needsReview,
-      };
-    // «Sin candidata» is a result, so the analysis has to have read a guide of
-    // the course, by its own record: one published later proves nothing. And
-    // without the AI nothing was evaluated.
-    const read = a.inputEditionIds?.some(
-      (id) => editions.get(id)?.courseId === courseId,
-    );
-    if (!read) return { ...base, status: "sin_analisis" };
-    return {
-      ...base,
-      status: a.isPartial ? "sin_evaluar" : "sin_cubrir",
-      href: input.evidence.get(a.id)?.has(courseId)
-        ? motor(`curso-${courseId}`)
-        : null,
-      needsReview,
-    };
+    switch (result.kind) {
+      case "analizando":
+      case "fallido":
+        return { ...base, status: result.kind };
+      // A way to the old result, never a fit.
+      case "anterior":
+        return {
+          ...base,
+          status: "sin_analisis",
+          href: result.block ? motor(result.block.id) : null,
+          previous: result.block !== null,
+        };
+      case "bloque": {
+        const { block } = result;
+        return {
+          ...base,
+          status: a.isPartial ? "sin_evaluar" : block.status,
+          href: motor(block.id),
+          titles: block.destinationCourseEditionIds.flatMap(
+            (id) => editions.get(id)?.title || [],
+          ),
+          doubts: a.isPartial ? 0 : block.doubts.filter(isOpenQuestion).length,
+          needsReview,
+        };
+      }
+      case "sin_leer":
+        return { ...base, status: "sin_analisis" };
+      case "sin_evaluar":
+      case "sin_candidata":
+        return {
+          ...base,
+          status: result.kind === "sin_evaluar" ? "sin_evaluar" : "sin_cubrir",
+          href: input.evidence.get(a.id)?.has(courseId)
+            ? motor(`curso-${courseId}`)
+            : null,
+          needsReview,
+        };
+    }
   };
 
   return {
@@ -160,7 +156,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
     ),
     outdated: new Map(
       input.analyses
-        .filter((a) => hasResult(a) && !isCurrent(a, context))
+        .filter((a) => isOutdated(a, context))
         .map((a) => [
           a.destinationInstitutionId,
           `/estudiante/analisis/${a.id}`,

@@ -1,0 +1,66 @@
+import type { AnalysisDetailRecord } from "@ea/engine";
+
+/**
+ * What the latest analysis of a destination really says about one chosen
+ * course. The home and the Explorer read it here, so they never disagree:
+ *
+ * - an attempt older than the saved selection says nothing of it, finished or
+ *   not: a course added later is neither being analysed nor failed;
+ * - «sin candidata» is a result: the analysis has to have read a guide of the
+ *   course, by its own record (one published later proves nothing);
+ * - without the AI nothing was evaluated.
+ */
+
+type Analysis = Pick<
+  AnalysisDetailRecord,
+  "contextId" | "status" | "isPartial" | "createdAt" | "inputEditionIds"
+> & {
+  blocks: readonly Pick<
+    AnalysisDetailRecord["blocks"][number],
+    "originCourseEditionIds"
+  >[];
+};
+
+export type SavedSelection = { id: string; updatedAt: Date };
+
+export type CourseResult<Block> =
+  | { kind: "analizando" | "fallido" }
+  /** Computed before the saved selection; its block, if it had one. */
+  | { kind: "anterior"; block: Block | null }
+  | { kind: "bloque"; block: Block }
+  | { kind: "sin_candidata" }
+  /** No block, and the analysis ran without the AI. */
+  | { kind: "sin_evaluar" }
+  /** The analysis read no guide of the course: nothing is known. */
+  | { kind: "sin_leer" };
+
+/** Something was saved in the selection after the analysis was asked (D20). */
+export function isOutdated(
+  analysis: Pick<Analysis, "contextId" | "createdAt">,
+  selection: SavedSelection,
+): boolean {
+  return (
+    analysis.contextId !== selection.id ||
+    selection.updatedAt >= analysis.createdAt
+  );
+}
+
+export function courseResult<A extends Analysis>(
+  analysis: A,
+  selection: SavedSelection,
+  courseId: string,
+  /** Course of an edition, from the blocks' and the read editions. */
+  courseOf: (editionId: string) => string | undefined,
+): CourseResult<A["blocks"][number]> {
+  const isCourse = (id: string) => courseOf(id) === courseId;
+  const block =
+    analysis.blocks.find((b) => b.originCourseEditionIds.some(isCourse)) ??
+    null;
+  if (isOutdated(analysis, selection)) return { kind: "anterior", block };
+  if (analysis.status === "queued" || analysis.status === "running")
+    return { kind: "analizando" };
+  if (analysis.status === "failed") return { kind: "fallido" };
+  if (block) return { kind: "bloque", block };
+  if (!analysis.inputEditionIds?.some(isCourse)) return { kind: "sin_leer" };
+  return { kind: analysis.isPartial ? "sin_evaluar" : "sin_candidata" };
+}

@@ -35,8 +35,10 @@ export type HomeDestinationTotals = {
   recomendada: Decimal;
   condicional: Decimal;
   sinEvaluar: Decimal;
-  /** Origin credits of courses that are in no block. */
+  /** Origin credits of courses the analysis read and found no candidate for. */
   sinBloque: Decimal;
+  /** The same without the AI: no block, but nothing was evaluated either. */
+  sinBloqueSinEvaluar: Decimal;
   destino: Decimal;
   system: string;
   /**
@@ -70,7 +72,19 @@ export type MatrixCell =
   | { kind: "sin_analisis"; destinationId: string }
   | { kind: "analizando"; destinationId: string; analysisId: string }
   | { kind: "fallido"; destinationId: string; analysisId: string }
+  /** Read by the analysis, with no candidate. */
   | { kind: "sin_bloque"; destinationId: string; analysisId: string }
+  /** No block, in an analysis without the AI. */
+  | { kind: "sin_evaluar"; destinationId: string; analysisId: string }
+  /** The analysis read no guide of this course. */
+  | { kind: "sin_leer"; destinationId: string; analysisId: string }
+  /** The analysis is older than the saved selection. */
+  | {
+      kind: "anterior";
+      destinationId: string;
+      analysisId: string;
+      blockId: string | null;
+    }
   | {
       kind: "bloque";
       destinationId: string;
@@ -171,13 +185,16 @@ export type NextStep =
   | { rule: "revisar_guia_cambiada"; destinationId: string; analysisId: string }
   | { rule: "analizar_destino"; destinationId: string }
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }
+  /** The result in focus is older than the saved selection. */
+  | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }
   /** No draft, or an empty one (`draftId` set): there is nothing to version yet. */
   | { rule: "crear_borrador"; destinationId: string; draftId: string | null }
   | { rule: "guardar_version"; destinationId: string; draftId: string }
   | { rule: "propuesta_al_dia"; destinationId: string; draftId: string }
-  | { rule: "esperar_analisis"; destinationId: string };
+  /** `outdated`: asked before the saved selection, so it will not show its fit. */
+  | { rule: "esperar_analisis"; destinationId: string; outdated?: true };
 
 export type StudentHome = {
   asOf: string;

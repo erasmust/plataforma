@@ -220,15 +220,18 @@ async function OtherEvidence({
           destination: ev.destination,
           coverage: ev.coverage,
         })
-      : t(ev.kind, { destination: ev.destination });
+      : ev.kind === "anterior"
+        ? t("anterior", { destination: ev.destination, attempt: ev.attempt })
+        : t(ev.kind, { destination: ev.destination });
   const cta =
     ev.kind === "sin_analisis"
       ? t("analyzeCta", { destination: ev.destination })
       : ev.kind === "fallido"
         ? t("retryCta")
-        : t("searchCta");
-  const href =
-    ev.kind === "sin_cubrir" ? ev.engineHref : "/estudiante/analisis";
+        : ev.kind === "sin_cubrir"
+          ? t("searchCta")
+          : t("openEngine");
+  const href = "engineHref" in ev ? ev.engineHref : "/estudiante/analisis";
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-pretty text-ink-2">{body}</p>
