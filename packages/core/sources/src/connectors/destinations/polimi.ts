@@ -1,4 +1,4 @@
-import { type HTMLElement, parse } from "node-html-parser";
+import { HTMLElement, parse } from "node-html-parser";
 import { projectHtmlEvidence } from "../../extraction/extractor.ts";
 import {
   explicitLanguageList,
@@ -38,7 +38,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.10";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.14";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -97,6 +97,12 @@ const LEARNING_OUTCOMES_HEADING = /^expected\s+learning\s+outcomes?\b/i;
 const LEARNING_OUTCOMES_LABEL = /^expected\s+learning\s+outcomes?$/i;
 const CONTENTS_HEADING = /^(?:topics|goals|programme|syllabus)\b/i;
 const CONTENTS_LABEL = /^(?:topics|goals)$/i;
+const ACADEMIC_HEADINGS = [
+  LEARNING_OUTCOMES_HEADING,
+  CONTENTS_HEADING,
+  LANGUAGE_LABEL,
+  INTERNATIONALIZATION,
+];
 
 function rowLabels(row: HTMLElement) {
   return row.children
@@ -125,18 +131,20 @@ function singleProgrammeValue(cell: HTMLElement): boolean {
   return Boolean(normalizeLine(node.text));
 }
 
-type ProgrammeColumns = { course: number; semester: number; width: number };
+type ProgrammeColumns = {
+  programme: number;
+  course: number;
+  semester: number;
+  width: number;
+};
 
 function programmeColumns(values: string[]): ProgrammeColumns | undefined {
+  const programme = values.indexOf("programme");
   const course = values.indexOf("course");
   const semester = values.indexOf("semester");
-  if (
-    course < 0 ||
-    !values.includes("programme") ||
-    values.length !== (semester < 0 ? 2 : 3)
-  )
+  if (course < 0 || programme < 0 || values.length !== (semester < 0 ? 2 : 3))
     return;
-  return { course, semester, width: values.length };
+  return { programme, course, semester, width: values.length };
 }
 
 function numberedCourse(values: string[], columns: ProgrammeColumns) {
@@ -159,11 +167,154 @@ function programmeStaffLabel(value: string) {
   );
 }
 
+// Neither a unit hierarchy nor a numbered title is evidence on its own.
+// Check both original rows before either can corroborate the other.
+function cleanProgrammeData(row: HTMLElement, values: string[]) {
+  return (
+    row.children.every((node) => node.tagName === "TD") &&
+    !polimiExtractionProfile.pii?.sectionSelectors?.some(
+      (selector) => row.matches(selector) || row.querySelector(selector),
+    ) &&
+    !values.some((value) =>
+      /[:：]|\b(?:staff|contacts?|tutors?|members?|coordinators?)\b/i.test(
+        value,
+      ),
+    ) &&
+    polimiExtractionProfile.htmlCourseRows?.containsContact(
+      values.join("\n"),
+    ) === false
+  );
+}
+
+function headingLevel(title: HTMLElement) {
+  const level = Number(title.getAttribute("aria-level"));
+  return Number.isSafeInteger(level) && level > 0
+    ? level
+    : Number(title.tagName.slice(1)) || 2;
+}
+
+// A referenced label can itself supply a name instead of visible text.
+// Follow its contents, not another chain of ID references.
+function programmeLabelName(label: HTMLElement): string {
+  const aria = label.getAttribute("aria-label");
+  if (aria?.trim()) return aria;
+  if (label.tagName === "IMG" && label.hasAttribute("alt"))
+    return label.getAttribute("alt") ?? "";
+  const content = label.childNodes
+    .map((child) =>
+      child instanceof HTMLElement ? programmeLabelName(child) : child.text,
+    )
+    .join(" ")
+    .trim();
+  return content || label.getAttribute("title") || "";
+}
+
+function referencedStaffName(root: HTMLElement, references: string[][]) {
+  if (!references.length) return false;
+  // IDs need not be CSS identifiers. Index the whole original, including
+  // labels after the table, but compose each element's name in IDREF order.
+  const wanted = new Set(references.flat());
+  const labels = new Map<string, { text: string; name: string }>();
+  for (const label of root.querySelectorAll("[id]")) {
+    const id = label.getAttribute("id");
+    if (!id || !wanted.has(id)) continue;
+    const text = label.text;
+    const name = programmeLabelName(label);
+    if (programmeStaffLabel(text) || programmeStaffLabel(name)) return true;
+    if (!labels.has(id)) labels.set(id, { text, name });
+  }
+  return references.some(
+    (ids) =>
+      programmeStaffLabel(ids.map((id) => labels.get(id)?.text).join(" ")) ||
+      programmeStaffLabel(ids.map((id) => labels.get(id)?.name).join(" ")),
+  );
+}
+
+// Inspect the original outline before name removal can consume a staff
+// heading and its first value. A section's own plan heading may close a
+// sibling staff block of equal or lower rank, subject to proof in the grid.
+function programmeScope(table: HTMLElement) {
+  const section = "section,article,aside,main,table";
+  const headings = "h1,h2,h3,h4,h5,h6,[role=heading]";
+  const references: string[][] = [];
+  let level = Infinity;
+  let planHeading = false;
+  let needsPlan = false;
+  for (let node: HTMLElement | null = table; node; node = node.parentNode) {
+    const planLevel =
+      planHeading && node.matches("section,article") ? level : Infinity;
+    if (node.matches(section)) {
+      level = Infinity;
+      planHeading = false;
+    }
+    if (programmeStaffLabel(node.getAttribute("aria-label") ?? ""))
+      return "staff";
+    const ids = node.getAttribute("aria-labelledby")?.trim();
+    if (ids) references.push(ids.split(/\s+/));
+    if (
+      node.tagName === "TABLE" &&
+      node.children.some(
+        (child) =>
+          child.tagName === "CAPTION" && programmeStaffLabel(child.text),
+      )
+    )
+      return "staff";
+    const parent = node.parentNode;
+    if (!parent) {
+      if (referencedStaffName(node, references)) return "staff";
+      break;
+    }
+    const scope = parent.closest(section);
+    const siblings = parent.children;
+    for (let i = siblings.indexOf(node) - 1; i >= 0; i--) {
+      const sibling = siblings[i];
+      if (!sibling || sibling.matches(section)) continue;
+      const titles = (
+        sibling.matches(headings)
+          ? [sibling]
+          : sibling.querySelectorAll(headings)
+      )
+        .filter((title) => title.closest(section) === scope)
+        .map((title) => ({
+          rank: headingLevel(title),
+          text: normalizeLine(title.text),
+        }))
+        .filter(({ text }) => text);
+      // A staff subsection belongs to a separately headed academic block.
+      // Unlabelled wrappers alone do not establish that boundary.
+      const first = titles[0];
+      const outer =
+        node.tagName === "DIV" &&
+        sibling.tagName === "DIV" &&
+        first &&
+        ACADEMIC_HEADINGS.some((pattern) => pattern.test(first.text))
+          ? first.rank
+          : Infinity;
+      for (const { rank, text } of titles.reverse()) {
+        if (rank > outer || rank >= level) continue;
+        if (programmeStaffLabel(text)) {
+          if (rank < planLevel) return "staff";
+          needsPlan = true;
+        }
+        planHeading = /^(?:(?:study\s+)?plans?|programmes?)\s*[:：]?$/i.test(
+          text,
+        );
+        level = rank;
+      }
+    }
+  }
+  return needsPlan ? "plan" : "open";
+}
+
 // A programme is not a trusted subtree. Keep only complete records under
 // the original column layout and independently labelled annotations. A
 // free-standing name, a new header or a shared cell proves neither.
 function programmeRecords(rows: readonly HTMLElement[]) {
   const records = new Set<HTMLElement>();
+  const table = rows[0]?.closest("table");
+  const scope = table && programmeScope(table);
+  if (scope === "staff") return records;
+  let needsPlan = scope === "plan";
   const labels = Object.values(polimiExtractionProfile.fields).flatMap(
     (rules) => rules.flatMap(({ labelPattern }) => labelPattern ?? []),
   );
@@ -172,6 +323,9 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     labels.some((pattern) => pattern.exec(label)?.[0] === label);
   let columns: ProgrammeColumns | undefined;
   let awaitingValue = false;
+  let firstRecord = -1;
+  let pendingUnit: { row: HTMLElement; hierarchical: boolean } | undefined;
+  let requiredCourse: "complete" | "labelled" | undefined;
   // After a break in the grid, a repeated annotation no longer identifies
   // an independent value. Do not select one of several possible matches.
   let interrupted = false;
@@ -201,8 +355,9 @@ function programmeRecords(rows: readonly HTMLElement[]) {
           .querySelectorAll("*")
           .every(
             (node) =>
-              /^(?:TD|TH|BR|HR)$/.test(node.tagName) &&
-              !node.hasAttribute("role"),
+              /^(?:TD|TH|BR|HR|DIV|P|SPAN|B|I|STRONG|EM|U|SMALL)$/.test(
+                node.tagName,
+              ) && !node.hasAttribute("role"),
           )
       )
         records.add(row);
@@ -222,6 +377,8 @@ function programmeRecords(rows: readonly HTMLElement[]) {
     const header = intact && programmeColumns(values);
     if (header) {
       columns = header;
+      firstRecord = index + 1;
+      pendingUnit = undefined;
       awaitingValue = false;
       interrupted = false;
       recovered.clear();
@@ -229,6 +386,21 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       continue;
     }
     if (!columns) continue;
+    const numbered = numberedCourse(values, columns);
+    const completeCourse =
+      !awaitingValue &&
+      intact &&
+      numbered &&
+      !interrupted &&
+      cells[columns.course]?.node.tagName === "TD" &&
+      (columns.semester < 0 || cells[columns.semester]?.node.tagName === "TD");
+    const programmeColumn = columns.programme;
+    const programme = values[programmeColumn] ?? "";
+    const facultyUnit =
+      !pendingUnit &&
+      completeCourse &&
+      /^faculty\s+of\s+\S/i.test(programme) &&
+      cleanProgrammeData(row, values);
     // A standalone heading can label the following row, even when that
     // row would normally be read as a separate annotation.
     const pending: boolean = awaitingValue;
@@ -239,13 +411,26 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       (heading
         ? normalizeLine(cell.text) === normalizeLine(heading.text)
         : !pending && width === ownWidth && singleProgrammeValue(cell));
-    // A heading may share a cell with a group name. Neither that name nor
-    // a later labelled note proves that the programme grid has resumed.
-    const label = heading ?? cell?.querySelector("span,strong,b,p");
+    // Adjacent elements can concatenate a role and a group without a space.
+    // A contact within a numbered title is still local to that course.
+    const title = numbered ? columns.course : -1;
+    const embeddedStaff =
+      !intact &&
+      cells.some(
+        ({ node }, i) =>
+          i !== title &&
+          node
+            .querySelectorAll("*")
+            .some((part) => programmeStaffLabel(part.text)),
+      );
+    // Staff scope outlives the first value. A fresh header identifies
+    // columns, but a free-form note cannot prove that courses have resumed.
     if (
-      (!awaitingValue &&
-        (values.some(programmeStaffLabel) ||
-          (label && programmeStaffLabel(label.text)))) ||
+      values.some(
+        (value, i) =>
+          !(facultyUnit && i === programmeColumn) && programmeStaffLabel(value),
+      ) ||
+      embeddedStaff ||
       (cells.length > 1 && cells.every(({ node }) => node.tagName === "TH")) ||
       row.parentNode?.tagName === "THEAD" ||
       cells.some(
@@ -255,9 +440,54 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       )
     ) {
       columns = undefined;
+      requiredCourse = "complete";
       continue;
     }
-    const numbered = numberedCourse(values, columns);
+    // A later unit or a repeated header after staff cannot establish the
+    // unit's public status. Still check the next course independently.
+    if (facultyUnit) {
+      pendingUnit = {
+        row,
+        hierarchical:
+          !requiredCourse &&
+          index === firstRecord &&
+          /\S\s+[-–—]\s+\S/.test(programme.replace(/^faculty\s+of\s+/i, "")),
+      };
+      requiredCourse = "labelled";
+      continue;
+    }
+    // The section title alone cannot release an annotation or a numbered
+    // group. Require the same clean, labelled course that confirms a unit.
+    if (needsPlan || requiredCourse) {
+      // A labelled note neither proves resumption nor changes the new
+      // columns. Withhold it while waiting for an intact course record.
+      if (
+        intact &&
+        values.length === 2 &&
+        values[0] === "note" &&
+        cells[1]?.node.tagName === "TD"
+      ) {
+        requiredCourse = "labelled";
+        continue;
+      }
+      if (
+        !completeCourse ||
+        !cleanProgrammeData(row, values) ||
+        ((needsPlan || requiredCourse === "labelled") &&
+          !/^programme\s+\S/i.test(programme)) ||
+        (pendingUnit && pendingUnit.row.parentNode !== row.parentNode)
+      ) {
+        columns = undefined;
+        continue;
+      }
+      // Only an adjacent course corroborates the unit. Across a note or
+      // presentation row the course still stands on its own.
+      if (pendingUnit?.hierarchical && pendingUnit.row === rows[index - 1])
+        records.add(pendingUnit.row);
+      needsPlan = false;
+      pendingUnit = undefined;
+      requiredCourse = undefined;
+    }
     if (!pending && intact && values.length === 1) {
       const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
       if (pair?.[1] && annotation(pair[1].trim())) {
@@ -265,13 +495,7 @@ function programmeRecords(rows: readonly HTMLElement[]) {
         awaitingValue = false;
       }
     } else if (!pending && intact) {
-      if (
-        numbered &&
-        !interrupted &&
-        cells[columns.course]?.node.tagName === "TD" &&
-        (columns.semester < 0 || cells[columns.semester]?.node.tagName === "TD")
-      )
-        records.add(row);
+      if (completeCourse) records.add(row);
       else if (
         values.length === 2 &&
         cells[1]?.node.tagName === "TD" &&
@@ -294,7 +518,7 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       columns = undefined;
     interrupted = true;
   }
-  return records;
+  return needsPlan ? new Set<HTMLElement>() : records;
 }
 
 const TEACHING_ROLE = /lecturer|docent[ei]|titolar[ei]/i;
@@ -392,7 +616,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.10",
+  version: "1.2.14",
   collectLanguageEvidence: parsePolimiLanguages,
   format: "html",
   defaultEncoding: "utf-8",
@@ -427,12 +651,7 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       /\/[^\s"'<>)]*RicercaPerDocentiPublic\.do[^\s"'<>)]*/i,
     ],
     preserveCleanHtmlPunctuation: {
-      sectionHeadingPatterns: [
-        LEARNING_OUTCOMES_HEADING,
-        CONTENTS_HEADING,
-        LANGUAGE_LABEL,
-        INTERNATIONALIZATION,
-      ],
+      sectionHeadingPatterns: [...ACADEMIC_HEADINGS],
       labelPatterns: [
         LEARNING_OUTCOMES_LABEL,
         CONTENTS_LABEL,

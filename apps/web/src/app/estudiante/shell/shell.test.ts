@@ -6,16 +6,33 @@ import {
   themeAttributeFor,
 } from "../../../lib/theme";
 import { summarizeStudentContext } from "./context-summary";
-import { isNavItemActive, isWideStudentPage, STUDENT_NAV } from "./navigation";
+import {
+  isNavItemActive,
+  isWideStudentPage,
+  studentNavigation,
+} from "./navigation";
 
 describe("student navigation", () => {
-  it("lists only the sections that have real data", () => {
-    expect(STUDENT_NAV.map((item) => item.href)).toEqual([
+  it("groups the five mobility links before the existing tools", () => {
+    const navigation = studentNavigation();
+    expect(
+      navigation
+        .filter((item) => item.group === "mobility")
+        .map((item) => item.href),
+    ).toEqual([
       "/estudiante",
       "/estudiante/comparar",
+      "/estudiante/asignaturas",
+      "/estudiante/plazos",
+      "/catalogo",
+    ]);
+    expect(
+      navigation
+        .filter((item) => item.group === "tools")
+        .map((item) => item.href),
+    ).toEqual([
       "/estudiante/analisis",
       "/estudiante/propuestas",
-      "/estudiante/plazos",
       "/estudiante/documentos",
     ]);
   });
@@ -100,11 +117,16 @@ describe("context summary", () => {
       summarizeStudentContext(
         context,
         { id: "i1", code: "UAM", name: "Universidad Autónoma de Madrid" },
-        { id: "d1", name: "Grado en Ingeniería Informática" },
+        {
+          id: "d1",
+          institution: { id: "i1" },
+          name: "Grado en Ingeniería Informática",
+        },
       ),
     ).toEqual({
       institution: "UAM",
       degree: "Grado en Ingeniería Informática",
+      degreePath: "/catalogo/i1/d1",
       academicYear: "2026/27",
       period: "S2",
       languages: ["Inglés B2", "Italiano A2"],
@@ -112,13 +134,30 @@ describe("context summary", () => {
   });
 
   it("never invents names when a record is missing", () => {
-    expect(summarizeStudentContext(context, undefined, undefined)).toBeNull();
+    expect(summarizeStudentContext(context, undefined, null)).toBeNull();
     expect(
       summarizeStudentContext(
         { ...context, academicYear: null },
         { id: "i1", code: "UAM", name: "UAM" },
-        undefined,
+        null,
       ),
-    ).toMatchObject({ degree: null, academicYear: null });
+    ).toMatchObject({ degree: null, degreePath: null, academicYear: null });
+  });
+
+  it.each([
+    { id: "d1", institution: { id: "i2" }, name: "Otro centro" },
+    { id: "d2", institution: { id: "i1" }, name: "Otro grado" },
+  ])("falls back to the public catalog for a mismatched degree", (degree) => {
+    const summary = summarizeStudentContext(
+      context,
+      { id: "i1", code: "A", name: "Centro A" },
+      degree,
+    );
+    expect(summary).toMatchObject({ degree: null, degreePath: null });
+    expect(
+      studentNavigation(summary?.degreePath).find(
+        (item) => item.key === "sources",
+      )?.href,
+    ).toBe("/catalogo");
   });
 });

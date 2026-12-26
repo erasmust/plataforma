@@ -1717,6 +1717,7 @@ function captureCourseRows(
   root: HTMLElement,
   selectorFor: (node: HTMLElement) => string | null,
   rules: NonNullable<ConnectorExtractionProfile["htmlCourseRows"]>,
+  periodRules: ConnectorExtractionProfile["fields"]["period"],
 ) {
   const originals = new Map<string, string>();
   const privateRows = new Set<HTMLElement>();
@@ -1733,16 +1734,26 @@ function captureCourseRows(
   const incompleteProgrammes = new Set<HTMLElement>();
   for (const table of programmeTables) {
     const members = tableRows(table);
-    // A recognised plan with a teaching column is deliberately omitted
-    // in full. There is no missing academic block in the enclosing section.
+    const headers = members.filter((row) => programmeHeaders.has(row));
+    // Omit the whole teaching grid. A declared period column is lost
+    // evidence for AR-13 even if the course card itself is complete.
     if (
       privateTables.has(table) &&
-      members.every(
-        (row) =>
-          !programmeHeaders.has(row) || rules.teachingTables([row]).has(table),
+      headers.every((row) => rules.teachingTables([row]).has(table))
+    ) {
+      if (
+        headers.some((row) =>
+          rowCells(row).some((cell) => {
+            const label = normalizePiiLabel(normalizeLine(cell.text));
+            return periodRules?.some(({ labelPattern }) =>
+              labelPattern?.test(label),
+            );
+          }),
+        )
       )
-    )
+        incompleteProgrammes.add(table);
       continue;
+    }
     const records = rules.programmeRecords(members);
     let inGrid = false;
     for (const row of members) {
@@ -2655,7 +2666,12 @@ export function parseHtmlDocument(
   const locateElement = originalSelector ?? buildElementSelector;
   const selectorFor = (node: HTMLElement) => locateElement(node) ?? null;
   const courseRows = profile.htmlCourseRows
-    ? captureCourseRows(fullDom, selectorFor, profile.htmlCourseRows)
+    ? captureCourseRows(
+        fullDom,
+        selectorFor,
+        profile.htmlCourseRows,
+        profile.fields.period,
+      )
     : undefined;
   const creditScope =
     courseRows && courseCreditScope(courseRows, profile, NOISE_TAGS);

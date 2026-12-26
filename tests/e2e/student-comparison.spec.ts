@@ -535,7 +535,7 @@ test("student compares studied destinations with viability, unknown metadata kep
   await page.goto("/estudiante");
   await page
     .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Explorador de destinos" })
+    .getByRole("link", { name: "Destinos", exact: true })
     .click();
   await expectPath(page, COMPARISON_PATH);
 
