@@ -1725,6 +1725,16 @@ function captureCourseRows(
   const incompleteProgrammes = new Set<HTMLElement>();
   for (const table of programmeTables) {
     const members = tableRows(table);
+    // A recognised plan with a teaching column is deliberately omitted
+    // in full. There is no missing academic block in the enclosing section.
+    if (
+      privateTables.has(table) &&
+      members.every(
+        (row) =>
+          !programmeHeaders.has(row) || rules.teachingTables([row]).has(table),
+      )
+    )
+      continue;
     const records = rules.programmeRecords(members);
     let inGrid = false;
     for (const row of members) {
@@ -2763,6 +2773,27 @@ export function parseHtmlDocument(
 
   // Layer 1 PII removal: strip declared PII selectors completely before reading text.
   let droppedPiiSectionsCount = 0;
+  if (courseRows && profile.htmlCourseRows) {
+    // A later teaching grid must not redact columns of an earlier plan.
+    // Prune rejected rows first, then recheck the surviving original rows
+    // both here and after selector removal, before column sanitisation.
+    for (const table of courseRows.incompleteProgrammes) {
+      if (!courseRows.privateTables.has(table)) continue;
+      const members = tableRows(table);
+      const kept = members.filter((row) => !courseRows.privateRows.has(row));
+      if (
+        !kept.some(profile.htmlCourseRows.isProgrammeHeader) ||
+        profile.htmlCourseRows.teachingTables(kept).has(table)
+      )
+        continue;
+      for (const row of members) {
+        if (!courseRows.privateRows.has(row)) continue;
+        row.remove();
+        droppedPiiSectionsCount++;
+      }
+      courseRows.privateTables.delete(table);
+    }
+  }
   for (const selector of profile.pii?.sectionSelectors ?? []) {
     for (const el of scopedRoot.querySelectorAll(selector)) {
       el.remove();

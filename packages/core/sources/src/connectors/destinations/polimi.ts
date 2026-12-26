@@ -38,7 +38,7 @@ export const POLIMI_LOGIN_GATEWAY_URL =
   "https://aunicalogin.polimi.it/aunicalogin/getservizio.xml";
 export const POLIMI_LEGAL_NOTICE_URL =
   "https://www.polimi.it/en/the-politecnico/communication/privacy";
-export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.9";
+export const POLIMI_NORMALIZER_VERSION = "polimi-scheda-html-norm@1.2.10";
 /** FU-09: exact credit system published by Politecnico di Milano (`CFU / ECTS`). */
 export const POLIMI_CREDIT_SYSTEM = "CFU" as const;
 /**
@@ -125,6 +125,40 @@ function singleProgrammeValue(cell: HTMLElement): boolean {
   return Boolean(normalizeLine(node.text));
 }
 
+type ProgrammeColumns = { course: number; semester: number; width: number };
+
+function programmeColumns(values: string[]): ProgrammeColumns | undefined {
+  const course = values.indexOf("course");
+  const semester = values.indexOf("semester");
+  if (
+    course < 0 ||
+    !values.includes("programme") ||
+    values.length !== (semester < 0 ? 2 : 3)
+  )
+    return;
+  return { course, semester, width: values.length };
+}
+
+function numberedCourse(values: string[], columns: ProgrammeColumns) {
+  const course = values[columns.course] ?? "";
+  return (
+    values.length === columns.width &&
+    COURSE_PREFIX.test(course) &&
+    /\p{L}/u.test(course.replace(COURSE_PREFIX, "")) &&
+    (columns.semester < 0 ||
+      /^semester\s+\d+$/i.test(values[columns.semester] ?? ""))
+  );
+}
+
+function programmeStaffLabel(value: string) {
+  return (
+    isTeachingLabel(value) ||
+    /^(?:(?:course|teaching)\s+)?(?:staff|faculty|contacts?|tutors?)\b/i.test(
+      value.trim(),
+    )
+  );
+}
+
 // A programme is not a trusted subtree. Keep only complete records under
 // the original column layout and independently labelled annotations. A
 // free-standing name, a new header or a shared cell proves neither.
@@ -136,7 +170,7 @@ function programmeRecords(rows: readonly HTMLElement[]) {
   const annotation = (label: string) =>
     /^note$/i.test(label) ||
     labels.some((pattern) => pattern.exec(label)?.[0] === label);
-  let courseColumn = -1;
+  let columns: ProgrammeColumns | undefined;
   let awaitingValue = false;
   // After a break in the grid, a repeated annotation no longer identifies
   // an independent value. Do not select one of several possible matches.
@@ -155,12 +189,48 @@ function programmeRecords(rows: readonly HTMLElement[]) {
   };
   for (const [index, { cells, width }] of layoutManifestoRows(rows).entries()) {
     const row = rows[index];
-    const previous = rows[index - 1];
-    if (previous && !records.has(previous)) interrupted = true;
+    if (!row) continue;
+    const visible = cells.filter(({ node }) => normalizeLine(node.text));
+    const ownWidth = cells.reduce((n, c) => n + c.end - c.start, 0);
+    if (!visible.length) {
+      // Presentation has no value and cannot end a pending private range.
+      if (
+        width === ownWidth &&
+        cells.every(({ rowEnd }) => rowEnd === index + 1) &&
+        row
+          .querySelectorAll("*")
+          .every(
+            (node) =>
+              /^(?:TD|TH|BR|HR)$/.test(node.tagName) &&
+              !node.hasAttribute("role"),
+          )
+      )
+        records.add(row);
+      else interrupted = true;
+      continue;
+    }
+    const intact =
+      width === cells.length &&
+      cells.every(
+        ({ node, start, end, rowEnd }, i) =>
+          start === i &&
+          end === i + 1 &&
+          rowEnd === index + 1 &&
+          singleProgrammeValue(node),
+      );
+    const values = rowLabels(row);
+    const header = intact && programmeColumns(values);
+    if (header) {
+      columns = header;
+      awaitingValue = false;
+      interrupted = false;
+      recovered.clear();
+      records.add(row);
+      continue;
+    }
+    if (!columns) continue;
     // A standalone heading can label the following row, even when that
     // row would normally be read as a separate annotation.
-    const visible = cells.filter(({ node }) => normalizeLine(node.text));
-    if (!visible.length) continue;
     const pending: boolean = awaitingValue;
     const cell = visible.length === 1 ? visible[0]?.node : undefined;
     const heading = cell?.querySelector("h1,h2,h3,h4,h5,h6,[role=heading]");
@@ -168,47 +238,61 @@ function programmeRecords(rows: readonly HTMLElement[]) {
       !!cell &&
       (heading
         ? normalizeLine(cell.text) === normalizeLine(heading.text)
-        : !pending &&
-          width === cells.reduce((n, c) => n + c.end - c.start, 0) &&
-          singleProgrammeValue(cell));
+        : !pending && width === ownWidth && singleProgrammeValue(cell));
+    // A heading may share a cell with a group name. Neither that name nor
+    // a later labelled note proves that the programme grid has resumed.
+    const label = heading ?? cell?.querySelector("span,strong,b,p");
     if (
-      !row ||
-      width !== cells.length ||
-      !cells.every(
-        ({ node, start, end, rowEnd }, i) =>
-          start === i &&
-          end === i + 1 &&
-          rowEnd === index + 1 &&
-          singleProgrammeValue(node),
+      (!awaitingValue &&
+        (values.some(programmeStaffLabel) ||
+          (label && programmeStaffLabel(label.text)))) ||
+      (cells.length > 1 && cells.every(({ node }) => node.tagName === "TH")) ||
+      row.parentNode?.tagName === "THEAD" ||
+      cells.some(
+        ({ node }) =>
+          node.getAttribute("scope") === "col" ||
+          node.getAttribute("role") === "columnheader",
       )
-    )
-      continue;
-    const values = rowLabels(row);
-    if (
-      values.length === 2 &&
-      values.includes("course") &&
-      values.includes("programme")
     ) {
-      courseColumn = values.indexOf("course");
-      interrupted = false;
-      recovered.clear();
-      records.add(row);
+      columns = undefined;
       continue;
     }
-    if (courseColumn < 0 || pending) continue;
-    if (values.length === 1) {
+    const numbered = numberedCourse(values, columns);
+    if (!pending && intact && values.length === 1) {
       const pair = /^([^:：]+)[:：]\s*\S/.exec(values[0] ?? "");
       if (pair?.[1] && annotation(pair[1].trim())) {
         recordAnnotation(pair[1].trim(), row);
         awaitingValue = false;
       }
-    } else if (values.length === 2 && cells[1]?.node.tagName === "TD") {
-      const value = values[courseColumn] ?? "";
-      if (COURSE_PREFIX.test(value) || /^\d{5,8}$/.test(value))
+    } else if (!pending && intact) {
+      if (
+        numbered &&
+        !interrupted &&
+        cells[columns.course]?.node.tagName === "TD" &&
+        (columns.semester < 0 || cells[columns.semester]?.node.tagName === "TD")
+      )
         records.add(row);
-      else if (values[0] && annotation(values[0]))
+      else if (
+        values.length === 2 &&
+        cells[1]?.node.tagName === "TD" &&
+        values[0] &&
+        annotation(values[0])
+      )
         recordAnnotation(values[0], row);
     }
+    // A numbered course with a contact inside its title loses that row,
+    // but does not relabel the other courses in the same grid.
+    if (records.has(row) || numbered) continue;
+    // Unknown TD-only columns can be a new header too. Never carry the
+    // previous course position into the next grid.
+    if (
+      !pending &&
+      intact &&
+      visible.length > 1 &&
+      cells.every(({ node }) => node.tagName === "TD")
+    )
+      columns = undefined;
+    interrupted = true;
   }
   return records;
 }
@@ -308,7 +392,7 @@ function teachingTables(rows: readonly HTMLElement[]) {
  */
 export const polimiExtractionProfile: ConnectorExtractionProfile = {
   profileId: POLIMI_CONNECTOR_ID,
-  version: "1.2.9",
+  version: "1.2.10",
   collectLanguageEvidence: parsePolimiLanguages,
   format: "html",
   defaultEncoding: "utf-8",
@@ -416,7 +500,8 @@ export const polimiExtractionProfile: ConnectorExtractionProfile = {
       return (
         programme >= 0 &&
         course >= 0 &&
-        (Math.abs(programme - course) === 1 ||
+        (programmeColumns(headings) !== undefined ||
+          Math.abs(programme - course) === 1 ||
           (headings.some(isTeachingLabel) && !headings.some(hasCourseNumber)) ||
           row.children.every((node) => node.tagName === "TH"))
       );
@@ -529,7 +614,11 @@ function normalizePolimi({ bytes, contentType }: NormalizeInput) {
       normalizePolimiText,
     );
     // Even an empty partial projection must not fall back to the file hash.
-    const partial = Boolean(coverage?.partial || projection.partial);
+    const partial = Boolean(
+      coverage?.partial ||
+        projection.partial ||
+        (!text && parsed.sectionsWithProgrammes),
+    );
     return text || partial ? { text: projection.text, partial } : null;
   } catch {
     return null;
