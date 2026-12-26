@@ -1514,7 +1514,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.22");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.23");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1540,7 +1540,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.22");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.23");
   });
 
   it.each([
@@ -5328,6 +5328,110 @@ describe("FU-08 · staff protection after independent evidence", () => {
     expect(after.normalizerVersion).toBe(before.normalizerVersion);
     return { result, text, before, input };
   }
+
+  const joint = "Inhalte und Qualifikationsziele";
+  const syllabus = "Das Modul behandelt Algorithmen.";
+  const germanHeader = [
+    "Modulnummer: SYN42",
+    "Modulname: Testmodul",
+    "Leistungspunkte: 4 Leistungspunkte.",
+    joint,
+    syllabus,
+  ];
+
+  async function checkProjection(pages: string[][]) {
+    const { result, text, before, input } = await check(pages);
+    const changed = input("MarkerX", "Unrelated Person");
+    const renamed = await extractDocument(changed, tuDresdenExtractionProfile);
+    expect(await normalizer.normalize(changed)).toBe(text);
+    expect(renamed.document.sections).toEqual(result.document.sections);
+    expect(renamed.fields).toEqual(result.fields);
+    expect(renamed.fragments).toEqual(result.fragments);
+    expect(renamed.qualityReport).toEqual(result.qualityReport);
+    expect(text).toContain(syllabus);
+    expect(result.fields.contents).toBe(syllabus);
+    expect(result.fields.learningOutcomes).toBe(syllabus);
+    for (const field of ["contents", "learningOutcomes"]) {
+      expect(
+        result.fragments.filter((f) => f.field === field).map((f) => f.text),
+      ).toEqual([syllabus]);
+    }
+    expect(before.normalizedTextSha256).not.toBe(
+      (
+        await computeFingerprints(
+          input("Algorithmen", "Datenmodelle"),
+          normalizer,
+        )
+      ).normalizedTextSha256,
+    );
+    return { result, before };
+  }
+
+  it.each([
+    "Die Vorlesung wird am Di. um 10 Uhr von MarkerX gehalten.",
+    "Die Vorlesung wird jeweils am 3. Feb. um 10:30 Uhr von MarkerX gehalten.",
+    "The lecture is taught on Mon. at 10:30 by MarkerX.",
+    "Teaching staff for this module: MarkerX",
+    "Course teacher: MarkerX",
+    "Teaching assistant: MarkerX",
+    "Professor: MarkerX",
+    "Seminarleitung: MarkerX",
+    "Lehrteam: MarkerX",
+    "Lehrveranstaltungsleiter: MarkerX",
+    "Die Vorlesung findet mit MarkerX statt.",
+    "MarkerX is the responsible lecturer.",
+    "MarkerX is a guest instructor.",
+    "MarkerX will teach this course.",
+    "Dr. MarkerX lectures on algorithms.",
+    "Dr. MarkerX lectures in German.",
+    "Die Vorlesung findet am Di. um 10 Uhr mit Prof. MarkerX statt.",
+  ])(
+    "separates staff before projecting two academic fields for %s",
+    async (row) => {
+      const { result, before } = await checkProjection([
+        [...germanHeader, row],
+      ]);
+      if (!row.includes(": ")) {
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+      }
+    },
+  );
+
+  it.each([
+    ["The lecture is taught on Mon.", "at 10:30 by MarkerX."],
+    ["Die Vorlesung wird am Di.", "um 10 Uhr von MarkerX gehalten."],
+    ["Teaching staff for this module:", "MarkerX"],
+    ["Teaching", "staff for this module: MarkerX"],
+    ["MarkerX", "is the responsible lecturer."],
+    ["MarkerX is the", "guest lecturer."],
+    ["MarkerX will", "teach this course."],
+    ["Die Vorlesung findet am Di. um 10 Uhr mit Prof.", "MarkerX statt."],
+    ["Dr. MarkerX", "lectures in German."],
+  ] as const)(
+    "tracks staff through rows, notices and pages after %s",
+    async (first, last) => {
+      for (const pages of [
+        [[...germanHeader, first, last]],
+        [[...germanHeader, first], [last]],
+        [
+          [...germanHeader, first, notice],
+          ["Lehr- und Lernformen", last],
+        ],
+      ]) {
+        const { result } = await checkProjection(pages);
+        if (pages.flat().includes(notice)) {
+          expect(
+            result.fragments.some(
+              (f) => f.field === "section" && f.text === notice,
+            ),
+          ).toBe(true);
+        }
+      }
+    },
+  );
 
   it.each(
     [
