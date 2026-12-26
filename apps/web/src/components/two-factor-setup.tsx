@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
@@ -205,7 +206,7 @@ export function TwoFactorSetup({
       {phase.name === "off" && (
         <Card>
           <CardHeader>
-            <CardTitle as="h1">{t("TwoFactorSetup.title")}</CardTitle>
+            <CardTitle as="h2">{t("TwoFactorSetup.sectionTitle")}</CardTitle>
             <CardDescription>
               {t("TwoFactorSetup.offDescription")}
             </CardDescription>
@@ -214,7 +215,7 @@ export function TwoFactorSetup({
             <form
               onSubmit={onEnable}
               noValidate
-              className="flex flex-col gap-5"
+              className="flex max-w-md flex-col items-start gap-5"
               aria-label={t("TwoFactorSetup.enableFormLabel")}
             >
               <FormErrorSummary errors={errors} id="activar-errores" />
@@ -241,7 +242,7 @@ export function TwoFactorSetup({
       {phase.name === "backup" && (
         <Card>
           <CardHeader>
-            <CardTitle as="h1">
+            <CardTitle as="h2">
               {phase.source === "regenerated"
                 ? t("TwoFactorSetup.regeneratedTitle")
                 : t("TwoFactorSetup.enabledTitle")}
@@ -249,7 +250,7 @@ export function TwoFactorSetup({
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <Alert variant="destructive">
-              <AlertTitle as="h2">
+              <AlertTitle as="h3">
                 {t("TwoFactorSetup.saveCodesTitle")}
               </AlertTitle>
               <AlertDescription>
@@ -279,7 +280,7 @@ export function TwoFactorSetup({
         <>
           <Card>
             <CardHeader>
-              <CardTitle as="h1">{t("TwoFactorSetup.title")}</CardTitle>
+              <CardTitle as="h2">{t("TwoFactorSetup.sectionTitle")}</CardTitle>
               <CardDescription>
                 {t("TwoFactorSetup.onDescription")}
               </CardDescription>
@@ -308,7 +309,7 @@ export function TwoFactorSetup({
               <form
                 onSubmit={onRegenerateBackupCodes}
                 noValidate
-                className="flex flex-col gap-5"
+                className="flex max-w-md flex-col items-start gap-5"
                 aria-label={t("TwoFactorSetup.regenerateFormLabel")}
               >
                 <FormErrorSummary
@@ -343,7 +344,7 @@ export function TwoFactorSetup({
               <form
                 onSubmit={onDisable}
                 noValidate
-                className="flex flex-col gap-5"
+                className="flex max-w-md flex-col items-start gap-5"
                 aria-label={t("TwoFactorSetup.disableFormLabel")}
               >
                 <FormErrorSummary
@@ -382,12 +383,11 @@ function PasswordField({
   const message = errors?.fields?.password;
   const errorId = `${id}-error`;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex w-full flex-col gap-2">
       <Label htmlFor={id}>{t("passwordLabel")}</Label>
-      <Input
+      <PasswordInput
         id={id}
         name="password"
-        type="password"
         autoComplete="current-password"
         required
         aria-invalid={message ? true : undefined}
@@ -430,7 +430,7 @@ function ScanStep({
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h1">{t("TwoFactorSetup.scanTitle")}</CardTitle>
+        <CardTitle as="h2">{t("TwoFactorSetup.scanTitle")}</CardTitle>
         <CardDescription>{t("TwoFactorSetup.scanDescription")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -455,11 +455,11 @@ function ScanStep({
         <form
           onSubmit={onSubmit}
           noValidate
-          className="flex flex-col gap-5"
+          className="flex max-w-md flex-col items-start gap-5"
           aria-label={t("TwoFactorSetup.confirmFormLabel")}
         >
           <FormErrorSummary errors={errors} id="confirmar-errores" />
-          <div className="flex flex-col gap-2">
+          <div className="flex w-full flex-col gap-2">
             <Label htmlFor="code">{t("Common.code6Label")}</Label>
             <Input
               id="code"

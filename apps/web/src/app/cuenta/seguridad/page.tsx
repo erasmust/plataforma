@@ -18,9 +18,18 @@ export default async function SeguridadPage({
     "account.security.manage",
     "/cuenta/seguridad",
   );
-  const { motivo } = await searchParams;
+  const [{ motivo }, t] = await Promise.all([
+    searchParams,
+    getTranslations("TwoFactorSetup"),
+  ]);
   return (
     <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-display">{t("title")}</h1>
+        <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+          {t("lead")}
+        </p>
+      </header>
       <TwoFactorSetup
         mfaEnabled={actor.mfaEnabled}
         teamReason={motivo === "equipo"}

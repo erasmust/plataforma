@@ -590,6 +590,8 @@
     "teamRequiredTitle": "Verificación en dos pasos obligatoria",
     "teamRequiredBody": "El back-office del equipo exige tener activada la verificación en dos pasos. Actívala aquí y vuelve a intentarlo.",
     "title": "Seguridad de la cuenta",
+    "lead": "Protege el acceso a tu cuenta o elimínala.",
+    "sectionTitle": "Verificación en dos pasos",
     "offDescription": "La verificación en dos pasos añade un código de tu aplicación de autenticación a tu contraseña.",
     "enableFormLabel": "Activar la verificación en dos pasos",
     "enable": "Activar verificación en dos pasos",
