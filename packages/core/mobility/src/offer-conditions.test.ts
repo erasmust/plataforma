@@ -135,6 +135,9 @@ describe("D39 independent deadlines within a call", () => {
   it("cannot compare independent rows by key or label without reviewed identities", () => {
     for (const label of [item.label, other.label]) {
       const rows = [item, { ...other, label }];
+      expect(
+        check(rows, [independent, { ...next, citation: ref("other") }]),
+      ).toEqual(pending("missing_procedure_identity"));
       expect(check(rows, [independent, next])).toEqual(
         pending("missing_procedure_identity"),
       );
@@ -154,6 +157,12 @@ describe("D39 independent deadlines within a call", () => {
         ]),
       ).toEqual(pending("invalid_procedure_identity"));
     }
+  });
+
+  it("rejects an independent identity on an application assertion", () => {
+    expect(
+      check([item], [{ ...application, citation: first.citation }]),
+    ).toEqual(pending("invalid_procedure_identity"));
   });
 });
 

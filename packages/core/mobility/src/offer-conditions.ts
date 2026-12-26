@@ -18,6 +18,12 @@ import {
 
 type DeadlineRelation = "application" | "independent";
 
+// A single editorial assertion covers both the dates and, when supplied,
+// the independent procedure's identity within this call.
+type DeadlineAssertion = AssertionEvidenceRef & {
+  readonly procedureId?: string;
+};
+
 // Server-owned editorial snapshot, independent of the current listOffers row.
 // The offer quotation must attest the exact site and period together. A deadline
 // key locates a row within this snapshot, never the meaning of its label.
@@ -30,7 +36,7 @@ export type OfferConditionReview = Readonly<{
   deadlines: readonly {
     key: string;
     relation: DeadlineRelation | null;
-    citation: AssertionEvidenceRef | null;
+    citation: DeadlineAssertion | null;
   }[];
 }>;
 
@@ -52,23 +58,20 @@ function checkCitation(
   return result.status === "accredited" ? result : pending(result.reason);
 }
 
-function applicationWindow(offer: OfferDetail, applications: CallDeadline[]) {
-  const starts = new Set([
-    offer.applicationOpensAt,
-    ...applications.map((row) => row.startsAt),
-  ]);
-  const ends = new Set([
-    offer.applicationClosesAt,
-    ...applications.map((row) => row.endsAt),
-  ]);
+type Bounds = Pick<CallDeadline, "startsAt" | "endsAt">;
+
+function dateWindow(
+  rows: Bounds[],
+  conflict: "conflicting_application_dates" | "conflicting_deadline_dates",
+) {
+  const starts = new Set(rows.map((row) => row.startsAt));
+  const ends = new Set(rows.map((row) => row.endsAt));
   starts.delete(null);
   ends.delete(null);
   const [start] = starts;
   const [end] = ends;
-  if (starts.size > 1 || ends.size > 1)
-    return pending("conflicting_application_dates");
+  if (starts.size > 1 || ends.size > 1) return pending(conflict);
   if (start && end && start > end) return pending("invalid_date");
-  if (!start && !end) return pending("missing_application_dates");
   return { status: "accredited", start, end } as const;
 }
 
@@ -93,9 +96,14 @@ function checkDeadlines(review: OfferConditionReview, index: CaptureIndex) {
   const citations: {
     key: string;
     relation: DeadlineRelation;
+    procedureId?: string;
     citation: AccreditedAssertionCitation;
   }[] = [];
-  const applications: CallDeadline[] = [];
+  const applications: Bounds[] = [
+    { startsAt: offer.applicationOpensAt, endsAt: offer.applicationClosesAt },
+  ];
+  const procedures = new Map<string, CallDeadline[]>();
+  let unidentified = 0;
   for (const row of offer.callDeadlines) {
     const item = indexed.byKey.get(row.key);
     if (!item) return pending("deadline_review_mismatch");
@@ -110,13 +118,36 @@ function checkDeadlines(review: OfferConditionReview, index: CaptureIndex) {
       [offer.originInstitutionId],
     );
     if (result.status === "not_analyzed") return result;
-    citations.push({ key: row.key, relation, citation: result.citation });
     if (row.startsAt === null && row.endsAt === null)
       return pending("missing_deadline_dates");
-    if (relation === "application") applications.push(row);
+    const procedureId = item.citation?.procedureId;
+    const evidence = { key: row.key, relation, citation: result.citation };
+    if (procedureId === undefined) {
+      if (relation === "application") applications.push(row);
+      else unidentified++;
+      citations.push(evidence);
+      continue;
+    }
+    if (relation !== "independent" || !safeIdentifier(procedureId))
+      return pending("invalid_procedure_identity");
+    const rows = procedures.get(procedureId) ?? [];
+    rows.push(row);
+    procedures.set(procedureId, rows);
+    citations.push({ ...evidence, procedureId });
   }
-  const window = applicationWindow(offer, applications);
-  return window.status === "not_analyzed" ? window : { ...window, citations };
+  const window = dateWindow(applications, "conflicting_application_dates");
+  if (window.status === "not_analyzed") return window;
+  if (!window.start && !window.end) return pending("missing_application_dates");
+
+  // A lone independent row needs no cross-row identity comparison.
+  if (unidentified > 1 || (unidentified === 1 && procedures.size > 0))
+    return pending("missing_procedure_identity");
+  for (const rows of procedures.values()) {
+    if (rows.length === 1) continue;
+    const result = dateWindow(rows, "conflicting_deadline_dates");
+    if (result.status === "not_analyzed") return result;
+  }
+  return { ...window, citations };
 }
 
 function checkReview(review: OfferConditionReview, index: CaptureIndex) {
