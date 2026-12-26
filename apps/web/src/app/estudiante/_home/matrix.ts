@@ -31,6 +31,8 @@ export type CellView = {
   /** Another origin course of the selected block (N:M). */
   sibling: boolean;
   status: CellStatus;
+  /** It has a result, but older than the saved selection. */
+  previous: boolean;
   /** Only for cells with a block. */
   block: {
     index: number;
@@ -80,6 +82,9 @@ function statusOf(cell: MatrixCell): CellStatus {
       return blockStatus(cell);
     case "sin_bloque":
       return "sin_cubrir";
+    case "sin_leer":
+    case "anterior":
+      return "sin_analisis";
     default:
       return cell.kind;
   }
@@ -135,6 +140,7 @@ export function matrixView(home: StudentHome): MatrixView {
             cell.destinationId === selectedDestination &&
             cell.blockId === selectedBlock,
           status: statusOf(cell),
+          previous: cell.kind === "anterior" && cell.blockId !== null,
           block:
             cell.kind === "bloque"
               ? {
@@ -212,10 +218,18 @@ export type EvidenceView =
       engineHref: string;
     }
   | {
-      kind: "sin_cubrir";
+      /** Without a block, and why. */
+      kind: "sin_cubrir" | "sin_evaluar" | "sin_leer";
       destination: string;
       course: string;
       engineHref: string;
+    }
+  | {
+      kind: "anterior";
+      destination: string;
+      course: string;
+      engineHref: string;
+      attempt: "analizando" | "fallido" | "terminado";
     }
   | { kind: "analizando" | "fallido"; destination: string; course: string }
   | {
@@ -252,6 +266,26 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
     case "analizando":
     case "fallido":
       return { kind: ev.cell, ...base };
+    case "anterior":
+      return {
+        kind: ev.cell,
+        ...base,
+        engineHref: engineHref(ev.blockId),
+        attempt:
+          dest.analysis?.status === "failed"
+            ? "fallido"
+            : dest.totals
+              ? "terminado"
+              : "analizando",
+      };
+    case "sin_leer":
+      return { kind: ev.cell, ...base, engineHref: engineHref(null) };
+    case "sin_evaluar":
+      return {
+        kind: ev.cell,
+        ...base,
+        engineHref: engineHref(`curso-${ev.courseId}`),
+      };
     case "sin_bloque":
       return {
         kind: "sin_cubrir",

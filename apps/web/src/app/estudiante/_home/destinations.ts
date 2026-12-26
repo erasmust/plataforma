@@ -99,9 +99,10 @@ function metricOf(
   if (a.status === "queued" || a.status === "running")
     return { kind: "analizando" };
   if (a.status === "failed" || !d.totals) return { kind: "fallido" };
-  if (a.isPartial) return { kind: "parcial" };
+  // Same order as the headline and the balance of the destination.
   if (!d.totals.comparable)
     return { kind: missingGuides ? "sin_guias" : "sin_comparar" };
+  if (a.isPartial) return { kind: "parcial" };
   return {
     kind: "resultado",
     recommended: d.totals.recomendada,
@@ -171,10 +172,10 @@ function courseSegments(home: StudentHome, column: number): CourseSegment[] {
         sharedBlock:
           cell.siblingCourseIds.length > 0 ? cell.blockIndex + 1 : null,
       });
-    } else if (cell.kind === "sin_bloque") {
+    } else if (cell.kind === "sin_bloque" || cell.kind === "sin_evaluar") {
       segments.push({
         ...base,
-        kind: "sin_cubrir",
+        kind: cell.kind === "sin_bloque" ? "sin_cubrir" : "sin_evaluar",
         destination: null,
         sharedBlock: null,
       });
@@ -224,7 +225,7 @@ export function balanceFor(home: StudentHome): Balance | null {
   const all: [SegmentKind, Decimal][] = [
     ["recomendada", t.recomendada],
     ["condicional", t.condicional],
-    ["sin_evaluar", t.sinEvaluar],
+    ["sin_evaluar", sumExactCredits([t.sinEvaluar, t.sinBloqueSinEvaluar])],
     ["sin_cubrir", t.sinBloque],
   ];
   const origin = home.origin?.creditsTotal ?? "0";

@@ -72,6 +72,7 @@ function home(
               condicional: "0",
               sinEvaluar: "0",
               sinBloque: "0",
+              sinBloqueSinEvaluar: "0",
               destino: "6",
               system: "ECTS",
               comparable: true,

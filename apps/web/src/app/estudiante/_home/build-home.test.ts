@@ -7,6 +7,8 @@ import {
   madridDate,
   upcomingDeadlines,
 } from "./build-home";
+import { balanceFor } from "./destinations";
+import { evidenceView, matrixView } from "./matrix";
 import { sinceLastVisit } from "./since";
 
 // Synthetic data only (no real students or institutions' records).
@@ -87,6 +89,8 @@ const analysis = (
     status === "completed" || status === "needs_review" ? new Date(at) : null,
   blocks: blocks.map((b) => ({ ...b, analysisId: id })),
   doubts: [],
+  // Every chosen course had a guide when it ran.
+  inputEditionIds: ORIGIN.map((c) => `o-${c}`),
 });
 
 const boBlocks = [
@@ -155,6 +159,8 @@ function sources(overrides: Partial<HomeSources> = {}): HomeSources {
     now: NOW,
     query: {},
     context: {
+      id: "ctx",
+      updatedAt: new Date("2026-11-10T10:00:00Z"),
       academicYear: "2026-27",
       period: "S2",
       languages: ["Inglés B2"],
@@ -272,6 +278,166 @@ function sources(overrides: Partial<HomeSources> = {}): HomeSources {
   };
 }
 
+describe("student home: only what the analysis really evaluated (M6-19)", () => {
+  const bologna = (
+    over: Partial<AnalysisDetailRecord> = {},
+    extra: Partial<HomeSources> = {},
+  ) => {
+    const base = sources({
+      screening: [],
+      provenTotals: new Map([["a-bo", { credits: "30", system: "ECTS" }]]),
+      ...extra,
+    });
+    return buildStudentHome({
+      ...base,
+      interests: base.interests.slice(0, 1),
+      analyses: [
+        {
+          ...analysis(
+            "a-bo",
+            "bo",
+            "completed",
+            boBlocks,
+            "2026-12-02T10:00:00Z",
+          ),
+          ...over,
+        },
+      ],
+    });
+  };
+  const cellOf = (home: ReturnType<typeof bologna>, courseId: string) =>
+    home.matrix.find((r) => r.course.courseId === courseId)?.cells[0];
+
+  it("does not say «sin candidata» of a guide published after the analysis", () => {
+    // «is» has a guide today, but the analysis did not read it.
+    for (const inputEditionIds of [["o-est", "o-red", "o-so"], undefined]) {
+      const home = bologna(
+        { inputEditionIds },
+        { query: { destinationId: "bo", courseId: "is" } },
+      );
+      expect(cellOf(home, "is")).toMatchObject({ kind: "sin_leer" });
+      expect(home.destinations[0]?.totals?.sinBloque).toBe("0");
+      expect(evidenceView(home)).toMatchObject({
+        kind: "sin_leer",
+        engineHref: "/estudiante/analisis/a-bo",
+      });
+      expect(home.nextStep.rule).not.toBe("buscar_alternativa");
+    }
+    const read = bologna();
+    expect(cellOf(read, "is")).toMatchObject({ kind: "sin_bloque" });
+    expect(read.destinations[0]?.totals?.sinBloque).toBe("6");
+  });
+
+  it("does not count as «sin candidata» what ran without the AI", () => {
+    const home = bologna({
+      isPartial: true,
+      blocks: [block("p1", 1, "sin_evaluar", ["o-est"], ["d-bo2"], "6", "6")],
+    });
+    expect(cellOf(home, "is")).toMatchObject({ kind: "sin_evaluar" });
+    // The headline counts only the courses that do have a candidate.
+    expect(home.destinations[0]?.totals).toMatchObject({
+      sinEvaluar: "6",
+      sinBloque: "0",
+      sinBloqueSinEvaluar: "24",
+    });
+    const balance = balanceFor(home);
+    if (balance?.kind !== "resultado") throw new Error("unexpected");
+    expect(balance.segments.map((s) => [s.kind, s.credits])).toEqual([
+      ["sin_evaluar", "30"],
+    ]);
+    expect(new Set(balance.courses.map((c) => c.kind))).toEqual(
+      new Set(["sin_evaluar"]),
+    );
+  });
+
+  it("never presents a result of another selection as current", () => {
+    const context = sources().context;
+    if (!context) throw new Error("unexpected");
+    const at = new Date("2026-12-02T10:00:00Z");
+    const draft = {
+      id: "dr1",
+      destinationInstitutionId: "bo",
+      revision: 1,
+      title: "Bolonia",
+      blocks: [proposalBlock("a-bo", ["o-so"], ["so"])],
+      updatedAt: at,
+    };
+    for (const over of [
+      // Saved later, or at the very same moment: the order is not proven.
+      { context: { ...context, updatedAt: NOW } },
+      { context: { ...context, updatedAt: at } },
+      { context: { ...context, id: "another" } },
+    ])
+      for (const drafts of [[], [draft]]) {
+        const home = bologna(
+          {},
+          {
+            ...over,
+            drafts,
+            provenTotals: new Map([["a-bo", null]]),
+            query: { destinationId: "bo", courseId: "est" },
+          },
+        );
+        expect(home.matrix.map((r) => r.cells[0]?.kind)).toEqual(
+          Array(5).fill("anterior"),
+        );
+        const cells = matrixView(home).rows.map((r) => r.cells[0]);
+        expect(cells.map((c) => [c?.status, c?.block])).toEqual(
+          Array(5).fill(["sin_analisis", null]),
+        );
+        // Only «is» had no result then either.
+        expect(cells.filter((c) => c?.previous)).toHaveLength(4);
+        expect(home.destinations[0]?.totals?.sinBloque).toBe("0");
+        // The old block stays one click away, with nothing to add from here.
+        expect(evidenceView(home)).toMatchObject({
+          kind: "anterior",
+          engineHref: "/estudiante/analisis/a-bo?bloque=bo1",
+        });
+        // Neither a draft of old blocks nor «al día».
+        expect(home.nextStep).toEqual({
+          rule: "repetir_analisis",
+          destinationId: "bo",
+          analysisId: "a-bo",
+        });
+      }
+  });
+});
+
+describe("student home: a course added after asking for the analysis (M6-19)", () => {
+  it("is neither being analysed nor failed", () => {
+    const base = sources({ screening: [], query: { destinationId: "lo" } });
+    if (!base.context) throw new Error("unexpected");
+    // Asked with the other four; «is» was added afterwards.
+    const context = {
+      ...base.context,
+      updatedAt: new Date("2026-12-03T11:00:00Z"),
+    };
+    for (const [status, attempt, step] of [
+      ["queued", "analizando", { rule: "esperar_analisis", outdated: true }],
+      ["running", "analizando", { rule: "esperar_analisis", outdated: true }],
+      ["failed", "fallido", { rule: "reintentar_analisis" }],
+    ] as const) {
+      const home = buildStudentHome({
+        ...base,
+        context,
+        query: { destinationId: "lo", courseId: "is" },
+        interests: base.interests.filter(
+          (i) => i.destinationInstitutionId === "lo",
+        ),
+        analyses: [analysis("a-lo", "lo", status, [], "2026-12-03T10:00:00Z")],
+      });
+      expect(
+        matrixView(home).rows.map((r) => [
+          r.cells[0]?.status,
+          r.cells[0]?.previous,
+        ]),
+      ).toEqual(Array(5).fill(["sin_analisis", false]));
+      expect(evidenceView(home)).toMatchObject({ kind: "anterior", attempt });
+      expect(home.nextStep).toMatchObject(step);
+    }
+  });
+});
+
 describe("student home: state and next step", () => {
   it("asks for the context, then the courses, then destinations", () => {
     expect(buildStudentHome(sources({ context: null })).nextStep).toEqual({
@@ -280,6 +446,8 @@ describe("student home: state and next step", () => {
     const noCourses = buildStudentHome(
       sources({
         context: {
+          id: "ctx",
+          updatedAt: NOW,
           academicYear: null,
           period: "S1",
           languages: [],
@@ -535,6 +703,7 @@ describe("student home: destinations, totals and matrix", () => {
       condicional: "6",
       sinEvaluar: "0",
       sinBloque: "6",
+      sinBloqueSinEvaluar: "0",
       destino: "24",
       system: "ECTS",
       // Without a proven total the figures are not compared with today's.

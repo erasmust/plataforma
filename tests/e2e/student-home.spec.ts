@@ -371,6 +371,69 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(matrix).toBeVisible();
     await expectNoAxeViolations(page);
   });
+
+  test("an analysis older than the saved selection is not shown as the current fit (M6-19)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    const matrix = page.getByRole("table", {
+      name: "Tus asignaturas en cada destino",
+    });
+    // The analysis read the guide of this course and found nothing.
+    const software = matrix.getByRole("link", {
+      name: /^Ingeniería del Software en Bolonia/,
+    });
+    await expect(software).toContainText("Sin candidata");
+
+    // Another period, same courses.
+    const { context } = await (
+      await page.request.get("/api/estudiante/contexto")
+    ).json();
+    const saved = await page.request.put("/api/estudiante/contexto", {
+      data: {
+        institutionId: context.institutionId,
+        degreeId: context.degreeId,
+        studyPlanId: context.studyPlanId,
+        academicYear: context.academicYear,
+        period: "S1",
+        languages: context.languages,
+        originCourseIds: context.originCourseIds,
+      },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.reload();
+
+    await expect(software).toContainText("Sin analizar");
+    await expect(
+      matrix.getByRole("link", { name: /^Redes I en Bolonia/ }),
+    ).toContainText("Resultado anterior");
+    // Still running, but asked for the other selection.
+    const running = matrix.getByRole("link", { name: /^Redes I en Łódź/ });
+    await expect(running).toContainText("Sin analizar");
+    await expect(running).not.toContainText("Analizando");
+    await expect(matrix).not.toContainText(
+      /Recomendada|Condicional|Sin candidata/,
+    );
+    await expect(
+      page.getByRole("list", { name: "Tus asignaturas en Bolonia" }),
+    ).not.toContainText(/Recomendada|Condicional|Sin candidata/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "vuelve a analizar con tus asignaturas de hoy",
+    );
+    const evidence = page.getByRole("complementary", {
+      name: / en Bolonia \(demostración\)$/,
+    });
+    await expect(evidence).toContainText("es anterior a tu selección actual");
+    await expect(
+      evidence.getByRole("link", { name: "Abrir en el motor" }),
+    ).toHaveAttribute("href", /\/estudiante\/analisis\/.+/);
+    await expectNoAxeViolations(page);
+  });
+
   test("on a phone the evidence opens in a bottom sheet", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const email = newEmail();
