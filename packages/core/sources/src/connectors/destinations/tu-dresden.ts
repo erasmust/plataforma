@@ -63,7 +63,13 @@ const LANGUAGE_LIST = String.raw`${LANGUAGE_TOKEN.source}(?:\s*(?:\/|und\b|oder\
 const LANGUAGE_VALUE = new RegExp(`^${LANGUAGE_LIST}`, "i");
 // This certifies only the current row. A following line may still be staff.
 const GUARDED_LANGUAGE_FIELD = new RegExp(
-  String.raw`^Language\s*:\s*${LANGUAGE_LIST}\.?$`,
+  String.raw`^(?:(?:Language|${LANGUAGE_DECLARATION.source})\s*:\s*|${LANGUAGE_DECLARATION.source}\s+(?:ist|is)\s+)${LANGUAGE_LIST}\.?$`,
+  "i",
+);
+// A condition inside a private list must also be self-contained. In
+// particular "if requested by ..." cannot vouch for a following name.
+const GUARDED_CONDITION = new RegExp(
+  String.raw`^(?:(?:only )?if (?:requested|(?:enough|\d+) (?:participants|students) (?:agree|speak ${LANGUAGE_TOKEN.source}))|(?:nur )?wenn genügend (?:Teilnehmende ${LANGUAGE_TOKEN.source} sprechen|Anfragen vorliegen))\.$`,
   "i",
 );
 
@@ -271,14 +277,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       ACADEMIC_TOPICS.test(line) ||
       PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||
-      /^(?:Only )?if requested\.$/i.test(line) ||
+      GUARDED_CONDITION.test(line) ||
       (/[.!?]$/.test(line) &&
         (/^(?:(?:Die\s+)?Studierenden?|(?:The\s+)?Students|Das\s+Modul|The\s+module|The\s+German\s+(?:text|version)|Only\s+the\s+German\s+version)\s+/i.test(
           line,
         ) ||
-          /^(?:Thema|Topic)\s*:\s+\S/i.test(line) ||
-          LANGUAGE_DECLARATION.exec(line)?.index === 0 ||
-          LANGUAGE_QUALIFIER.exec(line)?.index === 0)),
+          /^(?:Thema|Topic)\s*:\s+\S/i.test(line))),
     pdfEmbeddedNamePrefix: /\b(?:(?:Prof|Dr|Dipl|Ing)\.|Professor(?:in)?\b)/i,
     pdfLanguageLine: (heading, line) =>
       (heading !== null && GERMAN_LANGUAGE_HEADING.test(heading)) ||
