@@ -228,20 +228,42 @@ function startsStatement(
   );
 }
 
-// A switch referring back to the declaration or a substitute used in its
-// place casts doubt even when the target has no local language entry.
-const LANGUAGE_SWITCH = new RegExp(
-  String.raw`\b(?:it\s+(?:(?:${MODAL.source}|is)\s+)?(?:also\s+)?(?:be\s+)?(?:switch(?:es|ed)?|change[sd]?)\s+to|sie\s+(?:wechselt\s+(?:zu|auf)|wird\s+auf\s+[^.!?]+\s+umgestellt))\b`,
-  "i",
-);
+// The predicate can establish an alternative even when neither the subject
+// nor the target is a known language. Require a complete independent mode
+// change before discounting a switch in the same teaching block.
+const DELIVERY_CHANGE =
+  /^(?:it|(?:the )?(?:lab|course|instruction|teaching)) (?:switches|changes) to (?:online|distance|in-person) (?:delivery|learning|teaching)(?: (?:if|when) (?:enroll?ment|attendance) is (?:low|high))?\.$/i;
+const LANGUAGE_SWITCH =
+  /\b(?:(?:replac|substitut)(?:e[sd]?|ing)|umgestellt|ersetzt)\b/i;
+const TEACHING_MEDIUM =
+  /\b(?:language|medium)\s+of\s+(?:teaching|instruction|delivery)\b/i;
+function specifiesTeachingMedium(text: string) {
+  // Word order varies, particularly with fronted conditions and passives.
+  return text.split(/[.!?]/).some((sentence) => {
+    if (LANGUAGE_SWITCH.test(sentence) || TEACHING_MEDIUM.test(sentence))
+      return true;
+    return (
+      (/\b(?:switch(?:es|ed|ing)?|chang(?:e[sd]?|ing))\b/i.test(sentence) &&
+        /\b(?:to|into|from)\b/i.test(sentence)) ||
+      (/\b(?:teach(?:es|ing)?|taught|conducted|delivered|held|offered)\b/i.test(
+        sentence,
+      ) &&
+        /\bin\b/i.test(sentence)) ||
+      (/\b(?:wechsel[tn]?|Unterricht|unterrichtet|gelehrt|gehalten|angeboten)\b/i.test(
+        sentence,
+      ) &&
+        /\b(?:zu|in|auf)\b/i.test(sentence))
+    );
+  });
+}
 const SUBSTITUTE_USE = new RegExp(
   String.raw`(?:^|[.!?]\s+)((?:[\p{L}\p{M}’'-]+\s+){1,3})(?:${PASSIVE_USE}|(?:wird|kann)\s+[^.!?]*?verwendet)\b`,
   "giu",
 );
 
 function continuesStatement(rest: string) {
-  if (!rest) return false;
-  if (LANGUAGE_SWITCH.test(rest)) return true;
+  if (!rest || DELIVERY_CHANGE.test(rest)) return false;
+  if (specifiesTeachingMedium(rest)) return true;
   // Only the subject needs a case check. A multiword activity such as
   // "The lab will be used ..." is independent of the language declaration.
   for (const [, subject] of rest.matchAll(SUBSTITUTE_USE)) {

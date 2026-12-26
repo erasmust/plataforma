@@ -2150,6 +2150,47 @@ describe("FU-08 · qualified teaching language", () => {
   );
 
   it.each([
+    ["SwitchInstructionEN", "Instruction switches to Scots on request."],
+    ["SwitchInstructionDE", "Bei Bedarf wird in Scots unterrichtet."],
+    [
+      "SubstituteOfferEN",
+      "Scots is offered as the language of teaching on request.",
+    ],
+    ["SubstituteHyphenEN", "On-demand classes are taught in Scots."],
+    ["SwitchTeachingEN", "Teaching will change from English to Scots."],
+    ["SwitchClassesEN", "Classes switch to Scots."],
+    ["SwitchLecturesDE", "Die Vorlesung wechselt auf Scots."],
+    ["SwitchClassDE", "Der Unterricht findet auf Scots statt."],
+    ["SwitchClassEN", "The course switches on request to Scots."],
+    ["SubstituteFrontedEN", "In Scots the lectures are taught on request."],
+    ["SwitchReorderedDE", "Unterrichtet wird auf Scots."],
+    ["SubstituteModuleDE", "Das Modul wird auf Scots gehalten."],
+    ["SubstituteMediumEN", "Scots becomes the medium of instruction."],
+    ["SubstitutePassiveEN", "It can be replaced by Scots."],
+    ["SubstituteUseEN", "Scots is used for lab exercises."],
+    [
+      "SwitchAfterActivityEN",
+      "It switches to online delivery. Classes switch to Scots.",
+    ],
+    ["SwitchDeliveryEN", "It switches to online delivery in Scots."],
+  ])("%s keeps both pages of a teaching alternative", async (id, tail) => {
+    const german = id.endsWith("DE");
+    const opening = german
+      ? declaration + "."
+      : "The teaching language is English.";
+    await checkConditionalLanguage(
+      [
+        [german ? methods : englishMethods, opening],
+        [german ? methods : "Teaching and", tail],
+      ],
+      [
+        { page: 1, text: opening },
+        { page: 2, text: tail },
+      ],
+    );
+  });
+
+  it.each([
     "French is used on request.",
     "Scots is used on request.",
     "Scots will be used on request.",
@@ -2355,6 +2396,14 @@ describe("FU-08 · qualified teaching language", () => {
     [
       [[englishMethods, englishDeclaration], ["Workload 90 hours"]],
       [[englishMethods, "The lab lasts 30 min.", `${englishDeclaration}.`]],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["It switches to online delivery."],
+      ],
+      [
+        [englishMethods, `${englishDeclaration}.`],
+        ["Teaching changes to distance learning when attendance is high."],
+      ],
       [[englishMethods, "The examples use a list.", `${englishDeclaration}.`]],
       [
         [englishMethods, `${englishDeclaration}.`],
