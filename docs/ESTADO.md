@@ -6,7 +6,7 @@
 
 ## Siguiente paso
 
-**Interfaz del estudiante (M6-23 a M6-25, #541).** La identidad y la composición pasan a MA-06. La identidad, el marco e Inicio están hechos. Juan compara Inicio con el prototipo y después siguen Destinos, Plan de estudios, Calendario, Fuentes, Perfil, Ajustes y acceso, una sección cada vez. Nada se integra hasta que Juan vea el conjunto. El rediseño de la portada queda para después (#197).
+**Interfaz del estudiante (M6-23 a M6-25, #541).** La identidad y la composición pasan a MA-06. La identidad, el marco e Inicio están hechos y Juan ha dado por bueno Inicio. De Destinos están la tabla y la vista rápida, que Juan compara con el prototipo. Después siguen la comparación y los guardados, Plan de estudios, Calendario, Fuentes, Perfil, Ajustes y acceso, una sección cada vez. Nada se integra hasta que Juan vea el conjunto. El rediseño de la portada queda para después (#197).
 
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
 
@@ -159,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · **Destinos (M6-25).** La búsqueda es una frase que se puede cambiar, con asignaturas imprescindibles. La tabla enseña cada asignatura por créditos y se ordena por cualquier columna. El detalle se abre al lado o como hoja, según el ancho.
 - 26/12/2026 · **Identidad MA-06, marco e Inicio (M6-23 y M6-24).** Paleta, Geist y logotipo a un tono, barra lateral con cuenta, propuesta y avisos, e Inicio con la composición del prototipo, su actividad y los datos reales.
 - 26/12/2026 · M7-07 (#421). Solo dos lectores completos que comparten el mismo ensayo ficticio detectan la reasignación de un plazo sin identificador. El guardado conserva la revisión original para la guía y la norma.
 - 26/12/2026 · I2-05a (#29). El aviso de agotamiento distingue las candidatas ya asignadas de las que se asignarían a otras materias al considerar todas las guías elegibles.
@@ -168,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
 - 26/12/2026 · M6-21 y M6-22 (#541). Las citas encabezan el análisis, que dice que la lectura es automática sin insignias «IA». Guardar una versión ofrece descargarla y abrirla en Documentos.
 - 26/12/2026 · M6-20 a M6-22 (#541). La comparación se desliza en el móvil y agrupa un plazo solo si coinciden convocatoria, fechas y cita. Asignaturas enseña los créditos sin guardar.
-- 26/12/2026 · M6-19 (#541). La primera visita se lee como un recorrido sobre el Lazo. El anillo de créditos cambia con el destino y su leyenda resalta las asignaturas de cada estado.
