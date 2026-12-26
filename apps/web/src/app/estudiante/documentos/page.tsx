@@ -1,7 +1,9 @@
 import { listProposalVersions } from "@ea/mobility";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { type ReactNode, Suspense } from "react";
 import { requireAccess } from "../../../lib/access";
 import { STUDENT_DOCUMENTS_PATH } from "../shell/navigation";
 import { DocumentBrowser } from "./document-browser";
@@ -12,15 +14,46 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-export default async function DocumentsPage({
+function Heading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="mb-6">
+      <h1 className="text-display font-bold">{title}</h1>
+      {children ? (
+        <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+          {children}
+        </p>
+      ) : null}
+    </header>
+  );
+}
+
+/** Same outline as the loaded page, so it does not jump. */
+function DocumentsSkeleton() {
+  const t = useTranslations("StudentDocuments");
+  const block = "rounded-md bg-stone motion-safe:animate-pulse";
+  return (
+    <div role="status">
+      <span className="sr-only">{t("loading")}</span>
+      <div aria-hidden="true" className="flex flex-col gap-3">
+        <div className={`h-10 w-56 ${block}`} />
+        <div className={`h-5 w-full max-w-lg ${block}`} />
+        <div className={`mt-6 h-16 ${block}`} />
+        <div className={`h-16 ${block}`} />
+        <div className={`h-72 ${block}`} />
+      </div>
+    </div>
+  );
+}
+
+type Params = Promise<{ version?: string | string[] }>;
+
+async function Documents({
+  actor,
   searchParams,
 }: {
-  searchParams: Promise<{ version?: string | string[] }>;
+  actor: Parameters<typeof listProposalVersions>[0];
+  searchParams: Params;
 }) {
-  const actor = await requireAccess(
-    "student.area.enter",
-    STUDENT_DOCUMENTS_PATH,
-  );
   const [result, t, { version }] = await Promise.all([
     listProposalVersions(actor),
     getTranslations("StudentDocuments"),
@@ -31,37 +64,46 @@ export default async function DocumentsPage({
   const unavailable =
     version !== undefined && !result.versions.some((v) => v.id === version);
   const index = documentIndex(unavailable ? [] : result.versions);
-  return (
-    <>
-      <header className="mb-6">
-        <h1 className="font-display text-[clamp(42px,5vw,60px)] leading-none font-semibold tracking-tight">
-          {t("title")}
-        </h1>
-        <p className="mt-2 text-base text-ink-2 sm:text-[15px]">{t("intro")}</p>
-      </header>
-      {index.documents.length ? (
+  if (index.documents.length)
+    return (
+      <>
+        <Heading title={t("title")}>{t("intro")}</Heading>
         <DocumentBrowser
           key={String(version ?? "")}
           index={index}
           initialId={typeof version === "string" ? version : undefined}
         />
-      ) : (
-        <section className="flex max-w-[60ch] flex-col items-start gap-3 rounded-lg border bg-surface p-6">
-          <h2 className="font-display text-[26px] font-semibold">
-            {t(unavailable ? "unknown" : "empty")}
-          </h2>
-          {!unavailable ? <p className="text-ink-2">{t("emptyHelp")}</p> : null}
-          <Link
-            href={
-              unavailable ? STUDENT_DOCUMENTS_PATH : "/estudiante/propuestas"
-            }
-            className="rounded-sm py-2 text-base font-medium text-accent-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {t(unavailable ? "showAll" : "proposals")}{" "}
-            <span aria-hidden="true">→</span>
-          </Link>
-        </section>
-      )}
+      </>
+    );
+  return (
+    <>
+      <Heading title={t(unavailable ? "unknown" : "empty")}>
+        {unavailable ? null : t("emptyHelp")}
+      </Heading>
+      <Link
+        href={unavailable ? STUDENT_DOCUMENTS_PATH : "/estudiante/propuestas"}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-action px-5 font-semibold text-on-action hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t(unavailable ? "showAll" : "proposals")}{" "}
+        <span aria-hidden="true">→</span>
+      </Link>
     </>
+  );
+}
+
+export default async function DocumentsPage({
+  searchParams,
+}: {
+  searchParams: Params;
+}) {
+  // Access is decided before anything is streamed.
+  const actor = await requireAccess(
+    "student.area.enter",
+    STUDENT_DOCUMENTS_PATH,
+  );
+  return (
+    <Suspense fallback={<DocumentsSkeleton />}>
+      <Documents actor={actor} searchParams={searchParams} />
+    </Suspense>
   );
 }
