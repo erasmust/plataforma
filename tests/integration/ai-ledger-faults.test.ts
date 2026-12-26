@@ -403,7 +403,7 @@ describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
     async (spec) => {
       const scenario = await runFaultScenario("ai_cache", spec);
       const { attempt1, beforeRetry, constraintName, diag } = scenario;
-      expect.soft([0, 1], diag).toContain(beforeRetry.adapterCalls);
+      expect.soft(attempt1.outcome, diag).toBe("resolved");
       if (attempt1.outcome === "rejected") {
         expect.soft(attempt1, diag).toEqual({
           outcome: "rejected",
@@ -418,6 +418,14 @@ describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
         });
         expect.soft(beforeRetry, diag).toMatchObject({
           adapterCalls: 1,
+          runHistory: [
+            {
+              operation: spec.operation,
+              status: "succeeded",
+              cacheHit: false,
+              costMicroEur: spec.unitCost,
+            },
+          ],
           summary: { failedRunsCount: 0 },
         });
         if (attempt1.result.ok)
@@ -439,10 +447,9 @@ describe("@ea/ai-port PostgreSQL cache and ledger write faults (2082)", () => {
         code: PG_CHECK_VIOLATION_SQLSTATE,
         constraint: constraintName,
       });
-      // A failed reservation could prevent the first call altogether. In either
-      // case there must be no reusable response without a matching charge.
-      expect.soft([0, 1], diag).toContain(beforeRetry.adapterCalls);
+      // The injected fault must occur after the adapter has returned.
       expect.soft(beforeRetry, diag).toMatchObject({
+        adapterCalls: 1,
         cacheRowsCount: 0,
         runHistory: [],
         dbTotalCostMicroEur: 0,

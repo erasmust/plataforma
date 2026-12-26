@@ -1,10 +1,108 @@
 import { parseExactCredits } from "../../extraction/credits.ts";
 import type {
   ExtractedFieldName,
+  FieldExtractionRule,
+  PdfRowEvidence,
+  PdfRows,
   PrivateCourseCard,
   QualityIssue,
   StructuredDocument,
 } from "../../extraction/types.ts";
+import {
+  annotatedAlternative,
+  conjunction,
+  creditUnit,
+  operatorChar,
+  otherUnit,
+  PazmanyCreditPattern,
+  signedAmount,
+  unitToken,
+} from "./pazmany-operands.ts";
+
+const symbol = `(?:[<>]=|${operatorChar})`;
+const operand = String.raw`(?:\( ?)?(?:(?:[+−–—-] ?)?[.,]?\d|${creditUnit}\b)`;
+const note = String.raw`(?:\([^()]+\)|\[[^\]]+\])`;
+const trailingNote = String.raw`${note}\.?$`;
+// A pending marker must finish the row, optionally with one note. Apply
+// the same boundary after a label, an operator or a conjunction.
+const missingMarker =
+  /(?:(?:n[./]?a|not (?:applicable|available)|none|null|tbd|tba|tbc|n\.? ?d|variable|pending|unknown)\.?|[?.…-]+)/
+    .source;
+const pendingEnd = `(?:$| ?${trailingNote})`;
+const missingValue = `(?:${missingMarker}|${symbol})${pendingEnd}`;
+
+export const pazmanyStaffLine =
+  /\b(?:LECTURERS?|COORDINATORS?)(?:\s*:\s*|\s+)\S/i;
+
+// A conjunction can introduce a different noun phrase. Check the entire
+// coordinated phrase, including ranges and alternatives. Consume one unit
+// word at a time so multi-word units have a single reading.
+const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
+const joinedExpression = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+`;
+const joinedValue = `${joinedExpression}(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
+
+function extensionAfter(operator: string, value: string) {
+  return `${operator}(?:${pendingEnd}| ?(?:${value}|${missingValue}))`;
+}
+const symbolExtension = extensionAfter(symbol, operand);
+// A terminal group after a conjunction might be the whole rate, not just
+// a note on a pending value. Keep the pending veto unless the scan finds
+// a rate without a credit numerator or a separate credit alternative.
+const pendingOperand = `${conjunction} ?(?<pendingOperand>(?=${signedAmount})${trailingNote})`;
+// Short labels share the pending check but cannot introduce free-form
+// annotated alternatives, which can also be ordinary description prose.
+const joinedExtension = `(?:${pendingOperand}|${extensionAfter(conjunction, joinedValue)})`;
+const checkedJoin = `(?:${joinedExtension}|${annotatedAlternative})`;
+const extension = `(?:${symbolExtension}|${checkedJoin})`;
+const quantity = String.raw`\d+(?:[.,]\d+)?`;
+const amount = `${quantity}(?: ?${unitToken})?`;
+const valueEnd = String.raw` ?(?:\.?$|${extension})`;
+
+// A detached unit or a second amount can invalidate the preceding line even
+// without a visible separator. A new labelled declaration is compared separately.
+export const pazmanyCreditContinuations = [
+  new PazmanyCreditPattern(`^${extension}`, "iu"),
+  /^[.,]\s*(?:$|\d)/,
+  new RegExp(String.raw`^${otherUnit} ?\d`, "i"),
+  // An annotation after a second amount with its own unit cannot make
+  // the preceding number conclusive, even if the annotation is scrubbed.
+  new RegExp(String.raw`^${quantity} ?${unitToken} ?\(`, "i"),
+  new PazmanyCreditPattern(
+    String.raw`^(?:${amount}|\( ?${amount} ?\))${valueEnd}`,
+    "iu",
+  ),
+  new PazmanyCreditPattern(
+    String.raw`^(?:ECTS|credit points?|${otherUnit}|\( ?${creditUnit} ?\))${valueEnd}`,
+    "iu",
+  ),
+];
+
+// A detached plus joins phrases. An attached sign still introduces a value.
+const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension})`;
+const fullLabelValue = `(?:${note} ?)?(?:${valueStart}|${checkedJoin})`;
+// Only a complete numeric group can introduce a further credit alternative
+// here. The operand check keeps the label span separate from the value.
+const groupedAlternative = String.raw`${conjunction} ?(?<groupedAlternative>(?=${signedAmount})[(\[].*)`;
+const shortLabelValue = `(?:${valueStart}|${joinedExtension}|${groupedAlternative})`;
+
+// Read the sanitized line, not the separately trimmed pair ("-3" becomes
+// "3" there). One rule compares colon and space declarations together.
+// Without explicit ECTS, retain the label so the exact check rejects the
+// entire declaration, even if a different row supplies a valid number.
+export const pazmanyCreditRule = {
+  // Keep VALUE and POINTS in the label even if cleanup trimmed a trailing dash.
+  labelPattern: new PazmanyCreditPattern(
+    String.raw`^(?:ECTS CREDIT VALUE\b(?=$| ?${fullLabelValue})|(?:ECTS )?CREDITS?\b(?: (?:VALUE|POINTS?))?(?=$| ?${shortLabelValue}))`,
+    "iu",
+  ),
+  matchWholeLine: true,
+  // Capture indices distinguish a repeated value from the same label token.
+  valuePattern:
+    /^(?:(?:ECTS (?:CREDIT VALUE|CREDITS?)|CREDITS?(?=.*\bECTS\b))(?:\s*:\s*|\s+))?(.+)$/di,
+  exactCreditPattern:
+    /^\d+(?:[.,]\d+)?(?:\s+(?:ECTS(?:\s+CREDITS?)?|CREDITS?)\.?)?$/i,
+  defaultCreditSystem: "ECTS",
+} satisfies FieldExtractionRule;
 
 // Capture the original label/value on a physical line. An unlabelled title above
 // SEMESTER cannot be distinguished reliably from the preceding description.
@@ -12,7 +110,7 @@ const labels: [ExtractedFieldName, RegExp][] = [
   ["title", /^(?:SUBJECT NAME|COURSE TITLE|COURSE NAME|TITLE)\b/i],
   ["period", /^SEMESTER\b/i],
   ["code", /^(?:SUBJECT|COURSE) CODE\b/i],
-  ["credits", /^(?:ECTS CREDIT VALUE|(?:ECTS )?CREDITS?)\b/i],
+  ["credits", pazmanyCreditRule.labelPattern],
   ["languages", /^(?:LANGUAGE(?: OF INSTRUCTION)?|TEACHING LANGUAGE)\b/i],
   ["contents", /^COURSE DESCRIPTION\b/i],
   ["learningOutcomes", /^LEARNING OUTCOMES?\b/i],
@@ -45,26 +143,11 @@ function identify(text: string, page: number, section: string | null) {
   }
   return { field: null, text, page, section, value: "" };
 }
-type Line = ReturnType<typeof identify>;
-
-type OriginalLine = (page: number, text: string) => boolean;
-
-// Sanitization may remove a comma at either line edge. A bare numeric
-// continuation is ambiguous too. Never assemble evidence from two lines.
-function hasSplitDecimal(value: string, next: Line | undefined): boolean {
-  return (
-    /^\d+[.,]?$/.test(value) &&
-    next !== undefined &&
-    /^(?:[.,]\s*)?\d+(?:\s*(?:ECTS(?:\s+credits?)?|credits?))?\.?$/i.test(
-      next.text,
-    )
-  );
-}
+type Line = ReturnType<typeof identify> & { row?: PdfRowEvidence };
 
 function readCard(
   lines: Line[],
   labelledTitle: boolean,
-  isOriginalLine: OriginalLine,
 ): PrivateCourseCard | null {
   const quotes: PrivateCourseCard["quotes"] = [];
   const doubtfulFields: QualityIssue[] = [];
@@ -96,11 +179,11 @@ function readCard(
         value = next.text;
       }
     }
-    if (field === "credits" && hasSplitDecimal(value, lines[index + 1])) {
+    if (field === "credits" && (line.row?.continued || !line.row?.intact)) {
       doubtfulFields.push({ field, reason: "unparseable_credits" });
       continue;
     }
-    if (!isOriginalLine(evidence.page, evidence.text)) {
+    if (!evidence.row?.intact) {
       if (field === "code") return null;
       continue;
     }
@@ -124,9 +207,16 @@ function readCard(
       continue;
     }
     if (field === "credits") {
-      const parsed = parseExactCredits(value, "ECTS");
-      if (!parsed.ok) {
-        doubtfulFields.push({ field, reason: parsed.reason });
+      const raw = pazmanyCreditRule.valuePattern.exec(line.text)?.[1] ?? "";
+      const parsed = parseExactCredits(
+        raw,
+        pazmanyCreditRule.defaultCreditSystem,
+      );
+      if (!parsed.ok || !pazmanyCreditRule.exactCreditPattern.test(raw)) {
+        doubtfulFields.push({
+          field,
+          reason: parsed.ok ? "unparseable_credits" : parsed.reason,
+        });
         continue;
       }
     }
@@ -159,20 +249,22 @@ function readCard(
   };
 }
 
-/** null preserves the single-guide contract. An empty array keeps an ambiguous
- * catalogue blocked and exposes no potentially mixed evidence. */
-export function readPazmanyCards(
+/** Only repeated, delimited records can split a guide. A semester acts as
+ * the boundary only when the catalogue has no labelled titles at all. */
+function cardLayout(
   document: StructuredDocument,
-  isOriginalLine: OriginalLine,
-): PrivateCourseCard[] | null {
+  rows: PdfRows,
+): Line[][] | null {
   const lines = document.sections.flatMap((section) => {
     const page = section.page;
     if (page === null) return [];
-    const physical =
-      section.headingOnPage && section.heading
-        ? [section.heading, ...section.lines]
-        : section.lines;
-    return physical.map((text) => identify(text, page, section.heading));
+    const physical: Line[] = section.lines.map((text, index) => ({
+      ...identify(text, page, section.heading),
+      row: rows.get(section)?.[index],
+    }));
+    if (section.headingOnPage && section.heading)
+      physical.unshift(identify(section.heading, page, section.heading));
+    return physical;
   });
   const titles = lines.filter((line) => line.field === "title").length;
   const periods = lines.filter((line) => line.field === "period").length;
@@ -199,14 +291,33 @@ export function readPazmanyCards(
     lines.slice(0, first).some((line) => line.field !== null)
   )
     return [];
+  return starts.map((start, i) => lines.slice(start, starts[i + 1]));
+}
+
+export function pazmanyCourseBreaks(
+  document: StructuredDocument,
+  rows: PdfRows,
+) {
+  const breaks = new Set<PdfRowEvidence>();
+  for (const lines of cardLayout(document, rows)?.slice(1) ?? []) {
+    const row = lines[0]?.row;
+    if (row) breaks.add(row);
+  }
+  return breaks;
+}
+
+/** null preserves the single-guide contract. An empty array keeps an ambiguous
+ * catalogue blocked and exposes no potentially mixed evidence. */
+export function readPazmanyCards(
+  document: StructuredDocument,
+  rows: PdfRows,
+): PrivateCourseCard[] | null {
+  const layout = cardLayout(document, rows);
+  if (!layout) return null;
   const cards = new Map<string, PrivateCourseCard | null>();
   const truncatedPrefixes = new Set<string>();
-  for (const [i, start] of starts.entries()) {
-    const card = readCard(
-      lines.slice(start, starts[i + 1]),
-      titles > 0,
-      isOriginalLine,
-    );
+  for (const lines of layout) {
+    const card = readCard(lines, lines[0]?.field === "title");
     if (!card) return [];
     const key = card.code.toUpperCase();
     const truncated =

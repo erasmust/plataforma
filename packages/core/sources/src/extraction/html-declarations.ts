@@ -3,6 +3,7 @@ import type {
   FieldExtractionRule,
   FragmentLocator,
   HtmlLanguageDeclaration,
+  HtmlLanguageParser,
   KeyValuePair,
   StructuredDocument,
   StructuredSection,
@@ -10,7 +11,7 @@ import type {
 
 type Declaration = {
   text: string;
-  qualifiers: string[];
+  qualifiers: [string, ...string[]];
   locator: FragmentLocator | null;
 };
 
@@ -51,6 +52,66 @@ export function parseLanguagesList(raw: string): string[] {
     }
   }
   return unique;
+}
+
+let languageNames: Set<string> | undefined;
+
+// Recognize whole names locally. Never infer a course language from its source,
+// translate it, or use the locale code itself as a fallback.
+function buildLanguageNames(): Set<string> {
+  const names = new Set<string>();
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  for (const locale of ["en", "cs", "it", "pl"]) {
+    const display = new Intl.DisplayNames(locale, {
+      type: "language",
+      fallback: "none",
+    });
+    for (const first of letters) {
+      for (const second of letters) {
+        const name = display.of(first + second);
+        if (name) names.add(declarationTextKey(name));
+      }
+    }
+  }
+  return names;
+}
+
+/** Validate every item before the ordinary list parser can discard empty items. */
+export function explicitLanguageList(text: string): string | null {
+  languageNames ??= buildLanguageNames();
+  const names = languageNames;
+  const value = text.trim().replace(/\.$/, "");
+  const items = value.split(/[,;/|]|\band\b/i);
+  return items.every((item) => names.has(declarationTextKey(item)))
+    ? value
+    : null;
+}
+
+// Subheadings can introduce a staff record just as easily as a condition.
+// Only retain complete, bounded academic expressions. A familiar prefix
+// cannot make an arbitrary continuation safe to quote.
+function isLanguageQualifier(text: string): boolean {
+  const literal = declarationTextKey(text);
+  if (explicitLanguageList(literal) !== null) return true;
+  const condition =
+    /(?:^| )(?:(?:only )?(?:(?:on|upon|at) request|if (?:approved|requested|required|necessary|needed|available)|subject to (?:approval|demand|availability))|(?:classes|lectures|sessions) require (?:prior )?approval)\.?$/.exec(
+      literal,
+    );
+  return (
+    !!condition &&
+    (condition.index === 0 ||
+      explicitLanguageList(literal.slice(0, condition.index)) !== null)
+  );
+}
+
+export function isCitableLanguageSubdivision(
+  heading: string,
+  body: string,
+): boolean {
+  return (
+    (/^details$/i.test(heading) || isLanguageQualifier(heading)) &&
+    (!body || isLanguageQualifier(body))
+  );
 }
 
 function languageListKey(text: string): string {
@@ -171,6 +232,61 @@ function isWrapped(section: StructuredSection, pairs: KeyValuePair[]): boolean {
   return section.text.slice(end).trim().length === 0;
 }
 
+// Only a self-contained note about consulting or obtaining course materials
+// can be separated from the offer. Keep the entire block as the citation.
+export function isMaterialNote(text: string): boolean {
+  const reference =
+    /^(?:students (?:may|can) )?(?:see|consult|refer to) (?:the )?(?:(.+) )?(?:syllabus|course materials|materials)$/i.exec(
+      text,
+    );
+  if (reference)
+    return !reference[1] || explicitLanguageList(reference[1]) !== null;
+  const availability =
+    /^(?:the )?(?:course )?(?:materials|syllabus|slides) (?:are|is|may be) available(?: online)?(?: in (.+))?$/i.exec(
+      text,
+    );
+  return (
+    !!availability &&
+    (!availability[1] || explicitLanguageList(availability[1]) !== null)
+  );
+}
+
+// In a separate container, check the entire body before treating a deeper
+// heading as independent evidence. A label alone cannot vouch for prose.
+export function isBoundedPeriodBody(
+  section: StructuredSection,
+  periodRules: FieldExtractionRule[] | undefined,
+): boolean {
+  const { pairs, lines } = section;
+  if (!periodRules) return false;
+  const isPeriod = (label: string) =>
+    periodRules.some(
+      (rule) => rule.labelPattern && matches(label, rule.labelPattern),
+    );
+  // Only release complete numbered declarations. A free continuation, even
+  // under an apparent period label, could still be a name.
+  return (
+    lines.length > 0 &&
+    pairs.length === lines.length &&
+    pairs.every(({ label, value, htmlValueAnchor }, index) => {
+      const line = lines[index];
+      if (!line || htmlValueAnchor?.lineIndex !== index || !isPeriod(label))
+        return false;
+      const prefix = line
+        .slice(0, htmlValueAnchor.column)
+        .trim()
+        .replace(/:$/, "");
+      const numbered = /^(.+?)\s+\d+$/u.exec(value);
+      return (
+        prefix === label &&
+        line.slice(htmlValueAnchor.column) === value &&
+        !!numbered?.[1] &&
+        isPeriod(numbered[1])
+      );
+    })
+  );
+}
+
 export function resolveHtmlDeclarations(
   document: StructuredDocument,
   rules: FieldExtractionRule[],
@@ -178,18 +294,36 @@ export function resolveHtmlDeclarations(
     field: "period" | "languages";
     comparisonKey?: (text: string) => string;
     conditionalPattern?: RegExp;
+    parseLanguage?: HtmlLanguageParser;
     isPlaceholder: (text: string) => boolean;
   },
 ) {
   const labeled: Declaration[] = [];
   const details: Declaration[] = [];
   const conditionalLabels: Citation[] = [];
-  let missingQualifier = false;
+  const nestedQualifiers: Citation[] = [];
+  let missingQualifier =
+    (!!options.parseLanguage && !!document.withheldLanguageSubdivision) ||
+    (options.field === "period" && !!document.withheldPeriodDeclaration);
   const citedAncestors = new Map<string, Citation>();
   let ancestors: { section: StructuredSection; heading: string }[] = [];
   const { field, conditionalPattern } = options;
-  const isCondition = (text: string) =>
-    !!conditionalPattern && matches(text, conditionalPattern);
+  const isDetailHeading = (heading: string) =>
+    rules.some(
+      ({ sectionHeadingPattern }) =>
+        sectionHeadingPattern && matches(heading, sectionHeadingPattern),
+    );
+  const isCondition = (text: string) => {
+    if (conditionalPattern && matches(text, conditionalPattern)) return true;
+    if (!options.parseLanguage) return false;
+    // A qualified label cannot vouch for a bare value beneath it.
+    return rules.some(({ labelPattern, sectionHeadingPattern }) => {
+      const prefix = labelPattern ?? sectionHeadingPattern;
+      if (!prefix) return false;
+      const match = prefix.exec(text);
+      return !!match && !/^\s*[:：]?\s*$/.test(text.slice(match[0].length));
+    });
+  };
   for (const section of document.sections) {
     const { heading, text } = section;
     ancestors = ancestors.filter(
@@ -197,14 +331,17 @@ export function resolveHtmlDeclarations(
         path.length < section.path.length &&
         path.every((part, index) => section.path[index] === part),
     );
-    const detailHeading =
+    const detailHeading = heading && isDetailHeading(heading) ? heading : null;
+    const subdivision =
+      options.parseLanguage &&
       heading &&
-      rules.some(
-        ({ sectionHeadingPattern }) =>
-          sectionHeadingPattern && matches(heading, sectionHeadingPattern),
-      )
-        ? heading
-        : null;
+      section.path.slice(0, -1).some(isDetailHeading);
+    // Validate the final literal too, before even a labelled pair could
+    // promote part of an unverified subsection into a fragment.
+    if (subdivision && !isCitableLanguageSubdivision(heading, text)) {
+      missingQualifier = true;
+      continue;
+    }
     const pairs = section.pairs.filter(({ label }) =>
       rules.some(
         ({ labelPattern }) => labelPattern && matches(label, labelPattern),
@@ -226,6 +363,16 @@ export function resolveHtmlDeclarations(
       }
     }
     const hasDetail = detailHeading && text && !isWrapped(section, pairs);
+    // The HTML privacy pass retains only bounded academic subdivisions.
+    // They qualify the offer but never assert a language on their own.
+    if (subdivision && !detailHeading) {
+      nestedQualifiers.push(headingCitation(section, heading));
+      if (text && !isWrapped(section, pairs))
+        nestedQualifiers.push({
+          text,
+          locator: locator(section, text, 0, section.selector),
+        });
+    }
     if (hasDetail) {
       details.push({
         text,
@@ -241,11 +388,45 @@ export function resolveHtmlDeclarations(
       }
     }
     if (detailHeading && isCondition(detailHeading)) {
+      if (options.parseLanguage)
+        citedAncestors.set(section.id, headingCitation(section, detailHeading));
       ancestors.push({ section, heading: detailHeading });
     }
   }
 
   const declarations = [...labeled, ...details];
+  if (options.parseLanguage) {
+    const citations: HtmlLanguageDeclaration[] = [];
+    for (const { text, qualifiers, locator } of declarations) {
+      const value = options.parseLanguage(text, qualifiers[0]);
+      if (value === undefined) continue;
+      citations.push(
+        value === null || qualifiers.some(isCondition)
+          ? { text, locator, value, reason: "conditional_language" }
+          : { text, locator, value },
+      );
+    }
+    for (const citation of [
+      ...conditionalLabels,
+      ...citedAncestors.values(),
+      ...nestedQualifiers,
+    ]) {
+      citations.push({
+        ...citation,
+        value: null,
+        reason: "conditional_language",
+      });
+    }
+    const result = resolveSelectedHtmlLanguages(
+      citations,
+      options.isPlaceholder,
+    );
+    if (missingQualifier && !result.reasons.includes("unlocatable_evidence")) {
+      result.reasons.push("unlocatable_evidence");
+      result.value = null;
+    }
+    return result;
+  }
   const present = declarations.filter(
     ({ text }) => !options.isPlaceholder(text),
   );

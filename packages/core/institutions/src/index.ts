@@ -63,7 +63,7 @@ export {
   type SaveResult,
   saveEntry,
 } from "./registry.ts";
-export { type RuleType, ruleTypes } from "./rule-parameters.ts";
+export { type RuleType, ruleParameters, ruleTypes } from "./rule-parameters.ts";
 export {
   listEffectiveRuleReplacements,
   listPublishedRulesForInstitution,

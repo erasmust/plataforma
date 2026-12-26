@@ -62,6 +62,7 @@ const publication = {
     extractionId: "guide",
     fragmentId: "code",
     sourceQuote: "Código M1.",
+    codeLabel: "Código",
   },
 } satisfies OfferEditionData["publications"][number];
 const link = {
@@ -121,6 +122,32 @@ function resolve(changes: Partial<OfferEditionData> = {}, id = "edition") {
 
 function pending(reason: string) {
   return { status: "not_analyzed", reason };
+}
+
+type GuideCitation = NonNullable<
+  OfferEditionData["publications"][number]["citation"]
+>;
+
+function citedGuide(
+  field: "title" | "code",
+  sourceQuote: string,
+  codeLabel?: GuideCitation["codeLabel"],
+) {
+  const fragments = guide.fragments.map((fragment) =>
+    fragment.field === field
+      ? { ...fragment, text: sourceQuote }
+      : { ...fragment },
+  );
+  const citation = {
+    ...publication.citation,
+    fragmentId: field,
+    sourceQuote,
+    codeLabel,
+  };
+  return {
+    captures: [capture(), { ...guide, fragments }, listing] as const,
+    publications: [{ ...publication, citation }],
+  };
 }
 
 describe("D39 reviewed links for exact editions", () => {
@@ -455,6 +482,129 @@ describe("D39 reviewed links for exact editions", () => {
     ).toEqual(pending("source_institution_mismatch"));
   });
 
+  it.each(["title", "code"] as const)(
+    "accepts the complete versioned %s as the guide citation",
+    (field) => {
+      expect(resolve(citedGuide(field, edition[field]))).toMatchObject({
+        status: "accredited",
+        guideCitation: { fragmentField: field, sourceQuote: edition[field] },
+      });
+    },
+  );
+
+  it("only accepts a code label supplied by the guide review", () => {
+    const quote = "Clave M1.";
+    expect(resolve(citedGuide("code", quote, "Clave"))).toMatchObject({
+      status: "accredited",
+      guideCitation: { sourceQuote: quote },
+    });
+    expect(resolve(citedGuide("code", quote))).toEqual(
+      pending("guide_fragment_mismatch"),
+    );
+    expect(resolve(citedGuide("code", quote, "Código"))).toEqual(
+      pending("guide_fragment_mismatch"),
+    );
+  });
+
+  it.each(["Retirada", "Anulada", "Texto"])(
+    "rejects an arbitrary label even when the review repeats it verbatim: %s",
+    (codeLabel) => {
+      const data = citedGuide("code", `${codeLabel} M1.`);
+      for (const row of data.publications)
+        Object.assign(row.citation, { codeLabel });
+      expect(resolve(data)).toEqual(pending("guide_fragment_mismatch"));
+    },
+  );
+
+  it.each([
+    ["title", "Retirada: Materia de ensayo"],
+    ["title", "Materia de ensayo II"],
+    ["code", "M10"],
+    ["code", "Código XM1."],
+    ["code", "Código M10."],
+    ["code", "Retirada M1."],
+  ] as const)(
+    "rejects a reviewed %s fragment with a different value: %s",
+    (field, quote) => {
+      expect(resolve(citedGuide(field, quote, "Código"))).toEqual(
+        pending("guide_fragment_mismatch"),
+      );
+    },
+  );
+
+  it.each([
+    ["title", "Retirada: Materia de ensayo"],
+    ["code", "M10"],
+  ] as const)(
+    "does not hide a conflicting %s fragment by omitting or appending its reference",
+    (field, text) => {
+      const extra = { id: "extra", field, text };
+      const data = citedGuide(field, edition[field]);
+      data.captures[1].fragments.unshift(extra);
+      for (const refs of [[field], [field, extra.id]]) {
+        const version = {
+          ...edition,
+          fieldFragmentRefs: { ...edition.fieldFragmentRefs, [field]: refs },
+        };
+        expect(
+          resolve({
+            captures: data.captures,
+            editions: [version],
+            publications: data.publications.map((row) => ({ ...row, version })),
+          }),
+        ).toEqual(pending("guide_fragment_mismatch"));
+      }
+    },
+  );
+
+  it.each([
+    ["code", "title", "Retirada: Materia de ensayo"],
+    ["title", "code", "Retirada M1."],
+    ["title", "code", "M10"],
+  ] as const)(
+    "checks the uncited field when citing %s despite a conflicting %s: %s",
+    (cited, other, text) => {
+      const data = citedGuide(cited, edition[cited]);
+      const { fragments } = data.captures[1];
+      fragments.push({ id: "omitted", field: other, text });
+      expect(resolve(data)).toEqual(pending("guide_fragment_mismatch"));
+      fragments.pop();
+      for (const fragment of fragments)
+        if (fragment.field === other) fragment.text = text;
+      expect(resolve(data)).toEqual(pending("guide_fragment_mismatch"));
+    },
+  );
+
+  it.each(["code", "title"] as const)(
+    "retains the cited %s among repeated matching references",
+    (field) => {
+      const data = citedGuide(field, edition[field]);
+      const version = structuredClone(edition);
+      version.fieldFragmentRefs[field].unshift("copy");
+      data.captures[1].fragments.unshift({
+        id: "copy",
+        field,
+        text: edition[field],
+      });
+      const input = {
+        ...data,
+        editions: [version],
+        publications: data.publications.map((row) => ({
+          ...row,
+          version: structuredClone(version),
+        })),
+      };
+      expect(resolve(input)).toMatchObject({
+        status: "accredited",
+        guideCitation: { fragmentId: field, sourceQuote: edition[field] },
+      });
+      for (const row of input.publications)
+        row.version.fieldFragmentRefs[field].pop();
+      version.fieldFragmentRefs[field].pop();
+      expect(resolve(input)).toEqual(pending("guide_fragment_mismatch"));
+    },
+  );
+
   it("keeps guide references within the published extraction and field", () => {
     const duplicated = {
       ...edition,
@@ -731,11 +881,15 @@ describe("D39 offer inventory comparison", () => {
 });
 
 describe("D39 offer inventory from reviewed evidence", () => {
-  it("keeps both citations with the right edition in a mixed selection", () => {
+  function sharedGuide(
+    courseId = "second-course",
+    academicYear = edition.academicYear,
+  ) {
     const second = {
       ...edition,
       editionId: "second-edition",
-      courseId: "second-course",
+      courseId,
+      academicYear,
       code: "M2",
       title: "Segunda materia",
       fieldFragmentRefs: { code: ["code-two"] },
@@ -760,6 +914,10 @@ describe("D39 offer inventory from reviewed evidence", () => {
           "Oferta A, sede Norte, S1 de 2026-27. Incluye M2, edición B.",
       },
     };
+    const guideFragments = [
+      ...guide.fragments,
+      { id: "code-two", field: "code", text: "Código M2." },
+    ];
     const data = {
       conditions: [review()],
       links: [secondLink, link],
@@ -767,13 +925,7 @@ describe("D39 offer inventory from reviewed evidence", () => {
       publications: [secondPublication, publication],
       captures: [
         capture(),
-        {
-          ...guide,
-          fragments: [
-            ...guide.fragments,
-            { id: "code-two", field: "code", text: "Código M2." },
-          ],
-        },
+        { ...guide, fragments: guideFragments },
         {
           ...listing,
           fragments: [
@@ -787,6 +939,236 @@ describe("D39 offer inventory from reviewed evidence", () => {
         },
       ],
     };
+    return { data, second, secondPublication, secondLink, guideFragments };
+  }
+
+  it.each([false, true])(
+    "keeps both citations and the year warning across a shared extraction (reversed: %s)",
+    (reverse) => {
+      const { data, second, secondLink, guideFragments } = sharedGuide(
+        edition.courseId,
+        "2025-26",
+      );
+      const entries = [
+        {
+          editionId: edition.editionId,
+          result: {
+            status: "accredited",
+            guideYear: "2026-27",
+            citation: {
+              fragmentId: "entry",
+              sourceQuote: link.citation.sourceQuote,
+            },
+            guideCitation: { fragmentId: "code", sourceQuote: "Código M1." },
+          },
+        },
+        {
+          editionId: second.editionId,
+          result: {
+            ...pending("guide_year_mismatch"),
+            guideYear: "2025-26",
+            citation: {
+              fragmentId: "entry-two",
+              sourceQuote: secondLink.citation.sourceQuote,
+            },
+            guideCitation: {
+              fragmentId: "code-two",
+              sourceQuote: "Código M2.",
+            },
+          },
+        },
+      ];
+      if (reverse) {
+        data.publications.reverse();
+        guideFragments.reverse();
+        data.editions.reverse();
+        entries.reverse();
+      }
+      expect(inventoryOfferEditions(data, scope, current)).toMatchObject({
+        basis: "batch",
+        entries,
+      });
+      for (const entry of entries) {
+        expect(
+          inventoryOfferEditions(data, scope, current, [entry.editionId]),
+        ).toMatchObject({ basis: "selection", entries: [entry] });
+      }
+    },
+  );
+
+  it("requires unique fragments across years and a single publication per course year", () => {
+    const { data, second, secondPublication } = sharedGuide(
+      edition.courseId,
+      "2025-26",
+    );
+    const borrowing = {
+      ...second,
+      title: edition.title,
+      fieldFragmentRefs: { ...second.fieldFragmentRefs, title: ["title"] },
+    };
+    const borrowed = {
+      ...data,
+      editions: [edition, borrowing],
+      publications: [publication, { ...secondPublication, version: borrowing }],
+    };
+    const ambiguous = sharedGuide(edition.courseId).data;
+    for (const id of [edition.editionId, second.editionId]) {
+      expect(resolve(borrowed, id)).toEqual(pending("guide_fragment_mismatch"));
+      expect(resolve(ambiguous, id)).toEqual(pending("ambiguous_publication"));
+    }
+  });
+
+  it("allows an omitted owner but rejects conflicting course or year identities in the batch", () => {
+    const { data, second } = sharedGuide(edition.courseId, "2025-26");
+    expect(resolve({ ...data, editions: [edition] })).toEqual(resolve());
+    for (const candidates of [
+      [{ ...second, courseId: "another-course" }],
+      [{ ...second, academicYear: "2024-25" }],
+      [second, second],
+    ]) {
+      expect(resolve({ ...data, editions: [edition, ...candidates] })).toEqual(
+        pending("guide_fragment_mismatch"),
+      );
+    }
+  });
+
+  it.each([false, true])(
+    "requires the full version of each owner across repeated lookups (reversed: %s)",
+    (reverse) => {
+      for (const change of [
+        { title: "Otra materia" },
+        { publishedAt: new Date("2026-08-09") },
+        { fieldFragmentRefs: { code: ["code"] } },
+      ]) {
+        const { data, second, guideFragments } = sharedGuide(
+          edition.courseId,
+          "2025-26",
+        );
+        const editions = [edition, { ...second, ...change }];
+        if (reverse) {
+          editions.reverse();
+          data.publications.reverse();
+          guideFragments.reverse();
+        }
+        const offer = createOfferEditionVerifier({ ...data, editions })(
+          scope,
+          current,
+        );
+        if (offer.status !== "ready") throw Error(offer.reason);
+        for (const { editionId } of [...editions, edition]) {
+          expect(offer.resolve(editionId)).toEqual(
+            pending(
+              editionId === second.editionId
+                ? "guide_edition_mismatch"
+                : "guide_fragment_mismatch",
+            ),
+          );
+        }
+      }
+    },
+  );
+
+  it.each(["2025-27", "2025-26 ", "0000-01"])(
+    "rejects a shared owner with an invalid year %j even without a candidate",
+    (year) => {
+      const { data, second } = sharedGuide(edition.courseId, year);
+      expect(resolve(data, second.editionId)).toEqual(
+        pending("guide_edition_mismatch"),
+      );
+      for (const editions of [data.editions, [edition]]) {
+        expect(resolve({ ...data, editions })).toEqual(
+          pending("guide_fragment_mismatch"),
+        );
+      }
+    },
+  );
+
+  it("accepts a consecutive year across centuries outside the selection", () => {
+    const { data } = sharedGuide(edition.courseId, "1999-00");
+    expect(resolve({ ...data, editions: [edition], links: [link] })).toEqual(
+      resolve(),
+    );
+  });
+
+  it("attributes both fields to their own publication regardless of which one was cited", () => {
+    const { data: pair, second: original, guideFragments } = sharedGuide();
+    const second = {
+      ...original,
+      title: edition.title,
+      fieldFragmentRefs: {
+        ...original.fieldFragmentRefs,
+        title: ["title-two"],
+      },
+    };
+    guideFragments.push({
+      id: "title-two",
+      field: "title",
+      text: second.title,
+    });
+    const otherPublication = {
+      version: structuredClone(second),
+      supersededByEditionId: null,
+      citation: {
+        ...publication.citation,
+        fragmentId: "title-two",
+        sourceQuote: second.title,
+        codeLabel: undefined,
+      },
+    };
+    const data = {
+      ...pair,
+      editions: [edition, second],
+      publications: [otherPublication, publication],
+    };
+    const otherEntry = {
+      editionId: second.editionId,
+      result: {
+        status: "accredited",
+        courseId: second.courseId,
+        citation: { fragmentId: "entry-two" },
+        guideCitation: { fragmentId: "title-two" },
+      },
+    };
+    expect(
+      compareOfferInventories(
+        data,
+        [
+          { scope, selection: [second.editionId] },
+          { scope },
+          { scope, selection: [] },
+        ],
+        current,
+      ),
+    ).toMatchObject([
+      { basis: "selection", entries: [otherEntry] },
+      { basis: "batch", entries: [{ result: resolve() }, otherEntry] },
+      { basis: "selection", entries: [] },
+    ]);
+    expect(resolve({ ...data, editions: [edition] })).toEqual(resolve());
+    const unreviewed = {
+      ...otherPublication,
+      citation: { ...otherPublication.citation, reviewed: false },
+    };
+    expect(
+      resolve({ ...data, publications: [publication, unreviewed] }),
+    ).toEqual(pending("guide_fragment_mismatch"));
+    // Equal titles do not make a fragment transferable between editions.
+    second.fieldFragmentRefs.title.push("title");
+    otherPublication.version.fieldFragmentRefs.title.push("title");
+    for (const publications of [
+      data.publications,
+      data.publications.toReversed(),
+    ]) {
+      for (const id of [edition.editionId, second.editionId]) {
+        expect(resolve({ ...data, publications }, id)).toEqual(
+          pending("guide_fragment_mismatch"),
+        );
+      }
+    }
+  });
+
+  it("keeps both citations with the right edition in a mixed selection", () => {
+    const { data, second, secondPublication, secondLink } = sharedGuide();
     const selection = [second.editionId, edition.editionId, second.editionId];
     expect(
       inventoryOfferEditions(data, scope, current, selection),
@@ -811,6 +1193,25 @@ describe("D39 offer inventory from reviewed evidence", () => {
         { editionId: edition.editionId, result: resolve() },
       ],
     });
+    expect(resolve({ ...data, editions: [edition] })).toEqual(resolve());
+    for (const change of [
+      { citation: { ...secondPublication.citation, reviewed: false } },
+      { version: { ...second, code: "M20" } },
+      {
+        version: {
+          ...second,
+          courseId: edition.courseId,
+          academicYear: "2025-26",
+        },
+      },
+    ]) {
+      expect(
+        resolve({
+          ...data,
+          publications: [publication, { ...secondPublication, ...change }],
+        }),
+      ).toEqual(pending("guide_fragment_mismatch"));
+    }
   });
 
   it("does not repair case, expose rejected identifiers or transfer a link across periods", () => {

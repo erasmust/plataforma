@@ -1,4 +1,6 @@
 import { parse } from "node-html-parser";
+import { projectHtmlEvidence } from "../../extraction/extractor.ts";
+import { explicitLanguageList } from "../../extraction/html-declarations.ts";
 import {
   decodeHtmlBytes,
   parseHtmlDocument,
@@ -19,24 +21,27 @@ export const AGH_CONNECTOR_ID = "agh-sylabus-html" as const;
 export const AGH_MIN_INTERVAL_SECONDS = 5;
 export const AGH_DEFAULT_BASE_URL = "https://sylabusy.agh.edu.pl";
 export const AGH_LEGAL_NOTICE_URL = "https://sylabusy.agh.edu.pl/en";
-const AGH_PROFILE_VERSION = "1.4.1";
-export const AGH_NORMALIZER_VERSION = "agh-sylabus-html-norm@1.3.0";
+const AGH_PROFILE_VERSION = "1.4.2";
+export const AGH_NORMALIZER_VERSION = "agh-sylabus-html-norm@1.3.1";
 
 export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 /** FU-10: 1 request every 5 seconds. */
 export const LODZ_MIN_INTERVAL_SECONDS = 5;
 export const LODZ_DEFAULT_BASE_URL = "https://sylabus.p.lodz.pl";
 export const LODZ_LEGAL_NOTICE_URL = "https://p.lodz.pl/en/node/595";
-const LODZ_PROFILE_VERSION = "1.3.2";
+const LODZ_PROFILE_VERSION = "1.3.14";
 export const LODZ_NORMALIZER_VERSION = `lodz-sylabus-html-norm@${LODZ_PROFILE_VERSION}`;
+const LODZ_LANGUAGE_LABEL =
+  /^(?:lecture\s+languages?|language\s+of\s+instruction|teaching\s+language)\b/i;
 
 const LODZ_PROGRAMME_BOARD_EN =
   "(?:(?:chair(?:s|m[ae]n|wom[ae]n|persons?)?|head(?:s)?)\\s+of\\s+(?:the\\s+)?(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)|(?:(?:study|degree)\\s+)?program(?:me)?\\s+(?:board|council)\\s+chair(?:s|m[ae]n|wom[ae]n|persons?)?)";
 const LODZ_PROGRAMME_BOARD_PL =
   "przewodnicz(?:ący|ąca|acy|aca)(?:\\s*\\/\\s*(?:a|przewodnicz(?:ący|ąca|acy|aca))|\\s*\\(\\s*a\\s*\\))?\\s+rady\\s+(?:(?:programowej\\s+)?kierunku(?:\\s+studi[oó]w)?|programowej(?:\\s+studi[oó]w)?)";
 const LODZ_PROGRAMME_BOARD_ATOM = `(?:${LODZ_PROGRAMME_BOARD_EN}|${LODZ_PROGRAMME_BOARD_PL})`;
+const LODZ_TEACHING_ROLE = String.raw`(?:(?:course\s+)?(?:lecturer|instructor)|course\s+coordinator)(?:\s*\(\s*s\s*\)|s)?`;
 
-const LODZ_STAFF_ROLE_ATOM = `(?:${LODZ_PROGRAMME_BOARD_ATOM}|course\\s+coordinator(?:s)?|koordynator(?:zy)?\\s+(?:przedmiotu|kursu|modu[łl]u)|person\\s+responsible(?:\\s+for\\s+(?:the\\s+)?(?:course|subject|module|syllabus))?|osob[ay]\\s+odpowiedzialn(?:a|e)(?:\\s+za\\s+(?:przedmiot|kurs|modu[łl]|sylabus))?|academic\\s+teacher(?:s)?|nauczyciel(?:e)?\\s+akademic(?:ki|cy)|course\\s+instructor(?:\\(s\\)|s)?|prowadz(?:ący|ąca|acy|aca)(?:\\s+(?:przedmiot|zaj[ęe]cia|kurs|modu[łl]))?|lecturer(?:s)?|wyk[łl]adowc(?:a|y)|teaching\\s+staff|kadra\\s+dydaktyczna)`;
+const LODZ_STAFF_ROLE_ATOM = `(?:${LODZ_PROGRAMME_BOARD_ATOM}|${LODZ_TEACHING_ROLE}|koordynator(?:zy)?\\s+(?:przedmiotu|kursu|modu[łl]u)|person\\s+responsible(?:\\s+for\\s+(?:the\\s+)?(?:course|subject|module|syllabus))?|osob[ay]\\s+odpowiedzialn(?:a|e)(?:\\s+za\\s+(?:przedmiot|kurs|modu[łl]|sylabus))?|academic\\s+teacher(?:s)?|nauczyciel(?:e)?\\s+akademic(?:ki|cy)|prowadz(?:ący|ąca|acy|aca)(?:\\s+(?:przedmiot|zaj[ęe]cia|kurs|modu[łl]))?|wyk[łl]adowc(?:a|y)|teaching\\s+staff|kadra\\s+dydaktyczna)`;
 
 // Match the complete label first, including roles separated across line breaks.
 // For inline values only the first role and its delimiter are needed.
@@ -60,7 +65,7 @@ const LODZ_METHOD_COMPLEMENT = `(?:in (?:small )?groups|(?:on|of|about) ${LODZ_S
 const LODZ_LED_METHOD = String.raw`led ${LODZ_METHOD_MODIFIERS}${LODZ_ACTIVITY}(?: ${LODZ_METHOD_COMPLEMENT})?\.?(?![\s\S])`;
 const LODZ_ROLE_DELIMITER = `(?:\\s*[:：,;/(–—]|\\s+-|-(?!${LODZ_LED_METHOD}))`;
 const LODZ_GENERIC_STAFF_HEADING = new RegExp(
-  `^(?:course\\s+coordinators?|lecturers?|course\\s+instructor(?:\\(s\\)|s)?|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,
+  `^(?:${LODZ_TEACHING_ROLE}|teaching\\s+staff)\\b(?!-${LODZ_LED_METHOD})`,
   "iu",
 );
 const LODZ_STAFF_ROLE_HEADING = new RegExp(
@@ -185,12 +190,19 @@ export function createSylabusPlExtractionProfile(
       ],
       credits: [
         {
+          labelPattern: /^number\s+of\s+ects\s+credits$/i,
+          htmlCreditFormat: "with_workload",
+          defaultCreditSystem: "ECTS",
+        },
+        {
           labelPattern:
-            /^(?:number\s+of\s+ects\s+credits|total\s+ects\s+points|ects\s+(?:points|credits))$/i,
+            /^(?:total\s+ects\s+points|ects\s+(?:points|credits))$/i,
+          htmlCreditFormat: "single",
           defaultCreditSystem: "ECTS",
         },
         {
           selector: "[data-field='ects'], .ects-credits",
+          htmlCreditFormat: "single",
           defaultCreditSystem: "ECTS",
         },
       ],
@@ -230,21 +242,25 @@ function staffListNormalizer(
 ): ContentNormalizer {
   function project({ bytes, contentType }: NormalizeInput) {
     try {
-      const { document: parsed } = parseHtmlDocument(
+      const parsed = parseHtmlDocument(
         bytes,
         profile,
         contentType,
         false,
         "normalize",
       );
-      const { document } = sanitizeDocumentPii(parsed, profile.pii);
+      const { document } = sanitizeDocumentPii(parsed.document, profile.pii);
       const text = document.sections
         .flatMap(({ heading, text }) => [heading ?? "", ...text.split("\n")])
         .map((line) => normalizeLine(line))
         .filter(Boolean)
         .join("\n");
-      const partial = !!parsed.ambiguousNameBoundary;
-      return text || partial ? { text, partial } : null;
+      const projection = projectHtmlEvidence(text, document, profile, parsed);
+      const partial =
+        projection.partial ||
+        !!parsed.document.ambiguousNameBoundary ||
+        !!parsed.document.withheldPeriodDeclaration;
+      return text || partial ? { text: projection.text, partial } : null;
     } catch {
       return null;
     }
@@ -301,26 +317,51 @@ export const aghExtractionProfile: ConnectorExtractionProfile = {
   periodEvidence: {},
 };
 
-export const lodzExtractionProfile: ConnectorExtractionProfile =
-  createSylabusPlExtractionProfile({
-    profileId: LODZ_CONNECTOR_ID,
-    version: LODZ_PROFILE_VERSION,
-    headingSelectors: [".table-responsive > span.cc-table-header"],
-    // Exclude Lodz academic-responsibility labels (e.g. Chair of the Programme Board)
-    // and their English/Polish/bilingual variants across labels, columns and inline text.
-    extraPiiLabels: [LODZ_STAFF_ROLE_LABEL],
-    extraPiiInlineLinePatterns: [
-      LODZ_STAFF_ROLE_INLINE,
-      LODZ_PROGRAMME_BOARD_INLINE_VALUE,
+const lodzBase = createSylabusPlExtractionProfile({
+  profileId: LODZ_CONNECTOR_ID,
+  version: LODZ_PROFILE_VERSION,
+  headingSelectors: [".table-responsive > span.cc-table-header"],
+  // Exclude Lodz academic-responsibility labels (e.g. Chair of the Programme Board)
+  // and their English/Polish/bilingual variants across labels, columns and inline text.
+  extraPiiLabels: [LODZ_STAFF_ROLE_LABEL],
+  extraPiiInlineLinePatterns: [
+    LODZ_STAFF_ROLE_INLINE,
+    LODZ_PROGRAMME_BOARD_INLINE_VALUE,
+  ],
+  // Staff names also appear as authors or under academic-responsibility headings.
+  extraPiiSectionHeadingPatterns: [
+    /^research and publications$/i,
+    LODZ_PROGRAMME_BOARD_HEADING,
+    LODZ_STAFF_ROLE_HEADING,
+  ],
+  htmlStructuredInlineFields: true,
+});
+
+export const lodzExtractionProfile: ConnectorExtractionProfile = {
+  ...lodzBase,
+  periodEvidence: {},
+  collectLanguageEvidence: explicitLanguageList,
+  fields: {
+    ...lodzBase.fields,
+    languages: [
+      {
+        labelPattern: LODZ_LANGUAGE_LABEL,
+        sectionHeadingPattern: LODZ_LANGUAGE_LABEL,
+      },
     ],
-    // Staff names also appear as authors or under academic-responsibility headings.
-    extraPiiSectionHeadingPatterns: [
-      /^research and publications$/i,
-      LODZ_PROGRAMME_BOARD_HEADING,
-      LODZ_STAFF_ROLE_HEADING,
+  },
+  pii: {
+    ...lodzBase.pii,
+    htmlSemanticSections: true,
+    htmlAmbiguousLanguageStaffHeadings: [
+      /^(?:course\s+lecturers?|instructors?)\b/iu,
     ],
-    htmlStructuredInlineFields: true,
-  });
+    preserveCleanHtmlPunctuation: {
+      labelPatterns: [LODZ_LANGUAGE_LABEL],
+      sectionHeadingPatterns: [LODZ_LANGUAGE_LABEL],
+    },
+  },
+};
 
 export const aghConnector: SourceConnector<typeof AGH_CONNECTOR_ID> =
   createSylabusPlConnector({

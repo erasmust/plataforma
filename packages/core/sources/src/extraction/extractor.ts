@@ -1,4 +1,4 @@
-import type { ContentNormalizer } from "../normalizer.ts";
+import type { ContentNormalizer, NormalizeInput } from "../normalizer.ts";
 import {
   type CreditParseFailureReason,
   detectExplicitCreditSystem,
@@ -7,6 +7,11 @@ import {
   parseExactCredits,
   type UnitBoundCreditParseResult,
 } from "./credits.ts";
+import {
+  type HtmlCreditRule,
+  htmlCreditRules,
+  resolveHtmlCreditDeclarations,
+} from "./html-credit-declarations.ts";
 import {
   isConditionalOrUnstructuredLanguage,
   parseLanguagesList,
@@ -34,6 +39,9 @@ import type {
   ExtractionOutput,
   FieldExtractionRule,
   FragmentLocator,
+  KeyValuePair,
+  PdfRowEvidence,
+  PdfRows,
   PiiRemovalBreakdown,
   QualityIssue,
   QualityReport,
@@ -70,11 +78,105 @@ type CandidateMatch = {
   locator: FragmentLocator;
   section?: StructuredSection;
   lineStart?: number;
+  incompleteCreditRow?: boolean;
 };
 
 function matchesRegex(value: string, pattern: RegExp): boolean {
   pattern.lastIndex = 0;
   return pattern.test(value);
+}
+
+// Keep the verified relative path local to DEF-04. Identity, other fields and
+// the returned document still see the original (uncertain) absolute selector.
+function resolveHtmlCredits(
+  document: StructuredDocument,
+  rules: readonly HtmlCreditRule[],
+  parsed: ParsedHtmlResult,
+  issue: QualityIssue | null | undefined,
+  isPlaceholder: (text: string) => boolean,
+) {
+  const standard = () =>
+    resolveHtmlCreditDeclarations(document, rules, parsed, isPlaceholder);
+  const anchor = parsed.courseCreditAnchor;
+  if (
+    !anchor ||
+    issue?.field !== "code" ||
+    issue.reason !== "unlocatable_evidence"
+  )
+    return standard();
+  const onlyCredit = (doc: StructuredDocument) => {
+    const matches = doc.sections.flatMap((section) =>
+      section.pairs
+        .filter((pair) =>
+          rules.some((rule) => rule.labelPattern?.test(pair.label)),
+        )
+        .map((pair) => ({ section, pair })),
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const original = onlyCredit(parsed.document);
+  const clean = onlyCredit(document);
+  const { pair, selector } = anchor;
+  const position = pair.htmlValueAnchor;
+  const offset = clean?.pair.valueOffset;
+  const line = `${pair.label}: ${pair.value}`;
+  if (
+    original?.pair !== pair ||
+    !position ||
+    !clean ||
+    original.section.id !== clean.section.id ||
+    original.section.lines[position.lineIndex] !== line ||
+    position.column !== pair.label.length + 2 ||
+    clean.pair.selector !== null ||
+    clean.pair.labelSelector !== null ||
+    clean.pair.label !== pair.label ||
+    clean.pair.value !== pair.value ||
+    offset === undefined ||
+    offset < position.column ||
+    !clean.section.text.startsWith(line, offset - position.column) ||
+    (offset > position.column &&
+      clean.section.text[offset - position.column - 1] !== "\n") ||
+    (offset + pair.value.length !== clean.section.text.length &&
+      clean.section.text[offset + pair.value.length] !== "\n") ||
+    parsed.querySelectorAll("a[href]").some(({ text }) => /\d/.test(text))
+  )
+    return standard();
+
+  const anchored = (doc: StructuredDocument, target: KeyValuePair) => ({
+    ...doc,
+    sections: doc.sections.map((section) =>
+      section.id !== clean.section.id
+        ? section
+        : {
+            ...section,
+            pairs: section.pairs.map((item) =>
+              item === target ? { ...item, selector } : item,
+            ),
+          },
+    ),
+  });
+  const result = resolveHtmlCreditDeclarations(
+    anchored(document, clean.pair),
+    rules,
+    { ...parsed, document: anchored(parsed.document, pair) },
+    isPlaceholder,
+  );
+  const [citation] = result.citations;
+  if (
+    result.citations.length !== 1 ||
+    !citation ||
+    citation.text !== pair.value ||
+    citation.locator.selector !== selector ||
+    citation.locator.startOffset !== offset ||
+    citation.locator.endOffset !== offset + pair.value.length
+  )
+    return standard();
+  return {
+    ...result,
+    citations: [
+      { ...citation, locator: { ...citation.locator, selector: null } },
+    ],
+  };
 }
 
 function applyValuePattern(text: string, pattern?: RegExp): string | null {
@@ -229,6 +331,39 @@ function findSourceUrlParamMatches(
   ];
 }
 
+function matchPdfCreditRow(
+  section: StructuredSection,
+  line: string,
+  lineStart: number,
+  row: PdfRowEvidence | undefined,
+  rule: FieldExtractionRule,
+): CandidateMatch | undefined {
+  const label = rule.labelPattern?.exec(line)?.[0];
+  if (!label) return;
+  // The label may itself contain the captured value. Only a verified
+  // group span can support a quote, including one retained for review.
+  const span = rule.valuePattern?.exec(line)?.indices?.[1];
+  const [start, end] = span ?? [0, line.length];
+  const text = line.slice(start, end);
+  const startOffset = lineStart + start;
+  return {
+    text,
+    incompleteCreditRow:
+      !row?.intact ||
+      row.continued ||
+      !span ||
+      !/[^:\s]/.test(line.slice(label.length)) ||
+      !section.text.startsWith(text, startOffset),
+    locator: {
+      page: section.page,
+      section: section.heading,
+      selector: section.selector,
+      startOffset,
+      endOffset: lineStart + end,
+    },
+  };
+}
+
 function findRuleMatches(
   rule: FieldExtractionRule,
   cleanDoc: StructuredDocument,
@@ -239,6 +374,7 @@ function findRuleMatches(
   titleRows?: ReadonlyMap<StructuredSection, Set<number>>,
   runningHeaderOffsets?: ReadonlyMap<StructuredSection, number>,
   onRunningHeaderOnly?: () => void,
+  creditRows?: PdfRows,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -333,6 +469,17 @@ function findRuleMatches(
         const lineStart = nextOffset;
         nextOffset += line.length + 1;
         if (reserved?.has(index)) continue;
+        if (creditRows && rule.matchWholeLine) {
+          const match = matchPdfCreditRow(
+            section,
+            line,
+            lineStart,
+            creditRows.get(section)?.[index],
+            rule,
+          );
+          if (match) candidates.push(match);
+          continue;
+        }
         if (matchesRegex(line, rule.labelPattern)) {
           const colonIdx = line.indexOf(":");
           let rawVal: string | null = null;
@@ -347,8 +494,12 @@ function findRuleMatches(
           // FU-01 captures a suffix. The same words can also occur in
           // the label itself or in an earlier, unrelated declaration.
           const literal = profile.pii?.pdfLiteralEvidence;
+          const row = creditRows?.get(section)?.[index];
           candidates.push({
             text: extracted,
+            ...(creditRows && (!row?.intact || row.continued)
+              ? { incompleteCreditRow: true }
+              : {}),
             ...(literal ? { section, lineStart } : {}),
             locator: computeLocator(
               section,
@@ -378,6 +529,30 @@ function findRuleMatches(
   }
 
   return candidates;
+}
+
+function multipleCourseCodes(
+  matches: readonly CandidateMatch[],
+  profile: ConnectorExtractionProfile,
+) {
+  const valid = matches.filter(
+    (m) => !isPlaceholder(m.text, profile.placeholderPatterns),
+  );
+  return (
+    new Set(valid.map((m) => normalizeLine(m.text).toUpperCase())).size > 1
+  );
+}
+
+/** Reuse the extractor's document matches for HTML identity projections. */
+export function hasMultipleHtmlCourseCodes(
+  document: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+  parsed: ParsedHtmlResult,
+) {
+  const matches = profile.fields.code?.flatMap((rule) =>
+    findRuleMatches(rule, document, parsed, profile, null),
+  );
+  return multipleCourseCodes(matches ?? [], profile);
 }
 
 function normalizedCreditNumber(value: string): string {
@@ -786,6 +961,201 @@ export function checkPdfPeriodEvidence(
   return { interrupted, partial: continued || interrupted.size > 0 };
 }
 
+// A null event records a removed declaration, never its text or row number.
+// Physical continuations have already been checked when this pass starts.
+type PdfCreditEvent = { row: PdfRowEvidence; declaration: boolean } | null;
+
+type PdfEvidence = {
+  rows: PdfRows;
+  courses?: (PdfRowEvidence | null)[][];
+};
+
+function groupPdfDeclarations(
+  events: PdfCreditEvent[],
+  breaks: ReadonlySet<PdfRowEvidence>,
+) {
+  let course: (PdfRowEvidence | null)[] = [];
+  const courses = [course];
+  for (const event of events) {
+    if (!event) {
+      course.push(null);
+      continue;
+    }
+    if (breaks.has(event.row)) {
+      course = [];
+      courses.push(course);
+    }
+    if (event.declaration) course.push(event.row);
+  }
+  return courses;
+}
+
+// Both readers require intact evidence. If a declaration was lost, none of
+// the course's remaining figures can stand alone. Keep the physical flags
+// untouched for normalization and withhold only the affected credit rows.
+function creditRowsForExtraction(evidence: PdfEvidence | undefined) {
+  if (!evidence?.courses) return evidence?.rows;
+  const withheld = new Set(
+    evidence.courses.filter((course) => course.includes(null)).flat(),
+  );
+  const rows = new Map<StructuredSection, PdfRowEvidence[]>();
+  for (const [section, lines] of evidence.rows) {
+    rows.set(
+      section,
+      lines.map((row) => (withheld.has(row) ? { ...row, intact: false } : row)),
+    );
+  }
+  return rows;
+}
+
+/** Replay only the simple inline PDF filters used by this opt-in profile.
+ * Match the complete ordered projection before trusting any occurrence.
+ * Neither removed text nor its positions leave this function. */
+function pdfRowEvidence(
+  parsed: StructuredDocument,
+  clean: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+): PdfEvidence | undefined {
+  const rules = profile.pdfCreditRows;
+  if (!rules || parsed.format !== "pdf") return;
+  const rows = new Map<StructuredSection, PdfRowEvidence[]>();
+  const sections = new Map(clean.sections.map((s) => [s.id, s]));
+  const events: PdfCreditEvent[] = [];
+  // A staff row can start in a later column. Only the part preceding
+  // the first role can signal lost evidence, never the role's value.
+  const beforeRole = (line: string) => {
+    let end = line.length;
+    for (const pattern of profile.pii?.inlineLinePatterns ?? []) {
+      const start = line.search(pattern);
+      if (start >= 0) end = Math.min(end, start);
+    }
+    return line.slice(0, end).trimEnd();
+  };
+  // Only delimiters matter inside a removed note. Its outer opener must
+  // precede the role. Nested aliases cannot close it, and prose after the
+  // outer closer means the note was not terminal. A missing closer is
+  // possible on an interrupted PDF line.
+  const terminalNoteStart = (line: string, role: number) => {
+    const closers: string[] = [];
+    let start: number | undefined;
+    for (const { index, 0: token } of line.matchAll(/[()[\]]/g)) {
+      if (token === "(" || token === "[") {
+        if (!closers.length) {
+          if (index >= role) return;
+          start = index;
+        }
+        closers.push(token === "(" ? ")" : "]");
+      } else if (token === closers.at(-1)) {
+        closers.pop();
+        if (!closers.length) {
+          if (index >= role)
+            return index === line.length - 1 ||
+              (index === line.length - 2 && line.endsWith("."))
+              ? start
+              : undefined;
+          start = undefined;
+        }
+      }
+    }
+    return start;
+  };
+  // Keep edge operators during contact cleanup. The guarded views can
+  // only invalidate evidence, never supply a row or a citation.
+  const keepOperators = (value: string) =>
+    scrubPiiText(`# ${value} #`, profile.pii).text.slice(2, -2);
+  let pending = false;
+  let adjacent: { row: PdfRowEvidence; page: number } | undefined;
+  for (const section of parsed.sections) {
+    const target = sections.get(section.id);
+    // The parser omits private pages. Only the declaration's own page
+    // and its immediate physical successor can contain a continuation.
+    const page = section.page;
+    if (
+      section.headingOnPage ||
+      (adjacent && page !== adjacent.page && page !== adjacent.page + 1)
+    )
+      adjacent = undefined;
+    const heading = section.heading;
+    if (
+      heading &&
+      profile.pii?.sectionHeadingPatterns?.some((pattern) =>
+        matchesRegex(heading, pattern),
+      )
+    ) {
+      pending = false;
+      continue;
+    }
+    pending = pending && !section.headingOnPage;
+    const evidence: PdfRowEvidence[] = [];
+    // Replay by occurrence, including suppressed rows in their physical order.
+    for (const line of section.text.split("\n")) {
+      const { kept, count, awaitingValue } = stripInlinePiiLines(
+        [line],
+        profile.pii?.inlineLabelPatterns,
+        profile.pii?.inlineLinePatterns,
+        pending,
+      );
+      pending = awaitingValue;
+      const removed = kept.length === 0;
+      const prefix = removed ? beforeRole(line) : line;
+      if (!prefix) continue;
+      const { text, breakdown } = scrubPiiText(prefix, profile.pii);
+      // Wrapped staff names or initials may themselves spell a unit.
+      if (removed && !count && /^[\p{L}\p{M}. ]+$/u.test(text)) continue;
+      const beforeStaff = removed && prefix !== line;
+      const redacted = sumPiiBreakdown(breakdown) > 0;
+      const untrimmed =
+        redacted && (beforeStaff || adjacent) ? keepOperators(prefix) : prefix;
+      const declaration = matchesRegex(text, rules.declaration);
+      const alternatives = text === untrimmed ? [] : [untrimmed];
+      // Test a neutral note alongside the original prefix, which may
+      // itself contain an explicit operand. Neither view is citable.
+      if (beforeStaff) {
+        const start = terminalNoteStart(line, prefix.length);
+        if (start !== undefined) {
+          const annotated = `${prefix.slice(0, start)}[...]`;
+          alternatives.push(keepOperators(annotated));
+        }
+      }
+      if (
+        (removed && declaration) ||
+        (beforeStaff &&
+          alternatives.some((value) => matchesRegex(value, rules.declaration)))
+      ) {
+        events.push(null);
+        adjacent = undefined;
+        continue;
+      }
+      if (adjacent) {
+        if (
+          (!removed && redacted && !text) ||
+          rules.continuations.some(
+            (pattern) =>
+              matchesRegex(text, pattern) ||
+              alternatives.some((value) => matchesRegex(value, pattern)),
+          )
+        )
+          adjacent.row.continued = true;
+      }
+      if (removed || !text) continue;
+      if (!target || target.lines[evidence.length] !== text)
+        return { rows: new Map() };
+      const row = { intact: text === line, continued: false };
+      evidence.push(row);
+      events.push({ row, declaration });
+      adjacent = declaration && page !== null ? { row, page } : undefined;
+    }
+    pending = !!profile.pii?.continueInlineAcrossPages && pending;
+    if (target) {
+      if (target.lines.length !== evidence.length) return { rows: new Map() };
+      rows.set(target, evidence);
+    }
+  }
+  if (!events.includes(null)) return { rows };
+  const courses = groupPdfDeclarations(events, rules.courseBreaks(clean, rows));
+  return { rows, courses };
+}
+
 /**
  * Pure, deterministic document extraction pipeline (I1-06):
  * 1. Parses HTML or PDF into structured pages and sections.
@@ -884,14 +1254,11 @@ export async function extractDocument(
     pushFragment(field, text, locator);
   };
 
+  const pdfRows = creditRowsForExtraction(
+    pdfRowEvidence(parsedDoc, cleanDoc, profile),
+  );
   const cards =
-    profile.privateCourseCards?.(
-      cleanDoc,
-      (page, text) =>
-        parsedDoc.pages
-          .find((p) => p.pageNumber === page)
-          ?.lines.includes(text) ?? false,
-    ) ?? null;
+    profile.privateCourseCards?.(cleanDoc, pdfRows ?? new Map()) ?? null;
   const courseIssue = htmlResult?.checkCourseRows?.(cleanDoc);
   const courseSections = htmlResult?.checkCourseSections?.(cleanDoc);
   let hasMultipleCourseCodes =
@@ -900,7 +1267,8 @@ export async function extractDocument(
     !!(declarations?.damaged.has("code") && declarations.codeRows > 1);
   if (hasMultipleCourseCodes) {
     doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
-  } else if (courseIssue) {
+  } else if (courseIssue && courseIssue.reason !== "missing") {
+    // Absent declarations already enter the report through missingFields.
     doubtfulFields.push(courseIssue);
   }
 
@@ -957,6 +1325,26 @@ export async function extractDocument(
     if (interrupted)
       doubtfulFields.push({ field, reason: "unlocatable_evidence" });
 
+    if (field === "credits" && htmlResult) {
+      const creditRules = htmlCreditRules(profile);
+      if (creditRules) {
+        if (interrupted) continue;
+        const resolved = resolveHtmlCredits(
+          cleanDoc,
+          creditRules,
+          htmlResult,
+          courseIssue,
+          (text) => isPlaceholder(text, profile.placeholderPatterns),
+        );
+        fields.credits = resolved.credits;
+        if (resolved.reason)
+          doubtfulFields.push({ field, reason: resolved.reason });
+        for (const citation of resolved.citations)
+          pushDeclaration(field, citation);
+        continue;
+      }
+    }
+
     if (
       field === "credits" &&
       rules.some((rule) => rule.creditEvidence !== undefined)
@@ -1010,6 +1398,10 @@ export async function extractDocument(
         : resolveHtmlDeclarations(cleanDoc, rules, {
             field,
             comparisonKey: periodEvidence?.comparisonKey,
+            parseLanguage:
+              typeof languageEvidence === "function"
+                ? languageEvidence
+                : undefined,
             conditionalPattern: languageEvidence
               ? profile.conditionalLanguagePattern
               : periodEvidence?.conditionalPattern,
@@ -1024,7 +1416,7 @@ export async function extractDocument(
         reviewUnstructuredLanguage =
           "reviewUnstructured" in result && result.reviewUnstructured === true;
       if (field === "period") fields.period = result.value;
-      else if (result.value)
+      else if (!interrupted && result.value)
         fields.languages = parseLanguagesList(result.value);
       continue;
     }
@@ -1055,6 +1447,7 @@ export async function extractDocument(
               hadRunningHeaderOnly = true;
             }
           : undefined,
+        field === "credits" ? pdfRows : undefined,
       );
       if (found.length > 0) {
         if (!matchedRule) {
@@ -1078,13 +1471,7 @@ export async function extractDocument(
       // Fail closed when a single capture contains multiple distinct course
       // codes (e.g. a multi-course catalogue PDF): never expose mixed fields or
       // mixed field fragments as if the capture were a single course guide.
-      const validCodeMatches = matches.filter(
-        (m) => !isPlaceholder(m.text, profile.placeholderPatterns),
-      );
-      const distinctCodes = new Set(
-        validCodeMatches.map((m) => normalizeLine(m.text).toUpperCase()),
-      );
-      if (distinctCodes.size > 1) {
+      if (multipleCourseCodes(matches, profile)) {
         hasMultipleCourseCodes = true;
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
@@ -1097,6 +1484,10 @@ export async function extractDocument(
         let agreed: ExtractedCredits | undefined;
         let reason: string | null = null;
         for (const match of matches) {
+          if (match.incompleteCreditRow) {
+            reason = "unparseable_credits";
+            continue;
+          }
           pushDeclaration(field, match);
           if (isPlaceholder(match.text, profile.placeholderPatterns)) {
             reason = "placeholder";
@@ -1233,6 +1624,13 @@ export async function extractDocument(
       ? normalizeLine(first.text.replace(/\s+/g, " "))
       : first.text;
     pushDeclaration(field, first);
+  }
+
+  // FU-09 can veto the whole card before visiting any fields. Preserve
+  // independent losses recorded during redaction without reading candidates.
+  if (hasMultipleCourseCodes && courseSections) {
+    for (const field of courseSections.fields) unlocatable.add(field);
+    if (cleanDoc.withheldLanguageSubdivision) unlocatable.add("languages");
   }
 
   // Keep all candidates for contradiction checks, but only publish
@@ -1377,6 +1775,134 @@ export async function extractDocument(
   };
 }
 
+// Flat lines cannot distinguish a wrapped condition from a separate paragraph,
+// or a subheading from a peer. Project the same sanitized declarations used by
+// extraction, without DOM paths that shift when unrelated markup changes.
+export function withDeclarationEvidence(
+  text: string,
+  document: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+  normalizeLiteral: (literal: string) => string = (literal) => literal,
+): string {
+  const parseLanguage = profile.collectLanguageEvidence;
+  if (!text || typeof parseLanguage !== "function") return text;
+  const evidence = [];
+  for (const field of ["languages", "period"] as const) {
+    const rules = profile.fields[field];
+    if (!rules || (field === "period" && !profile.periodEvidence)) continue;
+    const { citations, reasons, value } = resolveHtmlDeclarations(
+      document,
+      rules,
+      {
+        field,
+        parseLanguage: field === "languages" ? parseLanguage : undefined,
+        comparisonKey: profile.periodEvidence?.comparisonKey,
+        conditionalPattern:
+          field === "languages"
+            ? profile.conditionalLanguagePattern
+            : profile.periodEvidence?.conditionalPattern,
+        isPlaceholder: (literal) =>
+          isPlaceholder(literal, profile.placeholderPatterns),
+      },
+    );
+    if (citations.length || reasons.length)
+      evidence.push({
+        field,
+        value,
+        reasons,
+        citations: citations.map((c) => normalizeLiteral(c.text)),
+      });
+  }
+  return evidence.length ? `${text}\n${JSON.stringify(evidence)}` : text;
+}
+
+// Keep the plain projection when one complete labelled value already
+// expresses the decision. Otherwise flat text can hide a selector, a title
+// boundary, a conflict or even the absence of an actual declaration.
+export function projectHtmlEvidence(
+  text: string,
+  document: StructuredDocument,
+  profile: ConnectorExtractionProfile,
+  parsed: ParsedHtmlResult,
+  normalizeLiteral?: (literal: string) => string,
+) {
+  const projection = withDeclarationEvidence(
+    text,
+    document,
+    profile,
+    normalizeLiteral,
+  );
+  const rules = htmlCreditRules(profile);
+  if (!rules) return { text: projection, partial: false };
+  const issue = parsed.checkCourseRows?.(document);
+  if (issue?.field === "credits" || issue?.reason === "multiple_course_codes")
+    return { text: projection, partial: true };
+  const { credits, reason, citations } = resolveHtmlCredits(
+    document,
+    rules,
+    parsed,
+    issue,
+    (value) => isPlaceholder(value, profile.placeholderPatterns),
+  );
+  if (reason === "unlocatable_evidence")
+    return { text: projection, partial: true };
+  const labels = text.split("\n").flatMap((line) => {
+    const colon = line.indexOf(": ");
+    if (
+      colon < 1 ||
+      !rules.some(({ labelPattern }) =>
+        labelPattern?.test(line.slice(0, colon)),
+      )
+    )
+      return [];
+    return [line.slice(colon + 2)];
+  });
+  if (
+    !reason &&
+    (credits
+      ? citations.length === 1 &&
+        labels.length === 1 &&
+        labels[0] === credits.raw
+      : !labels.length)
+  )
+    return { text: projection, partial: Boolean(issue) };
+  const evidence = JSON.stringify({
+    field: "credits",
+    credits,
+    reason,
+    citations: citations.map(({ text }) => text),
+  });
+  return { text: `${projection}\n${evidence}`, partial: Boolean(issue) };
+}
+
+function projectPdfEvidence(
+  document: StructuredDocument,
+  evidence: PdfEvidence,
+): string {
+  // AR-13 must distinguish equal clean strings with different citable
+  // occurrences. Frame page/section boundaries and clean row flags only.
+  const sections = document.sections
+    .map((section) =>
+      JSON.stringify([
+        section.page,
+        section.headingOnPage,
+        section.heading,
+        section.lines,
+        evidence.rows
+          .get(section)
+          ?.map(({ intact, continued }) => [intact, continued]),
+      ]),
+    )
+    .join("\n");
+  if (!evidence.courses) return sections;
+  // A presence bit per declaration, in course order. No removed text,
+  // original positions or staff-only lines enter the fingerprint.
+  const declarations = evidence.courses.map((course) =>
+    course.map((row) => row !== null),
+  );
+  return `${sections}\n${JSON.stringify({ declarations })}`;
+}
+
 /**
  * Builds a `ContentNormalizer` (AR-13) backed by a connector's deterministic
  * parser and dynamic-noise filters (`excludeLinePatterns`), so per-download
@@ -1386,27 +1912,42 @@ export async function extractDocument(
 export function createExtractionNormalizer(
   profile: ConnectorExtractionProfile,
 ): ContentNormalizer {
+  const project = async ({ bytes, contentType }: NormalizeInput) => {
+    const html =
+      profile.format === "html"
+        ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
+        : null;
+    const parsed =
+      html?.document ??
+      (profile.format === "pdf"
+        ? await parsePdfDocument(bytes, profile)
+        : parseXlsxDocument(bytes, profile));
+    const { document } = sanitizeDocumentPii(
+      parsed,
+      profile.pii,
+      undefined,
+      undefined,
+      profile.pdfRunningTitle,
+    );
+    const evidence = html
+      ? undefined
+      : pdfRowEvidence(parsed, document, profile);
+    if (evidence)
+      return { text: projectPdfEvidence(document, evidence), partial: false };
+    const text = document.sections
+      .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
+      .filter((part) => part.length > 0)
+      .join("\n\n");
+    return html
+      ? projectHtmlEvidence(text, document, profile, html)
+      : {
+          text: withDeclarationEvidence(text, document, profile),
+          partial: false,
+        };
+  };
   return {
     version: `extract-norm:${profile.profileId}@${profile.version}`,
-    normalize: async ({ bytes, contentType }) => {
-      const parsed =
-        profile.format === "html"
-          ? parseHtmlDocument(bytes, profile, contentType, false, "normalize")
-              .document
-          : profile.format === "pdf"
-            ? await parsePdfDocument(bytes, profile)
-            : parseXlsxDocument(bytes, profile);
-      const { document } = sanitizeDocumentPii(
-        parsed,
-        profile.pii,
-        undefined,
-        undefined,
-        profile.pdfRunningTitle,
-      );
-      return document.sections
-        .map((s) => (s.heading ? `${s.heading}\n${s.text}` : s.text))
-        .filter((part) => part.length > 0)
-        .join("\n\n");
-    },
+    normalize: async (input) => (await project(input)).text,
+    ...(htmlCreditRules(profile) ? { normalizeForCapture: project } : {}),
   };
 }
