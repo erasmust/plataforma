@@ -12,7 +12,7 @@
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
 
-**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. Tras el ensayo de dos estancias en memoria (#320 a #322), comprobar si al retomar una incidencia o el regreso se distingue la tarea personal de lo que debe confirmar el centro. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
+**Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. En el ensayo de dos estancias en memoria (#320 a #322), comprobar con estudiantes si al retomar una incidencia o el regreso distinguen qué tarea han completado, qué queda por confirmar con el centro y qué canal pueden consultar si el enlace funciona pero falta el fragmento que respalda la cita. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
 **Primera edición en pruebas (I1-14, D38).** El [despliegue de pruebas](https://github.com/erasmust/plataforma/actions/runs/51834551911) incluye el registro de vigencia y la publicación con vínculo por edición. Completar la comprobación del piloto de [#24](https://github.com/erasmust/plataforma/issues/24). Mostrar el curso académico de cada edición en el catálogo. Verificar como visitante el curso, la fecha de captura, la fuente y el plan de la edición, y su ausencia en planes ajenos. La investigación de cohortes de #19 sigue separada.
 
@@ -159,6 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 26/12/2026 · M5-05 (#320 a #322). En el ensayo ficticio, cada reintento conserva la estancia, la etapa, la revisión y el cambio original. La cita debe coincidir con un fragmento guardado para el mismo ámbito, enlace, fecha válida y versión. Que el enlace responda no acredita el texto. El trámite del centro sigue pendiente.
 - 26/12/2026 · I1-11 (#21). En los PDF ficticios de FU-08 1.2.21 se comprueba cada campo tras una sección de personal. Las alternativas de idioma con horario pasan a revisión. Cada aviso vinculante conserva su propia cita literal.
 - 26/12/2026 · M7-01 (#415). El ensayo ficticio contrasta los créditos y su unidad con la publicación y una cita revisada de la misma edición, sede, curso y periodo. Si no puede comprobarlos conserva las demás evidencias. No calcula totales.
 - 26/12/2026 · M7-07 (#421). Solo dos lectores completos que comparten el mismo ensayo ficticio detectan la reasignación de un plazo sin identificador. El guardado conserva la revisión original para la guía y la norma.
@@ -168,4 +169,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
 - 26/12/2026 · M6-21 y M6-22 (#541). Las citas encabezan el análisis, que dice que la lectura es automática sin insignias «IA». Guardar una versión ofrece descargarla y abrirla en Documentos.
-- 26/12/2026 · M6-20 a M6-22 (#541). La comparación se desliza en el móvil y agrupa un plazo solo si coinciden convocatoria, fechas y cita. Asignaturas enseña los créditos sin guardar.
