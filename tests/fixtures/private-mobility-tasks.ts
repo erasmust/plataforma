@@ -17,6 +17,14 @@ type Stage = keyof typeof steps;
 type Change =
   { kind: "complete" } | { kind: "reopen" | "schedule"; remindAt: number };
 
+type TaskVersion = Readonly<{
+  stayId: symbol;
+  stage: Stage;
+  revision: number;
+}>;
+
+type Operation = TaskVersion & { readonly change: Readonly<Change> };
+
 type Task = {
   completedAt: number | null;
   remindAt: number | null;
@@ -33,7 +41,11 @@ export function privateMobilityTasks(
   verifiedInstructions: Partial<Record<Stage, Instruction>> = {},
 ) {
   const instructions = structuredClone(verifiedInstructions);
+  // Identidad local de esta estancia, incluso si dos estancias comparten ámbito.
+  const stayId = Symbol("stay");
   const tasks = new Map<Stage, Task>();
+  const readings = new WeakMap<TaskVersion, TaskVersion>();
+  const issued = new WeakSet<Operation>();
 
   function access(actor: Actor, stage: Stage, now: Date) {
     if (!authorize(actor, "student.context.manage", resource, now).allowed) {
@@ -45,12 +57,24 @@ export function privateMobilityTasks(
   }
 
   return {
+    // El reintento usa la operación original. Solo se vuelven a tomar el actor y la hora.
+    prepare(snapshot: TaskVersion, change: Change) {
+      const original = readings.get(snapshot);
+      if (!original) return null;
+      const operation = Object.freeze({
+        ...original,
+        change: Object.freeze({ ...change }),
+      });
+      issued.add(operation);
+      return operation;
+    },
     read(actor: Actor, stage: Stage, now: Date) {
       const task = access(actor, stage, now);
       const [action, procedure] = steps[stage];
       const evidence = instructions[stage] ?? null;
-      return {
+      const snapshot = {
         stage,
+        stayId,
         action,
         evidence: structuredClone(evidence),
         responsible: resource.ownerUserId,
@@ -62,17 +86,21 @@ export function privateMobilityTasks(
           officialDeadline: evidence?.officialDeadline ?? null,
         },
       };
+      readings.set(snapshot, { stayId, stage, revision: task.revision });
+      return snapshot;
     },
 
-    update(
-      actor: Actor,
-      stage: Stage,
-      now: Date,
-      revision: number,
-      change: Change,
-    ) {
+    update(actor: Actor, stage: Stage, now: Date, operation: Operation | null) {
       const task = access(actor, stage, now);
-      if (revision !== task.revision) return "stale";
+      if (
+        !operation ||
+        !issued.has(operation) ||
+        operation.stayId !== stayId ||
+        operation.stage !== stage ||
+        operation.revision !== task.revision
+      )
+        return "stale";
+      const { change, revision } = operation;
       if ((task.completedAt !== null) !== (change.kind === "reopen")) {
         return "invalid";
       }
