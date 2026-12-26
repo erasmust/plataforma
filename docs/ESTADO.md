@@ -159,7 +159,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 26/12/2026 · **Identidad MA-06, marco e Inicio (M6-23 y M6-24).** Paleta, Geist y logotipo a un tono, barra lateral e Inicio con la composición del prototipo y los datos reales.
+- 26/12/2026 · **Identidad MA-06, marco e Inicio (M6-23 y M6-24).** Paleta, Geist y logotipo a un tono, barra lateral con cuenta, propuesta y avisos, e Inicio con la composición del prototipo, su actividad y los datos reales.
 - 26/12/2026 · M6-16 y M6-22 (#541). Una dirección que no existe lo dice en español, con la identidad y un enlace para volver. En el área del estudiante conserva el menú. El mapa de pruebas enlaza la ruta con el caso que verifica la redirección sin sesión y el 404 con sesión.
 - 26/12/2026 · M6-16 a M6-22 (#541). Se retiran textos y piezas que las pantallas nuevas ya no usan.
 - 26/12/2026 · M6-18 (#541). Las pantallas de acceso enseñan la ilustración también en el móvil, sin alejar el botón de entrar.
