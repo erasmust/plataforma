@@ -9,7 +9,8 @@ export const conjunction = /(?:[+&]|\b(?:or|and|to|bis|oder|und)\b)/.source;
 const unitEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
 const number = /(?:\d+(?:[.,]\d+)?|[.,]\d+)/.source;
 const signedAmount = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?${number}`;
-const initialOperand = String.raw`(?:${signedAmount}|(?:\( ?)?${creditUnit}${unitEnd})`;
+// Keep the opening delimiter of a grouped amount in the scanned phrase.
+const initialOperand = String.raw`(?:(?=${signedAmount})|(?:\( ?)?${creditUnit}${unitEnd})`;
 // Keep the label match and its exact span intact. Only the annotated
 // alternative needs a second pass over the rest of the coordinated phrase.
 export const annotatedAlternative = `${conjunction} ?(?:(?:ECTS|${otherUnit})${unitEnd}|${initialOperand}(?<operands>.*))`;
@@ -24,25 +25,54 @@ const tokens = new RegExp(
   "giu",
 );
 
+// Only a balanced group can bound a qualifier or a rate. An interrupted
+// denominator must not swallow a later alternative on the same line.
+function groupEnds(phrase: string) {
+  const ends = new Map<number, number>();
+  const stack: { start: number; close: string }[] = [];
+  for (const { 0: token, index } of phrase.matchAll(/[()[\]]/g)) {
+    if (token === "(" || token === "[") {
+      stack.push({ start: index, close: token === "(" ? ")" : "]" });
+    } else {
+      const open = stack.pop();
+      if (open?.close === token) ends.set(open.start, index);
+      else stack.length = 0;
+    }
+  }
+  return ends;
+}
+
+type Operand = "numerator" | "workload" | "denominator";
+
 function hasCreditUnit(phrase: string): boolean {
   const nextAmount = new RegExp(` ?${signedAmount}`, "iy");
-  let numerator = true;
+  const ends = groupEnds(phrase);
+  const notes: { end: number; operand: Operand }[] = [];
+  let operand: Operand = "numerator";
   let previous = "";
-  const notes: { close: string; numerator: boolean }[] = [];
+  let skipUntil = 0;
   for (const { 0: token, index } of phrase.matchAll(tokens)) {
-    if (/^[.;!?]$/.test(token)) break;
+    if (index < skipUntil) continue;
     const note = notes.at(-1);
-    if (token === "(" || token === "[") {
-      // A closed qualifier has its own scope: "(optional for exchange)"
-      // cannot hide a following unit, nor can "(per credit)" supply one.
-      notes.push({ close: token === "(" ? ")" : "]", numerator });
-    } else if (token === note?.close) {
-      numerator = note.numerator;
+    const end = ends.get(index);
+    if (end !== undefined) {
+      notes.push({ end, operand });
+      // Coordination inside a grouped denominator belongs to that rate.
+      if (operand === "denominator") skipUntil = end;
+    } else if (index === note?.end) {
+      operand = note.operand;
       notes.pop();
-    } else if (numerator && unit.test(token)) {
+    } else if (/^[.;!?]$/.test(token)) {
+      // Punctuation ends only the current phrase. A unit outside a closed
+      // qualifier still belongs to the amount before it.
+      if (!note) break;
+      skipUntil = note.end;
+    } else if (operand === "numerator" && unit.test(token)) {
       return true;
-    } else if (rateWord.test(token) || /^(?:hours?|hrs?|h)$/i.test(token)) {
-      numerator = false;
+    } else if (rateWord.test(token)) {
+      operand = "denominator";
+    } else if (operand === "numerator" && /^(?:hours?|hrs?|h)$/i.test(token)) {
+      operand = "workload";
     } else if (separator.test(token)) {
       // Only a new coordinated amount can resume the search. Numbers in
       // the denominator and arbitrary numbers in prose are not candidates.
@@ -51,8 +81,10 @@ function hasCreditUnit(phrase: string): boolean {
       if (token === "/" && /[\p{L}\p{M})\]]$/u.test(previous)) {
         // After a word, only a detached slash with a separate amount
         // coordinates alternatives ("40 hours / (+4 transferable CP)").
-        numerator =
-          newOperand && phrase[index - 1] === " " && phrase[index + 1] === " ";
+        operand =
+          newOperand && phrase[index - 1] === " " && phrase[index + 1] === " "
+            ? "numerator"
+            : "denominator";
       } else if (
         newOperand &&
         !rateWord.test(previous) &&
@@ -60,7 +92,7 @@ function hasCreditUnit(phrase: string): boolean {
       ) {
         // A binary operator needs a left operand. A sign immediately
         // after "per", a slash or an opener belongs to the denominator.
-        numerator = true;
+        operand = "numerator";
       }
     }
     previous = token;

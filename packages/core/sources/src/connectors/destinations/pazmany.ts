@@ -22,7 +22,7 @@ export const PAZMANY_MIN_INTERVAL_SECONDS = 5;
 export const PAZMANY_DEFAULT_BASE_URL =
   "https://itk.ppke.hu/en/courses-in-english";
 export const PAZMANY_LEGAL_NOTICE_URL = "https://itk.ppke.hu/en/impressum";
-const PAZMANY_VERSION = "1.3.11";
+const PAZMANY_VERSION = "1.3.12";
 export const PAZMANY_NORMALIZER_VERSION = `pazmany-itk-pdf-norm@${PAZMANY_VERSION}`;
 /** FU-06: pages 11–12 hold the coordinators directory ("COORDINATORS AND TUITION FEES"). */
 export const PAZMANY_PII_DIRECTORY_PAGES: readonly number[] = Object.freeze([
