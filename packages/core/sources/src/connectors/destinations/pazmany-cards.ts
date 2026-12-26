@@ -51,7 +51,8 @@ export const pazmanyCreditContinuations = [
 // Check the entire coordinated phrase, including ranges and alternatives.
 // Consume one unit word at a time so multi-word units have a single reading.
 const unitWord = String.raw`(?:ECTS|credits?|points?|${otherUnit})\b`;
-const joinedValue = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+(?:$|(?=[a-z])${missingValue})`;
+const trailingNote = String.raw`(?:\([^()]+\)|\[[^\]]+\])\.?$`;
+const joinedValue = String.raw`(?=${operand})(?:[\d.,():? ]|${unitWord}|${operatorChar}|${conjunction})+(?:$|${trailingNote}|(?=[a-z])${missingValue})`;
 // A detached plus joins phrases. An attached sign still introduces a value.
 const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension}|${extensionAfter(conjunction, joinedValue)})`;
 
@@ -60,8 +61,10 @@ const valueStart = `(?:[:=]|(?![+] )${operand}|${missingValue}|${symbolExtension
 // Without explicit ECTS, retain the label so the exact check rejects the
 // entire declaration, even if a different row supplies a valid number.
 export const pazmanyCreditRule = {
+  // The full table label identifies a declaration on its own. Only shorter
+  // labels need the expression check to distinguish them from running prose.
   labelPattern: new RegExp(
-    String.raw`^(?:ECTS CREDIT VALUE|(?:ECTS )?CREDITS?)\b(?=$|(?: (?:VALUE|POINTS?))? ?${valueStart})`,
+    String.raw`^(?:ECTS CREDIT VALUE\b|(?:ECTS )?CREDITS?\b(?=$|(?: (?:VALUE|POINTS?))? ?${valueStart}))`,
     "i",
   ),
   matchWholeLine: true,
