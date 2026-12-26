@@ -380,10 +380,34 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["Die Vorlesungen finden teilweise in englischer Sprache statt."],
     ["Die Übungen finden ausschließlich auf Englisch statt."],
     ["The lectures take place in English or German."],
+    ["The lectures take place in English or in German."],
+    ["Die Vorlesung findet auf Deutsch oder auf Englisch statt."],
     ["The lectures take place in German or English."],
     ["The lectures take place in winter in German."],
     ["The lectures take place entirely in German."],
     ["The lectures are in German."],
+    ...[
+      "um 10 Uhr",
+      "um 10:30 Uhr",
+      "ab März",
+      "montags",
+      "am Mo.",
+      "am 2. Mai",
+      "jeden Freitag",
+    ].flatMap((time) => [
+      [`Die Vorlesung findet ${time} auf Englisch statt.`],
+      [`Die Vorlesung findet auf Englisch ${time} statt.`],
+    ]),
+    ...[
+      "only",
+      "every week",
+      "throughout winter",
+      "from September",
+      "at 10:30",
+    ].flatMap((time) => [
+      [`The lectures take place ${time} in German.`],
+      [`The lectures take place in German ${time}.`],
+    ]),
   ])("examines the whole scheduling clause in %s", async (clause) => {
     const english = clause.startsWith("The");
     const input = guide([
@@ -437,6 +461,21 @@ describe("FU-08 · independent review of sanitized evidence", () => {
           (await computeFingerprints(input, normalizer)).normalizerVersion,
         ).toBe(`${normalizer.version}+partial`);
     }
+  });
+
+  it.each([
+    "The lectures are in English and the materials are in German.",
+    "The lectures take place in English only.",
+    "The lectures take place every week in English.",
+  ])("keeps an unopposed medium in %s", async (clause) => {
+    const input = guide([methodsHeading, englishClaim, clause]);
+    const result = await extractDocument(input, tuDresdenExtractionProfile);
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(
+      result.fragments
+        .filter((f) => f.field === "languages")
+        .map((f) => f.text),
+    ).toEqual(["English"]);
   });
 
   it.each(["in English", "in March", "in room 301", "in the lab"])(

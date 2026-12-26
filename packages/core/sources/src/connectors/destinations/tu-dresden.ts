@@ -120,7 +120,7 @@ const LANGUAGE_PREFIX = new RegExp(
   "i",
 );
 const LANGUAGE_TOKEN = /(?:Deutsch|Englisch|English|German|GER|ENG)\b/;
-const LANGUAGE_SEPARATOR = /(?:[,/]|\b(?:und|oder|and|or)\b)/;
+const LANGUAGE_SEPARATOR = /(?:[,/]|\b(?:und|oder|and|or)\b)/i;
 const OPEN_LIST = new RegExp(`${LANGUAGE_SEPARATOR.source}$`, "i");
 const LIST_CONTINUATION = new RegExp(`^${LANGUAGE_SEPARATOR.source}`, "i");
 const LANGUAGE_LIST = String.raw`${LANGUAGE_TOKEN.source}(?:\s*${LANGUAGE_SEPARATOR.source}\s*${LANGUAGE_TOKEN.source})*`;
@@ -530,11 +530,13 @@ const CLOSED_ALTERNATIVE = new RegExp(
 // A schedule can state the teaching medium directly. Match a language,
 // never a room, date or reference to course materials.
 const SCHEDULED_ACTIVITY_VERB =
-  /\b(?:finde[tn]\b[^.!?]*\bstatt|takes?\s+place|is|are)\b/i;
+  /\b(?:finde[tn]\b.*\bstatt|takes?\s+place|is|are)\b/is;
+const MATERIALS_CLAUSE =
+  /\s+(?:and|und|but|aber)\s+(?:(?:the|die|das)\s+)?(?:materials?|books?|readings?|Unterlagen|Lehrmaterialien)\b/i;
 // Inspect every prepositional phrase and every member of its list. Time
 // and venue adjuncts may occur on either side of the actual medium.
 const SCHEDULED_MEDIUM = new RegExp(
-  String.raw`\b(?:auf|in)\s+(\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*\p{L}+)*)(?:\s+(Sprache))?(?=[.!?,;]|$|\s+(?:statt|in|im|on|during|for|when|at|with|if|auf|bei|am|und|and)\b)`,
+  String.raw`\b(?:auf|in)\s+(\p{L}+(?:\s*${LANGUAGE_SEPARATOR.source}\s*(?!(?:auf|in)\b)\p{L}+)*)(?:\s+(Sprache))?(?![\p{L}\p{M}-]|\s+(?:materials?|books?|readings?)\b)`,
   "giu",
 );
 
@@ -545,7 +547,11 @@ function teachingAlternative(rest: string, declared?: string) {
   // change the medium. Require the language itself as the subject.
   const clause = rest.replace(TEMPORAL_LEAD, "");
   if (DELIVERY_SUBJECT.test(clause) && SCHEDULED_ACTIVITY_VERB.test(clause)) {
-    for (const [, list, adjective] of clause.matchAll(SCHEDULED_MEDIUM)) {
+    // A coordinated resource statement has its own subject and medium.
+    const [activity] = clause.split(MATERIALS_CLAUSE, 1);
+    for (const [, list, adjective] of (activity ?? "").matchAll(
+      SCHEDULED_MEDIUM,
+    )) {
       for (const item of list?.split(LANGUAGE_SEPARATOR) ?? []) {
         const medium = adjective
           ? item.trim().replace(/er$/i, "")
@@ -604,7 +610,10 @@ function alternativeRanges(
   dedicated = false,
   declared?: string,
 ) {
-  const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;
+  // Ordinal dates and abbreviated weekdays following "am" stay in
+  // the schedule. Keep the original punctuation for the evidence.
+  const sentences =
+    /\S.*?(?:(?:[!?]|(?<!\bam\s(?:\d{1,2}|\p{L}{2,3}))\.)(?=\s|$)|$)/gisu;
   return Array.from(text.matchAll(sentences))
     .filter(([sentence], index, matches) => {
       // Another bare value without its own heading does not establish
