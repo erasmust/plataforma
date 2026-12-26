@@ -263,6 +263,7 @@ export type DrainOptions = {
   priority?: number;
   /** Lets a shutdown stop the loop between jobs. */
   signal?: AbortSignal;
+  /** A synchronous throw rejects drain without changing the recorded outcome. */
   onJobDone?: (event: {
     queue: string;
     jobId: string;
@@ -300,32 +301,29 @@ export async function drain(
       if (!fetched) continue;
       foundWork = true;
       const attempt = { id: fetched.id, retryCount: fetched.retryCount };
+      let notification:
+        | { outcome: "completed" }
+        | { outcome: "failed"; error: string };
       try {
         await handler.handle(fetched.data, {
           jobId: fetched.id,
           attempt: fetched.retryCount,
         });
         await instance.complete(handler.job.name, attempt);
-        result.completed += 1;
-        onJobDone?.({
-          queue: handler.job.name,
-          jobId: fetched.id,
-          attempt: fetched.retryCount,
-          outcome: "completed",
-        });
+        notification = { outcome: "completed" };
       } catch (error) {
         // Only the error class: messages could echo personal data.
         const errorName = error instanceof Error ? error.name : "unknown";
         await instance.fail(handler.job.name, attempt, { error: errorName });
-        result.failed += 1;
-        onJobDone?.({
-          queue: handler.job.name,
-          jobId: fetched.id,
-          attempt: fetched.retryCount,
-          outcome: "failed",
-          error: errorName,
-        });
+        notification = { outcome: "failed", error: errorName };
       }
+      result[notification.outcome] += 1;
+      onJobDone?.({
+        queue: handler.job.name,
+        jobId: fetched.id,
+        attempt: fetched.retryCount,
+        ...notification,
+      });
       if (result.completed + result.failed >= maxJobs) break;
     }
   }
