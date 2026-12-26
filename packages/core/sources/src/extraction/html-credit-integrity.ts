@@ -1,4 +1,4 @@
-import type { HTMLElement, Node } from "node-html-parser";
+import { type HTMLElement, type Node, NodeType } from "node-html-parser";
 import { detectExplicitCreditSystem } from "./credits.ts";
 import type { HtmlCreditRule } from "./html-credit-declarations.ts";
 import { isReviewableHtmlCredit } from "./html-credit-values.ts";
@@ -50,6 +50,8 @@ type Line = {
   evidence: boolean;
   labelled: boolean;
   metadata: boolean;
+  ownership?: "local" | "mixed" | "outside";
+  contributors: readonly Node[];
   uncovered?: Set<HTMLElement>;
   academic?: Cell[];
 };
@@ -114,11 +116,63 @@ function prefix(line: Line, next: Line) {
 
 type Token = string | Node | HtmlCreditRule | null;
 
+// A heading inside an illustration does not reset the academic scope.
+// Inline runs have text nodes, definitions and rows have element anchors.
+function syllabusScope(root: HTMLElement, rules: readonly HtmlCreditRule[]) {
+  const title = rules.find((rule) => rule.titleEvidence?.blocks);
+  const blocks = title?.titleEvidence?.blocks;
+  if (!title || !blocks) return;
+  const heading = root
+    .querySelectorAll("h1,h2,h3,h4,h5,h6")
+    .find(
+      (node) =>
+        !node.closest(blocks.independent) &&
+        matches(title.sectionHeadingPattern, node.text.trim()),
+    );
+  const owner = heading?.closest(blocks.scope) ?? null;
+  const includes = (node: HTMLElement) =>
+    !node.closest(blocks.independent) && node.closest(blocks.scope) === owner;
+  const classify = (nodes: readonly Node[]): Line["ownership"] => {
+    let local = false;
+    let outside = false;
+    for (const node of nodes) {
+      if (!node.text.trim()) continue;
+      const element =
+        node.nodeType === NodeType.ELEMENT_NODE
+          ? (node as HTMLElement)
+          : node.parentNode;
+      if (!element || !includes(element)) outside = true;
+      else {
+        local = true;
+        if (
+          element === node &&
+          element.querySelector(`${blocks.independent},${blocks.scope}`)
+        )
+          outside = true;
+      }
+    }
+    return outside ? (local ? "mixed" : "outside") : "local";
+  };
+  return { includes, classify };
+}
+
+function numericLink(node: Node) {
+  if (!/\d/.test(node.text)) return false;
+  if (node.nodeType !== NodeType.ELEMENT_NODE)
+    return !!node.parentNode?.closest("a[href]");
+  const element = node as HTMLElement;
+  return (
+    !!element.closest("a[href]") ||
+    element.querySelectorAll("a[href]").some((link) => /\d/.test(link.text))
+  );
+}
+
 function selectorInventory(
   { scopedRoot, programmeTables }: Scope,
   rules: readonly HtmlCreditRule[],
   selectorText: (node: HTMLElement) => string,
 ) {
+  const ownership = syllabusScope(scopedRoot, rules);
   const tokens: Token[] = [];
   const selected = new Set<Node>();
   const other = new Set<Node>();
@@ -139,6 +193,7 @@ function selectorInventory(
     if (!selector) continue;
     const css = typeof selector === "string" ? selector : selector.css;
     for (const node of scopedRoot.querySelectorAll(css)) {
+      if (ownership && !ownership.includes(node)) continue;
       if (programmeTables && hasAncestor(node, programmeTables)) continue;
       if (typeof selector !== "string" && !selector.accepts(node)) continue;
       const text = selectorText(node);
@@ -151,12 +206,14 @@ function selectorInventory(
       if (typeof selector !== "string" && selector.citePreviousHeading)
         tokens.push(node.previousElementSibling);
       selected.add(node);
-      const container = node.closest("tr,dd,dl > div");
+      const container = node.closest(
+        ownership ? "td,th,dd,dl > div" : "tr,dd,dl > div",
+      );
       if (container) selected.add(container);
     }
   }
 
-  return { tokens, selected, titles, other };
+  return { tokens, selected, titles, other, ownership };
 }
 
 // A structured staff field may be removed alongside an intact academic
@@ -206,7 +263,7 @@ function inventory(
   read: (observations: HtmlCreditObservations) => void,
   selectorText: (node: HTMLElement) => string,
 ) {
-  const { tokens, selected, titles, other } = selectorInventory(
+  const { tokens, selected, titles, other, ownership } = selectorInventory(
     scope,
     rules,
     selectorText,
@@ -238,15 +295,37 @@ function inventory(
           }
         }
       }
+      // For a row with verified peers the other cells are not part of the
+      // credit. Keep the row for the inventory, but scope links and notes to
+      // the term, value and any explicitly selected cell.
+      const fields =
+        ownership &&
+        cells?.filter(({ node }, index) => {
+          if (selected.has(node)) return true;
+          const term = cells[index - (index % 2)];
+          if (!term) return false;
+          const label = normalizePiiLabel(term.text);
+          return (
+            creditLabel(label) ||
+            rules.some((rule) =>
+              matches(rule.titleEvidence?.labelPattern, label),
+            )
+          );
+        });
+      const contributors = fields?.length
+        ? fields.map(({ node }) => node)
+        : nodes;
       lines.push({
         section,
         text,
         nodes,
+        ownership: ownership?.classify(contributors),
+        contributors,
         uncovered,
         academic: cells && academicRow(cells, scope.profile?.pii),
         evidence:
           selected.size > 0 &&
-          nodes.some((node) => hasAncestor(node, selected)),
+          contributors.some((node) => hasAncestor(node, selected)),
         labelled: false,
         metadata:
           isBarePiiLabel(text, scope.profile?.pii?.inlineLabelPatterns) ||
@@ -259,6 +338,11 @@ function inventory(
     observePair(_selector, source, label, value) {
       const line = lines.at(-1);
       if (!line) throw new Error("Missing HTML line for credit observation");
+      if (line.ownership === "outside") {
+        if (ownership?.includes(source) && creditLabel(label))
+          line.evidence = true;
+        return;
+      }
       line.labelled = true;
       if (creditLabel(label)) {
         line.uncovered?.delete(source);
@@ -281,11 +365,28 @@ function inventory(
     },
   });
   const headings = new Map(Array.from(ids, ([node, id]) => [id, node]));
-  if (!protectLines(lines, rules, titles, labelledTitles, headings))
+  if (!protectLines(lines, rules, titles, labelledTitles, headings, ownership))
     return null;
-  for (const { evidence, section, nodes, text, uncovered, academic } of lines) {
+  for (const {
+    evidence,
+    section,
+    nodes,
+    text,
+    uncovered,
+    academic,
+    ownership: origin,
+    contributors,
+  } of lines) {
+    if (origin === "outside") {
+      if (evidence) return null;
+      continue;
+    }
     if (uncovered?.size) return null;
     if (!evidence) continue;
+    // A numeric link in another paragraph can share the same parent selector.
+    // Test only contributors, in both inventories, before losing their identity.
+    if (origin === "mixed" || (ownership && contributors.some(numericLink)))
+      return null;
     if (
       rules.some((rule) =>
         matches(rule.sectionHeadingPattern, section.heading ?? ""),
@@ -306,6 +407,7 @@ function protectLines(
   titles: ReadonlyMap<HtmlCreditRule, Set<Node>>,
   labelledTitles: ReadonlySet<Section>,
   headings: ReadonlyMap<string, HTMLElement | null>,
+  ownership: ReturnType<typeof syllabusScope>,
 ) {
   let previous: Line | undefined;
   let firstIsolated: Line | undefined;
@@ -318,22 +420,20 @@ function protectLines(
       heading = rules.find((rule) =>
         matches(rule.sectionHeadingPattern, section.heading ?? ""),
       );
+      const source = headings.get(section.id);
+      if (ownership && source && !ownership.includes(source))
+        heading = undefined;
       title = false;
       firstIsolated = undefined;
     }
-    // Independent illustrations can repeat the title or a unit. Retain
-    // their own explicit fields, but do not protect them as title suffixes.
-    const blocks = heading?.titleEvidence?.blocks;
-    if (
-      blocks &&
-      line.nodes.some(
-        (node) =>
-          node.text.trim() &&
-          (node.parentNode?.closest(blocks.independent) ||
-            node.parentNode?.closest(blocks.scope) !==
-              headings.get(section.id)?.closest(blocks.scope)),
+    if (line.ownership === "outside") {
+      if (
+        !sameSection &&
+        heading &&
+        titles.get(heading)?.size &&
+        text.includes(",")
       )
-    ) {
+        return false;
       if (title) firstIsolated = line;
       title = false;
       previous = line;
@@ -343,6 +443,11 @@ function protectLines(
     // for a leading declaration in the same flattened container.
     if (firstIsolated?.text === text) return false;
     firstIsolated = undefined;
+    const numericProse =
+      ownership &&
+      /^\d/.test(text) &&
+      /\p{L}/u.test(text) &&
+      !rules.some((rule) => matches(rule.creditMarker, text));
     if (heading) {
       if (heading.titleEvidence || heading.creditMarker) {
         // A subtitle containing a colon also produces an inline pair. Its
@@ -374,7 +479,7 @@ function protectLines(
             (subtitle ||
               matches(heading.creditMarker, text) ||
               matches(heading.titleEvidence?.translatedCreditMarker, text) ||
-              continuation(line));
+              (!numericProse && continuation(line)));
         }
         if (title) line.evidence = true;
       } else if (
@@ -385,9 +490,14 @@ function protectLines(
         line.evidence = true;
       }
     }
-    if (previous && sameSection) {
+    if (previous && sameSection && previous.ownership !== "outside") {
       if (line.evidence && prefix(previous, line)) previous.evidence = true;
-      if (previous.evidence && !line.evidence && continuation(line))
+      if (
+        previous.evidence &&
+        !line.evidence &&
+        !numericProse &&
+        continuation(line)
+      )
         line.evidence = true;
     }
     previous = line;
