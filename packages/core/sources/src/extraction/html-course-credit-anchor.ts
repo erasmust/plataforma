@@ -286,10 +286,11 @@ export function courseCreditScope(
   ) {
     const tag = node.rawTagName?.toLowerCase();
     if (!owners.has(tag)) continue;
-    sections.set(node.range[0], local);
-    // A wider container needs an explicit matching course title to
-    // extend past the card. Ordinary facts sections remain transparent.
-    if (local && (tag !== "section" || labelledCourse(node))) local = false;
+    // Beyond the card, a matching accessible name owns this section's
+    // header only. It does not reopen the scope for wider containers.
+    const labelled = labelledCourse(node);
+    sections.set(node.range[0], local || labelled);
+    if (tag !== "section" || labelled) local = false;
   }
   function headingCourse(element: Element) {
     if (!rules || !course.courseCode) return;
