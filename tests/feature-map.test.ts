@@ -9,8 +9,14 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
-import { describe, expect, it } from "vitest";
+import type {
+  JSONReport,
+  JSONReportSpec,
+  JSONReportSuite,
+} from "@playwright/test/reporter";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
+import { assert, beforeAll, describe, expect, it } from "vitest";
 import { isValidEvidenceName } from "./e2e/evidence.ts";
 import {
   discoverAppRoutes,
@@ -26,7 +32,7 @@ const e2eDir = join(repoRoot, "tests", "e2e");
 
 // Ask Playwright for its registered tests, without the app config, setup,
 // database, browser or web server. Skips are reported via expectedStatus.
-function registeredTests(dir: string): Map<string, Set<string>> {
+function registeredTests(dir: string) {
   const report: JSONReport = JSON.parse(
     execFileSync(
       process.execPath,
@@ -41,22 +47,66 @@ function registeredTests(dir: string): Map<string, Set<string>> {
       { encoding: "utf8", timeout: 25_000 },
     ),
   );
-  const files = new Map<string, Set<string>>();
+  const active: JSONReportSpec[] = [];
   function collect(suite: JSONReportSuite) {
     for (const spec of suite.specs) {
-      if (!spec.tests.some((test) => test.expectedStatus === "passed"))
-        continue;
-      const names = files.get(spec.file) ?? new Set<string>();
-      names.add(spec.title);
-      files.set(spec.file, names);
+      if (spec.tests.some((test) => test.expectedStatus === "passed"))
+        active.push(spec);
     }
     suite.suites?.forEach(collect);
   }
   report.suites.forEach(collect);
-  return files;
+  return active;
+}
+
+// Check the direct, awaited calls used by these journeys. Only a local run
+// can show that execution reaches the call and produces a screenshot.
+function evidenceNames(dir: string, spec: JSONReportSpec) {
+  using api = new API();
+  using file = api.createSourceFile(
+    spec.file,
+    readFileSync(join(dir, spec.file), "utf8"),
+  );
+  const source = file.sourceFile;
+  const position = source.getPositionOfLineAndCharacter(
+    spec.line - 1,
+    spec.column - 1,
+  );
+  const registration = ts.getTokenAtPosition(source, position).parent;
+  if (
+    !ts.isCallExpression(registration) ||
+    registration.expression.getText() !== "test"
+  )
+    return [];
+  const callback = registration.arguments.at(-1);
+  if (!callback || !ts.isArrowFunction(callback) || !ts.isBlock(callback.body))
+    return [];
+
+  const names: string[] = [];
+  for (const statement of callback.body.statements) {
+    if (
+      !ts.isExpressionStatement(statement) ||
+      !ts.isAwaitExpression(statement.expression)
+    )
+      continue;
+    const call = statement.expression.expression;
+    if (
+      !ts.isCallExpression(call) ||
+      call.expression.getText() !== "captureJourneyEvidence"
+    )
+      continue;
+    const name = call.arguments[2];
+    if (name && ts.isStringLiteral(name)) names.push(name.text);
+  }
+  return names;
 }
 
 describe("E2E feature map (S-22 #297)", () => {
+  let specs: JSONReportSpec[];
+  beforeAll(() => {
+    specs = registeredTests(e2eDir);
+  }, 30_000);
+
   it("does not count skipped tests, comments or code samples as evidence", {
     timeout: 30_000,
   }, () => {
@@ -68,17 +118,31 @@ describe("E2E feature map (S-22 #297)", () => {
       const { test } = require(${JSON.stringify(require.resolve("@playwright/test"))});
       // test("commented", () => {});
       const example = 'test("quoted", () => {})';
-      test.skip("skip", () => {});
+      test.skip("skip", async () => { await captureJourneyEvidence(page, testInfo, "skipped"); });
       test.fixme("fixme", () => {});
       test.describe.skip("group", () => {
         test("in skipped group", () => {});
+        test("active", async () => { await captureJourneyEvidence(page, testInfo, "same-title"); });
       });
-      test("active", () => {});
+      test("other", async () => { await captureJourneyEvidence(page, testInfo, "other"); });
+      test("active", async () => {
+        // await captureJourneyEvidence(page, testInfo, "comment");
+        const sample = 'await captureJourneyEvidence(page, testInfo, "quoted")';
+        const unused = async () => { await captureJourneyEvidence(page, testInfo, "nested"); };
+        await anotherHelper(page, testInfo, "wrong-helper");
+        await captureJourneyEvidence("wrong-position", page, testInfo);
+        await captureJourneyEvidence(page, testInfo, "valid");
+      });
     `,
       );
-      expect(registeredTests(dir).get("list.spec.cjs")).toEqual(
-        new Set(["active"]),
-      );
+      const tests = registeredTests(dir);
+      expect(tests.map((test) => test.title).sort()).toEqual([
+        "active",
+        "other",
+      ]);
+      const active = tests.find((test) => test.title === "active");
+      assert(active);
+      expect(evidenceNames(dir, active)).toEqual(["valid"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -95,51 +159,55 @@ describe("E2E feature map (S-22 #297)", () => {
     expect(discoveredRoutes).toContain("/estudiante/analisis/[analysisId]");
     expect(discoveredRoutes).toContain("/estudiante/propuestas/[draftId]");
 
-    const specs = registeredTests(e2eDir);
     const issues = validateFeatureMap({
       entries: FEATURE_MAP,
       discoveredRoutes,
       specExists: (spec) => existsSync(join(e2eDir, spec)),
-      specHasTest: (spec, testName) => specs.get(spec)?.has(testName) ?? false,
+      specHasTest: (file, title) =>
+        specs.some((spec) => spec.file === file && spec.title === title),
     });
 
     expect(issues).toEqual([]);
   });
 
-  it("wires the three required stable local evidence captures in their specs", () => {
-    const expectedEvidence = [
-      {
-        route: "/registro/revisa-tu-correo",
-        spec: "visitor-and-student.spec.ts",
-        evidenceName: "registration-check-email",
-      },
-      {
-        route: "/estudiante",
-        spec: "student-home.spec.ts",
-        evidenceName: "student-home-new-account",
-      },
-      {
-        route: "/estudiante/propuestas",
-        spec: "student-proposals.spec.ts",
-        evidenceName: "student-proposal-unofficial-notice",
-      },
-    ] as const;
-
-    for (const item of expectedEvidence) {
+  it.each([
+    {
+      route: "/registro/revisa-tu-correo",
+      spec: "visitor-and-student.spec.ts",
+      evidenceName: "registration-check-email",
+    },
+    {
+      route: "/estudiante",
+      spec: "student-home.spec.ts",
+      evidenceName: "student-home-new-account",
+    },
+    {
+      route: "/estudiante/propuestas",
+      spec: "student-proposals.spec.ts",
+      evidenceName: "student-proposal-unofficial-notice",
+    },
+  ])(
+    "wires the local evidence capture for $route in its registered test",
+    (item) => {
       const entry = FEATURE_MAP.find((e) => e.route === item.route);
+      assert(entry?.status === "covered", item.route);
       expect(entry).toMatchObject({
-        status: "covered",
         spec: item.spec,
         evidenceName: item.evidenceName,
       });
-      const specSource = readFileSync(join(e2eDir, item.spec), "utf8");
-      expect(specSource).toContain(`"${item.evidenceName}"`);
-    }
-  });
+      const [spec, duplicate] = specs.filter(
+        (spec) => spec.file === entry.spec && spec.title === entry.testName,
+      );
+      assert(spec && !duplicate, `Expected one active test: ${entry.testName}`);
+      expect(evidenceNames(e2eDir, spec), item.route).toContain(
+        item.evidenceName,
+      );
+    },
+  );
 
   it("reports missing routes, unknown routes, missing specs, missing tests, duplicates, and empty exclusions", () => {
     const routes = ["/", "/registro", "/estudiante/[id]"];
-    const validEntries: FeatureMapEntry[] = [
+    const validEntries = [
       {
         route: "/",
         actor: "visitor",
@@ -160,7 +228,7 @@ describe("E2E feature map (S-22 #297)", () => {
         status: "excluded",
         reason: "Covered by integration test until UI stabilizes.",
       },
-    ];
+    ] as const satisfies readonly FeatureMapEntry[];
 
     const specExists = (spec: string) =>
       spec === "landing.spec.ts" || spec === "auth.spec.ts";
