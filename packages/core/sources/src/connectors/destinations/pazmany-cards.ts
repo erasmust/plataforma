@@ -45,10 +45,18 @@ const unitEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
 const signedStart = String.raw`(?:[(\[] ?)?(?:[+±−–—-] ?)?[.,]?\d`;
 const initialOperand = String.raw`(?:${signedStart}|(?:\( ?)?${creditUnit}${unitEnd})`;
 const timeUnit = `${unitStart}(?:hours?|hrs?|h)${unitEnd}`;
-// Each step consumes one character. The first scan admits compound values.
-// When restarting at a later number, qualifiers cannot cross the next
-// digit, so many coordinators cannot trigger repeated scans of the suffix.
-const qualifier = String.raw`(?:(?!${timeUnit})[\p{L}\p{M} ()\[\],:+&]|${operatorChar})`;
+// Bind a number to a unit before the denominator ("4 ECTS per term").
+// A slash after a word divides a rate, while "4 / local credits" still
+// joins alternatives. A coordinated number starts its own search.
+const rateWord = `${unitStart}(?:per|for)${unitEnd}`;
+const denominator = String.raw`(?:${rateWord}|(?<=[\p{L}\p{M})\]] ?)/)`;
+// A parenthetical rate can qualify the numerator: "4 (per term) credits".
+// Cross its boundary only by consuming the whole note, never binding
+// the number to a unit inside it ("4 sessions (per credit)").
+const rateNote = String.raw`(?<=[(\[] ?)${rateWord} [\p{L}\p{M} ]+[)\]]`;
+// Neither path crosses a digit, so attempts at later operands cannot
+// repeatedly scan the rest of the sentence.
+const qualifier = String.raw`(?:${rateNote}|(?!${timeUnit}|${denominator})(?:[\p{L}\p{M} ()\[\],:+&]|${operatorChar}))`;
 const firstValue = String.raw`${initialOperand}(?:${qualifier}|\d|\.(?=\d))*`;
 const earlierOperands = String.raw`(?=${initialOperand})(?:[^.;!?]|\.(?=\d))*(?:${conjunction}|${symbol}|[,:]) ?`;
 const laterValue = String.raw`${earlierOperands}${signedStart}\d*(?:[.,]\d+)?${qualifier}*`;

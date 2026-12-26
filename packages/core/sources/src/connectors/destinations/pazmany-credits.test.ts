@@ -293,6 +293,14 @@ describe("FU-06 · single-course PDF credits", () => {
     ]) {
       const start = "and 4-6 hours or (−2.5 extra (optional) regional ";
       expect(continued(`${start}${unit}) for another track`), unit).toBe(true);
+      const rate = `and 4 activities per ${unit}`;
+      expect(continued(rate), unit).toBe(false);
+      expect(continued(`and 4 sessions (per ${unit})`), unit).toBe(false);
+      expect(continued(`and 4 (per term) ${unit}`), unit).toBe(true);
+      expect(continued(`and 4 [for exchange] local ${unit}`), unit).toBe(true);
+      expect(continued(`${rate} or 2 foreign performance ${unit}`), unit).toBe(
+        true,
+      );
       expect(continued(`${start}non${unit})`), unit).toBe(false);
       // Alter the unit itself. "credit" alone still counts before "points".
       const extended = unit.replace(/^\S+/, "$&é");
@@ -1086,9 +1094,9 @@ describe("FU-06 · single-course PDF credits", () => {
     expect(result.fragments.filter((f) => f.field === "credits")).toMatchObject(
       [{ text: "-3", locator: { page: 1 } }],
     );
-    expect(pazmanyExtractionProfile.version).toBe("1.3.9");
+    expect(pazmanyExtractionProfile.version).toBe("1.3.10");
     expect(pazmanyConnector.normalizer.version).toBe(
-      "pazmany-itk-pdf-norm@1.3.9",
+      "pazmany-itk-pdf-norm@1.3.10",
     );
     expect(
       await pazmanyConnector.normalizer.normalize({
