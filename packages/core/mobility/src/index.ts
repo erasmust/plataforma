@@ -40,6 +40,11 @@ export {
   type ValueIndicatorsJobPayloadInput,
   valueIndicatorsJobPayloadSchema,
 } from "./jobs.ts";
+export {
+  type OfferEvidence,
+  type OfferEvidenceData,
+  provideOfferEvidence,
+} from "./offer-evidence-provider.ts";
 export type { ProposalAuthError } from "./proposal-auth.ts";
 export {
   type DeleteProposalDraftResult,
