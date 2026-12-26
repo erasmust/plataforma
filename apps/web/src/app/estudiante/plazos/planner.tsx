@@ -114,6 +114,20 @@ function ListRow({ item, current, onSelect }: RowProps) {
   );
 }
 
+export function revealDetail(
+  panel: Pick<HTMLElement, "animate" | "focus" | "scrollIntoView">,
+  motionAllowed: boolean,
+) {
+  if (motionAllowed) {
+    panel.animate(
+      [{ borderColor: "var(--accent-text)" }, { borderColor: "var(--border)" }],
+      300,
+    );
+  }
+  panel.focus({ preventScroll: true });
+  panel.scrollIntoView({ block: "nearest" });
+}
+
 export function Planner({
   today,
   items,
@@ -140,8 +154,11 @@ export function Planner({
     // Below the lists on phones, beside them on wide screens: in both cases
     // reading continues in the detail that has just changed.
     requestAnimationFrame(() => {
-      detail.current?.focus({ preventScroll: true });
-      detail.current?.scrollIntoView({ block: "nearest" });
+      if (detail.current)
+        revealDetail(
+          detail.current,
+          window.matchMedia("(prefers-reduced-motion: no-preference)").matches,
+        );
     });
   }
   function back() {
@@ -180,7 +197,7 @@ export function Planner({
                   aria-hidden="true"
                   className="absolute inset-0 hidden border-y font-data text-xs text-muted-foreground @lg/plan:block"
                 >
-                  <span className="absolute inset-y-0 left-0 w-0.5 bg-action" />
+                  <span className="absolute inset-y-0 left-0 z-10 pointer-events-none w-0.5 bg-action" />
                   <span className="absolute top-2 left-2 font-semibold text-accent-text">
                     {t("monthToday")}
                   </span>
@@ -195,7 +212,7 @@ export function Planner({
                     </span>
                   ))}
                 </div>
-                <ol className="relative flex flex-col gap-2 @lg/plan:gap-0 @lg/plan:pt-10 @lg/plan:pb-2">
+                <ol className="relative flex flex-col gap-2 @lg/plan:gap-0 @lg/plan:pt-10 @lg/plan:pb-2 @lg/plan:pl-2">
                   {upcoming.map((item) => {
                     const at = place(item);
                     return at ? (
@@ -245,7 +262,7 @@ export function Planner({
           <button
             type="button"
             onClick={back}
-            className={`mt-2 min-h-11 cursor-pointer rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 ${day ? "" : "@4xl:sr-only @4xl:focus:not-sr-only"} ${focus}`}
+            className={`mt-2 min-h-11 cursor-pointer rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 ${day ? "" : "@4xl:not-focus:sr-only @4xl:not-focus:min-h-0"} ${focus}`}
           >
             <span aria-hidden="true">↑ </span>
             {day ? t("backToDay", { date: fullDay(day) }) : t("back")}
