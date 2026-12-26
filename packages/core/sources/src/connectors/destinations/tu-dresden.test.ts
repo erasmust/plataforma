@@ -535,6 +535,15 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["The module is taught at 10:30 by MarkerX."],
     ["The lectures are given on Dec. 1 by MarkerX."],
     ["This course is run by MarkerX."],
+    ["MarkerX teaches in German this semester."],
+    ["MarkerX unterrichtet auf Deutsch."],
+    ["Die Vorlesung wird vorauss. von MarkerX gehalten."],
+    ["Die Vorlesung wird am Mi. von MarkerX gehalten."],
+    [
+      "Die Vorlesung wird um 10:30 Uhr",
+      "Unterrichtssprache: Deutsch.",
+      "von MarkerX gehalten.",
+    ],
     ["MarkerX teaches this module."],
     ["MarkerX teaches both lectures."],
     ["MarkerX hält Vorlesungen."],
@@ -571,7 +580,7 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     );
   });
 
-  it.each(["Inhalte", "Contents"])(
+  it.each(["Inhalte", "Contents", "Lehr- und Lernformen"])(
     "checks an agent after a new page under %s",
     async (heading) => {
       const input = guide(
