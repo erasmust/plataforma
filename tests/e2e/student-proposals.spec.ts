@@ -609,7 +609,7 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     .filter({ hasText: "Versión 1 ·" });
   await expect(versionRow).toBeVisible();
   await expect(versionsPanel).toContainText(
-    "Sin cambios en los bloques respecto a la v1.",
+    "Mismas asignaturas en cada bloque que en la última versión.",
   );
 
   await page.reload();

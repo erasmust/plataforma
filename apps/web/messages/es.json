@@ -1396,7 +1396,7 @@
     "meta": "Fija, no cambia · {blocks, plural, one {# bloque} other {# bloques}}{doubts, plural, =0 {} one { · # duda abierta} other { · # dudas abiertas}}",
     "empty": "Todavía no has guardado ninguna versión. Cada versión es una copia fija del borrador, con su PDF «NO OFICIAL».",
     "changesTitle": "Cambios frente a la v{number}",
-    "noChanges": "Sin cambios en los bloques respecto a la v{number}.",
+    "noChanges": "Mismas asignaturas en cada bloque que en la última versión.",
     "addedSr": "Añadido:",
     "removedSr": "Quitado:",
     "changesNote": "Compara los bloques del borrador guardado con la última versión.",
