@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   type AssertionEvidenceRef,
+  indexCaptures,
+  locateReviewedQuote,
   type PublicSourceCaptureRecord,
   verifyPublicReviewedAssertion,
 } from "./reviewed-assertion.ts";
@@ -40,6 +42,124 @@ function makeCapture(
 }
 
 describe("reviewed public assertion", () => {
+  const capture = makeCapture();
+  const validRef: AssertionEvidenceRef = {
+    extractionId: capture.extractionId,
+    fragmentId: "f0000000-0000-4000-8000-000000000001",
+    sourceUrl: capture.sourceUrl,
+    sourceQuote: "Oferta Campus Norte S1.",
+    reviewed: true,
+  };
+
+  it("does not mistake the numeric prefix of a UUID for a contact number", () => {
+    const institutionId = "00123456-1234-4abc-9abc-abcdefabcdef";
+    expect(
+      verifyPublicReviewedAssertion(
+        validRef,
+        [
+          makeCapture({
+            institutionId,
+            sourceId: "00123456-1234-4abc-9abc-abcdefabcdea",
+          }),
+        ],
+        [institutionId],
+      ).status,
+    ).toBe("accredited");
+  });
+
+  it.each(["", "  ", "…", " origin", "origin\u200b", "contact@example.org"])(
+    "rejects an unusable institution even when listed (%j)",
+    (institutionId) => {
+      expect(
+        verifyPublicReviewedAssertion(
+          validRef,
+          [{ ...capture, institutionId }],
+          [institutionId],
+        ),
+      ).toEqual({ status: "unaccredited", reason: "invalid_citation" });
+    },
+  );
+
+  it.each([validRef.fragmentId, validRef.fragmentId.toUpperCase()])(
+    "rejects a fragment identity assigned to another extraction (%s)",
+    (id) => {
+      const other = makeCapture({
+        extractionId: "c0000000-0000-4000-8000-000000000002",
+        fragments: [{ id, field: "section", text: "Oferta Campus Sur S2." }],
+      });
+      for (const records of [
+        [capture, other],
+        [other, capture],
+      ]) {
+        expect(
+          verifyPublicReviewedAssertion(validRef, records, [ORIGIN_ID]),
+        ).toEqual({ status: "unaccredited", reason: "ambiguous_fragment" });
+      }
+    },
+  );
+
+  it("only credits the fragment under its own extraction, independently of other collisions", () => {
+    const other = makeCapture({
+      extractionId: "c0000000-0000-4000-8000-000000000002",
+      fragments: [
+        { id: "other", field: "section", text: validRef.sourceQuote },
+      ],
+    });
+    const records = [capture, other, other];
+    expect(
+      verifyPublicReviewedAssertion(validRef, records, [ORIGIN_ID]).status,
+    ).toBe("accredited");
+    expect(
+      verifyPublicReviewedAssertion(
+        { ...validRef, fragmentId: "other" },
+        [capture, other],
+        [ORIGIN_ID],
+      ),
+    ).toEqual({ status: "unaccredited", reason: "missing_fragment" });
+  });
+
+  it("locates a substring without certifying the statement it omits", () => {
+    const ref = { ...validRef, sourceQuote: "Campus Norte" };
+    expect(
+      locateReviewedQuote(ref, indexCaptures([capture]), [ORIGIN_ID]),
+    ).toMatchObject({ status: "located", excerpt: validRef.sourceQuote });
+    expect(verifyPublicReviewedAssertion(ref, [capture], [ORIGIN_ID])).toEqual({
+      status: "unaccredited",
+      reason: "incomplete_assertion",
+    });
+  });
+
+  it("accepts review at extraction time when robots.txt is missing", () => {
+    const record = makeCapture({
+      robotsStatus: "missing",
+      reviewDecidedAt: extractedAt,
+    });
+    expect(
+      verifyPublicReviewedAssertion(validRef, [record], [ORIGIN_ID]),
+    ).toMatchObject({
+      status: "accredited",
+      citation: {
+        textFingerprint: record.normalizedTextSha256,
+        reviewDecidedAt: extractedAt,
+      },
+    });
+  });
+
+  it.each([
+    "https://example.org/offers?correo=redacted",
+    "https://example.org/teacher%2540example.org",
+    "https://example.org/%",
+    "https://localhost/offers",
+  ])("rejects unsafe URLs even if the capture agrees (%s)", (sourceUrl) => {
+    expect(
+      verifyPublicReviewedAssertion(
+        { ...validRef, sourceUrl },
+        [makeCapture({ sourceUrl })],
+        [ORIGIN_ID],
+      ),
+    ).toEqual({ status: "unaccredited", reason: "invalid_citation" });
+  });
+
   it.each([
     "Not covered: SQL.",
     "SQL. This statement was withdrawn.",
@@ -66,19 +186,14 @@ describe("reviewed public assertion", () => {
   });
 
   it("verifies public access, review freshness and verbatim fragments per assertion", () => {
-    const capture = makeCapture();
-    const validRef: AssertionEvidenceRef = {
-      extractionId: capture.extractionId,
-      fragmentId: "f0000000-0000-4000-8000-000000000001",
-      sourceUrl: capture.sourceUrl,
-      sourceQuote: "Oferta Campus Norte S1.",
-      reviewed: true,
-    };
-
     const ok = verifyPublicReviewedAssertion(validRef, [capture], [ORIGIN_ID]);
-    expect(ok).toMatchObject({
+    expect(ok).toEqual({
       status: "accredited",
+      excerpt: validRef.sourceQuote,
       citation: {
+        sourceUrl: validRef.sourceUrl,
+        sourceQuote: validRef.sourceQuote,
+        fragmentField: "section",
         sourceId: capture.sourceId,
         captureId: capture.captureId,
         extractionId: capture.extractionId,
@@ -103,6 +218,10 @@ describe("reviewed public assertion", () => {
       Partial<PublicSourceCaptureRecord>,
       string,
     ][] = [
+      [{ sourceId: "..." }, "invalid_citation"],
+      [{ captureId: "contact@example.org" }, "invalid_citation"],
+      [{ normalizedTextSha256: "invalid" }, "invalid_citation"],
+      [{ normalizedTextSha256: null }, "invalid_citation"],
       [{ privateCourseCatalogue: true }, "non_public_source"],
       [{ sourceStatus: "paused" }, "non_public_source"],
       [{ sourceStatus: "blocked" }, "non_public_source"],
@@ -120,6 +239,9 @@ describe("reviewed public assertion", () => {
       [{ reviewDecision: null }, "unreviewed_source"],
       [{ reviewDecision: "in_review" }, "unreviewed_source"],
       [{ reviewDecision: "rejected" }, "unreviewed_source"],
+      [{ reviewDecidedAt: null }, "unreviewed_source"],
+      [{ reviewDecidedAt: new Date(Number.NaN) }, "unreviewed_source"],
+      [{ extractedAt: new Date(Number.NaN) }, "unreviewed_source"],
       [
         { reviewDecidedAt: new Date("2026-09-01T09:59:59Z") },
         "unreviewed_source",

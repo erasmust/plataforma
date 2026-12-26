@@ -1,8 +1,13 @@
 import {
   assertHttpUrl,
+  type CaptureReviewDecision,
+  type CaptureStatus,
   InvalidSourceUrlError,
+  type RobotsStatus,
+  type SourceStatus,
   scrubPiiText,
   sumPiiBreakdown,
+  type TdmReservation,
 } from "@ea/sources";
 import { z } from "zod";
 
@@ -14,23 +19,25 @@ export type PublicSourceFragment = Readonly<{
 
 /**
  * Server-owned projection of `sources.source`, `capture`, `extraction`,
- * `capture_review` and PII-free `fragment` rows. Never built from client input.
+ * latest `capture_review` and PII-free `fragment` rows. The reader must join
+ * both fragment keys, use the captured URL and check review coverage at DB
+ * precision before projecting timestamps to Date. Never built from client input.
  */
 export type PublicSourceCaptureRecord = Readonly<{
   sourceId: string;
   institutionId: string;
   sourceUrl: string;
-  sourceStatus: "active" | "paused" | "blocked" | "retired";
-  robotsStatus: "allowed" | "disallowed" | "missing" | "error" | "unknown";
-  tdmReservation: "none" | "reserved" | "unknown";
+  sourceStatus: SourceStatus;
+  robotsStatus: RobotsStatus;
+  tdmReservation: TdmReservation;
   captureId: string;
-  captureStatus: "discovered" | "downloaded" | "unavailable" | "reserved";
+  captureStatus: CaptureStatus;
   fileKey: string | null;
   normalizedTextSha256: string | null;
   extractionId: string;
   extractedAt: Date;
   privateCourseCatalogue: boolean;
-  reviewDecision: "in_review" | "published" | "rejected" | null;
+  reviewDecision: CaptureReviewDecision | null;
   reviewDecidedAt: Date | null;
   fragments: readonly PublicSourceFragment[];
 }>;
@@ -89,6 +96,7 @@ export type CaptureIndex = ReadonlyMap<
 >;
 
 const captureFileKeyPattern = /^captures\/[0-9a-f]{64}$/;
+const uuid = z.uuid();
 
 const visibleIdentifier = z
   .string()
@@ -128,6 +136,8 @@ export function containsContactPii(value: string): boolean {
 }
 
 export function safeIdentifier(value: string): string {
+  // A UUID can start with a digit sequence resembling an international phone.
+  if (uuid.safeParse(value).success) return value;
   return visibleIdentifier.safeParse(value).success &&
     !containsContactPii(value)
     ? value
@@ -167,7 +177,7 @@ export function isSafePublicUrl(sourceUrl: string): boolean {
     return false;
   }
   try {
-    assertHttpUrl(sourceUrl);
+    const parsed = assertHttpUrl(sourceUrl);
     const decoded = decodeURIComponent(sourceUrl);
     if (
       /[@\\\p{Default_Ignorable_Code_Point}\p{C}\u2800]|%40/iu.test(decoded) ||
@@ -175,7 +185,6 @@ export function isSafePublicUrl(sourceUrl: string): boolean {
     ) {
       return false;
     }
-    const parsed = new URL(sourceUrl);
     return (
       !hasUnsafeQueryContact(parsed) &&
       !containsContactPii(decodeURIComponent(parsed.pathname)) &&
@@ -207,11 +216,11 @@ export function checkCapturePublicAndReviewed(
 ): AssertionFailureReason | null {
   if (
     !isSafePublicUrl(record.sourceUrl) ||
+    !safeIdentifier(record.institutionId) ||
     !safeIdentifier(record.sourceId) ||
     !safeIdentifier(record.captureId) ||
     !safeIdentifier(record.extractionId) ||
-    (record.normalizedTextSha256 !== null &&
-      !/^[a-f0-9]{64}$/i.test(record.normalizedTextSha256))
+    !/^[a-f0-9]{64}$/i.test(record.normalizedTextSha256 ?? "")
   ) {
     return "invalid_citation";
   }
@@ -268,6 +277,23 @@ export function lookupUniqueCapture(
   return { ok: true, record: matches[0] };
 }
 
+// A fragment UUID is a global primary key, even across extractions of one
+// capture. Reject collisions in the projection without merging UUID spellings.
+function lookupFragment(captures: CaptureIndex, fragmentId: string) {
+  const key = fragmentId.toLowerCase();
+  let match: PublicSourceFragment | undefined;
+  for (const records of captures.values()) {
+    for (const record of records) {
+      for (const fragment of record.fragments) {
+        if (fragment.id.toLowerCase() !== key) continue;
+        if (match) return null;
+        match = fragment;
+      }
+    }
+  }
+  return match;
+}
+
 /** Locates a literal excerpt. Only the caller can check its full context. */
 export function locateReviewedQuote(
   ref: AssertionEvidenceRef,
@@ -306,16 +332,13 @@ export function locateReviewedQuote(
     return { status: "unaccredited", reason: "unreviewed_assertion" };
   }
 
-  const matchingFragments = record.fragments.filter(
-    (fragment) => fragment.id === ref.fragmentId,
-  );
-  if (matchingFragments.length === 0) {
-    return { status: "unaccredited", reason: "missing_fragment" };
-  }
-  if (matchingFragments.length !== 1 || !matchingFragments[0]) {
+  const fragment = lookupFragment(captures, ref.fragmentId);
+  if (fragment === null) {
     return { status: "unaccredited", reason: "ambiguous_fragment" };
   }
-  const fragment = matchingFragments[0];
+  if (fragment?.id !== ref.fragmentId || !record.fragments.includes(fragment)) {
+    return { status: "unaccredited", reason: "missing_fragment" };
+  }
   if (!safeIdentifier(fragment.field) || !isSafeCitationText(fragment.text)) {
     return { status: "unaccredited", reason: "invalid_citation" };
   }
