@@ -105,6 +105,23 @@ describe("FU-06 · single-course PDF credits", () => {
     );
   });
 
+  it.each([
+    "ECTS CREDIT VALUE",
+    "ECTS CREDIT VALUE:",
+    "ECTS CREDITS",
+    "CREDITS:",
+  ])(
+    "requires review without quoting the empty label %s as a value",
+    async (label) => {
+      const result = await extract(credit, label);
+      expect(result.fields.credits).toBeNull();
+      expect(result.qualityReport.needsReview).toBe(true);
+      expect(
+        result.fragments.filter((f) => f.field === "credits"),
+      ).toMatchObject([{ text: "3", locator: { page: 1 } }]);
+    },
+  );
+
   it("ends credit continuation at the excluded directory pages", async () => {
     const pages = [
       ...Array.from({ length: 9 }, () => []),

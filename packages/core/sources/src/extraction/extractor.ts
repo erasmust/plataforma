@@ -231,6 +231,39 @@ function findSourceUrlParamMatches(
   ];
 }
 
+function matchPdfCreditRow(
+  section: StructuredSection,
+  line: string,
+  lineStart: number,
+  row: PdfRowEvidence | undefined,
+  rule: FieldExtractionRule,
+): CandidateMatch | undefined {
+  const label = rule.labelPattern?.exec(line)?.[0];
+  if (!label) return;
+  // The label may itself contain the captured value. Only a verified
+  // group span can support a quote, including one retained for review.
+  const span = rule.valuePattern?.exec(line)?.indices?.[1];
+  const [start, end] = span ?? [0, line.length];
+  const text = line.slice(start, end);
+  const startOffset = lineStart + start;
+  return {
+    text,
+    incompleteCreditRow:
+      !row?.intact ||
+      row.continued ||
+      !span ||
+      !/[^:\s]/.test(line.slice(label.length)) ||
+      !section.text.startsWith(text, startOffset),
+    locator: {
+      page: section.page,
+      section: section.heading,
+      selector: section.selector,
+      startOffset,
+      endOffset: lineStart + end,
+    },
+  };
+}
+
 function findRuleMatches(
   rule: FieldExtractionRule,
   cleanDoc: StructuredDocument,
@@ -336,6 +369,17 @@ function findRuleMatches(
         const lineStart = nextOffset;
         nextOffset += line.length + 1;
         if (reserved?.has(index)) continue;
+        if (creditRows && rule.matchWholeLine) {
+          const match = matchPdfCreditRow(
+            section,
+            line,
+            lineStart,
+            creditRows.get(section)?.[index],
+            rule,
+          );
+          if (match) candidates.push(match);
+          continue;
+        }
         if (matchesRegex(line, rule.labelPattern)) {
           const colonIdx = line.indexOf(":");
           let rawVal: string | null = null;

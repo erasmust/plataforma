@@ -52,8 +52,9 @@ export const pazmanyCreditRule = {
     "i",
   ),
   matchWholeLine: true,
+  // Capture indices distinguish a repeated value from the same label token.
   valuePattern:
-    /^(?:(?:ECTS (?:CREDIT VALUE|CREDITS?)|CREDITS?(?=.*\bECTS\b))(?:\s*:\s*|\s+))?(.+)$/i,
+    /^(?:(?:ECTS (?:CREDIT VALUE|CREDITS?)|CREDITS?(?=.*\bECTS\b))(?:\s*:\s*|\s+))?(.+)$/di,
   exactCreditPattern:
     /^\d+(?:[.,]\d+)?(?:\s+(?:ECTS(?:\s+CREDITS?)?|CREDITS?)\.?)?$/i,
   defaultCreditSystem: "ECTS",
