@@ -692,7 +692,7 @@ export async function ExplorerComparison({
                 >
                   <th
                     scope="row"
-                    className={`col-span-full pb-2 text-left align-top text-sm font-normal text-pretty text-muted-foreground max-md:sticky max-md:left-0 max-md:w-fit max-md:max-w-[calc(100vw-3rem)] ${fact.big ? "md:pt-[42px]" : "md:py-[17px]"}`}
+                    className={`col-span-full pb-2 text-left align-top text-sm font-normal text-pretty text-muted-foreground max-md:sticky max-md:left-0 max-md:w-fit max-md:max-w-[calc(100vw-3rem)] ${fact.big ? "md:pt-[58px]" : "md:py-[17px]"}`}
                   >
                     {fact.label}
                   </th>
@@ -700,7 +700,7 @@ export async function ExplorerComparison({
                     <td
                       key={rows[i]?.id}
                       colSpan={fact.shared ? rows.length : 1}
-                      className={`min-w-0 align-top text-[15px] [overflow-wrap:anywhere] text-foreground ${CELL} ${fact.big ? "md:pt-6 md:pb-[22px]" : "md:py-4"} ${fact.shared ? "col-span-full" : ""}`}
+                      className={`min-w-0 align-top text-[15px] [overflow-wrap:anywhere] text-foreground ${CELL} ${fact.big ? "md:pt-10 md:pb-[26px]" : "md:py-4"} ${fact.shared ? "col-span-full" : ""}`}
                     >
                       {fact.shared ? (
                         <div className="rounded-[8px] bg-accent-soft p-3.5 max-md:sticky max-md:left-0 max-md:max-w-[calc(100vw-2rem)]">
