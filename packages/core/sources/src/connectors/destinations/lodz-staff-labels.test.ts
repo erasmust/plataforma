@@ -2657,6 +2657,120 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
   });
 });
 
+describe("FU-10 · staff heading boundaries", () => {
+  const { extractionProfile, normalizer } = lodzConnector;
+  const topic = "Compare two finite grammars.";
+  const offer = "<h3>Teaching language</h3><p>English</p>";
+  const contents = `<h3>Course contents</h3><p>${topic}</p>`;
+  const period = "<dl><dt>Period</dt><dd>MARKER</dd></dl>";
+
+  async function checkLayout(layout: string, withheldPeriod = false) {
+    const sample = (marker: string) =>
+      lodzInput(`<main><div class="syllabus-name">Synthetic grammar lab</div>
+        <h2>Basic information</h2><table>
+          <tr><th>Course code</th><td>SYN-GA-88</td></tr>
+          <tr><th>Total ECTS points</th><td>4,375</td></tr>
+          <tr><th>Semester</th><td>Semester 7</td></tr>
+        </table>${layout.replaceAll("MARKER", marker)}</main>`);
+    const input = sample("SYN_PERSON_A");
+    const result = await extractDocument(input, extractionProfile);
+    const text = await normalizer.normalize(input);
+    assertStaffExcluded(result, text, ["SYN_PERSON_", "Course Lecturer(s)"]);
+    const first = await computeFingerprints(input, normalizer);
+    const second = await computeFingerprints(
+      sample("SYN_PERSON_B"),
+      normalizer,
+    );
+    expect(first.fileSha256).not.toBe(second.fileSha256);
+    expect(first.normalizedTextSha256).toBe(second.normalizedTextSha256);
+    expect(first.normalizerVersion).toBe(
+      LODZ_NORMALIZER_VERSION + (withheldPeriod ? "+partial" : ""),
+    );
+    expect(result.fields.period).toBe(withheldPeriod ? null : "Semester 7");
+    expect(result.fields.contents).toBe(topic);
+    for (const [field, literal] of [
+      ["period", "Semester 7"],
+      ["credits", "4,375"],
+      ["contents", topic],
+      ["languages", "English"],
+    ] as const) {
+      const quotes = result.fragments.filter((f) => f.field === field);
+      expect(quotes.map((f) => f.text)).toEqual([literal]);
+      expect(text).toContain(literal);
+      for (const { locator } of quotes) {
+        expect(locator.selector).toBeTruthy();
+        expect(
+          result.document.sections.some(
+            (section) =>
+              section.heading === locator.section &&
+              section.text.slice(locator.startOffset, locator.endOffset) ===
+                literal,
+          ),
+        ).toBe(true);
+      }
+    }
+    return { result, text };
+  }
+
+  it.each([
+    ["section", "<div><h2>Availability</h2></div>"],
+    ["article", "<section><div><h1>Schedule</h1></div></section>"],
+    ["section", "<div><div><h4>Office hours</h4></div></div>"],
+    ["article", "<h2>Schedule</h2>"],
+  ])("keeps the period private inside %s after %s", async (tag, inner) => {
+    const { result, text } = await checkLayout(
+      `<${tag}><h2>Course Lecturer(s)</h2>${inner}${period}</${tag}>
+       <section>${offer}</section><article>${contents}</article>`,
+      true,
+    );
+    expect(result.fields.languages).toEqual(["English"]);
+    expect(result.qualityReport.reasons).toEqual([
+      "doubtful:period:unlocatable_evidence",
+    ]);
+    expect(text).toContain("unlocatable_evidence");
+  });
+
+  it.each([
+    ["before", false],
+    ["after", false],
+    ["before", true],
+    ["after", true],
+  ] as const)(
+    "preserves academic siblings %s staff (nested %s)",
+    async (order, nested) => {
+      const staff =
+        "<section><h2>Course Lecturer(s)</h2><p>MARKER</p></section>";
+      const academic = `<section>${offer}</section><article>${contents}</article>`;
+      const blocks = order === "before" ? academic + staff : staff + academic;
+      const { result } = await checkLayout(
+        nested
+          ? `<article><div>${blocks.replaceAll("h3", "h5")}</div></article>`
+          : blocks,
+      );
+      expect(result.fields.languages).toEqual(["English"]);
+      expect(result.qualityReport.reasons).toEqual([]);
+    },
+  );
+
+  it.each(["h4", "h6"])(
+    "keeps uncertainty when removing a nested %s qualifier",
+    async (tag) => {
+      const { result, text } = await checkLayout(
+        `<article><div>${offer}</div><div><section>
+         <${tag}>Course Lecturer(s)</${tag}><div><h2>Schedule</h2></div>${period}
+       </section></div></article><section>${contents}</section>`,
+        true,
+      );
+      expect(result.fields.languages).toEqual([]);
+      expect(result.qualityReport.reasons.toSorted()).toEqual([
+        "doubtful:languages:unlocatable_evidence",
+        "doubtful:period:unlocatable_evidence",
+      ]);
+      expect(text).toContain("unlocatable_evidence");
+    },
+  );
+});
+
 describe("FU-10 · conditional languages and conflicting period evidence", () => {
   const buildLodzGuide = (options: {
     language?: string;
