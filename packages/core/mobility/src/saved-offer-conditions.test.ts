@@ -111,4 +111,64 @@ describe("saved offer conditions (M7-07)", () => {
     });
     expect(separate(scope, late).status).toBe("accredited");
   });
+
+  it.each([
+    { reviewDecision: "rejected" },
+    { reviewDecidedAt: new Date("2026-08-02") },
+    { normalizedTextSha256: "c".repeat(64) },
+    { captureId: "another", sourceStatus: "blocked" },
+    { captureId: "another", robotsStatus: "disallowed" },
+    { captureId: "another", tdmReservation: "reserved" },
+  ] as const)(
+    "withholds a disputed citation across extractions (%j)",
+    (change) => {
+      const other = {
+        ...capture(),
+        ...change,
+        extractionId: "other",
+        fragments: [],
+      };
+      for (const captures of [
+        [capture(), other],
+        [other, capture()],
+      ]) {
+        const resolve = createSavedOfferConditions({
+          reviews: [review()],
+          captures,
+        });
+        expect(resolve(scope, data)).toStrictEqual({
+          status: "not_analyzed",
+          reason: "unreviewed_source",
+        });
+      }
+    },
+  );
+
+  it("keeps coherent extractions and independent capture decisions", () => {
+    const extra = {
+      ...capture(),
+      extractionId: "other",
+      extractedAt: new Date("2026-07-02"),
+      fragments: [],
+    };
+    const resolve = createSavedOfferConditions({
+      reviews: [review()],
+      captures: [
+        capture(),
+        extra,
+        {
+          ...extra,
+          captureId: "another",
+          extractionId: "third",
+          reviewDecision: "rejected",
+        },
+      ],
+    });
+    expect(resolve(scope, data)).toStrictEqual(
+      createSavedOfferConditions({
+        reviews: [review()],
+        captures: [capture()],
+      })(scope, data),
+    );
+  });
 });
