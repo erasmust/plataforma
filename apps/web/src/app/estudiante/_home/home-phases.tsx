@@ -1,22 +1,37 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatShortDate } from "./dates";
+import { formatCourseList } from "./missing-guides";
 import { type Phase, phasesOf } from "./phases";
 import type { StudentHome } from "./types";
 
 async function Detail({ phase }: { phase: Phase }) {
   const t = await getTranslations("StudentHomePhases");
   switch (phase.key) {
-    case "elegir":
-      return t("steps", { done: phase.done, steps: phase.steps });
+    case "elegir": {
+      const missing = phase.missing.map((step) => t(`missing_${step}`));
+      return (
+        <>
+          {t("steps", { done: phase.done, steps: phase.steps })}
+          {missing.length > 0 ? (
+            <span className="block">
+              {t("missing", {
+                steps: formatCourseList(missing),
+                count: missing.length,
+              })}
+            </span>
+          ) : null}
+        </>
+      );
+    }
     case "solicitar":
       return phase.until
         ? t("until", { date: formatShortDate(phase.until) })
-        : t("noDate");
+        : t("noApplicationDate");
     case "vivir":
       return t("period", { value: phase.period });
     case "acordar":
-      return t("noDate");
+      return t("withUniversity");
     case "volver":
       return t("atTheEnd");
   }
@@ -52,7 +67,7 @@ export async function HomePhases({ home }: { home: StudentHome }) {
               >
                 {t(`${phase.key}Title`)}
               </span>
-              <span className="truncate text-xs text-muted-foreground @min-[600px]/home:@max-[820px]/home:hidden">
+              <span className="text-xs text-pretty text-muted-foreground @min-[600px]/home:@max-[820px]/home:hidden">
                 <Detail phase={phase} />
               </span>
             </span>

@@ -122,8 +122,51 @@ describe("phasesOf", () => {
       "volver",
     ]);
     expect(phases?.filter((p) => "current" in p)).toHaveLength(1);
-    expect(phases?.[0]).toMatchObject({ done: 3, steps: 4 });
+    expect(phases?.[0]).toMatchObject({
+      done: 3,
+      steps: 4,
+      missing: ["propuesta"],
+    });
     expect(phases?.[3]).toMatchObject({ period: "S2" });
+  });
+
+  it("says which steps of the first phase are missing (M6-29)", () => {
+    const missing = (over: Partial<StudentHome>) => {
+      const phase = phasesOf(home(over))?.[0];
+      return phase?.key === "elegir" ? phase.missing : null;
+    };
+    const draft = {
+      draftId: "d1",
+      revision: 1,
+      title: "",
+      updatedAt: "2026-12-05T10:00:00Z",
+      blockCount: 2,
+      hasUnversionedChanges: true,
+      versions: [],
+    };
+    const v1 = {
+      id: "v1",
+      versionNumber: 1,
+      createdAt: "2026-12-05T11:00:00Z",
+    };
+    expect(missing({ proposal: draft })).toEqual(["guardar_propuesta"]);
+    expect(
+      missing({
+        proposal: { ...draft, hasUnversionedChanges: false, versions: [v1] },
+      }),
+    ).toEqual([]);
+    const [bo] = home().destinations;
+    if (!bo?.analysis) throw new Error("destination");
+    expect(
+      missing({ destinations: [{ ...bo, analysis: null, totals: null }] }),
+    ).toEqual(["analisis", "propuesta"]);
+    expect(
+      missing({
+        destinations: [
+          { ...bo, analysis: { ...bo.analysis, status: "needs_review" } },
+        ],
+      }),
+    ).toEqual(["revisar_analisis", "propuesta"]);
   });
 
   it("dates the application only with a sourced application deadline", () => {

@@ -330,6 +330,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(stages).toHaveCount(5);
     await expect(stages.first()).toHaveAttribute("aria-current", "step");
     await expect(stages.first()).toContainText("3 de 4 pasos");
+    await expect(stages.first()).toContainText("Falta guardar la propuesta");
+    // The Learning Agreement has its date on this page (M6-29).
+    await expect(stages.nth(2)).not.toContainText("Sin fecha");
     await expect(stages.nth(3)).toContainText("Segundo semestre");
     const todo = page.getByRole("region", { name: "Te toca" });
     // One next step (M6-29): the button and «Te toca» are about the same

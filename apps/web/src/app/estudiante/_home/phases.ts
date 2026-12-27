@@ -1,7 +1,31 @@
 import type { MobilityPeriod } from "@ea/mobility";
 import { STUDENT_DEADLINES_PATH } from "../shell/navigation";
-import { journeyStages } from "./journey";
+import { journeyStages, type Stage } from "./journey";
 import type { StudentHome } from "./types";
+
+/** What a step of the first phase still needs (M6-29). */
+export type MissingStep =
+  | "asignaturas"
+  | "analisis"
+  | "revisar_analisis"
+  | "propuesta"
+  | "guardar_propuesta";
+
+function missingStep(stage: Stage): MissingStep[] {
+  if (stage.status === "hecho") return [];
+  switch (stage.key) {
+    case "perfil":
+      return [];
+    case "asignaturas":
+      return ["asignaturas"];
+    case "analisis":
+      return [stage.state === "a_revisar" ? "revisar_analisis" : "analisis"];
+    case "propuesta":
+      return [
+        stage.state === "sin_empezar" ? "propuesta" : "guardar_propuesta",
+      ];
+  }
+}
 
 /**
  * The five phases of a mobility, along the bottom of the main piece of the
@@ -10,7 +34,14 @@ import type { StudentHome } from "./types";
  * a source (the application deadline) or what the student chose (the period).
  */
 export type Phase =
-  | { key: "elegir"; current: true; href: string; done: number; steps: number }
+  | {
+      key: "elegir";
+      current: true;
+      href: string;
+      done: number;
+      steps: number;
+      missing: MissingStep[];
+    }
   | { key: "solicitar"; href: string; until: string | null }
   | { key: "acordar"; href: string }
   | { key: "vivir"; period: MobilityPeriod }
@@ -32,6 +63,7 @@ export function phasesOf(home: StudentHome): Phase[] | null {
       href: (pending ?? stages[stages.length - 1])?.href ?? "/estudiante",
       done: stages.filter((s) => s.status === "hecho").length,
       steps: stages.length,
+      missing: stages.flatMap(missingStep),
     },
     { key: "solicitar", href: STUDENT_DEADLINES_PATH, until },
     { key: "acordar", href: "/estudiante/propuestas" },
