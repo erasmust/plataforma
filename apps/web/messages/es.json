@@ -2304,7 +2304,7 @@
     "newTab": "(se abre en una pestaña nueva)",
     "missing": "Falta {courses}",
     "unnamed": "una asignatura",
-    "missingBody": "{count, plural, one {No hemos encontrado su guía publicada, así que todavía no podemos compararla.} other {No hemos encontrado sus guías publicadas, así que todavía no podemos compararlas.}} En cuanto esté, entrará en tus análisis.",
+    "missingBody": "{count, plural, one {No hemos encontrado su guía publicada, así que todavía no podemos compararla.} other {No hemos encontrado sus guías publicadas, así que todavía no podemos compararlas.}} {count, plural, one {Cuando esté} other {Cuando estén}}, vuelve a analizar tus destinos para {count, plural, one {incluirla} other {incluirlas}}.",
     "change": "Cambiar mis asignaturas",
     "wishes": "Lo que buscas",
     "wishesNote": "Vale para toda la plataforma",
