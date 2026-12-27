@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import es from "../../../../../messages/es.json";
 import {
   compareHref,
+  comparisonVerdict,
   type ExplorerInput,
   explorerAnswer,
   explorerContextSummary,
@@ -2208,6 +2209,47 @@ describe("the table as an answer (M6-25)", () => {
       withCredits: 0,
       results: 0,
       best: null,
+    });
+  });
+});
+
+describe("comparisonVerdict (M6-20)", () => {
+  const row = (name: string, recommended: string, total = "30") => ({
+    name,
+    analysis: {
+      kind: "resultado" as const,
+      recommended,
+      open: "0",
+      total,
+      system: "ECTS",
+      href: "",
+    },
+  });
+
+  it("never announces a lead of zero credits", () => {
+    expect(
+      comparisonVerdict([row("A", "6.00001"), row("B", "6")]),
+    ).toMatchObject({ kind: "ventaja", name: "A", credits: "0.00001" });
+    expect(comparisonVerdict([row("A", "6.0"), row("B", "6")])).toEqual({
+      kind: "empate",
+    });
+  });
+
+  it("subtracts exactly and compares the totals without rounding", () => {
+    expect(
+      comparisonVerdict([row("A", "4.2"), row("B", "4.35")]),
+    ).toMatchObject({
+      kind: "ventaja",
+      name: "B",
+      other: "A",
+      credits: "0.15",
+    });
+    const tiny = "30.000000000000000001";
+    expect(comparisonVerdict([row("A", "6"), row("B", "3", tiny)])).toEqual({
+      kind: "distinta_base",
+    });
+    expect(comparisonVerdict([row("A", "0"), row("B", "0.0")])).toEqual({
+      kind: "ninguno",
     });
   });
 });

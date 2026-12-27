@@ -1,6 +1,9 @@
 import {
   type AnalysisStatus,
+  compareExactCredits,
   type DestinationScreeningItem,
+  formatExactDecimalUnits,
+  parseExactDecimalUnits,
   sumExactCredits,
 } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
@@ -1262,26 +1265,29 @@ export function comparisonVerdict(
         .filter((r) => r.analysis.kind !== "resultado")
         .map((r) => r.name),
     };
-  const sorted = results.toSorted(
-    (a, b) => Number(b.recommended) - Number(a.recommended),
+  // Exact from end to end: rounding could announce a lead of zero credits.
+  const sorted = results.toSorted((a, b) =>
+    compareExactCredits(b.recommended, a.recommended),
   );
   const [first, second] = sorted;
   if (!first || !second) return { kind: "incompleto", names: [] };
   if (
     results.some(
       (r) =>
-        r.system !== first.system || Number(r.total) !== Number(first.total),
+        r.system !== first.system ||
+        compareExactCredits(r.total, first.total) !== 0,
     )
   )
     return { kind: "distinta_base" };
-  if (Number(first.recommended) === 0) return { kind: "ninguno" };
-  const gap = Number(first.recommended) - Number(second.recommended);
-  if (gap === 0) return { kind: "empate" };
+  const most = parseExactDecimalUnits(first.recommended);
+  if (most === 0n) return { kind: "ninguno" };
+  const gap = most - parseExactDecimalUnits(second.recommended);
+  if (gap === 0n) return { kind: "empate" };
   return {
     kind: "ventaja",
     name: first.name,
     other: second.name,
-    credits: String(Number(gap.toFixed(4))),
+    credits: formatExactDecimalUnits(gap),
     recommended: first.recommended,
     total: first.total,
     system: first.system,
