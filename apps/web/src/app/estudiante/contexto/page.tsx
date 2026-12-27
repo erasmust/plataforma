@@ -2,37 +2,19 @@ import {
   listCourseSummariesByIds,
   listOriginCatalogCoursesForStudyPlans,
 } from "@ea/catalog";
-import { getPublicDegree, listEntries } from "@ea/institutions";
+import { getPublicDegree } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
 import { StudentContextForm } from "./context-form";
-import type {
-  ContextDegreeOption,
-  ContextInstitutionOption,
-  ContextPlanCohortOption,
-  ContextSelectedCourseSummary,
-  ContextStudyPlanOption,
-} from "./profile-model";
-import { CRUMB_CLASS, PrivacySection } from "./profile-sections";
+import type { ContextSelectedCourseSummary } from "./profile-model";
+import { currentMadridYear, loadProfileOptions } from "./profile-options";
+import { StudentWelcome } from "./welcome/student-welcome";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("StudentContext");
   return { title: t("metaTitle") };
-}
-
-function currentMadridYear(now: Date): number {
-  const formatted = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
-    year: "numeric",
-  }).format(now);
-  const parsed = Number(formatted);
-  return Number.isFinite(parsed) && parsed >= 2000
-    ? parsed
-    : now.getUTCFullYear();
 }
 
 export default async function StudentContextPage() {
@@ -41,71 +23,16 @@ export default async function StudentContextPage() {
     "/estudiante/contexto",
   );
 
-  const [
-    contextResult,
-    institutionRows,
-    degreeRows,
-    studyPlanRows,
-    planCohortRows,
-    t,
-  ] = await Promise.all([
-    getStudentContext(actor),
-    listEntries("institution"),
-    listEntries("degree"),
-    listEntries("studyPlan"),
-    listEntries("planCohort"),
-    getTranslations("StudentContext"),
-  ]);
-
-  const institutions: ContextInstitutionOption[] = institutionRows
-    .map((row) => ({
-      id: row.id,
-      code: String(row.code ?? ""),
-      name: String(row.name ?? ""),
-    }))
-    .filter((row) => row.name.length > 0)
-    .sort((left, right) => left.name.localeCompare(right.name, "es"));
-
-  const degrees: ContextDegreeOption[] = degreeRows
-    .map((row) => ({
-      id: row.id,
-      institutionId: String(row.institutionId ?? ""),
-      name: String(row.name ?? ""),
-    }))
-    .filter((row) => row.institutionId.length > 0 && row.name.length > 0)
-    .sort((left, right) => left.name.localeCompare(right.name, "es"));
-
-  const studyPlans: ContextStudyPlanOption[] = studyPlanRows
-    .map((row) => ({
-      id: row.id,
-      degreeId: String(row.degreeId ?? ""),
-      code: String(row.code ?? ""),
-    }))
-    .filter((row) => row.degreeId.length > 0 && row.code.length > 0)
-    .sort((left, right) => left.code.localeCompare(right.code, "es"));
-
-  const planCohorts: ContextPlanCohortOption[] = planCohortRows
-    .map((row) => ({
-      id: row.id,
-      degreeId: String(row.degreeId ?? ""),
-      studyPlanId: String(row.studyPlanId ?? ""),
-      academicYear: String(row.academicYear ?? ""),
-    }))
-    .filter(
-      (row) =>
-        row.degreeId.length > 0 &&
-        row.studyPlanId.length > 0 &&
-        row.academicYear.length > 0,
-    )
-    .sort((left, right) =>
-      right.academicYear.localeCompare(left.academicYear, "es"),
-    );
-
+  const contextResult = await getStudentContext(actor);
   const existing = contextResult.ok ? contextResult.context : null;
+  if (!existing) return <StudentWelcome />;
+
+  const { institutions, degrees, studyPlans, planCohorts } =
+    await loadProfileOptions();
   const baseYear = currentMadridYear(new Date());
 
   let selectedCourses: ContextSelectedCourseSummary[] = [];
-  if (existing && existing.originCourseIds.length > 0) {
+  if (existing.originCourseIds.length > 0) {
     const publicDegree = await getPublicDegree(
       existing.institutionId,
       existing.degreeId,
@@ -156,54 +83,20 @@ export default async function StudentContextPage() {
     });
   }
 
-  if (institutions.length === 0) {
-    return (
-      <div className="space-y-6">
-        <nav
-          aria-label={t("breadcrumbLabel")}
-          className="flex items-center gap-2 text-sm text-muted-foreground"
-        >
-          <Link href="/estudiante" className={CRUMB_CLASS}>
-            {t("breadcrumbHome")}
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span>{t("breadcrumbOnboarding")}</span>
-        </nav>
-
-        <header>
-          <h1 className="text-display">{t("noInstitutionsTitle")}</h1>
-          <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
-            {t("noInstitutions")}
-          </p>
-          <Button asChild className="mt-6">
-            <Link href="/estudiante">{t("backToStudent")}</Link>
-          </Button>
-        </header>
-        <div className="max-w-[960px] pt-1">
-          <PrivacySection />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <StudentContextForm
-      initialContext={
-        existing
-          ? {
-              id: existing.id,
-              institutionId: existing.institutionId,
-              degreeId: existing.degreeId,
-              studyPlanId: existing.studyPlanId,
-              planCohortId: existing.planCohortId,
-              academicYear: existing.academicYear,
-              period: existing.period,
-              languages: existing.languages,
-              originCourseIds: existing.originCourseIds,
-              updatedAt: existing.updatedAt.toISOString(),
-            }
-          : null
-      }
+      initialContext={{
+        id: existing.id,
+        institutionId: existing.institutionId,
+        degreeId: existing.degreeId,
+        studyPlanId: existing.studyPlanId,
+        planCohortId: existing.planCohortId,
+        academicYear: existing.academicYear,
+        period: existing.period,
+        languages: existing.languages,
+        originCourseIds: existing.originCourseIds,
+        updatedAt: existing.updatedAt.toISOString(),
+      }}
       institutions={institutions}
       degrees={degrees}
       studyPlans={studyPlans}

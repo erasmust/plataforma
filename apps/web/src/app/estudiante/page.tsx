@@ -1,3 +1,4 @@
+import { getStudentContext } from "@ea/mobility";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -22,6 +23,7 @@ import { HomeVisitRecorder } from "./_home/home-visit-recorder";
 import { HomeAnalysisWatcher } from "./_home/home-watcher";
 import { deadlineMarks } from "./_home/proposal";
 import { watchedAnalyses } from "./_home/watch";
+import { StudentWelcome } from "./contexto/welcome/student-welcome";
 import { CommandBar } from "./shell/command-palette";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -40,7 +42,8 @@ function single(value: string | string[] | undefined): string | null {
  * piece with the result, the semester beside what is waiting, the saved
  * destinations and the latest activity. The evidence of a course opens over
  * the page. The month, the dates and the proposal go in the side column. A
- * first visit gets HomeOnboarding instead. The data streams in behind a
+ * student without courses or destinations gets HomeOnboarding instead, and one
+ * without a profile, the welcome (M6-26). The data streams in behind a
  * skeleton; client feedback lives in HomeInteractions.
  */
 type Query = Promise<{
@@ -72,10 +75,10 @@ async function HomeContent({
     ),
     getTranslations("StudentHomeOnboarding"),
   ]);
+  // Deleted in another tab after the page checked it.
+  if (home.state === "sin_contexto") return <FirstVisit />;
   const onboarding =
-    home.state === "sin_contexto" ||
-    home.state === "sin_asignaturas" ||
-    home.state === "sin_destinos";
+    home.state === "sin_asignaturas" || home.state === "sin_destinos";
   const coursesParam = single(query.asignaturas);
   const coursesSaved = coursesParam === "guardadas";
   const coursesCleared = coursesParam === "vaciadas";
@@ -134,12 +137,23 @@ async function HomeContent({
   );
 }
 
+function FirstVisit() {
+  return (
+    <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-12">
+      <StudentWelcome />
+    </div>
+  );
+}
+
 export default async function EstudiantePage({
   searchParams,
 }: {
   searchParams: Query;
 }) {
   const actor = await requireAccess("student.area.enter", "/estudiante");
+  // Before the skeleton: a first visit never sees the home it does not have.
+  const profile = await getStudentContext(actor);
+  if (profile.ok && !profile.context) return <FirstVisit />;
   return (
     <Suspense fallback={<HomeSkeleton />}>
       <HomeContent actor={actor} searchParams={searchParams} />
