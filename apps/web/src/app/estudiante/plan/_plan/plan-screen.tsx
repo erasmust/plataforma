@@ -13,7 +13,12 @@ import { JoinButton, PlanActions } from "./plan-actions";
 import { PlanAside } from "./plan-aside";
 import { PlanTable } from "./plan-table";
 
-const PARTS = ["recomendada", "condicional", "sin_evaluar"] as const;
+const PARTS = [
+  "recomendada",
+  "condicional",
+  "sin_evaluar",
+  "desactualizada",
+] as const;
 
 /** «Tu semestre en …»: the table, what it adds up to and why. */
 export async function PlanScreen({
@@ -27,7 +32,7 @@ export async function PlanScreen({
   const { view, draft, context, destination } = plan;
   const year = draft?.academicYear ?? context.academicYear;
   const open = (draft?.blocks ?? []).filter(
-    (b) => b.status !== "recomendada",
+    (b) => b.status !== "recomendada" || view.outdated.includes(b.id),
   ).length;
   const credits = view.credits;
   return (

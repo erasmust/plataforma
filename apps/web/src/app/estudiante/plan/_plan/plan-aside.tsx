@@ -11,40 +11,25 @@ import { safeSourceHref } from "../../propuestas/proposal-ui";
 import { itemKey } from "./join";
 import { JoinByHand } from "./join-by-hand";
 import type { LoadedPlan } from "./load-plan";
-import type { PlanCourse, PlanOrigin } from "./plan";
+import type { LooseReason, PlanCourse, PlanOrigin } from "./plan";
 import { JoinButton, RemoveButton } from "./plan-actions";
 
 const QUOTES = 6;
 
-/** Why a course is not joined, only from what the analysis can prove. */
-export type LooseReason =
-  | "sin_guia"
-  | "sin_analisis"
-  | "analizando"
-  | "a_revisar"
-  | "fallido"
-  | "parcial"
-  | "ocupada"
-  | "sin_resultado"
-  | "recomendada"
-  | "condicional";
-
-export function looseReason(
-  course: PlanOrigin,
-  analysis: LoadedPlan["analysis"],
-  /** The analysis has a result for it that shares a course with the draft. */
-  taken: boolean,
-): LooseReason {
-  if (course.credits === null) return "sin_guia";
-  if (course.suggestion) return course.suggestion.status;
-  if (!analysis) return "sin_analisis";
-  if (analysis.status === "queued" || analysis.status === "running")
-    return "analizando";
-  if (analysis.status === "needs_review") return "a_revisar";
-  if (analysis.status !== "completed") return "fallido";
-  if (analysis.isPartial) return "parcial";
-  return taken ? "ocupada" : "sin_resultado";
-}
+/** Reasons that a new analysis would settle. */
+const REPEAT: ReadonlySet<LooseReason> = new Set<LooseReason>([
+  "sin_analisis",
+  "sin_leer",
+  "anterior",
+  "a_revisar",
+]);
+/** The last analysis is of today and has its own answer for the course. */
+const ANSWERED: ReadonlySet<LooseReason> = new Set<LooseReason>([
+  "ocupada",
+  "sin_resultado",
+  "sin_evaluar",
+  "parcial",
+]);
 
 /** The selected course, explained: what joins it or what could. */
 export async function PlanAside({ plan }: { plan: LoadedPlan }) {
@@ -53,13 +38,6 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
   const course = view.origins.find((o) => o.selected);
   if (!course) return null;
   const block = plan.draft?.blocks.find((b) => b.id === course.blockId) ?? null;
-  const own = plan.originEditions.find((e) => e.courseId === course.key);
-  const answered = analysis?.blocks.find(
-    (b) =>
-      b.status !== "sin_evaluar" &&
-      own !== undefined &&
-      b.originCourseEditionIds.includes(own.editionId),
-  );
   const offered = view.destinations.filter(
     (d) =>
       course.suggestion &&
@@ -68,7 +46,18 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
   const guides = analysis
     ? `/estudiante/analisis/${analysis.id}?bloque=curso-${course.key}`
     : null;
-  const reason = looseReason(course, analysis, answered !== undefined);
+  const { reason } = course;
+  const reanalyze = (
+    <ReanalyzeButton
+      destinationId={destination.id}
+      destination={destination.name}
+      currentId={analysis?.id ?? null}
+      main
+    />
+  );
+  const running =
+    analysis?.status === "queued" || analysis?.status === "running";
+  const repeat = reason !== null && REPEAT.has(reason) && !running;
   return (
     <aside
       id="por-que"
@@ -84,6 +73,18 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
             (d) => d.blockId === block.id && !d.resolved,
           )}
           // The analysis it came from, which may not be the latest one.
+          outdated={
+            !view.outdated.includes(block.id)
+              ? null
+              : {
+                  note:
+                    reason && ANSWERED.has(reason) && !course.outside
+                      ? "outdatedNotRepeated"
+                      : "outdatedNote",
+                  // It would not read a course that is no longer chosen.
+                  action: repeat && !course.outside ? reanalyze : null,
+                }
+          }
           guides={
             block.analysisId
               ? `/estudiante/analisis/${block.analysisId}?bloque=curso-${course.key}`
@@ -95,7 +96,9 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           <p className="text-sm text-muted-foreground">{t("loose")}</p>
           <Title>{course.title}</Title>
           <p className="mt-2 text-pretty text-muted-foreground">
-            {t(`reason_${reason}`, { destination: destination.name })}
+            {t(`reason_${reason ?? "sin_analisis"}`, {
+              destination: destination.name,
+            })}
           </p>
           {offered.length > 0 ? (
             <ul className="mt-3.5 flex flex-col border-t">
@@ -129,14 +132,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
                 })}
               </JoinButton>
             ) : null}
-            {reason === "sin_analisis" || reason === "a_revisar" ? (
-              <ReanalyzeButton
-                destinationId={destination.id}
-                destination={destination.name}
-                currentId={analysis?.id ?? null}
-                main
-              />
-            ) : null}
+            {repeat ? reanalyze : null}
             {guides && reason !== "sin_guia" ? (
               <Button asChild variant="outline">
                 <Link href={guides}>
@@ -202,12 +198,17 @@ async function Joined({
   courses,
   doubts,
   guides,
+  outdated,
 }: {
   block: ProposalBlock;
   course: PlanOrigin;
   courses: PlanCourse[];
   doubts: { id: string; text: string }[];
   guides: string | null;
+  outdated: {
+    note: "outdatedNote" | "outdatedNotRepeated";
+    action: ReactNode;
+  } | null;
 }) {
   const t = await getTranslations("StudentPlan");
   const format = await getFormatter();
@@ -216,8 +217,8 @@ async function Joined({
   return (
     <>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <StatusDot status={block.status} />
-        {t("status", { value: block.status })}
+        <StatusDot status={outdated ? "sin_evaluar" : block.status} />
+        {t("status", { value: outdated ? "desactualizada" : block.status })}
       </p>
       <Title>
         {t("pair", {
@@ -226,13 +227,20 @@ async function Joined({
         })}
       </Title>
       <p className="mt-2 text-pretty text-muted-foreground">
-        {t(
-          block.status === "sin_evaluar" && !block.analysisId
-            ? "byHand"
-            : `joined_${block.status}`,
-        )}
+        {outdated
+          ? t(outdated.note, {
+              status: t("status", { value: block.status }),
+            })
+          : t(
+              block.status === "sin_evaluar" && !block.analysisId
+                ? "byHand"
+                : `joined_${block.status}`,
+            )}
         {course.outside ? ` ${t("outsideNote")}` : null}
       </p>
+      {outdated?.action ? (
+        <div className="mt-3.5 flex flex-wrap gap-2">{outdated.action}</div>
+      ) : null}
       <ul className="mt-3.5 flex flex-col border-t">
         {courses.map((c) => (
           <li key={c.key} className="flex flex-col py-2.5">

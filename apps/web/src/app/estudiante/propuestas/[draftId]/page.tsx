@@ -23,9 +23,13 @@ import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { madridDate } from "../../_home/build-home";
 import { Icon } from "../../_home/icons";
-import { getOriginSelection } from "../../_home/origin-selection";
+import {
+  editionsInUse,
+  getOriginSelection,
+} from "../../_home/origin-selection";
 import { latestByDestination } from "../../analisis/_motor/list";
 import { loadPlan, planHref } from "../../plan/_plan/load-plan";
+import { outdatedBlocks } from "../../plan/_plan/plan";
 import { draftChecks } from "../_frame/checks";
 import { EditDisclosure } from "../_frame/edit-disclosure";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
@@ -188,6 +192,13 @@ async function Proposal({
     blocks: draft.blocks,
     academicYear: draft.academicYear,
     editions: snapshots,
+    outdated: outdatedBlocks(draft.blocks, {
+      analyses,
+      selection: context,
+      inUse: context
+        ? editionsInUse(context, selection?.selected ?? [], destinationEditions)
+        : new Set(),
+    }),
   });
 
   return (

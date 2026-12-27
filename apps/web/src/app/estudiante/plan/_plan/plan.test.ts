@@ -1,7 +1,7 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { describe, expect, it } from "vitest";
 import { joinByHand, withCourseIds } from "./join";
-import { type PlanInput, planView } from "./plan";
+import { outdatedBlocks, type PlanInput, planView } from "./plan";
 
 const item = (
   id: string,
@@ -58,6 +58,20 @@ const analysisBlock = (
     destinationCourseEditionIds: destination.map((d) => `e-${d}`),
   }) as NonNullable<PlanInput["analysis"]>["blocks"][number];
 
+const SAVED = new Date("2026-12-01T10:00:00Z");
+const ANALYSED = new Date("2026-12-02T10:00:00Z");
+const analysis = {
+  id: "an",
+  contextId: "ctx",
+  status: "completed" as const,
+  isPartial: false,
+  createdAt: ANALYSED,
+  inputEditionIds: ["a", "b", "c", "x", "y"].map((id) => `e-${id}`),
+  blocks: [
+    analysisBlock("1", ["a", "b"], ["x"]),
+    analysisBlock("2", ["c"], ["y"], "condicional"),
+  ],
+};
 const input = (over: Partial<PlanInput> = {}): PlanInput => ({
   courses: ["a", "b", "c"].map((courseId) => ({
     courseId,
@@ -66,15 +80,10 @@ const input = (over: Partial<PlanInput> = {}): PlanInput => ({
     system: "ECTS",
   })),
   blocks: [],
-  analysis: {
-    id: "an",
-    status: "completed",
-    isPartial: false,
-    blocks: [
-      analysisBlock("1", ["a", "b"], ["x"]),
-      analysisBlock("2", ["c"], ["y"], "condicional"),
-    ],
-  },
+  analysis,
+  analyses: [analysis],
+  selection: { id: "ctx", updatedAt: SAVED },
+  inUse: new Set(["a", "b", "c", "x", "y", "z"].map((id) => `e-${id}`)),
   editions: ["a", "b", "c", "x", "y", "z"].map((id) => edition(id)),
   selected: null,
   hrefOf: (key) => `?asignatura=${key}`,
@@ -185,6 +194,134 @@ describe("planView", () => {
     expect(view.origins.at(-1)).toMatchObject({ key: "old", outside: true });
     expect(view.credits?.total).toBe("18");
     expect(view.loose).toBe(3);
+  });
+});
+
+describe("planView, what no longer holds", () => {
+  const joined = [
+    block("1", [item("a"), item("b")], [item("x")]),
+    block("2", [item("c")], [item("y")], { status: "condicional" }),
+  ];
+  const later = { id: "ctx", updatedAt: new Date("2026-12-03T10:00:00Z") };
+
+  it("offers nothing from before the saved selection", () => {
+    const view = planView(input({ selection: later }));
+    expect(view.completion).toEqual([]);
+    expect(view.origins.map((o) => o.suggestion)).toEqual([null, null, null]);
+    expect(view.origins.map((o) => o.reason)).toEqual([
+      "anterior",
+      "anterior",
+      "anterior",
+    ]);
+  });
+
+  it("offers nothing read in a guide that is not the one in use", () => {
+    const view = planView(
+      input({
+        inUse: new Set(["e-a2", "e-b", "e-c", "e-x", "e-y"]),
+        editions: [
+          ...input().editions,
+          { ...edition("a", "9"), editionId: "e-a2" },
+        ],
+      }),
+    );
+    expect(view.completion).toEqual(["2"]);
+    expect(view.origins.map((o) => o.reason)).toEqual([
+      "a_revisar",
+      "a_revisar",
+      "condicional",
+    ]);
+  });
+
+  it("tells a course never analysed from one without a candidate", () => {
+    const courses = [
+      ...input().courses,
+      { courseId: "n", title: "Curso n", credits: "6", system: "ECTS" },
+    ];
+    const reason = (inputEditionIds: string[], selection = later) =>
+      planView(
+        input({
+          courses,
+          selection,
+          analysis: { ...analysis, inputEditionIds },
+          editions: [...input().editions, edition("n")],
+          inUse: new Set([...input().inUse, "e-n"]),
+        }),
+      ).origins.at(-1)?.reason;
+    const read = analysis.inputEditionIds;
+    expect(reason(read)).toBe("sin_leer");
+    expect(reason([...read, "e-n"])).toBe("anterior");
+    const same = input().selection;
+    expect(reason(read, same)).toBe("sin_leer");
+    expect(reason([...read, "e-n"], same)).toBe("sin_resultado");
+  });
+
+  it("keeps an old recommendation joined, out of the recommended credits", () => {
+    const [a, ...rest] = input().courses;
+    if (!a) throw new Error("course");
+    const view = planView(
+      input({
+        // The guide of «a» was replaced: 6 credits became 9.
+        courses: [{ ...a, credits: "9" }, ...rest],
+        blocks: joined,
+        inUse: new Set(["e-a2", "e-b", "e-c", "e-x", "e-y"]),
+      }),
+    );
+    expect(view.credits).toEqual({
+      joined: "21",
+      total: "21",
+      system: "ECTS",
+      recomendada: "0",
+      condicional: "6",
+      sin_evaluar: "0",
+      desactualizada: "15",
+    });
+    expect(view.outdated).toEqual(["1"]);
+    expect(view.origins[0]).toMatchObject({
+      blockId: "1",
+      status: "desactualizada",
+      reason: "a_revisar",
+    });
+    expect(view.origins[2]?.reason).toBeNull();
+    expect(view.ribbons.map((r) => r.status)).toEqual([
+      "desactualizada",
+      "desactualizada",
+      "condicional",
+    ]);
+  });
+
+  it("holds again once a new analysis says the same", () => {
+    const old = { ...analysis, status: "needs_review" as const };
+    const again = {
+      ...analysis,
+      id: "an-2",
+      createdAt: new Date("2026-12-04T10:00:00Z"),
+    };
+    const outdated = (analyses: PlanInput["analyses"]) =>
+      outdatedBlocks(joined, {
+        analyses,
+        selection: later,
+        inUse: input().inUse,
+      });
+    expect(outdated([old])).toEqual(["1", "2"]);
+    expect(outdated([old, again])).toEqual([]);
+    expect(
+      outdated([old, { ...again, blocks: [analysisBlock("9", ["c"], ["y"])] }]),
+    ).toEqual(["1", "2"]);
+  });
+
+  it("never calls outdated what nobody evaluated", () => {
+    const byHand = block("h", [item("a")], [item("z")], {
+      status: "sin_evaluar",
+      analysisId: null,
+    });
+    expect(
+      outdatedBlocks([byHand], {
+        analyses: [],
+        selection: null,
+        inUse: new Set(),
+      }),
+    ).toEqual([]);
   });
 });
 

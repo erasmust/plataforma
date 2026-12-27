@@ -1,5 +1,11 @@
 import { type AnalysisDetailRecord, sumExactCredits } from "@ea/engine";
 import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
+import {
+  courseResult,
+  type SavedSelection,
+  stillHolds,
+  uncoveredResult,
+} from "../../_home/course-result";
 import { itemKey } from "./join";
 
 /**
@@ -9,7 +15,25 @@ import { itemKey } from "./join";
  * with its status, or one made by hand, which stays «sin evaluar».
  */
 
-export type PlanStatus = ProposalBlock["status"];
+/** «desactualizada»: evaluated, but no analysis of today says it any more. */
+export type PlanStatus = ProposalBlock["status"] | "desactualizada";
+
+/** Why a course is not joined, only from what the analysis can prove. */
+export type LooseReason =
+  | "sin_guia"
+  | "sin_analisis"
+  /** The last analysis did not read it: nothing is known of it. */
+  | "sin_leer"
+  | "anterior"
+  | "analizando"
+  | "a_revisar"
+  | "fallido"
+  | "parcial"
+  | "sin_evaluar"
+  | "ocupada"
+  | "sin_resultado"
+  | "recomendada"
+  | "condicional";
 
 /** A course of the destination, with what its guide says. */
 export type PlanCourse = {
@@ -39,6 +63,8 @@ export type PlanOrigin = {
   outside: boolean;
   blockId: string | null;
   status: PlanStatus | null;
+  /** Null once joined, unless that evaluation no longer holds. */
+  reason: LooseReason | null;
   /** What the analysis offers for it, while it is not joined. */
   suggestion: PlanSuggestion | null;
   selected: boolean;
@@ -76,6 +102,7 @@ export type PlanView = {
     recomendada: string;
     condicional: string;
     sin_evaluar: string;
+    desactualizada: string;
   } | null;
   /** Destination credits of the whole draft, in a single system. */
   destinationCredits: { amount: string; system: string } | null;
@@ -83,6 +110,8 @@ export type PlanView = {
   loose: number;
   /** Analysis blocks that can be added together without touching the rest. */
   completion: string[];
+  /** Blocks of the draft whose evaluation no longer holds. */
+  outdated: string[];
 };
 
 type OriginCourse = {
@@ -109,19 +138,77 @@ export type PlanInput = {
   /** Latest analysis of the destination, only when it can be used today. */
   analysis: Pick<
     AnalysisDetailRecord,
-    "id" | "status" | "isPartial" | "blocks"
+    | "id"
+    | "contextId"
+    | "status"
+    | "isPartial"
+    | "createdAt"
+    | "inputEditionIds"
+    | "blocks"
   > | null;
+  /** Every analysis of the student, for the blocks already in the draft. */
+  analyses: readonly StoredAnalysis[];
+  selection: SavedSelection;
+  /** Editions a new analysis would read today. */
+  inUse: ReadonlySet<string>;
   /** Editions of the analysis blocks and of the draft. */
   editions: readonly Edition[];
   selected: string | null;
   hrefOf: (courseKey: string) => string;
 };
 
+type StoredAnalysis = Pick<
+  AnalysisDetailRecord,
+  "contextId" | "status" | "isPartial" | "createdAt"
+> & {
+  blocks: readonly Pick<
+    AnalysisDetailRecord["blocks"][number],
+    "status" | "originCourseEditionIds" | "destinationCourseEditionIds"
+  >[];
+};
+
+/**
+ * Evaluated blocks that no analysis of today backs: the one they came from is
+ * older than the selection or read another guide, and no later one says the
+ * same of the same guides. They stay in the draft; only their claim expires.
+ */
+export function outdatedBlocks(
+  blocks: readonly ProposalBlock[],
+  now: {
+    analyses: readonly StoredAnalysis[];
+    selection: SavedSelection | null;
+    inUse: ReadonlySet<string>;
+  },
+): string[] {
+  const same = (ids: readonly string[], items: ProposalBlock["originItems"]) =>
+    ids.length === items.length &&
+    items.every((i) => i.editionId !== null && ids.includes(i.editionId));
+  return blocks
+    .filter((b) => {
+      if (b.status === "sin_evaluar") return false;
+      const ids = [...b.originItems, ...b.destinationItems].map(
+        (i) => i.editionId,
+      );
+      return !now.analyses.some(
+        (a) =>
+          !a.isPartial &&
+          stillHolds(a, now.selection, ids, now.inUse) &&
+          a.blocks.some(
+            (x) =>
+              x.status === b.status &&
+              same(x.originCourseEditionIds, b.originItems) &&
+              same(x.destinationCourseEditionIds, b.destinationItems),
+          ),
+      );
+    })
+    .map((b) => b.id);
+}
+
 const sum = (amounts: readonly string[]) =>
   amounts.length ? sumExactCredits(amounts) : "0";
 
 export function planView(input: PlanInput): PlanView {
-  const { blocks, analysis } = input;
+  const { blocks, analysis, selection, inUse } = input;
   const editionById = new Map(input.editions.map((e) => [e.editionId, e]));
   const blockOfOrigin = new Map<string, ProposalBlock>();
   const blockOfDestination = new Map<string, ProposalBlock>();
@@ -132,6 +219,18 @@ export function planView(input: PlanInput): PlanView {
       blockOfDestination.set(itemKey(item), block);
   }
   const courseOf = (editionId: string) => editionById.get(editionId)?.courseId;
+  const outdated = outdatedBlocks(blocks, input);
+  const statusOf = (block: ProposalBlock): PlanStatus =>
+    outdated.includes(block.id) ? "desactualizada" : block.status;
+
+  const holds = (b: AnalysisDetailRecord["blocks"][number]) =>
+    analysis !== null &&
+    stillHolds(
+      analysis,
+      selection,
+      [...b.originCourseEditionIds, ...b.destinationCourseEditionIds],
+      inUse,
+    );
 
   // Only a finished analysis, up to date and with its guides read, offers
   // something; a block that shares a course with the draft would replace it.
@@ -140,6 +239,7 @@ export function planView(input: PlanInput): PlanView {
       ? analysis.blocks.filter(
           (b) =>
             b.status !== "sin_evaluar" &&
+            holds(b) &&
             b.originCourseEditionIds.every((id) => editionById.has(id)) &&
             b.destinationCourseEditionIds.every((id) => editionById.has(id)),
         )
@@ -189,13 +289,54 @@ export function planView(input: PlanInput): PlanView {
     base[0]?.key ??
     null;
 
+  const reasonOf = (course: (typeof base)[number]): LooseReason => {
+    const offer = offerFor.get(course.key);
+    if (course.credits === null) return "sin_guia";
+    if (offer) return offer.status;
+    if (!analysis) return "sin_analisis";
+    const isCourse = (id: string) => courseOf(id) === course.key;
+    const result = courseResult(analysis, selection, course.key, courseOf);
+    const read = analysis.inputEditionIds ?? [];
+    switch (result.kind) {
+      case "analizando":
+      case "fallido":
+        return result.kind;
+      case "sin_leer":
+        return "sin_leer";
+      case "anterior":
+        // Added later: the finished analysis never looked at it.
+        return !result.block &&
+          (analysis.status === "completed" ||
+            analysis.status === "needs_review") &&
+          uncoveredResult(analysis, isCourse).kind === "sin_leer"
+          ? "sin_leer"
+          : "anterior";
+      case "sin_evaluar":
+      case "sin_candidata":
+        if (
+          analysis.status === "needs_review" ||
+          !read.some((id) => isCourse(id) && inUse.has(id))
+        )
+          return "a_revisar";
+        return result.kind === "sin_evaluar" ? "parcial" : "sin_resultado";
+      case "bloque":
+        if (!holds(result.block)) return "a_revisar";
+        if (analysis.isPartial) return "parcial";
+        return result.block.status === "sin_evaluar"
+          ? "sin_evaluar"
+          : "ocupada";
+    }
+  };
+
   const origins = base.map((c): PlanOrigin => {
     const block = blockOfOrigin.get(c.key);
+    const status = block ? statusOf(block) : null;
     const offer = block ? undefined : offerFor.get(c.key);
     return {
       ...c,
       blockId: block?.id ?? null,
-      status: block?.status ?? null,
+      status,
+      reason: block && status !== "desactualizada" ? null : reasonOf(c),
       suggestion:
         offer && offer.status !== "sin_evaluar"
           ? {
@@ -281,7 +422,7 @@ export function planView(input: PlanInput): PlanView {
           total > 0
             ? (Number(from.creditsValue) * Number(to.creditsValue)) / total
             : 0,
-        status: block.status,
+        status: statusOf(block),
         selected: block.id === selectedBlock?.id,
       })),
     );
@@ -295,6 +436,7 @@ export function planView(input: PlanInput): PlanView {
     destinationCredits: destinationCreditsOf(blocks),
     loose: origins.filter((o) => !o.outside && !o.blockId).length,
     completion: together(free).map((b) => b.id),
+    outdated,
   };
 }
 
@@ -349,6 +491,7 @@ function creditsOf(origins: readonly PlanOrigin[]): PlanView["credits"] {
     recomendada: of((o) => o.status === "recomendada"),
     condicional: of((o) => o.status === "condicional"),
     sin_evaluar: of((o) => o.status === "sin_evaluar"),
+    desactualizada: of((o) => o.status === "desactualizada"),
   };
 }
 

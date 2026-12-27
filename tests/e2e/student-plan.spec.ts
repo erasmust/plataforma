@@ -4,8 +4,10 @@ import { loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
 import {
   deleteProposalDraft,
+  getStudentContext,
   listProposalDrafts,
   saveProposalDraft,
+  saveStudentContext,
 } from "@ea/mobility";
 import { expect, type Page } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
@@ -278,6 +280,59 @@ test.describe("study plan (M6-25)", () => {
     await answered;
     await page.waitForLoadState("networkidle");
     await expectPath(page, "/estudiante/asignaturas");
+  });
+
+  test("what was analysed before the last change is kept, but not as recommended", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    const { actor } = await bolognaDraft(email);
+    const current = await getStudentContext(actor);
+    if (!current.ok || !current.context) throw new Error("context");
+    const c = current.context;
+    const saved = await saveStudentContext(actor, {
+      institutionId: c.institutionId,
+      degreeId: c.degreeId,
+      studyPlanId: c.studyPlanId,
+      academicYear: c.academicYear,
+      period: "S2",
+      languages: c.languages,
+      originCourseIds: c.originCourseIds,
+    });
+    if (!saved.ok) throw new Error(saved.error);
+
+    await page.reload();
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await expect(page.getByText("18 desactualizados")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Completar con lo que encaja" }),
+    ).toHaveCount(0);
+    await expect(
+      aside(page).getByText(/^Has guardado cambios en tu selección/),
+    ).toBeVisible();
+    await expect(
+      aside(page).getByRole("button", { name: "Volver a analizar" }),
+    ).toBeVisible();
+    await page
+      .getByRole("link", { name: /^Sistemas Operativos/ })
+      .first()
+      .click();
+    await expect(
+      aside(page).getByText(/^El análisis la dejó como «Recomendada»/),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole("link", { name: "Ver mi propuesta" }).click();
+    const rows = page
+      .getByRole("article", { name: "Tu propuesta" })
+      .getByRole("table")
+      .locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("Desactualizada");
+    await expect(rows.nth(1)).toContainText(
+      "Era «Recomendada» antes de cambiar tu selección o alguna guía.",
+    );
+    await expectNoAxeViolations(page);
   });
 
   test("the proposal is a document that can be copied and go back to a saved version", async ({

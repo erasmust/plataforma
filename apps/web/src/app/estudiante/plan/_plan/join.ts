@@ -3,10 +3,14 @@ import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 /** What the browser also needs of the plan: no server module here. */
 
 /** Solid when recommended; hatched while something is open. */
-export const STATUS_BAR: Record<ProposalBlock["status"], string> = {
+export const STATUS_BAR: Record<
+  ProposalBlock["status"] | "desactualizada",
+  string
+> = {
   recomendada: "bg-status-recommended-bar",
   condicional: "plan-hatched",
   sin_evaluar: "plan-hatched",
+  desactualizada: "plan-hatched",
 };
 
 export const itemKey = (item: ProposalBlockItem) =>
