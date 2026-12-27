@@ -80,10 +80,13 @@ async function currentContext(tx: DbTransaction, userId: string) {
   return context ?? null;
 }
 
+type Pending = { committed?: DeadlineEvidence };
+type HistoryEntry = DeadlineEvidence | Pending;
+
 // Synthetic trial only. Separate readers can share one trial, never a
 // process-wide history. Losing it is equivalent to reading historical rows.
 export function createSavedOfferTrial() {
-  const history = new Map<string, DeadlineEvidence>();
+  const history = new Map<string, HistoryEntry>();
   return (evidence: ReadClaims | SavedOfferConditions) =>
     service(evidence, history);
 }
@@ -107,7 +110,7 @@ type Verify = (scope: OfferScope) => Review | Accredited;
 function originalSelection(
   row: Row,
   verify: Verify,
-  history: ReadonlyMap<string, DeadlineEvidence>,
+  history: ReadonlyMap<string, HistoryEntry>,
   saved?: Accredited,
 ) {
   const { id, revision } = row;
@@ -129,10 +132,12 @@ function originalSelection(
       : verify(scope);
   if (current.status === "not_analyzed")
     return { id, original, reason: current.reason };
+  const entry = history.get(evidenceKey(row));
+  const evidence = entry && "baseRevision" in entry ? entry : undefined;
   return {
     id,
     original,
-    reason: compareSavedOffer(original, current, history.get(evidenceKey(row))),
+    reason: compareSavedOffer(original, current, evidence),
   } as const;
 }
 
@@ -160,7 +165,7 @@ export function createSavedOfferService(
 
 function service(
   evidence: ReadClaims | SavedOfferConditions,
-  history: Map<string, DeadlineEvidence>,
+  history: Map<string, HistoryEntry>,
 ) {
   const reader =
     typeof evidence === "function"
@@ -195,8 +200,9 @@ function service(
 
   async function save(actor: Actor, input: unknown, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
+    const pending: Pending = {};
     let inserted: [string, DeadlineEvidence] | undefined;
-    const result = await getDb().transaction(async (tx) => {
+    const transaction = getDb().transaction(async (tx) => {
       if (!(await lockAccountForWrite(tx, actor.userId))) return denied;
       const context = await currentContext(tx, actor.userId);
       if (!context || !allowed(actor, actor.userId, context.institutionId, now))
@@ -234,6 +240,8 @@ function service(
           evidenceKey(created),
           resolved.deadlines ?? { baseRevision: revision, assignments: null },
         ];
+        // Reserve this insertion before SQL visibility, without publishing evidence.
+        history.set(inserted[0], pending);
         return {
           ok: true,
           selection: {
@@ -255,8 +263,16 @@ function service(
           } as const)
         : unavailable;
     });
-    // Nothing survives a rolled-back insertion or replaces a prior snapshot.
-    if (inserted) history.set(...inserted);
+    const result = await transaction.catch((error: unknown) => {
+      if (inserted && history.get(inserted[0]) === pending)
+        history.delete(inserted[0]);
+      throw error;
+    });
+    // Removal may have finished while delivery of the commit was delayed.
+    if (inserted && history.get(inserted[0]) === pending) {
+      pending.committed = inserted[1];
+      history.set(...inserted);
+    }
     return result;
   }
 
@@ -313,7 +329,7 @@ function service(
   async function remove(actor: Actor, id: string, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
     if (!z.uuid().safeParse(id).success) return denied;
-    let removedKey: string | undefined;
+    let withdrawn: [string, HistoryEntry] | undefined;
     const result = await getDb().transaction(async (tx) => {
       const owned = and(
         eq(savedOffer.userId, actor.userId),
@@ -341,10 +357,18 @@ function service(
         },
         tx,
       );
-      removedKey = evidenceKey(row);
+      const key = evidenceKey(row);
+      const entry = history.get(key);
+      if (entry) withdrawn = [key, entry];
       return { ok: true, id: removed.id } as const;
     });
-    if (removedKey) history.delete(removedKey);
+    if (withdrawn) {
+      // Follow this insertion through commit, never a later reuse of its key.
+      const [key, entry] = withdrawn;
+      const expected =
+        "baseRevision" in entry ? entry : (entry.committed ?? entry);
+      if (history.get(key) === expected) history.delete(key);
+    }
     return result;
   }
 

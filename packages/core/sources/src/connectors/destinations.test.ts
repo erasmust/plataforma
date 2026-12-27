@@ -1368,7 +1368,24 @@ describe("FU-08 · TU Dresden connector (tu-dresden-pdf)", () => {
     expect(result.fields.learningOutcomes).toContain(
       "deterministic schedulers",
     );
-    expect(result.fields.languages).toEqual(["German or English"]);
+    expect(result.fields.languages).toEqual([]);
+    expect(result.qualityReport.needsReview).toBe(true);
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:languages:conditional_language",
+    );
+    expect(
+      result.fragments.filter((f) => f.field === "languages"),
+    ).toMatchObject([
+      {
+        text: "The teaching language of the lectures may be German or English.",
+        locator: {
+          page: 1,
+          section: "Forms of teaching",
+          startOffset: 47,
+          endOffset: 110,
+        },
+      },
+    ]);
     expect(result.fields.credits).toMatchObject({ value: "6", system: "CP" });
     const period = "The module is offered every winter semester.";
     expect(result.fields.period).toBe(period);
