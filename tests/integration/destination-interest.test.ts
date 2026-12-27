@@ -17,6 +17,7 @@ import {
   addDestinationInterest,
   clearDestinationInterests,
   getDestinationInterest,
+  isFinalist,
   listDestinationInterests,
   removeDestinationInterest,
   saveStudentContext,
@@ -621,6 +622,158 @@ function makeRequest(
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 }
+
+describe("finalists among the saved destinations (M6-25)", () => {
+  it("keeps at most three, also with two requests at once, and only for their owner", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const institution = (code: string) =>
+      requireSavedId(
+        saveEntry(
+          "institution",
+          null,
+          {
+            code: `${code}-${suffix}`,
+            name: `Universidad ficticia ${code}`,
+            country: "España",
+            website: "https://finalists.example.test",
+            ...source,
+          },
+          teamActor,
+        ),
+      );
+    const [origin, ...hosts] = await Promise.all(
+      ["FIN-O", "FIN-1", "FIN-2", "FIN-3", "FIN-4", "FIN-5"].map(institution),
+    );
+    if (!origin) throw new Error("origin missing");
+    const degreeId = await requireSavedId(
+      saveEntry(
+        "degree",
+        null,
+        {
+          institutionId: origin,
+          name: `Grado finalistas ${suffix}`,
+          level: "Grado",
+          ...source,
+        },
+        teamActor,
+      ),
+    );
+    const now = new Date("2026-10-01T10:00:00Z");
+    const actor = makeActor(`synthetic-finalists-${suffix}`, [
+      globalStudentMembership(),
+    ]);
+    const saved = await saveStudentContext(
+      actor,
+      {
+        institutionId: origin,
+        degreeId,
+        period: "S1",
+        languages: ["Inglés"],
+        originCourseIds: [],
+      },
+      {},
+      now,
+    );
+    expect(saved.ok).toBe(true);
+    const ids: string[] = [];
+    for (const destinationInstitutionId of hosts) {
+      const added = await addDestinationInterest(
+        actor,
+        { destinationInstitutionId, notes: "Nota propia" },
+        now,
+      );
+      if (!added.ok) throw new Error(added.error);
+      ids.push(added.interest.id);
+    }
+    const [a = "", b = "", c = "", d = "", e = ""] = ids;
+    const set = (id: string, input: unknown, who: Actor = actor) =>
+      updateDestinationInterest(who, id, input, now);
+    const finalists = async () => {
+      const list = await listDestinationInterests(actor, {}, now);
+      if (!list.ok) throw new Error(list.error);
+      return list.interests.filter(isFinalist).map((i) => [i.id, i.priority]);
+    };
+
+    expect(await set(a, { finalist: true })).toMatchObject({
+      ok: true,
+      interest: { priority: 1, notes: "Nota propia" },
+    });
+    await set(b, { finalist: true });
+    // Asking again keeps its place.
+    expect(await set(a, { finalist: true })).toMatchObject({
+      interest: { priority: 1 },
+    });
+
+    // One place left and three requests: exactly one gets it.
+    const race = await Promise.all(
+      [c, d, e].map((id) => set(id, { finalist: true })),
+    );
+    expect(race.filter((r) => r.ok)).toHaveLength(1);
+    expect(race.filter((r) => !r.ok)).toEqual([
+      { ok: false, error: "limit" },
+      { ok: false, error: "limit" },
+    ]);
+    expect(await finalists()).toHaveLength(3);
+    const out = [c, d, e].filter((_, i) => !race[i]?.ok);
+
+    // Nor through a number, and a later order is not a finalist.
+    expect(await set(out[0] ?? "", { priority: 2 })).toEqual({
+      ok: false,
+      error: "limit",
+    });
+    expect(await set(out[0] ?? "", { priority: 9 })).toMatchObject({
+      ok: true,
+    });
+    expect(await set(out[0] ?? "", { finalist: false })).toMatchObject({
+      interest: { priority: 9 },
+    });
+
+    // The freed place is the one given next.
+    expect(await set(a, { finalist: false })).toMatchObject({
+      interest: { priority: null, notes: "Nota propia" },
+    });
+    expect(await set(out[1] ?? "", { finalist: true })).toMatchObject({
+      interest: { priority: 1 },
+    });
+
+    // Contradictory or malformed input changes nothing.
+    for (const input of [
+      { finalist: true, priority: 1 },
+      { finalist: "yes" },
+      { finalist: null },
+    ])
+      expect(await set(a, input)).toEqual({ ok: false, error: "invalid" });
+
+    // A new destination cannot be a fourth finalist either.
+    await removeDestinationInterest(actor, a, now);
+    const again = { destinationInstitutionId: hosts[0] };
+    expect(
+      await addDestinationInterest(actor, { ...again, finalist: true }, now),
+    ).toEqual({ ok: false, error: "limit" });
+    expect(
+      await addDestinationInterest(actor, { ...again, priority: 3 }, now),
+    ).toEqual({ ok: false, error: "limit" });
+
+    // Someone else, a visitor and an unknown id get no way in.
+    const other = makeActor(`synthetic-finalists-other-${suffix}`, [
+      globalStudentMembership(),
+    ]);
+    const before = await finalists();
+    expect(await set(b, { finalist: false }, other)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(await set(randomUUID(), { finalist: true })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(await set(b, { finalist: false }, { kind: "anonymous" })).toEqual({
+      ok: false,
+      error: "unauthenticated",
+    });
+    expect(await finalists()).toEqual(before);
+  });
+});
 
 describe("destination interest route handlers and UserResource tampering protection (I3-03)", () => {
   it("enforces UserResource auth across all actors, rejects tampering/dossier fields, sets private no-store headers and audits without PII", async () => {

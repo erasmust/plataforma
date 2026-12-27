@@ -16,6 +16,7 @@ export function ReanalyzeButton({
   currentId,
   destination,
   main = false,
+  short = false,
 }: {
   destinationId: string;
   currentId: string | null;
@@ -23,6 +24,8 @@ export function ReanalyzeButton({
   destination?: string;
   /** The main action of its page: a filled button. */
   main?: boolean;
+  /** In a list whose row already names the destination. */
+  short?: boolean;
 }) {
   const t = useTranslations("StudentMotor");
   const router = useRouter();
@@ -65,12 +68,19 @@ export function ReanalyzeButton({
         onClick={request}
         disabled={state === "pending"}
         aria-busy={state === "pending"}
-        className={`h-auto min-h-11 whitespace-normal md:min-h-10 ${main ? "" : "bg-surface"}`}
+        aria-label={
+          short && state !== "pending"
+            ? t("analyze", { destination: destination ?? "" })
+            : undefined
+        }
+        className={`h-auto min-h-11 whitespace-normal md:min-h-9 ${main ? "" : "bg-surface"}`}
       >
         {state === "pending"
           ? t("reanalyzing")
           : currentId === null
-            ? t("analyze", { destination: destination ?? "" })
+            ? short
+              ? t("analyzeShort")
+              : t("analyze", { destination: destination ?? "" })
             : t("reanalyze")}
       </Button>
       <p role="status" className="basis-full text-sm text-ink-2 empty:hidden">

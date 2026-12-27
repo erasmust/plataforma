@@ -106,7 +106,7 @@ export function LandingPlatform() {
             </div>
 
             <div className="flex flex-col items-start gap-6 lg:col-span-6 lg:col-start-7">
-              <p className="max-w-2xl text-md leading-relaxed text-ink-2">
+              <p className="max-w-2xl text-base leading-relaxed text-ink-2">
                 {t("platformBody")}
               </p>
               <EditorialButton href="/registro" label={t("platformCta")} />

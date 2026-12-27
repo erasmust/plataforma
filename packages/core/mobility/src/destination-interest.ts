@@ -1,13 +1,14 @@
 import { recordAuditEvent } from "@ea/audit";
-import { getDb } from "@ea/db";
+import { type DbTransaction, getDb } from "@ea/db";
 import { type Actor, authorize, type UserResource } from "@ea/identity";
 import { resolveDestinationReference } from "@ea/institutions";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { destinationInterest, studentContext } from "./schema.ts";
 import {
   destinationInterestAddInput,
   destinationInterestUpdateInput,
   interestIdSchema,
+  MAX_FINALISTS,
 } from "./validation.ts";
 
 export type DestinationInterestRecord = typeof destinationInterest.$inferSelect;
@@ -36,14 +37,15 @@ export type AddDestinationInterestResult =
         | "invalid"
         | "context_required"
         | "reference"
-        | "conflict";
+        | "conflict"
+        | "limit";
     };
 
 export type UpdateDestinationInterestResult =
   | { ok: true; interest: DestinationInterestRecord }
   | {
       ok: false;
-      error: DestinationInterestAuthError | "invalid" | "reference";
+      error: DestinationInterestAuthError | "invalid" | "reference" | "limit";
     };
 
 export type RemoveDestinationInterestResult =
@@ -106,6 +108,42 @@ function mapPgError(
     if (error.cause.code === "23505") return { ok: false, error: "conflict" };
     if (error.cause.code === "23514") return { ok: false, error: "invalid" };
   }
+  return null;
+}
+
+/** Whether a saved destination is one of the finalists. */
+export function isFinalist(interest: { priority: number | null }): boolean {
+  return interest.priority !== null && interest.priority <= MAX_FINALISTS;
+}
+
+/**
+ * Priority of a destination that joins the finalists, or null when they are
+ * already three. Requests of the same student wait for each other, so two at
+ * once never leave four.
+ */
+async function finalistPlace(
+  tx: DbTransaction,
+  userId: string,
+  { interestId, asked }: { interestId?: string; asked?: number },
+): Promise<number | null> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`ea.mobility.finalists:${userId}`}, 0))`,
+  );
+  const rows = await tx
+    .select({
+      id: destinationInterest.id,
+      priority: destinationInterest.priority,
+    })
+    .from(destinationInterest)
+    .where(eq(destinationInterest.userId, userId));
+  const own = rows.find((row) => row.id === interestId);
+  if (own && isFinalist(own)) return asked ?? own.priority;
+  const others = rows.filter((row) => row.id !== interestId && isFinalist(row));
+  if (others.length >= MAX_FINALISTS) return null;
+  if (asked !== undefined) return asked;
+  const taken = new Set(others.map((row) => row.priority));
+  for (let place = 1; place <= MAX_FINALISTS; place += 1)
+    if (!taken.has(place)) return place;
   return null;
 }
 
@@ -299,6 +337,14 @@ export async function addDestinationInterest(
         return { ok: false, error: "reference" };
       }
 
+      let { priority } = parsed.data;
+      if (parsed.data.finalist || isFinalist({ priority })) {
+        priority = await finalistPlace(tx, actor.userId, {
+          asked: priority ?? undefined,
+        });
+        if (priority === null) return { ok: false, error: "limit" };
+      }
+
       const [created] = await tx
         .insert(destinationInterest)
         .values({
@@ -306,7 +352,7 @@ export async function addDestinationInterest(
           originInstitutionId: ctx.institutionId,
           destinationInstitutionId: ref.destinationInstitutionId,
           offerId: ref.offerId,
-          priority: parsed.data.priority,
+          priority,
           notes: parsed.data.notes,
           createdAt: now,
           updatedAt: now,
@@ -405,8 +451,19 @@ export async function updateDestinationInterest(
       if (parsed.data.offerId !== undefined) {
         patch.offerId = parsed.data.offerId;
       }
-      if (parsed.data.priority !== undefined) {
-        patch.priority = parsed.data.priority;
+      const { finalist, priority } = parsed.data;
+      if (finalist || (priority !== undefined && isFinalist({ priority }))) {
+        const place = await finalistPlace(tx, row.userId, {
+          interestId: row.id,
+          asked: priority ?? undefined,
+        });
+        if (place === null) return { ok: false, error: "limit" };
+        patch.priority = place;
+      } else if (priority !== undefined) {
+        patch.priority = priority;
+      } else if (finalist === false && isFinalist(row)) {
+        // An order given outside the finalists is not touched.
+        patch.priority = null;
       }
       if (parsed.data.notes !== undefined) {
         patch.notes = parsed.data.notes;

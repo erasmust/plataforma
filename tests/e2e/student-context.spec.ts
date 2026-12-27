@@ -176,6 +176,8 @@ async function fitsWidths(page: Page) {
 }
 
 async function checkAxe(page: Page) {
+  // After a client navigation the title streams in with the page.
+  await expect(page).toHaveTitle(/\S/);
   await page.waitForFunction(() =>
     document
       .getAnimations()
@@ -585,13 +587,18 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
 
       await page.getByRole("button", { name: "Guardar perfil" }).click();
       await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
-      const sources = page
-        .getByRole("navigation", { name: "Principal" })
-        .getByRole("link", { name: "Fuentes" });
-      await expect(sources).toHaveAttribute(
-        "href",
-        `/catalogo/${uniAId}/${degreeA1Id}`,
-      );
+      // The catalogue of «Fuentes» opens the degree of the profile.
+      const expectCatalogue = async (href: string) => {
+        const tab = await page.context().newPage();
+        await tab.goto("/estudiante/fuentes");
+        await expect(
+          tab
+            .getByRole("navigation", { name: "Principal" })
+            .getByRole("link", { name: "Catálogo" }),
+        ).toHaveAttribute("href", href);
+        await tab.close();
+      };
+      await expectCatalogue(`/catalogo/${uniAId}/${degreeA1Id}`);
       await expect(
         page.locator('main [role="status"][data-slot="alert"]'),
       ).toContainText("Hemos guardado tu perfil.");
@@ -631,7 +638,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       // The palette uses the same public degree as the profile's sidebar.
       await page.keyboard.press("ControlOrMeta+k");
       const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
-      await palette.getByRole("combobox").fill("fuentes");
+      await palette.getByRole("combobox").fill("catalogo");
       await palette.getByRole("combobox").press("Enter");
       await expectPath(page, `/catalogo/${uniAId}/${degreeA1Id}`);
       await expect(
@@ -661,6 +668,18 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       await fitsWidths(page);
 
       // Editing an unrelated profile field (Periodo) MUST preserve selected courses, plan, cohort and future year.
+      // A language is on or off with one press, and it is stored at once.
+      const german = page.getByRole("button", { name: "Alemán", exact: true });
+      for (const on of ["true", "false"]) {
+        const stored = page.waitForResponse(
+          (r) => r.request().method() === "PUT" && r.ok(),
+        );
+        await german.click();
+        await stored;
+        await expect(german).toHaveAttribute("aria-pressed", on);
+        await expect(german).not.toHaveAttribute("aria-disabled");
+        await expect(german).toBeFocused();
+      }
       await page.getByRole("button", { name: "Editar Periodo" }).click();
       await page.getByRole("radio", { name: /Curso completo/ }).check();
       await page.getByRole("button", { name: "Ver resumen" }).click();
@@ -717,10 +736,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         page.getByRole("heading", { name: "Mi perfil", level: 1 }),
       ).toBeVisible();
       const changedDegree = await page.request.get("/api/estudiante/contexto");
-      await expect(sources).toHaveAttribute(
-        "href",
-        `/catalogo/${uniAId}/${degreeA2Id}`,
-      );
+      await expectCatalogue(`/catalogo/${uniAId}/${degreeA2Id}`);
       expect(changedDegree.status()).toBe(200);
       expect((await changedDegree.json()).context).toMatchObject({
         degreeId: degreeA2Id,
@@ -802,7 +818,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       // option), cancelling returns focus to Borrar mi perfil without firing
       // DELETE, and explicit keyboard confirmation still deletes the profile.
       await verifyInlineDeleteKeyboardFocus(page, { confirmDelete: true });
-      await expect(sources).toHaveAttribute("href", "/catalogo");
+      await expectCatalogue("/catalogo");
       await expect(page).toHaveTitle(/Mi perfil/);
       await checkAxe(page);
 

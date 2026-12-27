@@ -63,7 +63,7 @@ export async function ProposalCommands({
           destination: b.destinationItems.map((x) => x.title).join(" + "),
         }),
         hint: t("proposalBlockHint", { destination: frame.destination }),
-        href: `${here}#block-${b.id}-title`,
+        href: `${here}#linea-${b.id}`,
         keywords: [
           ...b.originItems.map((x) => x.code),
           ...b.destinationItems.map((x) => x.code),

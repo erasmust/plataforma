@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   balanceFor,
+  destinationCards,
   destinationTabs,
   exactDifference,
   formatBalanceCredits,
+  shownCards,
 } from "./destinations";
 import { headlineFor } from "./hero";
 import type { HomeDestination, MatrixCell, StudentHome } from "./types";
@@ -61,6 +63,48 @@ function home(destinations: HomeDestination[], focus = "bo"): StudentHome {
     lastVisitSince: null,
   };
 }
+
+describe("destinationCards", () => {
+  it("keeps conditional credits out of the recommended part", () => {
+    const [card] = destinationCards(home([destination("bo", completed({}))]));
+    expect(card?.fit).toEqual({
+      recommended: "18",
+      open: "6",
+      uncovered: "6",
+      total: "30",
+      recommendedShare: 0.6,
+      openShare: 0.2,
+    });
+  });
+
+  it("has no bar without a result comparable with today's credits", () => {
+    const old = destination("bo", completed({}));
+    const cards = destinationCards(
+      home([
+        { ...old, totals: { ...totals, comparable: false } },
+        destination("br", completed({ status: "failed" }), false),
+        destination("lo", null, false),
+      ]),
+    );
+    expect(cards.map((c) => c.fit)).toEqual([null, null, null]);
+  });
+
+  it("always shows the destination in focus", () => {
+    const ids = ["a", "b", "c", "d"];
+    const shown = (focus: string) =>
+      shownCards(
+        destinationCards(
+          home(
+            ids.map((id) => destination(id, null)),
+            focus,
+          ),
+        ),
+        3,
+      ).map((c) => c.id);
+    expect(shown("a")).toEqual(["a", "b", "c"]);
+    expect(shown("d")).toEqual(["a", "b", "d"]);
+  });
+});
 
 describe("destinationTabs", () => {
   it("shows one metric per analysis state and marks the focus", () => {

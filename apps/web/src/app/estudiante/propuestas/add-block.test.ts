@@ -1,6 +1,6 @@
 import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
 import { describe, expect, it } from "vitest";
-import { planAddBlock } from "./add-block";
+import { planAddBlock, planAddBlocks } from "./add-block";
 
 const item = (courseId: string) => ({
   editionId: `e-${courseId}`,
@@ -164,5 +164,58 @@ describe("planAddBlock", () => {
         },
       ),
     ).toEqual({ kind: "overlap", overlaps: [handMade] });
+  });
+});
+
+describe("planAddBlocks", () => {
+  const redes = block("b-red", ["red"], ["reti"]);
+  const so = block("b-so", ["so"], ["sist"]);
+
+  it("adds them all, each with its own doubts", () => {
+    const doubts = [doubt("d1", "b-red"), doubt("d2", "b-so")];
+    expect(planAddBlocks(null, { blocks: [redes, so], doubts })).toEqual({
+      kind: "apply",
+      blocks: [redes, so],
+      doubts,
+      replaced: [],
+    });
+  });
+
+  it("skips the ones already there and adds the rest", () => {
+    const plan = planAddBlocks(
+      { blocks: [redes], doubts: [] },
+      { blocks: [redes, so], doubts: [] },
+    );
+    expect(plan).toMatchObject({ kind: "apply", blocks: [redes, so] });
+    expect(
+      planAddBlocks(
+        { blocks: [redes], doubts: [] },
+        { blocks: [redes], doubts: [] },
+      ),
+    ).toEqual({ kind: "already_included", blockId: "b-red" });
+  });
+
+  it("changes nothing and names every block in the way", () => {
+    const mine = block("m-red", ["red"], ["otra"], null);
+    const other = block("m-so", ["so"], ["otra2"], null);
+    const draft = {
+      blocks: [mine, other],
+      doubts: [doubt("d-m", "m-red"), doubt("d-g", null)],
+    };
+    const added = { blocks: [redes, so], doubts: [] };
+    expect(planAddBlocks(draft, added)).toEqual({
+      kind: "overlap",
+      overlaps: [mine, other],
+    });
+    expect(planAddBlocks(draft, added, ["m-red"])).toEqual({
+      kind: "overlap",
+      overlaps: [other],
+    });
+    expect(planAddBlocks(draft, added, ["m-red", "m-so"])).toEqual({
+      kind: "apply",
+      blocks: [redes, so],
+      doubts: [doubt("d-g", null)],
+      replaced: ["m-red", "m-so"],
+    });
   });
 });

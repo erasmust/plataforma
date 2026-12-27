@@ -58,6 +58,8 @@ export type HomeDestination = {
   analysis: HomeDestinationAnalysis | null;
   /** Only when the latest analysis is completed or needs review. */
   totals: HomeDestinationTotals | null;
+  /** One of the three destinations the student compares (M6-25). */
+  finalist?: boolean;
 };
 
 export type HomeDestinationCourse = {
@@ -200,7 +202,7 @@ export type StudentHome = {
   asOf: string;
   state: HomeState;
   context: {
-    /** Names for the first visit only; null once the home is «en marcha». */
+    /** Null when the degree is no longer in the catalogue. */
     institutionName: string | null;
     degreeName: string | null;
     academicYear: string | null;
@@ -225,6 +227,14 @@ export type StudentHome = {
   matrix: MatrixRow[];
   evidence: EvidencePanel | null;
   proposal: HomeProposal | null;
+  /** Saved versions of every destination in study, whichever is in focus. */
+  savedVersions?: {
+    id: string;
+    draftId: string;
+    destinationId: string;
+    versionNumber: number;
+    createdAt: string;
+  }[];
   deadlines: SourcedDeadline[];
   /**
    * End of the student's previous visit to the home (M6-08); null on the

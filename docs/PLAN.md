@@ -571,6 +571,9 @@ Concreta M6 a partir de la propuesta de UI y UX (#148). Cada sección sigue el m
 | **M6-20 · Destinos** | Tabla de encaje por asignatura, guardados y comparación sobre el Explorador. | Se comparan destinos con teclado y en móvil. Lo desconocido se distingue de lo incompatible. |
 | **M6-21 · Plan de estudios** | Asignaturas, análisis y propuestas con la estructura de MA-04. | Seleccionar, analizar, editar y descargar funciona de principio a fin con sus citas y dudas. |
 | **M6-22 · Calendario, documentos, fuentes y perfil** | Las pantallas restantes del área del estudiante con la misma estructura. | Los recorridos vigentes pasan en ambos modos y tamaños. |
+| **M6-23 · Identidad del recorrido 10** | Tokens, Geist y logotipo a un tono (MA-06) en `brand/` y en la web, en claro y oscuro. | Los valores coinciden con `brand/tokens.json`, los textos alcanzan AA y los campos 3:1 en ambos modos. |
+| **M6-24 · Marco e Inicio** | Barra lateral e Inicio con la composición del prototipo y los datos de `StudentHome`. Inicio enseña «Actividad» y deja la tabla de todos los destinos para Destinos. Las citas de una asignatura se abren en un panel lateral, y lo nuevo desde la última visita (M6-08) pasa a Avisos. | Juan compara Inicio con el original en escritorio y móvil, y los recorridos vigentes pasan. |
+| **M6-25 · Resto de secciones** | Destinos, Plan de estudios con motor y propuesta, Calendario, Fuentes, Perfil, Ajustes y acceso, una a una. | Cada sección pasa sus pruebas y una revisión independiente. Juan ve el conjunto antes de integrarlo. |
 
 #### Alcance de M6-14
 

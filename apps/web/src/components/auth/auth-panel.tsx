@@ -25,7 +25,7 @@ export function AuthPanel({
         <h1
           ref={heading}
           tabIndex={focusTitle ? -1 : undefined}
-          className="font-display text-display text-foreground focus:outline-none"
+          className="max-w-[13em] font-display text-[30px] leading-[1.12] font-semibold tracking-[-0.035em] text-balance text-foreground lg:text-[44px] focus:outline-none"
         >
           {title}
         </h1>

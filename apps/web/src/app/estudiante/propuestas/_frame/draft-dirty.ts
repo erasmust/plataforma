@@ -29,3 +29,20 @@ export function useDraftDirty(): boolean {
     () => false,
   );
 }
+
+/** While a version is being recovered, nothing else changes the draft. */
+let locked = false;
+
+export function setDraftLocked(value: boolean): void {
+  if (locked === value) return;
+  locked = value;
+  for (const listener of listeners) listener();
+}
+
+export function useDraftLocked(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => locked,
+    () => false,
+  );
+}

@@ -216,12 +216,44 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
       "enforces degree/plan accreditation, search/filters/credits/modals, concurrency protection, empty confirmation, legacy fragment, and flow to Explorer",
   },
   {
+    route: "/estudiante/plan",
+    actor: "student",
+    status: "covered",
+    spec: "student-plan.spec.ts",
+    testName:
+      "the semester joins what the analysis offers, undoes it and keeps what is joined by hand unevaluated",
+  },
+  {
     route: "/estudiante/comparar",
     actor: "student",
     status: "covered",
     spec: "student-comparison.spec.ts",
     testName:
       "student compares studied destinations with viability, unknown metadata kept as No confirmado, sourced deadlines, WCAG 2.2 AA, and private isolation",
+  },
+  {
+    route: "/estudiante/comparar/mapa",
+    actor: "student",
+    status: "covered",
+    spec: "student-destinations.spec.ts",
+    testName:
+      "the map says in which countries a course fits, with the list beside it (M7-05)",
+  },
+  {
+    route: "/estudiante/comparar/guardados",
+    actor: "student",
+    status: "covered",
+    spec: "student-destinations.spec.ts",
+    testName:
+      "the saved destinations keep notes, up to three finalists and a way back (M6-25)",
+  },
+  {
+    route: "/estudiante/comparar/frente-a-frente",
+    actor: "student",
+    status: "covered",
+    spec: "student-destinations.spec.ts",
+    testName:
+      "the table shows how each course fits and compares destinations side by side by keyboard and on a phone (M6-20)",
   },
   {
     route: "/estudiante/contexto",
@@ -238,6 +270,30 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
     spec: "student-documents.spec.ts",
     testName:
       "versions from deleted drafts stay searchable and accessible across viewports without exports",
+  },
+  {
+    route: "/estudiante/fuentes",
+    actor: "student",
+    status: "covered",
+    spec: "student-sources.spec.ts",
+    testName:
+      "each guide shows its facts, what is quoted from it and where it comes from",
+  },
+  {
+    route: "/estudiante/fuentes/normas",
+    actor: "student",
+    status: "covered",
+    spec: "student-sources.spec.ts",
+    testName:
+      "each rule shows its quote, whom it reaches and what the analyses found",
+  },
+  {
+    route: "/estudiante/fuentes/tuyas",
+    actor: "student",
+    status: "covered",
+    spec: "student-sources.spec.ts",
+    testName:
+      "the student sees which of their guides are there and never uploads one",
   },
   {
     route: "/estudiante/plazos",

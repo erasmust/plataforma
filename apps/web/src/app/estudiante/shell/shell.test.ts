@@ -10,12 +10,15 @@ import {
 import { StatusIcon } from "../_home/status-icon";
 import { summarizeStudentContext } from "./context-summary";
 import {
+  isEdgeToEdgePage,
   isNavItemActive,
   isWideStudentPage,
+  openPage,
   STUDENT_BAR_KEYS,
   sectionCurrent,
   studentNavigation,
 } from "./navigation";
+import { visit } from "./sidebar-state";
 
 describe("student navigation", () => {
   it("lists five sections and keeps the study plan tools below theirs", () => {
@@ -25,8 +28,18 @@ describe("student navigation", () => {
     ).toEqual([
       "/estudiante",
       "/estudiante/comparar",
-      "/estudiante/asignaturas",
+      "/estudiante/plan",
       "/estudiante/plazos",
+      "/estudiante/fuentes",
+    ]);
+    expect(
+      navigation
+        .filter((item) => item.parent === "sources")
+        .map((item) => item.href),
+    ).toEqual([
+      "/estudiante/fuentes",
+      "/estudiante/fuentes/normas",
+      "/estudiante/fuentes/tuyas",
       "/catalogo",
     ]);
     expect(
@@ -34,10 +47,40 @@ describe("student navigation", () => {
         .filter((item) => item.parent === "courses")
         .map((item) => item.href),
     ).toEqual([
+      "/estudiante/plan",
+      "/estudiante/asignaturas",
       "/estudiante/analisis",
       "/estudiante/propuestas",
       "/estudiante/documentos",
     ]);
+  });
+
+  it("lists the pages of the destinations and marks one at a time (M6-25)", () => {
+    const navigation = studentNavigation();
+    const section = navigation.find((item) => item.key === "explorer");
+    if (!section) throw new Error("section");
+    expect(
+      navigation.filter((i) => i.parent === "explorer").map((i) => i.href),
+    ).toEqual([
+      "/estudiante/comparar",
+      "/estudiante/comparar/mapa",
+      "/estudiante/comparar/guardados",
+      "/estudiante/comparar/frente-a-frente",
+    ]);
+    for (const [path, key] of [
+      ["/estudiante/comparar", "table"],
+      ["/estudiante/comparar/", "table"],
+      ["/estudiante/comparar/mapa", "map"],
+      ["/estudiante/comparar/guardados", "saved"],
+      ["/estudiante/comparar/frente-a-frente", "compare"],
+    ] as const) {
+      expect(openPage(path, section, navigation)?.key).toBe(key);
+      expect(sectionCurrent(path, section, navigation)).toBe("true");
+      expect(isWideStudentPage(path)).toBe(true);
+      expect(isEdgeToEdgePage(path)).toBe(true);
+    }
+    expect(openPage("/estudiante", section, navigation)).toBeUndefined();
+    expect(isEdgeToEdgePage("/estudiante/comparar-otro")).toBe(false);
   });
 
   it("tells the open page from the section that contains it", () => {
@@ -53,7 +96,8 @@ describe("student navigation", () => {
       undefined,
       undefined,
     ]);
-    expect(current("/estudiante/asignaturas")[2]).toBe("page");
+    expect(current("/estudiante/plan")[2]).toBe("true");
+    expect(current("/estudiante/asignaturas")[2]).toBe("true");
     expect(current("/estudiante/propuestas/abc")).toEqual([
       undefined,
       undefined,
@@ -65,8 +109,10 @@ describe("student navigation", () => {
       const section = all.find((item) => item.key === "sources");
       return section && sectionCurrent(pathname, section, all);
     };
-    expect(sources("/catalogo")).toBe("page");
-    expect(sources("/catalogo/i1/d1", "/catalogo/i1/d1")).toBe("page");
+    expect(sources("/estudiante/fuentes")).toBe("true");
+    expect(sources("/estudiante/fuentes/normas")).toBe("true");
+    expect(sources("/catalogo")).toBe("true");
+    expect(sources("/catalogo/i1/d1", "/catalogo/i1/d1")).toBe("true");
     expect(sources("/catalogo", "/catalogo/i1/d1")).toBe("true");
     expect(sources("/catalogo/i2", "/catalogo/i1/d1")).toBe("true");
     expect(sources("/catalogos", "/catalogo/i1/d1")).toBeUndefined();
@@ -103,6 +149,9 @@ describe("student navigation", () => {
     expect(isWideStudentPage("/estudiante/documentos")).toBe(true);
     expect(isWideStudentPage("/estudiante/contexto")).toBe(true);
     expect(isWideStudentPage("/estudiante/asignaturas")).toBe(true);
+    expect(isWideStudentPage("/estudiante/plan")).toBe(true);
+    expect(isEdgeToEdgePage("/estudiante/plan")).toBe(true);
+    expect(isEdgeToEdgePage("/estudiante/asignaturas")).toBe(false);
     expect(isWideStudentPage("/estudiante/analisis/abc")).toBe(true);
     expect(isWideStudentPage("/estudiante/analisis/abc/")).toBe(true);
     expect(isWideStudentPage("/estudiante/analisis")).toBe(false);
@@ -214,8 +263,21 @@ describe("context summary", () => {
     expect(summary).toMatchObject({ degree: null, degreePath: null });
     expect(
       studentNavigation(summary?.degreePath).find(
-        (item) => item.key === "sources",
+        (item) => item.key === "catalog",
       )?.href,
     ).toBe("/catalogo");
+  });
+});
+
+describe("the trail behind «Volver»", () => {
+  it("adds pages, ignores the same one and goes back one at a time", () => {
+    let trail = visit([], "/estudiante");
+    trail = visit(trail, "/estudiante");
+    expect(trail).toEqual(["/estudiante"]);
+    trail = visit(visit(trail, "/a"), "/b");
+    expect(trail).toEqual(["/estudiante", "/a", "/b"]);
+    expect(visit(trail, "/a", true)).toEqual(["/estudiante", "/a"]);
+    // A link to the page before is a step forward: there is more to go back.
+    expect(visit(trail, "/a")).toEqual(["/estudiante", "/a", "/b", "/a"]);
   });
 });

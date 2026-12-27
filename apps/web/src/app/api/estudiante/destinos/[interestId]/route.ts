@@ -23,7 +23,8 @@ function statusForError(
     | "forbidden"
     | "mfa_required"
     | "invalid"
-    | "reference",
+    | "reference"
+    | "limit",
 ): number {
   switch (error) {
     case "unauthenticated":
@@ -31,6 +32,8 @@ function statusForError(
     case "forbidden":
     case "mfa_required":
       return 403;
+    case "limit":
+      return 409;
     case "invalid":
     case "reference":
       return 400;

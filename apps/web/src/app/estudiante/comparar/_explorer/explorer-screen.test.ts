@@ -9,9 +9,10 @@ import {
   explorerView,
   parseExplorerQuery,
 } from "./explorer";
+import { ExplorerComparison } from "./explorer-comparison";
 import { Figure } from "./explorer-parts";
 import { ExplorerViewSection } from "./explorer-view";
-import type { CourseFit } from "./fit";
+import { type CourseFit, type FitCell, unknownCell } from "./fit";
 
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: keyof typeof es) =>
@@ -85,10 +86,12 @@ async function render(
   {
     unread = {},
     outdated = {},
+    cells = {},
     ...over
   }: Partial<ExplorerInput> & {
     unread?: { offer?: boolean; own?: boolean };
     outdated?: Record<string, string>;
+    cells?: Record<string, FitCell>;
   } = {},
 ) {
   const path = "/estudiante/comparar";
@@ -103,27 +106,35 @@ async function render(
     ...over,
   });
   const fit: CourseFit = {
-    courses: [{ courseId: "net", title: "Redes I", code: "N1" }],
-    byDestination: new Map(),
+    courses: [{ courseId: "net", title: "Redes I", code: "N1", credits: "6" }],
+    byDestination: new Map(
+      Object.entries(cells).map(([id, cell]) => [id, [cell]]),
+    ),
     outdated: new Map(Object.entries(outdated)),
   };
   const stream = await renderToReadableStream(
-    createElement(ExplorerViewSection as never, {
-      view,
-      path,
-      fit,
-      summary: {
-        degree: "Informática",
-        period: "S2",
-        courseCount: 1,
-        credits: null,
-        system: null,
-        withoutGuide: 0,
-        outsidePlan: 0,
-        withoutCredits: 0,
+    createElement(
+      (view.query.faceToFace
+        ? ExplorerComparison
+        : ExplorerViewSection) as never,
+      {
+        view,
+        path,
+        fit,
+        summary: {
+          degree: "Informática",
+          period: "S2",
+          languages: [],
+          courseCount: 1,
+          credits: null,
+          system: null,
+          withoutGuide: 0,
+          outsidePlan: 0,
+          withoutCredits: 0,
+        },
+        unread: { offer: false, own: false, ...unread },
       },
-      unread: { offer: false, own: false, ...unread },
-    }),
+    ),
   );
   await stream.allReady;
   return new Response(stream).text();
@@ -175,7 +186,7 @@ describe("destinations chosen to compare (M6-20)", () => {
   it("can still be compared or cleared when the search finds nothing", async () => {
     const html = await render({ q: "zzz", elegidos: "bo,br" });
     expect(html).toContain("Ningún destino cumple todos los filtros.");
-    expect(html).toContain("Comparar 2 destinos");
+    expect(html).toContain("Comparar Bolonia y Brno");
     expect(html).toContain("Quitar selección");
     expect(await render({ q: "zzz" })).not.toContain("Marca dos o tres");
   });
@@ -249,6 +260,97 @@ describe("destinations chosen to compare (M6-20)", () => {
   });
 });
 
+describe("the title of the comparison (M6-25)", () => {
+  const analysed = (id: string, credits: [string, string][]) => ({
+    id: `a-${id}`,
+    destinationInstitutionId: id,
+    status: "completed" as const,
+    isPartial: false,
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    blocks: credits.map(([status, originCreditsTotal]) => ({
+      status,
+      originCreditsTotal,
+    })),
+  });
+  const results = {
+    analyses: [
+      analysed("bo", [
+        ["recomendada", "12"],
+        ["condicional", "6"],
+      ]),
+      analysed("br", [["recomendada", "6"]]),
+    ],
+    totals: new Map(
+      ["a-bo", "a-br"].map((id) => [id, { credits: "30", system: "ECTS" }]),
+    ),
+  };
+
+  it("counts estimated credits and never calls a destination better", async () => {
+    const html = await render(both, results);
+    expect(html).toContain(
+      "Con lo analizado, Bolonia suma 6 ECTS más con recomendación estimada que Brno.",
+    );
+    expect(html).toContain("de 30 ECTS, y 6 más con algo por aclarar");
+    expect(html).not.toMatch(/mejor|gana|aprobad|reconocid/i);
+  });
+
+  it("does not subtract a result asked for another selection", async () => {
+    const html = await render(both, {
+      ...results,
+      outdated: { br: "/estudiante/analisis/a-br" },
+    });
+    expect(html).toContain("Falta un análisis completo y al día de Brno.");
+    expect(html).toContain("Es anterior a tu selección actual");
+    expect(html).not.toContain("El encaje aparecerá aquí");
+  });
+
+  it("says what is left to check, and that it does not know without a result", async () => {
+    const html = await render(both, {
+      cells: {
+        bo: {
+          ...unknownCell("net"),
+          status: "condicional",
+          href: "/estudiante/analisis/a?bloque=b",
+          titles: ["Reti"],
+          doubts: 1,
+          questions: ["¿Hay prácticas?"],
+        },
+      },
+    });
+    expect(html).toContain("¿Hay prácticas?");
+    expect(html).toContain("Hace falta un análisis completo para saberlo.");
+    expect(html).toContain("/estudiante/analisis/a?bloque=b");
+  });
+
+  it("asks for the other destination instead of an empty table", async () => {
+    const view = explorerView({
+      screening: [item("bo", "Bolonia"), item("br", "Brno")],
+      interests: [],
+      extraInstitutions: [],
+      analyses: [],
+      totals: new Map(),
+      query: parseExplorerQuery({ elegidos: "bo" }),
+      path: "/estudiante/comparar",
+    });
+    const stream = await renderToReadableStream(
+      createElement(ExplorerComparison as never, {
+        view,
+        path: "/estudiante/comparar",
+        fit: { courses: [], byDestination: new Map(), outdated: new Map() },
+        unread: { offer: false, own: false },
+        candidates: view.rows.filter((r) => r.id !== "bo"),
+      }),
+    );
+    await stream.allReady;
+    const html = await new Response(stream).text();
+    expect(html).toContain("Falta otro destino frente a Bolonia");
+    expect(html).toContain(
+      "/estudiante/comparar/frente-a-frente?elegidos=bo%2Cbr",
+    );
+    expect(html).not.toContain("<table");
+  });
+});
+
 describe("an attempt older than the selection (M6-20)", () => {
   it("does not promise the fit when it ends, nor offers it as today's", async () => {
     const attempt = (status: "running" | "failed") => ({
@@ -281,6 +383,7 @@ it("keeps fractional proportions in the credit bar even below one credit", async
       analysis: {
         kind: "resultado",
         recommended: "0.125",
+        open: "0",
         total: "0.8",
         system: "ECTS",
         href: "/",

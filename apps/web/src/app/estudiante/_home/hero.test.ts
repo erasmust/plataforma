@@ -3,7 +3,6 @@ import { balanceFor, destinationTabs } from "./destinations";
 import {
   formatAcademicYear,
   formatCredits,
-  greetingFor,
   headlineFor,
   nextStepView,
   resultDetails,
@@ -116,13 +115,6 @@ describe("formatting", () => {
     expect(formatCredits("18")).toBe("18");
     expect(formatCredits("6.50")).toBe("6,5");
     expect(formatCredits("12.0")).toBe("12");
-  });
-
-  it("greets by the time of day in Madrid, not UTC", () => {
-    // 05:30 UTC is 06:30 in Madrid in winter.
-    expect(greetingFor(new Date("2026-12-06T05:30:00Z"))).toBe("morning");
-    expect(greetingFor(new Date("2026-12-06T13:30:00Z"))).toBe("afternoon");
-    expect(greetingFor(new Date("2026-12-06T20:30:00Z"))).toBe("evening");
   });
 });
 

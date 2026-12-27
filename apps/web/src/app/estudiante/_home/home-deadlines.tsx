@@ -4,21 +4,21 @@ import { STUDENT_DEADLINES_PATH } from "../shell/navigation";
 import { formatShortDate, tileDate } from "./dates";
 import { type DeadlineView, deadlinesView } from "./proposal";
 import type { StudentHome } from "./types";
-import { BLOCK_TITLE, CARD, TEXT_LINK } from "./ui";
+import { BLOCK_TITLE, HEADER_LINK, TEXT_LINK } from "./ui";
 
 function Tile({ date }: { date: string | null }) {
   const parts = date ? tileDate(date) : null;
   return (
     <span
       aria-hidden="true"
-      className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-accent-soft font-data text-accent-text"
+      className="flex h-11 w-[42px] shrink-0 flex-col items-center justify-center rounded-[8px] bg-accent-soft font-data leading-[1.1] text-accent-text"
     >
       {parts ? (
         <>
-          <span className="text-base leading-tight font-semibold">
+          <span className="text-base leading-[1.1] font-semibold">
             {parts.day}
           </span>
-          <span className="text-xs leading-tight">{parts.month}</span>
+          <span className="text-xs leading-[1.1]">{parts.month}</span>
         </>
       ) : (
         <span className="text-base font-semibold">?</span>
@@ -61,7 +61,7 @@ async function Deadline({ d }: { d: DeadlineView }) {
           </span>
         ) : null}
         <details className="group text-xs text-muted-foreground">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6 [&::-webkit-details-marker]:hidden">
             <svg
               width="10"
               height="10"
@@ -113,27 +113,24 @@ export async function HomeDeadlines({
   const t = await getTranslations("StudentHomeDeadlines");
   const deadlines = deadlinesView(home);
   return (
-    <section
-      aria-labelledby="plazos"
-      className={`flex flex-col gap-4 p-5 sm:p-6 ${CARD} ${className}`}
-    >
+    <section aria-labelledby="plazos" className={`flex flex-col ${className}`}>
       <h2 id="plazos" className={`scroll-mt-6 ${BLOCK_TITLE}`}>
         {t("title")}
       </h2>
       {deadlines.length > 0 ? (
-        <ol className="flex flex-col gap-4">
+        <ol className="mt-3.5 flex flex-col gap-3.5">
           {deadlines.map((d) => (
             <Deadline key={d.key} d={d} />
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-pretty text-muted-foreground">
+        <p className="mt-2 text-sm text-pretty text-muted-foreground">
           {t("empty")}
         </p>
       )}
       <Link
         href={STUDENT_DEADLINES_PATH}
-        className={`mt-auto self-start ${TEXT_LINK}`}
+        className={`mt-1.5 self-start ${HEADER_LINK}`}
       >
         {t("agenda")}
       </Link>

@@ -81,7 +81,14 @@ function useShortcutLabel(): string {
 }
 
 /** The search button of the sidebar, or an icon on phones. */
-export function CommandTrigger({ compact = false }: { compact?: boolean }) {
+export function CommandTrigger({
+  compact = false,
+  iconOnly = false,
+}: {
+  compact?: boolean;
+  /** In the narrow sidebar. */
+  iconOnly?: boolean;
+}) {
   const t = useTranslations("StudentCommands");
   const { open } = usePalette();
   const shortcut = useShortcutLabel();
@@ -104,19 +111,59 @@ export function CommandTrigger({ compact = false }: { compact?: boolean }) {
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onClick={open}
-      className="flex min-h-10 w-full items-center gap-2.5 rounded-md border bg-surface px-3 text-left text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      title={iconOnly ? t("label") : undefined}
+      className="flex min-h-9 w-full items-center gap-2.5 rounded-[8px] px-[9px] text-left text-sm text-muted-foreground transition-colors hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <SearchIcon />
-      <span className="grow">
+      <SearchIcon size={18} />
+      <span className={iconOnly ? "sr-only" : "grow"}>
         {t.rich("rail", {
           what: (chunks) => <span className="sr-only">{chunks}</span>,
         })}
       </span>
       <span
         aria-hidden="true"
-        className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
+        className={
+          iconOnly
+            ? "hidden"
+            : "shrink-0 font-data text-xs text-muted-foreground"
+        }
       >
         {shortcut}
+      </span>
+    </button>
+  );
+}
+
+/** The search of the home (artifact «Inicio»): the same palette, as a bar. */
+export function CommandBar() {
+  const t = useTranslations("StudentCommands");
+  const { open } = usePalette();
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={open}
+      className="flex h-[46px] w-full items-center gap-2.5 rounded-[8px] border border-border-strong bg-surface pr-1.5 pl-3.5 text-left text-body text-muted-foreground transition-colors hover:border-border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <SearchIcon size={20} />
+      <span className="min-w-0 grow truncate">{t("bar")}</span>
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-action text-on-action"
+      >
+        <svg
+          width="19"
+          height="19"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14m-5-5 5 5-5 5" />
+        </svg>
       </span>
     </button>
   );
@@ -150,13 +197,16 @@ function CommandDialog({
 
   const sectionCommands = useMemo<Command[]>(
     () => [
-      ...navigation.map((item) => ({
-        id: `nav:${item.key}`,
-        group: "secciones" as const,
-        label: nav(item.key),
-        href: item.href,
-        keywords: item.keywords ? t(item.keywords).split(" ") : [],
-      })),
+      ...navigation
+        // The first page of a section is at its same address.
+        .filter((item) => !item.first)
+        .map((item) => ({
+          id: `nav:${item.key}`,
+          group: "secciones" as const,
+          label: nav(item.key),
+          href: item.href,
+          keywords: item.keywords ? t(item.keywords).split(" ") : [],
+        })),
       {
         id: "nav:context",
         group: "secciones",
@@ -273,7 +323,7 @@ function CommandDialog({
         />
         <span
           aria-hidden="true"
-          className="shrink-0 rounded-[5px] border px-1.5 py-px font-data text-xs text-muted-foreground"
+          className="shrink-0 font-data text-xs text-muted-foreground"
         >
           {t("escKey")}
         </span>

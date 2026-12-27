@@ -2,17 +2,16 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
+import { DestinationArt } from "./destination-art";
 import {
   formatCredits,
-  greetingFor,
   type Headline,
   headlineFor,
   nextStepView,
   resultDetails,
 } from "./hero";
 import { HomeDestinations } from "./home-destinations";
-import { HomeJourney } from "./home-journey";
-import { HomeSince } from "./home-since";
+import { HomePhases } from "./home-phases";
 import { formatCourseList } from "./missing-guides";
 import type { StudentHome } from "./types";
 import { BUTTON, CARD } from "./ui";
@@ -21,36 +20,19 @@ const listFormat = new Intl.ListFormat("es", {
   style: "long",
   type: "conjunction",
 });
-const dateFormat = new Intl.DateTimeFormat("es", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function formatDate(isoDate: string): string {
-  const time = Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(time) ? isoDate : dateFormat.format(time);
-}
-
-/** Highlighted figure inside the headline (canvas: accent, tabular numbers). */
+/** Figure inside the headline. */
 function Figure({ children }: { children: ReactNode }) {
   return (
-    <span className="text-accent-text [font-variant-numeric:lining-nums_tabular-nums]">
+    <span className="[font-variant-numeric:lining-nums_tabular-nums]">
       {children}
     </span>
   );
 }
 
-/** Destination in focus inside the headline (canvas Main: accent). */
-function Place({ children }: { children: ReactNode }) {
-  return <span className="text-accent-text">{children}</span>;
-}
-
 async function HeadlineText({ headline }: { headline: Headline }) {
   const t = await getTranslations("StudentHomeHeadline");
   const num = (chunks: ReactNode) => <Figure>{chunks}</Figure>;
-  const dest = (chunks: ReactNode) => <Place>{chunks}</Place>;
+  const dest = (chunks: ReactNode) => chunks;
   switch (headline.kind) {
     case "sin_contexto":
     case "sin_asignaturas":
@@ -138,105 +120,106 @@ async function HeadlineText({ headline }: { headline: Headline }) {
   }
 }
 
-async function NextStepPanel({ home }: { home: StudentHome }) {
+/** The one primary button of the page; «Te toca» explains the step. */
+async function NextStepButton({ home }: { home: StudentHome }) {
   const t = await getTranslations("StudentHomeNextStep");
-  const view = nextStepView(home);
-  const values =
-    view.rule === "plazo_cercano"
-      ? { ...view.values, date: formatDate(String(view.values.date)) }
-      : view.values;
-  const cta = t(`${view.primaryLabel}Cta`);
-  const primary = view.primary;
+  const { primary, primaryLabel } = nextStepView(home);
+  if (!primary) return null;
+  const cta = t(`${primaryLabel}Cta`);
   // The evidence is a bottom sheet on phones: the same marks as the courses
   // of «Tu semestre» open it, instead of jumping to a closed dialog.
   const sheet =
-    primary?.kind === "internal" && primary.href.endsWith("#evidencia")
+    primary.kind === "internal" && primary.href.endsWith("#evidencia")
       ? { "data-sheet": "", "data-select": "" }
       : {};
   return (
-    <aside
-      aria-labelledby="proximo-paso"
-      className="flex flex-col justify-center gap-2 bg-accent-soft p-5 sm:p-6"
-    >
-      <p className="text-xs font-semibold text-accent-text">{t("label")}</p>
-      <h2
-        id="proximo-paso"
-        className="font-display text-lg font-semibold text-balance wrap-break-word text-foreground [font-variant-numeric:lining-nums]"
-      >
-        {t(`${view.rule}Title`, values)}
-      </h2>
-      <p className="text-sm text-pretty text-foreground">
-        {t(`${view.rule}Body`, values)}
-      </p>
-      {primary ? (
-        <Button asChild className={`mt-2 self-start ${BUTTON}`}>
-          {primary.kind === "internal" ? (
-            <Link href={primary.href} {...sheet}>
-              {cta}
-            </Link>
-          ) : (
-            <a href={primary.href} target="_blank" rel="noopener noreferrer">
-              {cta}
-              <span className="sr-only"> {t("externalHint")}</span>
-            </a>
-          )}
-        </Button>
-      ) : null}
-    </aside>
-  );
-}
-
-/** Greeting and what changed since the last visit, above the main piece. */
-export async function HomeGreeting({
-  home,
-  now,
-}: {
-  home: StudentHome;
-  now: Date;
-}) {
-  const t = await getTranslations("StudentHome");
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="text-sm text-muted-foreground">
-        {t("greeting", { part: greetingFor(now) })}
-      </p>
-      <HomeSince home={home} now={now} />
-    </div>
+    <Button asChild className={BUTTON}>
+      {primary.kind === "internal" ? (
+        <Link href={primary.href} {...sheet}>
+          {cta}
+        </Link>
+      ) : (
+        <a href={primary.href} target="_blank" rel="noopener noreferrer">
+          {cta}
+          <span className="sr-only"> {t("externalHint")}</span>
+        </a>
+      )}
+    </Button>
   );
 }
 
 /**
- * Main piece of the student home (M6-19): the headline about the destination
- * in focus, the one next step, the other destinations and the route so far.
- * The next step holds the only primary button of the page.
+ * Main piece of the student home (M6-24): the headline about the destination
+ * in focus, the next action, the other destinations, the drawing of the city
+ * and the phases of the mobility. It holds the only primary button.
  */
 export async function HomeHero({ home }: { home: StudentHome }) {
-  const { title, sub } = await HeadlineText({ headline: headlineFor(home) });
+  const [{ title, sub }, t] = await Promise.all([
+    HeadlineText({ headline: headlineFor(home) }),
+    getTranslations("StudentHomeDestinations"),
+  ]);
+  const focus = home.destinations.find(
+    (d) => d.institutionId === home.focus.destinationId,
+  );
+  const next = nextStepView(home);
+  // A deadline is read in its source, which «Te toca» links: here the button
+  // follows what the headline says.
+  const deadline = next.rule === "plazo_cercano";
+  const nextHref = next.primary?.href;
+  const analysisHref = focus?.analysis
+    ? `/estudiante/analisis/${focus.analysis.id}`
+    : null;
   return (
     <section
       aria-labelledby="titular"
-      className={`@container flex flex-col overflow-hidden ${CARD}`}
+      className={`flex flex-col overflow-hidden ${CARD}`}
     >
-      <div className="grid grow @2xl:grid-cols-[minmax(0,1fr)_minmax(260px,36%)]">
-        <div className="flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-6 @2xl:p-7">
+      <div className="grid min-h-[264px] @max-[600px]/home:min-h-0 @min-[600px]/home:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
+        <div className="min-w-0 self-center px-7 py-[26px] @max-[1000px]/home:px-5 @max-[600px]/home:px-[18px] @max-[600px]/home:py-5">
           <h1
             id="titular"
-            className="font-display text-display font-semibold text-balance wrap-break-word text-foreground [font-variant-numeric:lining-nums]"
+            tabIndex={-1}
+            className="font-display text-hero focus:outline-none font-bold text-balance wrap-break-word text-foreground [font-variant-numeric:lining-nums]"
           >
             {title}
           </h1>
           {sub.length > 0 ? (
-            <p className="max-w-[52ch] text-base text-pretty text-muted-foreground">
+            <p className="mt-2.5 text-base text-pretty text-muted-foreground">
               {sub.join(" ")}
             </p>
           ) : null}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {!deadline ? (
+              <NextStepButton home={home} />
+            ) : focus && !focus.analysis ? (
+              <Button asChild className={BUTTON}>
+                <Link href="/estudiante/analisis">
+                  {t("sin_analisisCta", { destination: focus.name })}
+                </Link>
+              </Button>
+            ) : null}
+            {analysisHref && analysisHref !== nextHref ? (
+              <Button
+                asChild
+                variant={deadline ? "default" : "outline"}
+                className={BUTTON}
+              >
+                <Link href={analysisHref}>{t("openAnalysis")}</Link>
+              </Button>
+            ) : null}
+          </div>
+          <HomeDestinations home={home} />
         </div>
-        <NextStepPanel home={home} />
+        <div className="relative overflow-hidden @max-[600px]/home:hidden">
+          <div className="absolute inset-0">
+            <DestinationArt
+              name={focus?.name ?? ""}
+              fallback="/images/auth/bled.webp"
+            />
+          </div>
+        </div>
       </div>
-      <div className="border-t px-5 py-4 sm:px-6 @2xl:px-7">
-        <HomeDestinations home={home} />
-      </div>
-      <HomeJourney home={home} />
+      <HomePhases home={home} />
     </section>
   );
 }

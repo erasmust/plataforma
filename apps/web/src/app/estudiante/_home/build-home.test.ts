@@ -607,6 +607,15 @@ describe("student home: state and next step", () => {
         },
       ],
     });
+    expect(buildStudentHome(versioned).savedVersions).toEqual([
+      {
+        id: "v1",
+        draftId: "dr1",
+        destinationId: "bo",
+        versionNumber: 1,
+        createdAt: "2026-12-03T11:00:00.000Z",
+      },
+    ]);
     expect(buildStudentHome(versioned).nextStep).toEqual({
       rule: "propuesta_al_dia",
       destinationId: "bo",

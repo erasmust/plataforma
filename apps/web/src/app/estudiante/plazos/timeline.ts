@@ -42,21 +42,25 @@ export function timeline(today: string, events: readonly Span[]) {
 }
 
 /**
- * A bar needs both ends in the source. With only one, the event is a point:
- * the bar must not suggest an opening or a closing nobody published.
+ * A solid bar needs both ends in the source. With only the closing, the row
+ * shows the days left from today, fading in (`rest`), so it never suggests an
+ * opening nobody published; with only the opening, the event is a point.
  */
 function placement({ date, start, end }: Span, at: (iso: string) => number) {
   if (!date) return null;
-  const from = at(start && end ? start : date);
+  const rest = !start && end !== null;
+  const from = rest ? 0 : at(start && end ? start : date);
   const to = at(end ?? date);
   const room = { inside: to - from, after: 100 - to, before: from };
   const side: keyof typeof room =
-    room.inside >= 45
+    room.inside >= 45 && !rest
       ? "inside"
-      : room.after >= 45 || room.after >= room.before
+      : room.after >= 45 || (!rest && room.after >= room.before)
         ? "after"
-        : "before";
-  return { from, to, side, open: !end };
+        : rest
+          ? "inside"
+          : "before";
+  return { from, to, side, open: !end, rest };
 }
 
 /** Months worth drawing: the current one and those with a sourced date. */

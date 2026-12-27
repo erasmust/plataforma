@@ -295,7 +295,7 @@ export function LandingPrinciples() {
                   <p className="mt-4 font-display text-[clamp(24px,2.8vw,36px)] font-normal leading-[1.2] tracking-[-0.015em] text-foreground">
                     {t(previous.titleKey)}
                   </p>
-                  <p className="mt-5 max-w-2xl text-md leading-relaxed text-ink-2">
+                  <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">
                     {t(previous.bodyKey)}
                   </p>
                 </div>
@@ -317,7 +317,7 @@ export function LandingPrinciples() {
                     t(current.titleKey)
                   )}
                 </h2>
-                <p className="mt-5 max-w-2xl text-md leading-relaxed text-ink-2">
+                <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">
                   {t(current.bodyKey)}
                 </p>
               </div>

@@ -3,32 +3,30 @@ import { getTranslations } from "next-intl/server";
 import { type DestinationTab, destinationTabs } from "./destinations";
 import { formatCredits } from "./hero";
 import type { StudentHome } from "./types";
-import { TEXT_LINK } from "./ui";
+
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 async function Destination({ tab }: { tab: DestinationTab }) {
   const t = await getTranslations("StudentHomeDestinations");
   const m = tab.metric;
   return (
-    <li className="flex max-w-full">
+    <li className="mr-1.5 mb-1.5 inline-flex max-w-full align-middle">
       <Link
         href={tab.href}
         scroll={false}
         data-select=""
-        aria-current={tab.current ? "true" : undefined}
-        className="flex min-h-11 max-w-full flex-wrap items-center gap-x-2 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-foreground transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-[current=true]:border-border-strong aria-[current=true]:bg-accent-soft aria-[current=true]:font-semibold data-[pending-on]:bg-accent-soft md:min-h-9"
+        className={`flex min-h-10 max-w-full flex-wrap items-center gap-x-[7px] rounded-md bg-accent-soft px-[9px] py-1 font-medium text-foreground transition-colors hover:bg-tint data-[pending-on]:bg-tint md:min-h-[30px] ${FOCUS}`}
       >
         <span className="min-w-0 wrap-break-word">{tab.name}</span>
         {m.kind === "resultado" ? (
           <>
             <span
               aria-hidden="true"
-              className={`font-data text-xs font-normal ${m.review ? "text-status-needs-review" : "text-muted-foreground"}`}
+              className="font-data font-normal text-muted-foreground"
             >
-              {t("metricResultado", {
-                recommended: formatCredits(m.recommended),
-                total: formatCredits(m.total),
-                review: String(m.review),
-              })}
+              {formatCredits(m.recommended)}
+              {m.review ? ` · ${t("needsReview")}` : null}
             </span>
             <span className="sr-only">
               {t("metricResultadoSr", {
@@ -39,7 +37,7 @@ async function Destination({ tab }: { tab: DestinationTab }) {
             </span>
           </>
         ) : (
-          <span className="text-xs font-normal text-muted-foreground">
+          <span className="font-normal text-muted-foreground">
             {t(`metric_${m.kind}`)}
           </span>
         )}
@@ -48,25 +46,35 @@ async function Destination({ tab }: { tab: DestinationTab }) {
   );
 }
 
-/**
- * The only place of the home where the destination in focus changes, inside
- * the main piece it rules (M6-19).
- */
+/** The other destinations in study, one step away from being in focus. */
 export async function HomeDestinations({ home }: { home: StudentHome }) {
-  const tabs = destinationTabs(home);
-  if (home.state !== "en_marcha" || tabs.length === 0) return null;
+  const others = destinationTabs(home).filter((tab) => !tab.current);
+  if (home.state !== "en_marcha") return null;
   const t = await getTranslations("StudentHomeDestinations");
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <nav aria-label={t("tabsLabel")} className="min-w-0">
-        <ul className="flex flex-wrap gap-2">
-          {tabs.map((tab) => (
-            <Destination key={tab.id} tab={tab} />
-          ))}
-        </ul>
-      </nav>
-      <Link href="/estudiante/comparar" className={TEXT_LINK}>
-        {t("addDestination")}
+    <div className="mt-[18px] text-[13.5px]">
+      {others.length > 0 ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="mr-1.5 text-xs text-muted-foreground"
+          >
+            {t("orIn")}
+          </span>
+          <nav aria-label={t("othersLabel")} className="inline">
+            <ul className="inline">
+              {others.map((tab) => (
+                <Destination key={tab.id} tab={tab} />
+              ))}
+            </ul>
+          </nav>
+        </>
+      ) : null}
+      <Link
+        href="/estudiante/comparar"
+        className={`ml-0.5 inline-flex min-h-10 items-center rounded-sm text-muted-foreground underline-offset-[3px] hover:text-foreground hover:underline md:min-h-[30px] ${FOCUS}`}
+      >
+        {t(others.length > 0 ? "compare" : "addDestination")}
       </Link>
     </div>
   );

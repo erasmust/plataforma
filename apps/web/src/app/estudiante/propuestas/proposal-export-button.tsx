@@ -86,7 +86,11 @@ export function ProposalExportButton({
           aria-label={t("exportPdfNamed", { number: versionNumber })}
           className={`min-h-11 bg-surface ${appearance === "card" ? "w-full md:min-h-10" : "md:min-h-9"}`}
         >
-          {working ? t("exportPdfWorking") : t("exportPdf")}
+          {working
+            ? t("exportPdfWorking")
+            : appearance === "card"
+              ? t("exportPdfOf", { number: versionNumber })
+              : t("exportPdf")}
         </Button>
       )}
       <p

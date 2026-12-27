@@ -20,17 +20,18 @@ describe("M6-22 · timeline", () => {
     expect(daysBetween(today, "2027-01-03")).toBe(14);
     expect(daysBetween("2027-03-27", "2027-03-29")).toBe(2);
   });
-  it("draws a point when the source gives a single date", () => {
+  it("shows the days left up to a closing, and a point for an opening", () => {
     const closing = span("2027-01-10");
     const opening = span("2027-01-10", "2027-01-10", null);
     const { place } = timeline(today, [closing, opening]);
-    const point = place(closing);
-    expect(point).toMatchObject({ open: false });
-    expect(point?.from).toBe(point?.to);
+    const left = place(closing);
+    // Never a solid bar: nobody published when it opened.
+    expect(left).toMatchObject({ open: false, rest: true, from: 0 });
     expect(place(opening)).toMatchObject({
       open: true,
-      from: point?.from,
-      to: point?.to,
+      rest: false,
+      from: left?.to,
+      to: left?.to,
     });
     expect(place(span(null))).toBeNull();
   });
@@ -40,7 +41,8 @@ describe("M6-22 · timeline", () => {
     const { place, ticks } = timeline(today, [running, last]);
     expect(place(running)).toMatchObject({ from: 0, side: "inside" });
     expect(place(last)?.to).toBeLessThan(100);
-    expect(place(last)?.side).toBe("before");
+    expect(place(last)?.side).toBe("inside");
+    expect(place(span("2027-03-28", "2027-03-28", null))?.side).toBe("before");
     expect(place(span("2026-12-29"))?.side).toBe("after");
     expect(ticks.map((t) => t.label)).toEqual([
       "ene 2027",

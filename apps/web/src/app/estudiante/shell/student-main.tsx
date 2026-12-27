@@ -1,46 +1,34 @@
 "use client";
 
-import type { MobilityPeriod } from "@ea/mobility";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { isWideStudentPage, STUDENT_HOME_PATH } from "./navigation";
+import { isEdgeToEdgePage, isWideStudentPage } from "./navigation";
 
 /**
  * Main landmark of the student frame. Every page starts on the same left edge;
- * the ones that are not wide only end earlier, at a reading width.
+ * the ones that are not wide only end earlier, at a reading width. The home
+ * and Destinos fill the whole space and set their own margins.
  */
-export function StudentMain({
-  course,
-  children,
-}: {
-  /** Course and period of the context, shown on the home (canvas Main). */
-  course: { academicYear: string; period: MobilityPeriod } | null;
-  children: ReactNode;
-}) {
-  const t = useTranslations("StudentHome");
+export function StudentMain({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const wide = isWideStudentPage(pathname);
-  // The course line belongs to the home (canvas Main); other wide pages put
-  // their own route there (canvas Motor).
-  const home = pathname.replace(/\/+$/, "") === STUDENT_HOME_PATH;
+  const edge = isEdgeToEdgePage(pathname);
   return (
     <main
       id="contenido"
       tabIndex={-1}
-      className="min-w-0 flex-1 px-4 pt-6 pb-28 focus:outline-none sm:px-8 lg:px-10 lg:py-9"
+      className={`min-w-0 flex-1 focus:outline-none ${edge ? "" : "min-h-[calc(100dvh-52px)] bg-surface px-4 pt-5 pb-28 sm:px-7 lg:min-h-dvh lg:px-9 lg:pt-7 lg:pb-12"}`}
     >
-      <div className="mx-auto w-full max-w-[1200px]">
-        {home && course ? (
-          <p className="mb-4 text-sm font-semibold text-muted-foreground">
-            {t("eyebrow", {
-              year: course.academicYear,
-              period: course.period,
-            })}
-          </p>
-        ) : null}
-        <div className={wide ? undefined : "max-w-3xl"}>{children}</div>
-      </div>
+      {edge ? (
+        children
+      ) : (
+        <div className="mx-auto w-full max-w-[1200px]">
+          <div
+            className={isWideStudentPage(pathname) ? undefined : "max-w-3xl"}
+          >
+            {children}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

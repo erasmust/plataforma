@@ -1,6 +1,10 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
-import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
+import {
+  isFinalist,
+  type MobilityPeriod,
+  type ProposalBlock,
+} from "@ea/mobility";
 import { madridDate } from "../../../lib/madrid-date";
 import {
   type OfferCall,
@@ -33,7 +37,6 @@ export type HomeSources = {
   context: {
     id: string;
     updatedAt: Date;
-    /** Read only on the first visit, where «Empieza aquí» shows them. */
     institutionName?: string | null;
     degreeName?: string | null;
     academicYear: string | null;
@@ -368,6 +371,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
           }
         : null,
       totals,
+      ...(isFinalist(interest) ? { finalist: true } : {}),
     };
   });
 
@@ -672,6 +676,23 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focus: { destinationId: focusDestination, courseId: focusCourse },
     matrix,
     evidence,
+    savedVersions: sources.versions.flatMap((v) => {
+      const draft = sources.drafts.find((d) => d.id === v.draftId);
+      return draft &&
+        sources.interests.some(
+          (i) => i.destinationInstitutionId === draft.destinationInstitutionId,
+        )
+        ? [
+            {
+              id: v.id,
+              draftId: draft.id,
+              destinationId: draft.destinationInstitutionId,
+              versionNumber: v.versionNumber,
+              createdAt: v.createdAt.toISOString(),
+            },
+          ]
+        : [];
+    }),
     proposal: focusProposal
       ? {
           draftId: focusProposal.draftId,

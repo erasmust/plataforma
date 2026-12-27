@@ -12,6 +12,8 @@ describe("StudentComparison copy guard (I3-05, D05, M5)", () => {
       Student: messages.Student,
       StudentComparison: messages.StudentComparison,
       StudentExplorer: messages.StudentExplorer,
+      StudentMap: messages.StudentMap,
+      StudentSaved: messages.StudentSaved,
       StudentDeadlines: messages.StudentDeadlines,
     };
     const offenders: string[] = [];

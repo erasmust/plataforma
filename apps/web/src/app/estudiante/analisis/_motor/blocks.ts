@@ -12,6 +12,7 @@ import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
 import { uncoveredResult } from "../../_home/course-result";
 import { formatAcademicYear } from "../../_home/hero";
+import type { CellStatus } from "../../_home/matrix";
 import { blockChanges, blockTimeline, type TimelineEntry } from "./changes";
 
 /**
@@ -69,7 +70,10 @@ export type MotorBlocksInput = {
   /** Total origin credits of the student's context (header), if known. */
   originTotal: { credits: string; system: string } | null;
   drafts: readonly Draft[];
-  /** Raw `?bloque=` value. */
+  /**
+   * Raw `?bloque=` value: a block, or a course (`curso-…`), which opens the
+   * block that covers it when there is one.
+   */
   selected: string | null;
 };
 
@@ -123,6 +127,24 @@ export function shownStatus(
   return row.result === "sin_candidata" ? "sin_cubrir" : row.result;
 }
 
+const WEAKEST_FIRST: readonly CellStatus[] = [
+  "sin_cubrir",
+  "fallido",
+  "analizando",
+  "sin_analisis",
+  "sin_evaluar",
+  "condicional",
+  "recomendada",
+];
+
+/** What a block of several courses says: its weakest one, in any order. */
+export function weakestStatus(
+  statuses: readonly (CellStatus | undefined)[],
+): CellStatus {
+  const known = new Set(statuses.map((status) => status ?? "sin_analisis"));
+  return WEAKEST_FIRST.find((status) => known.has(status)) ?? "sin_analisis";
+}
+
 export type MotorCitation = {
   n: number;
   quotedText: string;
@@ -164,6 +186,8 @@ export type MotorDetail =
   | {
       kind: "bloque";
       blockId: string;
+      /** Origin courses of the block. */
+      courseIds: string[];
       index: number;
       shape: string | null;
       status: AnalysisBlockStatus;
@@ -193,6 +217,7 @@ export type MotorDetail =
     }
   | {
       kind: "sin_bloque";
+      courseIds: string[];
       result: ReturnType<typeof uncoveredResult>["kind"];
       course: string;
       destination: string;
@@ -277,9 +302,13 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
     ...input.uncovered.map((c) => `${COURSE_PREFIX}${c.courseId}`),
   ];
   // Without a valid `?bloque=`: the first conditional block, else the first row.
+  const covering = blocks.find((b) =>
+    courseIds(b).some((id) => `${COURSE_PREFIX}${id}` === input.selected),
+  );
+  const asked = covering?.id ?? input.selected;
   const selected =
-    input.selected && rowKeys.includes(input.selected)
-      ? input.selected
+    asked && rowKeys.includes(asked)
+      ? asked
       : (blocks.find((b) => statusOf(b) === "condicional")?.id ??
         rowKeys[0] ??
         null);
@@ -346,6 +375,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
       return course
         ? {
             kind: "sin_bloque",
+            courseIds: [course.courseId],
             result: resultFor(course.courseId),
             course: course.title,
             destination: input.destination.name,
@@ -444,6 +474,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
     return {
       kind: "bloque",
       blockId: b.id,
+      courseIds: courseIds(b),
       index: b.blockIndex + 1,
       shape: shapeOf(b),
       status,

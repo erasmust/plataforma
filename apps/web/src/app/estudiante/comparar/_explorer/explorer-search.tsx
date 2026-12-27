@@ -7,15 +7,12 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 function buildSearchHref(
   path: string,
   q: string,
-  filters: readonly string[],
-  sort: string,
-  compare: readonly string[],
+  hidden: Readonly<Record<string, string>>,
 ): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
-  if (filters.length) params.set("filtro", filters.join(","));
-  if (sort !== "recomendados") params.set("orden", sort);
-  if (compare.length) params.set("elegidos", compare.join(","));
+  for (const [name, value] of Object.entries(hidden))
+    if (value) params.set(name, value);
   const search = params.toString();
   return search ? `${path}?${search}` : path;
 }
@@ -28,9 +25,7 @@ function buildSearchHref(
 export function ExplorerSearchForm({
   path,
   q,
-  filters,
-  sort,
-  compare,
+  hidden,
   clearHref,
   label,
   placeholder,
@@ -40,10 +35,8 @@ export function ExplorerSearchForm({
 }: {
   path: string;
   q: string;
-  filters: readonly string[];
-  sort: string;
-  /** Destinations ticked to compare: a search keeps them. */
-  compare: readonly string[];
+  /** The rest of the query, which a search keeps. */
+  hidden: Readonly<Record<string, string>>;
   clearHref: string;
   label: string;
   placeholder: string;
@@ -85,6 +78,8 @@ export function ExplorerSearchForm({
       const input = inputRef.current;
       if (!input) return;
       event.preventDefault();
+      const panel = input.closest<HTMLElement>("[popover]");
+      if (panel && !panel.matches(":popover-open")) panel.showPopover();
       input.focus();
       input.select();
     }
@@ -94,13 +89,7 @@ export function ExplorerSearchForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = buildSearchHref(
-      path,
-      value.trim().slice(0, 100),
-      filters,
-      sort,
-      compare,
-    );
+    const next = buildSearchHref(path, value.trim().slice(0, 100), hidden);
     router.push(next, { scroll: false });
   }
 
@@ -169,15 +158,11 @@ export function ExplorerSearchForm({
           </kbd>
         )}
       </div>
-      {filters.length ? (
-        <input type="hidden" name="filtro" value={filters.join(",")} />
-      ) : null}
-      {sort !== "recomendados" ? (
-        <input type="hidden" name="orden" value={sort} />
-      ) : null}
-      {compare.length ? (
-        <input type="hidden" name="elegidos" value={compare.join(",")} />
-      ) : null}
+      {Object.entries(hidden).map(([name, value]) =>
+        value ? (
+          <input key={name} type="hidden" name={name} value={value} />
+        ) : null,
+      )}
       <button
         type="submit"
         className="min-h-11 shrink-0 rounded-md border border-border-strong bg-surface px-4 text-sm font-medium text-foreground hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

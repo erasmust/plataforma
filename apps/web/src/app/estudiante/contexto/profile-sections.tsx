@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { SettingsSection } from "../../../components/settings-section";
 import { Button } from "../../../components/ui/button";
+import { Icon } from "../_home/icons";
 import {
   type ContextSelectedCourseSummary,
+  PRESET_LANGUAGES,
   PROFILE_STEP_KEYS,
+  type PresetLanguage,
   type ProfileStep,
 } from "./profile-model";
 import type { buildProfileSummaryRows } from "./profile-summary";
@@ -21,39 +25,6 @@ export const TOUCH_LINK_CLASS = `inline-flex min-h-11 items-center lg:min-h-8 ${
 
 /** First step of the route; short words still get 44 px of width. */
 export const CRUMB_CLASS = `-mx-1.5 px-1.5 ${TOUCH_LINK_CLASS}`;
-
-/** Title on the left and content on the right; stacked on small screens. */
-export function ProfileSection({
-  id,
-  headingId,
-  title,
-  lead,
-  children,
-}: {
-  id?: string;
-  headingId: string;
-  title: string;
-  lead?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      id={id}
-      aria-labelledby={headingId}
-      className="grid scroll-mt-6 gap-x-12 gap-y-3 border-t pt-7 md:grid-cols-[220px_minmax(0,1fr)]"
-    >
-      <div>
-        <h2 id={headingId} className="text-lg">
-          {title}
-        </h2>
-        {lead ? (
-          <p className="mt-1 text-sm text-muted-foreground">{lead}</p>
-        ) : null}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
-  );
-}
 
 const GROUPS = [
   { key: "studies", steps: [0, 1] },
@@ -75,7 +46,7 @@ export function ProfileAnswers({
 }) {
   const t = useTranslations("StudentContext");
   return GROUPS.map(({ key, steps }) => (
-    <ProfileSection
+    <SettingsSection
       key={key}
       headingId={`profile-${key}`}
       title={t(`group_${key}`)}
@@ -115,8 +86,74 @@ export function ProfileAnswers({
             </li>
           ))}
       </ul>
-    </ProfileSection>
+    </SettingsSection>
   ));
+}
+
+/**
+ * The languages as switches, each stored at once. Others written by hand are
+ * changed where they were written.
+ */
+export function ProfileLanguages({
+  selected,
+  others,
+  onToggle,
+  busy,
+}: {
+  selected: readonly PresetLanguage[];
+  others: readonly string[];
+  onToggle: (language: PresetLanguage) => void;
+  busy: boolean;
+}) {
+  const t = useTranslations("StudentContext");
+  const chip =
+    "inline-flex min-h-11 items-center gap-2.5 rounded-[8px] px-3.5 lg:min-h-[38px]";
+  return (
+    <section aria-labelledby="profile-languages">
+      <h2 id="profile-languages" className="text-base font-semibold">
+        {t("languagesHeading")}
+      </h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {PRESET_LANGUAGES.map((language) => {
+          const on = selected.includes(language);
+          return (
+            <li key={language}>
+              <button
+                type="button"
+                aria-pressed={on}
+                // Disabling it would drop the keyboard focus on every change.
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                  if (!busy) onToggle(language);
+                }}
+                className={`${chip} cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  on
+                    ? "border-transparent bg-accent-soft hover:border-accent-text"
+                    : "bg-surface hover:border-border-strong"
+                }`}
+              >
+                <Icon
+                  name={on ? "check" : "plus"}
+                  size={16}
+                  className={on ? "text-accent-text" : "text-muted-foreground"}
+                />
+                {t("languageOption", { value: language })}
+              </button>
+            </li>
+          );
+        })}
+        {others.map((language) => (
+          <li key={language} className={`${chip} bg-accent-soft`}>
+            <Icon name="check" size={16} className="text-accent-text" />
+            {language}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2.5 text-sm text-pretty text-muted-foreground">
+        {t("languagesHint")}
+      </p>
+    </section>
+  );
 }
 
 export function ProfileCourses({
@@ -128,72 +165,72 @@ export function ProfileCourses({
   const tCourses = useTranslations("StudentCourses");
   const some = courses.length > 0;
   return (
-    <ProfileSection
+    <section
       id="asignaturas"
-      headingId="courses-section-heading"
-      title={t("coursesSectionTitle")}
-      lead={
-        some
-          ? t("coursesSummaryCount", { count: courses.length })
-          : t("coursesSummaryEmpty")
-      }
+      aria-labelledby="courses-section-heading"
+      className="scroll-mt-6"
     >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 id="courses-section-heading" className="text-base font-semibold">
+          {t("coursesSectionTitle")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {some
+            ? t("coursesSummaryCount", { count: courses.length })
+            : t("coursesSummaryEmpty")}
+        </p>
+      </div>
       {some ? (
-        <ul className="-mt-3 mb-4 divide-y border-b">
+        <ul className="mt-2 mb-4 divide-y border-b">
           {courses.map((course) => (
-            <li
-              key={course.courseId}
-              className="flex items-baseline justify-between gap-4 py-3"
-            >
-              <div className="min-w-0 wrap-anywhere">
-                <p className="font-semibold">
-                  {course.title ?? tCourses("unavailableFallbackTitle")}
-                </p>
-                <p className="flex flex-wrap items-center gap-x-2 font-data text-sm text-muted-foreground">
-                  {course.code}
-                  {course.available ? null : (
-                    <span className="rounded-sm bg-status-conditional-bg px-1.5 text-xs font-semibold text-status-conditional">
-                      {tCourses("unavailableBadge")}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <p className="shrink-0 font-data text-sm text-muted-foreground max-sm:max-w-24 max-sm:text-right">
-                {course.creditsValue && course.creditsSystem
-                  ? tCourses("creditsAmount", {
-                      value: course.creditsValue.replace(".", ","),
-                      system: course.creditsSystem,
-                    })
-                  : t("coursesSummaryNoCredits")}
-              </p>
+            <li key={course.courseId}>
+              <Link
+                href={`/estudiante/plan?${new URLSearchParams({ asignatura: course.courseId })}`}
+                className="flex min-h-16 items-center justify-between gap-4 rounded-sm py-2.5 hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="min-w-0 leading-normal wrap-anywhere">
+                  <span className="block font-medium">
+                    {course.title ?? tCourses("unavailableFallbackTitle")}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+                    {[
+                      course.creditsValue && course.creditsSystem
+                        ? tCourses("creditsAmount", {
+                            value: course.creditsValue.replace(".", ","),
+                            system: course.creditsSystem,
+                          })
+                        : t("coursesSummaryNoCredits"),
+                      course.code,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    {course.available ? null : (
+                      <span className="rounded-sm bg-status-conditional-bg px-1.5 text-xs font-semibold text-status-conditional">
+                        {tCourses("unavailableBadge")}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <Icon
+                  name="arrow"
+                  size={16}
+                  className="shrink-0 text-muted-foreground"
+                />
+              </Link>
             </li>
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Button asChild variant={some ? "outline" : "default"}>
-          <Link href="/estudiante/asignaturas">
-            {some ? t("coursesSummaryEditCta") : t("coursesSummaryChooseCta")}
-          </Link>
-        </Button>
-        {some ? (
-          <>
-            <Link
-              href="/estudiante/comparar"
-              className={`text-sm ${TOUCH_LINK_CLASS}`}
-            >
-              {t("nextCompareLink")}
-            </Link>
-            <Link
-              href="/estudiante/analisis"
-              className={`text-sm ${TOUCH_LINK_CLASS}`}
-            >
-              {t("nextAnalysisLink")}
-            </Link>
-          </>
-        ) : null}
-      </div>
-    </ProfileSection>
+      <Button
+        asChild
+        variant={some ? "outline" : "default"}
+        className={some ? "" : "mt-3"}
+      >
+        <Link href="/estudiante/asignaturas">
+          {some ? t("coursesSummaryEditCta") : t("coursesSummaryChooseCta")}
+        </Link>
+      </Button>
+    </section>
   );
 }
 
@@ -201,11 +238,11 @@ export function ProfileCourses({
 export function PrivacySection({ children }: { children?: ReactNode }) {
   const t = useTranslations("StudentContext");
   return (
-    <ProfileSection headingId="profile-privacy" title={t("privacyTitle")}>
+    <SettingsSection headingId="profile-privacy" title={t("privacyTitle")}>
       <p className="max-w-[62ch] text-pretty text-muted-foreground">
         {t("privacyBody")}
       </p>
       {children}
-    </ProfileSection>
+    </SettingsSection>
   );
 }

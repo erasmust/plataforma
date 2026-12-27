@@ -11,18 +11,6 @@ export const STATUS_TEXT: Record<CellStatus, string> = {
   fallido: "text-status-unconfirmed",
 };
 
-/** Soft background and border of a matrix cell (canvas Main). */
-export const STATUS_CELL: Record<CellStatus, string> = {
-  recomendada: "border-status-recommended-border bg-status-recommended-bg",
-  condicional: "border-status-conditional-border bg-status-conditional-bg",
-  sin_evaluar: "border-status-not-evaluated-border bg-status-not-evaluated-bg",
-  sin_cubrir:
-    "border-dashed border-status-not-evaluated-border bg-status-not-evaluated-bg",
-  sin_analisis: "border-dashed border-border-strong bg-transparent",
-  analizando: "border-status-not-evaluated-border bg-status-not-evaluated-bg",
-  fallido: "border-status-unconfirmed-border bg-status-unconfirmed-bg",
-};
-
 const PATHS: Record<CellStatus | "a_revisar", React.ReactNode> = {
   recomendada: (
     <>
@@ -110,28 +98,6 @@ export function ProposalMark() {
       <path
         d="M2 3a3 3 0 0 1 3-3h15l8 8v31l-13-8.4L2 39z"
         fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-/** Brand bookmark of the canvas tabs: action and art colours when in focus. */
-export function TabBookmark({ on, size = 11 }: { on: boolean; size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={Math.round((size * 40) / 30)}
-      viewBox="0 0 30 40"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <path
-        d="M2 3a3 3 0 0 1 3-3h15l8 8v31l-13-8.4L2 39z"
-        style={{ fill: on ? "var(--action)" : "var(--border-strong)" }}
-      />
-      <path
-        d="M20 0l8 8h-5.5A2.5 2.5 0 0 1 20 5.5z"
-        style={{ fill: on ? "var(--art)" : "var(--brand-border)" }}
       />
     </svg>
   );

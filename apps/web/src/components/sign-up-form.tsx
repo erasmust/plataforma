@@ -57,7 +57,11 @@ export function SignUpForm() {
         summary: t("SignUp.passwordRequirements"),
         fields: { password: t("SignUp.passwordTooLong") },
       });
-    } else if (error.code === "INVALID_EMAIL") {
+    } else if (
+      // The address is the only field the server can find malformed.
+      error.code === "INVALID_EMAIL" ||
+      error.code === "VALIDATION_ERROR"
+    ) {
       setErrors({
         summary: t("SignUp.invalidEmailSummary"),
         fields: { email: t("SignUp.invalidEmailField") },
@@ -117,7 +121,7 @@ export function SignUpForm() {
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t("SignUp.submitting") : t("SignUp.submit")}
         </Button>
-        <p className="flex flex-wrap items-center gap-x-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
           <span>{t("SignUp.haveAccount")}</span>
           <AuthLink href="/entrar">{t("SignUp.signInLink")}</AuthLink>
         </p>

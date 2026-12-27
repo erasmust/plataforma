@@ -1,46 +1,82 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
+import { DestinationArt } from "../../_home/destination-art";
+import { Icon } from "../../_home/icons";
+import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
 import { DestinationInterestToggle } from "../destination-interest-toggle";
-import type { ExplorerOutside, ExplorerRow, ExplorerView } from "./explorer";
 import {
+  type ExplorerOutside,
+  type ExplorerRow,
+  type ExplorerSort,
+  type ExplorerView,
+  sortHref,
+} from "./explorer";
+import { RevealLink } from "./explorer-keys";
+import {
+  buttonClass,
   CompareTick,
+  CreditTicks,
   Figure,
   FitStatus,
-  Status,
+  quietButton,
   targetLink,
 } from "./explorer-parts";
 import type { CourseFit } from "./fit";
 
 /**
- * The results of the Explorer (M6-20): analysed destinations against the
- * chosen courses, destinations still without an analysis and the ones the
+ * The results of the Explorer (M6-20, M6-25): analysed destinations against
+ * the chosen courses, destinations still without an analysis and the ones the
  * search leaves out, each in its own block.
  *
  * It is one native table at every width. On a phone the same rows are laid
  * out as cards, so nothing is written twice for assistive technology.
+ * With the detail beside it (`dest` container) it keeps the essential.
  */
 
-async function DestinationLink({ row }: { row: ExplorerRow }) {
+const list = new Intl.ListFormat("es", { type: "conjunction" });
+
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+function Thumb({ name, quiet = false }: { name: string; quiet?: boolean }) {
+  return (
+    <span
+      className={`h-11 w-[52px] shrink-0 overflow-hidden rounded-[5px] md:h-10 [&_svg]:size-5 md:@max-[860px]/dest:hidden ${quiet ? "opacity-75 saturate-[.35]" : ""}`}
+    >
+      <DestinationArt name={name} />
+    </span>
+  );
+}
+
+async function DestinationLink({
+  row,
+  quiet,
+}: {
+  row: ExplorerRow;
+  quiet?: boolean;
+}) {
   const t = await getTranslations("StudentExplorer");
   return (
     <Link
       href={row.href}
+      id={`destino-${row.id}`}
       scroll={false}
       data-destination-row=""
       data-select=""
       data-sheet=""
       aria-current={row.selected ? "true" : undefined}
-      className="group flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className={`group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-sm ${FOCUS}`}
     >
-      <span className="text-base leading-snug font-semibold [overflow-wrap:anywhere] text-foreground underline-offset-4 group-hover:underline">
-        {row.name}
-      </span>
-      <span className="text-xs text-muted-foreground">
-        {row.country}
-        {" · "}
-        {row.status === "sin_oferta"
-          ? t("noOfferShort")
-          : t("places", { count: row.places })}
+      <Thumb name={row.name} quiet={quiet} />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-base leading-snug font-semibold wrap-break-word text-foreground underline-offset-4 group-hover:underline max-md:text-[17px] md:@max-[720px]/dest:text-sm">
+          {row.name}
+        </span>
+        <span className="text-xs text-muted-foreground md:@max-[720px]/dest:sr-only">
+          {row.country}
+          {row.status === "sin_oferta" ? ` · ${t("noOfferShort")}` : null}
+        </span>
       </span>
     </Link>
   );
@@ -50,42 +86,90 @@ function RowHead({
   row,
   view,
   path,
+  quiet,
 }: {
   row: ExplorerRow;
   view: ExplorerView;
   path: string;
+  quiet?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 max-md:flex-row-reverse">
       <CompareTick row={row} query={view.query} path={path} />
-      <DestinationLink row={row} />
-      <DestinationInterestToggle
-        destinationInstitutionId={row.id}
-        offerId={row.offerId}
-        interestId={row.interestId}
-        appearance="bookmark"
-        destination={row.name}
-      />
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <DestinationLink row={row} quiet={quiet} />
+        <span className="md:@max-[720px]/dest:hidden">
+          <DestinationInterestToggle
+            destinationInstitutionId={row.id}
+            offerId={row.offerId}
+            interestId={row.interestId}
+            appearance="bookmark"
+            destination={row.name}
+          />
+        </span>
+      </div>
     </div>
   );
 }
 
-async function GuidesLine({ row }: { row: ExplorerRow }) {
-  if (!row.coverage) return null;
+const headCell =
+  "border-b px-2 pt-2 pb-2.5 text-left align-top text-sm md:@max-[860px]/dest:px-1.5 md:@max-[860px]/dest:text-[13px] font-semibold text-foreground";
+const cell =
+  "md:border-b md:px-2 md:@max-[860px]/dest:px-1.5 md:py-1.5 md:align-middle";
+/** Columns that go when there is no room for them. */
+const PLACES = "md:@max-[900px]/dest:hidden";
+const STAY = "@max-[1020px]/dest:hidden";
+
+/** Heading of a column: a link that orders by it or turns it round. */
+async function SortHead({
+  sort,
+  view,
+  path,
+  className = "",
+  children,
+  note,
+}: {
+  sort: ExplorerSort;
+  view: ExplorerView;
+  path: string;
+  className?: string;
+  children: ReactNode;
+  note?: ReactNode;
+}) {
   const t = await getTranslations("StudentExplorer");
+  const { query } = view;
+  const on = query.sort === sort;
+  // Names go up from A; every other column goes down from the most.
+  const up = (sort === "nombre") !== query.reversed;
   return (
-    <span className="text-xs text-muted-foreground">
-      {t("guides", {
-        withContents: row.coverage.withContents,
-        total: row.coverage.total,
-      })}
-    </span>
+    <th
+      scope="col"
+      aria-sort={on ? (up ? "ascending" : "descending") : undefined}
+      className={`${headCell} ${className}`}
+    >
+      {/* On a phone the heading is only heard; «Buscar y filtrar» orders. */}
+      <span className="md:hidden">{children}</span>
+      <Link
+        href={sortHref(path, query, sort)}
+        scroll={false}
+        replace
+        className={`group inline-flex max-md:hidden min-h-6 max-w-full items-start gap-1 rounded-sm underline-offset-4 hover:underline ${FOCUS}`}
+      >
+        <span className="sr-only">{t("sortBy")} </span>
+        <span className="line-clamp-3 min-w-0 wrap-break-word">{children}</span>
+        {on ? (
+          <Icon
+            name="chevron"
+            size={14}
+            strokeWidth={2}
+            className={`mt-[3px] shrink-0 text-muted-foreground ${up ? "rotate-180" : ""}`}
+          />
+        ) : null}
+      </Link>
+      {note}
+    </th>
   );
 }
-
-const headCell =
-  "border-b px-2 py-2 text-left align-bottom text-xs font-semibold text-foreground";
-const cell = "md:border-b md:px-2 md:py-2 md:align-middle";
 
 export async function FitTable({
   rows,
@@ -100,7 +184,9 @@ export async function FitTable({
 }) {
   const t = await getTranslations("StudentExplorer");
   const { courses } = fit;
-  const inStudy = view.query.filters.includes("estudio");
+  const { query } = view;
+  const inStudy = query.filters.includes("estudio");
+  const sorted = { view, path };
   return (
     <div className="md:overflow-x-auto md:border-t">
       <table
@@ -109,26 +195,46 @@ export async function FitTable({
       >
         <thead className="sr-only md:not-sr-only md:table-header-group">
           <tr>
-            <th
-              scope="col"
-              className={`${headCell} md:sticky md:left-0 md:z-10 md:min-w-60 md:bg-background md:pl-11`}
+            <SortHead
+              {...sorted}
+              sort="nombre"
+              className="md:sticky md:left-0 md:z-10 md:bg-surface md:pl-9"
             >
               {t("columnDestination")}
-            </th>
-            {courses.map((c) => (
-              <th
-                key={c.courseId}
-                scope="col"
-                className={`${headCell} md:min-w-[6.5rem]`}
-              >
-                {c.title || c.code || t("ruleCourseUnnamed")}
-              </th>
-            ))}
-            <th scope="col" className={`${headCell} md:min-w-[6.5rem]`}>
-              {t("columnCredits")}
-            </th>
-            <th scope="col" className={`${headCell} md:min-w-[8.5rem]`}>
-              {t("columnStatus")}
+            </SortHead>
+            {courses.map((c) => {
+              const must = query.must.includes(c.courseId);
+              return (
+                <SortHead
+                  key={c.courseId}
+                  {...sorted}
+                  sort={`asignatura:${c.courseId}`}
+                  className={`${must ? "bg-accent-soft" : ""}`}
+                  note={
+                    must ? (
+                      <span className="block text-xs font-medium text-accent-text">
+                        {t("mustMark")}
+                      </span>
+                    ) : null
+                  }
+                >
+                  {c.title || c.code || t("ruleCourseUnnamed")}
+                </SortHead>
+              );
+            })}
+            <SortHead {...sorted} sort="recomendados">
+              {t.rich("columnCreditsShort", {
+                more: (chunks) => <span className="sr-only">{chunks}</span>,
+              })}
+            </SortHead>
+            <SortHead {...sorted} sort="plazas" className={PLACES}>
+              {t("placesLabel")}
+            </SortHead>
+            <th
+              scope="col"
+              className={`${headCell} font-normal text-muted-foreground ${STAY}`}
+            >
+              {t("columnStay")}
             </th>
           </tr>
         </thead>
@@ -140,18 +246,23 @@ export async function FitTable({
               row.analysis.kind === "fallido";
             const outdated = fit.outdated.get(row.id);
             const tone = row.selected ? "md:bg-accent-soft" : "";
+            const stay = [
+              row.months ? t("months", { months: row.months }) : null,
+              row.languages.join(" / ") || null,
+            ];
             return (
               <tr
                 key={row.id}
-                className={`grid grid-cols-2 gap-x-4 rounded-lg border bg-surface px-2 py-2 md:table-row md:bg-transparent ${row.selected ? "border-action" : ""}`}
+                data-glide={row.id}
+                className={`grid grid-cols-5 gap-x-1.5 rounded-lg border bg-surface px-3.5 pt-3 pb-2.5 md:table-row md:bg-transparent ${row.selected ? "border-action" : ""}`}
               >
                 <th
                   scope="row"
-                  className={`col-span-full text-left font-normal ${cell} md:sticky md:left-0 md:z-10 md:pr-0 md:pl-0 ${row.selected ? "md:bg-accent-soft" : "md:bg-background"}`}
+                  className={`col-span-full text-left font-normal ${cell} md:sticky md:left-0 md:z-10 md:pr-0 md:pl-0 ${row.selected ? "md:bg-accent-soft" : "md:bg-surface"}`}
                 >
                   <RowHead row={row} view={view} path={path} />
                   {inStudy && row.notes ? (
-                    <p className="px-3 pb-2 text-xs text-pretty text-ink-2 md:pl-11">
+                    <p className="pb-1 text-xs text-pretty text-ink-2 md:pl-9">
                       {row.notes}
                     </p>
                   ) : null}
@@ -159,9 +270,9 @@ export async function FitTable({
                 {(waiting || outdated) && courses.length ? (
                   <td
                     colSpan={courses.length}
-                    className={`col-span-full px-3 py-2 text-sm text-pretty text-ink-2 ${cell} ${tone}`}
+                    className={`col-span-full py-2 text-sm text-pretty text-muted-foreground ${cell} ${tone}`}
                   >
-                    <span className="block md:max-w-[22rem]">
+                    <span className="block max-w-[56ch]">
                       {outdated
                         ? t("outdated", { kind: row.analysis.kind })
                         : t("waiting", { kind: row.analysis.kind })}
@@ -180,11 +291,11 @@ export async function FitTable({
                     return (
                       <td
                         key={c.courseId}
-                        className={`flex min-w-0 flex-col px-3 py-1.5 md:table-cell ${cell} ${tone}`}
+                        className={`flex min-w-0 flex-col py-1.5 md:table-cell ${cell} ${tone || (query.must.includes(c.courseId) ? "md:bg-accent-soft" : "")}`}
                       >
                         <span
                           aria-hidden="true"
-                          className="line-clamp-2 text-xs text-muted-foreground md:hidden"
+                          className="truncate text-xs text-muted-foreground md:hidden"
                         >
                           {title}
                         </span>
@@ -192,31 +303,48 @@ export async function FitTable({
                           <FitStatus
                             cell={fitCell}
                             course={title}
+                            credits={c.credits}
                             destination={row.name}
+                            compact
                           />
                         ) : null}
                       </td>
                     );
                   })
                 )}
-                <td
-                  className={`col-start-1 mx-3 mt-1 border-t pt-2 pb-1 md:mx-0 md:border-t-0 ${cell} ${tone}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="block text-xs text-muted-foreground md:hidden"
-                  >
-                    {t("columnCredits")}
-                  </span>
+                <td className={`col-span-3 self-center pt-2 ${cell} ${tone}`}>
                   <Figure row={row} />
                 </td>
                 <td
-                  className={`col-start-2 mx-3 mt-1 border-t pt-2 pb-1 md:mx-0 md:border-t-0 ${cell} ${tone}`}
+                  className={`col-span-2 self-center pt-2 text-sm max-md:text-right ${cell} ${tone} ${PLACES}`}
                 >
-                  <span className="flex flex-col gap-0.5">
-                    <Status status={row.status} />
-                    <GuidesLine row={row} />
-                  </span>
+                  {row.status === "sin_oferta" ? (
+                    <span className="text-muted-foreground">
+                      {t("noOfferShort")}
+                    </span>
+                  ) : (
+                    <>
+                      {row.places}
+                      <span className="text-muted-foreground md:sr-only">
+                        {" "}
+                        {t("placesWord", { count: row.places })}
+                      </span>
+                    </>
+                  )}
+                </td>
+                <td className={`max-md:hidden text-sm ${cell} ${tone} ${STAY}`}>
+                  {stay.some(Boolean) ? (
+                    <span className="flex flex-col">
+                      <span>{stay[0] ?? t("unknown")}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {stay[1] ?? t("unknown")}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {t("unknown")}
+                    </span>
+                  )}
                 </td>
               </tr>
             );
@@ -240,28 +368,29 @@ export async function UnanalyzedList({
   const t = await getTranslations("StudentExplorer");
   const inStudy = view.query.filters.includes("estudio");
   return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <h3 className="font-display text-md font-semibold text-foreground">
-          {t("unanalyzedTitle", { count: rows.length })}
-        </h3>
-        <p className="text-sm text-pretty text-muted-foreground">
-          {t("unanalyzedBody")}
-        </p>
-      </div>
+    <div>
+      <h3 className="pb-2.5 text-sm font-semibold text-foreground">
+        {t("unanalyzedTitle")}{" "}
+        <span className="ml-1 text-xs font-normal text-muted-foreground">
+          {rows.length}
+        </span>
+      </h3>
       <div
         data-explorer-list=""
-        className="max-h-[min(58dvh,27rem)] overflow-y-auto overscroll-contain border-y [scrollbar-gutter:stable]"
+        className="max-h-[min(58dvh,27rem)] overflow-y-auto overscroll-contain border-y"
       >
         <ul aria-label={t("unanalyzedLabel")} className="flex flex-col">
           {rows.map((row) => (
             <li
               key={row.id}
-              className={`grid items-center gap-x-6 border-b py-1.5 last:border-b-0 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)] ${row.selected ? "bg-accent-soft" : ""}`}
+              className={`grid items-center gap-x-6 border-b py-1.5 last:border-b-0 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_auto] ${row.selected ? "bg-accent-soft" : ""}`}
             >
-              <RowHead row={row} view={view} path={path} />
-              <div className="px-3 pb-1 text-sm text-pretty text-ink-2 md:p-0">
+              <RowHead row={row} view={view} path={path} quiet />
+              <div className="py-1 text-sm text-pretty text-muted-foreground">
                 <p>
+                  <strong className="font-semibold text-foreground">
+                    {t("unanalyzedLead")}
+                  </strong>{" "}
                   {row.analysis.kind === "sin_analisis"
                     ? t("unanalyzedShort", { reason: row.analysis.reason })
                     : null}
@@ -270,10 +399,16 @@ export async function UnanalyzedList({
                   <p className="text-xs">{row.notes}</p>
                 ) : null}
               </div>
-              <div className="flex flex-col gap-0.5 px-3 pb-2 md:p-0 md:pr-3">
-                <Status status={row.status} />
-                <GuidesLine row={row} />
-              </div>
+              {row.status === "sin_oferta" ? null : (
+                <div className="flex flex-wrap items-center gap-x-2 pb-1 md:max-w-56 md:justify-end md:p-0 md:pr-1.5">
+                  <ReanalyzeButton
+                    destinationId={row.id}
+                    currentId={null}
+                    destination={row.name}
+                    short
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -285,22 +420,32 @@ export async function UnanalyzedList({
 /** What the search and the filters leave out, always with the reason. */
 export async function OutsideList({
   outside,
+  fit,
 }: {
   outside: readonly ExplorerOutside[];
+  fit: CourseFit;
 }) {
   const t = await getTranslations("StudentExplorer");
+  const titles = new Map(
+    fit.courses.map((c) => [
+      c.courseId,
+      c.title || c.code || t("ruleCourseUnnamed"),
+    ]),
+  );
   const counts = new Map<ExplorerOutside["reasons"][number], number>();
   for (const { reasons } of outside)
     for (const reason of reasons)
       counts.set(reason, (counts.get(reason) ?? 0) + 1);
   return (
-    <details className="group border-y py-1">
-      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+    <details className="group border-b">
+      <summary
+        className={`flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-sm py-2.5 [&::-webkit-details-marker]:hidden ${FOCUS}`}
+      >
         <span className="flex min-w-0 flex-col">
-          <span className="text-base font-semibold text-foreground">
+          <span className="text-sm font-semibold text-foreground">
             {t("outsideTitle", { count: outside.length })}
           </span>
-          <span className="text-sm text-pretty text-muted-foreground">
+          <span className="text-xs text-pretty text-muted-foreground">
             {[...counts]
               .map(([reason, count]) =>
                 t("outsideCount", {
@@ -311,28 +456,69 @@ export async function OutsideList({
               .join(" · ")}
           </span>
         </span>
-        <span className="text-sm font-medium text-accent-text underline underline-offset-4">
+        <span className={`${buttonClass} ${quietButton}`}>
           <span className="group-open:hidden">{t("outsideShow")}</span>
           <span className="hidden group-open:inline">{t("outsideHide")}</span>
         </span>
       </summary>
-      <ul className="flex flex-col pb-2">
+      <ul>
         {outside.map((row) => (
           <li
             key={row.id}
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 border-t py-2.5 text-sm"
+            className="grid items-center gap-x-6 border-t py-1.5 text-sm md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]"
           >
-            <Link href={row.href} className={targetLink}>
-              {row.name}
-            </Link>
-            <span className="text-pretty text-ink-2">
+            <RevealLink
+              href={row.href}
+              className={`group/row flex min-h-11 min-w-0 items-center gap-2.5 rounded-sm ${FOCUS}`}
+            >
+              <Thumb name={row.name} quiet />
+              <span className="flex min-w-0 flex-col">
+                <span className="font-semibold [overflow-wrap:anywhere] text-ink-2 underline-offset-4 group-hover/row:underline">
+                  {row.name}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {row.country}
+                </span>
+              </span>
+            </RevealLink>
+            <span className="text-pretty text-status-unconfirmed">
               {row.reasons
-                .map((reason) => t("outsideReason", { reason }))
+                .map((reason) =>
+                  reason === "sin_asignatura"
+                    ? t("outsideCourses", {
+                        courses: list.format(
+                          row.lackedCourses.map((id) => titles.get(id) ?? id),
+                        ),
+                      })
+                    : t("outsideReason", { reason }),
+                )
                 .join(" · ")}
             </span>
           </li>
         ))}
       </ul>
     </details>
+  );
+}
+
+/** What the bars of a cell mean. */
+export async function Legend() {
+  const t = await getTranslations("StudentExplorer");
+  const entry = "inline-flex items-center gap-2";
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+      <li className={entry}>
+        <CreditTicks credits="1" status="recomendada" />
+        {t("legendRecommended")}
+      </li>
+      <li className={entry}>
+        <CreditTicks credits="1" status="condicional" />
+        {t("legendConditional")}
+      </li>
+      <li className={entry}>
+        <CreditTicks credits="1" status="sin_evaluar" />
+        {t("legendUnknown")}
+      </li>
+    </ul>
   );
 }

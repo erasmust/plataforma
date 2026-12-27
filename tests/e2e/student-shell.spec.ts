@@ -38,27 +38,67 @@ test.describe("student frame (M6-02)", () => {
     const links = [
       ["Inicio", "/estudiante"],
       ["Destinos", "/estudiante/comparar"],
-      ["Plan de estudios", "/estudiante/asignaturas"],
+      ["Plan de estudios", "/estudiante/plan"],
+      ["Tu semestre", "/estudiante/plan"],
+      ["Asignaturas", "/estudiante/asignaturas"],
       ["Motor de equivalencias", "/estudiante/analisis"],
       ["Mis propuestas", "/estudiante/propuestas"],
       ["Documentos", "/estudiante/documentos"],
       ["Calendario", "/estudiante/plazos"],
-      ["Fuentes", "/catalogo"],
+      ["Fuentes", "/estudiante/fuentes"],
     ] as const;
+    // The pages of a section show while it is open, and only then.
+    const tools = [
+      "Tu semestre",
+      "Asignaturas",
+      "Motor de equivalencias",
+      "Mis propuestas",
+      "Documentos",
+    ];
+    const pages = [
+      ["Tabla", "/estudiante/comparar"],
+      ["Mapa", "/estudiante/comparar/mapa"],
+      ["Guardados", "/estudiante/comparar/guardados"],
+      ["Comparar", "/estudiante/comparar/frente-a-frente"],
+    ] as const;
+    await expect(nav.getByRole("link")).toHaveText(
+      links.map(([name]) => name).filter((name) => !tools.includes(name)),
+    );
+    await nav.getByRole("link", { name: "Plan de estudios" }).click();
+    await expectPath(page, "/estudiante/plan");
     await expect(nav.getByRole("link")).toHaveText(links.map(([name]) => name));
     for (const [name, path] of links) {
       const link = nav.getByRole("link", { name, exact: true });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", path);
     }
+    await nav.getByRole("link", { name: "Destinos", exact: true }).click();
+    for (const [name, path] of pages) {
+      const link = nav.getByRole("link", { name, exact: true });
+      await link.click();
+      await expectPath(page, path);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(
+        nav.getByRole("link", { name: "Destinos", exact: true }),
+      ).toHaveAttribute("aria-current", "true");
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+    await nav.getByRole("link", { name: "Plan de estudios" }).click();
+    await expectPath(page, "/estudiante/plan");
     for (const name of ["Mensajes", "Histórico", "Becas y costes", "Erasmo"]) {
       await expect(page.getByRole("link", { name })).toHaveCount(0);
     }
 
     // Without a saved profile the sidebar asks for it and invents nothing.
-    await expect(page.getByRole("link", { name: /Tu perfil/ })).toContainText(
-      "Complétalo para empezar",
-    );
+    const account = page.getByRole("button", { name: /^Tu cuenta/ });
+    await account.click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Tu cuenta" })
+        .getByRole("link", { name: /^Tu perfil/ }),
+    ).toContainText("Complétalo para empezar");
+    await page.keyboard.press("Escape");
+    await expect(account).toBeFocused();
 
     // The student area has its own frame: one main landmark, no public header.
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -123,7 +163,9 @@ test.describe("student frame (M6-02)", () => {
     await expect(html).not.toHaveAttribute("data-theme", /.+/);
     // People click the visible label; the radio itself is visually hidden.
     const theme = page.getByRole("group", { name: "Tema" });
+    const account = page.getByRole("button", { name: /^Tu cuenta/ });
 
+    await account.click();
     await theme.getByText("Oscuro").click();
     await expect(html).toHaveAttribute("data-theme", "dark");
     // The theme attribute changes before the search button finishes fading.
@@ -132,6 +174,7 @@ test.describe("student frame (M6-02)", () => {
 
     await page.reload();
     await expect(html).toHaveAttribute("data-theme", "dark");
+    await account.click();
     await expect(page.getByRole("radio", { name: "Oscuro" })).toBeChecked();
 
     await theme.getByText("Sistema").click();
@@ -161,7 +204,12 @@ test.describe("student frame (M6-02)", () => {
 
     // Choosing the current route does not change the pathname.
     await page.keyboard.press("Enter");
+    // Logo, account and then the sections.
     await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(
+      menu.getByRole("button", { name: /^Tu cuenta/ }),
+    ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       menu.getByRole("link", { name: "Inicio", exact: true }),
@@ -170,7 +218,10 @@ test.describe("student frame (M6-02)", () => {
     await expect(menu).toBeHidden();
     await expect(open).toBeFocused();
 
-    await page.getByRole("button", { name: "Abrir menú" }).click();
+    await open.click();
+    await menu.getByRole("link", { name: "Plan de estudios" }).click();
+    await expectPath(page, "/estudiante/plan");
+    await open.click();
     await menu.getByRole("link", { name: "Mis propuestas" }).click();
     await expectPath(page, "/estudiante/propuestas");
     await expect(menu).toBeHidden();
@@ -194,7 +245,7 @@ test.describe("student frame (M6-02)", () => {
     await page.goto("/estudiante/propuestas");
 
     const trigger = page.getByRole("button", {
-      name: /Busca asignatura, destino o sección/,
+      name: /Buscar asignatura, destino o sección/,
     });
     await trigger.click();
     const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
@@ -206,7 +257,7 @@ test.describe("student frame (M6-02)", () => {
     await expect(
       palette.getByRole("option", { name: "Destinos" }),
     ).toBeVisible();
-    await expect(palette.getByRole("option")).toHaveCount(10);
+    await expect(palette.getByRole("option")).toHaveCount(17);
     // An opacity transition made the section heading fail contrast mid-entry.
     await expect(palette).not.toHaveCSS("transition-property", /opacity|all/);
     await expectNoAxeViolations(page);
@@ -216,7 +267,8 @@ test.describe("student frame (M6-02)", () => {
       ["Asignaturas de origen", "Plan de estudios"],
       ["seleccion", "Plan de estudios"],
       ["plazos", "Calendario"],
-      ["catalogo", "Fuentes"],
+      ["catalogo", "Catálogo"],
+      ["citas", "Fuentes"],
       ["analisis", "Motor de equivalencias"],
     ] as const) {
       await input.fill(query);
@@ -253,6 +305,38 @@ test.describe("student frame (M6-02)", () => {
     await expectPath(page, "/estudiante/analisis");
   });
 
+  test("a menu opened before the page is ready stays open", async ({
+    page,
+  }) => {
+    await signUpAndVerify(page, newEmail());
+    let release = () => {};
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/_next/static/**/*.js*", async (route) => {
+      await ready;
+      await route.continue();
+    });
+    await page.goto("/estudiante", { waitUntil: "commit" });
+    const account = page.getByRole("button", { name: /^Tu cuenta/ });
+    await account.click();
+    const menu = page.getByRole("dialog", { name: "Tu cuenta" });
+    await expect(menu).toBeVisible();
+    release();
+    // React has arrived once it knows the button.
+    await expect
+      .poll(() =>
+        account.evaluate((el) =>
+          Object.keys(el).some((key) => key.startsWith("__reactProps")),
+        ),
+      )
+      .toBe(true);
+    await page.waitForLoadState("networkidle");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  });
+
   test("the five sections work by keyboard from the sidebar and the palette", async ({
     page,
   }) => {
@@ -261,7 +345,7 @@ test.describe("student frame (M6-02)", () => {
     const nav = page.getByRole("navigation", { name: "Principal" });
     for (const [current, next, path] of [
       ["Inicio", "Destinos", "/estudiante/comparar"],
-      ["Destinos", "Plan de estudios", "/estudiante/asignaturas"],
+      ["Comparar", "Plan de estudios", "/estudiante/plan"],
       ["Documentos", "Calendario", "/estudiante/plazos"],
     ] as const) {
       await nav.getByRole("link", { name: current, exact: true }).focus();
@@ -270,7 +354,11 @@ test.describe("student frame (M6-02)", () => {
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
       await expectPath(page, path);
-      await expect(link).toHaveAttribute("aria-current", "page");
+      // Its first page, listed below it, is the page itself.
+      await expect(link).toHaveAttribute(
+        "aria-current",
+        next === "Calendario" ? "page" : "true",
+      );
     }
     await page.keyboard.press("ControlOrMeta+k");
     const input = page.getByRole("combobox", {
@@ -279,7 +367,7 @@ test.describe("student frame (M6-02)", () => {
     await expect(input).toBeFocused();
     await input.fill("fuentes");
     await page.keyboard.press("Enter");
-    await expectPath(page, "/catalogo");
+    await expectPath(page, "/estudiante/fuentes");
   });
 });
 
@@ -293,6 +381,7 @@ test.describe("one frame for the whole student product", () => {
     const heading = page.getByRole("main").getByRole("heading", { level: 1 });
     for (const path of [
       "/estudiante/comparar",
+      "/estudiante/plan",
       "/estudiante/asignaturas",
       "/estudiante/analisis",
       "/estudiante/propuestas",
@@ -307,16 +396,23 @@ test.describe("one frame for the whole student product", () => {
       await expect(page.getByRole("banner")).toHaveCount(0);
       await expect(heading).toBeVisible();
       // The page itself, not its title: an empty state can be a padded card.
-      const content = page.locator("main > div > div:last-child > :visible");
-      expect((await content.first().boundingBox())?.x, path).toBe(280);
+      const content = page.locator(
+        "main > div > div:last-child > :visible, main > div > h1",
+      );
+      // Settings are a narrower column in the middle, as in the design (M6-25).
+      expect((await content.first().boundingBox())?.x, path).toBe(
+        path === "/cuenta/seguridad" ? 388 : 272,
+      );
     }
 
     const logo = page.getByRole("link", { name: "erasmust, ir al inicio" });
-    expect((await logo.boundingBox())?.x).toBe(12);
-    const security = page.getByRole("link", { name: "Seguridad de la cuenta" });
+    expect((await logo.boundingBox())?.x).toBe(10);
+    await page.getByRole("button", { name: /^Tu cuenta/ }).click();
+    const security = page.getByRole("link", { name: "Ajustes" });
     await expect(security).toHaveAttribute("aria-current", "page");
-    await expect(heading).toHaveText("Seguridad de la cuenta");
+    await expect(heading).toHaveText("Ajustes");
     await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
     for (const width of [1440, 1024, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await expect
@@ -373,7 +469,7 @@ test.describe("one frame for the whole student product", () => {
     }
     for (const [path, title] of [
       ["/catalogo", "Catálogo público"],
-      ["/cuenta/seguridad", "Seguridad de la cuenta"],
+      ["/cuenta/seguridad", "Ajustes"],
     ] as const) {
       await page.goto(path);
       await expect(
@@ -406,14 +502,17 @@ test.describe("student navigation on a small touch screen", () => {
     await expect(bar.getByRole("link")).toHaveCount(4);
     for (const [name, path] of [
       ["Destinos", "/estudiante/comparar"],
-      ["Plan de estudios", "/estudiante/asignaturas"],
+      ["Plan de estudios", "/estudiante/plan"],
       ["Calendario", "/estudiante/plazos"],
       ["Inicio", "/estudiante"],
     ] as const) {
       const link = bar.getByRole("link", { name, exact: true });
       await link.tap();
       await expectPath(page, path);
-      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(link).toHaveAttribute(
+        "aria-current",
+        name === "Destinos" || name === "Plan de estudios" ? "true" : "page",
+      );
       await expect(bar.locator("[aria-current]")).toHaveCount(1);
       const box = await link.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -450,13 +549,13 @@ test.describe("student navigation on a small touch screen", () => {
     ).toBe(true);
     await expectNoAxeViolations(page);
     await palette.getByRole("option", { name: "Plan de estudios" }).tap();
-    await expectPath(page, "/estudiante/asignaturas");
+    await expectPath(page, "/estudiante/plan");
     const menu = page.getByRole("dialog", { name: "Principal" });
     for (const [name, path] of [
       ["Inicio", "/estudiante"],
       ["Destinos", "/estudiante/comparar"],
       ["Calendario", "/estudiante/plazos"],
-      ["Fuentes", "/catalogo"],
+      ["Fuentes", "/estudiante/fuentes"],
     ] as const) {
       await page.getByRole("button", { name: "Abrir menú" }).tap();
       const link = menu.getByRole("link", { name, exact: true });

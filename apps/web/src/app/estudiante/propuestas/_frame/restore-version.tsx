@@ -1,0 +1,109 @@
+"use client";
+
+import type { ProposalSnapshot } from "@ea/mobility";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { TEXT_ACTION } from "../proposal-ui";
+import { setDraftLocked, useDraftDirty, useDraftLocked } from "./draft-dirty";
+
+/**
+ * «Recuperar esta versión»: copies a saved version into the draft. The
+ * version stays as it was, and the server evaluates every block again.
+ */
+export function RestoreVersion({
+  draftId,
+  revision,
+  versionId,
+  number,
+}: {
+  draftId: string;
+  revision: number;
+  versionId: string;
+  number: number;
+}) {
+  const t = useTranslations("StudentProposalVersions");
+  const dirty = useDraftDirty();
+  // Only one version at a time.
+  const locked = useDraftLocked();
+  const [state, setState] = useState<"idle" | "asking" | "working" | "error">(
+    "idle",
+  );
+
+  async function restore() {
+    if (dirty || locked) return;
+    setState("working");
+    setDraftLocked(true);
+    try {
+      const read = await fetch(
+        `/api/estudiante/propuestas/versiones/${versionId}`,
+      );
+      if (!read.ok) throw new Error("read");
+      const { version } = (await read.json()) as {
+        version: { snapshot: ProposalSnapshot };
+      };
+      const { title, academicYear, period, blocks, doubts } = version.snapshot;
+      const saved = await fetch(
+        `/api/estudiante/propuestas/borradores/${draftId}`,
+        {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title,
+            academicYear,
+            period,
+            blocks,
+            doubts,
+            expectedRevision: revision,
+          }),
+        },
+      );
+      if (!saved.ok) throw new Error("save");
+      // The editor keeps its own copy of the draft: start again from the new.
+      window.location.assign(window.location.pathname);
+    } catch {
+      setDraftLocked(false);
+      setState("error");
+    }
+  }
+
+  if (state === "asking" || state === "working")
+    return (
+      <span className="flex flex-col text-sm">
+        <span className="text-pretty">{t("restoreAsk", { number })}</span>
+        <span className="flex flex-wrap gap-x-4">
+          <button
+            type="button"
+            onClick={restore}
+            disabled={dirty || locked || state === "working"}
+            className={TEXT_ACTION}
+          >
+            {t(state === "working" ? "restoring" : "restoreConfirm")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setState("idle")}
+            disabled={state === "working"}
+            className={TEXT_ACTION}
+          >
+            {t("restoreCancel")}
+          </button>
+        </span>
+      </span>
+    );
+  return (
+    <span className="flex flex-col text-sm">
+      <button
+        type="button"
+        onClick={() => setState("asking")}
+        disabled={dirty || locked}
+        aria-label={t("restoreNamed", { number })}
+        className={TEXT_ACTION}
+      >
+        {t("restore")}
+      </button>
+      <span role="status" className="text-destructive">
+        {state === "error" ? t("restoreError") : null}
+      </span>
+    </span>
+  );
+}

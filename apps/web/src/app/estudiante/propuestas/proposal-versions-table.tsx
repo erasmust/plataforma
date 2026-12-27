@@ -25,7 +25,7 @@ export async function ProposalVersionsTable({
   return (
     <section aria-label={label} className="flex flex-col gap-2">
       {heading ? (
-        <h2 className="font-display text-lg font-semibold text-foreground">
+        <h2 className="font-display text-lg font-bold text-foreground">
           {label}
         </h2>
       ) : null}

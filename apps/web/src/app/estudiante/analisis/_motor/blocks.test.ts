@@ -4,7 +4,12 @@ import type {
   AnalysisRuleVerdict,
 } from "@ea/engine";
 import { describe, expect, it } from "vitest";
-import { type MotorBlocksInput, motorBlocks, shownStatus } from "./blocks";
+import {
+  type MotorBlocksInput,
+  motorBlocks,
+  shownStatus,
+  weakestStatus,
+} from "./blocks";
 
 const verdict = (
   value: AnalysisRuleVerdict["verdict"] = "cumple",
@@ -295,6 +300,16 @@ describe("motorBlocks (M6-09, block 3)", () => {
     },
   );
 
+  it("opens the block that covers a course asked for by the course", () => {
+    const view = motorBlocks(input({ selected: "curso-est" }));
+    expect(view?.detail).toMatchObject({
+      kind: "bloque",
+      blockId: "b0",
+      courseIds: ["est"],
+    });
+    expect(view?.rows.filter((row) => row.selected)).toHaveLength(1);
+  });
+
   it("says «sin candidata» only of a course that was read and evaluated", () => {
     const shown = (result: "sin_candidata" | "sin_evaluar" | "sin_leer") =>
       shownStatus({ kind: "sin_bloque", result });
@@ -320,6 +335,7 @@ describe("motorBlocks (M6-09, block 3)", () => {
       )?.detail,
     ).toEqual({
       kind: "sin_bloque",
+      courseIds: ["ia"],
       result: "sin_candidata",
       course: "Inteligencia Artificial",
       destination: "Bolonia",
@@ -446,5 +462,21 @@ describe("motorBlocks (M6-09, block 3)", () => {
   it("has nothing to list before there is a result", () => {
     for (const status of ["queued", "running", "failed"] as const)
       expect(motorBlocks(input({ analysis: analysis({ status }) }))).toBeNull();
+  });
+});
+
+describe("weakestStatus", () => {
+  it("does not depend on the order of the courses", () => {
+    for (const [a, b, weakest] of [
+      ["condicional", "sin_cubrir", "sin_cubrir"],
+      ["recomendada", "condicional", "condicional"],
+      ["recomendada", undefined, "sin_analisis"],
+      ["sin_evaluar", "condicional", "sin_evaluar"],
+    ] as const) {
+      expect(weakestStatus([a, b])).toBe(weakest);
+      expect(weakestStatus([b, a])).toBe(weakest);
+    }
+    expect(weakestStatus(["recomendada", "recomendada"])).toBe("recomendada");
+    expect(weakestStatus([])).toBe("sin_analisis");
   });
 });

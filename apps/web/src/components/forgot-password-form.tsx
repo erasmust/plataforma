@@ -43,7 +43,7 @@ export function ForgotPasswordForm() {
       setErrors({ summary: t("Common.tooManyAttempts") });
       return;
     }
-    if (error?.code === "INVALID_EMAIL") {
+    if (error?.code === "INVALID_EMAIL" || error?.code === "VALIDATION_ERROR") {
       setErrors({
         summary: t("SignUp.invalidEmailSummary"),
         fields: { email: t("SignUp.invalidEmailField") },
@@ -106,7 +106,7 @@ export function ForgotPasswordForm() {
             ? t("ForgotPassword.submitting")
             : t("ForgotPassword.submit")}
         </Button>
-        <p className="border-t border-border pt-2 text-sm">
+        <p className="text-sm">
           <AuthLink href="/entrar">{t("ForgotPassword.backToSignIn")}</AuthLink>
         </p>
       </form>

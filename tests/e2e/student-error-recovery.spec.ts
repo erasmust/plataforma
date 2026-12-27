@@ -88,7 +88,7 @@ test.describe("student error boundary and DB pool recovery", () => {
       await alert.getByRole("button", { name: "Reintentar" }).click();
 
       await expect(
-        page.getByRole("heading", { name: "Explorador de destinos" }),
+        page.getByRole("heading", { name: "Destinos", exact: true }),
       ).toBeVisible();
       await expect(
         page.getByRole("heading", {

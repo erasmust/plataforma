@@ -40,7 +40,7 @@ const mark: Record<DayMark, string> = {
   past: "border border-border-strong text-muted-foreground hover:bg-stone",
 };
 /** Below the day, clear of the mark of a step and of its selection ring. */
-const todayMark = "h-[3px] w-5 rounded-full bg-foreground";
+const todayMark = "h-[3px] w-5 rounded-full bg-coral";
 
 function Month({
   month,
@@ -80,13 +80,13 @@ function Month({
     <>
       <h3
         id={heading}
-        className="text-base font-semibold tracking-tight first-letter:uppercase"
+        className="text-[15px] font-semibold tracking-tight first-letter:uppercase"
       >
         {title.format(new Date(`${month}-01T00:00:00Z`))}
       </h3>
       <table
         aria-labelledby={heading}
-        className="mt-2 w-full max-[340px]:-mx-2.5 max-[340px]:w-[calc(100%+1.25rem)] table-fixed text-center font-data text-sm"
+        className="mt-2 w-full max-[340px]:-mx-2.5 max-[340px]:w-[calc(100%+1.25rem)] table-fixed text-center text-[13px]"
       >
         <thead>
           <tr>
@@ -94,7 +94,7 @@ function Month({
               <th
                 key={day}
                 scope="col"
-                className="h-8 text-xs font-normal text-muted-foreground"
+                className="h-7 text-xs font-normal text-muted-foreground"
               >
                 {day}
               </th>
@@ -110,7 +110,7 @@ function Month({
                 const day = Number(date.slice(-2));
                 const now = date === today;
                 const shape =
-                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:h-8 sm:max-w-8";
+                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:h-[30px] sm:max-w-[30px]";
                 const cell = `relative mx-auto max-w-11 sm:max-w-9 ${now ? "pb-2.5" : ""}`;
                 const bar = now ? (
                   <span
@@ -267,7 +267,7 @@ export function Calendar({
   return (
     <section aria-labelledby="calendario" className="@container min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 id="calendario" className="text-lg font-semibold">
+        <h2 id="calendario" className="text-base font-semibold">
           {t("month")}
         </h2>
         {more || ahead.length > PHONE ? (
@@ -281,7 +281,7 @@ export function Calendar({
           </button>
         ) : null}
       </div>
-      <div className="mt-4 grid gap-x-8 gap-y-7 @lg:grid-cols-2 @3xl:grid-cols-3">
+      <div className="mt-4 grid gap-x-6 gap-y-7 @md:grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-4">
         {months.map((month) => (
           <div key={month} className={`min-w-0 ${reachClass[reach(month)]}`}>
             <Month

@@ -38,7 +38,7 @@ function Heading({
   const t = useTranslations("StudentDeadlines");
   return (
     <header>
-      <h1 className="max-w-[26ch] text-display font-bold [overflow-wrap:anywhere]">
+      <h1 className="max-w-[34ch] text-2xl leading-[1.15] font-semibold tracking-[-0.03em] [overflow-wrap:anywhere] lg:text-[26px]">
         {title}
       </h1>
       <p className="mt-2 max-w-[62ch] text-pretty">{children}</p>
@@ -56,7 +56,7 @@ function DeadlinesSkeleton() {
   const t = useTranslations("StudentDeadlines");
   const block = "rounded-md bg-stone motion-safe:animate-pulse";
   return (
-    <div role="status">
+    <div role="status" className="px-4 pt-5 sm:px-7 lg:px-9 lg:pt-7">
       <span className="sr-only">{t("loading")}</span>
       <div aria-hidden="true" className="flex flex-col gap-3">
         <div className={`h-10 w-3/4 max-w-md ${block}`} />
@@ -92,7 +92,7 @@ function Filters({
                 ? `${STUDENT_DEADLINES_PATH}?destino=${encodeURIComponent(d.id)}`
                 : STUDENT_DEADLINES_PATH
             }
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 py-1 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 ${active ? "border-accent-text bg-accent-soft font-semibold text-accent-text" : "hover:bg-stone"}`}
+            className={`inline-flex min-h-11 items-center rounded-[7px] border px-3.5 py-1 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 ${active ? "border-accent-text bg-accent-soft font-semibold text-accent-text" : "hover:bg-stone"}`}
           >
             {d.name || t("unknown")}
           </Link>
@@ -123,7 +123,7 @@ function Issues({
   if (!issues.length) return null;
   return (
     <section aria-labelledby="sin-plazos">
-      <h2 id="sin-plazos" className="text-lg font-semibold">
+      <h2 id="sin-plazos" className="text-base font-semibold">
         {t("issues")}
       </h2>
       <ul className="mt-2 divide-y border-y">
@@ -169,7 +169,7 @@ async function Deadlines({
   if (data.state !== "agenda") {
     const profile = data.state === "profile";
     return (
-      <>
+      <div className="px-4 pt-5 pb-28 sm:px-7 lg:px-9 lg:pt-7">
         <Heading title={t("title")} today={today}>
           {t(data.state)}
         </Heading>
@@ -180,7 +180,7 @@ async function Deadlines({
           {t(profile ? "profileAction" : "explore")}{" "}
           <span aria-hidden="true">→</span>
         </Link>
-      </>
+      </div>
     );
   }
   const view = buildAgenda(
@@ -205,31 +205,37 @@ async function Deadlines({
   );
   const next = view.upcoming[0];
   return (
-    <div className="flex min-w-0 flex-col gap-7">
-      <Heading
-        title={
-          next
-            ? headline(t, next, today)
-            : t(items.length ? "noUpcomingTitle" : "title")
-        }
-        today={today}
-      >
-        {next ? (
-          <>
-            <strong className="font-semibold">
-              {interval(t, next.start, next.end, today)}.
-            </strong>{" "}
-            <span className="text-muted-foreground">{t("lead")}</span>
-          </>
-        ) : (
-          t(items.length ? "noUpcoming" : "empty")
-        )}
-      </Heading>
-      <Filters destinations={data.destinations} selected={view.selected} />
-      <Planner key={view.selected?.id ?? ""} today={today} items={items}>
-        <Issues issues={view.issues} />
-      </Planner>
-    </div>
+    <Planner
+      key={view.selected?.id ?? ""}
+      today={today}
+      items={items}
+      header={
+        <>
+          <Heading
+            title={
+              next
+                ? headline(t, next, today)
+                : t(items.length ? "noUpcomingTitle" : "title")
+            }
+            today={today}
+          >
+            {next ? (
+              <>
+                <strong className="font-semibold">
+                  {interval(t, next.start, next.end, today)}.
+                </strong>{" "}
+                <span className="text-muted-foreground">{t("lead")}</span>
+              </>
+            ) : (
+              t(items.length ? "noUpcoming" : "empty")
+            )}
+          </Heading>
+          <Filters destinations={data.destinations} selected={view.selected} />
+        </>
+      }
+    >
+      <Issues issues={view.issues} />
+    </Planner>
   );
 }
 
@@ -244,8 +250,10 @@ export default async function DeadlinesPage({
     STUDENT_DEADLINES_PATH,
   );
   return (
-    <Suspense fallback={<DeadlinesSkeleton />}>
-      <Deadlines actor={actor} searchParams={searchParams} />
-    </Suspense>
+    <div className="min-h-[calc(100dvh-52px)] bg-surface lg:min-h-dvh">
+      <Suspense fallback={<DeadlinesSkeleton />}>
+        <Deadlines actor={actor} searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

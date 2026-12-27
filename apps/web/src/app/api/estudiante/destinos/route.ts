@@ -21,7 +21,8 @@ function statusForError(
     | "invalid"
     | "reference"
     | "context_required"
-    | "conflict",
+    | "conflict"
+    | "limit",
 ): number {
   switch (error) {
     case "unauthenticated":
@@ -31,6 +32,7 @@ function statusForError(
       return 403;
     case "context_required":
     case "conflict":
+    case "limit":
       return 409;
     case "invalid":
     case "reference":

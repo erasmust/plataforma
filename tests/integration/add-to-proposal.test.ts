@@ -234,5 +234,35 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect(fresh?.title).toBe("Propuesta para Bolonia (demostración)");
     expect(fresh?.blocks.map((b) => b.id)).toEqual([bo2.id]);
     expect(await versionCount()).toBe(1);
+
+    // Several at once (M6-25): all of them in one change, or none.
+    const others = boAnalysis.blocks.filter((b) => b.id !== bo2.id);
+    const many = {
+      analysisId: boAnalysis.id,
+      blockId: bo1.id,
+      alsoBlockIds: others.map((b) => b.id),
+      expectedRevision: 1,
+    };
+    // A real block, but of another analysis of the same student.
+    const elsewhere = latest(br)?.blocks[0]?.id;
+    if (!elsewhere) throw new Error("block of another analysis");
+    expect(boAnalysis.blocks.map((b) => b.id)).not.toContain(elsewhere);
+    for (const bad of [
+      { ...many, alsoBlockIds: [elsewhere] },
+      { ...many, alsoBlockIds: "all" },
+      { ...many, alsoBlockIds: [1] },
+      { ...many, alsoBlockIds: [bo1.id, "not-a-block"] },
+    ])
+      expect((await post(headers, bad)).status).toBe(400);
+    expect((await post(otherHeaders, many)).status).toBe(403);
+    expect((await draftFor(bo))?.revision).toBe(1);
+    const all = await post(headers, many);
+    expect(all.status).toBe(200);
+    expect(await all.json()).toMatchObject({ outcome: "added", revision: 2 });
+    expect((await draftFor(bo))?.blocks.map((b) => b.id)).toEqual([
+      bo2.id,
+      ...others.map((b) => b.id),
+    ]);
+    expect(await versionCount()).toBe(1);
   });
 });

@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { ProposalExportButton } from "../proposal-export-button";
+import { RestoreVersion } from "./restore-version";
 import type { VersionChanges, VersionItem } from "./versions";
 
 /**
@@ -18,18 +19,22 @@ const date = new Intl.DateTimeFormat("es-ES", {
 export async function ProposalVersions({
   versions,
   changes,
+  draftId,
+  revision,
+  unsaved,
 }: {
   versions: VersionItem[];
   changes: VersionChanges | null;
+  draftId: string;
+  revision: number;
+  /** The draft changed after the last version, whatever changed in it. */
+  unsaved: boolean;
 }) {
   const t = await getTranslations("StudentProposalVersions");
   const tp = await getTranslations("StudentProposals");
   return (
     <section aria-labelledby="versiones" className="flex flex-col gap-3">
-      <h2
-        id="versiones"
-        className="font-display text-lg font-semibold text-foreground"
-      >
+      <h2 id="versiones" className="scroll-mt-24 text-base font-semibold">
         {t("title")}
       </h2>
       {versions.length > 0 ? (
@@ -65,6 +70,14 @@ export async function ProposalVersions({
                     filename={v.filename}
                   />
                 </span>
+                {i > 0 || unsaved ? (
+                  <RestoreVersion
+                    draftId={draftId}
+                    revision={revision}
+                    versionId={v.id}
+                    number={v.number}
+                  />
+                ) : null}
               </span>
             </li>
           ))}

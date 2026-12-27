@@ -1,0 +1,472 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { cn } from "../../../../lib/utils";
+import { Icon } from "../../_home/icons";
+
+/**
+ * What the student does with the saved destinations (M6-25): make one a
+ * finalist, take it out, save another one and write a note. Everything can be
+ * done with buttons; dragging a card between the two groups is one more way.
+ */
+
+export type SavedItem = {
+  /** Institution of the destination. */
+  id: string;
+  name: string;
+  interestId: string | null;
+  offerId: string | null;
+  priority: number | null;
+  notes: string | null;
+};
+
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const LINK = `inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-[3px] hover:text-foreground disabled:opacity-60 md:min-h-6 ${FOCUS}`;
+
+type Notice = { text: string; undo?: () => Promise<void>; error?: boolean };
+type Board = {
+  busy: boolean;
+  dragged: SavedItem | null;
+  drag: (item: SavedItem | null) => void;
+  setFinalist: (item: SavedItem, finalist: boolean) => Promise<void>;
+  save: (item: SavedItem) => Promise<void>;
+  remove: (item: SavedItem) => Promise<void>;
+  /** The note as it is on screen, so undoing a removal does not lose it. */
+  noted: (item: SavedItem, notes: string) => void;
+};
+
+const BoardContext = createContext<Board | null>(null);
+function useBoard(): Board {
+  const board = useContext(BoardContext);
+  if (!board) throw new Error("SavedBoard missing");
+  return board;
+}
+
+type Answer = { ok: true } | { ok: false; error: string };
+
+async function send(
+  url: string,
+  method: "POST" | "PATCH" | "DELETE",
+  body?: object,
+  more: RequestInit = {},
+): Promise<Answer> {
+  try {
+    const response = await fetch(url, {
+      method,
+      ...more,
+      ...(body
+        ? {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }
+        : {}),
+    });
+    if (response.ok) return { ok: true };
+    const answer = (await response.json().catch(() => null)) as {
+      error?: unknown;
+    } | null;
+    return { ok: false, error: String(answer?.error ?? response.status) };
+  } catch {
+    return { ok: false, error: "network" };
+  }
+}
+
+const API = "/api/estudiante/destinos";
+
+export function SavedBoard({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations("StudentSaved");
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [dragged, drag] = useState<SavedItem | null>(null);
+  const notes = useRef(new Map<string, string>());
+  const root = useRef<HTMLDivElement>(null);
+  /** Destination whose card takes the focus once it is in its new place. */
+  const follow = useRef<string | null>(null);
+  const busy = sending || refreshing;
+
+  useEffect(() => {
+    if (refreshing || !follow.current) return;
+    const id = follow.current;
+    follow.current = null;
+    // Only what lost its place: a click elsewhere meanwhile is respected.
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
+    const card = `[data-saved="${CSS.escape(id)}"]`;
+    const button =
+      root.current?.querySelector<HTMLElement>(`${card} [data-saved-move]`) ??
+      root.current?.querySelector<HTMLElement>(`${card} button`);
+    (button ?? root.current?.querySelector<HTMLElement>("h1"))?.focus();
+  }, [refreshing]);
+
+  async function run(
+    item: SavedItem,
+    request: () => Promise<Answer>,
+    done: Notice,
+  ) {
+    if (busy) return;
+    setSending(true);
+    setNotice(null);
+    const answer = await request();
+    setSending(false);
+    if (!answer.ok) {
+      setNotice({
+        error: true,
+        text: t(answer.error === "limit" ? "errorLimit" : "error"),
+      });
+      // Another tab may have filled the places.
+      if (answer.error === "limit") startTransition(() => router.refresh());
+      return;
+    }
+    follow.current = item.id;
+    setNotice(done);
+    startTransition(() => router.refresh());
+  }
+
+  const add = (item: SavedItem, more: object) =>
+    send(API, "POST", {
+      destinationInstitutionId: item.id,
+      ...(item.offerId ? { offerId: item.offerId } : {}),
+      ...more,
+    });
+
+  const board: Board = {
+    busy,
+    dragged,
+    drag,
+    noted: (item, text) => notes.current.set(item.interestId ?? "", text),
+    setFinalist: (item, finalist) =>
+      run(
+        item,
+        () =>
+          item.interestId
+            ? send(`${API}/${item.interestId}`, "PATCH", { finalist })
+            : add(item, finalist ? { finalist: true } : {}),
+        {
+          text: t(finalist ? "nowFinalist" : "notFinalist", {
+            name: item.name,
+          }),
+        },
+      ),
+    save: (item) =>
+      run(item, () => add(item, {}), { text: t("saved", { name: item.name }) }),
+    remove: (item) =>
+      run(item, () => send(`${API}/${item.interestId}`, "DELETE"), {
+        text: t("removed", { name: item.name }),
+        undo: () => restore(item),
+      }),
+  };
+
+  async function restore(item: SavedItem) {
+    const text = (
+      notes.current.get(item.interestId ?? "") ??
+      item.notes ??
+      ""
+    ).trim();
+    const kept = text ? { notes: text } : {};
+    await run(
+      item,
+      async () => {
+        const answer = await add(
+          item,
+          item.priority ? { ...kept, priority: item.priority } : kept,
+        );
+        // Its place may be taken by now: it comes back without one.
+        return !answer.ok && answer.error === "limit"
+          ? add(item, kept)
+          : answer;
+      },
+      { text: t("restored", { name: item.name }) },
+    );
+  }
+
+  return (
+    <BoardContext value={board}>
+      <div ref={root} className={className}>
+        {children}
+      </div>
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex justify-center lg:bottom-6 lg:left-[252px]"
+      >
+        {notice ? (
+          <div className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-[9px] bg-foreground py-1 pr-1.5 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.28)]">
+            <span className="min-w-0 text-pretty">{notice.text}</span>
+            {notice.undo ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void notice.undo?.()}
+                className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:min-h-9"
+              >
+                {t("undo")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setNotice(null);
+                root.current?.querySelector<HTMLElement>("h1")?.focus();
+              }}
+              className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
+            >
+              <Icon name="close" size={16} strokeWidth={1.8} />
+              <span className="sr-only">{t("dismiss")}</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </BoardContext>
+  );
+}
+
+/** A group of cards; a dragged one from the other group can be dropped here. */
+export function SavedZone({
+  finalists,
+  labelledBy,
+  children,
+}: {
+  finalists: boolean;
+  labelledBy: string;
+  children: ReactNode;
+}) {
+  const { dragged, setFinalist, drag } = useBoard();
+  const [over, setOver] = useState(false);
+  const isFinalist = dragged?.priority != null && dragged.priority <= 3;
+  const accepts =
+    dragged !== null && (finalists ? !isFinalist : isFinalist === true);
+  return (
+    <section
+      aria-labelledby={labelledBy}
+      data-over={over && accepts ? "" : undefined}
+      onDragOver={(event) => {
+        if (!accepts) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node))
+          setOver(false);
+      }}
+      onDrop={(event) => {
+        setOver(false);
+        if (!accepts || !dragged) return;
+        event.preventDefault();
+        void setFinalist(dragged, finalists);
+        drag(null);
+      }}
+      className="group/zone rounded-lg transition-shadow data-over:bg-accent-soft data-over:shadow-[0_0_0_14px_var(--color-accent-soft)] motion-reduce:transition-none"
+    >
+      {children}
+    </section>
+  );
+}
+
+/** The drawing of a card, which is also what is dragged. */
+export function SavedHandle({
+  item,
+  className,
+  children,
+}: {
+  item: SavedItem;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { drag } = useBoard();
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the buttons of the card do the same by keyboard
+    <div
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", item.name);
+        const card = event.currentTarget.closest("[data-saved]");
+        if (card) event.dataTransfer.setDragImage(card, 40, 40);
+        drag(item);
+      }}
+      onDragEnd={() => drag(null)}
+      className={cn("cursor-grab active:cursor-grabbing", className)}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function FinalistButton({
+  item,
+  finalist,
+}: {
+  item: SavedItem;
+  finalist: boolean;
+}) {
+  const t = useTranslations("StudentSaved");
+  const { busy, setFinalist } = useBoard();
+  const text = t(finalist ? "removeFinalist" : "makeFinalist");
+  return (
+    <button
+      type="button"
+      data-saved-move=""
+      aria-label={`${text}: ${item.name}`}
+      disabled={busy}
+      onClick={() => void setFinalist(item, !finalist)}
+      className={LINK}
+    >
+      {text}
+    </button>
+  );
+}
+
+/** The bookmark over a drawing: filled when it is saved. */
+export function SavedBookmark({ item }: { item: SavedItem }) {
+  const t = useTranslations("StudentComparison");
+  const { busy, remove, save } = useBoard();
+  const saved = item.interestId !== null;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      aria-pressed={saved}
+      aria-label={t(saved ? "removeInterestNamed" : "addInterestNamed", {
+        destination: item.name,
+      })}
+      onClick={() => void (saved ? remove(item) : save(item))}
+      className={cn(
+        "absolute top-2.5 right-2.5 flex size-11 items-center justify-center rounded-[8px] bg-surface/95 hover:bg-surface disabled:opacity-60 md:size-[34px]",
+        saved ? "text-accent-text" : "text-foreground",
+        FOCUS,
+      )}
+    >
+      <Icon name="bookmark" size={18} fill={saved ? "currentColor" : "none"} />
+    </button>
+  );
+}
+
+const WAIT = 900;
+
+/** «Qué te gusta y qué te frena»: it saves itself when the typing stops. */
+export function DestinationNote({
+  item,
+  className,
+}: {
+  item: SavedItem;
+  className?: string;
+}) {
+  const t = useTranslations("StudentSaved");
+  const { noted } = useBoard();
+  const [state, setState] = useState<"quiet" | "saving" | "saved" | "error">(
+    "quiet",
+  );
+  const field = useRef<HTMLTextAreaElement>(null);
+  /** What the server has, and what it was last asked to keep. */
+  const stored = useRef(item.notes ?? "");
+  const sent = useRef(stored.current);
+  const timer = useRef<number | undefined>(undefined);
+  const inFlight = useRef<{ done: Promise<void>; stop: () => void } | null>(
+    null,
+  );
+  const url = `${API}/${item.interestId}`;
+
+  async function flush(closing = false): Promise<void> {
+    window.clearTimeout(timer.current);
+    const text = field.current?.value ?? "";
+    if (text.trim() === sent.current.trim()) return;
+    if (inFlight.current) {
+      // One at a time, so an older text never lands on a newer one. When the
+      // tab closes there is no time to wait: the older one is given up.
+      if (closing) inFlight.current.stop();
+      else {
+        await inFlight.current.done;
+        return flush();
+      }
+    }
+    const control = new AbortController();
+    sent.current = text;
+    setState("saving");
+    const done = send(
+      url,
+      "PATCH",
+      { notes: text.trim() || null },
+      { keepalive: true, signal: control.signal },
+    ).then((answer) => {
+      if (control.signal.aborted) return;
+      inFlight.current = null;
+      if (answer.ok) stored.current = text;
+      else sent.current = stored.current;
+      // Something typed meanwhile is not saved yet, and it does not say so.
+      if (field.current?.value === text)
+        setState(answer.ok ? "saved" : "error");
+    });
+    inFlight.current = { done, stop: () => control.abort() };
+    await done;
+  }
+  const latest = useRef(flush);
+  latest.current = flush;
+
+  // Closing the tab or following a link does not lose the last words.
+  useEffect(() => {
+    const el = field.current;
+    const leave = () => void latest.current(true);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      // The field is already out of the page: its text is still in `el`.
+      field.current = el;
+      void latest.current();
+    };
+  }, []);
+
+  return (
+    <div className={cn("flex flex-col", className)}>
+      <textarea
+        ref={field}
+        rows={2}
+        maxLength={1000}
+        defaultValue={item.notes ?? ""}
+        aria-label={t("noteLabel", { name: item.name })}
+        placeholder={t("notePlaceholder")}
+        onChange={(event) => {
+          noted(item, event.target.value);
+          setState("quiet");
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => void flush(), WAIT);
+        }}
+        onBlur={() => void flush()}
+        className="field-sizing-content max-h-48 min-h-[55px] w-full resize-none rounded-sm bg-transparent pt-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:text-base"
+      />
+      <p
+        role="status"
+        className={cn(
+          "min-h-5 text-xs",
+          state === "error" ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {state === "saving"
+          ? t("noteSaving")
+          : state === "saved"
+            ? t("noteSaved")
+            : state === "error"
+              ? t("noteError")
+              : null}
+      </p>
+    </div>
+  );
+}

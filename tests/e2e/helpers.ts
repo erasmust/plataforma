@@ -104,7 +104,12 @@ export async function signUpAndVerify(
 }
 
 export async function signOut(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  // Students have it in the account menu; other people, in the header.
+  const account = page.getByRole("button", { name: /^Tu cuenta/ });
+  const button = page.getByRole("button", { name: "Cerrar sesión" });
+  await expect(account.or(button).first()).toBeVisible();
+  if (await account.isVisible()) await account.click();
+  await button.click();
   await expectPath(page, "/entrar");
 }
 

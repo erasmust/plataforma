@@ -9,12 +9,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * polish). Everything here only adds feedback: the links keep working
  * without JavaScript and the server render stays the source of truth.
  *
- * - Selection: a click on a cell, tab or column header (`data-select`) moves
+ * - Selection: a click on a course or destination (`data-select`) moves
  *   the highlight and dims the evidence at once (`data-home-pending`), until
  *   the new render arrives with the new URL.
- * - Linked courses: hovering or focusing a course in the balance, a matrix
- *   row, a cell or an arc of the ring marks the same course everywhere
- *   (`data-hl`), and the column of the cell.
+ *   If that render takes the link away, the headline gets the focus.
+ * - Linked courses: hovering or focusing a course in the balance or an arc of
+ *   the ring marks the same course in both (`data-hl`).
  * - Legend of the ring (`data-link-status`): hovering or focusing a status
  *   marks its courses, and pressing it keeps them marked (`aria-pressed`), so
  *   it also works by touch.
@@ -38,6 +38,7 @@ export function HomeInteractions({
   const t = useTranslations("StudentHome");
   const root = useRef<HTMLDivElement>(null);
   const search = useSearchParams().toString();
+  const selected = useRef<HTMLElement | null>(null);
   const [pending, setPending] = useState(false);
 
   // A new URL means the server render with the new focus is in place.
@@ -53,6 +54,11 @@ export function HomeInteractions({
     clearMarks(el, "data-hl");
     el.removeAttribute("data-hl-active");
     setPending(false);
+    // The link of a destination goes away once it is the one in focus: the
+    // keyboard continues from the headline, which now tells about it.
+    if (selected.current && !selected.current.isConnected)
+      document.getElementById("titular")?.focus({ preventScroll: true });
+    selected.current = null;
   }, [search]);
 
   useEffect(() => {
@@ -101,6 +107,7 @@ export function HomeInteractions({
       clearMarks(home, "data-pending-on");
       link.setAttribute("data-pending-on", "");
       home.setAttribute("data-home-pending", "");
+      selected.current = link;
       setPending(true);
     }
 
@@ -119,7 +126,7 @@ export function HomeInteractions({
         home.removeAttribute("data-hl-active");
         return;
       }
-      const { linkRow, linkStatus, col } = source.dataset;
+      const { linkRow, linkStatus } = source.dataset;
       const rows = linkStatus
         ? [
             ...home.querySelectorAll<HTMLElement>(
@@ -130,9 +137,6 @@ export function HomeInteractions({
       for (const row of rows)
         for (const item of home.querySelectorAll(`[data-link-row="${row}"]`))
           item.setAttribute("data-hl", "");
-      if (col !== undefined)
-        for (const head of home.querySelectorAll(`[data-link-col="${col}"]`))
-          head.setAttribute("data-hl", "");
       home.setAttribute("data-hl-active", "");
     }
 

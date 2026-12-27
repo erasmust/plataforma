@@ -604,7 +604,7 @@ export function OriginCoursesSelector({
         <h1
           id="courses-page-title"
           tabIndex={-1}
-          className="font-display text-display font-semibold text-foreground focus:outline-none"
+          className="font-display text-display font-bold text-foreground focus:outline-none"
         >
           {t("title")}
         </h1>
@@ -823,7 +823,7 @@ export function OriginCoursesSelector({
           >
             {isEmptyCatalog ? (
               <div className="space-y-3 p-5 sm:p-7">
-                <h2 className="font-display text-lg font-semibold text-foreground">
+                <h2 className="font-display text-lg font-bold text-foreground">
                   {studyPlanCode
                     ? t("emptyCatalogPlanHeading")
                     : t("emptyCatalogHeading")}
@@ -951,7 +951,7 @@ export function OriginCoursesSelector({
                     })
                   ) : (
                     <div className="space-y-2 p-5">
-                      <h3 className="font-display text-lg font-semibold text-foreground">
+                      <h3 className="font-display text-lg font-bold text-foreground">
                         {t("noMatchesHeading")}
                       </h3>
                       <p className="text-sm text-muted-foreground">
@@ -977,13 +977,13 @@ export function OriginCoursesSelector({
           className="sticky top-6 hidden max-h-[calc(100dvh-48px)] flex-col gap-4 rounded-lg border bg-surface p-5 md:flex"
         >
           <div className="flex flex-col gap-1">
-            <h2 className="font-display text-lg font-semibold text-foreground">
+            <h2 className="font-display text-lg font-bold text-foreground">
               {t("summaryTitle")}
             </h2>
             <p className="flex flex-wrap items-baseline gap-x-2 text-foreground">
               {creditsSummary.count === 0 || creditsSummary.exact ? (
                 <>
-                  <strong className="font-display text-display font-semibold [font-variant-numeric:tabular-nums]">
+                  <strong className="font-display text-display font-bold [font-variant-numeric:tabular-nums]">
                     {creditsSummary.exact
                       ? formatCredits(creditsSummary.exact.total)
                       : "0"}
@@ -1081,7 +1081,7 @@ export function OriginCoursesSelector({
             </p>
             <h2
               id="courses-modal-title"
-              className="font-display text-lg font-semibold text-foreground"
+              className="font-display text-lg font-bold text-foreground"
             >
               {modal.course.title}
             </h2>
@@ -1210,7 +1210,7 @@ export function OriginCoursesSelector({
           <div className="flex max-h-[75dvh] flex-col gap-3">
             <h2
               id="courses-modal-title"
-              className="font-display text-lg font-semibold text-foreground"
+              className="font-display text-lg font-bold text-foreground"
             >
               {t("summaryTitle")}
             </h2>
@@ -1250,7 +1250,7 @@ export function OriginCoursesSelector({
           <div className="space-y-3">
             <h2
               id="courses-modal-title"
-              className="font-display text-lg font-semibold text-foreground"
+              className="font-display text-lg font-bold text-foreground"
             >
               {t("confirmEmptyTitle")}
             </h2>
@@ -1284,7 +1284,7 @@ export function OriginCoursesSelector({
           <div className="space-y-3">
             <h2
               id="courses-modal-title"
-              className="font-display text-lg font-semibold text-foreground"
+              className="font-display text-lg font-bold text-foreground"
             >
               {t("confirmLeaveTitle")}
             </h2>

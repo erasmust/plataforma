@@ -230,6 +230,14 @@ test.afterAll(async () => {
   await closeDb();
 });
 
+/** The editor is folded under the document once there is something in it. */
+async function openEditor(page: Page) {
+  await page.getByText("Editar la propuesta", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Guardar borrador" }),
+  ).toBeVisible();
+}
+
 async function openVersionableDraft(page: Page) {
   const email = newEmail();
   await signUpAndVerify(page, email);
@@ -238,6 +246,7 @@ async function openVersionableDraft(page: Page) {
     versions: [first],
   } = await (await page.request.get(VERSIONS_API)).json();
   await page.goto(`${PROPOSALS_PATH}/${first.draftId}`);
+  await openEditor(page);
   await page.getByText("Datos de la propuesta", { exact: true }).click();
   const save = page
     .getByRole("region", { name: /Balance de la propuesta/ })
@@ -439,6 +448,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
 
   // List screen: notice, «NO OFICIAL» and axe.
   await page.goto("/estudiante");
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Plan de estudios" })
+    .click();
   await page
     .getByRole("navigation", { name: "Principal" })
     .getByRole("link", { name: "Mis propuestas" })
@@ -757,6 +770,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   }
 
   // Delete the draft: the saved version stays visible and unchanged.
+  if (
+    !(await page.getByRole("button", { name: "Eliminar borrador" }).isVisible())
+  )
+    await openEditor(page);
   await page.getByRole("button", { name: "Eliminar borrador" }).click();
   await expect(
     page.getByText(
@@ -822,6 +839,7 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
   expect(removed.ok()).toBe(true);
   await page.goto(`${PROPOSALS_PATH}?analysisId=${analysisId}`);
   await page.getByRole("button", { name: "Crear borrador" }).click();
+  await openEditor(page);
   await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 1");
 
   const block = page

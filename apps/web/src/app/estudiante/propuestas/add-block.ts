@@ -97,3 +97,42 @@ export function planAddBlock(
     replaced: [...removed],
   };
 }
+
+/**
+ * Adds several blocks of one analysis at once: all of them or, if one shares
+ * a course with a block the student did not agree to replace, none.
+ */
+export function planAddBlocks(
+  draft: Parameters<typeof planAddBlock>[0],
+  added: {
+    blocks: readonly ProposalBlock[];
+    doubts: readonly ProposalDoubt[];
+  },
+  replace: readonly string[] = [],
+): AddBlockPlan {
+  let plan: AddBlockPlan | null = null;
+  let current = draft;
+  const replaced: string[] = [];
+  // Every block in the way is told at once, not one question after another.
+  const overlaps = new Map<string, ProposalBlock>();
+  for (const [i, block] of added.blocks.entries()) {
+    const doubts = added.doubts.filter(
+      (d) => d.blockId === block.id || (d.blockId === null && i === 0),
+    );
+    const next = planAddBlock(current, { block, doubts }, replace);
+    if (next.kind === "overlap") {
+      for (const b of next.overlaps) overlaps.set(b.id, b);
+      continue;
+    }
+    if (next.kind === "already_included") {
+      plan ??= next;
+      continue;
+    }
+    replaced.push(...next.replaced);
+    current = next;
+    plan = { ...next, replaced: [...replaced] };
+  }
+  if (overlaps.size > 0 || !plan)
+    return { kind: "overlap", overlaps: [...overlaps.values()] };
+  return plan;
+}

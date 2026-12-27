@@ -59,7 +59,7 @@ export default async function StudentOriginCoursesPage() {
           </p>
           <h1
             id="no-profile-heading"
-            className="font-display text-display font-semibold text-foreground"
+            className="font-display text-display font-bold text-foreground"
           >
             {t("noProfileTitle")}
           </h1>

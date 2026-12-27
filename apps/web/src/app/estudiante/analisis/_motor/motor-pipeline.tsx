@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { Icon } from "../../_home/icons";
 import type { MotorPipeline } from "./pipeline";
 
 function Step({
@@ -55,7 +56,7 @@ export async function MotorStepsView() {
       <div className="flex flex-col gap-0.5">
         <h2
           id="pasos"
-          className="font-display text-lg font-semibold text-foreground"
+          className="font-display text-lg font-bold text-foreground"
         >
           {t("stepsTitle")}
         </h2>
@@ -97,16 +98,23 @@ export async function MotorPipelineView({
       ? t("readingFigure", { citations: p.reading.citations })
       : t("readingOffFigure");
   return (
-    <section aria-labelledby="pipeline" className="flex flex-col gap-3">
-      <h2
-        id="pipeline"
-        className="font-display text-lg font-semibold text-foreground"
-      >
-        {t("title")}
-      </h2>
+    <details className="group border-t">
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <h3
+          id="pipeline"
+          className="font-sans text-base font-semibold tracking-normal text-foreground"
+        >
+          {t("title")}
+        </h3>
+        <Icon
+          name="chevron"
+          size={18}
+          className="shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
       <ol
         aria-labelledby="pipeline"
-        className="grid gap-x-5 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]"
+        className="mt-2 grid gap-x-5 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]"
       >
         <Step
           n={1}
@@ -155,6 +163,6 @@ export async function MotorPipelineView({
           }
         />
       </ol>
-    </section>
+    </details>
   );
 }

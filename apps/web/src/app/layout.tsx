@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Nunito_Sans } from "next/font/google";
+import { Geist } from "next/font/google";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -9,16 +9,11 @@ import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
-// Brand typefaces (MA-04), variable and self-hosted by next/font at build time.
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin", "latin-ext"],
-  variable: "--font-bricolage",
-  display: "swap",
-});
-const nunitoSans = Nunito_Sans({
+// Brand typeface (MA-06), variable and self-hosted by next/font at build time.
+const geist = Geist({
   subsets: ["latin", "latin-ext"],
   style: ["normal", "italic"],
-  variable: "--font-nunito-sans",
+  variable: "--font-geist",
   display: "swap",
 });
 
@@ -43,7 +38,7 @@ export default async function RootLayout({
   return (
     <html
       lang="es"
-      className={`${bricolage.variable} ${nunitoSans.variable}`}
+      className={geist.variable}
       // The theme script below may set data-theme before React hydrates.
       suppressHydrationWarning
     >

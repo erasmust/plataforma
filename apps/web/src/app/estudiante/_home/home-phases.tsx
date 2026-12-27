@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { formatShortDate } from "./dates";
+import { type Phase, phasesOf } from "./phases";
+import type { StudentHome } from "./types";
+
+async function Detail({ phase }: { phase: Phase }) {
+  const t = await getTranslations("StudentHomePhases");
+  switch (phase.key) {
+    case "elegir":
+      return t("steps", { done: phase.done, steps: phase.steps });
+    case "solicitar":
+      return phase.until
+        ? t("until", { date: formatShortDate(phase.until) })
+        : t("noDate");
+    case "vivir":
+      return t("period", { value: phase.period });
+    case "acordar":
+      return t("noDate");
+    case "volver":
+      return t("atTheEnd");
+  }
+}
+
+/** The five phases of the mobility (M6-23). On phones, only the current one. */
+export async function HomePhases({ home }: { home: StudentHome }) {
+  const phases = phasesOf(home);
+  if (!phases) return null;
+  const t = await getTranslations("StudentHomePhases");
+  return (
+    <ol
+      aria-label={t("label")}
+      className="border-t @min-[600px]/home:grid @min-[600px]/home:grid-cols-[repeat(3,1fr)_1.12fr_1fr]"
+    >
+      {phases.map((phase, index) => {
+        const current = "current" in phase;
+        const body = (
+          <>
+            <span
+              aria-hidden="true"
+              className={`flex size-[26px] shrink-0 items-center justify-center rounded-full text-xs font-semibold @min-[600px]/home:@max-[1000px]/home:hidden ${
+                current
+                  ? "bg-accent-text text-on-action"
+                  : "border-[1.5px] border-border-strong text-muted-foreground"
+              }`}
+            >
+              {index + 1}
+            </span>
+            <span className="flex min-w-0 flex-col leading-[1.3]">
+              <span
+                className={`text-sm font-semibold ${current ? "text-foreground" : "text-muted-foreground"}`}
+              >
+                {t(`${phase.key}Title`)}
+              </span>
+              <span className="truncate text-xs text-muted-foreground @min-[600px]/home:@max-[820px]/home:hidden">
+                <Detail phase={phase} />
+              </span>
+            </span>
+          </>
+        );
+        const row =
+          "flex h-full w-full items-center gap-2 px-2.5 py-3 @max-[600px]/home:px-[18px]";
+        return (
+          <li
+            key={phase.key}
+            aria-current={current ? "step" : undefined}
+            className={
+              current ? "bg-accent-soft" : "border-l @max-[600px]/home:hidden"
+            }
+          >
+            {"href" in phase ? (
+              <Link
+                href={phase.href}
+                className={`${row} transition-colors hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
+              >
+                {body}
+              </Link>
+            ) : (
+              <span className={row}>{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

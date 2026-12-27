@@ -56,7 +56,7 @@ test("a visitor must sign in and a new student can reach Plazos from the palette
   expect(new URL(page.url()).searchParams.get("siguiente")).toBe(path);
   await signUpAndVerify(page, newEmail());
   await page
-    .getByRole("button", { name: /Busca asignatura, destino o sección/ })
+    .getByRole("button", { name: /Buscar asignatura, destino o sección/ })
     .click();
   const palette = page.getByRole("dialog", { name: "Buscar en tu área" });
   await expect(

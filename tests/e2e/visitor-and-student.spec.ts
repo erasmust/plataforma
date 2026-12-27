@@ -48,6 +48,18 @@ test("sign-up, email link and sign-out", async ({ page }, testInfo) => {
   await expectPath(page, "/estudiante");
 });
 
+test("a malformed address says what to fix", async ({ page }) => {
+  await page.goto("/registro");
+  await page.getByLabel("Correo electrónico").fill("ana@");
+  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(
+    page.getByRole("link", { name: "Escribe un correo electrónico válido." }),
+  ).toHaveAttribute("href", "#email");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue("ana@");
+  await expectPath(page, "/registro");
+});
+
 test("an unverified user cannot sign in, with a generic message", async ({
   page,
 }) => {

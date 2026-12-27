@@ -14,6 +14,9 @@ test("a student can return to their area from the public catalog", async ({
   const menu = page.getByRole("navigation", { name: "Principal" });
   await expect(
     menu.getByRole("link", { name: "Fuentes", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(
+    menu.getByRole("link", { name: "Catálogo", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   const link = menu.getByRole("link", { name: "Inicio", exact: true });
   await expect(link).toHaveAttribute("href", "/estudiante");
@@ -33,6 +36,7 @@ test("the student menu goes on the next page once the session ends in another ta
   await expect(menu).toBeVisible();
   const other = await page.context().newPage();
   await other.goto("/estudiante");
+  await other.getByRole("button", { name: /^Tu cuenta/ }).click();
   await other.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(other).toHaveURL("/entrar");
   await page.locator(`a[href="/catalogo/${fixture.institutionId}"]`).click();

@@ -24,7 +24,7 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
-import { setDraftDirty } from "./_frame/draft-dirty";
+import { setDraftDirty, useDraftLocked } from "./_frame/draft-dirty";
 import {
   PERIOD_OPTIONS,
   SELECT_CLASS,
@@ -45,7 +45,7 @@ export type EditableDraft = {
 };
 
 const FORM_ID = "proposal-draft-form";
-const HEADING = "font-display text-lg font-semibold text-foreground";
+const HEADING = "font-display text-lg font-bold text-foreground";
 const OUTLINE = "min-h-11 self-start bg-surface md:min-h-10";
 
 function CourseSelect({
@@ -206,7 +206,8 @@ export function ProposalDraftEditor({
 
   const payload = toPayload({ title, academicYear, period, blocks, doubts });
   const dirty = JSON.stringify(payload) !== savedJson;
-  const busy = saving || deleting;
+  const locked = useDraftLocked();
+  const busy = saving || deleting || locked;
 
   // Even a clean PUT advances the revision. Wait for the refreshed frame.
   useEffect(() => {

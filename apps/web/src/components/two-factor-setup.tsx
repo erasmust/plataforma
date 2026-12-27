@@ -7,15 +7,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
+import { SettingsSection } from "./settings-section";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
@@ -191,7 +185,7 @@ export function TwoFactorSetup({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       {teamReason && phase.name !== "on" && phase.name !== "backup" && (
         <Alert>
           <AlertTitle as="h2">
@@ -204,30 +198,26 @@ export function TwoFactorSetup({
       )}
 
       {phase.name === "off" && (
-        <Card>
-          <CardHeader>
-            <CardTitle as="h2">{t("TwoFactorSetup.sectionTitle")}</CardTitle>
-            <CardDescription>
-              {t("TwoFactorSetup.offDescription")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={onEnable}
-              noValidate
-              className="flex max-w-md flex-col items-start gap-5"
-              aria-label={t("TwoFactorSetup.enableFormLabel")}
-            >
-              <FormErrorSummary errors={errors} id="activar-errores" />
-              <PasswordField id="enable-password" errors={errors} />
-              <Button type="submit" disabled={pending}>
-                {pendingAction === "enable"
-                  ? t("TwoFactorSetup.enabling")
-                  : t("TwoFactorSetup.enable")}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+        <SettingsSection
+          headingId="doble-factor"
+          title={t("TwoFactorSetup.sectionTitle")}
+          lead={t("TwoFactorSetup.offDescription")}
+        >
+          <form
+            onSubmit={onEnable}
+            noValidate
+            className="flex max-w-md flex-col items-start gap-5"
+            aria-label={t("TwoFactorSetup.enableFormLabel")}
+          >
+            <FormErrorSummary errors={errors} id="activar-errores" />
+            <PasswordField id="enable-password" errors={errors} />
+            <Button type="submit" disabled={pending}>
+              {pendingAction === "enable"
+                ? t("TwoFactorSetup.enabling")
+                : t("TwoFactorSetup.enable")}
+            </Button>
+          </form>
+        </SettingsSection>
       )}
 
       {phase.name === "scan" && (
@@ -240,15 +230,15 @@ export function TwoFactorSetup({
       )}
 
       {phase.name === "backup" && (
-        <Card>
-          <CardHeader>
-            <CardTitle as="h2">
-              {phase.source === "regenerated"
-                ? t("TwoFactorSetup.regeneratedTitle")
-                : t("TwoFactorSetup.enabledTitle")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+        <SettingsSection
+          headingId="codigos-guardar"
+          title={
+            phase.source === "regenerated"
+              ? t("TwoFactorSetup.regeneratedTitle")
+              : t("TwoFactorSetup.enabledTitle")
+          }
+        >
+          <div className="flex flex-col gap-4">
             <Alert variant="destructive">
               <AlertTitle as="h3">
                 {t("TwoFactorSetup.saveCodesTitle")}
@@ -272,103 +262,83 @@ export function TwoFactorSetup({
                 {t("TwoFactorSetup.savedCodes")}
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
       )}
 
       {phase.name === "on" && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle as="h2">{t("TwoFactorSetup.sectionTitle")}</CardTitle>
-              <CardDescription>
-                {t("TwoFactorSetup.onDescription")}
-              </CardDescription>
-            </CardHeader>
+          <SettingsSection
+            headingId="doble-factor-activo"
+            title={t("TwoFactorSetup.sectionTitle")}
+            lead={t("TwoFactorSetup.onDescription")}
+          >
             {teamReason && (
-              <CardContent>
-                <p>
-                  <Link href="/equipo" className="underline">
-                    {t("TwoFactorSetup.teamLink")}
-                  </Link>
-                </p>
-              </CardContent>
+              <p>
+                <Link href="/equipo" className="underline">
+                  {t("TwoFactorSetup.teamLink")}
+                </Link>
+              </p>
             )}
-          </Card>
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle as="h2">
-                {t("TwoFactorSetup.backupCodesSectionTitle")}
-              </CardTitle>
-              <CardDescription>
-                {t("TwoFactorSetup.backupCodesSectionDescription")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                onSubmit={onRegenerateBackupCodes}
-                noValidate
-                className="flex max-w-md flex-col items-start gap-5"
-                aria-label={t("TwoFactorSetup.regenerateFormLabel")}
-              >
-                <FormErrorSummary
-                  errors={regenerateErrors}
-                  id="regenerar-errores"
-                />
-                <PasswordField
-                  id="regenerate-password"
-                  errors={regenerateErrors}
-                />
-                <div>
-                  <Button type="submit" variant="outline" disabled={pending}>
-                    {pendingAction === "regenerate"
-                      ? t("TwoFactorSetup.regenerating")
-                      : t("TwoFactorSetup.regenerate")}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          <SettingsSection
+            headingId="codigos"
+            title={t("TwoFactorSetup.backupCodesSectionTitle")}
+            lead={t("TwoFactorSetup.backupCodesSectionDescription")}
+          >
+            <form
+              onSubmit={onRegenerateBackupCodes}
+              noValidate
+              className="flex max-w-md flex-col items-start gap-5"
+              aria-label={t("TwoFactorSetup.regenerateFormLabel")}
+            >
+              <FormErrorSummary
+                errors={regenerateErrors}
+                id="regenerar-errores"
+              />
+              <PasswordField
+                id="regenerate-password"
+                errors={regenerateErrors}
+              />
+              <div>
+                <Button type="submit" variant="outline" disabled={pending}>
+                  {pendingAction === "regenerate"
+                    ? t("TwoFactorSetup.regenerating")
+                    : t("TwoFactorSetup.regenerate")}
+                </Button>
+              </div>
+            </form>
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle as="h2">
-                {t("TwoFactorSetup.disableSectionTitle")}
-              </CardTitle>
-              <CardDescription>
-                {t("TwoFactorSetup.disableSectionDescription")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                onSubmit={onDisable}
-                noValidate
-                className="flex max-w-md flex-col items-start gap-5"
-                aria-label={t("TwoFactorSetup.disableFormLabel")}
-              >
-                <FormErrorSummary
-                  errors={disableErrors}
-                  id="desactivar-errores"
-                />
-                <PasswordField id="disable-password" errors={disableErrors} />
-                <div>
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    disabled={pending}
-                  >
-                    {pendingAction === "disable"
-                      ? t("TwoFactorSetup.disabling")
-                      : t("TwoFactorSetup.disable")}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          <SettingsSection
+            headingId="desactivar"
+            title={t("TwoFactorSetup.disableSectionTitle")}
+            lead={t("TwoFactorSetup.disableSectionDescription")}
+          >
+            <form
+              onSubmit={onDisable}
+              noValidate
+              className="flex max-w-md flex-col items-start gap-5"
+              aria-label={t("TwoFactorSetup.disableFormLabel")}
+            >
+              <FormErrorSummary
+                errors={disableErrors}
+                id="desactivar-errores"
+              />
+              <PasswordField id="disable-password" errors={disableErrors} />
+              <div>
+                <Button type="submit" variant="destructive" disabled={pending}>
+                  {pendingAction === "disable"
+                    ? t("TwoFactorSetup.disabling")
+                    : t("TwoFactorSetup.disable")}
+                </Button>
+              </div>
+            </form>
+          </SettingsSection>
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -428,12 +398,12 @@ function ScanStep({
 
   const message = errors?.fields?.code;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h2">{t("TwoFactorSetup.scanTitle")}</CardTitle>
-        <CardDescription>{t("TwoFactorSetup.scanDescription")}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+    <SettingsSection
+      headingId="doble-factor-escanear"
+      title={t("TwoFactorSetup.scanTitle")}
+      lead={t("TwoFactorSetup.scanDescription")}
+    >
+      <div className="flex flex-col gap-5">
         {qr && (
           // biome-ignore lint/performance/noImgElement: a data URL, nothing to optimize
           <img
@@ -476,7 +446,7 @@ function ScanStep({
             {pending ? t("Common.checking") : t("TwoFactorSetup.confirm")}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

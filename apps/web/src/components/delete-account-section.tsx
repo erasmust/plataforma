@@ -5,14 +5,8 @@ import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
+import { SettingsSection } from "./settings-section";
 import { Button } from "./ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
 import { Label } from "./ui/label";
 
 export function DeleteAccountSection() {
@@ -60,14 +54,11 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h2">{t("DeleteAccount.title")}</CardTitle>
-        <CardDescription className="max-w-[70ch] text-pretty">
+    <SettingsSection headingId="borrar-cuenta" title={t("DeleteAccount.title")}>
+      <div className="flex flex-col gap-5">
+        <p className="max-w-[70ch] text-pretty">
           {t("DeleteAccount.description")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+        </p>
         <p className="max-w-[70ch] text-sm text-pretty text-muted-foreground">
           {t("DeleteAccount.auditNote")}
         </p>
@@ -126,7 +117,7 @@ export function DeleteAccountSection() {
               : t("DeleteAccount.submit")}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

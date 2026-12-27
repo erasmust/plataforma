@@ -22,8 +22,9 @@ const STATUS = {
 /**
  * POST /api/estudiante/propuestas/bloques (M6-05): adds one block of the
  * student's own analysis to their draft for that destination. Body:
- * `{ analysisId, blockId, expectedRevision?, replaceBlockIds? }`. Never
- * creates a saved version.
+ * `{ analysisId, blockId, alsoBlockIds?, expectedRevision?, replaceBlockIds? }`.
+ * Several blocks are saved together or not at all. Never creates a saved
+ * version.
  */
 export async function POST(request: Request): Promise<Response> {
   const actor = await getActor(request.headers);

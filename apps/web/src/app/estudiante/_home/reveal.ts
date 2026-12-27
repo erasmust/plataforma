@@ -1,7 +1,7 @@
 /**
  * Asks the evidence of the student home to show itself after a navigation
- * that did not come from the matrix (the command palette, M6-07): beside the
- * matrix it gets the focus; on a phone its bottom sheet opens.
+ * from the command palette (M6-07): its panel opens or, where it is inline, it
+ * gets the focus.
  */
 
 export const REVEAL_EVIDENCE_EVENT = "home:reveal-evidence";

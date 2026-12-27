@@ -1,23 +1,22 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+} from "react";
+import { REVEAL_EVIDENCE_EVENT, takeEvidenceReveal } from "../../_home/reveal";
 
 /**
- * Keyboard of the Motor's block list (ficha, section 3): arrows, Home and End
- * move between rows; Enter opens a row and takes focus to its detail, and on
- * the row already open it jumps straight there. Rows are plain links to
- * `?bloque=`, so the list also works without JavaScript and «Atrás» goes back
- * to the previous block.
+ * Keyboard of the panels of the Motor's question: arrows, Home and End move
+ * between options. Options are plain links to `?bloque=`, so they also work
+ * without JavaScript and «Atrás» goes back to the previous result.
  */
 
 const ROW = "[data-block-row]";
 export const DETAIL_HEADING_ID = "detalle";
-
-let focusDetailOnRender = false;
-
-function focusDetail() {
-  document.getElementById(DETAIL_HEADING_ID)?.focus();
-}
 
 export function BlockList({
   label,
@@ -31,15 +30,6 @@ export function BlockList({
   function onKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     const row = (event.target as HTMLElement).closest<HTMLElement>(ROW);
     if (!row) return;
-    if (event.key === "Enter") {
-      if (row.getAttribute("aria-current") === "true") {
-        event.preventDefault();
-        focusDetail();
-      } else {
-        focusDetailOnRender = true;
-      }
-      return;
-    }
     const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW)];
     const at = rows.indexOf(row);
     const next =
@@ -57,19 +47,42 @@ export function BlockList({
     next.focus();
   }
 
+  // The option already in view changes nothing: its panel just closes.
+  function onClick(event: MouseEvent<HTMLUListElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    const row = (event.target as HTMLElement).closest<HTMLElement>(ROW);
+    if (row?.getAttribute("aria-current") !== "true") return;
+    event.preventDefault();
+    row.closest<HTMLElement>("[popover]")?.hidePopover();
+  }
+
   return (
-    <ul aria-label={label} className={className} onKeyDown={onKeyDown}>
+    <ul
+      aria-label={label}
+      className={className}
+      onKeyDown={onKeyDown}
+      onClick={onClick}
+    >
       {children}
     </ul>
   );
 }
 
-/** After Enter on another row, focus its detail once it has rendered. */
+function focusDetail() {
+  document.getElementById(DETAIL_HEADING_ID)?.focus();
+}
+
+/** A block chosen in the command palette takes the focus to its result. */
 export function DetailFocus({ selection }: { selection: string }) {
+  const search = useSearchParams().toString();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the result changes
   useEffect(() => {
-    if (!selection || !focusDetailOnRender) return;
-    focusDetailOnRender = false;
-    focusDetail();
-  }, [selection]);
+    if (takeEvidenceReveal()) focusDetail();
+  }, [selection, search]);
+  useEffect(() => {
+    window.addEventListener(REVEAL_EVIDENCE_EVENT, focusDetail);
+    return () => window.removeEventListener(REVEAL_EVIDENCE_EVENT, focusDetail);
+  }, []);
   return null;
 }

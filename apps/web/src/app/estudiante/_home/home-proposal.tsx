@@ -5,7 +5,7 @@ import { ProposalExportButton } from "../propuestas/proposal-export-button";
 import { formatShortDate } from "./dates";
 import { type ProposalView, proposalView } from "./proposal";
 import type { StudentHome } from "./types";
-import { BLOCK_TITLE, BUTTON, CARD } from "./ui";
+import { BLOCK_TITLE, BUTTON } from "./ui";
 
 async function Versions({
   view,
@@ -22,9 +22,12 @@ async function Versions({
         })
       : t("noVersions");
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex items-center gap-x-3">
       {view.versions.length > 0 ? (
-        <ol aria-label={t("versionsLabel")} className="flex items-center">
+        <ol
+          aria-label={t("versionsLabel")}
+          className="flex shrink-0 items-center"
+        >
           {view.earlier > 0 ? (
             <li className="flex items-center">
               <span className="font-data text-xs text-muted-foreground">
@@ -45,7 +48,7 @@ async function Versions({
                 ) : null}
                 <span
                   aria-current={current ? "true" : undefined}
-                  className={`flex size-[34px] items-center justify-center rounded-full font-data text-xs ${current ? "bg-accent-soft font-semibold text-accent-text" : "border text-muted-foreground"}`}
+                  className={`flex size-[30px] items-center justify-center rounded-full font-data text-xs ${current ? "bg-accent-soft font-semibold text-accent-text" : "border text-muted-foreground"}`}
                 >
                   {t("version", { number: v.number })}
                 </span>
@@ -66,10 +69,7 @@ async function Versions({
 async function ProposalCard({ view }: { view: ProposalView }) {
   const t = await getTranslations("StudentHomeProposal");
   return (
-    <section
-      aria-labelledby="propuesta"
-      className={`flex flex-col gap-3 p-5 sm:p-6 ${CARD}`}
-    >
+    <section aria-labelledby="propuesta" className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="propuesta" className={BLOCK_TITLE}>
           {t("title")}
@@ -119,7 +119,7 @@ async function ProposalCard({ view }: { view: ProposalView }) {
 export async function HomeNotice() {
   const t = await getTranslations("StudentHomeNotice");
   return (
-    <div role="note" className="border-t pt-5 text-sm">
+    <div role="note" className="border-t pt-4 text-sm">
       <p className="flex flex-col gap-0.5">
         <span className="font-semibold text-foreground">{t("title")}</span>
         <span className="text-pretty text-muted-foreground">{t("body")}</span>
