@@ -8,12 +8,20 @@ import { AuthLink } from "./auth/auth-link";
 import { AuthPanel } from "./auth/auth-panel";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 /** `next` is already sanitized by the page; it is checked again before using it. */
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({
+  next,
+  failedLink = false,
+}: {
+  next: string;
+  /** The visitor comes from a confirmation link that did not work. */
+  failedLink?: boolean;
+}) {
   const t = useTranslations();
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [pending, setPending] = useState(false);
@@ -67,6 +75,12 @@ export function SignInForm({ next }: { next: string }) {
         className="flex flex-col gap-5"
         aria-label={t("SignIn.title")}
       >
+        {failedLink && !errors ? (
+          <Alert role="status">
+            <AlertTitle as="h2">{t("SignIn.failedLinkTitle")}</AlertTitle>
+            <AlertDescription>{t("SignIn.failedLinkBody")}</AlertDescription>
+          </Alert>
+        ) : null}
         <FormErrorSummary errors={errors} id="entrar-errores" />
         <div className="flex flex-col gap-2">
           <Label htmlFor="email">{t("Common.emailLabel")}</Label>

@@ -259,7 +259,9 @@
   "SignIn": {
     "metaTitle": "Entrar",
     "title": "Entra en tu cuenta",
-    "genericError": "No hemos podido iniciar sesión. Comprueba el correo y la contraseña, y que hayas confirmado tu correo electrónico.",
+    "genericError": "No hemos podido iniciar sesión. Comprueba el correo y la contraseña. Si aún no has confirmado tu correo, busca en tu bandeja el enlace más reciente: cada vez que entras con la contraseña correcta te enviamos uno nuevo.",
+    "failedLinkTitle": "El enlace de confirmación no ha funcionado",
+    "failedLinkBody": "Puede que haya caducado o que ya no sea válido. Entra con tu correo y tu contraseña: si tu cuenta sigue sin confirmar, te enviaremos otro enlace.",
     "submit": "Entrar",
     "submitting": "Entrando…",
     "forgotPasswordLink": "¿Has olvidado tu contraseña?",
@@ -314,8 +316,9 @@
   "CheckEmail": {
     "metaTitle": "Revisa tu correo",
     "title": "Revisa tu correo",
-    "description": "Te hemos enviado un enlace para confirmar tu correo electrónico.",
-    "body": "Ábrelo para activar tu cuenta. Hasta que lo hagas no podrás entrar. Si no lo encuentras, mira en la carpeta de correo no deseado.",
+    "description": "Si el correo no tenía cuenta, te hemos enviado un enlace para confirmarlo.",
+    "body": "Ábrelo para activar tu cuenta: caduca en una hora. Si no lo encuentras, mira en la carpeta de correo no deseado. Si ya tenías cuenta, entra con ella. Si aún no la habías confirmado, al entrar te enviaremos otro enlace.",
+    "forgotPasswordLink": "He olvidado mi contraseña",
     "signInLink": "Ir a entrar"
   },
   "Student": {

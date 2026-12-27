@@ -84,6 +84,39 @@ test("an unverified user cannot sign in, with a generic message", async ({
   await expect(alert).toHaveText(message);
 });
 
+test("a confirmation link that does not work says how to get another", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUp(page, email);
+  // The same page for every address: it never says whether it had an account.
+  await expect(
+    page.getByText("Si el correo no tenía cuenta, te hemos enviado un enlace"),
+  ).toBeVisible();
+  const link = await verificationLinkFor(email);
+  const broken = new URL(link);
+  broken.searchParams.set("token", `${broken.searchParams.get("token")}x`);
+  await page.goto(broken.toString());
+  await expectPath(page, "/entrar");
+  const notice = page.getByRole("status").filter({
+    hasText: "El enlace de confirmación no ha funcionado",
+  });
+  await expect(notice).toBeVisible();
+
+  // Signing in sends another link, and that one works.
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.locator('[role="alert"][data-slot="alert"]')).toContainText(
+    "busca en tu bandeja el enlace más reciente",
+  );
+  await expect(notice).toHaveCount(0);
+  await expect.poll(() => verificationLinkFor(email)).not.toBe(link);
+  await page.goto(await verificationLinkFor(email));
+  await page.goto("/estudiante");
+  await expectPath(page, "/estudiante");
+});
+
 test("a student gets 403 in the team area", async ({ page }) => {
   await signUpAndVerify(page, newEmail());
   const response = await page.goto("/equipo");
