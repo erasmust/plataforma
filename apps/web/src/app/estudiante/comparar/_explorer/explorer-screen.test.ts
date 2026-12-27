@@ -239,6 +239,27 @@ describe("destinations chosen to compare (M6-20)", () => {
     }
   });
 
+  it("compares the reasons for missing analyses in «Solo lo que cambia»", async () => {
+    const changes = (reason: "sin_guias" | "sin_candidatas_por_norma") =>
+      render(
+        { ...both, cambios: "1" },
+        {
+          screening: [
+            { ...item("bo", "Bolonia"), screeningStatus: "sin_guias" },
+            { ...item("br", "Brno"), screeningStatus: reason },
+          ],
+        },
+      );
+    const different = await changes("sin_candidatas_por_norma");
+    expect(different).toContain("Faltan sus guías docentes.");
+    expect(different).toContain(
+      "Las normas citadas no dejan ninguna asignatura candidata.",
+    );
+    expect(await changes("sin_guias")).not.toContain(
+      "Faltan sus guías docentes.",
+    );
+  });
+
   it("hides equal deadlines in «Solo lo que cambia», whatever their key", async () => {
     const changes = (over: object) =>
       render(

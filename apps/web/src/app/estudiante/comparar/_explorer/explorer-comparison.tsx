@@ -414,6 +414,7 @@ export async function ExplorerComparison({
     big: true,
     values: rows.map((row) => {
       const a = row.analysis;
+      if (a.kind === "sin_analisis") return JSON.stringify([a.kind, a.reason]);
       return a.kind === "resultado"
         ? JSON.stringify([a.recommended, a.open, a.total, a.system])
         : a.kind;
