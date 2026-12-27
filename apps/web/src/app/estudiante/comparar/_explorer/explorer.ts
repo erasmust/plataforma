@@ -8,6 +8,7 @@ import {
 } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
 import type { CellStatus } from "../../_home/matrix";
+import { isEnglish } from "../../languages";
 import {
   type OfferDeadline,
   offerDeadlines,
@@ -124,6 +125,7 @@ export type ExplorerRow = {
   status: ExplorerStatus;
   inStudy: boolean;
   interestId: string | null;
+  /** The offer whose conditions are shown, if it is a single one. */
   offerId: string | null;
   /** The offer the student saved, even if it is no longer published. */
   savedOfferId: string | null;
@@ -429,11 +431,6 @@ export function normalize(text: string): string {
     .toLowerCase()
     .trim();
 }
-
-const isEnglish = (language: string) => {
-  const n = normalize(language);
-  return n.startsWith("ingl") || n.startsWith("engl") || n === "en";
-};
 
 export type ExplorerSearchParams = Partial<
   Record<

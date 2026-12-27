@@ -74,6 +74,30 @@ describe("guides (M6-25)", () => {
     });
   });
 
+  it("recognises a language by any of its names and never guesses", () => {
+    const fits = (guide: string[], own: string[]) =>
+      guidesView(
+        guides({
+          editions: [edition("own"), edition("des", { languages: guide })],
+          context: { period: "S2", languages: own },
+        }),
+      ).sheet?.languageFits;
+    expect(fits(["English"], ["Inglés"])).toBe(true);
+    expect(fits(["EN"], ["Inglés B2"])).toBe(true);
+    expect(fits(["Deutsch"], ["Alemán"])).toBe(true);
+    expect(fits(["Castellano"], ["Español"])).toBe(true);
+    expect(fits(["Español e inglés"], ["Inglés"])).toBe(true);
+    expect(fits(["Italian"], ["Inglés (C1)", "Español"])).toBe(false);
+    // The same words on both sides need no dictionary.
+    expect(fits(["Klingon"], ["klingon"])).toBe(true);
+    // One of the two is not understood: it is not a «no».
+    expect(fits(["Klingon"], ["Inglés"])).toBe("sin_equivalencia");
+    expect(fits(["Italian"], ["Klingon"])).toBe("sin_equivalencia");
+    expect(fits(["Italian", "to be confirmed"], ["Inglés"])).toBe(
+      "sin_equivalencia",
+    );
+  });
+
   it("does not guess what the guide or the student leave open", () => {
     const open = guidesView(
       guides({

@@ -2236,6 +2236,7 @@
     "languages": "Idioma",
     "notStated": "No consta",
     "languageNote": "{fits, select, yes {Está en tu perfil} no {No está en tu perfil} none {La guía no lo dice} other {Añade tus idiomas al perfil}}",
+    "languageUnsure": "No se puede comprobar con tu perfil. Mira el idioma en la guía original",
     "quotes": "Lo que hemos citado",
     "noQuotes": "El análisis no cita ningún pasaje de esta guía.",
     "original": "Leer la guía original",
