@@ -19,7 +19,12 @@ import {
   loadExplorer,
 } from "../../comparar/_explorer/load-explorer";
 import { PAGE } from "../../comparar/_explorer/page-class";
-import { motorBlocks, proposalChecks, shownStatus } from "../_motor/blocks";
+import {
+  motorBlocks,
+  proposalChecks,
+  shownStatus,
+  weakestStatus,
+} from "../_motor/blocks";
 import { motorReview } from "../_motor/changes";
 import { motorHeader } from "../_motor/header";
 import { MotorBlocksView } from "../_motor/motor-blocks";
@@ -388,9 +393,6 @@ async function otherDestinations({
           ?.find((c) => c.courseId === courseId),
       );
       const cell = cells[0];
-      // A block says what its weakest course says.
-      const weakest = cells.findIndex((c) => c?.status !== "recomendada");
-      const status = (weakest < 0 ? cell : cells[weakest])?.status;
       return {
         id,
         name,
@@ -398,7 +400,7 @@ async function otherDestinations({
         href:
           cell?.href ??
           `/estudiante/analisis/${explorer.latest.get(id)}${courseIds[0] ? `?bloque=curso-${courseIds[0]}` : ""}`,
-        status: status ?? ("sin_analisis" as const),
+        status: weakestStatus(cells.map((c) => c?.status)),
         review: cells.some((c) => c?.needsReview),
         previous: cells.some((c) => c?.previous),
         titles: [...new Set(cells.flatMap((c) => c?.titles ?? []))],

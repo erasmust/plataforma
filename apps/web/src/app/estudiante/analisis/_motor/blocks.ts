@@ -12,6 +12,7 @@ import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
 import { uncoveredResult } from "../../_home/course-result";
 import { formatAcademicYear } from "../../_home/hero";
+import type { CellStatus } from "../../_home/matrix";
 import { blockChanges, blockTimeline, type TimelineEntry } from "./changes";
 
 /**
@@ -124,6 +125,24 @@ export function shownStatus(
 ) {
   if (row.kind === "bloque") return row.status;
   return row.result === "sin_candidata" ? "sin_cubrir" : row.result;
+}
+
+const WEAKEST_FIRST: readonly CellStatus[] = [
+  "sin_cubrir",
+  "fallido",
+  "analizando",
+  "sin_analisis",
+  "sin_evaluar",
+  "condicional",
+  "recomendada",
+];
+
+/** What a block of several courses says: its weakest one, in any order. */
+export function weakestStatus(
+  statuses: readonly (CellStatus | undefined)[],
+): CellStatus {
+  const known = new Set(statuses.map((status) => status ?? "sin_analisis"));
+  return WEAKEST_FIRST.find((status) => known.has(status)) ?? "sin_analisis";
 }
 
 export type MotorCitation = {
