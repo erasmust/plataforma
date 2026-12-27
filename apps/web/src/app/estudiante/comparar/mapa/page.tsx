@@ -358,6 +358,12 @@ export default async function MapPage({
                   <b className="font-semibold text-foreground">{text}</b>
                 ),
               })}
+              {map.counts.sin_evaluar ? (
+                <> {t("unevaluated", { count: map.counts.sin_evaluar })}</>
+              ) : null}
+              {map.counts.analizando ? (
+                <> {t("analysing", { count: map.counts.analizando })}</>
+              ) : null}
               {map.counts.sin_analizar ? (
                 <> {t("unanalyzed", { count: map.counts.sin_analizar })}</>
               ) : null}

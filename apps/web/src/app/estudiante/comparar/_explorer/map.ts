@@ -9,11 +9,19 @@ import places from "./map-places.json";
  */
 
 /** How the chosen course does in a destination, from best to unknown. */
-export type MapStatus = "encaja" | "aclarar" | "sin_candidata" | "sin_analizar";
+export type MapStatus =
+  | "encaja"
+  | "aclarar"
+  | "sin_candidata"
+  | "sin_evaluar"
+  | "analizando"
+  | "sin_analizar";
 export const MAP_STATUSES: readonly MapStatus[] = [
   "encaja",
   "aclarar",
   "sin_candidata",
+  "sin_evaluar",
+  "analizando",
   "sin_analizar",
 ];
 
@@ -22,6 +30,9 @@ export const STATUS_DOT: Record<MapStatus, string> = {
   encaja: "bg-status-recommended-bar",
   aclarar: "bg-status-conditional-bar",
   sin_candidata: "bg-muted-foreground",
+  sin_evaluar:
+    "border-[1.5px] border-muted-foreground bg-status-not-evaluated-bg",
+  analizando: "border-[1.5px] border-dashed border-muted-foreground bg-surface",
   sin_analizar: "border-[1.5px] border-muted-foreground bg-surface",
 };
 
@@ -93,6 +104,10 @@ export function mapStatus(cell: FitCell | null): MapStatus {
       return "aclarar";
     case "sin_cubrir":
       return cell.needsReview ? "aclarar" : "sin_candidata";
+    // Analysed, without automatic reading: not the same as nothing to read.
+    case "sin_evaluar":
+    case "analizando":
+      return cell.status;
     default:
       return "sin_analizar";
   }
@@ -121,7 +136,14 @@ export function mapView(
     .sort((a, b) => rank(a.status) - rank(b.status));
   const countries = new Map<string, MapCountry>();
   const offMap: MapDestination[] = [];
-  const counts = { encaja: 0, aclarar: 0, sin_candidata: 0, sin_analizar: 0 };
+  const counts: Record<MapStatus, number> = {
+    encaja: 0,
+    aclarar: 0,
+    sin_candidata: 0,
+    sin_evaluar: 0,
+    analizando: 0,
+    sin_analizar: 0,
+  };
   for (const destination of destinations) {
     counts[destination.status] += 1;
     const point = countryPoint(destination.row.country);

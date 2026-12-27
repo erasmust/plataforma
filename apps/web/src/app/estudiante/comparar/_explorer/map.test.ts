@@ -37,13 +37,11 @@ describe("the map of Destinos (M7-05)", () => {
 
   it("never reads what is unknown as a course that does not fit", () => {
     expect(mapStatus(null)).toBe("sin_analizar");
-    for (const status of [
-      "sin_analisis",
-      "sin_evaluar",
-      "analizando",
-      "fallido",
-    ] as const)
+    for (const status of ["sin_analisis", "fallido"] as const)
       expect(mapStatus(cell({ status }))).toBe("sin_analizar");
+    // Analysed or on its way: it is not left to analyse.
+    for (const status of ["sin_evaluar", "analizando"] as const)
+      expect(mapStatus(cell({ status }))).toBe(status);
     expect(mapStatus(cell({ previous: true }))).toBe("sin_analizar");
     expect(mapStatus(cell({ status: "sin_cubrir" }))).toBe("sin_candidata");
     expect(mapStatus(cell())).toBe("encaja");
@@ -78,6 +76,8 @@ describe("the map of Destinos (M7-05)", () => {
       encaja: 1,
       aclarar: 1,
       sin_candidata: 1,
+      sin_evaluar: 0,
+      analizando: 0,
       sin_analizar: 1,
     });
   });
