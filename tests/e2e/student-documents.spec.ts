@@ -164,9 +164,10 @@ async function fixture(page: Page) {
     page,
     await createDraft(page, br, "Propuesta para Brno"),
   );
-  expect((await req.delete(`${api}/borradores/${original.draftId}`)).ok()).toBe(
-    true,
+  const removed = await req.delete(
+    `${endpoint}?expectedRevision=${draft.revision + 2}`,
   );
+  expect(removed.ok()).toBe(true);
   await createDraft(page, bo, "Borrador nuevo sin versionar");
   return { first: original.id as string, second, third, dresden, brno };
 }

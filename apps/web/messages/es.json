@@ -1528,6 +1528,7 @@
     "deleteCancel": "Cancelar",
     "deleting": "Eliminando…",
     "deleteError": "No hemos podido eliminar el borrador. Inténtalo de nuevo.",
+    "deleteConflictBody": "No hemos eliminado el borrador porque se ha guardado desde otra pestaña o dispositivo (revisión {revision}). Recarga para ver la versión más reciente antes de decidir; tus cambios sin guardar se perderán.",
     "unknownInstitution": "Universidad sin nombre disponible",
     "newTitle": "Nueva propuesta",
     "emptyTitle": "Aún no tienes propuestas",

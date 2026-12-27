@@ -152,7 +152,10 @@ export function ProposalDraftEditor({
 
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormErrors | null>(null);
-  const [conflictRevision, setConflictRevision] = useState<number | null>(null);
+  const [conflict, setConflict] = useState<{
+    revision: number;
+    deleting: boolean;
+  } | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
 
   // Highest revision this editor knows to be stored. After a conflict the
@@ -180,7 +183,7 @@ export function ProposalDraftEditor({
         }),
       ),
     );
-    setConflictRevision(null);
+    setConflict(null);
     setErrors(null);
     setStatusMessage("");
   }
@@ -336,7 +339,10 @@ export function ProposalDraftEditor({
       } | null;
 
       if (response.status === 409 && result?.error === "conflict") {
-        setConflictRevision(result.currentRevision ?? revision + 1);
+        setConflict({
+          revision: result.currentRevision ?? revision + 1,
+          deleting: false,
+        });
         return;
       }
       if (!response.ok || typeof result?.draft?.revision !== "number") {
@@ -348,7 +354,7 @@ export function ProposalDraftEditor({
       setRevision(nextRevision);
       setKnownRevision(nextRevision);
       setSavedJson(JSON.stringify(payload));
-      setConflictRevision(null);
+      setConflict(null);
       setStatusMessage(t("savedStatus", { revision: nextRevision }));
       // The frame's balance and the checks are computed on the saved draft.
       setRemoved(null);
@@ -366,9 +372,21 @@ export function ProposalDraftEditor({
     setDeleteError(null);
     try {
       const response = await fetch(
-        `/api/estudiante/propuestas/borradores/${draft.id}`,
+        `/api/estudiante/propuestas/borradores/${draft.id}?expectedRevision=${revision}`,
         { method: "DELETE" },
       );
+      if (response.status === 409) {
+        const result = (await response.json().catch(() => null)) as {
+          currentRevision?: number;
+        } | null;
+        setConflict({
+          revision: result?.currentRevision ?? revision + 1,
+          deleting: true,
+        });
+        setConfirmingDelete(false);
+        setDeleting(false);
+        return;
+      }
       if (!response.ok) {
         setDeleteError(t("deleteError"));
         setDeleting(false);
@@ -386,7 +404,7 @@ export function ProposalDraftEditor({
     blocks.map((block, index) => [block.id, index + 1]),
   );
 
-  const saveError = errors !== null || conflictRevision !== null;
+  const saveError = errors !== null || conflict !== null;
 
   return (
     <div className="flex flex-col gap-9">
@@ -692,11 +710,15 @@ export function ProposalDraftEditor({
 
       <div id="guardar-borrador" className="flex scroll-mt-24 flex-col gap-4">
         {/* Beside the button, so a failed save is seen where it was asked. */}
-        {conflictRevision !== null ? (
+        {conflict ? (
           <Alert variant="destructive" role="alert">
             <AlertTitle>{t("conflictTitle")}</AlertTitle>
             <AlertDescription className="space-y-3">
-              <p>{t("conflictBody", { revision: conflictRevision })}</p>
+              <p>
+                {t(conflict.deleting ? "deleteConflictBody" : "conflictBody", {
+                  revision: conflict.revision,
+                })}
+              </p>
               <Button
                 type="button"
                 variant="outline"

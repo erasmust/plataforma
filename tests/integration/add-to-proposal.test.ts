@@ -221,7 +221,9 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect((await draftFor(bo))?.revision).toBe(5);
 
     // Without a draft, adding creates one with the default title.
-    const removed = await deleteProposalDraft(actor, draft.id);
+    const removed = await deleteProposalDraft(actor, draft.id, {
+      expectedRevision: 5,
+    });
     if (!removed.ok) throw new Error(removed.error);
     const created = await post(headers, add);
     expect(created.status).toBe(201);

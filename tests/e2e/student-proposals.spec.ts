@@ -411,6 +411,75 @@ test("a late version response cannot confirm a newer revision or another draft (
   ).toBeVisible();
 });
 
+type StoredDraft = {
+  title: string;
+  academicYear: string | null;
+  period: string;
+  revision: number;
+  blocks: { notes: string | null }[];
+  doubts: unknown[];
+};
+
+/** What another tab does: reads the stored draft and saves a change on it. */
+async function saveFromAnotherTab(
+  page: Page,
+  draftId: string,
+  change: (draft: StoredDraft) => Partial<StoredDraft>,
+) {
+  const api = `/api/estudiante/propuestas/borradores/${draftId}`;
+  const { draft } = (await (await page.request.get(api)).json()) as {
+    draft: StoredDraft;
+  };
+  const { title, academicYear, period, blocks, doubts } = draft;
+  const saved = await page.request.put(api, {
+    data: {
+      title,
+      academicYear,
+      period,
+      blocks,
+      doubts,
+      ...change(draft),
+      expectedRevision: draft.revision,
+    },
+  });
+  expect(saved.status()).toBe(200);
+}
+
+async function adminQuery(text: string, values: unknown[]) {
+  const sql = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
+  try {
+    const { rowCount } = await sql.query(text, values);
+    expect(rowCount).toBe(1);
+  } finally {
+    await sql.end();
+  }
+}
+
+test("deleting a draft another tab has changed stops, keeps what was typed and shows the change first (I2-10)", async ({
+  page,
+}) => {
+  const { title, first } = await openVersionableDraft(page);
+  await title.fill("Texto sin guardar");
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  await saveFromAnotherTab(page, first.draftId, () => ({
+    title: "Guardada en la otra pestaña",
+  }));
+  await page.getByRole("button", { name: "Sí, eliminar borrador" }).click();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "No hemos eliminado el borrador" }),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Texto sin guardar");
+  await checkAxe(page);
+
+  await page.getByRole("button", { name: "Recargar el borrador" }).click();
+  await expect(title).toHaveValue("Guardada en la otra pestaña");
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  await page.getByRole("button", { name: "Sí, eliminar borrador" }).click();
+  await expectPath(page, PROPOSALS_PATH);
+});
+
 test("a visitor is redirected to sign in on /estudiante/propuestas and gets 401 on the API", async ({
   page,
   request,
@@ -755,7 +824,9 @@ test("student creates, edits, saves with conflict handling, versions, exports an
       },
     });
     expect(foreignPut.status()).toBe(403);
-    const foreignDelete = await otherPage.request.delete(draftApi);
+    const foreignDelete = await otherPage.request.delete(
+      `${draftApi}?expectedRevision=4`,
+    );
     expect(foreignDelete.status()).toBe(403);
     const foreignVersion = await otherPage.request.get(
       `/api/estudiante/propuestas/versiones/${versionId}`,
@@ -832,9 +903,11 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
   const { versions } = await (await page.request.get(VERSIONS_API)).json();
   const [first] = versions;
   const { analysisId } = first.snapshot.blocks[0];
+  const draftApi = `/api/estudiante/propuestas/borradores/${first.draftId}`;
+  const { draft: stored } = await (await page.request.get(draftApi)).json();
   // One draft per destination: free Bologna before starting from its analysis.
   const removed = await page.request.delete(
-    `/api/estudiante/propuestas/borradores/${first.draftId}`,
+    `${draftApi}?expectedRevision=${stored.revision}`,
   );
   expect(removed.ok()).toBe(true);
   await page.goto(`${PROPOSALS_PATH}?analysisId=${analysisId}`);

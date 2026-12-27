@@ -284,11 +284,14 @@ function uniqueIds<T extends { id: string }>(items: readonly T[]): boolean {
   return new Set(items.map((item) => item.id)).size === items.length;
 }
 
+/** Optional so a client that omits it gets a conflict, never a free pass. */
+const expectedRevision = z.number().int().min(1).optional();
+
 const proposalDraftFields = {
   academicYear: optional(academicYear),
   period: z.enum(mobilityPeriods),
   title: safeProposalText(200),
-  expectedRevision: z.number().int().min(1).optional(),
+  expectedRevision,
   blocks: z
     .array(proposalBlockInput)
     .max(50)
@@ -322,6 +325,8 @@ export const proposalDraftUpdateInput = z
     ...proposalDraftFields,
   })
   .strict();
+
+export const proposalDraftDeleteInput = z.object({ expectedRevision }).strict();
 
 export const proposalIdempotencyKeySchema = z
   .string()

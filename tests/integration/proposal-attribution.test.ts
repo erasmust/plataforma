@@ -9,6 +9,7 @@ import { getAuth, loadUserActorByEmail } from "@ea/identity";
 import { type ProposalBlock, saveStudentContext } from "@ea/mobility";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  DELETE as deleteDraft,
   GET as readDraft,
   PUT as updateDraft,
 } from "../../apps/web/src/app/api/estudiante/propuestas/borradores/[draftId]/route.ts";
@@ -361,5 +362,82 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
     const replay = await save();
     expect(replay.status).toBe(200);
     expect(await replay.json()).toEqual({ created: false, version });
+  });
+});
+
+describe("two tabs on the same proposal draft (I2-10)", () => {
+  async function openInTwoTabs() {
+    const { headers, exact } = await analysedBlock();
+    const draft = await saveNew(headers, exact);
+    const params = Promise.resolve({ draftId: draft.id });
+    const path = `borradores/${draft.id}`;
+    return {
+      draftId: draft.id,
+      headers,
+      exact,
+      edit: (title: string, expectedRevision: number, block = exact) =>
+        updateDraft(
+          request(headers, path, "PUT", {
+            ...draftBody(block),
+            title,
+            expectedRevision,
+          }),
+          { params },
+        ),
+      read: async () => {
+        const response = await readDraft(request(headers, path), { params });
+        return { status: response.status, ...(await response.json()) };
+      },
+      remove: (query: string, as = headers) =>
+        deleteDraft(request(as, `${path}${query}`, "DELETE"), { params }),
+      freeze: (body: object, as = headers) =>
+        createVersion(
+          request(as, "versiones", "POST", { draftId: draft.id, ...body }),
+        ),
+    };
+  }
+
+  it("deletes only the revision the student has seen", async () => {
+    const tab = await openInTwoTabs();
+    expect((await tab.edit("Guardada en la otra pestaña", 1)).status).toBe(200);
+
+    // A client that sends no revision cannot skip the check.
+    for (const query of ["", "?expectedRevision=1", "?expectedRevision=3"]) {
+      const stale = await tab.remove(query);
+      expect(stale.status, query).toBe(409);
+      expect(await stale.json()).toEqual({
+        error: "conflict",
+        currentRevision: 2,
+      });
+    }
+    for (const query of ["?expectedRevision=", "?expectedRevision=dos"])
+      expect((await tab.remove(query)).status, query).toBe(400);
+
+    // Another student learns nothing, whatever revision they send.
+    const other = await student();
+    for (const query of ["", "?expectedRevision=1", "?expectedRevision=2"]) {
+      const foreign = await tab.remove(query, other.headers);
+      expect(foreign.status, query).toBe(403);
+      expect(await foreign.json()).toEqual({ error: "forbidden" });
+    }
+    expect(await tab.read()).toMatchObject({
+      status: 200,
+      draft: { revision: 2, title: "Guardada en la otra pestaña" },
+    });
+
+    expect((await tab.remove("?expectedRevision=2")).status).toBe(200);
+    expect((await tab.read()).status).toBe(403);
+  });
+
+  it("lets only one of a simultaneous save and delete through", async () => {
+    const tab = await openInTwoTabs();
+    const [saved, removed] = await Promise.all([
+      tab.edit("A la vez", 1),
+      tab.remove("?expectedRevision=1"),
+    ]);
+    expect([saved.status, removed.status].filter((s) => s === 200)).toEqual([
+      200,
+    ]);
+    expect((await tab.read()).status).toBe(saved.status === 200 ? 200 : 403);
   });
 });

@@ -677,7 +677,12 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       expect(ruleV2.ok).toBe(true);
 
       // Delete the originating draft completely!
-      const deletedDraft = await deleteProposalDraft(actor, draftId, saveTime);
+      const deletedDraft = await deleteProposalDraft(
+        actor,
+        draftId,
+        { expectedRevision: 2 },
+        saveTime,
+      );
       expect(deletedDraft).toEqual({ ok: true, deleted: true, id: draftId });
 
       // Re-reading the saved version MUST return the exact original frozen snapshot!
@@ -1849,7 +1854,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
         ),
         await deleteDraftByIdRoute(
           makeRequest(
-            `/api/estudiante/propuestas/borradores/${draftA.id}`,
+            `/api/estudiante/propuestas/borradores/${draftA.id}?expectedRevision=2`,
             "DELETE",
             negHeaders,
           ),
@@ -1998,7 +2003,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
     // 7. Student A deletes their draft; saved version and PDF export stay readable.
     const deleteRes = await deleteDraftByIdRoute(
       makeRequest(
-        `/api/estudiante/propuestas/borradores/${draftA.id}`,
+        `/api/estudiante/propuestas/borradores/${draftA.id}?expectedRevision=2`,
         "DELETE",
         headersA,
       ),
