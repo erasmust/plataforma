@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.32";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.33";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -904,6 +904,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     heading: PERIOD_HEADING,
     continuation:
       /^(?:except|unless|but\s+only|außer|ausgenommen|jedoch\s+nur)\b/iu,
+    outcomeSubject:
+      /(?:^|,\s+)(?:(?:the\s+)?students?|(?:die\s+)?Studierende[nr]?)\b/i,
     splitHeading: /^Frequency of the$/,
     valuePattern:
       /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,

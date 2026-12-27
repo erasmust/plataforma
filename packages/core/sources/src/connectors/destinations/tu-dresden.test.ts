@@ -153,6 +153,289 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     },
   );
 
+  it.each(["Inhalte", "Content", "Inhalte und Qualifikationsziele"])(
+    "separates a period clause from topics in %s",
+    async (heading) => {
+      const term = "Semester: Winter";
+      const clause = "except in 2033.";
+      const topic = "The module covers data models from 2033.";
+      for (const rows of [[clause], [topic], [clause, topic]]) {
+        const input = {
+          ...source,
+          bytes: buildSyntheticPdf({ pages: [[term, heading, ...rows]] }),
+        };
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields.period).toBe(
+          rows.includes(clause) ? null : "Winter",
+        );
+        expect(result.fields.contents).toBe(
+          rows.includes(topic) ? topic : null,
+        );
+        expect(
+          result.fragments
+            .filter((f) => f.field === "contents")
+            .map((f) => f.text),
+        ).toEqual(rows.includes(topic) ? [topic] : []);
+        if (heading === "Inhalte und Qualifikationsziele")
+          expect(result.fields.learningOutcomes).toBe(result.fields.contents);
+        if (rows.includes(clause))
+          expect(
+            result.fragments.some(
+              (f) => f.field === "section" && f.text.startsWith(clause),
+            ),
+          ).toBe(true);
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "separates a period clause as section evidence on a complete record (%s)",
+    async (complete) => {
+      const heading = "Qualifikationsziele";
+      const clause = "except in 2032.";
+      const goal = "Studierende analysieren Daten aus dem Jahr 2032.";
+      for (const tail of [[], [goal]]) {
+        const prefix = complete
+          ? [
+              "Modulnummer: SYN42",
+              "Modulname: Testmodul",
+              "Inhalte",
+              "Das Modul behandelt Algorithmen.",
+            ]
+          : [];
+        const input = {
+          ...source,
+          bytes: buildSyntheticPdf({
+            pages: [
+              [
+                ...prefix,
+                "Semester: Winter",
+                "Credit points: 4",
+                heading,
+                clause,
+                ...tail,
+              ],
+            ],
+          }),
+        };
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields.period).toBeNull();
+        expect(result.fields.learningOutcomes).toBe(tail[0] ?? null);
+        expect(
+          result.fragments
+            .filter((f) => f.field === "learningOutcomes")
+            .map((f) => f.text),
+        ).toEqual(tail);
+        expect(result.fragments.some((f) => f.field === "period")).toBe(false);
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:period:unlocatable_evidence",
+        );
+        expect(
+          result.fragments.find(
+            (f) => f.field === "section" && f.locator.section === heading,
+          ),
+        ).toMatchObject({
+          text: [clause, ...tail].join("\n"),
+          locator: {
+            page: 1,
+            startOffset: 0,
+            endOffset: [clause, ...tail].join("\n").length,
+          },
+        });
+        if (complete) {
+          expect(result.fields.code).toBe("SYN42");
+          expect(result.fields.title).toBe("Testmodul");
+          expect(result.fields.contents).toBe(
+            "Das Modul behandelt Algorithmen.",
+          );
+        }
+        expect(result.fields.credits?.value).toBe("4");
+      }
+    },
+  );
+
+  it.each([
+    {
+      heading: "Qualifikationsziele",
+      term: "Semester: Winter",
+      exception: ["except in 2032."],
+      objective: "Studierende analysieren Modelle aus dem Jahr 2032.",
+    },
+    {
+      heading: "Qualification goals",
+      term: "Frequency: Winter",
+      exception: ["but", "only in 2034."],
+      objective: "Students compare models developed in 2034.",
+    },
+    {
+      heading: "Qualifikationsziele",
+      term: "Module frequency: Winter",
+      exception: ["jedoch nur", "im Sommersemester 2035."],
+      objective: "Studierende prüfen Ergebnisse aus dem Jahr 2035.",
+    },
+    {
+      heading: "Qualification objectives",
+      term: "Semester: Winter",
+      exception: ["except in", "the academic year 2036."],
+      objective: "Students explain how to model data from 2036.",
+    },
+  ])(
+    "separates a period clause from dated objectives under $heading after $term",
+    async ({ heading, term, exception, objective }) => {
+      const lead = [term, "Credit points: 4", heading];
+      const clause = exception.join("\n");
+      for (const notice of [[], [...wrappedNotice]]) {
+        for (const tail of [[], [objective]]) {
+          const input = guide([...lead, ...notice, ...exception, ...tail]);
+          const result = await extractDocument(
+            input,
+            tuDresdenExtractionProfile,
+          );
+          expect(result.fields.period).toBeNull();
+          expect(result.qualityReport.reasons).toContain(
+            "doubtful:period:unlocatable_evidence",
+          );
+          expect(
+            (await computeFingerprints(input, normalizer)).normalizerVersion,
+          ).toBe(`${normalizer.version}+partial`);
+          expect(result.fields.learningOutcomes).toBe(tail[0] ?? null);
+          const goals = result.fragments.filter(
+            (f) => f.field === "learningOutcomes",
+          );
+          expect(goals.map((f) => f.text)).toEqual(tail);
+          if (tail.length) {
+            const offset = [...notice, ...exception].join("\n").length + 1;
+            expect(goals[0]?.locator).toMatchObject({
+              page: 1,
+              section: heading,
+              startOffset: offset,
+              endOffset: offset + objective.length,
+            });
+          }
+          expect(
+            result.fragments.some(
+              (f) =>
+                f.field === "section" &&
+                f.text.includes(clause) &&
+                f.locator.section === heading,
+            ),
+          ).toBe(true);
+          if (notice.length)
+            expect(
+              result.fragments.some(
+                (f) => f.field === "section" && f.text === legend,
+              ),
+            ).toBe(true);
+          expect(result.fields.contents).toBe(
+            "Das Modul behandelt Algorithmen.",
+          );
+          expect(result.fragments.some((f) => f.field === "period")).toBe(
+            false,
+          );
+        }
+      }
+      const control = await extractDocument(
+        guide([...lead, objective]),
+        tuDresdenExtractionProfile,
+      );
+      expect(control.fields.period).toBe("Winter");
+      expect(control.fields.learningOutcomes).toBe(objective);
+      expect(
+        control.fragments.filter((f) => f.field === "learningOutcomes"),
+      ).toMatchObject([
+        {
+          text: objective,
+          locator: {
+            page: 1,
+            section: heading,
+            startOffset: 0,
+            endOffset: objective.length,
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    ["but", "only in 2037."],
+    ["but only", "in 2037."],
+    ["jedoch", "nur im Jahr 2037."],
+    ["ausgenommen", "im Jahr 2037."],
+  ])(
+    "separates a period clause across pages at %s / %s",
+    async (opening, rest) => {
+      const goal = "Students can analyse data from 2037.";
+      const heading = "Qualifikationsziele";
+      const input = guide(["Semester: Winter", heading, opening], [rest, goal]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.period).toBeNull();
+      expect(result.fields.learningOutcomes).toBe(goal);
+      expect(
+        result.fragments.filter((f) => f.field === "learningOutcomes"),
+      ).toMatchObject([
+        {
+          text: goal,
+          locator: {
+            page: 2,
+            section: heading,
+            startOffset: rest.length + 1,
+            endOffset: rest.length + 1 + goal.length,
+          },
+        },
+      ]);
+      for (const [page, text] of [opening, rest].entries())
+        expect(
+          result.fragments.some(
+            (f) =>
+              f.field === "section" &&
+              f.locator.page === page + 1 &&
+              f.locator.section === heading &&
+              f.text.startsWith(text),
+          ),
+        ).toBe(true);
+    },
+  );
+
+  it("separates a period clause without losing a later independent goal", async () => {
+    const heading = "Qualifikationsziele";
+    const objective = "Students analyse data from 2032.";
+    const clause = "except in 2032.";
+    for (const lines of [
+      [clause, objective],
+      [`${clause} ${objective}`],
+      [clause, "Qualification goals", objective],
+    ]) {
+      const result = await extractDocument(
+        guide(["Semester: Winter", heading, ...lines]),
+        tuDresdenExtractionProfile,
+      );
+      expect(result.fields.period).toBeNull();
+      expect(result.fields.learningOutcomes).toBe(objective);
+      expect(
+        result.fragments
+          .filter((f) => f.field === "learningOutcomes")
+          .map((f) => f.text),
+      ).toEqual([objective]);
+      expect(
+        result.fragments.some(
+          (f) => f.field === "section" && f.text.includes(clause),
+        ),
+      ).toBe(true);
+    }
+    const conditional =
+      "Unless instructed otherwise, students analyse data from 2032.";
+    const control = await extractDocument(
+      guide([heading, conditional]),
+      tuDresdenExtractionProfile,
+    );
+    expect(control.fields.learningOutcomes).toBe(conditional);
+    const anchored = await extractDocument(
+      guide(["Semester: Winter", heading, conditional]),
+      tuDresdenExtractionProfile,
+    );
+    expect(anchored.fields.learningOutcomes).toBe(conditional);
+  });
+
   it("keeps notices while a following qualification interrupts a period", async () => {
     const input = guide([
       "Semester: Winter",
@@ -1760,7 +2043,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.32");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.33");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +2069,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.32");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.33");
   });
 
   it.each([

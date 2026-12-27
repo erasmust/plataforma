@@ -601,6 +601,8 @@ export type ConnectorExtractionProfile = {
   pdfPeriodEvidence?: {
     /** Opening qualifier that can refer back across a heading and public notices. */
     continuation?: RegExp;
+    /** An explicit student subject can open a genuine outcome after a condition. */
+    outcomeSubject?: RegExp;
     heading: RegExp;
     /** Only this layout can leave a second half of the label in the value. */
     splitHeading: RegExp;
