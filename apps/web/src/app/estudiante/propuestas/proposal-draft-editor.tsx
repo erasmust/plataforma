@@ -180,6 +180,26 @@ export function ProposalDraftEditor({
   const payload = toPayload({ title, academicYear, period, blocks, doubts });
   const dirty = JSON.stringify(payload) !== savedJson;
 
+  /** Starts again from a draft as the server has it. */
+  function loadDraft(stored: EditableDraft) {
+    const fields = {
+      title: stored.title,
+      academicYear: stored.academicYear ?? "",
+      period: stored.period,
+      blocks: stored.blocks,
+      doubts: stored.doubts,
+    };
+    setTitle(fields.title);
+    setAcademicYear(fields.academicYear);
+    setPeriod(fields.period);
+    setBlocks(fields.blocks);
+    setDoubts(fields.doubts);
+    setSavedJson(JSON.stringify(toPayload(fields)));
+    setRevision(stored.revision);
+    setKnownRevision(stored.revision);
+    setReloadRequested(false);
+  }
+
   // Highest revision this editor knows to be stored. After a conflict the
   // student asks for a reload: once the refreshed server props carry a newer
   // revision, the form is reset to them (React "adjust state on prop change").
@@ -190,25 +210,7 @@ export function ProposalDraftEditor({
     draft.revision > knownRevision &&
     (reloadRequested || (!dirty && !saving))
   ) {
-    setReloadRequested(false);
-    setKnownRevision(draft.revision);
-    setTitle(draft.title);
-    setAcademicYear(draft.academicYear ?? "");
-    setPeriod(draft.period);
-    setBlocks(draft.blocks);
-    setDoubts(draft.doubts);
-    setRevision(draft.revision);
-    setSavedJson(
-      JSON.stringify(
-        toPayload({
-          title: draft.title,
-          academicYear: draft.academicYear ?? "",
-          period: draft.period,
-          blocks: draft.blocks,
-          doubts: draft.doubts,
-        }),
-      ),
-    );
+    loadDraft(draft);
     setConflict(null);
     setErrors(null);
     setStatusMessage("");
@@ -338,7 +340,7 @@ export function ProposalDraftEditor({
         },
       );
       const result = (await response.json().catch(() => null)) as {
-        draft?: { revision?: number };
+        draft?: EditableDraft;
         error?: string;
         currentRevision?: number;
       } | null;
@@ -355,12 +357,10 @@ export function ProposalDraftEditor({
         setDetailsOpen(true);
         return;
       }
-      const nextRevision = result.draft.revision;
-      setRevision(nextRevision);
-      setKnownRevision(nextRevision);
-      setSavedJson(JSON.stringify(payload));
+      // The server may have changed a block: its status is decided there.
+      loadDraft(result.draft);
       setConflict(null);
-      setStatusMessage(t("savedStatus", { revision: nextRevision }));
+      setStatusMessage(t("savedStatus", { revision: result.draft.revision }));
       // The frame's balance and the checks are computed on the saved draft.
       setRemoved(null);
       router.refresh();

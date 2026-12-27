@@ -514,6 +514,25 @@ test("a version never freezes a revision the student has not seen (I2-10)", asyn
   );
 });
 
+test("the editor shows the status the server gave each block when saving (M6-11)", async ({
+  page,
+}) => {
+  const { first, title } = await openVersionableDraft(page);
+  const block = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Bloque 1" }) });
+  await expect(block).not.toContainText("Sin evaluar");
+  await adminQuery(
+    "UPDATE engine.analysis SET status = 'needs_review' WHERE id = $1",
+    [first.snapshot.blocks[0].analysisId],
+  );
+  await title.fill("Guardada tras cambiar su análisis");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 4");
+  await expect(block).toContainText("Sin evaluar");
+  await expect(page.getByText("Tienes cambios sin guardar.")).toHaveCount(0);
+});
+
 test("a stored source date that is not a date does not break the proposal (M6-25)", async ({
   page,
 }) => {
