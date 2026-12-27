@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   AlertDescription,
@@ -11,6 +18,7 @@ import {
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { formatAcademicYear } from "../_home/hero";
+import { STUDENT_HOME_PATH, STUDENT_HOME_REQUEST } from "../shell/navigation";
 import {
   type AccreditedPeriod,
   availablePeriodFilters,
@@ -260,6 +268,36 @@ export function OriginCoursesSelector({
     [],
   );
 
+  // Release both guards before an intentional departure, even if the router
+  // has not yet unmounted the selector. A failed save keeps both guards.
+  const exitGuard = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const controller = new AbortController();
+    exitGuard.current = controller;
+    const { signal } = controller;
+    window.addEventListener(
+      STUDENT_HOME_REQUEST,
+      (event) => {
+        event.preventDefault();
+        openModal({ kind: "confirm-leave" });
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "beforeunload",
+      (event) => {
+        event.preventDefault();
+        event.returnValue = true;
+      },
+      { signal },
+    );
+    return () => {
+      controller.abort();
+      exitGuard.current = null;
+    };
+  }, [hasUnsavedChanges, openModal]);
+
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
     if (dialog?.open) {
@@ -422,6 +460,7 @@ export function OriginCoursesSelector({
           dialogRef.current.close();
         }
         setModal(null);
+        exitGuard.current?.abort();
         router.push(
           nextSelection.length > 0
             ? "/estudiante?asignaturas=guardadas"
@@ -456,17 +495,6 @@ export function OriginCoursesSelector({
       saveDisabled,
       savedSelection.length,
     ],
-  );
-
-  const handleHomeNavClick = useCallback(
-    (opener?: HTMLElement | null) => {
-      if (hasUnsavedChanges) {
-        openModal({ kind: "confirm-leave" }, opener);
-        return;
-      }
-      router.push("/estudiante");
-    },
-    [hasUnsavedChanges, openModal, router],
   );
 
   const chosenEntries = useMemo(
@@ -583,7 +611,9 @@ export function OriginCoursesSelector({
         {hasUnsavedChanges ? (
           <button
             type="button"
-            onClick={(event) => handleHomeNavClick(event.currentTarget)}
+            onClick={(event) =>
+              openModal({ kind: "confirm-leave" }, event.currentTarget)
+            }
             className={LINK_CLASS}
           >
             {t("breadcrumbHome")}
@@ -1306,7 +1336,8 @@ export function OriginCoursesSelector({
                 onClick={() => {
                   if (dialogRef.current?.open) dialogRef.current.close();
                   setModal(null);
-                  router.push("/estudiante");
+                  exitGuard.current?.abort();
+                  router.push(STUDENT_HOME_PATH);
                 }}
                 className="min-h-11 font-semibold"
               >

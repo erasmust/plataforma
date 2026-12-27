@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { type LinkProps } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, Suspense, useEffect, useRef } from "react";
@@ -19,6 +19,7 @@ import {
   STUDENT_BAR_KEYS,
   STUDENT_CONTEXT_PATH,
   STUDENT_HOME_PATH,
+  STUDENT_HOME_REQUEST,
   type StudentNavItem,
   type StudentNavKey,
   sectionCurrent,
@@ -255,6 +256,22 @@ function AccountMenu({
   );
 }
 
+// Next calls onNavigate only for same-tab client navigation. Keep the drawer
+// open when the page cancels so focus can return to the original link.
+function homeNavigation(onClose?: () => void): LinkProps["onNavigate"] {
+  return (event) => {
+    if (
+      !window.dispatchEvent(
+        new Event(STUDENT_HOME_REQUEST, { cancelable: true }),
+      )
+    ) {
+      event.preventDefault();
+      return;
+    }
+    onClose?.();
+  };
+}
+
 function SidebarContent({
   context,
   navigation,
@@ -288,7 +305,7 @@ function SidebarContent({
     return (
       <Link
         href={item.href}
-        onNavigate={onClose}
+        onNavigate={item.key === "home" ? homeNavigation(onClose) : onClose}
         aria-current={current}
         title={slim ? t(item.key) : undefined}
         className={cn(
@@ -349,7 +366,7 @@ function SidebarContent({
           </button>
           <Link
             href={STUDENT_HOME_PATH}
-            onNavigate={onClose}
+            onNavigate={homeNavigation(onClose)}
             className={cn(
               "mr-auto flex min-h-11 items-center rounded-md px-2",
               FOCUS,
@@ -367,6 +384,7 @@ function SidebarContent({
         >
           <Link
             href={STUDENT_HOME_PATH}
+            onNavigate={homeNavigation()}
             className={cn(
               "flex items-center rounded-md",
               slim ? "size-9 justify-center" : "mr-auto px-2",
@@ -554,6 +572,9 @@ function BottomBar({
               <li key={key}>
                 <Link
                   href={item.href}
+                  onNavigate={
+                    item.key === "home" ? homeNavigation() : undefined
+                  }
                   aria-current={sectionCurrent(pathname, item, navigation)}
                   aria-label={t(key)}
                   className={itemClass}
@@ -672,6 +693,7 @@ export function StudentSidebar(props: SidebarProps) {
           <CommandTrigger compact />
           <Link
             href={STUDENT_HOME_PATH}
+            onNavigate={homeNavigation()}
             className={cn(
               "flex size-11 items-center justify-center rounded-md",
               FOCUS,
