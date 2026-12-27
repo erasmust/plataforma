@@ -243,7 +243,12 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
       alsoBlockIds: others.map((b) => b.id),
       expectedRevision: 1,
     };
+    // A real block, but of another analysis of the same student.
+    const elsewhere = latest(br)?.blocks[0]?.id;
+    if (!elsewhere) throw new Error("block of another analysis");
+    expect(boAnalysis.blocks.map((b) => b.id)).not.toContain(elsewhere);
     for (const bad of [
+      { ...many, alsoBlockIds: [elsewhere] },
       { ...many, alsoBlockIds: "all" },
       { ...many, alsoBlockIds: [1] },
       { ...many, alsoBlockIds: [bo1.id, "not-a-block"] },
