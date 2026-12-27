@@ -1051,6 +1051,16 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["T.-\nP. AgentX", "T.-P. AgentX"],
     ["Prof. Dr.-Ing. T.P. AgentX", "Prof. Dr.-Ing. T.\nP. AGENTX"],
     ["T. P. Q. AgentX", "T.P.Q.\nAgentX"],
+    ["T.-P. AgentX", "T.\n-P. AgentX"],
+    ["T.\n-P. AgentX", "T.\n-P. AgentX"],
+    ["T.\n-P. AgentX", "T.-\nP. AgentX"],
+    ["T.-\nP. AgentX", "T.\n-P. AgentX"],
+    ["T. - P. AgentX", "T.\n- P. AgentX"],
+    ["T. P. AgentX", "T. -\nP. AgentX"],
+    ["T.P. AgentX", "T.\n-\nP. AgentX"],
+    ["T.\n-\nP. AgentX", "T. P. AgentX"],
+    ["T.P.Q. AgentX", "Prof. Dr.\n-Ing. T.\n-P.-\nQ. AGENTX"],
+    ["T.\n-P.\n-Q. AgentX", "T.P.Q. AGENTX"],
   ])(
     "traces exact staff references with typography %s and %s",
     async (mention, role) => {
@@ -1231,6 +1241,38 @@ describe("FU-08 · independent review of sanitized evidence", () => {
         for (const sentence of full.split("\n"))
           expect(norm).toContain(sentence);
       }
+    },
+  );
+
+  it.each(["Semester: Winter", "Credit points: 4", "Module number: SYN42"])(
+    "does not join initials separated by an independent %s cell",
+    async (cell) => {
+      const sentence = "Students analyse data from T.P. AgentX.";
+      const input = guide([
+        "Qualification goals",
+        sentence,
+        "Responsible lecturer",
+        "T.",
+        cell,
+        "-P. AgentX",
+      ]);
+      const r = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(r.fields.learningOutcomes).toBe(sentence);
+      expect(
+        r.fragments.filter((f) => f.field === "learningOutcomes"),
+      ).toMatchObject([
+        {
+          text: sentence,
+          locator: {
+            section: "Qualification goals",
+            page: 1,
+            startOffset: 0,
+            endOffset: sentence.length,
+          },
+        },
+      ]);
+      expect(r.fields.code).toBe("SYN42");
+      expect(await normalizer.normalize(input)).toContain(sentence);
     },
   );
 
@@ -2868,7 +2910,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.37");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.38");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -2894,7 +2936,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.37");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.38");
   });
 
   it.each([

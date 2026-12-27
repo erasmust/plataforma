@@ -706,21 +706,13 @@ function repeatedStaffReferences(
     for (const m of reading.matchAll(ensureGlobal(credit.label))) {
       const parts: string[] = [];
       const value = withoutTitle(reading.slice(m.index + m[0].length));
-      // A hyphenated initial may continue on the next line. Fold that
-      // break only in the candidate and keep its raw declaration offset.
-      const candidate = value.replace(
-        /(?<=\p{L}\.\p{Dash})\n(?=\p{L}\.)/gu,
-        "",
-      );
-      for (const row of candidate.split("\n")) {
-        const expanded = expand(row);
-        const initial = /(?:^|\s)\p{L}\.$/u.test(expanded);
+      // Determine the full initial sequence before interpreting row stops.
+      // Only a separator between two dotted letters may span rows. Other
+      // breaks still bound each candidate cell and its original offsets.
+      for (const row of expand(value).split("\n")) {
+        const initial = /(?:^|\s)\p{L}\.$/u.test(row);
         const part = initial ? row : row.replace(/\.$/, "");
-        if (
-          !part ||
-          !isWrappedNamePart(expand(part)) ||
-          academic.subject.test(row)
-        )
+        if (!part || !isWrappedNamePart(part) || academic.subject.test(row))
           break;
         parts.push(part);
         if (!initial && row.endsWith(".")) break;
