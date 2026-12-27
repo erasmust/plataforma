@@ -47,3 +47,4 @@ export type {
   MarkAffectedAnalysesInput,
   RegisterAnalysisMemoryInput,
 } from "./validation.ts";
+export { MAX_FINGERPRINT_LIST_SIZE } from "./validation.ts";
