@@ -56,6 +56,25 @@ export function createSavedOfferConditions(conditions: SavedOfferConditions) {
   };
 }
 
+// Compare the facts shared across extractions, including uncited rows.
+// This projection has neither the decision history nor submillisecond times.
+function disputedIds(
+  captures: SavedOfferConditions["captures"],
+  key: "sourceId" | "captureId",
+  facts: (row: PublicSourceCaptureRecord) => readonly unknown[],
+) {
+  const seen = new Map<string, string>();
+  const disputed = new Set<string>();
+  for (const row of captures) {
+    if (typeof row[key] !== "string") continue;
+    const id = row[key].toLowerCase();
+    const value = JSON.stringify(facts(row));
+    if (seen.has(id) && seen.get(id) !== value) disputed.add(id);
+    seen.set(id, value);
+  }
+  return disputed;
+}
+
 // Only synthetic snapshots for now. Bind the verifier here so a caller cannot
 // supply a result computed for a different selector, profile or date.
 export function createSavedOfferReview({
@@ -63,6 +82,21 @@ export function createSavedOfferReview({
   captures,
 }: SavedOfferConditions) {
   const verify = createOfferConditionsVerifier(reviews, captures);
+  const disputedSources = disputedIds(captures, "sourceId", (r) => [
+    r.institutionId,
+    r.sourceStatus,
+    r.robotsStatus,
+    r.tdmReservation,
+  ]);
+  const disputedCaptures = disputedIds(captures, "captureId", (r) => [
+    r.sourceId,
+    r.sourceUrl,
+    r.captureStatus,
+    r.fileKey,
+    r.normalizedTextSha256,
+    r.reviewDecision,
+    r.reviewDecidedAt instanceof Date ? r.reviewDecidedAt.getTime() : null,
+  ]);
   return (scope: OfferScope, data: Omit<OfferScopeData, "claims">) => {
     // With no claims, missing_scope marks the point after the existing
     // selector, context, unique row and source checks have all passed.
@@ -75,6 +109,20 @@ export function createSavedOfferReview({
       return { status: checked.status, reason: checked.reason } as const;
     const { reference, citations, citation } = checked;
     const rows = citations.deadlines;
+    const claims = [
+      citations.scope,
+      citations.agreement,
+      citations.call,
+      ...rows.map((row) => row.citation),
+    ];
+    if (
+      claims.some(
+        (ref) =>
+          disputedSources.has(ref.sourceId.toLowerCase()) ||
+          disputedCaptures.has(ref.captureId.toLowerCase()),
+      )
+    )
+      return { status: "not_analyzed", reason: "unreviewed_source" } as const;
     if (!rows.length)
       return {
         status: checked.status,
