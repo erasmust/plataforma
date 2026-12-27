@@ -141,6 +141,7 @@ function FirstVisit() {
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-12">
       <StudentWelcome />
+      <HomeVisitRecorder />
     </div>
   );
 }
