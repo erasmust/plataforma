@@ -1,6 +1,6 @@
 import { closeDb } from "@ea/db";
 import { closeJobs } from "@ea/jobs";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
@@ -234,6 +234,67 @@ for (const width of [390, 1440]) {
       await expectPath(page, HOME);
       await returnToCourses(page);
       await evidence(page, "palette-discard", 30);
+      expect(prompts).toEqual([]);
+    });
+
+    test("Home cannot discard a pending save and restores confirmation after a conflict", async ({
+      page,
+    }) => {
+      const prompts = recordUnexpectedPrompts(page);
+      await toggle(page);
+      await expectSelection(page, 24);
+      const breadcrumb = page
+        .getByRole("navigation", { name: "Ruta" })
+        .getByRole("button", { name: "Inicio" });
+      const home = page
+        .getByRole("navigation", { name: mobile ? "Secciones" : "Principal" })
+        .getByRole("link", { name: "Inicio", exact: true });
+
+      async function holdSave() {
+        const intercepted = Promise.withResolvers<Route>();
+        await page.route(
+          "**/api/estudiante/contexto",
+          (route) => intercepted.resolve(route),
+          { times: 1 },
+        );
+        await activate(page.getByRole("button", { name: "Guardar selección" }));
+        const route = await intercepted.promise;
+        expect(route.request().method()).toBe("PATCH");
+        return route;
+      }
+
+      async function checkPending() {
+        await activate(home);
+        await expect(leaveDialog(page)).toBeHidden();
+        await runCommand(page, "Inicio");
+        await expect(paletteDialog(page)).toBeHidden();
+        await expect(leaveDialog(page)).toBeHidden();
+        await expect(breadcrumb).toBeDisabled();
+        await expectSelection(page, 24);
+      }
+
+      const conflict = await holdSave();
+      await checkPending();
+      await conflict.fulfill({ status: 409, json: { error: "conflict" } });
+      await expect(page.locator("main").getByRole("alert")).toContainText(
+        "Tu perfil o selección cambió en otra pestaña",
+      );
+      await expect(breadcrumb).toBeEnabled();
+      await runCommand(page, "Inicio");
+      await expect(leaveDialog(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(leaveDialog(page)).toBeHidden();
+      await expectSelection(page, 24);
+
+      // The server has already saved the draft, but the client has no reply yet.
+      const retry = await holdSave();
+      const response = await retry.fetch();
+      expect(response.ok()).toBe(true);
+      await checkPending();
+      await retry.fulfill({ response });
+      await expect(page).toHaveURL(/\/estudiante\?asignaturas=guardadas$/);
+      await returnToCourses(page);
+      await expectSelection(page, 24);
       expect(prompts).toEqual([]);
     });
 
