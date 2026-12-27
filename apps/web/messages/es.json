@@ -1635,7 +1635,7 @@
     "title": "Mi perfil",
     "description": "Indica tu universidad de origen, titulación, periodo de movilidad e idiomas. Después podrás elegir las asignaturas que te gustaría cursar fuera.",
     "privacyTitle": "Tus datos académicos mínimos",
-    "privacyBody": "No subas expedientes ni notas. Solo guardamos tu selección académica para filtrar y comparar destinos, y puedes borrarla en cualquier momento.",
+    "privacyBody": "No subas expedientes ni notas. Guardamos tu perfil para filtrar y comparar destinos, y también lo que preparas aquí: destinos, notas propias, análisis y propuestas. Puedes borrar tu perfil en cualquier momento.",
     "railHeading": "Tu perfil",
     "stepProgress": "Paso {current} de {total} · {label}",
     "stepLabel_institution": "Universidad",
@@ -1713,7 +1713,7 @@
     "errorInvalid": "Revisa el formato de los datos (por ejemplo, el curso académico AAAA-AA).",
     "errorGeneric": "No hemos podido guardar tu perfil. Tus respuestas siguen aquí: inténtalo de nuevo.",
     "deleteHeading": "Borrar mi perfil",
-    "deleteBody": "Si borras tu perfil se eliminará tu selección de universidad, titulación, periodo, idiomas y asignaturas. Podrás volver a configurarlo cuando quieras.",
+    "deleteBody": "Si borras tu perfil se eliminará tu selección de universidad, titulación, periodo, idiomas y asignaturas. Podrás volver a configurarlo cuando quieras. Tus destinos, análisis y propuestas se conservan.",
     "deleteButton": "Borrar mi perfil",
     "deleteConfirmButton": "Confirmar borrado",
     "deletingButton": "Borrando…",
@@ -2251,7 +2251,7 @@
     "countsFor": "Se compara con {origin}.",
     "openProposal": "Ver mi propuesta",
     "bothGuides": "Ver las dos guías",
-    "onlyQuotes": "Solo guardamos los datos y los pasajes que citamos. La guía completa está en la web de su universidad."
+    "onlyQuotes": "Aquí solo mostramos los datos y los pasajes que citamos. La guía completa está en la web de su universidad."
   },
   "StudentRules": {
     "title": "Normas",
