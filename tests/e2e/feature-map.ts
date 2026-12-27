@@ -179,10 +179,10 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
     route: "/estudiante",
     actor: "student",
     status: "covered",
-    spec: "student-welcome.spec.ts",
+    spec: "student-home.spec.ts",
     testName:
-      "a new account answers three steps from Inicio, goes back without losing them and lands with its profile saved",
-    evidenceName: "student-welcome-when",
+      "after the profile, one main action and the route to the destinations, in light and dark",
+    evidenceName: "student-home-new-account",
   },
   {
     route: "/estudiante/[...unknown]",
