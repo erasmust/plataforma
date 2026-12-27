@@ -4,6 +4,7 @@ import type {
   AnalysisChangeRecord,
   AnalysisDetailRecord,
 } from "@ea/engine";
+import { madridDate } from "../../../../lib/madrid-date";
 import { formatAcademicYear } from "../../_home/hero";
 
 /**
@@ -95,8 +96,6 @@ export type TimelineEntry =
     }
   | { kind: "norma"; at: string };
 
-const day = (d: Date) => d.toISOString().slice(0, 10);
-
 /** «Cambios en el tiempo» of a block, newest first. */
 export function blockTimeline(input: {
   analysis: AnalysisDetailRecord;
@@ -107,7 +106,7 @@ export function blockTimeline(input: {
   const editionById = new Map(input.editions.map((e) => [e.editionId, e]));
   const entries: TimelineEntry[] = [];
 
-  // One capture entry per side and day, with the guides captured that day.
+  // One capture entry per side and day in Madrid, as shown, with the guides captured that day.
   for (const [side, ids] of [
     ["origen", b.originCourseEditionIds],
     ["destino", b.destinationCourseEditionIds],
@@ -116,7 +115,7 @@ export function blockTimeline(input: {
     for (const id of ids) {
       const e = editionById.get(id);
       if (!e?.capturedAt) continue;
-      const key = day(e.capturedAt);
+      const key = madridDate(e.capturedAt);
       const group = byDay.get(key) ?? { at: e.capturedAt, editions: [] };
       if (e.capturedAt > group.at) group.at = e.capturedAt;
       group.editions.push(e);
