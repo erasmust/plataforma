@@ -791,7 +791,11 @@ export function decideNextStep(input: {
   // them would be noise, so those two rules only apply to full analyses.
   if (!input.focusAnalysis.isPartial) {
     const conditional = input.focusCells.find(
-      ({ cell }) => cell.kind === "bloque" && cell.status === "condicional",
+      // Once it is in the proposal, the student has already decided on it.
+      ({ cell }) =>
+        cell.kind === "bloque" &&
+        cell.status === "condicional" &&
+        !cell.inProposal,
     );
     if (conditional)
       return {

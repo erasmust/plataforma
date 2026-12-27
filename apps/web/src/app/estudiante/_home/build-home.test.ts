@@ -608,6 +608,24 @@ describe("student home: state and next step", () => {
       courseId: "red",
     });
 
+    // Already in the proposal: it is no longer what comes next.
+    const included = only({
+      drafts: [
+        {
+          id: "dr0",
+          destinationInstitutionId: "bo",
+          revision: 1,
+          title: "Bolonia",
+          blocks: [proposalBlock("a-bo", ["o-red"], ["red"])],
+          updatedAt: new Date("2026-12-03T10:00:00Z"),
+        },
+      ],
+    });
+    expect(buildStudentHome(included).nextStep).toMatchObject({
+      rule: "buscar_alternativa",
+      destinationId: "bo",
+    });
+
     const noConditional = only({
       analyses: [
         analysis(
