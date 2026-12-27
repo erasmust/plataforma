@@ -18,12 +18,10 @@ import {
 import { cn } from "../../../lib/utils";
 import { requestEvidenceReveal } from "../_home/reveal";
 import { type Command, type CommandGroup, searchCommands } from "./commands";
+import { requestExit } from "./exit-guard";
 import {
   ACCOUNT_SECURITY_PATH,
-  isNavItemActive,
   STUDENT_CONTEXT_PATH,
-  STUDENT_HOME_PATH,
-  STUDENT_HOME_REQUEST,
   type StudentNavItem,
 } from "./navigation";
 
@@ -185,7 +183,8 @@ export type PaletteCommandRunner = {
   closeDialog: () => void;
   locationHref: string;
   setHash: (hash: string) => void;
-  requestHome: () => boolean;
+  /** False when the page holds the departure and may resume it later. */
+  requestExit: (leave: () => void) => boolean;
   revealEvidence: (sameSelection: boolean) => void;
   push: (href: string, options: { scroll: boolean }) => void;
 };
@@ -209,20 +208,18 @@ export function runPaletteCommand(
     runner.setHash(target.hash);
     return "hash";
   }
-  if (
-    !sameSelection &&
-    target.origin === here.origin &&
-    isNavItemActive(target.pathname, STUDENT_HOME_PATH) &&
-    !runner.requestHome()
-  ) {
-    return "cancelled";
+  if (sameSelection) {
+    if (command.reveal) runner.revealEvidence(true);
+    return "same";
   }
-  if (command.reveal) runner.revealEvidence(sameSelection);
-  if (!sameSelection) {
+  const leave = () => {
+    if (command.reveal) runner.revealEvidence(false);
     runner.push(command.href, { scroll: !command.reveal });
-    return "pushed";
-  }
-  return "same";
+  };
+  if (target.origin === here.origin && !runner.requestExit(leave))
+    return "cancelled";
+  leave();
+  return "pushed";
 }
 
 function CommandDialog({
@@ -305,10 +302,7 @@ function CommandDialog({
       setHash: (hash) => {
         window.location.hash = hash;
       },
-      requestHome: () =>
-        window.dispatchEvent(
-          new Event(STUDENT_HOME_REQUEST, { cancelable: true }),
-        ),
+      requestExit,
       revealEvidence: requestEvidenceReveal,
       push: (href, options) => router.push(href, options),
     });

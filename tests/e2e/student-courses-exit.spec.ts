@@ -260,6 +260,14 @@ for (const width of [390, 1440]) {
           .getByRole("navigation", { name: mobile ? "Secciones" : "Principal" })
           .getByRole("link", { name: "Plan de estudios", exact: false }),
       );
+      await expect(leaveDialog(page)).toBeVisible();
+      await expectPath(page, COURSES);
+      await activate(
+        leaveDialog(page).getByRole("button", {
+          name: "Salir sin guardar",
+          exact: true,
+        }),
+      );
       await expectPath(page, "/estudiante/plan");
       await page.keyboard.press("Tab");
       await page.reload();

@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,7 +19,8 @@ import {
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { formatAcademicYear } from "../_home/hero";
-import { STUDENT_HOME_PATH, STUDENT_HOME_REQUEST } from "../shell/navigation";
+import { guardExits } from "../shell/exit-guard";
+import { STUDENT_HOME_PATH } from "../shell/navigation";
 import {
   type AccreditedPeriod,
   availablePeriodFilters,
@@ -268,36 +270,29 @@ export function OriginCoursesSelector({
     [],
   );
 
-  // Release both guards before an intentional departure, even if the router
-  // has not yet unmounted the selector. A failed save keeps both guards.
-  const exitGuard = useRef<AbortController | null>(null);
+  // Released before an intentional departure, even if the router has not yet
+  // unmounted the selector. A failed save keeps it.
+  const releaseExits = useRef<(() => void) | null>(null);
+  const leaveRef = useRef<(() => void) | null>(null);
+  const askToLeave = (leave: () => void, opener?: HTMLElement) => {
+    // A submitted selection may already be committed on the server.
+    if (saving) return;
+    leaveRef.current = leave;
+    openModal({ kind: "confirm-leave" }, opener);
+  };
+  const onExit = useEffectEvent(askToLeave);
   useLayoutEffect(() => {
     if (!hasUnsavedChanges) return;
-    const controller = new AbortController();
-    exitGuard.current = controller;
-    const { signal } = controller;
-    window.addEventListener(
-      STUDENT_HOME_REQUEST,
-      (event) => {
-        event.preventDefault();
-        // A submitted selection may already be committed on the server.
-        if (!saving) openModal({ kind: "confirm-leave" });
-      },
-      { signal },
-    );
-    window.addEventListener(
-      "beforeunload",
-      (event) => {
-        event.preventDefault();
-        event.returnValue = true;
-      },
-      { signal },
-    );
+    const release = guardExits({
+      ask: (leave, opener) => onExit(leave, opener),
+      push: (href) => router.push(href),
+    });
+    releaseExits.current = release;
     return () => {
-      controller.abort();
-      exitGuard.current = null;
+      release();
+      releaseExits.current = null;
     };
-  }, [hasUnsavedChanges, openModal, saving]);
+  }, [hasUnsavedChanges, router]);
 
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
@@ -307,7 +302,13 @@ export function OriginCoursesSelector({
     setModal(null);
     const target = returnFocusRef.current;
     returnFocusRef.current = null;
-    if (target?.isConnected) {
+    // The menu a link was in closes under the dialog: go back to its button.
+    const menu = target?.closest("[popover]:not(:popover-open)");
+    if (menu) {
+      document
+        .querySelector<HTMLElement>(`[popovertarget="${CSS.escape(menu.id)}"]`)
+        ?.focus();
+    } else if (target?.isConnected) {
       target.focus();
     } else if (searchInputRef.current) {
       searchInputRef.current.focus();
@@ -461,7 +462,7 @@ export function OriginCoursesSelector({
           dialogRef.current.close();
         }
         setModal(null);
-        exitGuard.current?.abort();
+        releaseExits.current?.();
         router.push(
           nextSelection.length > 0
             ? "/estudiante?asignaturas=guardadas"
@@ -609,7 +610,7 @@ export function OriginCoursesSelector({
         type="button"
         disabled={saving}
         onClick={(event) =>
-          openModal({ kind: "confirm-leave" }, event.currentTarget)
+          askToLeave(() => router.push(STUDENT_HOME_PATH), event.currentTarget)
         }
         className={LINK_CLASS}
       >
@@ -1339,8 +1340,8 @@ export function OriginCoursesSelector({
                 onClick={() => {
                   if (dialogRef.current?.open) dialogRef.current.close();
                   setModal(null);
-                  exitGuard.current?.abort();
-                  router.push(STUDENT_HOME_PATH);
+                  releaseExits.current?.();
+                  leaveRef.current?.();
                 }}
                 className="min-h-11 font-semibold"
               >
