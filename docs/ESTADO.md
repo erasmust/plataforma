@@ -22,7 +22,7 @@
 
 **Mapa (M7-05, #419).** Repetir la revisión independiente de la retirada de fuentes en la simulación. Comprobar en móvil y con teclado la selección y la vuelta a la lista al filtrar, retirar un punto o fallar el mapa. Antes de usar ubicaciones reales, acreditar la fuente, la licencia y la atribución y comprobar que el mapa base no cobre por visita.
 
-**Lotes de ofertas (M7-05, #419).** Revisar con datos ficticios que cada petición conserva sus citas o motivos al reordenar el lote. Antes de usarlo en el mapa o la lista, comprobar que el servidor acredita la vigencia y las retiradas y que el lector descarta entregas e intentos anteriores.
+**Vigencia por sede (M7-05, #419).** Revisar de forma independiente qué entregas en curso se descartan al retirar una cita y qué sedes conservan su evidencia al reordenar el lote. Antes de conectar el mapa o la lista, exigir al servidor el historial de retiradas y restituciones de cada vínculo. Si el origen presenta una revisión antigua con una secuencia nueva, el ensayo puede volver a dar por vigente una cita retirada.
 
 **Vigencia de las ofertas (M7-01, #415).** Antes de conectar el ensayo ficticio, comprobar que el servidor entrega en una sola lectura los instantes originales en microsegundos, el historial completo y la última decisión por captura, los titulares de cada fragmento y las retiradas y sustituciones vigentes. Verificar que la revisión editorial de cada vínculo es independiente del catálogo. Contrastar por separado el significado de las citas y si el lote está completo.
 
@@ -167,6 +167,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 27/12/2026 · M7-05 (#419). En el ensayo en memoria con datos ficticios, reordenar los vínculos de una oferta con dos sedes conserva las muestras vigentes. Retirar un vínculo invalida las muestras que dependían de él y conserva las de sedes independientes. El mapa y la lista siguen sin usar este ensayo.
 - 27/12/2026 · M7-01 (#415). En el ensayo ficticio, cada vínculo de una edición y cada aviso de desfase de curso se contrastan con el catálogo y la revisión editorial. Si la fecha de publicación difiere en un microsegundo, la edición queda sin analizar. Si dos capturas reclaman la misma decisión de revisión, ninguna sirve de prueba, aunque una quede fuera de la selección.
 - 27/12/2026 · I1-11 (#21). Con PDF ficticios, FU-08 1.2.38 impide mezclar créditos entre fichas con códigos distintos o interrumpidos. Contrasta los títulos junto a otros campos, las fechas coordinadas y las menciones de docentes con tratamientos compuestos e iniciales partidas a ambos lados del guion entre filas o páginas.
 - 26/12/2026 · **Interfaz del estudiante completa (M6-23 a M6-25, #541).** Todas las secciones siguen la composición del prototipo con los datos reales. En el plan se puede deshacer cada cambio, salvo que el borrador haya cambiado después en otra pestaña. Fuentes enseña los datos y las citas de cada guía y enlaza la original.
@@ -176,5 +177,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M7-07 (#421). Al guardar, consultar o listar una oferta en el ensayo, el servicio devuelve el ámbito de D39 sin incorporar columnas internas adicionales de la fila.
 - 26/12/2026 · M7-05 (#419). La simulación aplica la retirada de una fuente de ciudad o punto a todas las ediciones afectadas, aunque cambien las mayúsculas de su UUID. La oferta sigue en la lista y conserva la selección.
 - 26/12/2026 · M7-01 (#415). El ensayo interno de movilidad reúne por oferta las citas de la guía, el periodo, los idiomas docentes y las normas de periodo e idioma. Conserva los motivos cuando falta evidencia. En el ensayo aislado del motor, una lista con huecos se trata como incompleta. Se distinguen las acreditaciones desconocidas de una lista completa vacía y se conserva cada resultado con su cita. El cribado sigue desconectado de estos ensayos.
-- 26/12/2026 · M5-05 (#320 a #322). En el ensayo ficticio, cada reintento conserva la estancia, la etapa, la revisión y el cambio original. La cita debe coincidir con un fragmento guardado para el mismo ámbito, enlace, fecha válida y versión. Que el enlace responda no acredita el texto. El trámite del centro sigue pendiente.
-- 26/12/2026 · M7-01 (#415). El ensayo ficticio contrasta los créditos y su unidad con la publicación y una cita revisada de la misma edición, sede, curso y periodo. Si no puede comprobarlos conserva las demás evidencias. No calcula totales.
