@@ -28,10 +28,11 @@ export function ReanalyzeButton({
   short?: boolean;
 }) {
   const t = useTranslations("StudentMotor");
+  const ta = useTranslations("StudentAnalysis");
   const router = useRouter();
-  const [state, setState] = useState<"idle" | "pending" | "same" | "error">(
-    "idle",
-  );
+  const [state, setState] = useState<
+    "idle" | "pending" | "same" | "capacity" | "error"
+  >("idle");
 
   async function request() {
     setState("pending");
@@ -43,10 +44,15 @@ export function ReanalyzeButton({
       });
       const payload = (await response.json().catch(() => null)) as {
         analysis?: { id?: string };
+        error?: string;
       } | null;
       const id = payload?.analysis?.id;
       if (!response.ok || !id) {
-        setState("error");
+        setState(
+          payload?.error === "analysis_capacity_exceeded"
+            ? "capacity"
+            : "error",
+        );
         return;
       }
       if (id === currentId) {
@@ -86,9 +92,11 @@ export function ReanalyzeButton({
       <p role="status" className="basis-full text-sm text-ink-2 empty:hidden">
         {state === "same"
           ? t("reanalyzeSame")
-          : state === "error"
-            ? t("reanalyzeError")
-            : null}
+          : state === "capacity"
+            ? ta("errorCapacity")
+            : state === "error"
+              ? t("reanalyzeError")
+              : null}
       </p>
     </>
   );

@@ -45,6 +45,9 @@ export function AnalysisRequestForm({
 
       if (!response.ok || !payload?.analysis?.id) {
         switch (payload?.error) {
+          case "analysis_capacity_exceeded":
+            setErrors({ summary: t("errorCapacity") });
+            break;
           case "context_required":
             setErrors({ summary: t("errorContextRequired") });
             break;
