@@ -653,12 +653,28 @@ function repeatedStaffReferences(
   }
   // Case conversion and composition can change length. Use complete
   // lexical spans for comparison and keep offsets in the untouched text.
-  const key = (value: string) => value.normalize().toLowerCase().toUpperCase();
+  // Treat a run of initials as one lexical unit, so neither the last
+  // initial nor the surname in isolation can establish the same credit.
+  // Expand the run only for comparison and validation, never in the PDF.
+  const word = String.raw`[\p{L}\p{M}\p{N}\p{Dash}'’_]`;
+  const initials = new RegExp(
+    String.raw`(?<!${word})\p{L}\.(?:\s*(?:\p{Dash}\s*)?\p{L}\.)*(?!${word})`,
+    "gu",
+  );
+  const tokens = new RegExp(`${initials.source}|${word}+`, "gu");
+  const expand = (value: string) =>
+    value.replace(
+      initials,
+      (part) => part.match(/\p{L}\./gu)?.join(" ") ?? part,
+    );
+  const key = (value: string) =>
+    expand(value).normalize().toLowerCase().toUpperCase();
   const names = new Map<number, Set<string>>();
   const record = (candidate: string) => {
     const value = candidate.trim().replaceAll("\n", " ");
-    if (!isWrappedNamePart(value) || !/\p{L}{2}/u.test(value)) return;
-    const count = value.split(" ").length;
+    if (!isWrappedNamePart(expand(value)) || !/\p{L}{2}/u.test(value)) return;
+    const count = value.match(tokens)?.length;
+    if (!count) return;
     const known = names.get(count) ?? new Set<string>();
     known.add(key(value));
     names.set(count, known);
@@ -690,16 +706,23 @@ function repeatedStaffReferences(
     for (const m of reading.matchAll(ensureGlobal(credit.label))) {
       const parts: string[] = [];
       const value = withoutTitle(reading.slice(m.index + m[0].length));
-      for (const row of value.split("\n")) {
+      // A hyphenated initial may continue on the next line. Fold that
+      // break only in the candidate and keep its raw declaration offset.
+      const candidate = value.replace(
+        /(?<=\p{L}\.\p{Dash})\n(?=\p{L}\.)/gu,
+        "",
+      );
+      for (const row of candidate.split("\n")) {
+        const expanded = expand(row);
+        const initial = /(?:^|\s)\p{L}\.$/u.test(expanded);
+        const part = initial ? row : row.replace(/\.$/, "");
         if (
-          !row ||
-          !isWrappedNamePart(row.replace(/\.$/, "")) ||
+          !part ||
+          !isWrappedNamePart(expand(part)) ||
           academic.subject.test(row)
         )
           break;
-        // A trailing initial does not end a wrapped full identity.
-        const initial = /(?:^|\s)\p{L}\.$/u.test(row);
-        parts.push(initial ? row : row.replace(/\.$/, ""));
+        parts.push(part);
         if (!initial && row.endsWith(".")) break;
       }
       block.declarations.set(text.length - value.length, 0);
@@ -716,7 +739,7 @@ function repeatedStaffReferences(
     const titles = new Map<number, number>();
     for (const title of prose.matchAll(credit.honorific))
       titles.set(title.index + title[0].length, title.index);
-    const words = Array.from(prose.matchAll(/[\p{L}\p{M}\p{N}\p{Dash}'’_]+/gu));
+    const words = Array.from(prose.matchAll(tokens));
     for (const [count, identities] of names) {
       for (const [index, token] of words.entries()) {
         const last = words[index + count - 1];

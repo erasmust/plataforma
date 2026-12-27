@@ -1038,6 +1038,19 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     ["T. AgentX", "T.\nAgentX"],
     ["Dr. T. AgentX", "Dr. T. AgentX"],
     ["Prof. TeamX AgentX", "Prof. TeamX AgentX"],
+    ["Dr.-Ing. TeamX AgentX", "Dr.-Ing. TeamX AgentX"],
+    ["TeamX AgentX", "Dr.-Ing. TeamX AgentX"],
+    ["Dipl.-Ing. T. AgentX", "Dipl.-Ing. T. AgentX"],
+    ["T. AgentX", "Dipl.-\nIng. T. AgentX"],
+    ["Dr.-\nIng. T. AgentX", "Dipl.-Ing. T. AgentX"],
+    ["T.P. AgentX", "T.P. AgentX"],
+    ["T.P. AgentX", "T.\nP.\nAgentX"],
+    ["T. P. AgentX", "T.P. AgentX"],
+    ["T.-P. AgentX", "T.-P. AgentX"],
+    ["T.-P. AgentX", "T.-\nP. AgentX"],
+    ["T.-\nP. AgentX", "T.-P. AgentX"],
+    ["Prof. Dr.-Ing. T.P. AgentX", "Prof. Dr.-Ing. T.\nP. AGENTX"],
+    ["T. P. Q. AgentX", "T.P.Q.\nAgentX"],
   ])(
     "traces exact staff references with typography %s and %s",
     async (mention, role) => {
@@ -1168,6 +1181,55 @@ describe("FU-08 · independent review of sanitized evidence", () => {
           },
         ]);
         expect(await normalizer.normalize(input)).toContain(sentence);
+      }
+    },
+  );
+
+  it.each([
+    "AgentX",
+    "T.",
+    "P. AgentX",
+    "T. AgentX",
+    "T.Q. AgentX",
+    "R.-P. AgentX",
+    "T.P. OtherX",
+    "T.P. AgentX-Feld",
+    "T.P. AgentXFeld",
+    "T.P. AgentX",
+  ])(
+    "requires the whole credited sequence of initials before suppressing %s",
+    async (word) => {
+      const claim = `Students analyse data from ${word}.`;
+      const prefix = "Students analyse data from 2032.";
+      const suffix = "Students analyse data from 2033.";
+      for (const role of [
+        [],
+        ["Responsible lecturer", "Dr.-Ing. T.P. AGENTX"],
+        ["Dipl.-Ing. T.P. AGENTX teaches this course."],
+      ]) {
+        const input = guide([
+          "Qualification goals",
+          prefix,
+          claim,
+          suffix,
+          ...role,
+        ]);
+        const r = await extractDocument(input, tuDresdenExtractionProfile);
+        const full = (
+          role.length && word === "T.P. AgentX"
+            ? [prefix, suffix]
+            : [prefix, claim, suffix]
+        ).join("\n");
+        expect(r.fields.learningOutcomes).toBe(full);
+        expect(
+          r.fragments
+            .filter((f) => f.field === "learningOutcomes")
+            .map((f) => f.text)
+            .join("\n"),
+        ).toBe(full);
+        const norm = await normalizer.normalize(input);
+        for (const sentence of full.split("\n"))
+          expect(norm).toContain(sentence);
       }
     },
   );
@@ -2806,7 +2868,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.36");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.37");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -2832,7 +2894,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.36");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.37");
   });
 
   it.each([

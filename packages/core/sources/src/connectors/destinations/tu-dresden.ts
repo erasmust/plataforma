@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.36";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.37";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -1068,7 +1068,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
     pdfStaffReferences: {
       honorific: new RegExp(
-        String.raw`(?<!\p{L})(?:${TITLE_ABBREVIATION.source}\.(?:\s+|$))+`,
+        String.raw`(?<!\p{L})(?:${TITLE_ABBREVIATION.source}\.(?:\s*\p{Dash}\s*${TITLE_ABBREVIATION.source}\.)*(?:\s+|$))+`,
         "giu",
       ),
       // A stop before the verb is ambiguous. Only the reference pass
