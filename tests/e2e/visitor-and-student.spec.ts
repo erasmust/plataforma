@@ -35,7 +35,7 @@ test("sign-up, email link and sign-out", async ({ page }, testInfo) => {
   await expectPath(page, "/estudiante");
   await expect(
     page.getByRole("heading", {
-      name: "Construye tu perfil",
+      name: "¿Dónde estudias?",
       level: 1,
     }),
   ).toBeVisible();

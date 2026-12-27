@@ -1,21 +1,8 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import {
-  associatePlanCourse,
-  createCourseDraft,
-  type FieldFragmentRefs,
-  publishCourseEdition,
-  resolveCourse,
-} from "@ea/catalog";
+import { associatePlanCourse } from "@ea/catalog";
 import { closeDb } from "@ea/db";
 import { containsForbiddenAcademicTerm } from "@ea/engine";
-import { type EntryKind, saveEntry } from "@ea/institutions";
-import {
-  type ConnectorExtractionProfile,
-  extractCapture,
-  recordCaptureReview,
-  registerSource,
-} from "@ea/sources";
 import {
   expect,
   type Locator,
@@ -30,26 +17,14 @@ import {
   signUpAndVerify,
   test,
 } from "./helpers.ts";
+import {
+  ACTOR_TEAM,
+  REGISTRY_URL,
+  saveRecord as save,
+  seedPublishedCourse,
+} from "./student-catalog-seed.ts";
 
 const CONTEXT_PATH = "/estudiante/contexto";
-const REGISTRY_URL = "https://example.test/i2-08-context-ui";
-const ACTOR_TEAM = "synthetic-e2e-context-team";
-
-const profile: ConnectorExtractionProfile = {
-  profileId: "synthetic-e2e-context",
-  version: "1",
-  format: "html",
-  fields: {
-    code: [{ labelPattern: /^Code$/ }],
-    title: [{ selector: "h1" }],
-    credits: [{ labelPattern: /^Credits$/ }],
-    period: [{ labelPattern: /^Period$/ }],
-    languages: [{ labelPattern: /^Language$/ }],
-    contents: [{ selector: "#contents" }],
-    learningOutcomes: [{ selector: "#outcomes" }],
-  },
-};
-
 async function waitForSettledFocus(page: Page) {
   await page.evaluate(
     () =>
@@ -202,91 +177,6 @@ async function checkAxe(page: Page) {
   ).toEqual([]);
 }
 
-async function save(kind: EntryKind, values: object): Promise<string> {
-  const res = await saveEntry(
-    kind,
-    null,
-    {
-      ...values,
-      sourceUrl: REGISTRY_URL,
-      sourceQuote: "Cita institucional ficticia para pruebas I2-08 y M6-12.",
-    },
-    ACTOR_TEAM,
-  );
-  if (!res.ok) throw new Error(`Save failed: ${res.error}`);
-  return res.id;
-}
-
-async function seedPublishedCourse(
-  sql: pg.Pool,
-  input: {
-    institutionId: string;
-    code: string;
-    title: string;
-  },
-) {
-  const source = await registerSource({
-    institutionId: input.institutionId,
-    url: `https://example.test/i2-08-guia/${randomUUID()}`,
-    kind: "html",
-    connector: profile.profileId,
-  });
-  const course = await resolveCourse(
-    {
-      institutionId: input.institutionId,
-      code: input.code,
-      title: input.title,
-    },
-    ACTOR_TEAM,
-  );
-  const captureId = randomUUID();
-  await sql.query(
-    `INSERT INTO sources.capture (id, source_id, source_url, status, content_type, file_key, captured_at)
-     VALUES ($1, $2, $3, 'downloaded', 'text/html', $4, now())`,
-    [captureId, source.id, source.url, `captures/${randomUUID()}`],
-  );
-  const bytes = Buffer.from(
-    `<h1>${input.title}</h1><p>Code: ${input.code}</p><p>Credits: 6 ECTS</p>
-     <p>Period: S1</p><p>Language: Español</p>
-     <p id="contents">Contenidos sintéticos.</p><p id="outcomes">Resultados sintéticos.</p>`,
-  );
-  const extracted = await extractCapture({
-    captureId,
-    profile,
-    files: {
-      get: async () => bytes,
-      put: async () => {
-        throw new Error("Unexpected file write");
-      },
-      exists: async () => true,
-    },
-  });
-  await recordCaptureReview({
-    captureId,
-    decision: "published",
-    decidedBy: ACTOR_TEAM,
-  });
-  const refs: FieldFragmentRefs = {};
-  for (const fragment of extracted.fragments) {
-    if (fragment.field === "section") continue;
-    const list = refs[fragment.field] ?? [];
-    list.push(fragment.id);
-    refs[fragment.field] = list;
-  }
-  const draft = await createCourseDraft(
-    {
-      courseId: course.id,
-      academicYear: "2026-27",
-      extractionId: extracted.extraction.id,
-      fieldFragmentRefs: refs,
-      periodNormalized: "S1",
-    },
-    ACTOR_TEAM,
-  );
-  await publishCourseEdition(draft.id, ACTOR_TEAM);
-  return course;
-}
-
 test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => {
   test("redirects unauthenticated visitors to sign-in", async ({ page }) => {
     await page.goto(CONTEXT_PATH);
@@ -367,47 +257,32 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       const email = newEmail("ctx-student");
       await signUpAndVerify(page, email, "ContextoTest!2026");
 
-      await page.goto("/estudiante");
-      await expect(
-        page.getByRole("heading", { name: "Construye tu perfil", level: 1 }),
-      ).toBeVisible();
-      await page.getByRole("link", { name: "Completar mi perfil" }).click();
-      await expectPath(page, CONTEXT_PATH);
-
+      // A new account completes the welcome (M6-26), with its optional answers.
+      await page.goto(CONTEXT_PATH);
       const pageText = (await page.locator("main").textContent()) ?? "";
       expect(containsForbiddenAcademicTerm(pageText)).toBe(false);
       await checkAxe(page);
 
       // Step 1: University (validates empty submit, does not auto-advance).
-      await expect(
-        page.getByRole("heading", {
-          name: "¿En qué universidad estudias?",
-          level: 1,
-        }),
-      ).toBeVisible();
+      const where = page.getByRole("heading", {
+        name: "¿Dónde estudias?",
+        level: 1,
+      });
+      await expect(where).toBeVisible();
       await page.getByRole("button", { name: "Continuar" }).click();
       await expect(page.locator("main").getByRole("alert")).toContainText(
         "Elige una opción para continuar.",
       );
-
       await page
         .getByRole("radio", { name: new RegExp(`Universidad Alfa ${suffix}`) })
         .check();
-      // No auto-advance: heading stays on step 1 until user presses Continuar.
-      await expect(
-        page.getByRole("heading", {
-          name: "¿En qué universidad estudias?",
-          level: 1,
-        }),
-      ).toBeVisible();
+      // No auto-advance: the question stays until the student continues.
+      await expect(where).toBeVisible();
       await page.getByRole("button", { name: "Continuar" }).click();
 
-      // Step 2: Degree filtered to Uni A only, with optional plan & cohort.
+      // Degree filtered to Uni A only, with optional plan & cohort.
       await expect(
-        page.getByRole("heading", {
-          name: "¿Qué titulación estudias?",
-          level: 1,
-        }),
+        page.getByRole("heading", { name: "¿Qué estudias?", level: 1 }),
       ).toBeVisible();
       await expect(
         page.getByRole("radio", {
@@ -417,45 +292,24 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       await page
         .getByRole("radio", { name: new RegExp(`Grado Alfa Uno ${suffix}`) })
         .check();
-
+      await page.getByText("Añadir mi plan o año de acceso").click();
       await page
         .getByLabel("Plan de estudios (opcional)")
         .selectOption(studyPlanId);
       await page
         .getByLabel("Cohorte o año de acceso (opcional)")
         .selectOption(cohortId);
-
-      // Switching degree via keyboard when plan/cohort exist asks for
-      // confirmation; cancelling with Enter on Cancelar or Escape keeps them
-      // and restores focus to the retained selected option.
-      await verifyDialogCancelRestoresFocus(page, {
-        dialogName: "Cambiar de titulación",
-        retainedRadio: page.getByRole("radio", {
-          name: new RegExp(`Grado Alfa Uno ${suffix}`),
-        }),
-        rejectedRadio: page.getByRole("radio", {
-          name: new RegExp(`Grado Alfa Dos ${suffix}`),
-        }),
-        cancelKeys: ["Enter", "Escape"],
-        afterCancel: async () => {
-          await expect(
-            page.getByLabel("Plan de estudios (opcional)"),
-          ).toHaveValue(studyPlanId);
-          await expect(
-            page.getByLabel("Cohorte o año de acceso (opcional)"),
-          ).toHaveValue(cohortId);
-        },
-      });
-
       await page.getByRole("button", { name: "Continuar" }).click();
 
-      // Step 3: Academic year (optional, supports future years via «Otro curso»).
+      // Step 2: the period is required; the year accepts a future one.
       await expect(
-        page.getByRole("heading", {
-          name: "¿En qué curso te gustaría irte?",
-          level: 1,
-        }),
+        page.getByRole("heading", { name: "¿Cuándo te ves fuera?", level: 1 }),
       ).toBeVisible();
+      await page.getByRole("button", { name: "Continuar" }).click();
+      await expect(page.locator("main").getByRole("alert")).toContainText(
+        "Elige un semestre o el curso completo",
+      );
+      await page.getByRole("radio", { name: "Segundo semestre" }).check();
       await page.getByRole("radio", { name: "Otro curso" }).check();
       await page.getByLabel("¿Qué curso académico?").fill("2029-31");
       await page.getByRole("button", { name: "Continuar" }).click();
@@ -463,129 +317,20 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
         "AAAA-AA",
       );
       await page.getByLabel("¿Qué curso académico?").fill("2029-30");
-      await page.getByRole("button", { name: "Continuar" }).click();
-
-      // Step 4: Period + test Back preserves Step 3 answer without loss.
-      await expect(
-        page.getByRole("heading", {
-          name: "¿Cuánto tiempo te gustaría estar fuera?",
-          level: 1,
-        }),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Atrás" }).click();
-      await expect(page.getByLabel("¿Qué curso académico?")).toHaveValue(
-        "2029-30",
-      );
-      await page.getByRole("button", { name: "Continuar" }).click();
-      await page.getByRole("radio", { name: /Segundo semestre/ }).check();
-      await page.getByRole("button", { name: "Continuar" }).click();
-
-      // Step 5: Languages + «Otro» validation.
-      await expect(
-        page.getByRole("heading", {
-          name: "¿En qué idiomas puedes cursar asignaturas?",
-          level: 1,
-        }),
-      ).toBeVisible();
       await page.getByRole("checkbox", { name: "Inglés", exact: true }).check();
       await page.getByRole("checkbox", { name: "Otro", exact: true }).check();
-      await page.getByRole("button", { name: "Ver resumen" }).click();
+      await page.getByRole("button", { name: "Continuar" }).click();
       await expect(page.locator("main").getByRole("alert")).toContainText(
         "Escribe el idioma o desmarca «Otro».",
       );
       await page.getByLabel("¿Qué otro idioma?").fill("Polaco");
-      await page.getByRole("button", { name: "Ver resumen" }).click();
+      await page.getByRole("button", { name: "Continuar" }).click();
 
-      // Summary screen («Revisa tu perfil»).
+      // Step 3: the courses wait for the full selector.
       await expect(
-        page.getByRole("heading", { name: "Revisa tu perfil", level: 1 }),
+        page.getByRole("checkbox", { name: new RegExp(`CTX-${suffix}`) }),
       ).toBeVisible();
-      await expect(page.locator("main")).toContainText(
-        `Universidad Alfa ${suffix}`,
-      );
-      await expect(page.locator("main")).toContainText(
-        `Grado Alfa Uno ${suffix}`,
-      );
-      await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
-      await expect(page.locator("main")).toContainText("Cohorte 2025/26");
-      await expect(page.locator("main")).toContainText("2029/30");
-      await expect(page.locator("main")).toContainText("Segundo semestre");
-      await expect(page.locator("main")).toContainText("Inglés, Polaco");
-      await checkAxe(page);
-
-      // Edit university from summary -> cancel change via Escape and Enter on
-      // Cancelar keeps answers intact and returns focus to the retained radio.
-      await page.getByRole("button", { name: "Editar Universidad" }).click();
-      const universityAlfaRadio = page.getByRole("radio", {
-        name: new RegExp(`Universidad Alfa ${suffix}`),
-      });
-      await verifyDialogCancelRestoresFocus(page, {
-        dialogName: "Cambiar de universidad",
-        retainedRadio: universityAlfaRadio,
-        cancelKeys: ["Escape", "Enter"],
-      });
-
-      // When the selected university is filtered out, cancelling with Escape
-      // restores focus to the filter input and keeps its query and selection.
-      const institutionFilter = page.getByLabel("Buscar universidad");
-      const universityDialog = page.getByRole("dialog", {
-        name: "Cambiar de universidad",
-      });
-      const betaName = `Universidad Beta ${suffix}`;
-      await institutionFilter.fill(betaName);
-      await expect(universityAlfaRadio).toHaveCount(0);
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Space");
-      await expect(universityDialog).toBeVisible();
-      await waitForSettledFocus(page);
-      await page.keyboard.press("Escape");
-      await expect(universityDialog).toBeHidden();
-      await waitForSettledFocus(page);
-      await expect(institutionFilter).toBeFocused();
-      await expect(institutionFilter).toHaveValue(betaName);
-      await institutionFilter.fill("");
-      await expect(universityAlfaRadio).toBeChecked();
-
-      await page.getByRole("button", { name: "Ver resumen" }).click();
-      await expect(
-        page.getByRole("heading", { name: "Revisa tu perfil", level: 1 }),
-      ).toBeVisible();
-      await expect(page.locator("main")).toContainText(
-        `Grado Alfa Uno ${suffix}`,
-      );
-      await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
-      await expect(page.locator("main")).toContainText("Cohorte 2025/26");
-
-      // A stale profile and a temporary failure must both keep the answers.
-      const failures = [
-        { status: 409, json: { error: "conflict" } },
-        { status: 500, json: { error: "server_error" } },
-      ];
-      await page.route("**/api/estudiante/contexto", async (route) => {
-        const failure = route.request().method() === "PUT" && failures.shift();
-        if (failure) {
-          await route.fulfill(failure);
-          return;
-        }
-        await route.continue();
-      });
-
-      const reload = page.getByRole("button", { name: "Recargar datos" });
-      await page.getByRole("button", { name: "Guardar perfil" }).click();
-      await expect(page.locator("main").getByRole("alert")).toContainText(
-        "Tu perfil o tu selección de asignaturas cambiaron en otra pestaña.",
-      );
-      await expect(reload).toBeVisible();
-      await expect(page.locator("main")).toContainText("Inglés, Polaco");
-
-      await page.getByRole("button", { name: "Guardar perfil" }).click();
-      await expect(page.locator("main").getByRole("alert")).toContainText(
-        "No hemos podido guardar tu perfil. Tus respuestas siguen aquí: inténtalo de nuevo.",
-      );
-      await expect(reload).toBeHidden();
-      await expect(page.locator("main")).toContainText("Inglés, Polaco");
-
-      await page.getByRole("button", { name: "Guardar perfil" }).click();
+      await page.getByRole("button", { name: "Lo haré luego" }).click();
       await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
       // The catalogue of «Fuentes» opens the degree of the profile.
       const expectCatalogue = async (href: string) => {
@@ -666,6 +411,118 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
           .filter({ hasText: "Idiomas" }),
       ).toContainText("Los comparamos con el idioma");
       await fitsWidths(page);
+
+      // The answers of the welcome, and the dialogs that protect them.
+      await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
+      await expect(page.locator("main")).toContainText("Cohorte 2025/26");
+      await expect(page.locator("main")).toContainText("2029/30");
+      await expect(page.locator("main")).toContainText("Segundo semestre");
+      await expect(page.locator("main")).toContainText("Inglés, Polaco");
+      await page.getByRole("button", { name: "Editar Titulación" }).click();
+      // Switching degree via keyboard when plan/cohort exist asks for
+      // confirmation; cancelling with Enter on Cancelar or Escape keeps them
+      // and restores focus to the retained selected option.
+      await verifyDialogCancelRestoresFocus(page, {
+        dialogName: "Cambiar de titulación",
+        retainedRadio: page.getByRole("radio", {
+          name: new RegExp(`Grado Alfa Uno ${suffix}`),
+        }),
+        rejectedRadio: page.getByRole("radio", {
+          name: new RegExp(`Grado Alfa Dos ${suffix}`),
+        }),
+        cancelKeys: ["Enter", "Escape"],
+        afterCancel: async () => {
+          await expect(
+            page.getByLabel("Plan de estudios (opcional)"),
+          ).toHaveValue(studyPlanId);
+          await expect(
+            page.getByLabel("Cohorte o año de acceso (opcional)"),
+          ).toHaveValue(cohortId);
+        },
+      });
+
+      await page.getByRole("button", { name: "Ver resumen" }).click();
+      await expect(
+        page.getByRole("heading", {
+          name: "Revisa los cambios de tu perfil",
+          level: 1,
+        }),
+      ).toBeVisible();
+      await checkAxe(page);
+
+      // Edit university from the summary -> cancel change via Escape and Enter on
+      // Cancelar keeps answers intact and returns focus to the retained radio.
+      await page.getByRole("button", { name: "Editar Universidad" }).click();
+      const universityAlfaRadio = page.getByRole("radio", {
+        name: new RegExp(`Universidad Alfa ${suffix}`),
+      });
+      await verifyDialogCancelRestoresFocus(page, {
+        dialogName: "Cambiar de universidad",
+        retainedRadio: universityAlfaRadio,
+        cancelKeys: ["Escape", "Enter"],
+      });
+
+      // When the selected university is filtered out, cancelling with Escape
+      // restores focus to the filter input and keeps its query and selection.
+      const institutionFilter = page.getByLabel("Buscar universidad");
+      const universityDialog = page.getByRole("dialog", {
+        name: "Cambiar de universidad",
+      });
+      const betaName = `Universidad Beta ${suffix}`;
+      await institutionFilter.fill(betaName);
+      await expect(universityAlfaRadio).toHaveCount(0);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await expect(universityDialog).toBeVisible();
+      await waitForSettledFocus(page);
+      await page.keyboard.press("Escape");
+      await expect(universityDialog).toBeHidden();
+      await waitForSettledFocus(page);
+      await expect(institutionFilter).toBeFocused();
+      await expect(institutionFilter).toHaveValue(betaName);
+      await institutionFilter.fill("");
+      await expect(universityAlfaRadio).toBeChecked();
+
+      await page.getByRole("button", { name: "Ver resumen" }).click();
+      await expect(page.locator("main")).toContainText(
+        `Grado Alfa Uno ${suffix}`,
+      );
+      await expect(page.locator("main")).toContainText(`Plan PLAN-${suffix}`);
+      await expect(page.locator("main")).toContainText("Cohorte 2025/26");
+
+      // A stale profile and a temporary failure must both keep the answers.
+      const failures = [
+        { status: 409, json: { error: "conflict" } },
+        { status: 500, json: { error: "server_error" } },
+      ];
+      await page.route("**/api/estudiante/contexto", async (route) => {
+        const failure = route.request().method() === "PUT" && failures.shift();
+        if (failure) {
+          await route.fulfill(failure);
+          return;
+        }
+        await route.continue();
+      });
+
+      const reload = page.getByRole("button", { name: "Recargar datos" });
+      await page.getByRole("button", { name: "Guardar perfil" }).click();
+      await expect(page.locator("main").getByRole("alert")).toContainText(
+        "Tu perfil o tu selección de asignaturas cambiaron en otra pestaña.",
+      );
+      await expect(reload).toBeVisible();
+      await expect(page.locator("main")).toContainText("Inglés, Polaco");
+
+      await page.getByRole("button", { name: "Guardar perfil" }).click();
+      await expect(page.locator("main").getByRole("alert")).toContainText(
+        "No hemos podido guardar tu perfil. Tus respuestas siguen aquí: inténtalo de nuevo.",
+      );
+      await expect(reload).toBeHidden();
+      await expect(page.locator("main")).toContainText("Inglés, Polaco");
+
+      await page.getByRole("button", { name: "Guardar perfil" }).click();
+      await expect(
+        page.locator('main [role="status"][data-slot="alert"]'),
+      ).toContainText("Hemos guardado tu perfil.");
 
       // Editing an unrelated profile field (Periodo) MUST preserve selected courses, plan, cohort and future year.
       // A language is on or off with one press, and it is stored at once.
@@ -853,14 +710,11 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await signUpAndVerify(page, newEmail("ctx-empty"), "VacioTest!2026");
 
-    await page.goto("/estudiante");
-    await checkAxe(page);
-    await page.getByRole("link", { name: "Completar mi perfil" }).click();
-    await expectPath(page, CONTEXT_PATH);
+    await page.goto(CONTEXT_PATH);
     await checkAxe(page);
     await fitsWidths(page);
 
-    // Complete wizard with keyboard / radio taps for institution with 0 published courses and 0 plans/cohorts.
+    // A university with one degree, 0 published courses and 0 plans/cohorts.
     await page
       .getByRole("radio", {
         name: new RegExp(`Universidad Catalogo Vacio ${suffix}`),
@@ -868,29 +722,30 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       .check();
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    await page
-      .getByRole("radio", { name: new RegExp(`Grado Sin Guias ${suffix}`) })
-      .check();
-    // Optional plan/cohort details must NOT be rendered when no options exist.
-    await expect(page.getByLabel("Plan de estudios (opcional)")).toHaveCount(0);
+    // The only degree is proposed; the student confirms it.
     await expect(
-      page.getByLabel("Cohorte o año de acceso (opcional)"),
-    ).toHaveCount(0);
+      page.getByRole("radio", {
+        name: new RegExp(`Grado Sin Guias ${suffix}`),
+      }),
+    ).toBeChecked();
+    // Optional plan/cohort details must NOT be rendered when no options exist.
+    await expect(page.getByText("Añadir mi plan")).toHaveCount(0);
+    await page.getByRole("button", { name: "Sí, es el mío" }).click();
+
+    // Neither the year nor the languages are required.
+    await expect(
+      page.getByRole("radio", { name: "Aún no lo sé" }),
+    ).toBeChecked();
+    await page.getByRole("radio", { name: "Primer semestre" }).check();
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    // Academic year optional: continue directly with default «Aún no lo sé».
-    await page.getByRole("button", { name: "Continuar" }).click();
-
-    await page.getByRole("radio", { name: /Primer semestre/ }).check();
-    await page.getByRole("button", { name: "Continuar" }).click();
-
-    // Languages optional: continue directly with none selected.
-    await page.getByRole("button", { name: "Ver resumen" }).click();
-    await expect(page.locator("main")).toContainText("Aún no lo sé");
-    await expect(page.locator("main")).toContainText("Sin especificar");
+    await expect(
+      page.getByRole("heading", {
+        name: "Todavía no hay asignaturas publicadas para tu grado",
+      }),
+    ).toBeVisible();
     await checkAxe(page);
-
-    await page.getByRole("button", { name: "Guardar perfil" }).click();
+    await page.getByRole("button", { name: "Lo haré luego" }).click();
     await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
     await expect(
       page.getByRole("heading", { name: "Tu perfil está guardado", level: 1 }),

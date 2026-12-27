@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
 import { loadUserActorByEmail } from "@ea/identity";
@@ -7,9 +8,10 @@ import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
+import { REGISTRY_URL, saveRecord } from "./student-catalog-seed.ts";
 
-// Student home (M6-04). A new account sees the headline, the next step and
-// «Empieza aquí»; with the fictitious scenario of seed:demo (M6-03b) it sees
+// Student home (M6-04). After the profile it shows the next step and the
+// route; with the fictitious scenario of seed:demo (M6-03b) it sees
 // the destinations, the credit balance, the activity and the evidence, which
 // opens in a side panel, or in a bottom sheet on a phone. Every state is
 // covered by the unit tests of _home and the seed:demo integration test.
@@ -42,34 +44,49 @@ async function expectNoAxeViolations(page: Page) {
   ).toEqual([]);
 }
 
-test.describe("student home, first visit (M6-04, M6-12)", () => {
-  test("a new account sees «Construye tu perfil» with a single primary action, in light and dark", async ({
+test.describe("student home, first visit (M6-04, M6-12, M6-26)", () => {
+  test("after the profile, one main action and the route to the destinations, in light and dark", async ({
     page,
   }, testInfo) => {
+    const institutionId = await saveRecord("institution", {
+      code: `HF-${randomUUID().slice(0, 8)}`,
+      name: "Universidad Primera Visita",
+      country: "ES",
+      website: REGISTRY_URL,
+    });
+    const degreeId = await saveRecord("degree", {
+      institutionId,
+      centreId: null,
+      name: "Grado Primera Visita",
+      level: "grado",
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
+    const saved = await page.request.put("/api/estudiante/contexto", {
+      data: {
+        institutionId,
+        degreeId,
+        studyPlanId: null,
+        planCohortId: null,
+        academicYear: null,
+        period: "S1",
+        languages: [],
+        originCourseIds: [],
+      },
+    });
+    expect(saved.status()).toBe(201);
+    await page.goto("/estudiante");
 
-    await expect(
-      page.getByRole("heading", {
-        name: "Construye tu perfil",
-        level: 1,
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        "Cuéntanos qué estudias y cuándo quieres irte para poder elegir tus asignaturas.",
-      ),
-    ).toBeVisible();
+    const headline = page.getByRole("heading", {
+      name: "Tu perfil está guardado",
+      level: 1,
+    });
+    await expect(headline).toBeVisible();
     await expect(page.getByText("Desde tu última visita")).toHaveCount(0);
-
-    const cta = page.getByRole("link", { name: "Completar mi perfil" });
-    await expect(cta).toHaveCount(1);
-    await expect(cta).toHaveAttribute("href", "/estudiante/contexto");
-
     const route = page.getByRole("complementary", { name: "Tu recorrido" });
     const steps = route.getByRole("listitem");
     await expect(steps).toHaveCount(3);
-    await expect(steps.nth(0)).toHaveAttribute("aria-current", "step");
+    await expect(steps.nth(1)).toHaveAttribute("aria-current", "step");
     await expect(steps.nth(0)).toContainText("Perfil");
     await expect(steps.nth(1)).toContainText("Asignaturas");
     await expect(steps.nth(2)).toContainText("Destinos");
@@ -82,23 +99,11 @@ test.describe("student home, first visit (M6-04, M6-12)", () => {
     // Reload in dark mode so axe never samples colours mid-transition.
     await page.emulateMedia({ colorScheme: "dark" });
     await page.reload();
-    await expect(cta).toBeVisible();
+    await expect(headline).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await cta.click();
-    await expectPath(page, "/estudiante/contexto");
-  });
-
-  test("on a phone the route follows the headline", async ({ page }) => {
+    // On a phone the route follows the headline.
     await page.setViewportSize({ width: 390, height: 844 });
-    await signUpAndVerify(page, newEmail());
-
-    const headline = page.getByRole("heading", {
-      name: "Construye tu perfil",
-      level: 1,
-    });
-    const route = page.getByRole("complementary", { name: "Tu recorrido" });
-    await expect(headline).toBeVisible();
     const headlineBox = await headline.boundingBox();
     const routeBox = await route.boundingBox();
     expect(routeBox?.y ?? 0).toBeGreaterThan(headlineBox?.y ?? 0);
