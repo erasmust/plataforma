@@ -405,8 +405,12 @@ function exactCaptures(
   instant: bigint,
 ) {
   const heads = latestPublished(latestReviews);
+  // An extraction can claim another capture's decision even without a head.
+  const claims = data.captures.flatMap(({ reviewId, captureId }) =>
+    reviewId ? [{ id: reviewId, captureId }] : [],
+  );
   const sharedIds = disputed(
-    latestReviews ?? [],
+    [...claims, ...(latestReviews ?? [])],
     (h) => h.id ?? "",
     (h) => [h.captureId.toLowerCase()],
   );
