@@ -1511,6 +1511,31 @@ describe("explorerView (M6-10)", () => {
       ],
       totalPlaces: 3,
     });
+    it("keeps what the student saved apart from the offer it shows", () => {
+      const rowOf = (offers: string[], offerId: string | null) =>
+        explorerView(
+          input({
+            screening: [
+              item("u1", "Uno", "Italia", {
+                offers: offers.map((id) => offer({ offerId: id })),
+              }),
+            ],
+            interests: [favorite("u1", offerId)],
+            extraInstitutions: [],
+          }),
+        ).rows[0];
+      // The only offer is shown, but the student never chose it.
+      expect(rowOf(["of-b"], null)).toMatchObject({
+        offerId: "of-b",
+        savedOfferId: null,
+      });
+      // The saved one is gone: another is never put in its place.
+      expect(rowOf(["of-b"], "of-a")).toMatchObject({
+        offerId: null,
+        savedOfferId: "of-a",
+      });
+    });
+
     const favorite = (id: string, offerId: string | null = null) => ({
       id: `i-${id}`,
       destinationInstitutionId: id,

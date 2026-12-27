@@ -51,7 +51,8 @@ const itemOf = (row: ExplorerRow): SavedItem => ({
   id: row.id,
   name: row.name,
   interestId: row.interestId,
-  offerId: row.offerId,
+  // Undoing a removal brings back what was saved, not the offer on screen.
+  offerId: row.inStudy ? row.savedOfferId : row.offerId,
   priority: row.priority,
   notes: row.notes,
 });

@@ -641,12 +641,24 @@ test("the saved destinations keep notes, up to three finalists and a way back (M
   // Removing one can be undone.
   const first = others.locator("[data-saved]").first();
   const name = (await first.getByRole("link").innerText()).split("\n")[0] ?? "";
+  const saved = async () => {
+    const answer = await page.request.get("/api/estudiante/destinos");
+    const { interests } = (await answer.json()) as {
+      interests: { destinationInstitutionId: string; offerId: string | null }[];
+    };
+    return new Map(
+      interests.map((i) => [i.destinationInstitutionId, i.offerId]),
+    );
+  };
+  const before = await saved();
   await first.getByRole("button", { name: /^Quitar/ }).click();
   await expect(page.getByRole("status")).toContainText([
     /Has quitado .+ de tus guardados/,
   ]);
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(others.getByText(name)).toBeVisible();
+  // With the offer it had, or without one if none was chosen.
+  expect(await saved()).toEqual(before);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await checkAxe(page);

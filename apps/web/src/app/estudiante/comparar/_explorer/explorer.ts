@@ -122,6 +122,8 @@ export type ExplorerRow = {
   inStudy: boolean;
   interestId: string | null;
   offerId: string | null;
+  /** The offer the student saved, even if it is no longer published. */
+  savedOfferId: string | null;
   notes: string | null;
   priority: number | null;
   /** Why the screening gave this status, as the engine words it. */
@@ -970,6 +972,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     | "inStudy"
     | "interestId"
     | "offerId"
+    | "savedOfferId"
     | "notes"
     | "priority"
     | "analysis"
@@ -980,6 +983,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       inStudy: interest !== undefined,
       interestId: interest?.id ?? null,
       offerId: interest?.offerId ?? null,
+      savedOfferId: interest?.offerId ?? null,
       notes: interest?.notes?.trim() ? interest.notes : null,
       priority: interest?.priority ?? null,
       analysis: analysisOf(id, status),
