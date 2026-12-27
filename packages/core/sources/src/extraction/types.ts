@@ -359,6 +359,7 @@ export type PiiProfileRules = {
   pdfStaffAttribution?: RegExp;
   /** Match complete, document-local teaching credits in academic prose. */
   pdfStaffReferences?: {
+    honorific: RegExp;
     subject: RegExp;
     label: RegExp;
     source: RegExp;

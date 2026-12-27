@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.35";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.36";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -93,8 +93,8 @@ const TITLE_ABBREVIATION = /(?:Prof|Dr|Dipl|Ing)/;
 // or a capitalized abbreviation, to avoid swallowing "... data. They ...".
 // Bind the last component at a word boundary. Punctuation between it
 // and the predicate is outside the token, even if a PDF row ends there.
-const QUALIFICATION_DOT = String.raw`(?<=(?<![\p{L}\p{M}])\p{L}{2,4})\.(?=\s+\p{L}(?:(?![\p{L}\p{M}])|\p{L}{1,3}\.))|(?<=(?:,\s\p{L}|(?<![\p{L}\p{M}])(?-i:\p{Lu}))\p{L}{1,3})\.(?=\s+\p{L}{2,4}(?![\p{L}\p{M}]))`;
-const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|${QUALIFICATION_DOT}|\.(?=\p{Dash}?\p{L})`;
+const QUALIFICATION_DOT = String.raw`(?<=(?<![\p{L}\p{M}]|\p{L}['’])\p{L}{2,4})\.(?=\s+\p{L}(?:(?![\p{L}\p{M}])|\p{L}{1,3}\.))|(?<=(?:,\s\p{L}|(?<![\p{L}\p{M}]|\p{L}['’])(?-i:\p{Lu}))\p{L}{1,3})\.(?=\s+\p{L}{2,4}(?![\p{L}\p{M}]))`;
+const PERSON_DOT = String.raw`(?<=(?<![\p{L}\p{M}]|\p{L}['’])(?:\p{L}|${TITLE_ABBREVIATION.source})|\.[\s\p{Dash}]?\p{L}{1,5})\.|${QUALIFICATION_DOT}|\.(?=\p{Dash}?\p{L})`;
 const PERSON_SPAN = `(?:[^.!?;:]|${PERSON_DOT})+?`;
 // A companion in a scheduled teaching activity can identify its teacher.
 // A clause introducing course resources has a different object.
@@ -117,7 +117,10 @@ const ACTIVE_DELIVERY = String.raw`(?:${GERMAN_TEACHING_VERB.source}|teaches|del
 // its left edge too, before either the pair or its parent is projected.
 const SUBJECT_START = String.raw`(?:^|(?<=[.!?]\s)|(?<=[:：;])\s*)`;
 const PREDICATE_SEPARATOR = String.raw`(?:\s+|\s*[:：;]\s*)`;
-const STAFF_PREDICATE = String.raw`${SUBJECT_START}(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)(?<agent>${PERSON_SPAN})${PREDICATE_SEPARATOR}(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+function staffPredicate(stop = "") {
+  return String.raw`${SUBJECT_START}(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)(?<agent>${PERSON_SPAN})${stop}${PREDICATE_SEPARATOR}(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+}
+const STAFF_PREDICATE = staffPredicate();
 // Apply the same role and predicate grammar to intact rows and to the
 // attribution scan across columns, headings and physical page breaks.
 const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|${PASSIVE_TAIL}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
@@ -1064,7 +1067,16 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
     pdfStaffReferences: {
-      subject: new RegExp(`${STAFF_PREDICATE}|\\b${PASSIVE_AGENT}`, "gimu"),
+      honorific: new RegExp(
+        String.raw`(?<!\p{L})(?:${TITLE_ABBREVIATION.source}\.(?:\s+|$))+`,
+        "giu",
+      ),
+      // A stop before the verb is ambiguous. Only the reference pass
+      // can corroborate that reading with a second, credited occurrence.
+      subject: new RegExp(
+        `${staffPredicate(String.raw`(?<stop>\.)?`)}|\\b${PASSIVE_AGENT}`,
+        "gimu",
+      ),
       label: new RegExp(
         String.raw`^(?:${PREDICATE_ROLE}|${STAFF_LABEL})(?:\s*[:：]\s*|\s+)|\b${STAFF_ATTRIBUTION}\s+`,
         "imu",

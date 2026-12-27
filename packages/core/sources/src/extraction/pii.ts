@@ -625,7 +625,7 @@ function repeatedStaffReferences(
     lines: { id: string; row: number; line: string; start: number }[];
     text: string;
     folds: number[];
-    declarations: Set<number>;
+    declarations: Map<number, number>;
   }[] = [];
   for (const section of sections) {
     let block = blocks.at(-1);
@@ -642,7 +642,7 @@ function repeatedStaffReferences(
         lines: [],
         text: "",
         folds: [],
-        declarations: new Set(),
+        declarations: new Map(),
       };
       blocks.push(block);
     }
@@ -651,10 +651,21 @@ function repeatedStaffReferences(
       block.text += `${line}\n`;
     }
   }
-  const names = new Set<string>();
+  // Case conversion and composition can change length. Use complete
+  // lexical spans for comparison and keep offsets in the untouched text.
+  const key = (value: string) => value.normalize().toLowerCase().toUpperCase();
+  const names = new Map<number, Set<string>>();
   const record = (candidate: string) => {
     const value = candidate.trim().replaceAll("\n", " ");
-    if (isWrappedNamePart(value) && /\p{L}{2}/u.test(value)) names.add(value);
+    if (!isWrappedNamePart(value) || !/\p{L}{2}/u.test(value)) return;
+    const count = value.split(" ").length;
+    const known = names.get(count) ?? new Set<string>();
+    known.add(key(value));
+    names.set(count, known);
+  };
+  const withoutTitle = (text: string) => {
+    const prefix = text.matchAll(credit.honorific).next().value;
+    return prefix?.index === 0 ? text.slice(prefix[0].length) : text;
   };
   for (const block of blocks) {
     const { heading, folds } = block;
@@ -668,56 +679,82 @@ function repeatedStaffReferences(
     const text = block.text;
     for (const m of text.matchAll(credit.subject)) {
       const subject = (m.groups?.agent ?? m.groups?.passive ?? "").trim();
-      block.declarations.add(m.index + m[0].indexOf(subject));
-      record(subject);
+      const value = withoutTitle(subject);
+      block.declarations.set(
+        m.index + m[0].indexOf(subject) + subject.length - value.length,
+        m.groups?.stop ? m.index + m[0].length : 0,
+      );
+      record(value);
     }
     const reading = heading ? `${heading}:\n${text}` : text;
     for (const m of reading.matchAll(ensureGlobal(credit.label))) {
       const parts: string[] = [];
-      for (const row of reading.slice(m.index + m[0].length).split("\n")) {
+      const value = withoutTitle(reading.slice(m.index + m[0].length));
+      for (const row of value.split("\n")) {
         if (
           !row ||
           !isWrappedNamePart(row.replace(/\.$/, "")) ||
           academic.subject.test(row)
         )
           break;
-        parts.push(row.replace(/\.$/, ""));
-        if (row.endsWith(".")) break;
+        // A trailing initial does not end a wrapped full identity.
+        const initial = /(?:^|\s)\p{L}\.$/u.test(row);
+        parts.push(initial ? row : row.replace(/\.$/, ""));
+        if (!initial && row.endsWith(".")) break;
       }
-      block.declarations.add(
-        m.index + m[0].length - (reading.length - text.length),
-      );
+      block.declarations.set(text.length - value.length, 0);
       record(parts.join(" "));
     }
   }
   const masks = new Map<string, Map<number, TextRange[]>>();
-  const word = /[\p{L}\p{M}\p{N}\p{Dash}'’_]/u;
+  if (!names.size) return masks;
   for (const { heading, lines, text, folds, declarations } of blocks) {
     if (!academic.heading.test(heading ?? "")) continue;
     const sourceOffset = (position: number) =>
       position + 2 * folds.filter((offset) => offset <= position).length;
     const prose = text.replaceAll("\n", " ");
-    for (const identity of names) {
-      let at = prose.indexOf(identity);
-      while (at >= 0) {
-        const start = at;
-        const end = start + identity.length;
-        at = prose.indexOf(identity, end);
-        // The original credit is handled by the staff guard. Treating it
-        // as a second mention could absorb the next academic sentence.
-        if (declarations.has(start)) continue;
-        if (word.test(prose[start - 1] ?? "") || word.test(prose[end] ?? ""))
-          continue;
-        // A single word can also denote an ordinary subject of study.
-        // Require an explicit source complement for such a reference.
+    const titles = new Map<number, number>();
+    for (const title of prose.matchAll(credit.honorific))
+      titles.set(title.index + title[0].length, title.index);
+    const words = Array.from(prose.matchAll(/[\p{L}\p{M}\p{N}\p{Dash}'’_]+/gu));
+    for (const [count, identities] of names) {
+      for (const [index, token] of words.entries()) {
+        const last = words[index + count - 1];
+        if (!last) break;
+        const start = token.index;
+        const end = last.index + last[0].length;
+        if (!identities.has(key(prose.slice(start, end)))) continue;
+        // The staff guard owns unambiguous declarations. For a terminal
+        // stop before a verb, require corroboration in a separate source
+        // complement before extending the mask over the predicate.
+        const declared = declarations.get(start);
+        if (declared === 0) continue;
+        const prefix = titles.get(start) ?? start;
         if (
-          !identity.includes(" ") &&
-          !credit.source.test(prose.slice(0, start))
+          declared !== undefined &&
+          !words.some((w, i) => {
+            const tail = words[i + count - 1];
+            return (
+              tail &&
+              w.index !== start &&
+              credit.source.test(
+                prose.slice(0, titles.get(w.index) ?? w.index),
+              ) &&
+              key(prose.slice(w.index, tail.index + tail[0].length)) ===
+                key(prose.slice(start, end))
+            );
+          })
         )
           continue;
-        let left = start;
+        if (
+          declared === undefined &&
+          count === 1 &&
+          !credit.source.test(prose.slice(0, prefix))
+        )
+          continue;
+        let left = prefix;
         while (left > 0 && !/[.!?]/.test(prose[left - 1] ?? "")) left--;
-        let right = end;
+        let right = declared ?? end;
         while (right < prose.length && !/[.!?]/.test(prose[right] ?? ""))
           right++;
         left = sourceOffset(left);
