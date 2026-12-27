@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.33";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.34";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -136,6 +136,44 @@ const GERMAN_CREDITS =
 const GERMAN_FREQUENCY = /^Häufigkeit\s+des\s+Moduls(?=$|[\s:])\s*:?\s*/i;
 const PERIOD_HEADING =
   /^(?:Frequency of the|Module\s+frequency|Häufigkeit\s+des\s+Moduls)$/i;
+const ACADEMIC_HEADING =
+  /^(?:Contents?|Qualification\b|Inhalte\b|Qualifikationsziele)/i;
+const PERIOD_QUALIFIER =
+  /^(?:except|unless|but\s+only|außer|ausgenommen|jedoch\s+nur)\b/iu;
+const MODULE_ACTION =
+  /(?:The module (?:covers|includes|introduces)|Das Modul (?:vermittelt|behandelt|umfasst))/;
+const ACADEMIC_SUBJECT = new RegExp(
+  String.raw`(?:(?:the\s+)?students?|(?:die\s+)?Studierende[nr]?|${MODULE_ACTION.source.replaceAll(" ", String.raw`\s+`)})\b`,
+  "i",
+);
+const CONDITIONAL_OUTCOME = new RegExp(
+  String.raw`,\s+${ACADEMIC_SUBJECT.source}`,
+  "i",
+);
+const NEXT_TOPIC = new RegExp(String.raw`\n${ACADEMIC_SUBJECT.source}`, "i");
+
+// Date punctuation cannot end a sentence. Only a separate calendar
+// clause can be withheld: the subject of an exercise keeps its condition
+// even when the subject and condition occupy different physical pages.
+function calendarRanges(reading: string) {
+  const boundaries =
+    /\b\d{1,2}\.\s*(?:(?:\p{L}+\.?|\d{1,2}\.)\s*\d{4}\b|\p{L}+(?=[.!?]))|[.!?](?=\s|$)|$/gu;
+  const ranges: { start: number; end: number }[] = [];
+  let start = 0;
+  for (const boundary of reading.matchAll(boundaries)) {
+    if (boundary[0].length > 1) continue;
+    const end = boundary.index + boundary[0].length;
+    const clause = reading.slice(start, end);
+    if (PERIOD_QUALIFIER.test(clause) && !CONDITIONAL_OUTCOME.test(clause)) {
+      const topic = clause.search(NEXT_TOPIC);
+      ranges.push({ start, end: topic >= 0 ? start + topic : end });
+    }
+    start = end;
+    while (start < reading.length && /\s/u.test(reading.charAt(start))) start++;
+  }
+  return ranges;
+}
+
 const LANGUAGE_QUALIFIER =
   /\b(?:not|never|if|when|unless|except|depending\s+on|subject\s+to|(?:upon|on)\s+request|nicht|kein(?:e|en|er|es|em)?|weder|je\s+nach|nach\s+Bedarf|auf\s+(?:Anfrage|Wunsch)|falls|sofern|wenn|vorausgesetzt|abhängig\s+von)\b/i;
 const LANGUAGE_DECLARATION =
@@ -201,7 +239,13 @@ const STUDENT_WORK = new RegExp(
   "i",
 );
 const MODULE_TOPIC = new RegExp(
-  `^(?:(?:Thema|Topic): |(?:Unterricht|Vorlesung|Übungen) über |The module (?:covers|includes|introduces) |Das Modul (?:vermittelt|behandelt|umfasst) )${STUDY_OBJECT}(?: durch ${ACTIVITY.source})?\\.$`,
+  `^(?:(?:Thema|Topic): |(?:Unterricht|Vorlesung|Übungen) über |${MODULE_ACTION.source} )${STUDY_OBJECT}(?: durch ${ACTIVITY.source})?\\.$`,
+  "i",
+);
+// A year can qualify an exercise inside a guarded block. A free-form
+// "from" complement cannot: it may be the name of the contributor.
+const DATED_WORK = new RegExp(
+  String.raw`^(?:(?:(?:Die )?Studierenden?|(?:The )?Students) ${STUDY_ACTION.source}|${MODULE_ACTION.source}) (?:${STUDY_OBJECT}|data|Daten) (?:from|aus dem Jahr) \d{4}\.$`,
   "i",
 );
 const GERMAN_NOTICE =
@@ -902,10 +946,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   // sentence and the isolated label tail, with no trailing continuation.
   pdfPeriodEvidence: {
     heading: PERIOD_HEADING,
-    continuation:
-      /^(?:except|unless|but\s+only|außer|ausgenommen|jedoch\s+nur)\b/iu,
-    outcomeSubject:
-      /(?:^|,\s+)(?:(?:the\s+)?students?|(?:die\s+)?Studierende[nr]?)\b/i,
+    continuation: { opening: PERIOD_QUALIFIER, calendarRanges },
     splitHeading: /^Frequency of the$/,
     valuePattern:
       /^(The module is offered [^.\n]+ (?:semesters?|terms?)\.)\nmodule$/,
@@ -970,12 +1011,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // Inside teaching lists, retain independently proven academic rows
     // without releasing later names, even under a reprinted heading.
     if (TEACHING_HEADING.test(heading)) return true;
-    if (
-      !/^(?:Contents?|Qualification\b|Inhalte\b|Qualifikationsziele)/i.test(
-        heading,
-      )
-    )
-      return false;
+    if (!ACADEMIC_HEADING.test(heading)) return false;
     // A standalone directory after a completed sentence is a private
     // section. In interrupted prose a bare role still needs the inline
     // guard and review, including when a full stop ends an abbreviation.
@@ -1063,7 +1099,12 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_CLAUSE}|${NOMINAL_ATTRIBUTION}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
       "iu",
     ),
+    pdfAcademicContinuation: {
+      heading: ACADEMIC_HEADING,
+      subject: new RegExp(`^${ACADEMIC_SUBJECT.source}`, "i"),
+    },
     pdfAcademicPrefix: (line) =>
+      DATED_WORK.test(line) ||
       ACADEMIC_TOPICS.test(line) ||
       PRACTICAL_WORK.test(line) ||
       GUARDED_LANGUAGE_FIELD.test(line) ||

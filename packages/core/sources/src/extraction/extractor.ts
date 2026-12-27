@@ -365,6 +365,36 @@ function matchPdfCreditRow(
   };
 }
 
+type CalendarRange = { start: number; end: number };
+
+// Each independent part gets its own literal locator. Never quote a span
+// across an intervening calendar clause, even within a single physical row.
+function academicParts(
+  section: StructuredSection,
+  locator: FragmentLocator,
+  cuts: readonly CalendarRange[],
+) {
+  const parts: CandidateMatch[] = [];
+  let start = locator.startOffset;
+  const append = (end: number) => {
+    if (end <= start) return;
+    const text = section.text.slice(start, end).trim();
+    if (text)
+      parts.push({
+        text,
+        locator: computeLocator(section, text, undefined, start),
+        section,
+      });
+  };
+  for (const cut of cuts) {
+    if (cut.start >= locator.endOffset) break;
+    append(cut.start);
+    start = Math.max(start, cut.end);
+  }
+  append(locator.endOffset);
+  return parts;
+}
+
 function findRuleMatches(
   rule: FieldExtractionRule,
   cleanDoc: StructuredDocument,
@@ -376,7 +406,7 @@ function findRuleMatches(
   runningHeaderOffsets?: ReadonlyMap<StructuredSection, number>,
   onRunningHeaderOnly?: () => void,
   creditRows?: PdfRows,
-  periodClauseEnds?: ReadonlyMap<string, number>,
+  periodClauses?: ReadonlyMap<string, CalendarRange[]>,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -416,13 +446,12 @@ function findRuleMatches(
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&
         section.text.length > 0
       ) {
-        // A clause attributed to an earlier period is still section
-        // evidence. Only a separate, literal suffix can supply a goal or topic.
+        // An opening calendar clause remains section evidence, but the
+        // academic field starts after it and still respects identity rows.
         const header = runningHeaderOffsets?.get(section) ?? 0;
-        const startFrom = Math.max(
-          header,
-          periodClauseEnds?.get(section.id) ?? 0,
-        );
+        const cuts = periodClauses?.get(section.id);
+        const first = cuts?.[0];
+        const startFrom = Math.max(header, first?.start === 0 ? first.end : 0);
         let bodyText =
           startFrom > 0 ? section.text.slice(startFrom) : section.text;
         // A trailing public notice is supplementary evidence, never
@@ -448,11 +477,14 @@ function findRuleMatches(
         const extracted =
           literal ?? applyValuePattern(bodyText, rule.valuePattern);
         if (!extracted) continue;
-        candidates.push({
-          text: extracted,
-          locator: computeLocator(section, extracted, undefined, startFrom),
+        const locator = computeLocator(
           section,
-        });
+          extracted,
+          undefined,
+          startFrom,
+        );
+        if (cuts) candidates.push(...academicParts(section, locator, cuts));
+        else candidates.push({ text: extracted, locator, section });
       }
     }
     if (candidates.length > 0) return candidates;
@@ -1039,21 +1071,68 @@ export function checkPdfPeriodEvidence(
   const qualifier = profile.pdfPeriodEvidence?.continuation;
   const creditContinuations = new Set<string>();
   let continued = false;
-  // Only the opening of the next substantive clause can qualify
-  // a period. A two-word qualifier can occupy two physical rows.
-  const clauseEnds = new Map<string, number>();
-  let awaitingClause: {
-    first?: { id: string; line: string; end: number };
-  } | null = null;
-  let inClause = false;
+  const clauses = new Map<string, CalendarRange[]>();
+  type ClauseRow = { section: StructuredSection; line: string; start: number };
+  let pending: ClauseRow[] | null = null;
+  // Defer all cuts until the complete logical clause has been read. The
+  // combined text only locates clauses. Each cut still belongs to
+  // its own sanitized section, including a reprint on the next page.
+  function finishClause() {
+    const rows = pending;
+    pending = null;
+    if (!qualifier || !rows?.length) return;
+    const reading = rows.map(({ line }) => line).join("\n");
+    if (!matchesRegex(reading, qualifier.opening)) return;
+    continued = true;
+    // Sweep both sets of ordered intervals once. Whitespace in the
+    // classifier occupies one position per row, regardless of page breaks.
+    const cuts = qualifier.calendarRanges(reading).values();
+    let cut = cuts.next().value;
+    let offset = 0;
+    for (const { section, line, start } of rows) {
+      const limit = offset + line.length;
+      while (cut && cut.start < limit) {
+        const spans = clauses.get(section.id) ?? [];
+        const from = start + Math.max(0, cut.start - offset);
+        let end = start + Math.min(line.length, cut.end - offset);
+        while (
+          end < section.text.length &&
+          /\s/u.test(section.text.charAt(end))
+        )
+          end++;
+        const last = spans.at(-1);
+        if (last && (cut.start < offset || last.end >= from)) last.end = end;
+        else
+          spans.push({
+            start: cut.start === 0 || cut.start < offset ? 0 : from,
+            end,
+          });
+        clauses.set(section.id, spans);
+        if (cut.end > limit) break;
+        cut = cuts.next().value;
+      }
+      offset = limit + 1;
+    }
+  }
   for (const [index, original] of parsed.sections.entries()) {
     const section = retained.get(original.id);
     // Both labelled pairs and whole frequency sections can be qualified
     // across a heading. Wait for the first substantive sanitized row,
     // skipping empty page continuations, removed contacts and notices.
     // Lookahead is for withholding only. Never join these rows in a quote.
-    if (original.headingOnPage) inClause = false;
-    if ((awaitingClause || inClause) && qualifier && section) {
+    const previous = pending?.at(-1);
+    // Do not close a possible two-row opener just because a heading
+    // intervenes. Once confirmed, only its own heading can be repeated.
+    if (
+      previous &&
+      qualifier &&
+      original.headingOnPage &&
+      previous.section.heading?.toLowerCase() !==
+        original.heading?.toLowerCase() &&
+      (pending?.length !== 1 || matchesRegex(previous.line, qualifier.opening))
+    )
+      finishClause();
+    if (pending && qualifier && section) {
       const publicRows = pdfNoticeRows(
         section.lines,
         profile.pii?.pdfStaffNotice,
@@ -1068,51 +1147,20 @@ export function checkPdfPeriodEvidence(
         if (profile.pii?.pdfStaffPair?.(line) === "credits") continue;
         // A label left without a value after scrubbing a contact is
         // not an intervening statement. An exception label still counts.
-        if (/^[^:：]+[:：]$/u.test(line) && !matchesRegex(line, qualifier))
-          continue;
-        if (awaitingClause) {
-          const first = awaitingClause.first;
-          const opening = first ? `${first.line}\n${line}` : line;
-          if (!matchesRegex(opening, qualifier)) {
-            if (first) {
-              awaitingClause = null;
-              break;
-            }
-            awaitingClause.first = {
-              id: section.id,
-              line,
-              end: Math.min(offset, section.text.length),
-            };
-            continue;
-          }
-          continued = true;
-          if (first) clauseEnds.set(first.id, first.end);
-          awaitingClause = null;
-          inClause = true;
-        }
-        // Track the original prefix, including a wrapped qualifier.
-        // Never join its pages or move the locator of a later objective.
-        const stop = /[.!?](?=\s|$)/u.exec(line);
         if (
-          profile.pdfPeriodEvidence?.outcomeSubject?.test(
-            line.slice(0, stop?.index),
-          )
+          /^[^:：]+[:：]$/u.test(line) &&
+          !matchesRegex(line, qualifier.opening)
+        )
+          continue;
+        pending.push({ section, line, start });
+        // Only a two-word opening can need a second row to resolve it.
+        if (
+          pending.length === 2 &&
+          !matchesRegex(`${pending[0]?.line}\n${line}`, qualifier.opening)
         ) {
-          inClause = false;
+          pending = null;
           break;
         }
-        if (stop) {
-          let end = start + stop.index + 1;
-          while (
-            end < section.text.length &&
-            /\s/u.test(section.text.charAt(end))
-          )
-            end++;
-          clauseEnds.set(section.id, end);
-          inClause = false;
-          break;
-        }
-        clauseEnds.set(section.id, Math.min(offset, section.text.length));
       }
     }
     const next = parsed.sections[index + 1];
@@ -1171,7 +1219,8 @@ export function checkPdfPeriodEvidence(
         // check. No row from that page becomes part of the period quote.
         if ((!next.headingOnPage && !separateCredit) || !retained.has(next.id))
           continued = true;
-        awaitingClause = {};
+        finishClause();
+        pending = [];
       }
     }
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
@@ -1180,7 +1229,8 @@ export function checkPdfPeriodEvidence(
     // pair. Keep that pair available to credits, not as another frequency.
     if (separateCredit && original.headingOnPage && next)
       creditContinuations.add(next.id);
-    awaitingClause = {};
+    finishClause();
+    pending = [];
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
     const firstNotice = notices.keys().next().value;
@@ -1197,10 +1247,11 @@ export function checkPdfPeriodEvidence(
     // clean per-page fragments, but no single locator covers the value.
     if (!section.headingOnPage) continued = true;
   }
+  finishClause();
   return {
     interrupted,
     creditContinuations,
-    clauseEnds,
+    clauses,
     partial: continued || interrupted.size > 0,
   };
 }
@@ -1743,7 +1794,7 @@ export async function extractDocument(
             }
           : undefined,
         field === "credits" ? pdfRows : undefined,
-        isMultiPartField(field) ? pdfPeriods?.clauseEnds : undefined,
+        isMultiPartField(field) ? pdfPeriods?.clauses : undefined,
       );
       if (found.length > 0) {
         // A repeated heading inside the opening identity block should

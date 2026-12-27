@@ -1715,6 +1715,19 @@ export function sanitizeDocumentPii(
     let previousRow = -1;
     const cleanSourceLines = new Map<string, CleanLine>();
     let cleanOffset = 0;
+    const academic =
+      document.format === "pdf" ? rules?.pdfAcademicContinuation : undefined;
+    // A terminal comma belongs to a condition only before an explicit
+    // academic subject. A new heading is not a continuation. The lookahead
+    // supplies no text and never authorizes retaining a removed row.
+    const continuesCondition = (row: number) => {
+      if (!academic?.heading.test(section.heading ?? "")) return false;
+      const following = section.lines.slice(row + 1, row + 4);
+      const next = document.sections[sectionIndex + 1];
+      if (following.length < 3 && next && next.heading === section.heading)
+        following.push(...next.lines.slice(0, 3 - following.length));
+      return academic.subject.test(following.join("\n"));
+    };
     for (const [index, line] of kept.entries()) {
       const origin = anchors?.[index];
       if (origin && withheld.has(origin.lineIndex)) continue;
@@ -1724,6 +1737,12 @@ export function sanitizeDocumentPii(
         scrubbedContact = true;
       if (
         preserveSectionLines ||
+        (origin &&
+          academic &&
+          section.lines[origin.lineIndex] === line &&
+          /[\p{L}\p{N}],$/u.test(line) &&
+          scrubbed.text === line.slice(0, -1) &&
+          continuesCondition(origin.lineIndex)) ||
         (origin &&
           languageLine &&
           section.lines[origin.lineIndex] === line &&

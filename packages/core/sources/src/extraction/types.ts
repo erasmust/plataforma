@@ -394,6 +394,8 @@ export type PiiProfileRules = {
   pdfGuardedTeachingField?: { heading: RegExp; value: RegExp };
   /** Headings in each group can reprint the same section on a later page. */
   pdfLanguageHeadingGroups?: RegExp[];
+  /** Keep original commas in wrapped, unredacted outcomes and topics. */
+  pdfAcademicContinuation?: { heading: RegExp; subject: RegExp };
   /** Preserve punctuation on intact language rows before joining a wrapped declaration. */
   pdfLanguageLine?: (
     heading: string | null,
@@ -599,10 +601,12 @@ export type ConnectorExtractionProfile = {
   /** Quote a literal period only within an intact, single-page PDF section.
    * Keep the full value when the pattern cannot isolate a narrower span. */
   pdfPeriodEvidence?: {
-    /** Opening qualifier that can refer back across a heading and public notices. */
-    continuation?: RegExp;
-    /** An explicit student subject can open a genuine outcome after a condition. */
-    outcomeSubject?: RegExp;
+    /** Detect a possible continuation, then delimit its calendar clauses
+     * using the full context. The combined reading is never a citation. */
+    continuation?: {
+      opening: RegExp;
+      calendarRanges: (reading: string) => { start: number; end: number }[];
+    };
     heading: RegExp;
     /** Only this layout can leave a second half of the label in the value. */
     splitHeading: RegExp;
