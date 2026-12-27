@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 26/12/2026
+**Actualizado:** 27/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -52,7 +52,7 @@
 
 **Łódź (#21).** Mantener en espera la reextracción y la publicación de fichas de FU-10. Contrastar en la cola de revisión que la versión `1.3.14` retira los cargos compuestos y sus valores, conserva los temas inequívocos y señala las listas ambiguas. Comprobar la [corroboración literal independiente](https://github.com/erasmust/plataforma/issues/21#issuecomment-8072660057) antes de aceptar un tema dudoso.
 
-**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición.
+**TU Dresden ([#21](https://github.com/erasmust/plataforma/issues/21#issuecomment-7869803963)).** Verificadas la página y la posición de las cinco citas de frecuencia con FU-08 1.2.1 en los originales retenidos. Conservar las revisiones previas y acreditar por separado la oferta de intercambio de cada edición. Cotejar también la unidad y la cita de créditos antes de publicar una nueva edición. Repetir la revisión independiente D09 y PR-17 de FU-08 1.2.38 con PDF ficticios. Contrastar el veto de fichas con códigos distintos o interrumpidos y el temario al cambiar de página, el título y su cita tras encabezados repetidos, el sujeto y el predicado partidos alrededor de celdas, las fechas coordinadas y condiciones docentes entre encabezados repetidos, los campos contiguos al título y la huella al retirar menciones de personal con iniciales partidas antes o después del guion. Revisar el idioma de las clases y los materiales enumerados, las excepciones de periodo partidas, las omisiones y los rótulos incompletos. Mantener en espera la reextracción y la publicación.
 
 **Pázmány (#21).** Contrastar las cifras compuestas, partidas o discrepantes con su página y su línea en las fichas privadas. FU-06 1.3.18 se ha probado con PDF ficticios. La publicación individual sigue pendiente de decisión.
 
@@ -167,6 +167,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 27/12/2026 · I1-11 (#21). Con PDF ficticios, FU-08 1.2.38 impide mezclar créditos entre fichas con códigos distintos o interrumpidos. Contrasta los títulos junto a otros campos, las fechas coordinadas y las menciones de docentes con tratamientos compuestos e iniciales partidas a ambos lados del guion entre filas o páginas.
 - 26/12/2026 · M7-07 (#421). Si se completa la retirada de una oferta en el mismo ensayo ficticio, la respuesta tardía del guardado no vuelve a registrar la huella de sus plazos.
 - 26/12/2026 · M7-01 (#415). En el ensayo ficticio, una extracción posterior a la revisión queda pendiente y la anterior conserva sus citas. Si dos sedes se disputan un fragmento, ninguna puede usarlo como prueba de su guía.
 - 26/12/2026 · M7-05 (#419). El ensayo interno empareja cada petición de oferta con su respuesta antes de filtrar, incluso si se repite o incluye una selección vacía o mixta.
@@ -176,4 +177,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M5-05 (#320 a #322). En el ensayo ficticio, cada reintento conserva la estancia, la etapa, la revisión y el cambio original. La cita debe coincidir con un fragmento guardado para el mismo ámbito, enlace, fecha válida y versión. Que el enlace responda no acredita el texto. El trámite del centro sigue pendiente.
 - 26/12/2026 · M7-01 (#415). El ensayo ficticio contrasta los créditos y su unidad con la publicación y una cita revisada de la misma edición, sede, curso y periodo. Si no puede comprobarlos conserva las demás evidencias. No calcula totales.
 - 26/12/2026 · M7-07 (#421). Solo dos lectores completos que comparten el mismo ensayo ficticio detectan la reasignación de un plazo sin identificador. El guardado conserva la revisión original para la guía y la norma.
-- 26/12/2026 · I2-05a (#29). El aviso de agotamiento distingue las candidatas ya asignadas de las que se asignarían a otras materias al considerar todas las guías elegibles.

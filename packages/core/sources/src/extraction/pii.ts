@@ -187,6 +187,19 @@ export function isBarePiiLabel(line: string, patterns?: RegExp[]): boolean {
   return matchesAny(normalizePiiLabel(line), patterns);
 }
 
+function sameLanguageHeading(
+  previous: string | null,
+  next: string | null,
+  groups?: RegExp[],
+) {
+  const left = normalizePiiLabel(previous ?? "");
+  const right = normalizePiiLabel(next ?? "");
+  return (
+    left.toLowerCase() === right.toLowerCase() ||
+    groups?.some((group) => group.test(left) && group.test(right))
+  );
+}
+
 /** A continuation is only considered directly after an explicit name label. */
 export function isWrappedNamePart(text: string): boolean {
   return /^(?:[\p{L}\p{M}'’-]+|[\p{L}]\.)(?:[ ,;]+(?:[\p{L}\p{M}'’-]+|[\p{L}]\.)){0,9}$/u.test(
@@ -196,9 +209,44 @@ export function isWrappedNamePart(text: string): boolean {
 
 type PrivateCell = { pending: boolean; wrappedRole?: boolean };
 
+/** Identify complete public notices on one original page. Map each row to
+ * the first row of its own notice so duplicates retain separate locators. */
+export function pdfNoticeRows(
+  lines: readonly string[],
+  pattern?: RegExp,
+  breaks?: readonly number[],
+) {
+  const rows = new Map<number, number>();
+  if (!pattern) return rows;
+  const interrupted = new Set(breaks);
+  const matches = lines
+    .join("\n")
+    .matchAll(new RegExp(pattern.source, pattern.ignoreCase ? "gim" : "gm"));
+  let first = 0;
+  let offset = 0;
+  for (const match of matches) {
+    while (offset < match.index) offset += (lines[first++]?.length ?? 0) + 1;
+    const parts = match[0].split("\n");
+    if (
+      parts.some(
+        (part, i) =>
+          lines[first + i] !== part || (i > 0 && interrupted.has(first + i)),
+      )
+    )
+      continue;
+    for (let i = 0; i < parts.length; i++) rows.set(first + i, first);
+  }
+  return rows;
+}
+
 type NameBoundary = {
+  noticeRows?: ReadonlyMap<number, number>;
   cells?: ReadonlyMap<number, PrivateCell>;
   labels: RegExp[];
+  suffix?: RegExp;
+  wrappedSuffixes?: ReadonlyMap<number, TextRange>;
+  guardedFieldValue?: RegExp;
+  academicPrefix?: PiiProfileRules["pdfAcademicPrefix"];
   prefix?: RegExp;
   embeddedPrefix?: RegExp;
   active: boolean;
@@ -216,6 +264,22 @@ function isSingleBareWord(text: string): boolean {
 
 function hasNamePrefix(text: string, name?: NameBoundary): boolean {
   return !!(name?.prefix?.test(text) || name?.embeddedPrefix?.test(text));
+}
+
+function continuesName(line: string, name: NameBoundary): boolean {
+  if (isWrappedNamePart(line) || hasNamePrefix(line, name)) return true;
+  if (!name.suffix) return false;
+  // Neither punctuation nor annotations prove a boundary. A prefix beside
+  // a staff label or a row inside the block must stand on its own.
+  if (name.academicPrefix && !name.academicPrefix(line, "", "")) return true;
+  // A contact or list separator can conceal a name until the row is cleaned.
+  // Check that projection before releasing it or ending the name guard.
+  const clean = scrubPiiText(line);
+  return (
+    sumPiiBreakdown(clean.breakdown) > 0 ||
+    isWrappedNamePart(clean.text) ||
+    hasNamePrefix(clean.text, name)
+  );
 }
 
 const embeddedLabelCache = new WeakMap<RegExp, RegExp>();
@@ -407,9 +471,20 @@ export function stripInlinePiiLines(
         removed.add(line);
         continue;
       }
+      if (name?.noticeRows?.has(lineIndex) && rawLine === line) {
+        // A public notice never releases a following private continuation.
+        kept.push(line);
+        keptOrigins?.push({ lineIndex, column });
+        continue;
+      }
+      const suffix = name?.suffix?.exec(line);
+      const wrapped = name?.wrappedSuffixes?.get(lineIndex);
       if (matchesAny(line, linePatterns)) {
         awaitingValue = false;
-        if (name) name.active = isInlinePiiLine(line, name.labels);
+        if (name)
+          name.active =
+            (name.active && !!name.academicPrefix) ||
+            isInlinePiiLine(line, name.labels);
         removed.add(line);
         count++;
       } else if (isInlinePiiLine(line, patterns)) {
@@ -454,7 +529,9 @@ export function stripInlinePiiLines(
         }
         awaitingValue = isBarePiiLabel(line, patterns);
         if (name) {
-          name.active = isInlinePiiLine(line, name.labels);
+          name.active =
+            (name.active && !!name.academicPrefix) ||
+            isInlinePiiLine(line, name.labels);
           // A bare role can also end a wrapped sentence. Keep the possible
           // name private and surface the loss even for a single removed line.
           if (name.active && awaitingValue && !/[:：]\s*$/.test(line)) {
@@ -463,9 +540,44 @@ export function stripInlinePiiLines(
         }
         removed.add(line);
         count++;
+      } else if (name && (suffix || wrapped)) {
+        // Retire the entire original row (including its key-value pair).
+        // A pending value cannot be certified by its own prefix.
+        const start = Math.min(
+          suffix?.index ?? line.length,
+          wrapped?.startOffset ?? line.length,
+        );
+        const end = Math.max(
+          suffix ? suffix.index + suffix[0].length : 0,
+          wrapped?.endOffset ?? 0,
+        );
+        const prefix = line.slice(0, start).trimEnd();
+        if (
+          !awaitingValue &&
+          (!name.active || name.academicPrefix) &&
+          /[.!?]$/.test(prefix) &&
+          !continuesName(prefix, name)
+        ) {
+          kept.push(prefix);
+          keptOrigins?.push({ lineIndex, column });
+        } else {
+          name.ambiguous = true;
+        }
+        name.active = true;
+        awaitingValue = !line.slice(end).trim();
+        if (wrapped || !/[:：]$/.test(line.slice(start, end)))
+          name.ambiguous = true;
+        removed.add(line);
+        count++;
       } else if (
         awaitingValue ||
-        (name?.active && (isWrappedNamePart(line) || hasNamePrefix(line, name)))
+        (name?.active &&
+          !(
+            lineIndex === 0 &&
+            rawLine === line &&
+            name.guardedFieldValue?.test(line)
+          ) &&
+          continuesName(line, name))
       ) {
         if (!awaitingValue && name) name.ambiguous = true;
         else if (awaitingValue && context && name) {
@@ -476,7 +588,8 @@ export function stripInlinePiiLines(
         awaitingValue = false;
       } else {
         if (name) {
-          name.active = false;
+          // A single academic sentence does not release subsequent rows.
+          if (!name.academicPrefix) name.active = false;
           name.hiddenBeforeEnd = false;
         }
         kept.push(line);
@@ -495,6 +608,429 @@ export function stripInlinePiiLines(
 
 type CleanLine = { text: string; offset: number };
 type TextRange = { startOffset: number; endOffset: number };
+
+// Search only inside this PDF and only from a complete, explicitly
+// credited subject or role value. Propagate offsets, never the identity.
+// Fold a discretionary word break for matching only. Each sentence
+// boundary is mapped back to the original row before masking.
+function repeatedStaffReferences(
+  sections: StructuredSection[],
+  rules: PiiProfileRules,
+) {
+  const credit = rules.pdfStaffReferences;
+  const academic = rules.pdfAcademicContinuation;
+  if (!credit || !academic) return;
+  const blocks: {
+    heading: string | null;
+    lines: { id: string; row: number; line: string; start: number }[];
+    text: string;
+    folds: number[];
+    declarations: Map<number, number>;
+  }[] = [];
+  for (const section of sections) {
+    let block = blocks.at(-1);
+    if (
+      !block ||
+      !sameLanguageHeading(
+        block.heading,
+        section.heading,
+        rules.pdfStaffHeadingGroups,
+      )
+    ) {
+      block = {
+        heading: section.heading,
+        lines: [],
+        text: "",
+        folds: [],
+        declarations: new Map(),
+      };
+      blocks.push(block);
+    }
+    for (const [row, line] of section.lines.entries()) {
+      block.lines.push({ id: section.id, row, line, start: block.text.length });
+      block.text += `${line}\n`;
+    }
+  }
+  // Case conversion and composition can change length. Use complete
+  // lexical spans for comparison and keep offsets in the untouched text.
+  // Treat a run of initials as one lexical unit, so neither the last
+  // initial nor the surname in isolation can establish the same credit.
+  // Expand the run only for comparison and validation, never in the PDF.
+  const word = String.raw`[\p{L}\p{M}\p{N}\p{Dash}'’_]`;
+  const initials = new RegExp(
+    String.raw`(?<!${word})\p{L}\.(?:\s*(?:\p{Dash}\s*)?\p{L}\.)*(?!${word})`,
+    "gu",
+  );
+  const tokens = new RegExp(`${initials.source}|${word}+`, "gu");
+  const expand = (value: string) =>
+    value.replace(
+      initials,
+      (part) => part.match(/\p{L}\./gu)?.join(" ") ?? part,
+    );
+  const key = (value: string) =>
+    expand(value).normalize().toLowerCase().toUpperCase();
+  const names = new Map<number, Set<string>>();
+  const record = (candidate: string) => {
+    const value = candidate.trim().replaceAll("\n", " ");
+    if (!isWrappedNamePart(expand(value)) || !/\p{L}{2}/u.test(value)) return;
+    const count = value.match(tokens)?.length;
+    if (!count) return;
+    const known = names.get(count) ?? new Set<string>();
+    known.add(key(value));
+    names.set(count, known);
+  };
+  const withoutTitle = (text: string) => {
+    const prefix = text.matchAll(credit.honorific).next().value;
+    return prefix?.index === 0 ? text.slice(prefix[0].length) : text;
+  };
+  for (const block of blocks) {
+    const { heading, folds } = block;
+    block.text = block.text.replace(
+      /(?<=\p{L})[\p{Dash}\u00ad]\n(?=\p{L})/gu,
+      (_, at: number) => {
+        folds.push(at - 2 * folds.length);
+        return "";
+      },
+    );
+    const text = block.text;
+    for (const m of text.matchAll(credit.subject)) {
+      const subject = (m.groups?.agent ?? m.groups?.passive ?? "").trim();
+      const value = withoutTitle(subject);
+      block.declarations.set(
+        m.index + m[0].indexOf(subject) + subject.length - value.length,
+        m.groups?.stop ? m.index + m[0].length : 0,
+      );
+      record(value);
+    }
+    const reading = heading ? `${heading}:\n${text}` : text;
+    for (const m of reading.matchAll(ensureGlobal(credit.label))) {
+      const parts: string[] = [];
+      const value = withoutTitle(reading.slice(m.index + m[0].length));
+      // Determine the full initial sequence before interpreting row stops.
+      // Only a separator between two dotted letters may span rows. Other
+      // breaks still bound each candidate cell and its original offsets.
+      for (const row of expand(value).split("\n")) {
+        const initial = /(?:^|\s)\p{L}\.$/u.test(row);
+        const part = initial ? row : row.replace(/\.$/, "");
+        if (!part || !isWrappedNamePart(part) || academic.subject.test(row))
+          break;
+        parts.push(part);
+        if (!initial && row.endsWith(".")) break;
+      }
+      block.declarations.set(text.length - value.length, 0);
+      record(parts.join(" "));
+    }
+  }
+  const masks = new Map<string, Map<number, TextRange[]>>();
+  if (!names.size) return masks;
+  for (const { heading, lines, text, folds, declarations } of blocks) {
+    if (!academic.heading.test(heading ?? "")) continue;
+    const sourceOffset = (position: number) =>
+      position + 2 * folds.filter((offset) => offset <= position).length;
+    const prose = text.replaceAll("\n", " ");
+    const titles = new Map<number, number>();
+    for (const title of prose.matchAll(credit.honorific))
+      titles.set(title.index + title[0].length, title.index);
+    const words = Array.from(prose.matchAll(tokens));
+    for (const [count, identities] of names) {
+      for (const [index, token] of words.entries()) {
+        const last = words[index + count - 1];
+        if (!last) break;
+        const start = token.index;
+        const end = last.index + last[0].length;
+        if (!identities.has(key(prose.slice(start, end)))) continue;
+        // The staff guard owns unambiguous declarations. For a terminal
+        // stop before a verb, require corroboration in a separate source
+        // complement before extending the mask over the predicate.
+        const declared = declarations.get(start);
+        if (declared === 0) continue;
+        const prefix = titles.get(start) ?? start;
+        if (
+          declared !== undefined &&
+          !words.some((w, i) => {
+            const tail = words[i + count - 1];
+            return (
+              tail &&
+              w.index !== start &&
+              credit.source.test(
+                prose.slice(0, titles.get(w.index) ?? w.index),
+              ) &&
+              key(prose.slice(w.index, tail.index + tail[0].length)) ===
+                key(prose.slice(start, end))
+            );
+          })
+        )
+          continue;
+        if (
+          declared === undefined &&
+          count === 1 &&
+          !credit.source.test(prose.slice(0, prefix))
+        )
+          continue;
+        let left = prefix;
+        while (left > 0 && !/[.!?]/.test(prose[left - 1] ?? "")) left--;
+        let right = declared ?? end;
+        while (right < prose.length && !/[.!?]/.test(prose[right] ?? ""))
+          right++;
+        left = sourceOffset(left);
+        right = sourceOffset(right);
+        const first = sourceOffset(start);
+        for (const row of lines) {
+          if (row.start > right) break;
+          if (row.start + row.line.length <= left) continue;
+          // A neighbouring metadata cell is not part of this sentence.
+          if (
+            row.start + row.line.length <= first &&
+            rules.pdfStaffCell?.test(row.line)
+          )
+            continue;
+          const rows = masks.get(row.id) ?? new Map<number, TextRange[]>();
+          const spans = rows.get(row.row) ?? [];
+          spans.push({
+            startOffset: Math.max(0, left - row.start),
+            endOffset: Math.min(row.line.length, right + 1 - row.start),
+          });
+          rows.set(row.row, spans);
+          masks.set(row.id, rows);
+        }
+      }
+    }
+  }
+  return masks;
+}
+
+// Match an attribution before deciding which physical rows can survive.
+// Only row-local boundaries go back to the sanitizer. Neither version of
+// the search text can supply a value, a pair or a quote.
+function wrappedNameSuffixes(
+  sections: StructuredSection[],
+  suffix: RegExp,
+  rules: PiiProfileRules,
+  acrossHeadings = false,
+  found = new Map<string, Map<number, TextRange>>(),
+) {
+  const pattern = new RegExp(
+    suffix.source,
+    [...new Set(`${suffix.flags}gm`)].join(""),
+  );
+  for (let i = 0; i < sections.length; ) {
+    const blockStart = i;
+    const first = sections[i++];
+    if (!first) break;
+    const block = [first];
+    while (i < sections.length) {
+      const next = sections[i];
+      if (
+        !next ||
+        !(
+          acrossHeadings ||
+          sameLanguageHeading(
+            first.heading,
+            next.heading,
+            rules.pdfLanguageHeadingGroups,
+          ) ||
+          sameLanguageHeading(
+            first.heading,
+            next.heading,
+            rules.pdfStaffHeadingGroups,
+          )
+        )
+      )
+        break;
+      block.push(next);
+      i++;
+    }
+    // Cell membership is independent of permission to keep a value.
+    // A plausible first row need not be the last row of a column.
+    let cell = 0;
+    let column = 0;
+    const original = block.flatMap((section, index) => {
+      const { id, lines, pdfLineBreaks, heading } = section;
+      const previous = sections[blockStart + index - 1];
+      if (section.headingOnPage)
+        cell = heading && rules.pdfStaffCell?.test(heading) ? ++column : 0;
+      // The first value can follow an empty label on the previous page.
+      // An ordinary page continuation is not another declaration.
+      const cellHeading =
+        heading &&
+        (section.headingOnPage ||
+          (previous?.heading === heading && previous.lines.length === 0))
+          ? heading
+          : undefined;
+      // A complete academic cell can precede an independent predicate.
+      // It cannot release an unverified subject or any following row.
+      // Equivalent headings are scanned separately before the wider pass.
+      // Both passes need the real preceding heading to certify a cell.
+      const independent =
+        rules.pdfStaffAttribution &&
+        section.headingOnPage &&
+        heading &&
+        lines.length === 1 &&
+        (rules.pdfStaffBoundary?.(heading, lines) ||
+          rules.pdfStaffFollowUp?.(
+            heading,
+            lines,
+            sections[blockStart + index - 1]?.heading ?? null,
+          ));
+      // Only a predicate plus its agent can span different headers. Public
+      // notices remain independent evidence, never part of a redaction.
+      const notices = acrossHeadings
+        ? pdfNoticeRows(lines, rules.pdfStaffNotice, pdfLineBreaks)
+        : undefined;
+      return lines.flatMap((line, index) => {
+        if (notices?.has(index)) return [];
+        if (rules.pdfStaffCell?.test(line)) cell = ++column;
+        const interruption =
+          acrossHeadings &&
+          rules.pdfStaffInterruption?.(
+            line,
+            index === 0 ? cellHeading : undefined,
+            lines[index - 1] ?? previous?.lines.at(-1),
+          );
+        return [
+          {
+            id,
+            index,
+            line,
+            source: line,
+            independent,
+            interruption,
+            cell: acrossHeadings ? cell : 0,
+            pair: rules.pdfStaffPair?.(
+              line,
+              index === 0 && lines.length === 1 ? cellHeading : undefined,
+            ),
+          },
+        ];
+      });
+    });
+    const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
+    const scan = (rows: typeof original, unwrap: boolean) => {
+      let text = "";
+      const starts = rows.map(({ line }, index) => {
+        const start = text.length;
+        text +=
+          unwrap &&
+          wrap.test(line) &&
+          /^\p{L}/u.test(rows[index + 1]?.line ?? "")
+            ? line.slice(0, -1)
+            : `${line}\n`;
+        return start;
+      });
+      let row = 0;
+      for (const match of text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        while ((starts[row + 1] ?? Infinity) <= match.index) row++;
+        // The subject expression accepts whitespace. A removed column
+        // before a self-contained attribution cannot itself be its subject.
+        // Only withhold intervening rows between real matched endpoints.
+        while (rows[row]?.line === "" && (starts[row + 1] ?? Infinity) < end)
+          row++;
+        // A match ending at the next row's start consumed the separator
+        // and can depend on a lookahead into that row.
+        const firstRow = rows[row];
+        if (
+          (starts[row + 1] ?? Infinity) > end &&
+          firstRow?.line === firstRow?.source
+        )
+          continue;
+        for (let j = row; (starts[j] ?? Infinity) < end; j++) {
+          const current = rows[j];
+          const start = starts[j];
+          if (!current || start === undefined) break;
+          // Only protect a certified cell when the complete attribution
+          // can start *after* it. Keep guarding all unverified rows on
+          // either side, including earlier rows in the same match.
+          const pair = current.line === current.source && current.pair;
+          // A run of verified cells can precede another subject. Check
+          // the predicate again after the entire run, never after a label alone.
+          let subject = j + 1;
+          while (rows[subject]?.pair) subject++;
+          const next = starts[subject];
+          if (
+            next !== undefined &&
+            next < end &&
+            (current.independent || pair)
+          ) {
+            // Some predicates require a following object by lookahead.
+            // Retain that context, but insist on the original end offset.
+            const nested = rules.pdfStaffAttribution?.exec(text.slice(next));
+            if (nested?.index === 0 && next + nested[0].length === end)
+              continue;
+          }
+          const spans = found.get(current.id) ?? new Map<number, TextRange>();
+          const previous = spans.get(current.index);
+          // Scrubbing can expose a match even inside one row. Offsets in
+          // that projection cannot be used to release any original prefix.
+          spans.set(
+            current.index,
+            current.line !== current.source
+              ? { startOffset: 0, endOffset: current.source.length }
+              : {
+                  startOffset: Math.min(
+                    previous?.startOffset ?? Infinity,
+                    Math.max(0, match.index - start),
+                  ),
+                  endOffset: Math.max(
+                    previous?.endOffset ?? 0,
+                    Math.min(current.line.length, end - start),
+                  ),
+                },
+          );
+          found.set(current.id, spans);
+        }
+      }
+    };
+    // A standalone contact can disappear between a verb and its agent.
+    // Keep both readings and the original row indices even after a gap.
+    let changed = false;
+    const visible = original.flatMap((row) => {
+      const clean = scrubPiiText(row.line, rules);
+      if (!sumPiiBreakdown(clean.breakdown)) return [row];
+      changed = true;
+      return clean.text ? [{ ...row, line: clean.text }] : [];
+    });
+    for (const rows of changed ? [original, visible] : [original]) {
+      if (rows === original && rows.length < 2) continue;
+      const scanRows = (reading: typeof original) => {
+        scan(reading, false);
+        if (reading.some(({ line }) => wrap.test(line))) scan(reading, true);
+      };
+      scanRows(rows);
+      // Supplement the original reading across interleaved columns.
+      // Only add redactions. Keep source indices and never project this
+      // reading into the document, fields or citations.
+      if (!rows.some((row) => row.interruption || row.cell)) continue;
+      const reading = rows.filter(({ interruption }) => !interruption);
+      if (reading.length < rows.length) scanRows(reading);
+      // A printed label can interrupt a clause at any word. The agent
+      // before it and the predicate after it may each occupy several rows.
+      // Keep every row of the two ends and test the attribution grammar
+      // at each possible return from the displaced column. A blank row
+      // still has its original location for withholding, never for quoting.
+      for (let first = 1; first < reading.length; first++) {
+        const cell = reading[first]?.cell;
+        if (!cell || reading[first - 1]?.cell === cell) continue;
+        const projection = reading.slice();
+        for (let last = first; last + 1 < reading.length; last++) {
+          const omitted = reading[last];
+          if (!omitted?.cell) break;
+          projection[last] = { ...omitted, line: "" };
+          scanRows(projection);
+        }
+      }
+    }
+  }
+  if (!acrossHeadings && rules.pdfStaffAttribution)
+    wrappedNameSuffixes(
+      sections,
+      rules.pdfStaffAttribution,
+      rules,
+      true,
+      found,
+    );
+  return found;
+}
 
 // Inspect the row as it will be displayed *before* admitting any part of
 // it to the clean document, including the pairs and the literal ranges.
@@ -605,15 +1141,17 @@ function protectPdfRows(
   if (visible.some((line) => line.endsWith("-"))) checkLabels(true);
 }
 
-// Directory URLs are scrubbed after inline names. Locate the surviving
-// pieces independently, never searching inside a removed URL for a match.
+// Locate surviving pieces independently, never searching inside a removed
+// contact for a match. Only accept a complete mapping to the clean row.
 function literalPieces(
   line: string,
   clean: ScrubTextResult,
+  splitContacts: boolean,
   rules?: PiiProfileRules,
 ) {
   const { text, breakdown } = clean;
-  if (!rules?.pdfLiteralEvidence || !breakdown.personalUrls) {
+  const contacts = splitContacts && rules && sumPiiBreakdown(breakdown) > 0;
+  if (!contacts && (!rules?.pdfLiteralEvidence || !breakdown.personalUrls)) {
     const column = line.indexOf(text);
     return column < 0 ? [] : [{ column, text, offset: 0 }];
   }
@@ -632,10 +1170,25 @@ function literalPieces(
       offset += value.length + 1;
     }
   };
-  for (const pattern of rules.personalUrlPatterns ?? []) {
-    for (const match of line.matchAll(ensureGlobal(pattern))) {
-      take(match.index);
-      start = match.index + match[0].length;
+  if (contacts) {
+    const cuts = [EMAIL_PATTERN, ...(rules.personalUrlPatterns ?? [])].flatMap(
+      (pattern) => [...line.matchAll(ensureGlobal(pattern))],
+    );
+    for (const { pattern, minimumDigits } of phonePatterns) {
+      for (const match of line.matchAll(pattern)) {
+        if (countPhoneDigits(match[0]) >= minimumDigits) cuts.push(match);
+      }
+    }
+    for (const match of cuts.sort((a, b) => a.index - b.index)) {
+      if (match.index >= start) take(match.index);
+      start = Math.max(start, match.index + match[0].length);
+    }
+  } else {
+    for (const pattern of rules.personalUrlPatterns ?? []) {
+      for (const match of line.matchAll(ensureGlobal(pattern))) {
+        take(match.index);
+        start = match.index + match[0].length;
+      }
     }
   }
   take(line.length);
@@ -671,6 +1224,23 @@ export type SanitizedDocumentResult = {
   htmlTextAnchors?: Map<StructuredSection, HtmlSectionAnchors>;
   /** Contiguous source runs, expressed entirely in clean section offsets. */
   pdfTextRanges?: Map<StructuredSection, TextRange[]>;
+  /** A detached title has no value. Repeated intact titles share a locator space. */
+  pdfTitleStarts?: Map<StructuredSection, StructuredSection | null>;
+  /** A scrubbed contact broke the continuous text of a retained PDF section. */
+  interruptedPdfContact?: true;
+  /** A possible qualification was withheld with private text. */
+  interruptedPdfLanguage?: true;
+  /** Resolve continuations once, without changing headings used in locators. */
+  pdfLanguageSections?: Map<
+    string,
+    { continued: boolean; guarded: boolean; noticeStart?: number }
+  >;
+  /** Keep original field boundaries for interpretation, even when two
+   * identical entries share one page-local coordinate system for citations. */
+  pdfLanguageSources?: {
+    sections: StructuredSection[];
+    positions: Map<StructuredSection, { offset: number; ranges: TextRange[] }>;
+  };
   /** Start offset of body text after an excluded repeated cover-title header. */
   pdfRunningHeaderOffsets?: Map<StructuredSection, number>;
   /** Complete, sanitized PDF declarations and coverage of the original spans. */
@@ -764,7 +1334,53 @@ export function sanitizeDocumentPii(
   breakdown.inlineZones = document.droppedPiiInlineZonesCount ?? 0;
 
   const cleanSections: StructuredSection[] = [];
+  const notices = new Map<number | null, StructuredSection>();
+  let priorAcademic: StructuredSection | undefined;
+  let interruptedPdfLanguage = false;
   const pdfTextRanges = new Map<StructuredSection, TextRange[]>();
+  const noticeHeadings = new Set<string>();
+  const repeatedFields = new Map<StructuredSection, StructuredSection[]>();
+  const pdfTitleStarts = new Map<StructuredSection, StructuredSection | null>();
+  let priorTitle: { index: number; first: StructuredSection } | undefined;
+  let priorField:
+    | { index: number; first: StructuredSection; anchored: boolean }
+    | undefined;
+  const appendPublicNotices = (
+    section: StructuredSection,
+    noticeRows: ReadonlyMap<number, number>,
+  ) => {
+    for (const [row, line] of section.lines.entries()) {
+      const first = noticeRows.get(row);
+      if (first === undefined) continue;
+      // Identical notices on one page need different offsets, not
+      // identical anonymous locators. Each notice is a separate run.
+      let notice = notices.get(section.page);
+      if (!notice) {
+        notice = {
+          id: `${section.id}:notice:${row}`,
+          page: section.page,
+          selector: null,
+          heading: null,
+          path: [],
+          lines: [],
+          text: "",
+          pairs: [],
+        };
+        notices.set(section.page, notice);
+        cleanSections.push(notice);
+        pdfTextRanges.set(notice, []);
+      }
+      if (notice.lines.length) notice.text += "\n";
+      const startOffset = notice.text.length;
+      notice.lines.push(line);
+      notice.text += line;
+      const ranges = pdfTextRanges.get(notice);
+      const last = ranges?.at(-1);
+      if (first !== row && last) last.endOffset = notice.text.length;
+      else ranges?.push({ startOffset, endOffset: notice.text.length });
+    }
+  };
+  let interruptedPdfContact = false;
   const runningHeaderCandidates = new Map<StructuredSection, number>();
   const cleanHtmlTextAnchors = htmlTextAnchors
     ? new Map<StructuredSection, HtmlSectionAnchors>()
@@ -774,6 +1390,12 @@ export function sanitizeDocumentPii(
   const name: NameBoundary | undefined = rules?.pdfNameLabels
     ? {
         labels: rules.pdfNameLabels,
+        suffix:
+          document.format === "pdf" ? rules.pdfInlineNameSuffix : undefined,
+        academicPrefix:
+          document.format === "pdf" && rules.pdfInlineNameSuffix
+            ? rules.pdfAcademicPrefix
+            : undefined,
         prefix: rules.pdfNamePrefix,
         embeddedPrefix: rules.pdfEmbeddedNamePrefix,
         active: false,
@@ -793,6 +1415,17 @@ export function sanitizeDocumentPii(
       : undefined;
   const literalRules =
     document.format === "pdf" ? rules?.pdfLiteralEvidence : undefined;
+  const languageLine =
+    document.format === "pdf" ? rules?.pdfLanguageLine : undefined;
+  const pdfLanguageSections = languageLine
+    ? new Map<string, { continued: boolean; guarded: boolean }>()
+    : undefined;
+  let staffHeading: string | null = null;
+  // Once a staff block has begun, approval is scoped to a single field.
+  // name.active controls row filtering inside it, not whether later fields
+  // on this page or the next still require independent evidence.
+  let guardFollowingFields = false;
+  let languageSection = false;
   const cells = new Map<string, Map<number, PrivateCell>>();
   const assignmentSections = new Set<string>();
   const assignmentRules =
@@ -816,7 +1449,15 @@ export function sanitizeDocumentPii(
       }
     }
   }
+  const references =
+    document.format === "pdf" && rules
+      ? repeatedStaffReferences(document.sections, rules)
+      : undefined;
   const privateHeadings = new Set<string>();
+  const wrapped =
+    name?.suffix && rules
+      ? wrappedNameSuffixes(document.sections, name.suffix, rules)
+      : undefined;
   const contacts =
     document.format === "pdf" && rules?.pdfWrappedContacts
       ? wrappedPdfContacts(
@@ -862,10 +1503,59 @@ export function sanitizeDocumentPii(
     },
   ] of document.sections.entries()) {
     const previous = document.sections[sectionIndex - 1];
+    const noticeRows = pdfNoticeRows(
+      section.lines,
+      rules?.pdfStaffNotice,
+      pdfLineBreaks,
+    );
+    if (name) name.noticeRows = noticeRows;
+    const inheritsProtectedField: boolean =
+      guardFollowingFields &&
+      !!previous &&
+      (!section.headingOnPage ||
+        previous.page !== section.page ||
+        sameLanguageHeading(
+          previous.heading,
+          section.heading,
+          rules?.pdfStaffHeadingGroups,
+        ) ||
+        !section.heading ||
+        !rules?.pdfStaffFollowUp?.(
+          section.heading,
+          section.lines,
+          previous.heading,
+        ));
+    if (name && guardFollowingFields) name.active = inheritsProtectedField;
+    // The parser separates the heading from the value. Preserve the staff
+    // boundary across this field just as for an inline language declaration.
+    const field = name?.suffix && rules?.pdfGuardedLanguageField;
+    const dedicated =
+      field && section.heading && field.heading.test(section.heading);
+    if (name && field) {
+      const teaching = rules?.pdfGuardedTeachingField;
+      name.guardedFieldValue = undefined;
+      if (section.headingOnPage && dedicated)
+        name.guardedFieldValue = field.value;
+      else if (
+        section.headingOnPage &&
+        section.heading &&
+        teaching?.heading.test(section.heading)
+      )
+        name.guardedFieldValue = teaching.value;
+    }
     const reprinted =
-      literalRules &&
-      previous &&
-      samePdfHeading(previous.heading, section.heading, literalRules);
+      (literalRules &&
+        previous &&
+        samePdfHeading(previous.heading, section.heading, literalRules)) ||
+      (name?.suffix &&
+        name.active &&
+        !!staffHeading &&
+        !!section.heading &&
+        sameLanguageHeading(
+          staffHeading,
+          section.heading,
+          rules?.pdfLanguageHeadingGroups,
+        ));
     const guard =
       (name?.assignment || name?.bareTutor) && rules?.pdfAnonymousAssignment;
     const canRetainAssignment = assignmentSections.has(section.id);
@@ -896,6 +1586,11 @@ export function sanitizeDocumentPii(
       name &&
       section.headingOnPage &&
       !reprinted &&
+      !name.guardedFieldValue &&
+      (!name.active ||
+        !rules?.pdfStaffBoundary ||
+        (section.heading &&
+          rules.pdfStaffBoundary(section.heading, section.lines))) &&
       !repeatedAssignment &&
       !unknownHeading
     ) {
@@ -903,6 +1598,7 @@ export function sanitizeDocumentPii(
         name.ambiguous = true;
         name.hiddenBeforeEnd = false;
       }
+      guardFollowingFields ||= name.active && !!rules?.pdfStaffBoundary;
       name.active = false;
       name.assignment = undefined;
       name.bareTutor = undefined;
@@ -935,7 +1631,63 @@ export function sanitizeDocumentPii(
     if (unknownHeading && name) name.ambiguous = true;
     if (unknownHeading || isPiiSection(section)) {
       omitSection();
+      if (document.format === "pdf" && rules?.pdfHiddenLanguage)
+        interruptedPdfLanguage ||= section.lines.some(
+          (line, row) =>
+            !noticeRows.has(row) && rules.pdfHiddenLanguage?.(line),
+        );
+      // Retain only complete public notices. Never copy a staff heading,
+      // pair, path or neighbouring row into the supplementary evidence.
+      if (
+        !unknownHeading &&
+        document.format === "pdf" &&
+        rules?.pdfStaffNotice
+      ) {
+        appendPublicNotices(section, noticeRows);
+      }
+      // A standalone staff label opens the same guard as an inline one.
+      // Neither it nor a nested language field replaces the outer heading.
+      if (name && field) name.active = true;
       continue;
+    }
+    if (name?.suffix && !dedicated) staffHeading = section.heading;
+
+    if (languageLine && pdfLanguageSections) {
+      const prior = priorAcademic;
+      // The first page may contain only an alternative. Track its literal
+      // ranges before a later page supplies the declaration.
+      const grouped = !!rules?.pdfLanguageHeadingGroups?.some((group) =>
+        group.test(section.heading ?? ""),
+      );
+      // Reprinting the heading between two complete values starts a new
+      // declaration. An unfinished list still needs both original runs.
+      const separateValues =
+        dedicated &&
+        field.value.test(prior?.lines.at(-1) ?? "") &&
+        field.value.test(section.lines[0] ?? "");
+      const continued =
+        !!prior &&
+        (!section.headingOnPage ||
+          (section.page !== prior.page && !separateValues) ||
+          (grouped && !dedicated)) &&
+        !!sameLanguageHeading(
+          prior.heading,
+          section.heading,
+          rules?.pdfLanguageHeadingGroups,
+        );
+      languageSection =
+        grouped ||
+        (languageSection && continued) ||
+        languageLine(section.heading, section.text);
+      const noticeStart = noticeRows.keys().next().value;
+      pdfLanguageSections.set(section.id, {
+        continued,
+        guarded: !!(dedicated && name?.active),
+        ...(noticeStart !== undefined &&
+        noticeStart + noticeRows.size === section.lines.length
+          ? { noticeStart }
+          : {}),
+      });
     }
 
     const preserveHeadingPunctuation = Boolean(
@@ -983,7 +1735,8 @@ export function sanitizeDocumentPii(
     const breaks = pdfLineBreaks && new Set(pdfLineBreaks);
     const titles = literalRules ? pdfTitleSpans(section, literalRules) : [];
     const intactRows = new Map<number, IntactRow>();
-    const trackPdf =
+    const requirePdfRanges =
+      (document.format === "pdf" && rules?.pdfTrackContactSpans) ||
       literalRules ||
       contactLines ||
       (document.format === "pdf" &&
@@ -998,7 +1751,9 @@ export function sanitizeDocumentPii(
             isInlinePiiLine(line.trim(), [assignment.label]),
           )));
     const anchors: NonNullable<KeyValuePair["htmlValueAnchor"]>[] | undefined =
-      trackPdf ||
+      requirePdfRanges ||
+      name?.suffix ||
+      languageLine ||
       rawTextAnchors ||
       section.pairs.some((pair) => pair.htmlValueAnchor)
         ? []
@@ -1010,6 +1765,16 @@ export function sanitizeDocumentPii(
     // no individual row contained. Reject the declaration before building
     // clean rows, pairs or offsets, but still process pending name labels.
     const withheld = new Set<number>();
+    if (document.format === "pdf" && section.heading && noticeRows.size) {
+      // PDF locators identify a section by page and heading, without its
+      // internal id. Keep the first heading and allocate later notices at
+      // distinct page offsets. Leave neighbouring academic rows in place.
+      const key = `${section.page}:${section.heading}`;
+      if (noticeHeadings.has(key)) {
+        appendPublicNotices(section, noticeRows);
+        for (const row of noticeRows.keys()) withheld.add(row);
+      } else noticeHeadings.add(key);
+    }
     const titleRows = new Set<number>();
     for (const { first, last, prefix } of titles) {
       if (!literalRules) continue;
@@ -1073,7 +1838,13 @@ export function sanitizeDocumentPii(
         }
       }
       name.cells = personal;
+      name.wrappedSuffixes = wrapped?.get(section.id);
     }
+    const guardedHeading =
+      name?.active &&
+      rules?.pdfStaffBoundary &&
+      (inheritsProtectedField || (section.headingOnPage && !reprinted)) &&
+      !dedicated;
     const { kept, removed, count, awaitingValue } = stripInlinePiiLines(
       lines,
       rules?.inlineLabelPatterns,
@@ -1095,7 +1866,57 @@ export function sanitizeDocumentPii(
         : undefined,
       !literalRules && !section.headingOnPage ? repeatedTitle : undefined,
     );
+    // Subtract only credited sentences from the already guarded rows.
+    // Keep distinct literal source runs on either side of every omission.
+    const mentions = references?.get(section.id);
+    if (mentions && anchors && name) {
+      for (let index = kept.length - 1; index >= 0; index--) {
+        const origin = anchors[index];
+        const line = kept[index];
+        if (!origin || !line) continue;
+        const spans = mentions.get(origin.lineIndex);
+        if (!spans) continue;
+        const original = section.lines[origin.lineIndex];
+        if (original) removed.add(original);
+        name.ambiguous = true;
+        breakdown.inlineZones++;
+        const parts: string[] = [];
+        const origins: typeof anchors = [];
+        let offset = 0;
+        const keepUntil = (end: number) => {
+          if (end <= offset) return;
+          const slice = line.slice(offset, end);
+          const part = slice.trim();
+          if (!part) return;
+          parts.push(part);
+          origins.push({
+            ...origin,
+            column: origin.column + offset + slice.indexOf(part),
+          });
+        };
+        if (original === line) {
+          for (const span of spans.sort(
+            (a, b) => a.startOffset - b.startOffset,
+          )) {
+            keepUntil(span.startOffset);
+            offset = Math.max(offset, span.endOffset);
+          }
+          keepUntil(line.length);
+        }
+        kept.splice(index, 1, ...parts);
+        anchors.splice(index, 1, ...origins);
+      }
+    }
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
+    if (guardedHeading && name && removed.size) name.ambiguous = true;
+    if (guardedHeading && rules?.pdfHiddenLanguage)
+      interruptedPdfLanguage ||= [...removed].some(rules.pdfHiddenLanguage);
+    // Staff may interrupt an otherwise continuous academic section. Do not
+    // cite across an omitted row or the missing end of a mixed row.
+    // A language condition may continue on a page with no label or staff
+    // rows. Even a single mailbox can interrupt its literal evidence.
+    const trackPdf =
+      requirePdfRanges || languageSection || (name?.suffix && removed.size > 0);
     breakdown.inlineZones += count;
     for (const index of contactLines?.keys() ?? []) {
       const original = section.lines[index];
@@ -1123,17 +1944,49 @@ export function sanitizeDocumentPii(
     const cleanLines: string[] = [];
     const origins: number[] = [];
     const ranges: TextRange[] = [];
+    let detachedStart = false;
+    let scrubbedContact = false;
     let previousEndLine = -2;
     let previousRow = -1;
     const cleanSourceLines = new Map<string, CleanLine>();
     let cleanOffset = 0;
+    const academic =
+      document.format === "pdf" ? rules?.pdfAcademicContinuation : undefined;
+    // A terminal comma belongs to a condition only before an explicit
+    // academic subject. A new heading is not a continuation. The lookahead
+    // supplies no text and never authorizes retaining a removed row.
+    const continuesCondition = (row: number) => {
+      if (!academic?.heading.test(section.heading ?? "")) return false;
+      const following = section.lines.slice(row + 1, row + 4);
+      const next = document.sections[sectionIndex + 1];
+      if (following.length < 3 && next && next.heading === section.heading)
+        following.push(...next.lines.slice(0, 3 - following.length));
+      return (
+        academic.subject.test(following.join("\n")) ||
+        academic.ordinalList?.test(
+          [section.lines[row], ...following].join("\n"),
+        )
+      );
+    };
     for (const [index, line] of kept.entries()) {
       const origin = anchors?.[index];
       if (origin && withheld.has(origin.lineIndex)) continue;
       const scrubbed = scrubPiiText(line, rules);
       addPiiBreakdown(breakdown, scrubbed.breakdown);
+      if (rules?.pdfTrackContactSpans && sumPiiBreakdown(scrubbed.breakdown))
+        scrubbedContact = true;
       if (
         preserveSectionLines ||
+        (origin &&
+          academic &&
+          section.lines[origin.lineIndex] === line &&
+          /(?:[\p{L}\p{N}]|\d\.),$/u.test(line) &&
+          scrubbed.text === line.slice(0, -1) &&
+          continuesCondition(origin.lineIndex)) ||
+        (origin &&
+          languageLine &&
+          section.lines[origin.lineIndex] === line &&
+          languageLine(section.heading, line, languageSection)) ||
         (origin && preservedPairLines?.has(origin.lineIndex))
       ) {
         scrubbed.text = preserveCleanPunctuation(line, scrubbed);
@@ -1142,6 +1995,12 @@ export function sanitizeDocumentPii(
         if (trackPdf && origin) {
           const row = origin.lineIndex;
           const sourceLine = section.lines[row];
+          if (!cleanLines.length) {
+            detachedStart =
+              row !== 0 ||
+              origin.column !== 0 ||
+              !sourceLine?.startsWith(scrubbed.text);
+          }
           // A terminal comma or hyphen in a wrapped title is lexical.
           // Preserve only that punctuation on otherwise unmodified rows.
           if (
@@ -1168,7 +2027,13 @@ export function sanitizeDocumentPii(
           }
           // A redacted line, or even punctuation removed at a line break,
           // prevents a single literal citation spanning both sides.
-          const pieces = literalPieces(line, scrubbed, rules);
+          // Keep the entire binding notice independent of the field and
+          // neighbouring notices, without changing its original line breaks.
+          const splitContacts =
+            languageSection ||
+            (!!rules?.pdfTrackContactSpans &&
+              !literalPdfHeading?.test(section.heading ?? ""));
+          const pieces = literalPieces(line, scrubbed, splitContacts, rules);
           for (const piece of pieces) {
             const column = origin.column + piece.column;
             if (!sourceLine?.startsWith(piece.text, column)) continue;
@@ -1177,6 +2042,7 @@ export function sanitizeDocumentPii(
             const previous = ranges.at(-1);
             if (
               previous &&
+              noticeRows.get(row) === noticeRows.get(row - 1) &&
               column === 0 &&
               !breaks?.has(row) &&
               previousEndLine + 1 === origin.lineIndex
@@ -1298,9 +2164,117 @@ export function sanitizeDocumentPii(
         text,
         pairs: cleanPairs,
       };
-      if (cleanHeading.text || text.length > 0)
+      // An empty label whose entire value was private cannot supply
+      // evidence or turn a fully withheld document into a non-empty one.
+      const withheldTitle =
+        !text &&
+        removed.size > 0 &&
+        section.heading &&
+        rules?.pdfTitleHeading?.test(section.heading);
+      if (!withheldTitle && (cleanHeading.text || text.length > 0)) {
         cleanSections.push(cleanSection);
-      if (trackPdf) pdfTextRanges.set(cleanSection, ranges);
+        priorAcademic = cleanSection;
+      }
+      if (trackPdf) {
+        pdfTextRanges.set(cleanSection, ranges);
+        if (
+          section.heading &&
+          rules?.pdfTitleHeading?.test(section.heading) &&
+          text
+        ) {
+          // A removed subject separates the heading from the remaining
+          // prose. Retain the prose, but never classify it as a title.
+          if (detachedStart) pdfTitleStarts.set(cleanSection, null);
+          else if (
+            section.headingOnPage &&
+            !cleanPairs.length &&
+            text === section.text &&
+            ranges.length === 1 &&
+            ranges[0]?.startOffset === 0 &&
+            ranges[0].endOffset === text.length
+          ) {
+            const first = priorTitle?.first;
+            if (
+              first &&
+              // An identical, independently verified title can also
+              // recur after the syllabus. Keep the two source ranges
+              // distinct and cite only the original declaration.
+              (priorTitle?.index === sectionIndex - 1 ||
+                rules.pdfStaffPair?.(
+                  text,
+                  cleanSection.heading ?? undefined,
+                ) === "title") &&
+              first.page === cleanSection.page &&
+              first.heading === cleanSection.heading &&
+              first.text === text
+            ) {
+              const group = repeatedFields.get(first) ?? [first];
+              group.push(cleanSection);
+              repeatedFields.set(first, group);
+              priorTitle = { index: sectionIndex, first };
+            } else priorTitle = { index: sectionIndex, first: cleanSection };
+          }
+        }
+        // Each trailing notice independently delimits a complete declaration.
+        // Repeated bare values have no such anchor and remain ambiguous.
+        // A gap, different value or page breaks the run.
+        const firstLine = cleanLines[0];
+        if (
+          field &&
+          dedicated &&
+          section.headingOnPage &&
+          !cleanPairs.length &&
+          firstLine &&
+          firstLine === section.lines[0] &&
+          field.value.test(firstLine) &&
+          section.lines.length === 1 + noticeRows.size &&
+          ranges.some(
+            (r) => r.startOffset === 0 && r.endOffset === firstLine.length,
+          )
+        ) {
+          const first = priorField?.first;
+          if (
+            first &&
+            priorField?.index === sectionIndex - 1 &&
+            priorField.anchored &&
+            first.page === cleanSection.page &&
+            first.heading === cleanSection.heading &&
+            first.lines[0] === firstLine
+          ) {
+            const group = repeatedFields.get(first) ?? [first];
+            group.push(cleanSection);
+            repeatedFields.set(first, group);
+            priorField = {
+              index: sectionIndex,
+              first,
+              anchored: noticeRows.size > 0,
+            };
+          } else
+            priorField = {
+              index: sectionIndex,
+              first: cleanSection,
+              anchored: noticeRows.size > 0,
+            };
+        }
+        // A public page header can already contain the very same notice
+        // that will recur in staff text. Anonymous locators have no section
+        // id. Allocate all such occurrences in one coordinate system.
+        if (
+          cleanSection.heading === null &&
+          noticeRows.size &&
+          !notices.has(section.page)
+        )
+          notices.set(section.page, cleanSection);
+      }
+      // Separate fields around a discarded role can remain intact. Only
+      // mark a contact gap in the rows that actually fed the projection.
+      if (
+        trackPdf &&
+        scrubbedContact &&
+        text &&
+        !ranges.some((r) => r.startOffset === 0 && r.endOffset === text.length)
+      )
+        interruptedPdfContact = true;
       if (pdfRunningHeaderRow0 && pdfRunningHeaderCandidate) {
         const row0 = intactRows.get(0);
         if (
@@ -1410,11 +2384,81 @@ export function sanitizeDocumentPii(
     };
   });
 
+  // A repeated syllabus after a metadata row can have the same page,
+  // heading and starting offset as its first occurrence. Keep the
+  // anchor while consecutive copies share the same literal coordinates.
+  if (rules?.pdfStaffPair && rules.pdfAcademicPrefix) {
+    const anchors = new Map<string, StructuredSection>();
+    for (const section of cleanSections) {
+      if (!section.text || !section.heading) continue;
+      const previous = anchors.get(section.heading);
+      if (
+        previous &&
+        previous.page === section.page &&
+        !section.pairs.length &&
+        rules.pdfAcademicPrefix(section.text, "", "") &&
+        (previous.text === section.text ||
+          (previous.text.startsWith(`${section.text}\n`) &&
+            ["code", "period", "credits"].includes(
+              rules.pdfStaffPair(previous.lines[section.lines.length] ?? "") ??
+                "",
+            )))
+      ) {
+        const group = repeatedFields.get(previous) ?? [previous];
+        group.push(section);
+        repeatedFields.set(previous, group);
+        continue;
+      }
+      anchors.set(section.heading, section);
+    }
+  }
+
+  // Locators lack a section id. Allocate separate intervals for repeated
+  // values without joining runs or changing the page text used for hashing.
+  // The language reader still compares every source in its original context.
+  const positions = new Map<
+    StructuredSection,
+    { offset: number; ranges: TextRange[] }
+  >();
+  const sections = !repeatedFields.size
+    ? cleanSections
+    : cleanSections.flatMap((section) => {
+        if (positions.has(section)) return [];
+        const group = repeatedFields.get(section);
+        if (!group) return [section];
+        const lines = group.flatMap((s) => s.lines);
+        const projection = { ...section, lines, text: lines.join("\n") };
+        const projected: TextRange[] = [];
+        let offset = 0;
+        for (const entry of group) {
+          const ranges = pdfTextRanges.get(entry) ?? [];
+          positions.set(entry, { offset, ranges });
+          for (const range of ranges)
+            projected.push({
+              startOffset: offset + range.startOffset,
+              endOffset: offset + range.endOffset,
+            });
+          pdfTextRanges.delete(entry);
+          offset += entry.text.length + 1;
+        }
+        pdfTextRanges.set(projection, projected);
+        if (section.heading && rules?.pdfTitleHeading?.test(section.heading))
+          pdfTitleStarts.set(projection, section);
+        return [projection];
+      });
+
   return {
+    ...(positions.size
+      ? { pdfLanguageSources: { sections: cleanSections, positions } }
+      : {}),
     ...(pdfTitles ? { pdfTitles } : {}),
     ...(pdfDeclarations ? { pdfDeclarations } : {}),
     ...(cleanHtmlTextAnchors ? { htmlTextAnchors: cleanHtmlTextAnchors } : {}),
     ...(pdfTextRanges.size ? { pdfTextRanges } : {}),
+    ...(pdfTitleStarts.size ? { pdfTitleStarts } : {}),
+    ...(interruptedPdfContact ? { interruptedPdfContact } : {}),
+    ...(interruptedPdfLanguage ? { interruptedPdfLanguage } : {}),
+    ...(pdfLanguageSections ? { pdfLanguageSections } : {}),
     ...(pdfRunningHeaderOffsets ? { pdfRunningHeaderOffsets } : {}),
     document: {
       ...document,
@@ -1422,7 +2466,7 @@ export function sanitizeDocumentPii(
         ? { ambiguousNameBoundary: true }
         : {}),
       pages: cleanPages,
-      sections: cleanSections,
+      sections,
     },
     breakdown,
     totalRemoved: sumPiiBreakdown(breakdown),

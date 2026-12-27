@@ -284,6 +284,8 @@ export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */
   sectionHeadingPattern?: RegExp;
+  /** Track the heading's original first cell and inline code declarations together. */
+  pdfInlineCode?: RegExp;
   /** Matches a key-value pair label or `Label: Value` line. */
   labelPattern?: RegExp;
   /** Apply valuePattern to the full redacted line, including embedded colons. */
@@ -351,6 +353,66 @@ export type PiiProfileRules = {
   };
   /** Explicit PDF names whose separated values can span lines and pages. */
   pdfNameLabels?: RegExp[];
+  /** Staff label and separator following other text in a PDF row. Requires pdfNameLabels. */
+  pdfInlineNameSuffix?: RegExp;
+  /** Teaching predicates whose agent may appear beyond a different header. */
+  pdfStaffAttribution?: RegExp;
+  /** Match complete, document-local teaching credits in academic prose. */
+  pdfStaffReferences?: {
+    honorific: RegExp;
+    subject: RegExp;
+    label: RegExp;
+    source: RegExp;
+  };
+  /** Verify a labeled row before a separate, complete attribution. */
+  pdfStaffPair?: (
+    row: string,
+    cellHeading?: string,
+  ) => "code" | "title" | "period" | "credits" | null;
+  /** Metadata headings or pair labels starting a whole intervening PDF cell. */
+  pdfStaffCell?: RegExp;
+  /** Also scan for staff clauses across interleaved metadata. This never licenses a row. */
+  pdfStaffInterruption?: (
+    line: string,
+    firstRowHeading?: string,
+    previous?: string,
+  ) => boolean;
+  /** A section title must still start at its original first row. */
+  pdfTitleHeading?: RegExp;
+  /** Full, standalone public notice allowed inside an otherwise private PDF section. */
+  pdfStaffNotice?: RegExp;
+  /** A heading alone need not end a staff list. Require a proven field. */
+  pdfStaffBoundary?: (heading: string, lines: readonly string[]) => boolean;
+  /** After an established field, a new label still needs an independent value. */
+  pdfStaffFollowUp?: (
+    heading: string,
+    lines: readonly string[],
+    previousHeading: string | null,
+  ) => boolean;
+  /** Translations of the same field do not certify a new section. */
+  pdfStaffHeadingGroups?: RegExp[];
+  /** Detect a possible teaching-language condition without retaining it. */
+  pdfHiddenLanguage?: (line: string) => boolean;
+  /** Track literal PDF runs even when a contact is removed without a staff label. */
+  pdfTrackContactSpans?: boolean;
+  /** A language heading inside a staff list certifies only its first, complete value. */
+  pdfGuardedLanguageField?: { heading: RegExp; value: RegExp };
+  /** A closed condition is public only under its own teaching heading. */
+  pdfGuardedTeachingField?: { heading: RegExp; value: RegExp };
+  /** Headings in each group can reprint the same section on a later page. */
+  pdfLanguageHeadingGroups?: RegExp[];
+  /** Keep original commas in wrapped, unredacted outcomes and topics. */
+  pdfAcademicContinuation?: {
+    heading: RegExp;
+    subject: RegExp;
+    ordinalList?: RegExp;
+  };
+  /** Preserve punctuation on intact language rows before joining a wrapped declaration. */
+  pdfLanguageLine?: (
+    heading: string | null,
+    line: string,
+    inLanguageSection?: boolean,
+  ) => boolean;
   /** Inspect wrapped contact lines within a continuous PDF section. */
   pdfWrappedContacts?: boolean;
   /** Track literal ranges and validate complete title declarations before and after redaction. */
@@ -521,10 +583,44 @@ export type ConnectorExtractionProfile = {
   placeholderPatterns?: RegExp[];
   /** Additional conditional language phrasing specific to this source. */
   conditionalLanguagePattern?: RegExp;
+  /** Offsets in one clean PDF section including inherited and reprinted pages,
+   * joined with newlines. Adjacent blocks can qualify a dedicated field.
+   * Omit the value span for a qualified or incomplete claim. */
+  selectPdfLanguageDeclarations?: {
+    /** A reprinted heading may start a new field inside a continued block. */
+    startsNewField: (
+      previous: StructuredSection,
+      next: StructuredSection,
+    ) => boolean;
+    select: (
+      heading: string | null,
+      text: string,
+      nextHeading?: string | null,
+      previousHeading?: string | null,
+      adjacent?: { previous: string | undefined; next: string | undefined },
+    ) => {
+      startOffset: number;
+      endOffset: number;
+      value?: {
+        startOffset: number;
+        endOffset: number;
+        /** Profile-specific conjunction in a confirmed list, for projection only. */
+        conjunction?: RegExp;
+      };
+    }[];
+  };
   /** Quote a literal period only within an intact, single-page PDF section.
    * Keep the full value when the pattern cannot isolate a narrower span. */
   pdfPeriodEvidence?: {
+    /** Detect a possible continuation, then delimit its calendar clauses
+     * using the full context. The combined reading is never a citation. */
+    continuation?: {
+      opening: RegExp;
+      calendarRanges: (reading: string) => { start: number; end: number }[];
+    };
     heading: RegExp;
+    /** Only this layout can leave a second half of the label in the value. */
+    splitHeading: RegExp;
     valuePattern: RegExp;
     /** First offset after an interrupted field eligible for separate literal fragments. */
     supplementaryStart: (section: StructuredSection) => number;
