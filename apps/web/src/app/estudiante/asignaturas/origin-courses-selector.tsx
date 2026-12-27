@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   AlertDescription,
@@ -11,6 +18,7 @@ import {
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { formatAcademicYear } from "../_home/hero";
+import { STUDENT_HOME_PATH, STUDENT_HOME_REQUEST } from "../shell/navigation";
 import {
   type AccreditedPeriod,
   availablePeriodFilters,
@@ -260,6 +268,37 @@ export function OriginCoursesSelector({
     [],
   );
 
+  // Release both guards before an intentional departure, even if the router
+  // has not yet unmounted the selector. A failed save keeps both guards.
+  const exitGuard = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const controller = new AbortController();
+    exitGuard.current = controller;
+    const { signal } = controller;
+    window.addEventListener(
+      STUDENT_HOME_REQUEST,
+      (event) => {
+        event.preventDefault();
+        // A submitted selection may already be committed on the server.
+        if (!saving) openModal({ kind: "confirm-leave" });
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "beforeunload",
+      (event) => {
+        event.preventDefault();
+        event.returnValue = true;
+      },
+      { signal },
+    );
+    return () => {
+      controller.abort();
+      exitGuard.current = null;
+    };
+  }, [hasUnsavedChanges, openModal, saving]);
+
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
     if (dialog?.open) {
@@ -422,6 +461,7 @@ export function OriginCoursesSelector({
           dialogRef.current.close();
         }
         setModal(null);
+        exitGuard.current?.abort();
         router.push(
           nextSelection.length > 0
             ? "/estudiante?asignaturas=guardadas"
@@ -456,17 +496,6 @@ export function OriginCoursesSelector({
       saveDisabled,
       savedSelection.length,
     ],
-  );
-
-  const handleHomeNavClick = useCallback(
-    (opener?: HTMLElement | null) => {
-      if (hasUnsavedChanges) {
-        openModal({ kind: "confirm-leave" }, opener);
-        return;
-      }
-      router.push("/estudiante");
-    },
-    [hasUnsavedChanges, openModal, router],
   );
 
   const chosenEntries = useMemo(
@@ -574,25 +603,31 @@ export function OriginCoursesSelector({
 
   const showMobileBar = !isEmptyCatalog || savedSelection.length > 0;
 
+  const homeAction = (label: string) =>
+    hasUnsavedChanges ? (
+      <button
+        type="button"
+        disabled={saving}
+        onClick={(event) =>
+          openModal({ kind: "confirm-leave" }, event.currentTarget)
+        }
+        className={LINK_CLASS}
+      >
+        {label}
+      </button>
+    ) : (
+      <Link href={STUDENT_HOME_PATH} className={LINK_CLASS}>
+        {label}
+      </Link>
+    );
+
   return (
     <div className="flex flex-col gap-6">
       <nav
         aria-label={t("breadcrumbLabel")}
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
-        {hasUnsavedChanges ? (
-          <button
-            type="button"
-            onClick={(event) => handleHomeNavClick(event.currentTarget)}
-            className={LINK_CLASS}
-          >
-            {t("breadcrumbHome")}
-          </button>
-        ) : (
-          <Link href="/estudiante" className={LINK_CLASS}>
-            {t("breadcrumbHome")}
-          </Link>
-        )}
+        {homeAction(t("breadcrumbHome"))}
         <span aria-hidden="true">/</span>
         <span aria-current="page">{t("breadcrumbCurrent")}</span>
       </nav>
@@ -832,9 +867,7 @@ export function OriginCoursesSelector({
                   {t("emptyCatalogBody")}
                 </p>
                 <div className="flex flex-wrap items-center gap-4 pt-1">
-                  <Link href="/estudiante" className={LINK_CLASS}>
-                    {t("backToHome")}
-                  </Link>
+                  {homeAction(t("backToHome"))}
                   <Link href="/estudiante/contexto" className={LINK_CLASS}>
                     {t("editProfileLink")}
                   </Link>
@@ -1306,7 +1339,8 @@ export function OriginCoursesSelector({
                 onClick={() => {
                   if (dialogRef.current?.open) dialogRef.current.close();
                   setModal(null);
-                  router.push("/estudiante");
+                  exitGuard.current?.abort();
+                  router.push(STUDENT_HOME_PATH);
                 }}
                 className="min-h-11 font-semibold"
               >
