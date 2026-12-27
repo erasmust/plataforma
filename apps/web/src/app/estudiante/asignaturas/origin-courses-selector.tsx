@@ -280,7 +280,8 @@ export function OriginCoursesSelector({
       STUDENT_HOME_REQUEST,
       (event) => {
         event.preventDefault();
-        openModal({ kind: "confirm-leave" });
+        // A submitted selection may already be committed on the server.
+        if (!saving) openModal({ kind: "confirm-leave" });
       },
       { signal },
     );
@@ -296,7 +297,7 @@ export function OriginCoursesSelector({
       controller.abort();
       exitGuard.current = null;
     };
-  }, [hasUnsavedChanges, openModal]);
+  }, [hasUnsavedChanges, openModal, saving]);
 
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
@@ -602,27 +603,31 @@ export function OriginCoursesSelector({
 
   const showMobileBar = !isEmptyCatalog || savedSelection.length > 0;
 
+  const homeAction = (label: string) =>
+    hasUnsavedChanges ? (
+      <button
+        type="button"
+        disabled={saving}
+        onClick={(event) =>
+          openModal({ kind: "confirm-leave" }, event.currentTarget)
+        }
+        className={LINK_CLASS}
+      >
+        {label}
+      </button>
+    ) : (
+      <Link href={STUDENT_HOME_PATH} className={LINK_CLASS}>
+        {label}
+      </Link>
+    );
+
   return (
     <div className="flex flex-col gap-6">
       <nav
         aria-label={t("breadcrumbLabel")}
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
-        {hasUnsavedChanges ? (
-          <button
-            type="button"
-            onClick={(event) =>
-              openModal({ kind: "confirm-leave" }, event.currentTarget)
-            }
-            className={LINK_CLASS}
-          >
-            {t("breadcrumbHome")}
-          </button>
-        ) : (
-          <Link href="/estudiante" className={LINK_CLASS}>
-            {t("breadcrumbHome")}
-          </Link>
-        )}
+        {homeAction(t("breadcrumbHome"))}
         <span aria-hidden="true">/</span>
         <span aria-current="page">{t("breadcrumbCurrent")}</span>
       </nav>
@@ -862,9 +867,7 @@ export function OriginCoursesSelector({
                   {t("emptyCatalogBody")}
                 </p>
                 <div className="flex flex-wrap items-center gap-4 pt-1">
-                  <Link href="/estudiante" className={LINK_CLASS}>
-                    {t("backToHome")}
-                  </Link>
+                  {homeAction(t("backToHome"))}
                   <Link href="/estudiante/contexto" className={LINK_CLASS}>
                     {t("editProfileLink")}
                   </Link>
