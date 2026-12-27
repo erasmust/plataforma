@@ -103,7 +103,7 @@ export default async function OwnGuidesPage() {
                       <span className="font-medium wrap-break-word">
                         {c.title}
                       </span>
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm wrap-anywhere text-muted-foreground">
                         {[
                           href
                             ? new URL(href).hostname.replace(/^www\./, "")
