@@ -19,7 +19,7 @@ import {
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { formatAcademicYear } from "../_home/hero";
-import { guardExits } from "../shell/exit-guard";
+import { guardExits, type Leave } from "../shell/exit-guard";
 import { STUDENT_HOME_PATH } from "../shell/navigation";
 import {
   type AccreditedPeriod,
@@ -273,14 +273,16 @@ export function OriginCoursesSelector({
   // Released before an intentional departure, even if the router has not yet
   // unmounted the selector. A failed save keeps it.
   const releaseExits = useRef<(() => void) | null>(null);
-  const leaveRef = useRef<(() => void) | null>(null);
-  const askToLeave = (leave: () => void, opener?: HTMLElement) => {
+  const leaveRef = useRef<Leave | null>(null);
+  const [failedExits, setFailedExits] = useState(0);
+  const askToLeave = (leave: Leave, opener?: HTMLElement) => {
     // A submitted selection may already be committed on the server.
     if (saving) return;
     leaveRef.current = leave;
     openModal({ kind: "confirm-leave" }, opener);
   };
   const onExit = useEffectEvent(askToLeave);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a departure that failed leaves the edit here, so the guard goes back up.
   useLayoutEffect(() => {
     if (!hasUnsavedChanges) return;
     const release = guardExits({
@@ -292,7 +294,7 @@ export function OriginCoursesSelector({
       release();
       releaseExits.current = null;
     };
-  }, [hasUnsavedChanges, router]);
+  }, [hasUnsavedChanges, router, failedExits]);
 
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
@@ -1341,7 +1343,9 @@ export function OriginCoursesSelector({
                   if (dialogRef.current?.open) dialogRef.current.close();
                   setModal(null);
                   releaseExits.current?.();
-                  leaveRef.current?.();
+                  Promise.resolve(leaveRef.current?.()).catch(() =>
+                    setFailedExits((count) => count + 1),
+                  );
                 }}
                 className="min-h-11 font-semibold"
               >

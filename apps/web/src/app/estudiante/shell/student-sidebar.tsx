@@ -11,7 +11,7 @@ import { ThemeToggle } from "../../../components/theme-toggle";
 import { cn } from "../../../lib/utils";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
-import { EXIT_ACTION } from "./exit-guard";
+import { EXIT_ACTION, requestExit } from "./exit-guard";
 import { MenuPopover } from "./menu-popover";
 import {
   ACCOUNT_SECURITY_PATH,
@@ -118,7 +118,11 @@ function BackButton({ pathname }: { pathname: string }) {
     <button
       type="button"
       disabled={!can}
-      onClick={() => router.back()}
+      onClick={() => {
+        // Asked here too: not every browser lets the page hold a traversal.
+        const leave = () => router.back();
+        if (requestExit(leave)) leave();
+      }}
       title={t("back")}
       className={TOOL}
     >

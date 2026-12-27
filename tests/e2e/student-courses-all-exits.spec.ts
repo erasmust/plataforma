@@ -336,6 +336,47 @@ for (const width of [390, 1440]) {
       await expect(leaveDialog(page)).toBeHidden();
     });
 
+    test("a departure that fails keeps the edit guarded", async ({ page }) => {
+      await edit(page);
+      // The entry to go back to is gone by the time the student confirms.
+      await page.evaluate(() => {
+        window.navigation.traverseTo = () => {
+          const gone = Promise.reject(
+            new DOMException("", "InvalidStateError"),
+          );
+          return { committed: gone, finished: gone };
+        };
+        window.history.back();
+      });
+      await discard(page);
+      await expect(leaveDialog(page)).toBeHidden();
+      await expectEdited(page);
+      const destinations = page
+        .getByRole("navigation", { name: mobile ? "Secciones" : "Principal" })
+        .getByRole("link", { name: "Destinos", exact: true });
+      await activate(destinations);
+      await expectAskedAndKept(page, destinations);
+    });
+
+    test("the back button of the menu asks without the Navigation API", async ({
+      page,
+    }) => {
+      test.skip(mobile, "The button is in the desktop menu");
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(window, "navigation");
+      });
+      await page.goto(PLAN);
+      await enterCourses(page);
+      expect(await page.evaluate(() => "navigation" in window)).toBe(false);
+      await edit(page);
+      const back = page.getByRole("button", { name: "Volver a donde estabas" });
+      await back.press("Enter");
+      await expectAskedAndKept(page, back);
+      await back.press("Enter");
+      await discard(page);
+      await expectPath(page, PLAN);
+    });
+
     test("a pending save holds every exit and a conflict asks again", async ({
       page,
     }) => {

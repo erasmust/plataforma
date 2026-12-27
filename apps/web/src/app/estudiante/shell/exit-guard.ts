@@ -4,8 +4,11 @@
  * their own (`requestExit`), Back and Forward, and closing or reloading the tab.
  */
 
-/** Goes on with the departure that was held. */
-type Leave = () => void;
+/**
+ * Goes on with the departure that was held. A promise that rejects means that
+ * the page stayed, so it has to be guarded again.
+ */
+export type Leave = () => unknown;
 
 const EXIT_REQUEST = "ea-student-exit-request";
 
@@ -126,9 +129,9 @@ export function guardExits({
         event.preventDefault();
         ask(() => {
           const { committed, finished } = navigation.traverseTo(key);
-          // The entry may be gone by then: the page simply stays.
-          committed?.catch(() => {});
+          // The entry may be gone by then.
           finished?.catch(() => {});
+          return committed;
         });
       },
       { signal },
