@@ -24,6 +24,7 @@ import {
 } from "@ea/sources";
 import { expect, type Page } from "@playwright/test";
 import pg from "pg";
+import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
 import {
   attachRandomAuthIp,
   expectPath,
@@ -317,6 +318,71 @@ test("a visitor is redirected to sign in on /estudiante/analisis and gets 401 on
   const apiRes = await request.get("/api/estudiante/analisis");
   expect(apiRes.status()).toBe(401);
   expect(apiRes.headers()["cache-control"]).toBe("private, no-store");
+});
+
+test("analysis capacity is private and explained by both the form and the shared button", async ({
+  page,
+}) => {
+  const scenario = await seedAnalysisScenario();
+  const pool = new pg.Pool({
+    connectionString: process.env.DATABASE_ADMIN_URL,
+  });
+  try {
+    await addDestinationEditions(pool, scenario.destGuide.editionId, 500);
+  } finally {
+    await pool.end();
+    await closeDb();
+  }
+  await signUpAndVerify(page, newEmail());
+  const saved = await page.request.put("/api/estudiante/contexto", {
+    data: {
+      institutionId: scenario.originInstitutionId,
+      degreeId: scenario.degreeId,
+      studyPlanId: scenario.studyPlanId,
+      academicYear: "2026-27",
+      period: "S1",
+      languages: ["Inglés"],
+      originCourseIds: [scenario.originGuide.courseId],
+    },
+  });
+  expect(saved.status()).toBe(201);
+  const data = { destinationInstitutionId: scenario.destinationInstitutionId };
+  const api = "/api/estudiante/analisis";
+  const denied = await page.request.post(api, {
+    data: { ...data, contextId: randomUUID() },
+  });
+  expect(denied.status()).toBe(403);
+  expect(await denied.json()).toEqual({ error: "forbidden" });
+  const rejected = await page.request.post(api, { data });
+  expect(rejected.status()).toBe(422);
+  expect(rejected.headers()["cache-control"]).toBe("private, no-store");
+  expect(await rejected.json()).toEqual({
+    error: "analysis_capacity_exceeded",
+  });
+
+  const message =
+    "No podemos analizar este destino porque la cantidad de asignaturas o normas supera el límite de la plataforma.";
+  await page.goto(ANALYSIS_PATH);
+  await page
+    .getByLabel("Universidad de destino")
+    .selectOption(scenario.destinationInstitutionId);
+  await page.getByRole("button", { name: "Analizar destino" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: message }),
+  ).toBeVisible();
+
+  const interest = await page.request.post("/api/estudiante/destinos", {
+    data,
+  });
+  expect(interest.status()).toBe(201);
+  await page.reload();
+  await page
+    .getByRole("button", { name: `Analizar ${scenario.destinationName}` })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: message }),
+  ).toBeVisible();
+  await expectPath(page, ANALYSIS_PATH);
 });
 
 test("student launches an analysis, sees progress, reads verified evidence and doubts with WCAG 2.2 AA, and another student gets 403", async ({
