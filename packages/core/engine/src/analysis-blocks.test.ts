@@ -698,4 +698,52 @@ describe("analysis-blocks (disjoint N:M blocks, rules, and honest statuses)", ()
       }
     },
   );
+
+  it("does not keep the judgment of the model when a course of its block was already used", () => {
+    const { blocks } = twoByTwo({}, [
+      {
+        originCourseEditionIds: [ORIG_ED_1],
+        destinationCourseEditionIds: [DEST_ED_1],
+        proposedStatus: "recomendada",
+        claims: [claim1],
+      },
+      {
+        originCourseEditionIds: [ORIG_ED_2],
+        destinationCourseEditionIds: [DEST_ED_1, DEST_ED_2],
+        proposedStatus: "recomendada",
+        claims: [claim2],
+      },
+    ]);
+    // The untouched block keeps its own judgment.
+    expect(blocks.map((b) => b.status)).toEqual(["recomendada", "sin_evaluar"]);
+    expect(blocks[0]?.doubts).toEqual([]);
+    expect(blocks[1]?.destinationCourseEditionIds).toEqual([DEST_ED_2]);
+    expect(blocks[1]?.doubts.map((d) => d.code)).toEqual([
+      "block_composition_changed",
+    ]);
+  });
+
+  it.each(["origin", "destination"])(
+    "does not keep the judgment of the model when it named an unknown %s course",
+    (side) => {
+      const { blocks, analysisDoubts } = twoByTwo({}, [
+        {
+          originCourseEditionIds:
+            side === "origin" ? [ORIG_ED_1, DEST_ED_3] : [ORIG_ED_1],
+          destinationCourseEditionIds:
+            side === "destination" ? [DEST_ED_3, DEST_ED_2] : [DEST_ED_2],
+          proposedStatus: "recomendada",
+          claims: [claim2],
+        },
+      ]);
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0]?.status).toBe("sin_evaluar");
+      expect(blocks[0]?.doubts.map((d) => d.code)).toEqual([
+        "block_composition_changed",
+      ]);
+      expect(analysisDoubts.map((d) => d.code)).not.toContain(
+        "duplicate_edition_prevented",
+      );
+    },
+  );
 });

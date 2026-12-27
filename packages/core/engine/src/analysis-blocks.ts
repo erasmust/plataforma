@@ -331,24 +331,31 @@ function selectSideEditionIds(
   editionIds: string[];
   courseKeys: Set<string>;
   droppedDuplicate: boolean;
+  compositionChanged: boolean;
 } {
   const editionIds: string[] = [];
   const courseKeys = new Set<string>();
   let droppedDuplicate = false;
+  let compositionChanged = false;
 
   for (const id of dedupeNormalizedIds(rawIds)) {
     const edition = editionsById.get(id);
-    if (!edition) continue;
+    if (!edition) {
+      compositionChanged = true;
+      continue;
+    }
     const courseKey = editionCourseKey(edition, id);
     if (usedCourses.has(courseKey) || courseKeys.has(courseKey)) {
       droppedDuplicate = true;
+      // Another edition of a course that stays leaves the same courses.
+      if (!courseKeys.has(courseKey)) compositionChanged = true;
       continue;
     }
     courseKeys.add(courseKey);
     editionIds.push(id);
   }
 
-  return { editionIds, courseKeys, droppedDuplicate };
+  return { editionIds, courseKeys, droppedDuplicate, compositionChanged };
 }
 
 // Use the very same surviving editions before caching and when persisting a
@@ -377,6 +384,8 @@ export function* resolveBlockMemberships(
     const destIds = destination.editionIds;
     const droppedDuplicate =
       origin.droppedDuplicate || destination.droppedDuplicate;
+    const compositionChanged =
+      origin.compositionChanged || destination.compositionChanged;
 
     const formsBlock = originIds.length > 0 && destIds.length > 0;
     const invalidCredits =
@@ -396,7 +405,14 @@ export function* resolveBlockMemberships(
         usedDestinationCourses.add(courseKey);
       }
     }
-    yield { proposed, originIds, destIds, droppedDuplicate, invalidCredits };
+    yield {
+      proposed,
+      originIds,
+      destIds,
+      droppedDuplicate,
+      compositionChanged,
+      invalidCredits,
+    };
   }
 }
 
@@ -409,7 +425,9 @@ export function* resolveBlockMemberships(
  *    to the block's editions.
  * 4. Institutional rules (`block_credits`, `period`, `language` at block level;
  *    `minimum_load` at proposal level) evaluated strictly via `@ea/institutions`.
- * 5. Honest block statuses (`recomendada`, `condicional`, `sin_evaluar`) with
+ * 5. A block that loses one of its proposed courses is never credited with the
+ *    judgment the model gave to the whole combination.
+ * 6. Honest block statuses (`recomendada`, `condicional`, `sin_evaluar`) with
  *    mandatory abstention when no verified citation exists or AI is off.
  */
 export function buildDisjointAnalysisBlocks(
@@ -424,6 +442,7 @@ export function buildDisjointAnalysisBlocks(
     originIds,
     destIds,
     droppedDuplicate,
+    compositionChanged,
     invalidCredits,
   } of resolveBlockMemberships(input)) {
     if (invalidCredits) {
@@ -566,6 +585,20 @@ export function buildDisjointAnalysisBlocks(
       ...languageVerdicts,
     ];
 
+    // The model judged other courses together. Nobody has judged these.
+    const proposedStatus = compositionChanged
+      ? "sin_evaluar"
+      : proposed.proposedStatus;
+    if (compositionChanged) {
+      blockDoubts.push({
+        blockIndex,
+        code: "block_composition_changed",
+        message:
+          "Este bloque se propuso junto con otra asignatura que no se ha podido incluir. La combinación que queda no se ha valorado, así que sigue sin evaluar.",
+        sourceUrl: null,
+      });
+    }
+
     const hasMissingGuides =
       originEditions.some((ed) => !hasAcademicContent(ed)) ||
       destEditions.some((ed) => !hasAcademicContent(ed));
@@ -583,7 +616,7 @@ export function buildDisjointAnalysisBlocks(
     if (
       !input.isPartial &&
       verifiedClaims.length === 0 &&
-      proposed.proposedStatus !== "sin_evaluar"
+      proposedStatus !== "sin_evaluar"
     ) {
       blockDoubts.push({
         blockIndex,
@@ -633,7 +666,7 @@ export function buildDisjointAnalysisBlocks(
 
     const status = resolveHonestBlockStatus({
       isPartial: input.isPartial,
-      proposedStatus: proposed.proposedStatus,
+      proposedStatus,
       verifiedClaims,
       ruleVerdicts,
       hasMissingGuides,
