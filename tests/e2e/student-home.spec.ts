@@ -685,7 +685,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     });
     await expect(evidence).toContainText("es anterior a tu selección actual");
     await expect(
-      evidence.getByRole("link", { name: "Abrir en el motor" }),
+      evidence.getByRole("link", { name: "Ver en el análisis" }),
     ).toHaveAttribute("href", /\/estudiante\/analisis\/.+/);
     await page.keyboard.press("Escape");
 
@@ -734,7 +734,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(other).toBeVisible();
     await expect(page).toHaveURL(/asignatura=/);
     await expect(page.locator("[data-home-pending]")).toHaveCount(0);
-    await other.getByRole("button", { name: "Cerrar la evidencia" }).click();
+    await other.getByRole("button", { name: "Cerrar el detalle" }).click();
     await expect(other).toBeHidden();
   });
 
@@ -747,7 +747,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await seedDemo(email, new Date());
     await page.goto("/estudiante");
 
-    // «Abrir en el motor» opens the Motor on the block of the cell.
+    // «Ver en el análisis» opens the Motor on the block of the cell.
     await page
       .getByRole("region", { name: /^Tu semestre en Bolonia/ })
       .getByRole("link", { name: /^Redes I/ })
@@ -755,7 +755,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const evidence = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",
     });
-    await evidence.getByRole("link", { name: "Abrir en el motor" }).click();
+    await evidence.getByRole("link", { name: "Ver en el análisis" }).click();
     await expect(page).toHaveURL(
       /\/estudiante\/analisis\/[0-9a-f-]{36}\?bloque=/,
     );
@@ -774,7 +774,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     }).toPass({ timeout: 20_000 });
     await input.fill("sistemas operativi");
     await expect(
-      palette.getByRole("option", { name: /^Bloque 3: Sistemas Operativos/ }),
+      palette.getByRole("option", {
+        name: /^Equivalencia 3: Sistemas Operativos/,
+      }),
     ).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(
@@ -787,7 +789,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const question = page.getByRole("heading", { level: 1 });
     await question.getByRole("button", { name: "Sistemas Operativos" }).click();
     const rows = page
-      .getByRole("list", { name: "Bloques y asignaturas de Bolonia" })
+      .getByRole("list", { name: "Equivalencias y asignaturas de Bolonia" })
       .getByRole("link");
     await expect(rows).toHaveCount(4);
     await rows.filter({ hasText: "Ingeniería del Software" }).click();
@@ -796,7 +798,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(detail).toContainText(
-      "El motor no propone ninguna asignatura de Bolonia (demostración) con cita suficiente.",
+      "El análisis no propone ninguna asignatura de Bolonia (demostración) con cita suficiente.",
     );
     await expectNoAxeViolations(page);
 
@@ -919,7 +921,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     });
     await expect(evidence).toBeVisible();
     await expect(
-      evidence.getByRole("button", { name: "Cerrar la evidencia" }),
+      evidence.getByRole("button", { name: "Cerrar el detalle" }),
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(evidence).toBeHidden();

@@ -302,7 +302,7 @@ async function seedAnalysisScenario() {
 /** The explanation of the five steps comes folded on every visit. */
 async function openPipeline(page: Page): Promise<void> {
   await page
-    .getByRole("heading", { name: "Cómo ha llegado el motor a este resultado" })
+    .getByRole("heading", { name: "Cómo se ha llegado a este resultado" })
     .click();
 }
 
@@ -349,7 +349,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     .click();
   await page
     .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Motor de equivalencias" })
+    .getByRole("link", { name: "Tus análisis" })
     .click();
   await expectPath(page, ANALYSIS_PATH);
 
@@ -448,7 +448,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
       ),
     }),
   ).toBeVisible();
-  await expect(page.getByText(/^1 bloque( para tus|$)/)).toBeVisible();
+  await expect(page.getByText(/^1 equivalencia( para tus|$)/)).toBeVisible();
   await expect(page.getByText(/^Análisis completado/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Volver a analizar" }),
@@ -456,20 +456,23 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   await expect(
     page.getByRole("link", { name: "Pasar a mi propuesta" }),
   ).toHaveAttribute("href", `/estudiante/propuestas?analysisId=${analysisId}`);
-  // «Cómo ha llegado el motor» with the figures the analysis stores (block 2).
+  // «Cómo se ha llegado» with the figures the analysis stores (block 2).
   await openPipeline(page);
   const pipeline = page.getByRole("list", {
-    name: "Cómo ha llegado el motor a este resultado",
+    name: "Cómo se ha llegado a este resultado",
   });
   await expect(pipeline.getByRole("listitem")).toHaveCount(5);
   await expect(pipeline).toContainText("2 guías");
   const reading = pipeline
     .getByRole("listitem")
-    .filter({ hasText: "Lectura y bloques" });
+    .filter({ hasText: "Lectura y equivalencias" });
   await expect(
-    reading.getByText("1 cita verificada · 0 asignaturas sin bloque", {
-      exact: true,
-    }),
+    reading.getByText(
+      "1 cita verificada · 0 asignaturas sin equivalencia propuesta",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   await expect(pipeline).toContainText(
     "Sin cambios registrados en este análisis",
@@ -483,7 +486,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   // destination quote on its side, its layers, verdict and open doubt.
   const rows = page
     .getByRole("list", {
-      name: `Bloques y asignaturas de ${scenario.destinationName}`,
+      name: `Equivalencias y asignaturas de ${scenario.destinationName}`,
     })
     .getByRole("link");
   // The course of the question opens the list; Escape gives the focus back.
@@ -529,7 +532,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     ),
   ).toBeVisible();
   await expect(
-    detail.getByRole("button", { name: "Crear propuesta con este bloque" }),
+    detail.getByRole("button", {
+      name: "Crear propuesta con esta equivalencia",
+    }),
   ).toBeVisible();
 
   const sourceLink = detail
@@ -550,7 +555,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   // shows the verified 6 ECTS total; after modifying the context to 18 ECTS,
   // reopening the historical analysis shows only the block count.
   await expect(
-    page.getByText("1 bloque para tus 6 ECTS", { exact: true }),
+    page.getByText("1 equivalencia para tus 6 ECTS", { exact: true }),
   ).toBeVisible();
   const updatedContextRes = await page.request.put("/api/estudiante/contexto", {
     data: {
@@ -598,7 +603,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     reading.getByText("1 cita verificada", { exact: true }),
   ).toBeVisible();
   await expect(reading).not.toContainText(
-    /\d+ (?:asignaturas? sin bloque|abstenci)/,
+    /\d+ (?:asignaturas? sin equivalencia propuesta|abstenci)/,
   );
   await expect(
     page.getByRole("heading", {
@@ -608,7 +613,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
       ),
     }),
   ).toBeVisible();
-  await expect(page.getByText("1 bloque", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 equivalencia", { exact: true })).toBeVisible();
   await expect(page.getByText(/para tus/)).toHaveCount(0);
 
   // A new version of the destination guide puts the analysis under review
@@ -632,7 +637,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   );
   const reviewRows = page
     .getByRole("list", {
-      name: `Bloques y asignaturas de ${scenario.destinationName}`,
+      name: `Equivalencias y asignaturas de ${scenario.destinationName}`,
     })
     .getByRole("link");
   await page.getByRole("button", { name: "Bases de Datos Ficticia" }).click();
@@ -652,7 +657,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     reviewDetail.getByRole("button", { name: /propuesta/ }),
   ).toHaveCount(0);
   await expect(reviewDetail).toContainText(
-    "Vuelve a analizarlo antes de añadir este bloque.",
+    "Vuelve a analizarlo antes de añadir esta equivalencia.",
   );
   await checkAxe(page);
 
@@ -755,11 +760,11 @@ test("the partial reading keeps its evidence when the student deletes the select
   }
   const detailPath = `${ANALYSIS_PATH}/${analysis.id}`;
   const pipeline = page.getByRole("list", {
-    name: "Cómo ha llegado el motor a este resultado",
+    name: "Cómo se ha llegado a este resultado",
   });
   const reading = pipeline
     .getByRole("listitem")
-    .filter({ hasText: "Lectura y bloques" });
+    .filter({ hasText: "Lectura y equivalencias" });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const colorScheme of ["light", "dark"] as const) {
@@ -768,7 +773,7 @@ test("the partial reading keeps its evidence when the student deletes the select
       await expect(page.locator("html")).toHaveAttribute("lang", /^es(?:-|$)/);
       await openPipeline(page);
       const figure = reading.getByText(
-        "Sin lectura automática · 1 asignatura sin bloque",
+        "Sin lectura automática · 1 asignatura sin equivalencia propuesta",
         { exact: true },
       );
       await figure.scrollIntoViewIfNeeded();
@@ -786,7 +791,7 @@ test("the partial reading keeps its evidence when the student deletes the select
   await page.goto(detailPath);
   const rows = page
     .getByRole("list", {
-      name: `Bloques y asignaturas de ${scenario.destinationName}`,
+      name: `Equivalencias y asignaturas de ${scenario.destinationName}`,
     })
     .getByRole("link");
   const coursePart = page
@@ -844,8 +849,10 @@ test("the partial reading keeps its evidence when the student deletes the select
       await page.keyboard.press("ControlOrMeta+k");
     await expect(paletteInput).toBeFocused({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
-  await paletteInput.fill("sin bloque");
-  const uncovered = palette.getByRole("option", { name: /^Sin bloque: / });
+  await paletteInput.fill("sin equivalencia");
+  const uncovered = palette.getByRole("option", {
+    name: /^Sin equivalencia propuesta: /,
+  });
   await expect(uncovered).toHaveCount(1);
   await expect(uncovered).toContainText("Sin evaluar");
   await expect(uncovered).not.toContainText("Sin candidata");
@@ -868,6 +875,6 @@ test("the partial reading keeps its evidence when the student deletes the select
     reading.getByText("Sin lectura automática", { exact: true }),
   ).toBeVisible();
   await expect(reading).not.toContainText(
-    /\d+ (?:asignaturas? sin bloque|abstenci)/,
+    /\d+ (?:asignaturas? sin equivalencia propuesta|abstenci)/,
   );
 });
