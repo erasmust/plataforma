@@ -360,10 +360,11 @@ export type PiiProfileRules = {
   /** Verify a labeled row before a separate, complete attribution. */
   pdfStaffPair?: (
     row: string,
-    previous: string | undefined,
-    next: string | undefined,
-    startsTitle?: boolean,
+    previous?: string,
+    singleRowHeading?: string,
   ) => "code" | "title" | "period" | null;
+  /** Also scan for staff clauses across interleaved metadata. This never licenses a row. */
+  pdfStaffInterruption?: (line: string, firstRowHeading?: string) => boolean;
   /** A section title must still start at its original first row. */
   pdfTitleHeading?: RegExp;
   /** Full, standalone public notice allowed inside an otherwise private PDF section. */

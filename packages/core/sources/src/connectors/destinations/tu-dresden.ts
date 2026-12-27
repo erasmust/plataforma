@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.28";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.29";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -277,6 +277,14 @@ const BEFORE_IDENTITY =
   /^((?:(?!(?:Module[ \t]+(?:number|code)(?=[ \t:：])|(?:Credit points(?: and grades)?|ECTS)[ \t]*[:：]))[^\n]+(?:\n|$))*)/i;
 
 const ENGLISH_TITLE_HEADING = /^Module\s+name\s*:?$/i;
+// When an attribution crosses the title cell, title case alone cannot
+// distinguish a person from a course. Require a complete academic noun
+// phrase, including its head, before checking the next subject separately.
+const ACADEMIC_TITLE_PAIR = new RegExp(
+  String.raw`^Module name:\s*(?:(?-i:\p{Lu}\p{Ll}+(?:al|ic|ed|ive|ary|ory|ent|ant))\s+)+(?:${STUDY_OBJECT}|systems?)$`,
+  "iu",
+);
+const TERM_VALUE = /^(?:Winter|Summer)(?: semester)?$/i;
 const ACADEMIC_MODULE_TITLE =
   /^(?:\p{Lu}\p{Ll}+modul|(?:\p{Lu}\p{Ll}+(?:es|er|e) )?Modul)(?: [IVX]+)?$/u;
 
@@ -994,23 +1002,43 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
-    pdfStaffPair(line, previous, next, startsTitle) {
-      // Only a complete typed pair can be kept before a separate subject.
-      const id = INLINE_CODE.exec(line)?.[1];
-      if (id) return endsStaffSection("Modulnummer", [id]) ? "code" : null;
+    pdfStaffInterruption(line, heading) {
+      // A column break can insert another field in the middle of a
+      // predicate. Even an interrupted identifier can break that scan.
       if (
-        /^(?:Module frequency|Semester|Frequency):\s*(?:Winter|Summer)(?: semester)?$/i.test(
+        INLINE_CODE.test(line) ||
+        (heading && CODE_HEADING.test(heading)) ||
+        ACADEMIC_TITLE_PAIR.test(line) ||
+        /^(?:Credit points(?: and grades)?|ECTS|Module frequency|Semester|Frequency)\s*[:：]/i.test(
           line,
         )
       )
-        return "period";
-      // A new title cell or the same identifier can close a complete
-      // metadata block. Do not release a dangling qualification.
+        return true;
+      if (!heading) return false;
+      if (PERIOD_HEADING.test(heading))
+        return TERM_VALUE.test(line) || OFFERING.test(line);
+      if (/^(?:Modulname|Module name)$/i.test(heading))
+        return ACADEMIC_MODULE_TITLE.test(line);
+      return (
+        /^(?:Leistungspunkte|Credits?|Arbeitsaufwand|Workload)\b/i.test(
+          heading,
+        ) && endsStaffSection(heading, [line])
+      );
+    },
+    pdfStaffPair(line, previous, heading) {
+      // Only a complete typed cell can precede a separate subject.
+      const id =
+        INLINE_CODE.exec(line)?.[1] ??
+        (heading && CODE_HEADING.test(heading) ? line : undefined);
+      if (id) return endsStaffSection("Modulnummer", [id]) ? "code" : null;
+      const term =
+        /^(?:Module frequency|Semester|Frequency):\s*(.+)$/i.exec(line)?.[1] ??
+        (heading && PERIOD_HEADING.test(heading) ? line : undefined);
+      if (term && TERM_VALUE.test(term)) return "period";
       const earlier = previous && INLINE_CODE.exec(previous)?.[1];
-      return !!earlier &&
-        (startsTitle || earlier === next) &&
+      return earlier &&
         endsStaffSection("Modulnummer", [earlier]) &&
-        /^Module name:\s*\p{Lu}\p{L}+(?:[ \p{Dash}]\p{L}{2,})+$/iu.test(line)
+        ACADEMIC_TITLE_PAIR.test(line)
         ? "title"
         : null;
     },

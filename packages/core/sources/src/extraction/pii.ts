@@ -682,12 +682,21 @@ function wrappedNameSuffixes(
                 line,
                 source: line,
                 independent,
-                previous: lines[index - 1],
-                startsTitle:
-                  index === 0 &&
-                  section.headingOnPage &&
-                  !!heading &&
-                  rules.pdfTitleHeading?.test(heading),
+                interruption:
+                  acrossHeadings &&
+                  rules.pdfStaffInterruption?.(
+                    line,
+                    index === 0 && section.headingOnPage
+                      ? (heading ?? undefined)
+                      : undefined,
+                  ),
+                pair: rules.pdfStaffPair?.(
+                  line,
+                  lines[index - 1],
+                  section.headingOnPage && lines.length === 1
+                    ? (heading ?? undefined)
+                    : undefined,
+                ),
               },
             ],
       );
@@ -724,20 +733,12 @@ function wrappedNameSuffixes(
           // Only protect a certified cell when the complete attribution
           // can start *after* it. Keep guarding all unverified rows on
           // either side, including earlier rows in the same match.
-          const following = rows[j + 1];
-          const pair =
-            current.line === current.source
-              ? rules.pdfStaffPair?.(
-                  current.line,
-                  current.previous,
-                  following?.independent ? following.line : undefined,
-                  following?.startsTitle,
-                )
-              : null;
-          // A fresh title cell can begin its own attribution directly.
-          // Otherwise verify the complete subject after the closing code.
-          const next =
-            starts[j + (pair === "title" && !following?.startsTitle ? 2 : 1)];
+          const pair = current.line === current.source && current.pair;
+          // A repeated identifier is not the subject of the predicate.
+          // Recheck from the first non-code row following the metadata.
+          let subject = j + 1;
+          while (rows[subject]?.pair === "code") subject++;
+          const next = starts[subject];
           if (
             next !== undefined &&
             next < end &&
@@ -783,8 +784,16 @@ function wrappedNameSuffixes(
     });
     for (const rows of changed ? [original, visible] : [original]) {
       if (rows === original && rows.length < 2) continue;
-      scan(rows, false);
-      if (rows.some(({ line }) => wrap.test(line))) scan(rows, true);
+      const scanRows = (reading: typeof original) => {
+        scan(reading, false);
+        if (reading.some(({ line }) => wrap.test(line))) scan(reading, true);
+      };
+      scanRows(rows);
+      // Supplement the original reading across interleaved columns.
+      // Only add redactions. Keep source indices and never project this
+      // reading into the document, fields or citations.
+      if (rows.some(({ interruption }) => interruption))
+        scanRows(rows.filter(({ interruption }) => !interruption));
     }
   }
   if (!acrossHeadings && rules.pdfStaffAttribution)
@@ -2075,8 +2084,8 @@ export function sanitizeDocumentPii(
   });
 
   // A repeated syllabus after an identity row can have the same page,
-  // heading and starting offset as its first occurrence. Preserve both
-  // literal intervals when only empty sections separate identical prose.
+  // heading and starting offset as its first occurrence. Keep the
+  // anchor while consecutive copies share the same literal coordinates.
   if (rules?.pdfStaffPair && rules.pdfAcademicPrefix) {
     let previous: StructuredSection | undefined;
     for (const section of cleanSections) {
@@ -2089,14 +2098,13 @@ export function sanitizeDocumentPii(
         !section.pairs.length &&
         rules.pdfAcademicPrefix(section.text, "", "") &&
         previous.lines.length === section.lines.length + 1 &&
-        previous.text.startsWith(section.text + "\n") &&
-        rules.pdfStaffPair(
-          previous.lines.at(-1) ?? "",
-          undefined,
-          undefined,
-        ) === "code"
+        previous.text.startsWith(`${section.text}\n`) &&
+        rules.pdfStaffPair(previous.lines.at(-1) ?? "") === "code"
       ) {
-        repeatedFields.set(previous, [previous, section]);
+        const group = repeatedFields.get(previous) ?? [previous];
+        group.push(section);
+        repeatedFields.set(previous, group);
+        continue;
       }
       previous = section;
     }

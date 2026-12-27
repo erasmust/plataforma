@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.28");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.29");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.28");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.29");
   });
 
   it.each([
@@ -6745,6 +6745,238 @@ describe("FU-08 · staff protection after independent evidence", () => {
             locator: { section: null, page: 1, startOffset: 10, endOffset: 16 },
           },
         ]);
+      }
+    },
+  );
+
+  it.each([
+    ["MarkerX and", "PrivateX are the lecturers."],
+    ["MarkerX und", "PrivateX sind die Dozenten."],
+    ["MarkerX von", "PrivateX is the lecturer."],
+    ["MarkerX will", "teach the module."],
+    ["MarkerX shall", "teach the module."],
+    ["MarkerX Testwort", "PrivateX teaches in English."],
+    ["MarkerX Van Der", "PrivateX hält die Vorlesung."],
+  ])(
+    "guards an open title subject %s across cells before %s",
+    async (subject, predicate) => {
+      const first = ["Module number: SYN42", `Module name: ${subject}`];
+      for (const boundary of [
+        ["Modulname"],
+        ["Inhalte"],
+        ["Modulnummer: SYN42", "Modulname"],
+        ["Modulnummer: SYN42", "Inhalte"],
+      ]) {
+        const second = [
+          ...boundary,
+          predicate,
+          ...topic,
+          "Credits and grades 4 credit points.",
+        ];
+        for (const pages of [[[...first, ...second]], [first, second]]) {
+          const { result, input, before } = await check(pages);
+          expect(result.fields).toMatchObject({
+            title: null,
+            contents: topic[1],
+            credits: { value: "4" },
+          });
+          expect(result.fragments.some((f) => f.field === "title")).toBe(false);
+          expect(result.qualityReport.needsReview).toBe(true);
+          expect(before.normalizerVersion).toBe(
+            `${normalizer.version}+partial`,
+          );
+          const renamed = await extractDocument(
+            input("PrivateX", "DifferentSubject"),
+            tuDresdenExtractionProfile,
+          );
+          expect(renamed).toEqual(result);
+        }
+      }
+    },
+  );
+
+  it.each(["SYN42", "SYN43"])(
+    "follows an interrupted teaching predicate through a declaration of %s",
+    async (id) => {
+      const first = ["Module number: SYN42", "Module name: MarkerX will"];
+      const last = [`Modulnummer: ${id}`, "Modulname", "teach the module."];
+      for (const pages of [[[...first, ...last]], [first, last]]) {
+        const { result, text, before } = await check(pages);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(result.fields.title).toBeNull();
+        expect(JSON.stringify([result, text])).not.toContain(
+          "teach the module.",
+        );
+        if (id === "SYN42") {
+          expect(result.fields.code).toBe(id);
+          expect(
+            result.fragments.filter((f) => f.field === "code"),
+          ).toMatchObject([{ text: id }]);
+        } else {
+          expect(result.qualityReport.reasons).toContain(
+            "doubtful:code:multiple_course_codes",
+          );
+          expect(Object.values(result.fields).flat().filter(Boolean)).toEqual(
+            [],
+          );
+          expect(result.fragments).toEqual([]);
+        }
+      }
+    },
+  );
+
+  it.each([
+    "Credit points: 4",
+    "Leistungspunkte: 4 Leistungspunkte.",
+    "Module frequency: Winter",
+    "Semester: Winter",
+    "Arbeitsaufwand: 80 Stunden",
+    "Modulnummer: SYN43 Email: mask@example.test",
+  ])(
+    "guards the subject and verb across an interleaved field %s",
+    async (row) => {
+      const first = ["Module number: SYN42", "Module name: MarkerX can"];
+      const last = [row, "Modulname", "teach the course.", ...topic];
+      for (const pages of [[[...first, ...last]], [first, last]]) {
+        const { result, text, before } = await check(pages);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(result.fields.title).toBeNull();
+        expect(JSON.stringify([result, text])).not.toContain(
+          "teach the course.",
+        );
+        if (row.includes("SYN43")) {
+          expect(result.qualityReport.reasons).toContain(
+            "doubtful:code:multiple_course_codes",
+          );
+          expect(result.fragments).toEqual([]);
+        } else {
+          expect(result.fields.contents).toBe(topic[1]);
+          expect(
+            result.fragments.filter((f) => f.field === "contents"),
+          ).toMatchObject([
+            {
+              text: topic[1],
+              locator: {
+                startOffset: 0,
+                endOffset: 32,
+                page: pages.length,
+                section: "Inhalte",
+              },
+            },
+          ]);
+        }
+      }
+    },
+  );
+
+  it.each([1, 2, 3])(
+    "anchors the syllabus before an identifier and %i further copies",
+    async (copies) => {
+      const rows = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        "Leistungspunkte und Noten: 6 Leistungspunkte",
+        ...topic,
+        "Module number: SYN42",
+        ...Array.from({ length: copies - 1 }, () => topic).flat(),
+        "MarkerX is the responsible lecturer.",
+        ...topic,
+      ];
+      const { result } = await check([rows]);
+      expect(result.fields.contents).toBe(topic[1]);
+      expect(
+        result.fragments.filter((f) => f.field === "contents"),
+      ).toMatchObject([
+        {
+          text: topic[1],
+          locator: {
+            page: 1,
+            section: "Inhalte",
+            startOffset: 0,
+            endOffset: 32,
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each(["Fictional Systems", "Numerical Models", "Distributed Algorithms"])(
+    "requires a new subject after the complete title %s",
+    async (title) => {
+      const first = ["Module number: SYN42", `Module name: ${title}`];
+      for (const predicate of ["is the lecturer.", "hält die Vorlesung."]) {
+        for (const agent of ["", "MarkerX "]) {
+          const second = ["Inhalte", agent + predicate, ...topic];
+          for (const pages of [[[...first, ...second]], [first, second]]) {
+            const result = await extractDocument(
+              { ...source, bytes: buildSyntheticPdf({ pages }) },
+              tuDresdenExtractionProfile,
+            );
+            expect(result.fields.title).toBe(agent ? title : null);
+            expect(
+              result.fragments.filter((f) => f.field === "title"),
+            ).toMatchObject(
+              agent
+                ? [
+                    {
+                      text: title,
+                      locator: {
+                        page: 1,
+                        section: null,
+                        startOffset: 34,
+                        endOffset: 34 + title.length,
+                      },
+                    },
+                  ]
+                : [],
+            );
+            expect(JSON.stringify(result)).not.toContain("MarkerX");
+            expect(result.fields.contents).toBe(topic[1]);
+            expect(result.qualityReport.needsReview).toBe(true);
+          }
+        }
+      }
+    },
+  );
+
+  it.each(["Winter", "Summer"])(
+    "checks the original %s frequency section before a separate subject",
+    async (term) => {
+      const first = [`Module frequency: ${term}`];
+      for (const agent of ["", "MarkerX ", "MarkerX and PrivateX "]) {
+        const second = [
+          "Inhalte",
+          agent +
+            (agent.includes("and") ? "are the lecturers." : "is the lecturer."),
+        ];
+        for (const pages of [[[...first, ...second]], [first, second]]) {
+          const result = await extractDocument(
+            { ...source, bytes: buildSyntheticPdf({ pages }) },
+            tuDresdenExtractionProfile,
+          );
+          expect(result.fields.period).toBe(agent ? term : null);
+          expect(
+            result.fragments.filter((f) => f.field === "period"),
+          ).toMatchObject(
+            agent
+              ? [
+                  {
+                    text: term,
+                    locator: {
+                      page: 1,
+                      section: "Module frequency",
+                      startOffset: 0,
+                      endOffset: term.length,
+                    },
+                  },
+                ]
+              : [],
+          );
+          expect(JSON.stringify(result)).not.toMatch(/MarkerX|PrivateX/);
+          expect(result.qualityReport.needsReview).toBe(true);
+        }
       }
     },
   );
