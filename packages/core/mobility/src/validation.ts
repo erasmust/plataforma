@@ -340,6 +340,7 @@ export const proposalIdempotencyKeySchema = z
 export const proposalVersionSaveInput = z
   .object({
     idempotencyKey: proposalIdempotencyKeySchema,
+    expectedRevision,
   })
   .strict();
 
@@ -347,6 +348,7 @@ export const proposalVersionCreateBodyInput = z
   .object({
     draftId: proposalUuid,
     idempotencyKey: proposalIdempotencyKeySchema,
+    expectedRevision,
   })
   .strict();
 

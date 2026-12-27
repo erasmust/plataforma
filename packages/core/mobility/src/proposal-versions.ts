@@ -53,6 +53,8 @@ export type SaveProposalVersionResult =
   | {
       ok: false;
       error: ProposalAuthError | "invalid" | "reference" | "conflict";
+      /** Only when the draft is not at the revision the student has seen. */
+      currentRevision?: number;
     };
 
 function toSnapshotInstitution(row: {
@@ -352,6 +354,10 @@ export async function getProposalVersion(
  * Resolves live institution metadata, catalog course editions, rule versions
  * and cited fragments at save time so later source updates never alter the
  * saved version.
+ *
+ * A new version only freezes the revision the student has seen
+ * (`expectedRevision`): another one, or none, is a `conflict` with the
+ * `currentRevision`. A retry of a version already saved replays it first.
  */
 export async function saveProposalVersion(
   actor: Actor,
@@ -396,7 +402,7 @@ export async function saveProposalVersion(
         // not even reported as invalid until the draft is known to be the actor's.
         return { ok: false, error: draft ? "invalid" : "forbidden" };
       }
-      const { idempotencyKey } = parsed.data;
+      const { idempotencyKey, expectedRevision } = parsed.data;
 
       // Check idempotency before requiring the draft to still exist: if the
       // student already created this version and later deleted the draft, a
@@ -452,6 +458,14 @@ export async function saveProposalVersion(
           return { ok: true, version: lockedExisting, created: false };
         }
         return { ok: false, error: "conflict" };
+      }
+
+      if (expectedRevision !== draft.revision) {
+        return {
+          ok: false,
+          error: "conflict",
+          currentRevision: draft.revision,
+        };
       }
 
       const resolved = await resolveAndValidateProposalReferences(

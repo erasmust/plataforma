@@ -948,7 +948,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
       await saveProposalVersion(
         actor,
         DRAFT_ID,
-        { idempotencyKey: "new-v2-dup" },
+        { idempotencyKey: "new-v2-dup", expectedRevision: 3 },
         now,
       ),
     ).toEqual({ ok: false, error: "invalid" });
@@ -977,7 +977,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
       await saveProposalVersion(
         actor,
         DRAFT_ID,
-        { idempotencyKey: "new-v2-stale" },
+        { idempotencyKey: "new-v2-stale", expectedRevision: 3 },
         now,
       ),
     ).toEqual({ ok: false, error: "reference" });
@@ -1001,7 +1001,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     const replayed = await saveProposalVersion(
       actor,
       DRAFT_ID.toUpperCase(),
-      { idempotencyKey: "legacy-v1-key" },
+      { idempotencyKey: "legacy-v1-key", expectedRevision: 2 },
       now,
     );
     expect(replayed).toEqual({
@@ -1130,7 +1130,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     const saved = await saveProposalVersion(
       actor,
       DRAFT_ID.toUpperCase(),
-      { idempotencyKey: "nm-v1" },
+      { idempotencyKey: "nm-v1", expectedRevision: 2 },
       now,
     );
     expect(saved.ok).toBe(true);

@@ -89,9 +89,9 @@ async function createDraft(
   return (await res.json()).draft.id as string;
 }
 
-async function saveVersion(page: Page, draftId: string) {
+async function saveVersion(page: Page, draftId: string, expectedRevision = 1) {
   const res = await page.request.post(`${api}/versiones`, {
-    data: { draftId, idempotencyKey: randomUUID() },
+    data: { draftId, idempotencyKey: randomUUID(), expectedRevision },
   });
   expect(res.status()).toBe(201);
   return (await res.json()).version.id as string;
@@ -144,7 +144,7 @@ async function fixture(page: Page) {
       },
     });
     expect(changed.status()).toBe(200);
-    return saveVersion(page, original.draftId);
+    return saveVersion(page, original.draftId, expectedRevision + 1);
   }
   const second = await revise(
     "Sistemas y aprendizaje estadístico",

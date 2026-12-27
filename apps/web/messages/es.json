@@ -1575,6 +1575,8 @@
     "savedSeal": "v{number}",
     "openInDocuments": "Abrir en Documentos",
     "saveError": "No se pudo confirmar el guardado de la versión. Inténtalo de nuevo.",
+    "saveConflict": "La propuesta ha cambiado en otra pestaña o dispositivo, así que no hemos guardado la versión. Recárgala, revisa los cambios y vuelve a guardar.",
+    "saveConflictReload": "Recargar la propuesta",
     "pdfNeedsVersion": "El PDF «NO OFICIAL» sale de una versión guardada.",
     "deletedVersions": "Propuestas borradas · {count, plural, one {# versión} other {# versiones}}",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin especificar}}",

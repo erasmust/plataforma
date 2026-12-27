@@ -480,6 +480,40 @@ test("deleting a draft another tab has changed stops, keeps what was typed and s
   await expectPath(page, PROPOSALS_PATH);
 });
 
+test("a version never freezes a revision the student has not seen (I2-10)", async ({
+  page,
+}) => {
+  const { save, title, first } = await openVersionableDraft(page);
+  const doubt = page.getByLabel("Nueva duda");
+  await doubt.fill("Una duda a medio escribir");
+  await saveFromAnotherTab(page, first.draftId, () => ({
+    title: "Guardada en la otra pestaña",
+  }));
+  await save.click();
+  await expect(
+    page.getByText(/^La propuesta ha cambiado en otra pestaña/),
+  ).toBeVisible();
+  const versions = async () =>
+    (await (await page.request.get(VERSIONS_API)).json()).versions;
+  expect(await versions()).toEqual([first]);
+  await checkAxe(page);
+
+  await page.getByRole("button", { name: "Recargar la propuesta" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Guardada en la otra pestaña",
+  );
+  // The editor follows the document, and what was being typed is still there.
+  await expect(title).toHaveValue("Guardada en la otra pestaña");
+  await expect(doubt).toHaveValue("Una duda a medio escribir");
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 2. Ya no cambiará."),
+  ).toBeVisible();
+  expect((await versions())[0].snapshot.title).toBe(
+    "Guardada en la otra pestaña",
+  );
+});
+
 test("a visitor is redirected to sign in on /estudiante/propuestas and gets 401 on the API", async ({
   page,
   request,

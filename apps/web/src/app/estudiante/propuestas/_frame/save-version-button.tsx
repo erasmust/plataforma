@@ -11,7 +11,7 @@ import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" }
+  | { kind: "pending" | "error" | "conflict" }
   | { kind: "saved"; number: number }
 );
 
@@ -19,7 +19,8 @@ type Attempt = { revision: number; idempotencyKey: string } & (
  * «Guardar como versión» in the frame of «Mis propuestas» (M6-11, block 1):
  * freezes the saved draft as a new immutable version (I2-10), idempotently.
  * It waits for the editor's unsaved changes, and has nothing to do when the
- * draft has not changed since the last version. Once saved, the confirmation
+ * draft has not changed since the last version. It only freezes the revision
+ * on this page: when another tab has saved since, it asks to reload. Once saved, the confirmation
  * gathers what the student can do with that version: download and open it.
  */
 export function SaveVersionButton({
@@ -61,6 +62,7 @@ export function SaveVersionButton({
         body: JSON.stringify({
           draftId,
           idempotencyKey: request.idempotencyKey,
+          expectedRevision: revision,
         }),
       });
       const result = (await response.json().catch(() => null)) as {
@@ -69,7 +71,12 @@ export function SaveVersionButton({
           versionNumber?: number;
           idempotencyKey?: string;
         };
+        currentRevision?: number;
       } | null;
+      if (response.status === 409 && result?.currentRevision !== undefined) {
+        setAttempt({ ...request, kind: "conflict" });
+        return;
+      }
       const number = result?.version?.versionNumber;
       if (
         !response.ok ||
@@ -91,6 +98,7 @@ export function SaveVersionButton({
     : unchangedSince !== null
       ? t("saveNothing", { number: unchangedSince })
       : null;
+  const conflict = !dirty && current?.kind === "conflict";
   // Only once the page has read the version back, and until the draft changes.
   const saved =
     !dirty &&
@@ -104,7 +112,9 @@ export function SaveVersionButton({
       <Button
         type="button"
         onClick={save}
-        disabled={pending || current?.kind === "saved" || reason !== null}
+        disabled={
+          pending || conflict || current?.kind === "saved" || reason !== null
+        }
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
         className="min-h-11 w-full px-4 md:min-h-10"
@@ -153,11 +163,22 @@ export function SaveVersionButton({
           >
             {saved
               ? t("saved", { number: saved.number })
-              : !dirty && current?.kind === "error" && unchangedSince === null
-                ? t("saveError")
-                : null}
+              : conflict
+                ? t("saveConflict")
+                : !dirty && current?.kind === "error" && unchangedSince === null
+                  ? t("saveError")
+                  : null}
           </p>
         </div>
+        {conflict ? (
+          <button
+            type="button"
+            onClick={() => router.refresh()}
+            className={`${TEXT_ACTION} self-start`}
+          >
+            {t("saveConflictReload")}
+          </button>
+        ) : null}
         {lastVersion ? (
           <ProposalExportButton
             key={lastVersion.id}

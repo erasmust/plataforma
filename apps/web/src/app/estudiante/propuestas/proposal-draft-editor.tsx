@@ -158,12 +158,38 @@ export function ProposalDraftEditor({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
 
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [newOrigin, setNewOrigin] = useState("");
+  const [newDestination, setNewDestination] = useState("");
+  // «Datos de la propuesta» stays folded unless the student opens it or one
+  // of its fields has an error (ficha, section 3).
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  // An empty draft starts with the form to add a block in view.
+  const [addOpen, setAddOpen] = useState(draft.blocks.length === 0);
+  // The last block removed, until the student undoes it or moves on.
+  const [removed, setRemoved] = useState<{
+    block: ProposalBlock;
+    index: number;
+    doubtIds: string[];
+  } | null>(null);
+  const [newDoubt, setNewDoubt] = useState("");
+
+  const payload = toPayload({ title, academicYear, period, blocks, doubts });
+  const dirty = JSON.stringify(payload) !== savedJson;
+
   // Highest revision this editor knows to be stored. After a conflict the
   // student asks for a reload: once the refreshed server props carry a newer
   // revision, the form is reset to them (React "adjust state on prop change").
+  // Without unsaved changes it always follows the page, which a version freezes.
   const [knownRevision, setKnownRevision] = useState(draft.revision);
   const [reloadRequested, setReloadRequested] = useState(false);
-  if (reloadRequested && draft.revision > knownRevision) {
+  if (
+    draft.revision > knownRevision &&
+    (reloadRequested || (!dirty && !saving))
+  ) {
     setReloadRequested(false);
     setKnownRevision(draft.revision);
     setTitle(draft.title);
@@ -188,27 +214,6 @@ export function ProposalDraftEditor({
     setStatusMessage("");
   }
 
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const [newOrigin, setNewOrigin] = useState("");
-  const [newDestination, setNewDestination] = useState("");
-  // «Datos de la propuesta» stays folded unless the student opens it or one
-  // of its fields has an error (ficha, section 3).
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  // An empty draft starts with the form to add a block in view.
-  const [addOpen, setAddOpen] = useState(draft.blocks.length === 0);
-  // The last block removed, until the student undoes it or moves on.
-  const [removed, setRemoved] = useState<{
-    block: ProposalBlock;
-    index: number;
-    doubtIds: string[];
-  } | null>(null);
-  const [newDoubt, setNewDoubt] = useState("");
-
-  const payload = toPayload({ title, academicYear, period, blocks, doubts });
-  const dirty = JSON.stringify(payload) !== savedJson;
   const locked = useDraftLocked();
   const busy = saving || deleting || locked;
 

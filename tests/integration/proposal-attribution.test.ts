@@ -306,6 +306,7 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
       request(headers, "versiones", "POST", {
         draftId,
         idempotencyKey: randomUUID(),
+        expectedRevision: 1,
       }),
     );
     expect(response.status).toBe(201);
@@ -341,7 +342,11 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
       "UPDATE mobility.proposal_draft SET blocks = $1 WHERE id = $2",
       [JSON.stringify([changed]), draft.id],
     );
-    const body = { draftId: draft.id, idempotencyKey: randomUUID() };
+    const body = {
+      draftId: draft.id,
+      idempotencyKey: randomUUID(),
+      expectedRevision: 1,
+    };
     const save = () =>
       createVersion(request(headers, "versiones", "POST", body));
     const first = await save();
@@ -439,5 +444,48 @@ describe("two tabs on the same proposal draft (I2-10)", () => {
       200,
     ]);
     expect((await tab.read()).status).toBe(saved.status === 200 ? 200 : 403);
+  });
+
+  it("freezes only the revision the student has seen, and still replays a retry", async () => {
+    const tab = await openInTwoTabs();
+    const idempotencyKey = randomUUID();
+    const seen = { idempotencyKey, expectedRevision: 1 };
+    const first = await tab.freeze(seen);
+    expect(first.status).toBe(201);
+    const { version } = await first.json();
+
+    expect((await tab.edit("Guardada en la otra pestaña", 1)).status).toBe(200);
+    // The answer to the first attempt was lost: its retry is the same version.
+    const replay = await tab.freeze(seen);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual({ created: false, version });
+
+    const retried = randomUUID();
+    for (const stale of [{}, { expectedRevision: 1 }]) {
+      const response = await tab.freeze({ idempotencyKey: retried, ...stale });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: "conflict",
+        currentRevision: 2,
+      });
+    }
+    const other = await student();
+    const foreign = await tab.freeze(
+      { idempotencyKey: randomUUID(), expectedRevision: 2 },
+      other.headers,
+    );
+    expect(foreign.status).toBe(403);
+    expect(await foreign.json()).toEqual({ error: "forbidden" });
+
+    // A rejected attempt does not use up its key.
+    const current = await tab.freeze({
+      idempotencyKey: retried,
+      expectedRevision: 2,
+    });
+    expect(current.status).toBe(201);
+    expect((await current.json()).version).toMatchObject({
+      versionNumber: 2,
+      snapshot: { title: "Guardada en la otra pestaña" },
+    });
   });
 });
