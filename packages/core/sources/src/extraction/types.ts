@@ -357,6 +357,12 @@ export type PiiProfileRules = {
   pdfInlineNameSuffix?: RegExp;
   /** Teaching predicates whose agent may appear beyond a different header. */
   pdfStaffAttribution?: RegExp;
+  /** Match complete, document-local teaching credits in academic prose. */
+  pdfStaffReferences?: {
+    subject: RegExp;
+    label: RegExp;
+    source: RegExp;
+  };
   /** Verify a labeled row before a separate, complete attribution. */
   pdfStaffPair?: (
     row: string,
@@ -395,7 +401,11 @@ export type PiiProfileRules = {
   /** Headings in each group can reprint the same section on a later page. */
   pdfLanguageHeadingGroups?: RegExp[];
   /** Keep original commas in wrapped, unredacted outcomes and topics. */
-  pdfAcademicContinuation?: { heading: RegExp; subject: RegExp };
+  pdfAcademicContinuation?: {
+    heading: RegExp;
+    subject: RegExp;
+    ordinalList?: RegExp;
+  };
   /** Preserve punctuation on intact language rows before joining a wrapped declaration. */
   pdfLanguageLine?: (
     heading: string | null,

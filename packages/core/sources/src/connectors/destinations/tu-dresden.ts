@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.34";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.35";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -105,7 +105,8 @@ const GERMAN_PASSIVE = String.raw`(?:(?:wird|werden|wurde|wurden)\s+${ADJUNCT}(?
 const GERMAN_ATTRIBUTION = String.raw`(?:(?:das|die|der)\s+)?(?:${DELIVERY_SUBJECT.source}|Studierenden?)\s+(?:${GERMAN_TEACHING_VERB.source}|${GERMAN_PASSIVE})\b`;
 // The predicate may be separated from its subject by another heading.
 // Require a teaching participle so that "Von Datenmodellen ..." survives.
-const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))(?:von|durch)\s+${PERSON_SPAN}\s+(?:gehalten|geleitet|betreut|unterrichtet|veranstaltet|durchgeführt|angeboten)\b`;
+const PASSIVE_AGENT = String.raw`(?:von|durch)\s+(?<passive>${PERSON_SPAN})\s+(?:gehalten|geleitet|betreut|unterrichtet|veranstaltet|durchgeführt|angeboten)\b`;
+const PASSIVE_TAIL = String.raw`(?:^|(?<=[.!?]\s))${PASSIVE_AGENT}`;
 // Bind the introductory subject to the same verbs with or without a
 // page break. An explicit medium or activity can qualify the verb.
 const ACTIVE_MEDIUM = String.raw`(?:teaches|unterrichtet)\s+(?:in|auf)\s+\p{L}+`;
@@ -116,7 +117,7 @@ const ACTIVE_DELIVERY = String.raw`(?:${GERMAN_TEACHING_VERB.source}|teaches|del
 // its left edge too, before either the pair or its parent is projected.
 const SUBJECT_START = String.raw`(?:^|(?<=[.!?]\s)|(?<=[:：;])\s*)`;
 const PREDICATE_SEPARATOR = String.raw`(?:\s+|\s*[:：;]\s*)`;
-const STAFF_PREDICATE = String.raw`${SUBJECT_START}(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)${PERSON_SPAN}${PREDICATE_SEPARATOR}(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
+const STAFF_PREDICATE = String.raw`${SUBJECT_START}(?!(?:(?:the|this)\s+)?(?:module|course|class|lecture)\s+teaches\b|(?:the|these|no|some|all|our|any)\s+(?:\p{L}+\s+)?lectures\b)(?<agent>${PERSON_SPAN})${PREDICATE_SEPARATOR}(?:${ACTIVE_MEDIUM}|${ACTIVE_DELIVERY}|(?:is|are)\s+(?:${PREDICATE_ROLE}|teaching\b)|(?:ist|sind)\s+(?:(?:der|die|das)\s+)?${GERMAN_INLINE_STAFF_LABEL}\b|teaches\b|(?:will|shall|can)\s+teach\b|lectures\s+(?:on|in)\b)`;
 // Apply the same role and predicate grammar to intact rows and to the
 // attribution scan across columns, headings and physical page breaks.
 const STAFF_CLAUSE = String.raw`${STAFF_PREDICATE}|${PASSIVE_TAIL}|(?<!\w)(?:${ROLE_ASSIGNMENT}|${STAFF_ATTRIBUTION}|${GERMAN_ATTRIBUTION})`;
@@ -156,8 +157,13 @@ const NEXT_TOPIC = new RegExp(String.raw`\n${ACADEMIC_SUBJECT.source}`, "i");
 // clause can be withheld: the subject of an exercise keeps its condition
 // even when the subject and condition occupy different physical pages.
 function calendarRanges(reading: string) {
-  const boundaries =
-    /\b\d{1,2}\.\s*(?:(?:\p{L}+\.?|\d{1,2}\.)\s*\d{4}\b|\p{L}+(?=[.!?]))|[.!?](?=\s|$)|$/gu;
+  // A list or range can supply the month and year just once. A day
+  // followed by another day in the same clause is still an ordinal.
+  const day = /(?:0?[1-9]|[12]\d|3[01])\./;
+  const boundaries = new RegExp(
+    String.raw`\b${day.source}(?:\s*(?:\p{L}+\.?|\d{1,2}\.)\s*\d{4}\b|\s*\p{L}+(?=[.!?])|(?=[^.!?]*\b${day.source}))|[.!?](?=\s|$)|$`,
+    "gu",
+  );
   const ranges: { start: number; end: number }[] = [];
   let start = 0;
   for (const boundary of reading.matchAll(boundaries)) {
@@ -245,7 +251,7 @@ const MODULE_TOPIC = new RegExp(
 // A year can qualify an exercise inside a guarded block. A free-form
 // "from" complement cannot: it may be the name of the contributor.
 const DATED_WORK = new RegExp(
-  String.raw`^(?:(?:(?:Die )?Studierenden?|(?:The )?Students) ${STUDY_ACTION.source}|${MODULE_ACTION.source}) (?:${STUDY_OBJECT}|data|Daten) (?:from|aus dem Jahr) \d{4}\.$`,
+  String.raw`^(?:(?:(?:Die )?Studierenden?|(?:The )?Students) ${STUDY_ACTION.source}|${MODULE_ACTION.source}) (?:${STUDY_OBJECT}|data|Daten) (?:from|von|aus dem Jahr) \d{4}\.$`,
   "i",
 );
 const GERMAN_NOTICE =
@@ -1057,6 +1063,14 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
+    pdfStaffReferences: {
+      subject: new RegExp(`${STAFF_PREDICATE}|\\b${PASSIVE_AGENT}`, "gimu"),
+      label: new RegExp(
+        String.raw`^(?:${PREDICATE_ROLE}|${STAFF_LABEL})(?:\s*[:：]\s*|\s+)|\b${STAFF_ATTRIBUTION}\s+`,
+        "imu",
+      ),
+      source: /\b(?:by|from|with|von|durch|mit|aus\s+dem\s+Jahr)\s+$/iu,
+    },
     pdfStaffCell:
       /^(?:Modul(?:nummer|name)|Module\s+(?:name|number|code|frequency|duration)|Credit(?:s| points)(?: and(?: grades)?)?|Leistungspunkte(?: und Noten)?|ECTS|Semester|Frequency(?: of the)?|Häufigkeit des Moduls|Arbeitsaufwand|Workload|Dauer des Moduls)(?=$|\s*[:：])/iu,
     pdfStaffInterruption(line, heading, previous) {
@@ -1102,6 +1116,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     pdfAcademicContinuation: {
       heading: ACADEMIC_HEADING,
       subject: new RegExp(`^${ACADEMIC_SUBJECT.source}`, "i"),
+      ordinalList: /\b\d{1,2}\.,\s+(?:(?:und|oder)\s+)?\d{1,2}\./i,
     },
     pdfAcademicPrefix: (line) =>
       DATED_WORK.test(line) ||

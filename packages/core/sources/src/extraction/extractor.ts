@@ -453,7 +453,10 @@ function findRuleMatches(
         const first = cuts?.[0];
         const startFrom = Math.max(header, first?.start === 0 ? first.end : 0);
         let bodyText =
-          startFrom > 0 ? section.text.slice(startFrom) : section.text;
+          cleanDoc.format === "pdf" &&
+          profile.pii?.pdfTitleHeading?.test(section.heading)
+            ? pdfTitleText(section, profile)
+            : section.text.slice(startFrom);
         // A trailing public notice is supplementary evidence, never
         // part of the frequency. An interior cut was vetoed earlier.
         if (pdfPeriod && profile.pii?.pdfStaffNotice) {
@@ -583,6 +586,45 @@ function findRuleMatches(
   return candidates;
 }
 
+function pdfFieldLabels(profile: ConnectorExtractionProfile) {
+  return Object.values(profile.fields).flatMap((rules) =>
+    rules.flatMap((rule) => (rule.labelPattern ? [rule.labelPattern] : [])),
+  );
+}
+
+// A PDF heading can contain several key/value rows. A title ends at
+// the first independently labelled cell, not at an arbitrary line break
+// or a colon in a subtitle. Keep the whole section for all other fields.
+function pdfTitleText(
+  section: StructuredSection,
+  profile: ConnectorExtractionProfile,
+) {
+  if (!section.pairs.length) return section.text;
+  const labels = pdfFieldLabels(profile);
+  const fields = new Set(
+    section.pairs
+      .filter(
+        ({ label }) =>
+          labels.some((pattern) => matchesRegex(label, pattern)) ||
+          profile.pii?.pdfStaffCell?.test(label) ||
+          profile.pii?.pdfLanguageLine?.(null, `${label}:`),
+      )
+      .map(({ label }) => label),
+  );
+  let offset = 0;
+  for (const line of section.lines) {
+    const colon = line.indexOf(":");
+    if (
+      colon > 0 &&
+      line.slice(colon + 1).trim() &&
+      fields.has(line.slice(0, colon).trim())
+    )
+      return section.text.slice(0, offset).trimEnd();
+    offset += line.length + 1;
+  }
+  return section.text;
+}
+
 // A carried heading is context, not a second declaration. Only a
 // physically empty heading can give its first value to the following
 // page. Select by the original section id so removing a private row
@@ -594,9 +636,7 @@ function pdfCodeCells(
   inline: RegExp,
   profile: ConnectorExtractionProfile,
 ) {
-  const labels = Object.values(profile.fields).flatMap((rules) =>
-    rules.flatMap((rule) => (rule.labelPattern ? [rule.labelPattern] : [])),
-  );
+  const labels = pdfFieldLabels(profile);
   // Original declarations can veto a record, never supply its citation.
   // Keep the distinction between an unrelated label, a damaged value and
   // a complete repeat that was withheld inside a private continuation.

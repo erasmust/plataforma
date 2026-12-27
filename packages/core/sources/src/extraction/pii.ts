@@ -609,6 +609,144 @@ export function stripInlinePiiLines(
 type CleanLine = { text: string; offset: number };
 type TextRange = { startOffset: number; endOffset: number };
 
+// Search only inside this PDF and only from a complete, explicitly
+// credited subject or role value. Propagate offsets, never the identity.
+// Fold a discretionary word break for matching only. Each sentence
+// boundary is mapped back to the original row before masking.
+function repeatedStaffReferences(
+  sections: StructuredSection[],
+  rules: PiiProfileRules,
+) {
+  const credit = rules.pdfStaffReferences;
+  const academic = rules.pdfAcademicContinuation;
+  if (!credit || !academic) return;
+  const blocks: {
+    heading: string | null;
+    lines: { id: string; row: number; line: string; start: number }[];
+    text: string;
+    folds: number[];
+    declarations: Set<number>;
+  }[] = [];
+  for (const section of sections) {
+    let block = blocks.at(-1);
+    if (
+      !block ||
+      !sameLanguageHeading(
+        block.heading,
+        section.heading,
+        rules.pdfStaffHeadingGroups,
+      )
+    ) {
+      block = {
+        heading: section.heading,
+        lines: [],
+        text: "",
+        folds: [],
+        declarations: new Set(),
+      };
+      blocks.push(block);
+    }
+    for (const [row, line] of section.lines.entries()) {
+      block.lines.push({ id: section.id, row, line, start: block.text.length });
+      block.text += `${line}\n`;
+    }
+  }
+  const names = new Set<string>();
+  const record = (candidate: string) => {
+    const value = candidate.trim().replaceAll("\n", " ");
+    if (isWrappedNamePart(value) && /\p{L}{2}/u.test(value)) names.add(value);
+  };
+  for (const block of blocks) {
+    const { heading, folds } = block;
+    block.text = block.text.replace(
+      /(?<=\p{L})[\p{Dash}\u00ad]\n(?=\p{L})/gu,
+      (_, at: number) => {
+        folds.push(at - 2 * folds.length);
+        return "";
+      },
+    );
+    const text = block.text;
+    for (const m of text.matchAll(credit.subject)) {
+      const subject = (m.groups?.agent ?? m.groups?.passive ?? "").trim();
+      block.declarations.add(m.index + m[0].indexOf(subject));
+      record(subject);
+    }
+    const reading = heading ? `${heading}:\n${text}` : text;
+    for (const m of reading.matchAll(ensureGlobal(credit.label))) {
+      const parts: string[] = [];
+      for (const row of reading.slice(m.index + m[0].length).split("\n")) {
+        if (
+          !row ||
+          !isWrappedNamePart(row.replace(/\.$/, "")) ||
+          academic.subject.test(row)
+        )
+          break;
+        parts.push(row.replace(/\.$/, ""));
+        if (row.endsWith(".")) break;
+      }
+      block.declarations.add(
+        m.index + m[0].length - (reading.length - text.length),
+      );
+      record(parts.join(" "));
+    }
+  }
+  const masks = new Map<string, Map<number, TextRange[]>>();
+  const word = /[\p{L}\p{M}\p{N}\p{Dash}'’_]/u;
+  for (const { heading, lines, text, folds, declarations } of blocks) {
+    if (!academic.heading.test(heading ?? "")) continue;
+    const sourceOffset = (position: number) =>
+      position + 2 * folds.filter((offset) => offset <= position).length;
+    const prose = text.replaceAll("\n", " ");
+    for (const identity of names) {
+      let at = prose.indexOf(identity);
+      while (at >= 0) {
+        const start = at;
+        const end = start + identity.length;
+        at = prose.indexOf(identity, end);
+        // The original credit is handled by the staff guard. Treating it
+        // as a second mention could absorb the next academic sentence.
+        if (declarations.has(start)) continue;
+        if (word.test(prose[start - 1] ?? "") || word.test(prose[end] ?? ""))
+          continue;
+        // A single word can also denote an ordinary subject of study.
+        // Require an explicit source complement for such a reference.
+        if (
+          !identity.includes(" ") &&
+          !credit.source.test(prose.slice(0, start))
+        )
+          continue;
+        let left = start;
+        while (left > 0 && !/[.!?]/.test(prose[left - 1] ?? "")) left--;
+        let right = end;
+        while (right < prose.length && !/[.!?]/.test(prose[right] ?? ""))
+          right++;
+        left = sourceOffset(left);
+        right = sourceOffset(right);
+        const first = sourceOffset(start);
+        for (const row of lines) {
+          if (row.start > right) break;
+          if (row.start + row.line.length <= left) continue;
+          // A neighbouring metadata cell is not part of this sentence.
+          if (
+            row.start + row.line.length <= first &&
+            rules.pdfStaffCell?.test(row.line)
+          )
+            continue;
+          const rows = masks.get(row.id) ?? new Map<number, TextRange[]>();
+          const spans = rows.get(row.row) ?? [];
+          spans.push({
+            startOffset: Math.max(0, left - row.start),
+            endOffset: Math.min(row.line.length, right + 1 - row.start),
+          });
+          rows.set(row.row, spans);
+          masks.set(row.id, rows);
+        }
+      }
+    }
+  }
+  return masks;
+}
+
 // Match an attribution before deciding which physical rows can survive.
 // Only row-local boundaries go back to the sanitizer. Neither version of
 // the search text can supply a value, a pair or a quote.
@@ -1259,6 +1397,10 @@ export function sanitizeDocumentPii(
       }
     }
   }
+  const references =
+    document.format === "pdf" && rules
+      ? repeatedStaffReferences(document.sections, rules)
+      : undefined;
   const privateHeadings = new Set<string>();
   const wrapped =
     name?.suffix && rules
@@ -1672,6 +1814,47 @@ export function sanitizeDocumentPii(
         : undefined,
       !literalRules && !section.headingOnPage ? repeatedTitle : undefined,
     );
+    // Subtract only credited sentences from the already guarded rows.
+    // Keep distinct literal source runs on either side of every omission.
+    const mentions = references?.get(section.id);
+    if (mentions && anchors && name) {
+      for (let index = kept.length - 1; index >= 0; index--) {
+        const origin = anchors[index];
+        const line = kept[index];
+        if (!origin || !line) continue;
+        const spans = mentions.get(origin.lineIndex);
+        if (!spans) continue;
+        const original = section.lines[origin.lineIndex];
+        if (original) removed.add(original);
+        name.ambiguous = true;
+        breakdown.inlineZones++;
+        const parts: string[] = [];
+        const origins: typeof anchors = [];
+        let offset = 0;
+        const keepUntil = (end: number) => {
+          if (end <= offset) return;
+          const slice = line.slice(offset, end);
+          const part = slice.trim();
+          if (!part) return;
+          parts.push(part);
+          origins.push({
+            ...origin,
+            column: origin.column + offset + slice.indexOf(part),
+          });
+        };
+        if (original === line) {
+          for (const span of spans.sort(
+            (a, b) => a.startOffset - b.startOffset,
+          )) {
+            keepUntil(span.startOffset);
+            offset = Math.max(offset, span.endOffset);
+          }
+          keepUntil(line.length);
+        }
+        kept.splice(index, 1, ...parts);
+        anchors.splice(index, 1, ...origins);
+      }
+    }
     pendingPersonalValue = !!rules?.continueInlineAcrossPages && awaitingValue;
     if (guardedHeading && name && removed.size) name.ambiguous = true;
     if (guardedHeading && rules?.pdfHiddenLanguage)
@@ -1726,7 +1909,12 @@ export function sanitizeDocumentPii(
       const next = document.sections[sectionIndex + 1];
       if (following.length < 3 && next && next.heading === section.heading)
         following.push(...next.lines.slice(0, 3 - following.length));
-      return academic.subject.test(following.join("\n"));
+      return (
+        academic.subject.test(following.join("\n")) ||
+        academic.ordinalList?.test(
+          [section.lines[row], ...following].join("\n"),
+        )
+      );
     };
     for (const [index, line] of kept.entries()) {
       const origin = anchors?.[index];
@@ -1740,7 +1928,7 @@ export function sanitizeDocumentPii(
         (origin &&
           academic &&
           section.lines[origin.lineIndex] === line &&
-          /[\p{L}\p{N}],$/u.test(line) &&
+          /(?:[\p{L}\p{N}]|\d\.),$/u.test(line) &&
           scrubbed.text === line.slice(0, -1) &&
           continuesCondition(origin.lineIndex)) ||
         (origin &&

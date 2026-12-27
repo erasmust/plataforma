@@ -697,6 +697,355 @@ describe("FU-08 · independent review of sanitized evidence", () => {
     },
   );
 
+  it.each([
+    ["ausgenommen am 1.", "und 2. April 2032."],
+    ["ausgenommen vom 4.", "bis zum 6. Mai 2033."],
+    ["ausgenommen am 1. April", "und am 2. April 2032."],
+    ["ausgenommen am 3., 6.", "und 12. Dezember 2035."],
+    ["ausgenommen am 5.,", "8. und 11. Dezember 2033."],
+    ["ausgenommen am 5.", "– 9. März 2036."],
+    ["ausgenommen vom 1. April", "bis 3. Mai 2037."],
+  ])("traces coordinated calendar dates across %s / %s", async (start, end) => {
+    const goal = "Studierende analysieren Daten aus dem Jahr 2032.";
+    const heading = "Qualifikationsziele";
+    const lead = ["Semester: Winter", heading];
+    for (const rows of [
+      [[`${start} ${end}`]],
+      [[start, end]],
+      [[start], [heading, end]],
+    ]) {
+      for (const tail of [[], [goal]]) {
+        const pages = rows.map((lines, i) => [
+          ...(i ? [] : lead),
+          ...lines,
+          ...(i === rows.length - 1 ? tail : []),
+        ]);
+        const input = { ...source, bytes: buildSyntheticPdf({ pages }) };
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields.period).toBeNull();
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:period:unlocatable_evidence",
+        );
+        expect(result.fields.learningOutcomes).toBe(tail[0] ?? null);
+        for (const [i, lines] of rows.entries()) {
+          const prefix = (i ? lines.slice(1) : lines).join("\n");
+          expect(
+            result.fragments.some(
+              (f) =>
+                f.field === "section" &&
+                f.locator.page === i + 1 &&
+                f.locator.startOffset === 0 &&
+                f.text.startsWith(prefix),
+            ),
+          ).toBe(true);
+        }
+        const offset =
+          (rows.length > 1 ? end.length : start.length + end.length + 1) + 1;
+        expect(
+          result.fragments.filter((f) => f.field === "learningOutcomes"),
+        ).toMatchObject(
+          tail.map((text) => ({
+            text,
+            locator: {
+              page: pages.length,
+              section: heading,
+              startOffset: offset,
+              endOffset: offset + text.length,
+            },
+          })),
+        );
+      }
+    }
+  });
+
+  it.each([
+    ["Testmodul"],
+    ["Verteilte Systeme", "und Modelle", "II"],
+    ["Modelle: Einführung", "und Anwendung"],
+  ])(
+    "delimits a complete German title before independently labelled rows in %s",
+    async (...title) => {
+      const heading = "Modulname";
+      const name = title.join("\n");
+      const syllabus = "Das Modul behandelt Daten aus dem Jahr 2032.";
+      const code = "Modulnummer: SYN42";
+      const period = "Semester: Winter";
+      const credits = "Credit points: 4";
+      for (const neighbors of [
+        [period, credits],
+        [credits, period],
+        [period, null, credits],
+        [period],
+        [credits],
+        [],
+      ]) {
+        const lead = [code, heading, ...title];
+        const pages = [lead];
+        for (const line of neighbors) {
+          if (line === null) pages.push([]);
+          else pages.at(-1)?.push(line);
+        }
+        pages.at(-1)?.push("Inhalte", syllabus);
+        const input = { ...source, bytes: buildSyntheticPdf({ pages }) };
+        const result = await extractDocument(input, tuDresdenExtractionProfile);
+        expect(result.fields).toEqual({
+          code: "SYN42",
+          title: name,
+          contents: syllabus,
+          learningOutcomes: null,
+          period: neighbors.includes(period) ? "Winter" : null,
+          credits: neighbors.includes(credits)
+            ? { value: "4", raw: "4", system: "CP" }
+            : null,
+          languages: [],
+        });
+        const values = result.fragments.filter((f) => f.field !== "section");
+        const expected = [
+          ["code", "SYN42", "Modulnummer", 1, 0],
+          ["title", name, heading, 1, 0],
+          ["contents", syllabus, "Inhalte", pages.length, 0],
+        ] as const;
+        for (const [field, text, section, page, startOffset] of expected)
+          expect(values.filter((f) => f.field === field)).toMatchObject([
+            {
+              text,
+              locator: {
+                page,
+                section,
+                startOffset,
+                endOffset: startOffset + text.length,
+              },
+            },
+          ]);
+        for (const [field, text, line] of [
+          ["credits", "4", credits],
+          ["period", "Winter", period],
+        ] as const) {
+          const page = pages.findIndex((p) => p.includes(line)) + 1;
+          if (!page) {
+            expect(values.some((f) => f.field === field)).toBe(false);
+            continue;
+          }
+          const body =
+            pages[page - 1]?.slice(page === 1 ? 2 : 0).join("\n") ?? "";
+          const startOffset = body.indexOf(line) + line.indexOf(text);
+          expect(values.filter((f) => f.field === field)).toMatchObject([
+            {
+              text,
+              locator: {
+                section: heading,
+                page,
+                startOffset,
+                endOffset: startOffset + text.length,
+              },
+            },
+          ]);
+        }
+        expect(values).toHaveLength(3 + neighbors.filter(Boolean).length);
+      }
+    },
+  );
+
+  it.each([
+    [
+      "Qualifikationsziele",
+      "Studierende analysieren Daten von",
+      "hält die Vorlesung.",
+    ],
+    [
+      "Qualification goals",
+      "Students analyse data from",
+      "teaches this course.",
+    ],
+    ["Inhalte", "Das Modul behandelt Daten von", "ist Dozent."],
+    ["Content", "The module covers data from", "is the responsible lecturer."],
+  ])(
+    "withholds a complete credited identity in %s without releasing adjacent evidence",
+    async (heading, intro, predicate) => {
+      const goal = `${intro} 2032.`;
+      const field =
+        heading === "Inhalte" || heading === "Content"
+          ? "contents"
+          : "learningOutcomes";
+      for (const parts of [
+        [`${intro} AgentX.`, goal, `AgentX ${predicate}`],
+        [`AgentX ${predicate}`, `${intro} AgentX.`, goal],
+        [
+          `${intro} TeamX AgentX.`,
+          "Responsible lecturer",
+          "TeamX AgentX",
+          null,
+          heading,
+          goal,
+        ],
+        [
+          goal,
+          `${intro} TeamX`,
+          null,
+          heading,
+          "AgentX.",
+          "TeamX",
+          `AgentX ${predicate}`,
+        ],
+        [
+          goal,
+          `${intro} TeamX AgentX.`,
+          "Responsible lecturer: TeamX",
+          "AgentX",
+        ],
+        [
+          goal,
+          `${intro} TeamX AgentX.`,
+          null,
+          "Responsible lecturer",
+          "TeamX",
+          null,
+          "AgentX",
+        ],
+        [
+          goal,
+          `${intro} Team-`,
+          null,
+          heading,
+          "X AgentX.",
+          `TeamX AgentX ${predicate}`,
+        ],
+        [
+          goal,
+          `${intro} TeamX AgentX.`,
+          "Team-",
+          null,
+          heading,
+          `X AgentX ${predicate}`,
+        ],
+        [goal, `${intro} TeamX AgentX.`, "Responsible lecturer TeamX AgentX"],
+        [
+          goal,
+          `${intro} TeamX AgentX.`,
+          "The course is taught by TeamX AgentX.",
+        ],
+        [
+          goal,
+          `${intro} TeamX AgentX.`,
+          "Die Vorlesung wird von TeamX AgentX gehalten.",
+        ],
+        [`${intro} AgentX. ${goal}`, `AgentX ${predicate}`],
+        [`${goal} ${intro} AgentX.`, `AgentX ${predicate}`],
+      ]) {
+        const pages = [[heading]];
+        for (const row of parts) {
+          if (row === null) pages.push([]);
+          else pages.at(-1)?.push(row);
+        }
+        const make = (who: string) => ({
+          ...source,
+          bytes: buildSyntheticPdf({
+            pages: pages.map((lines) =>
+              lines.map((s) => s.replaceAll("AgentX", who)),
+            ),
+          }),
+        });
+        const original = make("AgentX");
+        const renamed = make("AlternativeX");
+        const result = await extractDocument(
+          original,
+          tuDresdenExtractionProfile,
+        );
+        expect(
+          JSON.stringify([result, await normalizer.normalize(original)]),
+          JSON.stringify(parts),
+        ).not.toMatch(/TeamX|AgentX/);
+        expect(result.fields[field], JSON.stringify(parts)).toBe(goal);
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+        expect(result.fragments.filter((f) => f.field === field)).toMatchObject(
+          [
+            {
+              text: goal,
+              locator: {
+                page:
+                  pages.findIndex((lines) =>
+                    lines.some((s) => s.includes(goal)),
+                  ) + 1,
+                section: heading,
+                startOffset: 0,
+                endOffset: goal.length,
+              },
+            },
+          ],
+        );
+        expect(
+          await extractDocument(renamed, tuDresdenExtractionProfile),
+        ).toEqual(result);
+        expect(
+          (await computeFingerprints(original, normalizer))
+            .normalizedTextSha256,
+        ).toBe(
+          (await computeFingerprints(renamed, normalizer)).normalizedTextSha256,
+        );
+      }
+    },
+  );
+
+  it.each([
+    "AgentX",
+    "AgentXField",
+    "OtherX AgentX",
+    "TeamX",
+    "TeamX AgentXField",
+    "TeamX AgentX-Ergebnis",
+    "OtherX",
+    "2032",
+  ])("keeps distinct academic references to %s", async (word) => {
+    const origin = `Students analyse data from ${word}.`;
+    for (const staff of [
+      [],
+      ["Responsible lecturer", "TeamX AgentX"],
+      ["TeamX AgentX teaches this course."],
+    ]) {
+      const input = guide(["Qualification goals", origin, ...staff]);
+      const result = await extractDocument(input, tuDresdenExtractionProfile);
+      expect(result.fields.learningOutcomes).toBe(origin);
+      expect(
+        result.fragments.filter((f) => f.field === "learningOutcomes"),
+      ).toMatchObject([
+        {
+          text: origin,
+          locator: { page: 1, startOffset: 0, endOffset: origin.length },
+        },
+      ]);
+      expect(await normalizer.normalize(input)).toContain(origin);
+    }
+  });
+
+  it("keeps independent prose unchanged when only a matching lecturer is renamed", async () => {
+    const origin = "Students analyse Analytics models.";
+    const input = (person: string) =>
+      guide(["Qualification goals", origin, `${person} teaches this course.`]);
+    const original = input("Analytics");
+    const renamed = input("Specialist");
+    const result = await extractDocument(original, tuDresdenExtractionProfile);
+    expect(result.fields.learningOutcomes).toBe(origin);
+    expect(
+      result.fragments.filter((f) => f.field === "learningOutcomes"),
+    ).toMatchObject([
+      {
+        text: origin,
+        locator: { page: 1, startOffset: 0, endOffset: origin.length },
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("teaches this course");
+    expect(await extractDocument(renamed, tuDresdenExtractionProfile)).toEqual(
+      result,
+    );
+    expect(
+      (await computeFingerprints(renamed, normalizer)).normalizedTextSha256,
+    ).toBe(
+      (await computeFingerprints(original, normalizer)).normalizedTextSha256,
+    );
+  });
+
   it("keeps notices while a following qualification interrupts a period", async () => {
     const input = guide([
       "Semester: Winter",
@@ -2304,7 +2653,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.34");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.35");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -2330,7 +2679,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.34");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.35");
   });
 
   it.each([
