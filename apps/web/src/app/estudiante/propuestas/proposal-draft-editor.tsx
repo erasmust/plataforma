@@ -198,6 +198,8 @@ export function ProposalDraftEditor({
     setRevision(stored.revision);
     setKnownRevision(stored.revision);
     setReloadRequested(false);
+    // What was removed belongs to the blocks this replaces.
+    setRemoved(null);
   }
 
   // Highest revision this editor knows to be stored. After a conflict the
@@ -362,7 +364,6 @@ export function ProposalDraftEditor({
       setConflict(null);
       setStatusMessage(t("savedStatus", { revision: result.draft.revision }));
       // The frame's balance and the checks are computed on the saved draft.
-      setRemoved(null);
       router.refresh();
     } catch {
       setErrors(errorFor(undefined));

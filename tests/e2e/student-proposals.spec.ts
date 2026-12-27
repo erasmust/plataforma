@@ -533,6 +533,27 @@ test("the editor shows the status the server gave each block when saving (M6-11)
   await expect(page.getByText("Tienes cambios sin guardar.")).toHaveCount(0);
 });
 
+test("reloading after a conflict drops the undo of a block that is back (M6-21)", async ({
+  page,
+}) => {
+  const { first } = await openVersionableDraft(page);
+  const blocks = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: /^Bloque \d/ }) });
+  const count = await blocks.count();
+  await page
+    .getByRole("button", { name: "Quitar del borrador el bloque 1" })
+    .click();
+  await expect(blocks).toHaveCount(count - 1);
+  await saveFromAnotherTab(page, first.draftId, ({ blocks }) => ({
+    blocks: blocks.map((b, i) => (i ? b : { ...b, notes: "Otra pestaña" })),
+  }));
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await page.getByRole("button", { name: "Recargar el borrador" }).click();
+  await expect(blocks).toHaveCount(count);
+  await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
+});
+
 test("a stored source date that is not a date does not break the proposal (M6-25)", async ({
   page,
 }) => {
