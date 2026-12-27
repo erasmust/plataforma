@@ -8,7 +8,7 @@
 
 **Interfaz del estudiante (M6-23 a M6-25, #541).** Las secciones están terminadas en la rama `juanfdezc/m6-23-artifact-identity`, en revisión en su PR: Inicio, Destinos con mapa, guardados y comparación, Plan de estudios con motor y propuesta, Calendario, Fuentes, Perfil, Ajustes y acceso. Juan dio el visto bueno al conjunto el 27/12/2026. Al integrarla se publica en `pruebas`. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. El rediseño de la portada queda para después (#197).
 
-**Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada.
+**Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada. Al salir con cambios (#580), comprobar en dispositivos móviles la confirmación de recarga y la vuelta del foco desde la paleta. Revisar por separado las salidas a otras secciones y el botón Atrás.
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
 
@@ -167,6 +167,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 27/12/2026 · M6-13 (#580). Asignaturas pide confirmación al volver a Inicio desde el menú, el logotipo o la paleta y solicita el aviso del navegador al recargar con cambios pendientes. En móvil y escritorio, cancelar conserva la edición y descartar recupera lo guardado.
 - 27/12/2026 · M7-05 (#419). En el ensayo en memoria con datos ficticios, reordenar los vínculos de una oferta con dos sedes conserva las muestras vigentes. Retirar un vínculo invalida las muestras que dependían de él y conserva las de sedes independientes. El mapa y la lista siguen sin usar este ensayo.
 - 27/12/2026 · M7-01 (#415). En el ensayo ficticio, cada vínculo de una edición y cada aviso de desfase de curso se contrastan con el catálogo y la revisión editorial. Si la fecha de publicación difiere en un microsegundo, la edición queda sin analizar. Si dos capturas reclaman la misma decisión de revisión, ninguna sirve de prueba, aunque una quede fuera de la selección.
 - 27/12/2026 · I1-11 (#21). Con PDF ficticios, FU-08 1.2.38 impide mezclar créditos entre fichas con códigos distintos o interrumpidos. Contrasta los títulos junto a otros campos, las fechas coordinadas y las menciones de docentes con tratamientos compuestos e iniciales partidas a ambos lados del guion entre filas o páginas.
@@ -176,4 +177,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M7-05 (#419). El ensayo interno empareja cada petición de oferta con su respuesta antes de filtrar, incluso si se repite o incluye una selección vacía o mixta.
 - 26/12/2026 · M7-07 (#421). Al guardar, consultar o listar una oferta en el ensayo, el servicio devuelve el ámbito de D39 sin incorporar columnas internas adicionales de la fila.
 - 26/12/2026 · M7-05 (#419). La simulación aplica la retirada de una fuente de ciudad o punto a todas las ediciones afectadas, aunque cambien las mayúsculas de su UUID. La oferta sigue en la lista y conserva la selección.
-- 26/12/2026 · M7-01 (#415). El ensayo interno de movilidad reúne por oferta las citas de la guía, el periodo, los idiomas docentes y las normas de periodo e idioma. Conserva los motivos cuando falta evidencia. En el ensayo aislado del motor, una lista con huecos se trata como incompleta. Se distinguen las acreditaciones desconocidas de una lista completa vacía y se conserva cada resultado con su cita. El cribado sigue desconectado de estos ensayos.
