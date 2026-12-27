@@ -226,6 +226,60 @@ test.describe("study plan (M6-25)", () => {
     expect((await bolognaDraft(email)).draft).toEqual(second.draft);
   });
 
+  test("a late answer does not bring the student back", async ({ page }) => {
+    await openPlan(page);
+    const join = aside(page).getByRole("button", {
+      name: "Unir con Reti di Calcolatori",
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/estudiante/propuestas/bloques", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const answered = page.waitForResponse(/propuestas\/bloques$/);
+    await join.click();
+    // Another course, while it is being saved.
+    await page
+      .getByRole("link", { name: /^Ingeniería del Software/ })
+      .first()
+      .click();
+    const heading = aside(page).getByRole("heading", { level: 2 });
+    await expect(heading).toHaveText("Ingeniería del Software");
+    const url = page.url();
+    release();
+    await answered;
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    await expect(heading).toHaveText("Ingeniería del Software");
+    expect(page.url()).toBe(url);
+  });
+
+  test("a late answer does not leave the screen opened meanwhile", async ({
+    page,
+  }) => {
+    await openPlan(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/estudiante/propuestas/bloques", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const answered = page.waitForResponse(/propuestas\/bloques$/);
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await page.getByRole("link", { name: "Cambiar asignaturas" }).click();
+    await expectPath(page, "/estudiante/asignaturas");
+    release();
+    await answered;
+    await page.waitForLoadState("networkidle");
+    await expectPath(page, "/estudiante/asignaturas");
+  });
+
   test("the proposal is a document that can be copied and go back to a saved version", async ({
     page,
     context,

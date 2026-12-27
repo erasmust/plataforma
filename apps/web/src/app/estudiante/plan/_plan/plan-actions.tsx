@@ -118,6 +118,14 @@ export function PlanActions({
     course = selected,
   ) {
     if (busy) return;
+    // The course stays in view. Set now and not with the answer: by then the
+    // student may be somewhere else, and must not be brought back.
+    if (course)
+      window.history.replaceState(
+        null,
+        "",
+        planHref(empty.destinationInstitutionId, course),
+      );
     setSending(true);
     setMessage(null);
     let next: Message = done;
@@ -158,13 +166,7 @@ export function PlanActions({
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
-    refresh(() => {
-      if (course)
-        router.replace(planHref(empty.destinationInstitutionId, course), {
-          scroll: false,
-        });
-      router.refresh();
-    });
+    refresh(() => router.refresh());
   }
 
   const save = (next: Snapshot, done: Message, course = selected) =>
