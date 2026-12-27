@@ -253,7 +253,10 @@ function stepView(
     case "propuesta_al_dia":
       return {
         rule: step.rule,
-        values: { destination: nameOf(step.destinationId) },
+        values: {
+          destination: nameOf(step.destinationId),
+          version: home.proposal?.versions.at(-1)?.versionNumber ?? 0,
+        },
         href: `/estudiante/propuestas/${step.draftId}`,
         primaryLabel: step.rule,
       };

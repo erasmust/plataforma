@@ -10,7 +10,14 @@ import type { StudentHome } from "./types";
  */
 export type TodoItem =
   | { kind: "aviso"; key: string; alert: AlertView }
-  | { kind: "propuesta"; key: string; destination: string; href: string }
+  | {
+      kind: "propuesta";
+      key: string;
+      destination: string;
+      /** The last saved one; 0 when there is none. */
+      version: number;
+      href: string;
+    }
   | {
       kind: "condicional" | "sin_cubrir";
       key: string;
@@ -48,6 +55,7 @@ export function todoItems(home: StudentHome): TodoItem[] {
       kind: "propuesta",
       key: "propuesta",
       destination: focus.name,
+      version: home.proposal.versions.at(-1)?.versionNumber ?? 0,
       href: `/estudiante/propuestas/${home.proposal.draftId}`,
     });
 

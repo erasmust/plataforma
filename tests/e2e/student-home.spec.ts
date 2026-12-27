@@ -380,7 +380,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     const proposal = page.getByRole("region", { name: "Tu propuesta" });
     await expect(
-      proposal.getByText("Cambios sin guardar como versión"),
+      proposal.getByText(
+        "Última versión: v1. Después has cambiado el borrador.",
+      ),
     ).toBeVisible();
     await expect(
       proposal.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
@@ -854,7 +856,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         .getByRole("listitem"),
     ).toHaveCount(1);
     await expect(
-      proposal.getByText("Cambios sin guardar como versión"),
+      proposal.getByText(
+        "Última versión: v1. Después has cambiado el borrador.",
+      ),
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -1016,7 +1020,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const proposal = rail.getByRole("link", {
       name: /^Tu propuesta para Bolonia \(demostración\)/,
     });
-    await expect(proposal).toContainText("Cambios sin guardar");
+    await expect(proposal).toContainText("Borrador · última: v1");
     await proposal.click();
     await expect(page).toHaveURL(/\/estudiante\/propuestas\//);
     await back.click();

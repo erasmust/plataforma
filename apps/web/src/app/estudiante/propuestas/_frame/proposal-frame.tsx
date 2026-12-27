@@ -129,7 +129,7 @@ export async function ProposalSummary({
         <span className="font-semibold">
           {t("state", {
             kind: frame.state.kind,
-            number: frame.state.kind === "guardado" ? frame.state.version : 0,
+            number: frame.lastVersion?.number ?? 0,
           })}
         </span>
         {frame.state.kind === "sin_guardar" ? (

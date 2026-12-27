@@ -89,7 +89,10 @@ async function Todo({ item }: { item: TodoItem }) {
       <Link href={item.href} className={ROW}>
         <RowText
           title={t("propuestaTitle")}
-          detail={t("propuestaBody", { destination: item.destination })}
+          detail={t("propuestaBody", {
+            destination: item.destination,
+            version: item.version,
+          })}
         />
       </Link>
     );
