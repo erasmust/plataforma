@@ -469,6 +469,16 @@ test("the detail opens beside the table, follows the arrows and closes; columns 
     page.getByRole("button", { name: /^Añadir Brno.* a destinos en estudio$/ }),
   ).toBeVisible();
 
+  // A destination that is no longer there does not take a place.
+  const gone = "00000000-0000-4000-8000-000000000000";
+  await page.goto(`${COMPARISON_PATH}?elegidos=${gone}`);
+  for (const name of [/^Comparar Bolonia/, /^Comparar Brno/, /^Comparar Łódź/])
+    await page.getByRole("link", { name }).click();
+  await expect(
+    page.getByRole("link", { name: /^Quitar .+ de la comparación$/ }),
+  ).toHaveCount(3);
+  await expect(page).not.toHaveURL(new RegExp(gone));
+
   // Two ticks in a row add up, although the first is not on screen yet.
   await page.goto(COMPARISON_PATH);
   for (const name of [/^Comparar Bolonia/, /^Comparar Brno/])

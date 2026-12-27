@@ -11,6 +11,7 @@ import {
 } from "react";
 import { requestEvidenceReveal } from "../../_home/reveal";
 import { DETAIL_HEADING_ID } from "../../analisis/_motor/block-list-keys";
+import { toggledSearch } from "./toggle-search";
 
 /**
  * Keyboard and focus of the Explorer (M6-20). Rows and links are plain
@@ -361,7 +362,8 @@ export function ToggleLink({
   closes = false,
   replace = false,
   ...props
-}: Omit<ComponentProps<typeof Link>, "onClick"> & {
+}: Omit<ComponentProps<typeof Link>, "onClick" | "href"> & {
+  href: string;
   param: string;
   value: string;
   max?: number;
@@ -386,15 +388,15 @@ export function ToggleLink({
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();
-        const params = new URLSearchParams(asked.at(-1) ?? current);
-        const values = (params.get(param) ?? "").split(",").filter(Boolean);
-        const next = values.includes(value)
-          ? values.filter((other) => other !== value)
-          : [...values, value].slice(0, max);
-        if (next.length) params.set(param, next.join(","));
-        else params.delete(param);
-        if (closes) params.delete("destino");
-        const search = params.toString();
+        const search = toggledSearch({
+          asked: asked.at(-1),
+          current,
+          href: props.href,
+          param,
+          value,
+          max,
+          closes,
+        });
         asked.push(search);
         const url = search
           ? `${window.location.pathname}?${search}`
