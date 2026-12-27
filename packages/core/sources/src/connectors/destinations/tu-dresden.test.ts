@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.30");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.31");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.30");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.31");
   });
 
   it.each([
@@ -7159,6 +7159,279 @@ describe("FU-08 · staff protection after independent evidence", () => {
     expect(result.fields.contents).toBe(syllabus);
     expect(result.fragments.filter((f) => f.field === "code")).toEqual([]);
   });
+
+  it.each([
+    ["Module name", "Fictional Systems", "II"],
+    ["Module name", "Fictional Systems", "and Models"],
+    ["Module name", "Fictional Systems", "Laboratory"],
+    ["Module name", "Advanced", "Topics 2"],
+    ["Modulname", "Modul", "II"],
+    ["Modulname", "Testmodul", "II"],
+    ["Modulname", "Verteilte Systeme", "und Modelle"],
+    ["Credit points", "4", ""],
+    ["Semester", "Winter", ""],
+    ["Module frequency", "Winter", ""],
+  ])(
+    "closes the whole displaced column %s / %s / %s before citing",
+    async (label, head, tail) => {
+      const [agent, predicate] =
+        label === "Modulname"
+          ? (["MarkerX ist", "der Dozent."] as const)
+          : (["MarkerX will", "teach the module."] as const);
+      const value = [head, tail].filter(Boolean);
+      const first = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        agent,
+      ];
+      const last = [
+        "Qualifikationsziele",
+        predicate,
+        "Leistungspunkte: 4 Leistungspunkte.",
+      ];
+      for (const pages of [
+        [[...first, label, value.join(" "), ...last]],
+        [[...first, label, ...value, ...last]],
+        [
+          [...first, label],
+          [...value, ...last],
+        ],
+        [
+          [...first, label, head],
+          [...value.slice(1), ...last],
+        ],
+      ]) {
+        const { result, text, before, input } = await check(pages);
+        expect(
+          await extractDocument(
+            input("MarkerX", "ChangedPerson"),
+            tuDresdenExtractionProfile,
+          ),
+        ).toEqual(result);
+        expect(JSON.stringify([result, text])).not.toContain(predicate);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.fields).toMatchObject({
+          title: "Testmodul",
+          code: "SYN42",
+          contents: topic[1],
+          learningOutcomes: null,
+          credits: { value: "4", system: "CP" },
+        });
+        expect(
+          result.fragments.filter((f) => f.field === "contents"),
+        ).toMatchObject([
+          {
+            text: topic[1],
+            locator: {
+              page: 1,
+              section: "Inhalte",
+              startOffset: 0,
+              endOffset: 32,
+            },
+          },
+        ]);
+        expect(
+          result.fragments.filter((f) => f.field === "title"),
+        ).toMatchObject([
+          {
+            text: "Testmodul",
+            locator: {
+              page: 1,
+              section: "Modulname",
+              startOffset: 0,
+              endOffset: 9,
+            },
+          },
+        ]);
+      }
+      await check([[agent, label, ...value, predicate]]);
+    },
+  );
+
+  it.each(["Semester", "Frequency"])(
+    "ends the syllabus at a whole displaced column for %s without moving the period",
+    async (label) => {
+      const first = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        `${label}: Winter`,
+      ];
+      const last = [
+        "Credit points: 4",
+        "Qualifikationsziele",
+        "MarkerX will teach the module.",
+      ];
+      for (const pages of [[[...first, ...last]], [first, last]]) {
+        const { result } = await check(pages);
+        expect(result.fields.contents).toBe(topic[1]);
+        expect(result.fields.period).toBe("Winter");
+        expect(
+          result.fragments.filter((f) => f.field === "contents"),
+        ).toMatchObject([
+          {
+            text: topic[1],
+            locator: {
+              page: 1,
+              section: "Inhalte",
+              startOffset: 0,
+              endOffset: 32,
+            },
+          },
+        ]);
+        const startOffset = syllabus.length + 1 + label.length + 2;
+        expect(
+          result.fragments.filter((f) => f.field === "period"),
+        ).toMatchObject([
+          {
+            text: "Winter",
+            locator: {
+              page: 1,
+              section: "Inhalte",
+              startOffset,
+              endOffset: startOffset + 6,
+            },
+          },
+        ]);
+      }
+    },
+  );
+
+  it.each(["except in 2032.", "but only in 2032."])(
+    "guards a qualification after a whole displaced column and a page break %s",
+    async (condition) => {
+      for (const rows of [
+        ["Credit points: 4", condition],
+        ["Credit points: 4", "Qualifikationsziele", condition],
+      ]) {
+        const { result } = await check([
+          [...topic, "Semester: Winter"],
+          [...rows, "Inhalte", "MarkerX teaches this course."],
+        ]);
+        expect(result.fields.period).toBeNull();
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:period:unlocatable_evidence",
+        );
+        expect(result.fragments.filter((f) => f.field === "period")).toEqual(
+          [],
+        );
+      }
+    },
+  );
+
+  it.each(["Credit points: 4", "ECTS: 4"])(
+    "distinguishes the whole displaced column before a complete subject after %s",
+    async (credit) => {
+      for (const extra of [[], ["except in 2032."]]) {
+        const { result } = await check([
+          [
+            "Module frequency: Winter",
+            credit,
+            ...extra,
+            "Inhalte",
+            "MarkerX teaches this course.",
+            ...topic,
+          ],
+        ]);
+        const period = extra.length
+          ? ["Winter", credit, ...extra].join("\n")
+          : "Winter";
+        expect(result.fields.period).toBe(period);
+        expect(result.fields.credits?.value).toBe("4");
+        expect(result.fields.contents).toBe(topic[1]);
+        expect(
+          result.fragments.filter((f) => f.field === "period"),
+        ).toMatchObject([
+          {
+            text: period,
+            locator: {
+              page: 1,
+              section: "Module frequency",
+              startOffset: 0,
+              endOffset: period.length,
+            },
+          },
+        ]);
+      }
+    },
+  );
+
+  it.each(["SYN42", "SYN43"])(
+    "guards the whole displaced column even when a contact interrupts %s",
+    async (code) => {
+      const prefix = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        "MarkerX will",
+        "Module number",
+      ];
+      const contact = "mask@example.test";
+      const end = [
+        code,
+        "Qualifikationsziele",
+        "teach the module.",
+        "Leistungspunkte: 4 Leistungspunkte.",
+      ];
+      for (const pages of [
+        [prefix, [contact, ...end]],
+        [[...prefix, contact], end],
+      ]) {
+        const { result, text, input } = await check(pages);
+        expect(
+          await extractDocument(
+            input("MarkerX", "ChangedPerson"),
+            tuDresdenExtractionProfile,
+          ),
+        ).toEqual(result);
+        expect(JSON.stringify([result, text])).not.toMatch(
+          /mask@example|teach the module/,
+        );
+        expect(result.qualityReport.reasons).toContain(
+          "doubtful:code:multiple_course_codes",
+        );
+        expect(Object.values(result.fields).flat().filter(Boolean)).toEqual([]);
+        expect(result.fragments).toEqual([]);
+      }
+    },
+  );
+
+  it.each(["Inhalte", "Qualifikationsziele"])(
+    "anchors identical titles separated by %s before the whole displaced column",
+    async (heading) => {
+      const { result } = await check([
+        [
+          "Modulnummer: SYN42",
+          "Modulname: Testmodul",
+          "Leistungspunkte: 6 Leistungspunkte.",
+          ...topic,
+          "Modulname: Testmodul",
+          heading,
+          "MarkerX is the responsible lecturer.",
+          ...topic,
+        ],
+      ]);
+      expect(result.fields.title).toBe("Testmodul");
+      expect(result.fragments.filter((f) => f.field === "title")).toMatchObject(
+        [
+          {
+            text: "Testmodul",
+            locator: {
+              page: 1,
+              section: "Modulname",
+              startOffset: 0,
+              endOffset: 9,
+            },
+          },
+        ],
+      );
+      expect(
+        result.fragments.every((f) => !f.text.includes("Testmodul\nTestmodul")),
+      ).toBe(true);
+    },
+  );
 
   it.each(["Fictional Systems", "Numerical Models", "Distributed Algorithms"])(
     "requires a new subject after the complete title %s",

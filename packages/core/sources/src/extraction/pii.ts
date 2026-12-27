@@ -650,10 +650,14 @@ function wrappedNameSuffixes(
       block.push(next);
       i++;
     }
-    let openTitle = false;
+    // Cell membership is independent of permission to keep a value.
+    // A plausible first row need not be the last row of a column.
+    let inCell = false;
     const original = block.flatMap((section, index) => {
       const { id, lines, pdfLineBreaks, heading } = section;
       const previous = sections[blockStart + index - 1];
+      if (section.headingOnPage)
+        inCell = !!heading && !!rules.pdfStaffCell?.test(heading);
       // The first value can follow an empty label on the previous page.
       // An ordinary page continuation is not another declaration.
       const cellHeading =
@@ -684,15 +688,14 @@ function wrappedNameSuffixes(
         : undefined;
       return lines.flatMap((line, index) => {
         if (notices?.has(index)) return [];
+        if (rules.pdfStaffCell?.test(line)) inCell = true;
         const interruption =
           acrossHeadings &&
           rules.pdfStaffInterruption?.(
             line,
             index === 0 ? cellHeading : undefined,
             lines[index - 1] ?? previous?.lines.at(-1),
-            openTitle && !(index === 0 && section.headingOnPage),
           );
-        openTitle = interruption === "candidate";
         return [
           {
             id,
@@ -701,6 +704,7 @@ function wrappedNameSuffixes(
             source: line,
             independent,
             interruption,
+            inCell: acrossHeadings && inCell,
             pair: rules.pdfStaffPair?.(
               line,
               index === 0 && lines.length === 1 ? cellHeading : undefined,
@@ -726,6 +730,11 @@ function wrappedNameSuffixes(
       for (const match of text.matchAll(pattern)) {
         const end = match.index + match[0].length;
         while ((starts[row + 1] ?? Infinity) <= match.index) row++;
+        // The subject expression accepts whitespace. A removed column
+        // before a self-contained attribution cannot itself be its subject.
+        // Only withhold intervening rows between real matched endpoints.
+        while (rows[row]?.line === "" && (starts[row + 1] ?? Infinity) < end)
+          row++;
         // A match ending at the next row's start consumed the separator
         // and can depend on a lookahead into that row.
         const firstRow = rows[row];
@@ -800,14 +809,15 @@ function wrappedNameSuffixes(
       // Supplement the original reading across interleaved columns.
       // Only add redactions. Keep source indices and never project this
       // reading into the document, fields or citations.
-      if (!rows.some(({ interruption }) => interruption)) continue;
-      const reading = rows.filter(({ interruption }) => interruption !== true);
+      if (!rows.some((row) => row.interruption || row.inCell)) continue;
+      const reading = rows.filter(({ interruption }) => !interruption);
       if (reading.length < rows.length) scanRows(reading);
-      // Consecutive title rows can belong to a displaced column. Either
+      // All continuations, including values after a contact or a page
+      // break, stay in the same column until a new heading. Either
       // edge can itself contain the agent or the predicate. Try the four
       // edge readings in linear space, keeping each source position so
       // that a match also withholds every uncertain row inside the gap.
-      const candidate = (i: number) => reading[i]?.interruption === "candidate";
+      const candidate = (i: number) => reading[i]?.inCell;
       if (!reading.some((_, i) => candidate(i))) continue;
       for (const keepFirst of [false, true]) {
         for (const keepLast of [false, true]) {
@@ -1933,7 +1943,14 @@ export function sanitizeDocumentPii(
             const first = priorTitle?.first;
             if (
               first &&
-              priorTitle?.index === sectionIndex - 1 &&
+              // An identical, independently verified title can also
+              // recur after the syllabus. Keep the two source ranges
+              // distinct and cite only the original declaration.
+              (priorTitle?.index === sectionIndex - 1 ||
+                rules.pdfStaffPair?.(
+                  text,
+                  cleanSection.heading ?? undefined,
+                ) === "title") &&
               first.page === cleanSection.page &&
               first.heading === cleanSection.heading &&
               first.text === text
@@ -2114,7 +2131,7 @@ export function sanitizeDocumentPii(
     };
   });
 
-  // A repeated syllabus after an identity row can have the same page,
+  // A repeated syllabus after a metadata row can have the same page,
   // heading and starting offset as its first occurrence. Keep the
   // anchor while consecutive copies share the same literal coordinates.
   if (rules?.pdfStaffPair && rules.pdfAcademicPrefix) {
@@ -2130,7 +2147,9 @@ export function sanitizeDocumentPii(
         rules.pdfAcademicPrefix(section.text, "", "") &&
         previous.lines.length === section.lines.length + 1 &&
         previous.text.startsWith(`${section.text}\n`) &&
-        rules.pdfStaffPair(previous.lines.at(-1) ?? "") === "code"
+        ["code", "period", "credits"].includes(
+          rules.pdfStaffPair(previous.lines.at(-1) ?? "") ?? "",
+        )
       ) {
         const group = repeatedFields.get(previous) ?? [previous];
         group.push(section);

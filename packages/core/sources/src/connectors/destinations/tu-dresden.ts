@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.30";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.31";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -271,10 +271,10 @@ const TEACHING_STATEMENT = new RegExp(
 const ENGLISH_CODE_HEADING = /^Module\s+(?:number|code)\s*:?$/i;
 const CODE_HEADING = /^(?:Modulnummer|Module\s+(?:number|code))\s*:?$/i;
 const INLINE_CODE = /^Module\s+(?:number|code)(?:\s*[:：]\s*|\s+)(.+)$/i;
-// A new identification row also terminates an earlier prose section.
+// A new identification, credit or period row ends an earlier prose section.
 // Use a capture of the original prefix, never a reconstructed citation.
 const BEFORE_IDENTITY =
-  /^((?:(?!(?:Module[ \t]+(?:number|code)(?=[ \t:：])|(?:Credit points(?: and grades)?|ECTS)[ \t]*[:：]))[^\n]+(?:\n|$))*)/i;
+  /^((?:(?!(?:Module[ \t]+(?:number|code)(?=[ \t:：])|(?:Credit points(?: and grades)?|ECTS|Semester|Frequency)[ \t]*[:：]))[^\n]+(?:\n|$))*)/i;
 
 const ENGLISH_TITLE_HEADING = /^Module\s+name\s*:?$/i;
 // When an attribution crosses the title cell, title case alone cannot
@@ -1019,7 +1019,9 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
-    pdfStaffInterruption(line, heading, previous, openTitle) {
+    pdfStaffCell:
+      /^(?:Modul(?:nummer|name)|Module\s+(?:name|number|code|frequency|duration)|Credit(?:s| points)(?: and(?: grades)?)?|Leistungspunkte(?: und Noten)?|ECTS|Semester|Frequency(?: of the)?|Häufigkeit des Moduls|Arbeitsaufwand|Workload|Dauer des Moduls)(?=$|\s*[:：])/iu,
+    pdfStaffInterruption(line, heading, previous) {
       // A column break can insert another field in the middle of a
       // predicate. Even an interrupted identifier can break that scan.
       if (
@@ -1032,12 +1034,6 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
         )
       )
         return true;
-      if (
-        INLINE_TITLE.test(line) ||
-        (heading && TITLE_HEADING.test(heading)) ||
-        (openTitle && /^\p{Lu}[\p{L}\p{M} \p{Dash}]+$/u.test(line))
-      )
-        return "candidate";
       if (!heading) return false;
       if (PERIOD_HEADING.test(heading))
         return TERM_VALUE.test(line) || OFFERING.test(line);

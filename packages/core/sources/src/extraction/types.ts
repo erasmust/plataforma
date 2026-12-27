@@ -362,13 +362,14 @@ export type PiiProfileRules = {
     row: string,
     cellHeading?: string,
   ) => "code" | "title" | "period" | "credits" | null;
+  /** Metadata headings or pair labels starting a whole intervening PDF cell. */
+  pdfStaffCell?: RegExp;
   /** Also scan for staff clauses across interleaved metadata. This never licenses a row. */
   pdfStaffInterruption?: (
     line: string,
     firstRowHeading?: string,
     previous?: string,
-    openTitle?: boolean,
-  ) => boolean | "candidate";
+  ) => boolean;
   /** A section title must still start at its original first row. */
   pdfTitleHeading?: RegExp;
   /** Full, standalone public notice allowed inside an otherwise private PDF section. */

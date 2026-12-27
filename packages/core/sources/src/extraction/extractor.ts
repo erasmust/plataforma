@@ -1046,6 +1046,8 @@ export function checkPdfPeriodEvidence(
       );
       for (const [i, line] of section.lines.entries()) {
         if (!line.trim() || publicRows.has(i)) continue;
+        // A standalone credit pair is not the next substantive clause.
+        if (profile.pii?.pdfStaffPair?.(line) === "credits") continue;
         // A label left without a value after scrubbing a contact is
         // not an intervening statement. An exception label still counts.
         if (/^[^:：]+[:：]$/u.test(line) && !matchesRegex(line, qualifier))
@@ -1099,7 +1101,17 @@ export function checkPdfPeriodEvidence(
         else if (open && !notices.has(row)) continued = true;
       }
       if (open && next) {
-        if (!next.headingOnPage || !retained.has(next.id)) continued = true;
+        // A sole, intact credit pair can close the preceding pair on
+        // either page. The next clause still has to pass the qualifier
+        // check. No row from that page becomes part of the period quote.
+        const separateCredit =
+          next.lines.length === 1 &&
+          next.text === retained.get(next.id)?.text &&
+          profile.pii?.pdfStaffPair?.(next.text) === "credits" &&
+          (!parsed.sections[index + 2] ||
+            parsed.sections[index + 2]?.headingOnPage);
+        if ((!next.headingOnPage && !separateCredit) || !retained.has(next.id))
+          continued = true;
         awaitingClause = "";
       }
     }
