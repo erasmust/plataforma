@@ -20,7 +20,10 @@ import { requestEvidenceReveal } from "../_home/reveal";
 import { type Command, type CommandGroup, searchCommands } from "./commands";
 import {
   ACCOUNT_SECURITY_PATH,
+  isNavItemActive,
   STUDENT_CONTEXT_PATH,
+  STUDENT_HOME_PATH,
+  STUDENT_HOME_REQUEST,
   type StudentNavItem,
 } from "./navigation";
 
@@ -178,6 +181,50 @@ const GROUP_LABEL = {
   secciones: "groupSections",
 } as const satisfies Record<CommandGroup, string>;
 
+export type PaletteCommandRunner = {
+  closeDialog: () => void;
+  locationHref: string;
+  setHash: (hash: string) => void;
+  requestHome: () => boolean;
+  revealEvidence: (sameSelection: boolean) => void;
+  push: (href: string, options: { scroll: boolean }) => void;
+};
+
+/**
+ * Executes a chosen palette command after closing the palette dialog.
+ * Closing first restores native dialog focus to the previously focused
+ * element before any unsaved-changes guard captures its return-focus target.
+ */
+export function runPaletteCommand(
+  command: Pick<Command, "href" | "reveal">,
+  runner: PaletteCommandRunner,
+): "hash" | "cancelled" | "same" | "pushed" {
+  runner.closeDialog();
+  const target = new URL(command.href, runner.locationHref);
+  const here = new URL(runner.locationHref);
+  const sameSelection =
+    target.pathname === here.pathname && target.search === here.search;
+  // A place on this very page (#comprobaciones, a block): just go there.
+  if (sameSelection && target.hash && !command.reveal) {
+    runner.setHash(target.hash);
+    return "hash";
+  }
+  if (
+    !sameSelection &&
+    target.origin === here.origin &&
+    isNavItemActive(target.pathname, STUDENT_HOME_PATH) &&
+    !runner.requestHome()
+  ) {
+    return "cancelled";
+  }
+  if (command.reveal) runner.revealEvidence(sameSelection);
+  if (!sameSelection) {
+    runner.push(command.href, { scroll: !command.reveal });
+    return "pushed";
+  }
+  return "same";
+}
+
 function CommandDialog({
   dialog,
   extra,
@@ -252,18 +299,19 @@ function CommandDialog({
   });
 
   function choose(command: Command) {
-    dialog.current?.close();
-    const target = new URL(command.href, window.location.href);
-    const here = new URL(window.location.href);
-    const sameSelection =
-      target.pathname === here.pathname && target.search === here.search;
-    // A place on this very page (#comprobaciones, a block): just go there.
-    if (sameSelection && target.hash && !command.reveal) {
-      window.location.hash = target.hash;
-      return;
-    }
-    if (command.reveal) requestEvidenceReveal(sameSelection);
-    if (!sameSelection) router.push(command.href, { scroll: !command.reveal });
+    runPaletteCommand(command, {
+      closeDialog: () => dialog.current?.close(),
+      locationHref: window.location.href,
+      setHash: (hash) => {
+        window.location.hash = hash;
+      },
+      requestHome: () =>
+        window.dispatchEvent(
+          new Event(STUDENT_HOME_REQUEST, { cancelable: true }),
+        ),
+      revealEvidence: requestEvidenceReveal,
+      push: (href, options) => router.push(href, options),
+    });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
