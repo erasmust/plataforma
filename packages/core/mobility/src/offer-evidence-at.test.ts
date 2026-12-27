@@ -1174,3 +1174,131 @@ it.each(["citation", "code", "title"] as const)(
     }
   },
 );
+
+function separateClaim(role: "citation" | "linkCitation") {
+  const input = precise();
+  const review = at(input.data.ruleReviews, 0);
+  const ref = review[role];
+  if (!ref) throw Error("Missing statement");
+  const sibling = { ...rule, id: "sibling" };
+  input.data.rules = [rule, sibling];
+  input.data.ruleReviews = [review, { ...review, rule: sibling }];
+  input.data.history = {
+    asOf: today,
+    ruleIds: [rule.id, sibling.id],
+    replacements: [],
+  };
+  const head = {
+    ...at(input.latestReviews, 0),
+    captureId: "claim",
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  };
+  const claim = {
+    ...at(input.data.captures, 0),
+    captureId: head.captureId,
+    extractionId: "claim-ext",
+    reviewId: head.id,
+    fragments: [{ field: "section", id: "claim-text", text: ref.sourceQuote }],
+  };
+  review[role] = {
+    ...ref,
+    extractionId: claim.extractionId,
+    fragmentId: "claim-text",
+  };
+  input.data.captures.push(claim);
+  input.latestReviews.push(head);
+  return { input, claim, head };
+}
+
+for (const role of ["citation", "linkCitation"] as const) {
+  for (const outside of ["headless", "distinct", "rejected"]) {
+    it.each([
+      { upper: false, reverse: false },
+      { upper: false, reverse: true },
+      { upper: true, reverse: false },
+      { upper: true, reverse: true },
+    ])(
+      `withholds ${role} when a ${outside} row claims its decision (upper=$upper, reverse=$reverse)`,
+      ({ upper, reverse }) => {
+        const { input, claim, head } = separateClaim(role);
+        const baseline = exactRow(input);
+        expect(baseline.rules).toMatchObject([confirmed, confirmed]);
+        input.data.captures.push({
+          ...claim,
+          captureId: "outside",
+          extractionId: "outside-ext",
+          reviewId: upper ? head.id.toUpperCase() : head.id,
+          reviewDecision: outside === "rejected" ? "rejected" : "published",
+          fragments: [],
+        });
+        if (outside === "distinct")
+          input.latestReviews.push({
+            ...head,
+            captureId: "outside",
+            id: "other",
+          });
+        if (reverse) {
+          input.data.captures.reverse();
+          input.latestReviews.reverse();
+        }
+        const result = exactRow(input);
+        expect(result.entries).toEqual(baseline.entries);
+        expect(result.rules).toEqual([
+          { ...pending, ruleId: rule.id, reason: "unreviewed_source" },
+          baseline.rules[1],
+        ]);
+      },
+    );
+  }
+
+  it.each([false, true])(
+    `withholds the whole offer when ${role} contests its sole annex decision (upper=%s)`,
+    (upper) => {
+      const { input, claim } = separateClaim(role);
+      const annexId = at(input.data.captures, 0).reviewId;
+      const read = () =>
+        inspectOfferEvidenceAtMicros(instantUs, input, [
+          { scope, selection: [] },
+        ]);
+      expect(read()).toMatchObject({
+        rows: [{ status: "ready", entries: [], rules: [confirmed, confirmed] }],
+      });
+      claim.reviewId = upper ? annexId.toUpperCase() : annexId;
+      for (let order = 0; order < 2; order++) {
+        const result = read();
+        if (result.status !== "inspected") throw Error(result.status);
+        expect(result.rows).toEqual([
+          { ...pending, reason: "unreviewed_source" },
+        ]);
+        expect(result.rows[0]).not.toHaveProperty("rules");
+        input.data.captures.reverse();
+        input.latestReviews.reverse();
+      }
+    },
+  );
+}
+
+it("keeps coherent extractions and unrelated withdrawals without inferring missing decision IDs", () => {
+  const input = precise();
+  const baseline = exactRow(input);
+  const a = at(input.data.captures, 1);
+  const extra = { ...a, extractionId: "extra", fragments: [] };
+  const outside = {
+    ...extra,
+    captureId: "outside",
+    extractionId: "outside-ext",
+  };
+  for (const reviewId of [null, "withdrawn"]) {
+    const other = { ...outside, reviewId, reviewDecision: "rejected" as const };
+    const captures = [...input.data.captures, extra, other];
+    expect(exactRow({ ...input, data: { ...input.data, captures } })).toEqual(
+      baseline,
+    );
+  }
+  const captures = input.data.captures.map((row) =>
+    row === a ? { ...row, reviewId: null } : row,
+  );
+  expect(
+    exactRow({ ...input, data: { ...input.data, captures } }).entries,
+  ).toMatchObject([{ result: pending, teaching: null }, { result: confirmed }]);
+});

@@ -264,8 +264,8 @@ test.describe("student origin course selector (M6-13, #221)", () => {
       );
 
       await page.setViewportSize({ width: 1440, height: 900 });
-      const email = newEmail("courses-flow");
-      await signUpAndVerify(page, email, "CursosTest!2026");
+      const email = newEmail();
+      await signUpAndVerify(page, email);
 
       // Create saved profile directly via API (representing an existing profile).
       const putRes = await page.request.put("/api/estudiante/contexto", {
@@ -489,7 +489,20 @@ test.describe("student origin course selector (M6-13, #221)", () => {
       expect(afterConflict.originCourseIds).toHaveLength(2);
 
       // Reload fresh data, empty selection -> requires confirmation -> returns Inicio to step 2.
-      await page.reload();
+      const [prompt] = await Promise.all([
+        page.waitForEvent("dialog"),
+        page.evaluate(() =>
+          window.setTimeout(() => window.location.reload(), 0),
+        ),
+      ]);
+      expect(prompt.type()).toBe("beforeunload");
+      await Promise.all([
+        page.waitForEvent(
+          "framenavigated",
+          (frame) => frame === page.mainFrame(),
+        ),
+        prompt.accept(),
+      ]);
       await page
         .getByRole("checkbox", { name: /Álgebra para Datos/ })
         .uncheck();
@@ -516,11 +529,7 @@ test.describe("student origin course selector (M6-13, #221)", () => {
       await attachRandomAuthIp(otherBrowserCtx);
       const otherPage = await otherBrowserCtx.newPage();
       try {
-        await signUpAndVerify(
-          otherPage,
-          newEmail("courses-other"),
-          "OtroCursos!2026",
-        );
+        await signUpAndVerify(otherPage, newEmail());
         const forbiddenPatch = await otherPage.request.patch(
           `/api/estudiante/contexto/${currentCtx.id}`,
           {
@@ -599,7 +608,7 @@ test.describe("student origin course selector (M6-13, #221)", () => {
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-      await signUpAndVerify(page, newEmail("courses-mobile"), "MovilTest!2026");
+      await signUpAndVerify(page, newEmail());
 
       // 1. Mobile dark mode with one unavailable prior selection + one published course.
       const createRes = await page.request.put("/api/estudiante/contexto", {
