@@ -1,0 +1,483 @@
+import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { associatePlanCourse } from "@ea/catalog";
+import { closeDb } from "@ea/db";
+import { expect, type Page } from "@playwright/test";
+import pg from "pg";
+import { captureJourneyEvidence } from "./evidence.ts";
+import {
+  expectPath,
+  newEmail,
+  signUpAndVerify,
+  test,
+  waitForAnimations,
+} from "./helpers.ts";
+import {
+  ACTOR_TEAM,
+  REGISTRY_URL,
+  saveRecord,
+  seedPublishedCourse,
+} from "./student-catalog-seed.ts";
+
+const PROFILE_API = "/api/estudiante/contexto";
+const COURSES_API = "/api/estudiante/asignaturas";
+
+const VIEWPORTS = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+] as const;
+
+let sql: pg.Pool;
+let suffix: string;
+let institutionId: string;
+let degreeId: string;
+let otherDegreeId: string;
+let courseIds: string[];
+
+const COURSES = [
+  { title: "Redes ficticias", credits: "6 ECTS" },
+  { title: "Taller ficticio", credits: "4.5 ECTS" },
+  { title: "Seminario ficticio", credits: "3 CFU" },
+];
+
+test.beforeAll(async () => {
+  sql = new pg.Pool({
+    connectionString:
+      process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_URL,
+  });
+  suffix = randomUUID().slice(0, 6);
+  institutionId = await saveRecord("institution", {
+    code: `WE-${suffix}`,
+    name: `Universidad Bienvenida ${suffix}`,
+    country: "ES",
+    website: REGISTRY_URL,
+  });
+  await saveRecord("institution", {
+    code: `WN-${suffix}`,
+    name: `Universidad Sin Grados ${suffix}`,
+    country: "ES",
+    website: REGISTRY_URL,
+  });
+  const degree = (name: string) =>
+    saveRecord("degree", {
+      institutionId,
+      centreId: null,
+      name: `${name} ${suffix}`,
+      level: "grado",
+    });
+  degreeId = await degree("Grado Con Asignaturas");
+  otherDegreeId = await degree("Grado Sin Asignaturas");
+  const studyPlanId = await saveRecord("studyPlan", {
+    degreeId,
+    code: `P-${suffix}`,
+    validFrom: "2024-09-01",
+    validUntil: null,
+    previousId: null,
+  });
+  courseIds = [];
+  for (const [index, input] of COURSES.entries()) {
+    const course = await seedPublishedCourse(sql, {
+      ...input,
+      institutionId,
+      code: `W${index}-${suffix}`,
+    });
+    courseIds.push(course.id);
+    await associatePlanCourse(
+      { studyPlanId, courseId: course.id, yearOfStudy: 3 },
+      ACTOR_TEAM,
+    );
+  }
+});
+
+test.afterAll(async () => {
+  await sql.end();
+  await closeDb();
+});
+
+const title = (page: Page, name: string) =>
+  page.getByRole("heading", { name, level: 1 });
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const ticket = (page: Page) =>
+  page.getByRole("complementary", { name: "Resumen de tu movilidad" });
+const course = (page: Page, index: number) =>
+  page.getByRole("checkbox", { name: new RegExp(`W${index}-${suffix}`) });
+
+async function chooseStudies(page: Page, degree = "Grado Con Asignaturas") {
+  await page
+    .getByRole("radio", {
+      name: new RegExp(`Universidad Bienvenida ${suffix}`),
+    })
+    .check();
+  await button(page, "Continuar").click();
+  await page
+    .getByRole("radio", { name: new RegExp(`${degree} ${suffix}`) })
+    .check();
+  await button(page, "Continuar").click();
+  await expect(title(page, "¿Cuándo te ves fuera?")).toBeFocused();
+}
+
+async function storedProfile(page: Page) {
+  const response = await page.request.get(PROFILE_API);
+  expect(response.status()).toBe(200);
+  return (
+    (await response.json()) as { context: Record<string, unknown> | null }
+  ).context;
+}
+
+/** Axe, no sideways scroll and 44 px targets, in both themes. */
+async function checkScreen(page: Page) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await waitForAnimations(page);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => n.target.join(" ")),
+      })),
+      colorScheme,
+    ).toEqual([]);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  const small = await page
+    .locator("main form")
+    .locator("label:has(input), button, select, summary")
+    .evaluateAll((nodes) =>
+      nodes
+        .map((node) => ({
+          text: node.textContent,
+          height: node.getBoundingClientRect().height,
+        }))
+        .filter(({ height }) => height > 0 && height < 44),
+    );
+  expect(small).toEqual([]);
+}
+
+for (const { name, ...viewport } of VIEWPORTS) {
+  test.describe(`student welcome on a ${name} (M6-26)`, () => {
+    test.use({ viewport });
+
+    test("a new account answers three steps from Inicio, goes back without losing them and lands with its profile saved", async ({
+      page,
+    }, testInfo) => {
+      await signUpAndVerify(page, newEmail());
+      await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+      await expect(page.getByText("Paso 1 de 3")).toBeVisible();
+      await expect(
+        page.getByText("Tus datos académicos mínimos"),
+      ).toBeVisible();
+      // Only universities where there is a degree to choose.
+      await expect(
+        page.getByRole("radio", { name: /Universidad Sin Grados/ }),
+      ).toHaveCount(0);
+      await expect(
+        page
+          .locator("main")
+          .getByRole("link", { name: "Explorar el catálogo" }),
+      ).toHaveAttribute("href", "/catalogo");
+      await checkScreen(page);
+
+      await chooseStudies(page);
+      await expect(page.getByText("Paso 2 de 3")).toBeVisible();
+      await expect(ticket(page)).toContainText(
+        `Grado Con Asignaturas ${suffix}`,
+      );
+      await page.getByRole("radio", { name: "Primer semestre" }).check();
+      await page.getByRole("radio", { name: "Otro curso" }).check();
+      await page.getByLabel("¿Qué curso académico?").fill("2029-30");
+      await page.getByRole("checkbox", { name: "Inglés" }).check();
+      await expect(ticket(page)).toContainText("Primer semestre, 2029/30");
+      await checkScreen(page);
+      if (name === "desktop") {
+        await captureJourneyEvidence(page, testInfo, "student-welcome-when");
+      }
+
+      // «Atrás» and the browser's own Back both keep every answer.
+      await button(page, "Atrás").click();
+      await expect(title(page, "¿Qué estudias?")).toBeFocused();
+      await expect(
+        page.getByRole("radio", { name: /Grado Con Asignaturas/ }),
+      ).toBeChecked();
+      await button(page, "Continuar").click();
+      await expect(
+        page.getByRole("radio", { name: "Primer semestre" }),
+      ).toBeChecked();
+      await button(page, "Continuar").click();
+
+      await expect(title(page, "¿Qué quieres cursar fuera?")).toBeFocused();
+      await expect(page.getByText("Paso 3 de 3")).toBeVisible();
+      await course(page, 0).check();
+      await course(page, 1).check();
+      await expect(ticket(page)).toContainText("10,5 ECTS");
+      // Credits of another system stay apart.
+      await course(page, 2).check();
+      await expect(ticket(page)).toContainText("10,5 ECTS");
+      await expect(ticket(page)).toContainText("3 CFU");
+      await expect(ticket(page)).not.toContainText("13,5");
+      await course(page, 2).uncheck();
+      await checkScreen(page);
+
+      await page.goBack();
+      await expect(title(page, "¿Cuándo te ves fuera?")).toBeVisible();
+      await expect(page.getByLabel("¿Qué curso académico?")).toHaveValue(
+        "2029-30",
+      );
+      await page.goForward();
+      await expect(course(page, 0)).toBeChecked();
+      await expect(course(page, 1)).toBeChecked();
+
+      // Nothing is stored until the end, on the server or in the browser.
+      expect(await storedProfile(page)).toBeNull();
+      expect(
+        await page.evaluate(() =>
+          JSON.stringify({ ...localStorage, ...sessionStorage }),
+        ),
+      ).not.toContain(degreeId);
+
+      // A failure keeps the answers and the same button saves them.
+      let failures = 1;
+      await page.route(`**${PROFILE_API}`, async (route) => {
+        if (route.request().method() === "PUT" && failures-- > 0) {
+          await route.fulfill({ status: 500, json: { error: "server_error" } });
+          return;
+        }
+        await route.continue();
+      });
+      await button(page, "Terminar").click();
+      const alert = page.locator("main").getByRole("alert");
+      await expect(alert).toContainText("Tus respuestas siguen aquí");
+      await expect(alert).toBeFocused();
+      await expect(course(page, 0)).toBeChecked();
+
+      await button(page, "Terminar").click();
+      await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
+      await expect(title(page, "Explora tus destinos")).toBeVisible();
+      await expect(
+        page.locator('main [role="status"][data-slot="alert"]'),
+      ).toContainText("Hemos guardado tu perfil.");
+      expect(await storedProfile(page)).toMatchObject({
+        institutionId,
+        degreeId,
+        period: "S1",
+        academicYear: "2029-30",
+        languages: ["Inglés"],
+        originCourseIds: [courseIds[0], courseIds[1]],
+      });
+
+      // The welcome is over: neither Back nor its address bring it again.
+      await page.goBack();
+      await expect(title(page, "Explora tus destinos")).toBeVisible();
+      await page.goto("/estudiante/contexto?paso=cuando");
+      await expect(title(page, "Mi perfil")).toBeVisible();
+    });
+
+    test("the courses can wait", async ({ page }) => {
+      await signUpAndVerify(page, newEmail());
+      await chooseStudies(page);
+      await page.getByRole("radio", { name: "Curso completo" }).check();
+      await button(page, "Continuar").click();
+      await expect(course(page, 0)).toBeVisible();
+      await button(page, "Lo haré luego").click();
+      await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
+      await expect(title(page, "Elige tus asignaturas")).toBeVisible();
+      expect(await storedProfile(page)).toMatchObject({
+        period: "anual",
+        academicYear: null,
+        languages: [],
+        originCourseIds: [],
+      });
+    });
+
+    test("a degree without published courses says so and still saves the profile", async ({
+      page,
+    }) => {
+      await signUpAndVerify(page, newEmail());
+      await chooseStudies(page, "Grado Sin Asignaturas");
+      await page.getByRole("radio", { name: "Segundo semestre" }).check();
+      await button(page, "Continuar").click();
+      await expect(
+        page.getByRole("heading", {
+          name: "Todavía no hay asignaturas publicadas para tu grado",
+        }),
+      ).toBeVisible();
+      await checkScreen(page);
+      await button(page, "Lo haré luego").click();
+      await expect(title(page, "Tu perfil está guardado")).toBeVisible();
+    });
+  });
+}
+
+test("the welcome works with the keyboard alone, without motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signUpAndVerify(page, newEmail());
+  await page
+    .getByRole("radio", {
+      name: new RegExp(`Universidad Bienvenida ${suffix}`),
+    })
+    .focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await expect(title(page, "¿Qué estudias?")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByRole("radio", { name: /Grado Con Asignaturas/ }),
+  ).toBeChecked();
+  await page.keyboard.press("Enter");
+  await expect(title(page, "¿Cuándo te ves fuera?")).toBeFocused();
+
+  // Without a period it says what is missing and moves there.
+  await button(page, "Continuar").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "Elige un semestre o el curso completo",
+  );
+  await expect(
+    page.getByRole("radio", { name: "Primer semestre" }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("radio", { name: "Segundo semestre" }),
+  ).toBeChecked();
+  await page.keyboard.press("Enter");
+  await expect(title(page, "¿Qué quieres cursar fuera?")).toBeFocused();
+  await expect(course(page, 0)).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await expect(button(page, "Terminar")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(title(page, "Explora tus destinos")).toBeVisible();
+});
+
+test("changing the degree drops the courses it does not have, and says it", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await button(page, "Continuar").click();
+  await course(page, 0).check();
+  await button(page, "Atrás").click();
+  await button(page, "Atrás").click();
+  await page.getByRole("radio", { name: /Grado Sin Asignaturas/ }).check();
+  await button(page, "Continuar").click();
+  await button(page, "Continuar").click();
+  await expect(page.getByText("Hemos quitado 1 asignatura")).toBeVisible();
+  await button(page, "Lo haré luego").click();
+  await expect(page).toHaveURL(/perfil=guardado$/);
+  expect(await storedProfile(page)).toMatchObject({
+    degreeId: otherDegreeId,
+    originCourseIds: [],
+  });
+});
+
+test("courses that do not load can be asked again", async ({ page }) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  let failures = 1;
+  await page.route(`**${COURSES_API}?**`, async (route) => {
+    if (failures-- > 0) await route.abort();
+    else await route.continue();
+  });
+  await button(page, "Continuar").click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "No hemos podido cargar las asignaturas",
+  );
+  await button(page, "Volver a intentarlo").click();
+  await expect(course(page, 0)).toBeVisible();
+});
+
+test("a profile created in another tab is not overwritten", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await button(page, "Continuar").click();
+  const other = await page.request.put(PROFILE_API, {
+    data: {
+      institutionId,
+      degreeId: otherDegreeId,
+      studyPlanId: null,
+      planCohortId: null,
+      academicYear: null,
+      period: "S2",
+      languages: [],
+      originCourseIds: [],
+    },
+  });
+  expect(other.status()).toBe(201);
+  await button(page, "Lo haré luego").click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "cambiaron en otra pestaña",
+  );
+  expect(await storedProfile(page)).toMatchObject({
+    degreeId: otherDegreeId,
+    period: "S2",
+  });
+  await button(page, "Recargar datos").click();
+  await expect(title(page, "Tu perfil está guardado")).toBeVisible();
+});
+
+test("other addresses are not taken over by the welcome", async ({ page }) => {
+  await signUpAndVerify(page, newEmail());
+  // An address cannot skip the questions, and a reload starts them again.
+  await page.goto("/estudiante?paso=asignaturas");
+  await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+  await page.goto("/estudiante/contexto");
+  await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+  for (const path of ["/estudiante/asignaturas", "/catalogo"]) {
+    await page.goto(path);
+    await expectPath(page, path);
+    await expect(title(page, "¿Dónde estudias?")).toHaveCount(0);
+  }
+});
+
+test("the courses of the welcome need a student and coherent studies", async ({
+  page,
+}) => {
+  const query = (values: Record<string, string>) =>
+    `${COURSES_API}?${new URLSearchParams(values)}`;
+  const valid = { institutionId, degreeId };
+  expect((await page.request.get(query(valid))).status()).toBe(401);
+
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  const response = await page.request.get(query(valid));
+  expect(response.status()).toBe(200);
+  const { courses } = (await response.json()) as {
+    courses: { courseId: string }[];
+  };
+  expect(courses.map((entry) => entry.courseId).sort()).toEqual(
+    [...courseIds].sort(),
+  );
+  for (const [values, error] of [
+    [{ institutionId, degreeId: "x" }, "invalid"],
+    [{ ...valid, academicYear: "2029-31" }, "invalid"],
+    [{ ...valid, institutionId: randomUUID() }, "reference"],
+    [{ ...valid, studyPlanId: randomUUID() }, "reference"],
+  ] as const) {
+    const rejected = await page.request.get(query(values));
+    expect(rejected.status()).toBe(400);
+    expect(await rejected.json()).toEqual({ error });
+  }
+
+  // Without the student role there is no access, even with a session.
+  await sql.query(
+    `UPDATE identity.membership SET revoked_at = now()
+     WHERE user_id = (SELECT id FROM identity."user" WHERE email = $1)`,
+    [email],
+  );
+  expect((await page.request.get(query(valid))).status()).toBe(403);
+});
