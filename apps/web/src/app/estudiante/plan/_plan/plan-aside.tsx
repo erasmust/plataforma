@@ -148,7 +148,11 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           </div>
         </>
       )}
-      {course.credits !== null || block ? (
+      {course.ambiguous ? (
+        <p className="mt-5 border-t pt-3 text-sm text-pretty">
+          {t("ambiguous")}
+        </p>
+      ) : course.credits !== null || block ? (
         <div className="mt-5">
           <JoinByHand
             key={course.key}

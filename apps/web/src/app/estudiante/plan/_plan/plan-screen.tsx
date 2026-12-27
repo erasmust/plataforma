@@ -152,7 +152,7 @@ export async function PlanScreen({
               className="mt-[18px] grid auto-cols-fr grid-flow-col gap-1"
             >
               {view.origins
-                .filter((o) => !o.outside)
+                .filter((o) => !o.outside && !o.otherEdition)
                 .map((o) => (
                   <span
                     key={o.key}

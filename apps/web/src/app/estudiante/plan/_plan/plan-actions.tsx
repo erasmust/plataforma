@@ -53,6 +53,7 @@ type Message =
         | "alreadyJoined"
         | "conflict"
         | "notReady"
+        | "ambiguous"
         | "error";
     };
 
@@ -215,9 +216,16 @@ export function PlanActions({
         .flatMap((b) => b.originItems)
         .find((i) => itemKey(i) === originKey);
     if (!origin) return;
-    const { blocks, moved } = joinByHand(now.blocks, origin, destination, () =>
-      crypto.randomUUID(),
+    const { blocks, moved, ambiguous } = joinByHand(
+      now.blocks,
+      origin,
+      destination,
+      () => crypto.randomUUID(),
     );
+    if (ambiguous) {
+      setMessage({ kind: "ambiguous" });
+      return;
+    }
     void save(
       {
         blocks,
@@ -243,6 +251,8 @@ export function PlanActions({
         .flatMap((b) => b.destinationItems)
         .find((i) => itemKey(i) === destinationKey);
     if (destination) joinCourses(originKey, destination);
+    // Only the card of another edition has a key that names no course.
+    else setMessage({ kind: "ambiguous" });
   };
 
   const remove: Actions["remove"] = (blockId) => {

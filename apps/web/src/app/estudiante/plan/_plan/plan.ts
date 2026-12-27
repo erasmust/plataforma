@@ -61,6 +61,10 @@ export type PlanOrigin = {
   system: string | null;
   /** In the draft, but no longer among the chosen courses. */
   outside: boolean;
+  /** Another edition of a course that already has its card. */
+  otherEdition: boolean;
+  /** In the draft more than once: it cannot be joined to anything else. */
+  ambiguous: boolean;
   blockId: string | null;
   status: PlanStatus | null;
   /** Null once joined, unless that evaluation no longer holds. */
@@ -73,6 +77,7 @@ export type PlanOrigin = {
 
 export type PlanDestination = PlanCourse & {
   blockId: string | null;
+  ambiguous: boolean;
   /** Analysis blocks that propose it, while it is not joined. */
   suggestedBy: string[];
   /** The selected course is joined to it, or could be. */
@@ -204,20 +209,58 @@ export function outdatedBlocks(
     .map((b) => b.id);
 }
 
+type Card = {
+  key: string;
+  item: ProposalBlock["originItems"][number];
+  block: ProposalBlock;
+  otherEdition: boolean;
+  ambiguous: boolean;
+};
+
+/**
+ * One card for each stored course. The same one may be in two blocks, in two
+ * editions: the one in use keeps the key of the course and the others get
+ * their own, so that none is hidden.
+ */
+function cardsOf(
+  blocks: readonly ProposalBlock[],
+  side: "originItems" | "destinationItems",
+  inUse: ReadonlySet<string>,
+): Card[] {
+  const placed = blocks.flatMap((block) =>
+    block[side].map((item, i) => ({ block, item, i })),
+  );
+  const byCourse = new Map<string, typeof placed>();
+  for (const p of placed) {
+    const course = itemKey(p.item);
+    byCourse.set(course, [...(byCourse.get(course) ?? []), p]);
+  }
+  return placed.map((p) => {
+    const course = itemKey(p.item);
+    const all = byCourse.get(course) ?? [p];
+    const main =
+      all.find((o) => o.item.editionId && inUse.has(o.item.editionId)) ??
+      all[0];
+    return {
+      key: p === main ? course : `${course}@${p.block.id}.${p.i}`,
+      item: p.item,
+      block: p.block,
+      otherEdition: p !== main,
+      ambiguous: all.length > 1,
+    };
+  });
+}
+
 const sum = (amounts: readonly string[]) =>
   amounts.length ? sumExactCredits(amounts) : "0";
 
 export function planView(input: PlanInput): PlanView {
   const { blocks, analysis, selection, inUse } = input;
   const editionById = new Map(input.editions.map((e) => [e.editionId, e]));
-  const blockOfOrigin = new Map<string, ProposalBlock>();
-  const blockOfDestination = new Map<string, ProposalBlock>();
-  for (const block of blocks) {
-    for (const item of block.originItems)
-      blockOfOrigin.set(itemKey(item), block);
-    for (const item of block.destinationItems)
-      blockOfDestination.set(itemKey(item), block);
-  }
+  const originCards = cardsOf(blocks, "originItems", inUse);
+  const destinationCards = cardsOf(blocks, "destinationItems", inUse);
+  const originCard = new Map(originCards.map((c) => [c.key, c]));
+  const joinedDestinations = new Set(destinationCards.map((c) => c.key));
   const courseOf = (editionId: string) => editionById.get(editionId)?.courseId;
   const outdated = outdatedBlocks(blocks, input);
   const statusOf = (block: ProposalBlock): PlanStatus =>
@@ -249,10 +292,10 @@ export function planView(input: PlanInput): PlanView {
     (b) =>
       b.originCourseEditionIds.every((id) => {
         const course = courseOf(id) ?? "";
-        return chosen.has(course) && !blockOfOrigin.has(course);
+        return chosen.has(course) && !originCard.has(course);
       }) &&
       b.destinationCourseEditionIds.every(
-        (id) => !blockOfDestination.has(courseOf(id) ?? ""),
+        (id) => !joinedDestinations.has(courseOf(id) ?? ""),
       ),
   );
   const offerFor = new Map(
@@ -270,22 +313,22 @@ export function planView(input: PlanInput): PlanView {
       credits: c.credits,
       system: c.system,
       outside: false,
+      otherEdition: false,
     })),
-    ...blocks.flatMap((b) =>
-      b.originItems
-        .filter((i) => !chosen.has(itemKey(i)))
-        .map((i) => ({
-          key: itemKey(i),
-          title: i.title,
-          credits: i.creditsValue,
-          system: i.creditsSystem,
-          outside: true,
-        })),
-    ),
+    ...originCards
+      .filter((c) => !chosen.has(c.key))
+      .map(({ key, item, otherEdition }) => ({
+        key,
+        title: item.title,
+        credits: item.creditsValue,
+        system: item.creditsSystem,
+        outside: !chosen.has(itemKey(item)),
+        otherEdition,
+      })),
   ];
   const selected =
     base.find((c) => c.key === input.selected)?.key ??
-    base.find((c) => !blockOfOrigin.has(c.key))?.key ??
+    base.find((c) => !originCard.has(c.key))?.key ??
     base[0]?.key ??
     null;
 
@@ -329,11 +372,13 @@ export function planView(input: PlanInput): PlanView {
   };
 
   const origins = base.map((c): PlanOrigin => {
-    const block = blockOfOrigin.get(c.key);
+    const card = originCard.get(c.key);
+    const block = card?.block;
     const status = block ? statusOf(block) : null;
     const offer = block ? undefined : offerFor.get(c.key);
     return {
       ...c,
+      ambiguous: card?.ambiguous ?? false,
       blockId: block?.id ?? null,
       status,
       reason: block && status !== "desactualizada" ? null : reasonOf(c),
@@ -351,13 +396,14 @@ export function planView(input: PlanInput): PlanView {
     };
   });
 
-  const selectedBlock = selected ? blockOfOrigin.get(selected) : undefined;
+  const selectedBlock = selected ? originCard.get(selected)?.block : undefined;
   const selectedOffer = selected ? offerFor.get(selected) : undefined;
   const destinations = new Map<string, PlanDestination>();
   for (const origin of origins) {
-    const block = blockOfOrigin.get(origin.key);
-    for (const item of block?.destinationItems ?? []) {
-      const key = itemKey(item);
+    const block = originCard.get(origin.key)?.block;
+    for (const { key, item, ambiguous } of destinationCards.filter(
+      (c) => c.block === block,
+    )) {
       if (destinations.has(key)) continue;
       const edition = item.editionId
         ? editionById.get(item.editionId)
@@ -370,6 +416,7 @@ export function planView(input: PlanInput): PlanView {
         languages: edition?.languages ?? null,
         period: item.period,
         blockId: block?.id ?? null,
+        ambiguous,
         suggestedBy: [],
         selected: block?.id === selectedBlock?.id,
         href: origin.href,
@@ -400,6 +447,7 @@ export function planView(input: PlanInput): PlanView {
         languages: edition.languages,
         period: edition.periodNormalized,
         blockId: null,
+        ambiguous: false,
         suggestedBy: [offer.id],
         selected: offer.id === selectedOffer?.id,
         href: origin.href,
@@ -413,14 +461,16 @@ export function planView(input: PlanInput): PlanView {
       0,
     );
     // Width only: a block is accepted whole, whatever the share of each pair.
-    return block.originItems.flatMap((from) =>
-      block.destinationItems.map((to) => ({
-        key: `${itemKey(from)}:${itemKey(to)}`,
-        from: itemKey(from),
-        to: itemKey(to),
+    const own = (c: Card) => c.block === block;
+    return originCards.filter(own).flatMap((from) =>
+      destinationCards.filter(own).map((to) => ({
+        key: `${from.key}:${to.key}`,
+        from: from.key,
+        to: to.key,
         credits:
           total > 0
-            ? (Number(from.creditsValue) * Number(to.creditsValue)) / total
+            ? (Number(from.item.creditsValue) * Number(to.item.creditsValue)) /
+              total
             : 0,
         status: statusOf(block),
         selected: block.id === selectedBlock?.id,
@@ -432,7 +482,7 @@ export function planView(input: PlanInput): PlanView {
     origins,
     destinations: beside([...destinations.values()], origins),
     ribbons,
-    credits: creditsOf(origins.filter((o) => !o.outside)),
+    credits: creditsOf(origins.filter((o) => !o.outside && !o.otherEdition)),
     destinationCredits: destinationCreditsOf(blocks),
     loose: origins.filter((o) => !o.outside && !o.blockId).length,
     completion: together(free).map((b) => b.id),

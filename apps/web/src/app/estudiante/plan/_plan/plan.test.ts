@@ -325,6 +325,60 @@ describe("planView, what no longer holds", () => {
   });
 });
 
+describe("two editions of one course", () => {
+  const twice = [
+    block("1", [item("a", { editionId: "e-a0" })], [item("x")]),
+    block("2", [item("a")], [item("y")]),
+  ];
+
+  it("shows both blocks and counts the course once", () => {
+    const view = planView(input({ blocks: twice }));
+    expect(view.origins.filter((o) => o.blockId).map((o) => o.blockId)).toEqual(
+      ["2", "1"],
+    );
+    expect(new Set(view.origins.map((o) => o.key)).size).toBe(4);
+    expect(view.destinations.map((d) => d.key).sort()).toEqual(["x", "y"]);
+    expect(new Set(view.ribbons.map((r) => r.from)).size).toBe(2);
+    expect(view.credits).toMatchObject({ joined: "6", total: "18" });
+    expect(view.loose).toBe(2);
+    expect(view.origins.map((o) => o.ambiguous)).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("shows both editions of a course of the destination", () => {
+    const view = planView(
+      input({
+        blocks: [
+          block("1", [item("a")], [item("x", { editionId: "e-x0" })]),
+          block("2", [item("b")], [item("x")]),
+        ],
+      }),
+    );
+    const joined = view.destinations.filter((d) => d.blockId);
+    expect(joined.map((d) => d.blockId).sort()).toEqual(["1", "2"]);
+    expect(joined.every((d) => d.ambiguous)).toBe(true);
+  });
+
+  it("does not join while it is ambiguous, so neither edition is lost", () => {
+    const id = () => "nuevo";
+    expect(joinByHand(twice, item("a"), item("z"), id)).toEqual({
+      blocks: twice,
+      moved: null,
+      ambiguous: true,
+    });
+    // Also when it is another course what would bring both together.
+    const blocks = [
+      block("1", [item("a", { editionId: "e-a0" }), item("b")], [item("x")]),
+      block("2", [item("a"), item("c")], [item("y")]),
+    ];
+    expect(joinByHand(blocks, item("b"), item("y"), id).ambiguous).toBe(true);
+  });
+});
+
 describe("joinByHand", () => {
   const id = () => "nuevo";
 
