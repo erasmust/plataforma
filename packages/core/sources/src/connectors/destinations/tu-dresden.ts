@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.31";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.32";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -1242,7 +1242,12 @@ async function normalizeTuDresdenPdf(bytes: Uint8Array) {
         !text ||
           sanitized.interruptedPdfContact ||
           document.ambiguousNameBoundary ||
-          checkPdfPeriodEvidence(parsed, document, profile)?.partial ||
+          checkPdfPeriodEvidence(
+            parsed,
+            document,
+            profile,
+            sanitized.pdfLanguageSources?.sections,
+          )?.partial ||
           (profile.selectPdfLanguageDeclarations &&
             resolvePdfLanguages(
               parsed,

@@ -652,12 +652,13 @@ function wrappedNameSuffixes(
     }
     // Cell membership is independent of permission to keep a value.
     // A plausible first row need not be the last row of a column.
-    let inCell = false;
+    let cell = 0;
+    let column = 0;
     const original = block.flatMap((section, index) => {
       const { id, lines, pdfLineBreaks, heading } = section;
       const previous = sections[blockStart + index - 1];
       if (section.headingOnPage)
-        inCell = !!heading && !!rules.pdfStaffCell?.test(heading);
+        cell = heading && rules.pdfStaffCell?.test(heading) ? ++column : 0;
       // The first value can follow an empty label on the previous page.
       // An ordinary page continuation is not another declaration.
       const cellHeading =
@@ -688,7 +689,7 @@ function wrappedNameSuffixes(
         : undefined;
       return lines.flatMap((line, index) => {
         if (notices?.has(index)) return [];
-        if (rules.pdfStaffCell?.test(line)) inCell = true;
+        if (rules.pdfStaffCell?.test(line)) cell = ++column;
         const interruption =
           acrossHeadings &&
           rules.pdfStaffInterruption?.(
@@ -704,7 +705,7 @@ function wrappedNameSuffixes(
             source: line,
             independent,
             interruption,
-            inCell: acrossHeadings && inCell,
+            cell: acrossHeadings ? cell : 0,
             pair: rules.pdfStaffPair?.(
               line,
               index === 0 && lines.length === 1 ? cellHeading : undefined,
@@ -809,30 +810,23 @@ function wrappedNameSuffixes(
       // Supplement the original reading across interleaved columns.
       // Only add redactions. Keep source indices and never project this
       // reading into the document, fields or citations.
-      if (!rows.some((row) => row.interruption || row.inCell)) continue;
+      if (!rows.some((row) => row.interruption || row.cell)) continue;
       const reading = rows.filter(({ interruption }) => !interruption);
       if (reading.length < rows.length) scanRows(reading);
-      // All continuations, including values after a contact or a page
-      // break, stay in the same column until a new heading. Either
-      // edge can itself contain the agent or the predicate. Try the four
-      // edge readings in linear space, keeping each source position so
-      // that a match also withholds every uncertain row inside the gap.
-      const candidate = (i: number) => reading[i]?.inCell;
-      if (!reading.some((_, i) => candidate(i))) continue;
-      for (const keepFirst of [false, true]) {
-        for (const keepLast of [false, true]) {
-          let skipped = false;
-          const projection = reading.map((row, i) => {
-            if (
-              !candidate(i) ||
-              (keepFirst && !candidate(i - 1)) ||
-              (keepLast && !candidate(i + 1))
-            )
-              return row;
-            skipped = true;
-            return { ...row, line: "" };
-          });
-          if (skipped) scanRows(projection);
+      // A printed label can interrupt a clause at any word. The agent
+      // before it and the predicate after it may each occupy several rows.
+      // Keep every row of the two ends and test the attribution grammar
+      // at each possible return from the displaced column. A blank row
+      // still has its original location for withholding, never for quoting.
+      for (let first = 1; first < reading.length; first++) {
+        const cell = reading[first]?.cell;
+        if (!cell || reading[first - 1]?.cell === cell) continue;
+        const projection = reading.slice();
+        for (let last = first; last + 1 < reading.length; last++) {
+          const omitted = reading[last];
+          if (!omitted?.cell) break;
+          projection[last] = { ...omitted, line: "" };
+          scanRows(projection);
         }
       }
     }
@@ -2135,28 +2129,28 @@ export function sanitizeDocumentPii(
   // heading and starting offset as its first occurrence. Keep the
   // anchor while consecutive copies share the same literal coordinates.
   if (rules?.pdfStaffPair && rules.pdfAcademicPrefix) {
-    let previous: StructuredSection | undefined;
+    const anchors = new Map<string, StructuredSection>();
     for (const section of cleanSections) {
-      if (!section.text) continue;
+      if (!section.text || !section.heading) continue;
+      const previous = anchors.get(section.heading);
       if (
         previous &&
-        section.heading &&
-        previous.heading === section.heading &&
         previous.page === section.page &&
         !section.pairs.length &&
         rules.pdfAcademicPrefix(section.text, "", "") &&
-        previous.lines.length === section.lines.length + 1 &&
-        previous.text.startsWith(`${section.text}\n`) &&
-        ["code", "period", "credits"].includes(
-          rules.pdfStaffPair(previous.lines.at(-1) ?? "") ?? "",
-        )
+        (previous.text === section.text ||
+          (previous.text.startsWith(`${section.text}\n`) &&
+            ["code", "period", "credits"].includes(
+              rules.pdfStaffPair(previous.lines[section.lines.length] ?? "") ??
+                "",
+            )))
       ) {
         const group = repeatedFields.get(previous) ?? [previous];
         group.push(section);
         repeatedFields.set(previous, group);
         continue;
       }
-      previous = section;
+      anchors.set(section.heading, section);
     }
   }
 

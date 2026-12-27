@@ -1022,12 +1022,15 @@ export function checkPdfPeriodEvidence(
   parsed: StructuredDocument,
   clean: StructuredDocument,
   profile: ConnectorExtractionProfile,
+  // Grouping identical coordinates for citation does not remove a section.
+  sourceSections: readonly StructuredSection[] = clean.sections,
 ) {
   const pattern = profile.pdfPeriodEvidence?.heading;
   if (!pattern || parsed.format !== "pdf") return;
-  const retained = new Map(clean.sections.map((s) => [s.id, s]));
+  const retained = new Map(sourceSections.map((s) => [s.id, s]));
   const interrupted = new Set<StructuredSection>();
   const qualifier = profile.pdfPeriodEvidence?.continuation;
+  const creditContinuations = new Set<string>();
   let continued = false;
   // Only the opening of the next substantive clause can qualify
   // a period. A two-word qualifier can occupy two physical rows.
@@ -1079,6 +1082,14 @@ export function checkPdfPeriodEvidence(
         )
         .map(({ label }) => label),
     );
+    const separateCredit =
+      next &&
+      !next.headingOnPage &&
+      next.lines.length === 1 &&
+      next.text === retained.get(next.id)?.text &&
+      profile.pii?.pdfStaffPair?.(next.text) === "credits" &&
+      (!parsed.sections[index + 2] ||
+        parsed.sections[index + 2]?.headingOnPage);
     if (periodLabels.size) {
       // An unknown label can itself be a condition ("Except: ...").
       const labels = new Set(
@@ -1097,6 +1108,9 @@ export function checkPdfPeriodEvidence(
       for (const [row, line] of original.lines.entries()) {
         const colon = line.indexOf(":");
         const label = colon > 0 ? line.slice(0, colon).trim() : "";
+        // A credit pair has its own citation, not authority to terminate
+        // a period. Check the following clause on this page as well.
+        if (open && profile.pii?.pdfStaffPair?.(line) === "credits") continue;
         if (labels.has(label)) open = periodLabels.has(label);
         else if (open && !notices.has(row)) continued = true;
       }
@@ -1104,19 +1118,17 @@ export function checkPdfPeriodEvidence(
         // A sole, intact credit pair can close the preceding pair on
         // either page. The next clause still has to pass the qualifier
         // check. No row from that page becomes part of the period quote.
-        const separateCredit =
-          next.lines.length === 1 &&
-          next.text === retained.get(next.id)?.text &&
-          profile.pii?.pdfStaffPair?.(next.text) === "credits" &&
-          (!parsed.sections[index + 2] ||
-            parsed.sections[index + 2]?.headingOnPage);
         if ((!next.headingOnPage && !separateCredit) || !retained.has(next.id))
           continued = true;
         awaitingClause = "";
       }
     }
     if (!original.heading || !matchesRegex(original.heading, pattern)) continue;
-    if (!section) continue;
+    if (!section || creditContinuations.has(original.id)) continue;
+    // The parser repeats the heading when a page opens with a credit
+    // pair. Keep that pair available to credits, not as another frequency.
+    if (separateCredit && original.headingOnPage && next)
+      creditContinuations.add(next.id);
     awaitingClause = "";
     // A discarded section can swallow the rest of the value even when
     // sanitization did not change a single character of its visible prefix.
@@ -1134,7 +1146,11 @@ export function checkPdfPeriodEvidence(
     // clean per-page fragments, but no single locator covers the value.
     if (!section.headingOnPage) continued = true;
   }
-  return { interrupted, partial: continued || interrupted.size > 0 };
+  return {
+    interrupted,
+    creditContinuations,
+    partial: continued || interrupted.size > 0,
+  };
 }
 
 // A null event records a removed declaration, never its text or row number.
@@ -1371,7 +1387,12 @@ export async function extractDocument(
     profile.pdfRunningTitle,
   );
   const cleanDoc = sanitized.document;
-  const pdfPeriods = checkPdfPeriodEvidence(parsedDoc, cleanDoc, profile);
+  const pdfPeriods = checkPdfPeriodEvidence(
+    parsedDoc,
+    cleanDoc,
+    profile,
+    sanitized.pdfLanguageSources?.sections,
+  );
   const breakdown: PiiRemovalBreakdown = { ...sanitized.breakdown };
 
   const fields: ExtractedFields = {
@@ -1632,6 +1653,14 @@ export async function extractDocument(
           profile,
         );
         evidence = { ...cleanDoc, sections: codeCells.sections };
+      }
+      if (field === "period" && pdfPeriods?.creditContinuations.size) {
+        evidence = {
+          ...evidence,
+          sections: evidence.sections.filter(
+            (section) => !pdfPeriods.creditContinuations.has(section.id),
+          ),
+        };
       }
       const titles = sanitized.pdfTitleStarts;
       if (field === "title" && rule.sectionHeadingPattern && titles) {

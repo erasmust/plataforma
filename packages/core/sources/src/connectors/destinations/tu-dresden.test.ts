@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.31");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.32");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.31");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.32");
   });
 
   it.each([
@@ -7247,6 +7247,213 @@ describe("FU-08 · staff protection after independent evidence", () => {
         ]);
       }
       await check([[agent, label, ...value, predicate]]);
+    },
+  );
+
+  it.each([
+    {
+      agent: "MarkerX will",
+      predicate: "teach the module.",
+      cell: ["Module name", "Fictional Systems", "II"],
+    },
+    {
+      agent: "MarkerX will",
+      predicate: "teach this course.",
+      cell: ["Credit points", "4"],
+    },
+    {
+      agent: "MarkerX will",
+      predicate: "teach the module.",
+      cell: ["ECTS", "4"],
+    },
+    {
+      agent: "MarkerX ist",
+      predicate: "der Dozent.",
+      cell: ["Modulname", "Modul", "II"],
+    },
+    {
+      agent: "MarkerX ist",
+      predicate: "der Dozent.",
+      cell: ["Semester", "Winter"],
+    },
+    {
+      agent: "MarkerX and PrivateX are",
+      predicate: "the responsible lecturers.",
+      cell: ["Module name", "Fictional Systems", "II"],
+    },
+    {
+      agent: "MarkerX hält",
+      predicate: "die Vorlesung.",
+      cell: ["Module number", "SYN42"],
+    },
+  ])(
+    "tracks complete attribution edges through $cell and $predicate",
+    async ({ agent, predicate, cell }) => {
+      const lead = ["Modulnummer: SYN42", "Modulname: Testmodul", ...topic];
+      const end = ["Leistungspunkte: 4 Leistungspunkte."];
+      const words = predicate.split(" ");
+      const subject = agent.split(" ");
+      for (const rows of [
+        [agent, ...cell, predicate],
+        [...subject, ...cell, predicate],
+        [agent, ...cell, ...words],
+        [...subject, ...cell, ...words],
+        [
+          "Modulname",
+          "Modul II",
+          ...subject,
+          ...cell,
+          "Qualifikationsziele",
+          ...words,
+        ],
+        ...words
+          .slice(1)
+          .map((_, i) => [
+            agent,
+            ...cell,
+            words.slice(0, i + 1).join(" "),
+            words.slice(i + 1).join(" "),
+          ]),
+      ]) {
+        const { result, text, input } = await check([
+          [...lead, ...rows, ...end],
+        ]);
+        expect(
+          await extractDocument(
+            input("MarkerX", "ChangedPerson"),
+            tuDresdenExtractionProfile,
+          ),
+        ).toEqual(result);
+        expect(JSON.stringify([result, text])).not.toContain(predicate);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(result.fields).toMatchObject({
+          title: "Testmodul",
+          contents: syllabus,
+          learningOutcomes: null,
+          credits: { value: "4" },
+        });
+        expect(
+          result.fragments.filter((f) => f.field === "contents"),
+        ).toMatchObject([
+          {
+            text: syllabus,
+            locator: {
+              page: 1,
+              section: "Inhalte",
+              startOffset: 0,
+              endOffset: 32,
+            },
+          },
+        ]);
+      }
+      const sequence = [...subject, ...cell, ...words];
+      for (let i = 1; i < sequence.length; i++) {
+        const { result } = await check([
+          [...lead, ...sequence.slice(0, i)],
+          [...sequence.slice(i), ...end],
+        ]);
+        expect(result.fields.title).toBe("Testmodul");
+        expect(result.fields.contents).toBe(syllabus);
+        expect(result.fields.learningOutcomes).toBeNull();
+        expect(result.fields.credits?.value).toBe("4");
+      }
+      await check([[agent, ...cell, ...words]]);
+    },
+  );
+
+  it.each(["Semester", "Frequency", "Module frequency"])(
+    "guards complete attribution edges and period exceptions after %s",
+    async (label) => {
+      const opening = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        `${label}: Winter`,
+      ];
+      const staff = ["Inhalte", "MarkerX teaches this course.", ...topic];
+      for (const credit of ["Credit points: 4", "ECTS: 4"])
+        for (const rest of [
+          [],
+          ["except in 2032."],
+          ["Qualifikationsziele", "except in 2032."],
+          ["Qualifikationsziele", "but only", "in 2032."],
+        ]) {
+          const last = [credit, ...rest, ...staff];
+          for (const pages of [[[...opening, ...last]], [opening, last]]) {
+            const { result } = await check(pages);
+            const citations = result.fragments.filter(
+              (f) => f.field === "period",
+            );
+            if (!rest.length) {
+              expect(result.fields.period).toBe("Winter");
+              expect(citations.map((c) => c.text)).toEqual(["Winter"]);
+            } else if (result.fields.period) {
+              expect(result.fields.period).toContain("2032");
+              expect(citations.map((c) => c.text)).toEqual([
+                result.fields.period,
+              ]);
+            } else {
+              expect(result.qualityReport.reasons).toContain(
+                "doubtful:period:unlocatable_evidence",
+              );
+              expect(citations).toEqual([]);
+            }
+            expect(result.fields.contents).toContain(syllabus);
+            expect(
+              result.fragments.some(
+                (f) =>
+                  f.field === "contents" &&
+                  f.text === syllabus &&
+                  f.locator.page === 1,
+              ),
+            ).toBe(true);
+            expect(result.fields.credits?.value).toBe("4");
+            expect(result.fields.title).toBe("Testmodul");
+          }
+        }
+    },
+  );
+
+  it.each(
+    [
+      [],
+      ["MarkerX is the responsible lecturer."],
+      ["MarkerX", "PrivateX is the lecturer."],
+    ].map((rows) => ({ rows })),
+  )(
+    "anchors period before repeated content and complete attribution edges $rows",
+    async ({ rows }) => {
+      const input = [
+        "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        "Leistungspunkte und Noten: 6 Leistungspunkte",
+        ...topic,
+        "Semester: Winter",
+        ...topic,
+        ...rows,
+        ...(rows.length ? topic : []),
+      ];
+      const result = rows.length
+        ? (await check([input])).result
+        : await extractDocument(
+            { ...source, bytes: buildSyntheticPdf({ pages: [input] }) },
+            tuDresdenExtractionProfile,
+          );
+      expect(result.fields.period).toBe("Winter");
+      expect(
+        result.fragments.filter((f) => f.field === "period"),
+      ).toMatchObject([
+        {
+          text: "Winter",
+          locator: {
+            page: 1,
+            section: "Inhalte",
+            startOffset: 43,
+            endOffset: 49,
+          },
+        },
+      ]);
+      expect(result.fields.contents).toBe(syllabus);
     },
   );
 
