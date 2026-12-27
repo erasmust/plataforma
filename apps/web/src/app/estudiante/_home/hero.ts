@@ -126,14 +126,14 @@ export function resultDetails(
   };
 }
 
-export type NextStepLink =
-  { kind: "internal"; href: string } | { kind: "external"; href: string };
-
 export type NextStepView = {
   rule: NextStep["rule"];
   /** Values for the message of the rule. */
   values: Record<string, string | number>;
-  primary: NextStepLink | null;
+  /** Always a page of the platform: a source is read from its own date. */
+  href: string;
+  /** The step is about another destination, so its button has to name it. */
+  elsewhere: boolean;
   /** The primary action label depends on the rule and, for drafts, on whether one exists. */
   primaryLabel: NextStep["rule"] | "abrir_borrador";
 };
@@ -144,20 +144,21 @@ function homeLink(destinationId: string, courseId?: string): string {
   return `/estudiante?${query.toString()}#evidencia`;
 }
 
-/** Only http(s) sources become links; anything else is shown as text. */
-function safeExternal(url: string): NextStepLink | null {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:"
-      ? { kind: "external", href: parsed.toString() }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
+/** What the button of the home and «Te toca» say, from the same step. */
 export function nextStepView(home: StudentHome): NextStepView {
   const step = home.nextStep;
+  return {
+    ...stepView(home, step),
+    elsewhere:
+      "destinationId" in step &&
+      step.destinationId !== home.focus.destinationId,
+  };
+}
+
+function stepView(
+  home: StudentHome,
+  step: NextStep,
+): Omit<NextStepView, "elsewhere"> {
   const nameOf = (id: string) =>
     home.destinations.find((d) => d.institutionId === id)?.name ?? "";
   const courseOf = (id: string) =>
@@ -170,32 +171,28 @@ export function nextStepView(home: StudentHome): NextStepView {
       return {
         rule: step.rule,
         values: {},
-        primary: { kind: "internal", href: "/estudiante/contexto" },
+        href: "/estudiante/contexto",
         primaryLabel: step.rule,
       };
     case "elegir_asignaturas":
       return {
         rule: step.rule,
         values: {},
-        primary: { kind: "internal", href: "/estudiante/asignaturas" },
+        href: "/estudiante/asignaturas",
         primaryLabel: step.rule,
       };
     case "anadir_destinos":
       return {
         rule: step.rule,
         values: {},
-        primary: { kind: "internal", href: "/estudiante/comparar" },
+        href: "/estudiante/comparar",
         primaryLabel: step.rule,
       };
-    case "plazo_cercano":
+    case "revisar_asignaturas":
       return {
         rule: step.rule,
-        values: {
-          label: step.deadline.label,
-          days: step.deadline.daysLeft ?? 0,
-          date: step.deadline.endsAt ?? "",
-        },
-        primary: safeExternal(step.deadline.sourceUrl),
+        values: {},
+        href: "/estudiante/asignaturas",
         primaryLabel: step.rule,
       };
     case "revisar_guia_cambiada":
@@ -203,26 +200,31 @@ export function nextStepView(home: StudentHome): NextStepView {
       return {
         rule: step.rule,
         values: { destination: nameOf(step.destinationId) },
-        primary: {
-          kind: "internal",
-          href: `/estudiante/analisis/${step.analysisId}`,
-        },
+        href: `/estudiante/analisis/${step.analysisId}`,
         primaryLabel: step.rule,
       };
     case "analizar_destino":
     case "reintentar_analisis":
-    case "esperar_analisis":
+      return {
+        rule: step.rule,
+        values: { destination: nameOf(step.destinationId) },
+        href: "/estudiante/analisis",
+        primaryLabel: step.rule,
+      };
+    case "esperar_analisis": {
+      const analysisId = analysisOf(step.destinationId);
       return {
         rule: step.rule,
         values: {
           destination: nameOf(step.destinationId),
-          ...(step.rule === "esperar_analisis"
-            ? { outdated: String(step.outdated ?? false) }
-            : {}),
+          outdated: String(step.outdated ?? false),
         },
-        primary: { kind: "internal", href: "/estudiante/analisis" },
+        href: analysisId
+          ? `/estudiante/analisis/${analysisId}`
+          : "/estudiante/analisis",
         primaryLabel: step.rule,
       };
+    }
     case "resolver_condicional":
     case "buscar_alternativa":
       return {
@@ -231,10 +233,7 @@ export function nextStepView(home: StudentHome): NextStepView {
           destination: nameOf(step.destinationId),
           course: courseOf(step.courseId),
         },
-        primary: {
-          kind: "internal",
-          href: homeLink(step.destinationId, step.courseId),
-        },
+        href: homeLink(step.destinationId, step.courseId),
         primaryLabel: step.rule,
       };
     case "crear_borrador": {
@@ -242,14 +241,11 @@ export function nextStepView(home: StudentHome): NextStepView {
       return {
         rule: step.rule,
         values: { destination: nameOf(step.destinationId) },
-        primary: {
-          kind: "internal",
-          href: step.draftId
-            ? `/estudiante/propuestas/${step.draftId}`
-            : analysisId
-              ? `/estudiante/propuestas?analysisId=${analysisId}`
-              : "/estudiante/propuestas",
-        },
+        href: step.draftId
+          ? `/estudiante/propuestas/${step.draftId}`
+          : analysisId
+            ? `/estudiante/propuestas?analysisId=${analysisId}`
+            : "/estudiante/propuestas",
         primaryLabel: step.draftId ? "abrir_borrador" : step.rule,
       };
     }
@@ -258,10 +254,7 @@ export function nextStepView(home: StudentHome): NextStepView {
       return {
         rule: step.rule,
         values: { destination: nameOf(step.destinationId) },
-        primary: {
-          kind: "internal",
-          href: `/estudiante/propuestas/${step.draftId}`,
-        },
+        href: `/estudiante/propuestas/${step.draftId}`,
         primaryLabel: step.rule,
       };
   }

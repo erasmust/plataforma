@@ -631,7 +631,6 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
 
   const nextStep = decideNextStep({
     state,
-    urgent: urgent ?? null,
     interests: interests.map((i) => ({
       id: i.destinationInstitutionId,
       analysis: latest.get(i.destinationInstitutionId) ?? null,
@@ -640,6 +639,11 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusAnalysis,
     focusOutdated:
       !!context && !!focusAnalysis && isOutdated(focusAnalysis, context),
+    focusComparable:
+      destinations.find((d) => d.institutionId === focusDestination)?.totals
+        ?.comparable ?? false,
+    originGuidesMissing: originCourses.some((c) => c.editionId === null),
+    coursesOutsidePlan: originCourses.some((c) => c.outsidePlan),
     focusCells,
     focusProposal,
   });
@@ -709,15 +713,47 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   };
 }
 
-/** The first rule that applies, in a fixed order (ficha, section 5.2). */
+type InterestAnalysis = { id: string; analysis: Analysis | null };
+
+/** A changed guide, then a missing analysis, then a failed one. */
+function analysisStep(interests: readonly InterestAnalysis[]): NextStep | null {
+  const changed = interests.find((i) => i.analysis?.status === "needs_review");
+  if (changed?.analysis)
+    return {
+      rule: "revisar_guia_cambiada",
+      destinationId: changed.id,
+      analysisId: changed.analysis.id,
+    };
+  const pending = interests.find((i) => i.analysis === null);
+  if (pending) return { rule: "analizar_destino", destinationId: pending.id };
+  const failed = interests.find((i) => i.analysis?.status === "failed");
+  if (failed?.analysis)
+    return {
+      rule: "reintentar_analisis",
+      destinationId: failed.id,
+      analysisId: failed.analysis.id,
+    };
+  return null;
+}
+
+/**
+ * The first rule that applies, in a fixed order (M6-29). The home is about
+ * the destination in focus, so its pending work goes first; the others only
+ * give the step when there is nothing to do on it but wait, or when its
+ * proposal is up to date.
+ */
 export function decideNextStep(input: {
   state: HomeState;
-  urgent: SourcedDeadline | null;
-  interests: { id: string; analysis: Analysis | null }[];
+  interests: readonly InterestAnalysis[];
   focusDestination: string | null;
   focusAnalysis: Analysis | null;
   /** Older than the saved selection: nothing to build on. */
   focusOutdated: boolean;
+  /** Its credits match today's selection (headline «vuelve a analizar»). */
+  focusComparable: boolean;
+  /** Without them analysing again would not make it comparable. */
+  originGuidesMissing: boolean;
+  coursesOutsidePlan: boolean;
   focusCells: { course: OriginCourse; cell: MatrixCell }[];
   focusProposal: HomeProposal | null;
 }): NextStep {
@@ -725,35 +761,26 @@ export function decideNextStep(input: {
   if (input.state === "sin_asignaturas") return { rule: "elegir_asignaturas" };
   if (input.state === "sin_destinos" || !input.focusDestination)
     return { rule: "anadir_destinos" };
-  if (input.urgent) return { rule: "plazo_cercano", deadline: input.urgent };
-
-  const changed = input.interests.find(
-    (i) => i.analysis?.status === "needs_review",
-  );
-  if (changed?.analysis)
-    return {
-      rule: "revisar_guia_cambiada",
-      destinationId: changed.id,
-      analysisId: changed.analysis.id,
-    };
-  const pending = input.interests.find((i) => i.analysis === null);
-  if (pending) return { rule: "analizar_destino", destinationId: pending.id };
-  const failed = input.interests.find((i) => i.analysis?.status === "failed");
-  if (failed?.analysis)
-    return {
-      rule: "reintentar_analisis",
-      destinationId: failed.id,
-      analysisId: failed.analysis.id,
-    };
+  if (input.coursesOutsidePlan) return { rule: "revisar_asignaturas" };
 
   const destinationId = input.focusDestination;
+  const others = input.interests.filter((i) => i.id !== destinationId);
+  const ownStep = analysisStep(
+    input.interests.filter((i) => i.id === destinationId),
+  );
+  if (ownStep) return ownStep;
   if (!isReadable(input.focusAnalysis))
-    return {
-      rule: "esperar_analisis",
-      destinationId,
-      ...(input.focusOutdated ? { outdated: true } : {}),
-    };
-  if (input.focusOutdated)
+    return (
+      analysisStep(others) ?? {
+        rule: "esperar_analisis",
+        destinationId,
+        ...(input.focusOutdated ? { outdated: true } : {}),
+      }
+    );
+  if (
+    input.focusOutdated ||
+    (!input.focusComparable && !input.originGuidesMissing)
+  )
     return {
       rule: "repetir_analisis",
       destinationId,
@@ -798,9 +825,11 @@ export function decideNextStep(input: {
       destinationId,
       draftId: input.focusProposal.draftId,
     };
-  return {
-    rule: "propuesta_al_dia",
-    destinationId,
-    draftId: input.focusProposal.draftId,
-  };
+  return (
+    analysisStep(others) ?? {
+      rule: "propuesta_al_dia",
+      destinationId,
+      draftId: input.focusProposal.draftId,
+    }
+  );
 }

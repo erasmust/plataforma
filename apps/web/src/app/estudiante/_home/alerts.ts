@@ -12,6 +12,8 @@ export type AlertView =
       key: string;
       label: string;
       days: number;
+      /** ISO day of the deadline: it is shown as a date, not as a step. */
+      date: string;
       href: string | null;
     }
   | { kind: "guia_cambiada"; key: string; destination: string; href: string }
@@ -25,8 +27,6 @@ export type AlertView =
 
 function isNextStep(alert: HomeAlert, home: StudentHome): boolean {
   const step = home.nextStep;
-  if (alert.kind === "plazo" && step.rule === "plazo_cercano")
-    return step.deadline.key === alert.deadline.key;
   if (alert.kind === "guia_cambiada" && step.rule === "revisar_guia_cambiada")
     return step.analysisId === alert.analysisId;
   return false;
@@ -55,6 +55,7 @@ export function alertsView(home: StudentHome): AlertView[] {
           key: `plazo:${alert.deadline.key}`,
           label: alert.deadline.label,
           days: alert.deadline.daysLeft ?? 0,
+          date: alert.deadline.endsAt ?? "",
           href: httpUrl(alert.deadline.sourceUrl),
         };
       if (alert.kind === "guia_cambiada")

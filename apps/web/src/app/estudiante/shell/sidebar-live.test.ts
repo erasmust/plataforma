@@ -21,8 +21,15 @@ function home(over: Partial<StudentHome> = {}): StudentHome {
     state: "en_marcha",
     context: null,
     origin: null,
-    nextStep: { rule: "plazo_cercano", deadline },
-    alerts: [{ kind: "plazo", deadline }],
+    nextStep: {
+      rule: "revisar_guia_cambiada",
+      destinationId: "bo",
+      analysisId: "a",
+    },
+    alerts: [
+      { kind: "plazo", deadline },
+      { kind: "guia_cambiada", destinationId: "bo", analysisId: "a" },
+    ],
     destinations: [
       {
         institutionId: "bo",
@@ -61,7 +68,7 @@ function home(over: Partial<StudentHome> = {}): StudentHome {
 describe("sidebarLive (M6-24)", () => {
   it("keeps the alert that is the next step of the home and the news", () => {
     const live = sidebarLive(home());
-    expect(live.now.map((n) => n.key)).toEqual(["plazo:d"]);
+    expect(live.now.map((n) => n.key)).toEqual(["plazo:d", "guia:a"]);
     expect(live.news.map((n) => n.kind)).toEqual(["analizado"]);
   });
 

@@ -332,8 +332,22 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(stages.first()).toContainText("3 de 4 pasos");
     await expect(stages.nth(3)).toContainText("Segundo semestre");
     const todo = page.getByRole("region", { name: "Te toca" });
+    // One next step (M6-29): the button and «Te toca» are about the same
+    // course, which is not repeated below. The deadline keeps its date.
     await expect(
-      todo.getByRole("link", { name: /^Revisa Redes I/ }),
+      todo.getByRole("heading", {
+        name: "Resuelve Redes I en Bolonia (demostración)",
+      }),
+    ).toBeVisible();
+    await expect(page.locator("main a.bg-primary")).toHaveAttribute(
+      "href",
+      /asignatura=[^&]+#evidencia$/,
+    );
+    await expect(todo.getByRole("link", { name: /Redes I/ })).toHaveCount(0);
+    await expect(
+      todo.getByRole("link", {
+        name: /^Learning Agreement\s*Vence en \d+ días, \d+ \w+ \d{4}/,
+      }),
     ).toBeVisible();
 
     // The table of every destination belongs to the comparison, not here.

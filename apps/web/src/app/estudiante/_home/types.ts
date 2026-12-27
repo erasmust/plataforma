@@ -178,16 +178,21 @@ export type HomeAlert =
       coverage: "parcial" | "sin_guias";
     };
 
-/** The first rule that applies, in this order (ficha, section 5.2). */
+/**
+ * The one next step of the home (M6-29): the main button, «Te toca» and the
+ * phases all read it. It is always something to do in the platform; a near
+ * deadline is an alert with its date, never a second next step.
+ */
 export type NextStep =
   | { rule: "completar_contexto" }
   | { rule: "elegir_asignaturas" }
   | { rule: "anadir_destinos" }
-  | { rule: "plazo_cercano"; deadline: SourcedDeadline }
+  /** The selection keeps courses outside the study plan. */
+  | { rule: "revisar_asignaturas" }
   | { rule: "revisar_guia_cambiada"; destinationId: string; analysisId: string }
   | { rule: "analizar_destino"; destinationId: string }
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }
-  /** The result in focus is older than the saved selection. */
+  /** The result in focus does not match today's selection or guides. */
   | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }

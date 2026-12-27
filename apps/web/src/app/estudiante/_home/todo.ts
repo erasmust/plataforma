@@ -5,7 +5,7 @@ import type { StudentHome } from "./types";
 /**
  * «Te toca» (M6-23): what waits for the student besides the next step, which
  * has its own place above. Everything comes from data the home already has, in
- * this order: alerts, unsaved proposal and courses of the destination in focus
+ * this order: alerts (a near deadline is one, with its date), unsaved proposal and courses of the destination in focus
  * without a recommended equivalence. Nothing is said twice.
  */
 export type TodoItem =

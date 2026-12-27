@@ -267,24 +267,17 @@ describe("headlineFor", () => {
 describe("nextStepView", () => {
   it("links onboarding steps to the profile and the courses fragment", () => {
     expect(
-      nextStepView(home({ nextStep: { rule: "completar_contexto" } })).primary,
-    ).toEqual({
-      kind: "internal",
-      href: "/estudiante/contexto",
-    });
+      nextStepView(home({ nextStep: { rule: "completar_contexto" } })).href,
+    ).toBe("/estudiante/contexto");
     expect(
-      nextStepView(home({ nextStep: { rule: "elegir_asignaturas" } })).primary,
-    ).toEqual({
-      kind: "internal",
-      href: "/estudiante/asignaturas",
-    });
+      nextStepView(home({ nextStep: { rule: "elegir_asignaturas" } })).href,
+    ).toBe("/estudiante/asignaturas");
   });
 
   it("links each rule to the place where it is solved", () => {
-    expect(nextStepView(home()).primary).toEqual({
-      kind: "internal",
-      href: "/estudiante/propuestas?analysisId=a-bo",
-    });
+    expect(nextStepView(home()).href).toBe(
+      "/estudiante/propuestas?analysisId=a-bo",
+    );
     const withDraft = nextStepView(
       home({
         nextStep: {
@@ -296,7 +289,7 @@ describe("nextStepView", () => {
     );
     expect(withDraft).toMatchObject({
       primaryLabel: "abrir_borrador",
-      primary: { href: "/estudiante/propuestas/d1" },
+      href: "/estudiante/propuestas/d1",
     });
     expect(
       nextStepView(
@@ -313,36 +306,34 @@ describe("nextStepView", () => {
         destination: "Università di Bologna",
         course: "Estadística II",
       },
-      primary: { href: "/estudiante?destino=bo&asignatura=est#evidencia" },
+      href: "/estudiante?destino=bo&asignatura=est#evidencia",
     });
   });
 
-  it("opens only http(s) deadline sources", () => {
-    const deadline = (sourceUrl: string) =>
+  it("names another destination only when the step is not about the one in focus", () => {
+    const review = (destinationId: string) =>
       nextStepView(
         home({
           nextStep: {
-            rule: "plazo_cercano",
-            deadline: {
-              key: "k",
-              label: "Learning Agreement",
-              startsAt: null,
-              endsAt: "2026-12-15",
-              daysLeft: 9,
-              sourceUrl,
-              sourceQuote: "Cita",
-            },
+            rule: "revisar_guia_cambiada",
+            destinationId,
+            analysisId: "a-x",
           },
         }),
       );
-    expect(deadline("https://example.test/plazos").primary).toEqual({
-      kind: "external",
-      href: "https://example.test/plazos",
+    expect(review("bo")).toMatchObject({
+      elsewhere: false,
+      href: "/estudiante/analisis/a-x",
     });
-    expect(deadline("javascript:alert(1)").primary).toBeNull();
-    expect(deadline("https://example.test/plazos").values).toMatchObject({
-      label: "Learning Agreement",
-      days: 9,
-    });
+    expect(review("otro")).toMatchObject({ elsewhere: true });
+    // One button while it runs: the analysis itself.
+    expect(
+      nextStepView(
+        home({ nextStep: { rule: "esperar_analisis", destinationId: "bo" } }),
+      ).href,
+    ).toBe("/estudiante/analisis/a-bo");
+    expect(
+      nextStepView(home({ nextStep: { rule: "revisar_asignaturas" } })),
+    ).toMatchObject({ elsewhere: false, href: "/estudiante/asignaturas" });
   });
 });

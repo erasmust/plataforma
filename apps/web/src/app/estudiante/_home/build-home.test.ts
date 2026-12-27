@@ -1,6 +1,7 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
 import { describe, expect, it } from "vitest";
+import { alertsView } from "./alerts";
 import {
   buildStudentHome,
   type HomeSources,
@@ -8,11 +9,16 @@ import {
   upcomingDeadlines,
 } from "./build-home";
 import { balanceFor } from "./destinations";
+import { headlineFor } from "./hero";
+import { journeyStages } from "./journey";
 import { evidenceView, matrixView } from "./matrix";
 import { sinceLastVisit } from "./since";
+import { todoItems } from "./todo";
 
 // Synthetic data only (no real students or institutions' records).
 const NOW = new Date("2026-12-04T10:00:00Z");
+/** The analysis of Bologna proves today's 30 ECTS. */
+const PROVEN = new Map([["a-bo", { credits: "30", system: "ECTS" }]]);
 const ORIGIN = ["est", "red", "so", "is", "ia"] as const;
 
 const edition = (
@@ -464,30 +470,83 @@ describe("student home: state and next step", () => {
     expect(noDestinations.nextStep).toEqual({ rule: "anadir_destinos" });
   });
 
-  it("puts a deadline within 14 days first", () => {
+  it("keeps a deadline within 14 days as a dated alert, never as the next step", () => {
     const home = buildStudentHome(sources());
-    expect(home.nextStep).toMatchObject({
-      rule: "plazo_cercano",
+    expect(home.alerts[0]).toMatchObject({
+      kind: "plazo",
       deadline: { label: "Learning Agreement", daysLeft: 9 },
+    });
+    expect(home.nextStep).toEqual(
+      buildStudentHome(sources({ screening: [] })).nextStep,
+    );
+    // The date is still in «Te toca», with the step above it.
+    expect(todoItems(home)[0]).toMatchObject({
+      kind: "aviso",
+      alert: { kind: "plazo", date: "2026-12-13", days: 9 },
     });
   });
 
-  it("then a changed guide, then a destination without analysis, then a failed one", () => {
-    const noUrgent = { screening: [] };
-    expect(buildStudentHome(sources(noUrgent)).nextStep).toEqual({
+  it("puts the destination in focus first: changed guide, no analysis, failed one", () => {
+    const step = (destinationId: string) =>
+      buildStudentHome(sources({ query: { destinationId } })).nextStep;
+    expect(step("br")).toEqual({
       rule: "revisar_guia_cambiada",
       destinationId: "br",
       analysisId: "a-br",
     });
-    const withoutReview = sources(noUrgent);
-    withoutReview.analyses = withoutReview.analyses.filter(
-      (a) => a.id !== "a-br",
-    );
-    expect(buildStudentHome(withoutReview).nextStep).toEqual({
+    expect(step("dr")).toEqual({
       rule: "analizar_destino",
       destinationId: "dr",
     });
+    // Bologna has its own work: the changed guide of Brno is an alert.
+    const bologna = buildStudentHome(sources({ provenTotals: PROVEN }));
+    expect(bologna.focus.destinationId).toBe("bo");
+    expect(bologna.nextStep).toMatchObject({
+      rule: "resolver_condicional",
+      destinationId: "bo",
+    });
+    expect(alertsView(bologna)).toContainEqual(
+      expect.objectContaining({ kind: "guia_cambiada", key: "guia:a-br" }),
+    );
+  });
 
+  it("goes to the other destinations while the one in focus is running", () => {
+    // Łódź is being analysed: nothing to do on it but wait.
+    const waiting = sources({ query: { destinationId: "lo" } });
+    expect(buildStudentHome(waiting).nextStep).toEqual({
+      rule: "revisar_guia_cambiada",
+      destinationId: "br",
+      analysisId: "a-br",
+    });
+    waiting.analyses = waiting.analyses.filter((a) => a.id !== "a-br");
+    expect(buildStudentHome(waiting).nextStep).toMatchObject({
+      rule: "analizar_destino",
+      destinationId: "dr",
+    });
+  });
+
+  it("asks to review the courses before anything about a destination", () => {
+    const outside = buildStudentHome(sources({ outsidePlan: new Set(["so"]) }));
+    expect(outside.nextStep).toEqual({ rule: "revisar_asignaturas" });
+    expect(headlineFor(outside).kind).toBe("fuera_plan");
+    expect(
+      journeyStages(outside)?.find((s) => s.status === "actual")?.key,
+    ).toBe("asignaturas");
+  });
+
+  it("repeats an analysis that cannot be compared, as the headline says", () => {
+    const old = buildStudentHome(
+      sources({ provenTotals: new Map([["a-bo", null]]) }),
+    );
+    expect(headlineFor(old).kind).toBe("sin_comparar");
+    expect(old.nextStep).toEqual({
+      rule: "repetir_analisis",
+      destinationId: "bo",
+      analysisId: "a-bo",
+    });
+  });
+
+  it("offers a failed analysis again, on the focus or once there is nothing else", () => {
     const failed = sources({
       screening: [],
       interests: [
@@ -508,17 +567,27 @@ describe("student home: state and next step", () => {
         analysis("a-bo", "bo", "completed", boBlocks, "2026-12-02T10:00:00Z"),
         analysis("a-lo", "lo", "failed", [], "2026-12-03T10:00:00Z"),
       ],
+      query: { destinationId: "lo" },
     });
-    expect(buildStudentHome(failed).nextStep).toEqual({
+    const retry = {
       rule: "reintentar_analisis",
       destinationId: "lo",
       analysisId: "a-lo",
-    });
+    };
+    expect(buildStudentHome(failed).nextStep).toEqual(retry);
+    // Bologna is still running and Łódź can be tried again meanwhile.
+    failed.query = { destinationId: "bo" };
+    failed.analyses = [
+      analysis("a-bo", "bo", "running", [], "2026-12-02T10:00:00Z"),
+      ...failed.analyses.filter((a) => a.id === "a-lo"),
+    ];
+    expect(buildStudentHome(failed).nextStep).toEqual(retry);
   });
 
   it("then works on the focus destination: conditional, uncovered, draft, version", () => {
     const only = (extra: Partial<HomeSources> = {}) =>
       sources({
+        provenTotals: PROVEN,
         screening: [],
         interests: [
           {
@@ -621,6 +690,14 @@ describe("student home: state and next step", () => {
       destinationId: "bo",
       draftId: "dr1",
     });
+    // Nothing left on Bologna: the next one in the list gives the step.
+    versioned.interests = sources().interests.filter((i) =>
+      ["bo", "dr"].includes(i.destinationInstitutionId),
+    );
+    expect(buildStudentHome(versioned).nextStep).toEqual({
+      rule: "analizar_destino",
+      destinationId: "dr",
+    });
   });
 
   it("with AI off, does not ask to resolve or replace blocks that are only 'sin evaluar'", () => {
@@ -630,6 +707,7 @@ describe("student home: state and next step", () => {
     }));
     const home = buildStudentHome(
       sources({
+        provenTotals: PROVEN,
         screening: [],
         interests: [
           {
@@ -998,10 +1076,6 @@ describe("student home: deadlines and alerts", () => {
     expect(home.alerts[0]).toMatchObject({
       kind: "plazo",
       deadline: { label: "Subsanación", daysLeft: 5 },
-    });
-    expect(home.nextStep).toMatchObject({
-      rule: "plazo_cercano",
-      deadline: { label: "Subsanación" },
     });
 
     const startConflict = {
