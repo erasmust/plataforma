@@ -361,7 +361,7 @@ test("analysis capacity is private and explained by both the form and the shared
   });
 
   const message =
-    "No podemos analizar este destino porque la cantidad de asignaturas o normas supera el límite de la plataforma.";
+    "No podemos hacer este análisis porque la cantidad de asignaturas o normas supera el límite de la plataforma.";
   await page.goto(ANALYSIS_PATH);
   await page
     .getByLabel("Universidad de destino")
