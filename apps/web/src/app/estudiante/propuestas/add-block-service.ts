@@ -1,4 +1,7 @@
-import { listEditionSnapshotsByIds } from "@ea/catalog";
+import {
+  listCurrentAnalysisEditions,
+  listEditionSnapshotsByIds,
+} from "@ea/catalog";
 import { getDestinationAnalysis } from "@ea/engine";
 import type { Actor } from "@ea/identity";
 import { listInstitutionsByIds } from "@ea/institutions";
@@ -11,6 +14,8 @@ import {
 import { listFragmentsByIds } from "@ea/sources";
 import { createTranslator } from "next-intl";
 import messages from "../../../../messages/es.json";
+import { stillHolds } from "../_home/course-result";
+import { editionsInUse, getOriginSelection } from "../_home/origin-selection";
 import { planAddBlocks } from "./add-block";
 import { attributeProposal } from "./honest-status-service";
 import { buildProposalSeed } from "./proposal-seed";
@@ -150,13 +155,23 @@ export async function addAnalysisBlockToDraft(
   );
   if (sources.length !== wanted.length) return { ok: false, error: "invalid" };
 
+  // Nor an analysis older than the selection, or of guides no longer in use.
+  const editionIds = sources.flatMap((b) => [
+    ...b.originCourseEditionIds,
+    ...b.destinationCourseEditionIds,
+  ]);
+  const [selection, destinationEditions] = await Promise.all([
+    getOriginSelection(context),
+    listCurrentAnalysisEditions({
+      institutionId: analysis.destinationInstitutionId,
+    }),
+  ]);
+  const inUse = editionsInUse(context, selection.selected, destinationEditions);
+  if (!stillHolds(analysis, context, editionIds, inUse))
+    return { ok: false, error: "not_ready" };
+
   const [editions, fragments] = await Promise.all([
-    listEditionSnapshotsByIds(
-      sources.flatMap((b) => [
-        ...b.originCourseEditionIds,
-        ...b.destinationCourseEditionIds,
-      ]),
-    ),
+    listEditionSnapshotsByIds(editionIds),
     listFragmentsByIds(
       sources.flatMap((b) => b.claims.map((c) => c.fragmentId)),
     ),

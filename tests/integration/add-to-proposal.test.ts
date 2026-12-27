@@ -4,9 +4,11 @@ import { getAuth, loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
 import {
   deleteProposalDraft,
+  getStudentContext,
   listProposalDrafts,
   listProposalVersions,
   saveProposalDraft,
+  saveStudentContext,
 } from "@ea/mobility";
 import { afterAll, describe, expect, it } from "vitest";
 import { POST as addBlockRoute } from "../../apps/web/src/app/api/estudiante/propuestas/bloques/route.ts";
@@ -266,7 +268,7 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect(await versionCount()).toBe(1);
   });
 
-  it("refuses another draft at the same revision", async () => {
+  it("refuses another draft at the same revision and an analysis older than the selection", async () => {
     const email = await verifiedAccount();
     const [bo] = (await seedDemo(email, new Date())).destinations;
     const actor = await loadUserActorByEmail(email);
@@ -310,6 +312,29 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
       currentRevision: seen.revision,
     });
     expect((await add(bo2.id, { expectedDraftId: "nope" })).status).toBe(400);
+    expect(await draft()).toEqual(fresh);
+
+    // The selection is saved again: that analysis is no longer of today.
+    const current = await getStudentContext(actor);
+    if (!current.ok || !current.context) throw new Error("context");
+    const c = current.context;
+    const saved = await saveStudentContext(actor, {
+      institutionId: c.institutionId,
+      degreeId: c.degreeId,
+      studyPlanId: c.studyPlanId,
+      academicYear: c.academicYear,
+      period: "S2",
+      languages: c.languages,
+      originCourseIds: c.originCourseIds,
+    });
+    if (!saved.ok) throw new Error(saved.error);
+    const old = await add(bo2.id, {
+      expectedDraftId: fresh?.id,
+      expectedRevision: fresh?.revision,
+    });
+    expect(old.status).toBe(409);
+    expect(await old.json()).toEqual({ error: "not_ready" });
+    // What was already there stays.
     expect(await draft()).toEqual(fresh);
   });
 });
