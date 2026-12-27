@@ -1323,6 +1323,7 @@
     "guides": "Guías {years}",
     "readingOff": "Sin lectura automática: parecido de temario, sin evaluar",
     "rules": "{count, plural, =0 {Sin normas de tu centro con fuente} one {# norma de tu centro} other {# normas de tu centro}}",
+    "code": "Código de la universidad: {code}",
     "reanalyze": "Volver a analizar",
     "reanalyzing": "Pidiendo el análisis…",
     "reanalyzeSame": "Nada de lo que usa el análisis ha cambiado: sigue al día.",

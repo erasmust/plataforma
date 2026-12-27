@@ -578,11 +578,21 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     .filter({ hasText: scenario.destinationName });
   await expect(listRow).toContainText("Completado");
   await expect(listRow).toContainText("Fuera de tus destinos");
+  // Long codes would break the row on phones: they are read inside (M6-29).
+  const code = page.getByText(/E2E-DEST-/);
+  await expect(listRow.locator(code)).toBeVisible();
+  const desktop = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(listRow.locator(code)).toBeHidden();
+  await page.setViewportSize(desktop);
   await checkAxe(page);
   await listRow
     .getByRole("link", { name: scenario.destinationName, exact: true })
     .click();
   await expectPath(page, `${ANALYSIS_PATH}/${analysisId}`);
+  await expect(
+    page.getByText(/^Código de la universidad: E2E-DEST-/),
+  ).toBeVisible();
   await openPipeline(page);
   await expect(
     reading.getByText("1 cita verificada", { exact: true }),
