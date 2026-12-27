@@ -802,6 +802,16 @@ export async function requestDestinationAnalysis(
   if (options.enqueueJob !== false) {
     const queued = await enqueue(engineAnalyzeDestinationJob, {
       analysisId: created.id,
+    }).catch(async (error: unknown) => {
+      // Without a job nobody would ever finish this row. A job that did get in
+      // despite the error can still start from `failed`.
+      await db
+        .update(analysis)
+        .set({ status: "failed" })
+        .where(and(eq(analysis.id, created.id), eq(analysis.status, "queued")))
+        // Report the queue error even when the database is down as well.
+        .catch(() => undefined);
+      throw error;
     });
     enqueued = queued.enqueued;
     jobId = queued.enqueued ? queued.jobId : null;

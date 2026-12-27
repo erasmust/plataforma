@@ -24,6 +24,7 @@ import {
 import type { ActiveMembership, Actor } from "@ea/identity";
 import * as institutions from "@ea/institutions";
 import { type EntryKind, saveEntry, saveRule } from "@ea/institutions";
+import * as jobs from "@ea/jobs";
 import { closeJobs, drain, getJobInfo } from "@ea/jobs";
 import * as memory from "@ea/memory";
 import * as mobility from "@ea/mobility";
@@ -1352,6 +1353,33 @@ async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
     },
   };
 }
+
+it("does not leave an analysis waiting when its job cannot be queued", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-queue-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  {
+    using enqueue = vi
+      .spyOn(jobs, "enqueue")
+      .mockRejectedValueOnce(new Error("synthetic queue outage"));
+    await expect(
+      requestDestinationAnalysis(student, input, { now }),
+    ).rejects.toThrow("synthetic queue outage");
+    expect(enqueue).toHaveBeenCalledOnce();
+  }
+  const { rows } = await sql().query(
+    "SELECT id, status FROM engine.analysis WHERE user_id = $1",
+    [student.userId],
+  );
+  expect(rows).toEqual([{ id: expect.any(String), status: "failed" }]);
+  // A job that did reach the queue can still finish the same analysis.
+  const run = await runDestinationAnalysis(rows[0].id, { now });
+  expect(run.analysis.status).toBe("completed");
+});
 
 it("accepts 499 and 500 editions, rejects 501 after authorization and stops a queued run without retry", async () => {
   const { suffix, profile, input, destination } =
