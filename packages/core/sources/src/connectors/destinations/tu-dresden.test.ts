@@ -1760,7 +1760,7 @@ describe("FU-08 · split frequency heading", () => {
     const result = await extractDocument(input, tuDresdenExtractionProfile);
     expect(JSON.stringify(result)).not.toMatch(/Hidden|example[.]test/);
     expect(result.fragments.some((f) => f.text === notice)).toBe(true);
-    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.29");
+    expect(normalizer.version).toBe("tu-dresden-pdf-norm@1.2.30");
     expect(await normalizer.normalize(input)).toBe(
       [notice, heading, sentence, "module", "Workload", "90 hours"].join("\n"),
     );
@@ -1786,7 +1786,7 @@ describe("FU-08 · split frequency heading", () => {
         text,
       );
     }
-    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.29");
+    expect(result.extractorVersion).toBe("rules@1.0.0+tu-dresden-pdf@1.2.30");
   });
 
   it.each([
@@ -6901,6 +6901,264 @@ describe("FU-08 · staff protection after independent evidence", () => {
       ]);
     },
   );
+
+  it.each([
+    ["Module number", "SYN42"],
+    ["Modulnummer", "SYN42"],
+    ["Module code", "SYN43"],
+    ["Module name", "Fictional Systems"],
+    ["Modulname", "Fictional Systems"],
+    ["Module name", "Numerical Models"],
+    ["Modulname", "Testmodul"],
+    ["Module name", "Machine Learning"],
+    ["Modulname", "Verteiltes Rechnen"],
+  ])(
+    "tracks the same subject across a displaced cell %s %s",
+    async (label, value) => {
+      const start = [
+        label === "Modulnummer" ? "Module number: SYN42" : "Modulnummer: SYN42",
+        "Modulname: Testmodul",
+        ...topic,
+        "MarkerX will",
+      ];
+      const end = [
+        "Qualifikationsziele",
+        "teach the module.",
+        "Leistungspunkte: 4 Leistungspunkte.",
+      ];
+      for (const pages of [
+        [[...start, `${label}: ${value}`, ...end]],
+        [[...start, label, value, ...end]],
+        [
+          [...start, label],
+          [value, ...end],
+        ],
+      ]) {
+        const { result, text, before, input } = await check(pages);
+        expect(
+          await extractDocument(
+            input("MarkerX", "ChangedPerson"),
+            tuDresdenExtractionProfile,
+          ),
+        ).toEqual(result);
+        expect(before.normalizerVersion).toBe(`${normalizer.version}+partial`);
+        expect(result.qualityReport.needsReview).toBe(true);
+        expect(JSON.stringify([result, text])).not.toContain(
+          "teach the module.",
+        );
+        if (value === "SYN43") {
+          expect(result.qualityReport.reasons).toContain(
+            "doubtful:code:multiple_course_codes",
+          );
+          expect(Object.values(result.fields).flat().filter(Boolean)).toEqual(
+            [],
+          );
+          expect(result.fragments).toEqual([]);
+        } else {
+          expect(result.fields.contents).toBe(topic[1]);
+          expect(
+            result.fragments.filter((f) => f.field === "contents"),
+          ).toMatchObject([
+            {
+              text: topic[1],
+              locator: {
+                page: 1,
+                section: "Inhalte",
+                startOffset: 0,
+                endOffset: 32,
+              },
+            },
+          ]);
+          expect(result.fields).toMatchObject({
+            title: "Testmodul",
+            code: "SYN42",
+            credits: { value: "4", system: "CP" },
+            learningOutcomes: null,
+          });
+        }
+      }
+    },
+  );
+
+  it.each([
+    "Module number",
+    "Module code",
+    "Modulnummer",
+    "Module name",
+    "Modulname",
+  ])("guards a bare predicate across a displaced cell %s", async (label) => {
+    const value = label.endsWith("name") ? "Fictional Systems" : "SYN42";
+    for (const pages of [
+      [["MarkerX will", label, value, "teach the module."]],
+      [
+        ["MarkerX will", label],
+        [value, "teach the module."],
+      ],
+      [
+        ["Module name: MarkerX and", label],
+        [value, "Modulname", "PrivateX are the lecturers."],
+      ],
+    ]) {
+      const { result, text } = await check(pages);
+      expect(JSON.stringify([result, text])).not.toContain("teach the module.");
+    }
+  });
+
+  it.each(
+    [
+      ["Module name: Fictional Systems"],
+      ["Module name", "Fictional Systems"],
+      ["Modulname: Fictional Systems"],
+      ["Module frequency: Winter", "Credit points: 4"],
+      ["Modulname: Testmodul"],
+    ].map((rows) => ({ rows })),
+  )(
+    "preserves a self-contained cell before a displaced cell $rows",
+    async ({ rows }) => {
+      for (const [field, label, value] of [
+        ["period", "Semester", "Winter"],
+        ["title", "Module name", "Fictional Systems"],
+      ] as const) {
+        const { result } = await check([
+          [
+            "Module number: SYN42",
+            `${label}: ${value}`,
+            ...rows,
+            "Inhalte",
+            "MarkerX teaches this course.",
+            ...topic,
+          ],
+        ]);
+        expect(result.fields[field]).toBe(value);
+        expect(result.fragments.filter((f) => f.field === field)).toMatchObject(
+          [{ text: value, locator: { page: 1 } }],
+        );
+      }
+    },
+  );
+
+  it.each(["Module number", "Module code"])(
+    "recognizes a repeated page-leading value of %s in a displaced cell",
+    async (label) => {
+      await check([
+        ["MarkerX will", `${label}: SYN42`],
+        ["SYN42", "teach the module."],
+      ]);
+    },
+  );
+
+  it("preserves source order for a displaced cell with two certified titles", async () => {
+    for (const [first, second, title, offset] of [
+      [
+        "Module name: Fictional Systems",
+        "Modulname: Testmodul",
+        "Fictional Systems",
+        34,
+      ],
+      [
+        "Modulname: Testmodul",
+        "Module name: Fictional Systems",
+        "Testmodul",
+        0,
+      ],
+    ] as const) {
+      const { result } = await check([
+        ["Module number: SYN42", first],
+        [
+          "Modulnummer: SYN42",
+          second,
+          "Inhalte",
+          "MarkerX is the lecturer.",
+          ...topic,
+        ],
+      ]);
+      expect(result.fields.title).toBe(title);
+      expect(result.fragments.filter((f) => f.field === "title")).toMatchObject(
+        [
+          {
+            text: title,
+            locator: {
+              page: 1,
+              startOffset: offset,
+              endOffset: offset + title.length,
+            },
+          },
+        ],
+      );
+    }
+  });
+
+  it.each(["except in 2032.", "but only in 2032."])(
+    "retains period qualifications following a displaced cell %s",
+    async (exception) => {
+      const { result } = await check([
+        [
+          "Module frequency: Winter",
+          "Credit points: 4",
+          exception,
+          "Inhalte",
+          "MarkerX teaches this course.",
+          ...topic,
+        ],
+      ]);
+      expect(result.fields.period).not.toBe("Winter");
+      if (result.fields.period)
+        expect(result.fields.period).toContain(exception);
+      else expect(result.qualityReport.needsReview).toBe(true);
+    },
+  );
+
+  it.each(
+    [
+      ["Module name: Advanced", "Topics"],
+      ["Module name", "Advanced", "Topics"],
+      ["Module name: New Topics", "Modulname: Verteiltes Rechnen"],
+      ["Modulname", "Verteiltes Rechnen", "Module name", "Machine Learning"],
+    ].map((cells) => ({ cells })),
+  )(
+    "guards a run of displaced cells and title continuations $cells",
+    async ({ cells }) => {
+      for (const [first, last] of [
+        [["MarkerX will"], ["teach the module."]],
+        [["Module name: MarkerX, Ph."], ["Modulname", "D, is the lecturer."]],
+        [
+          ["Modulname", "MarkerX ist"],
+          ["Module name", "der Dozent."],
+        ],
+      ] as const) {
+        const { result, input } = await check([
+          [...germanHeader, ...first, ...cells],
+          [...last],
+        ]);
+        expect(
+          await extractDocument(
+            input("MarkerX", "ChangedPerson"),
+            tuDresdenExtractionProfile,
+          ),
+        ).toEqual(result);
+        expect(result.fields.contents).toBe(syllabus);
+        expect(result.qualityReport.needsReview).toBe(true);
+      }
+    },
+  );
+
+  it("withholds a repeated code with indistinguishable literal coordinates", async () => {
+    const { result } = await check([
+      [
+        ...germanHeader,
+        "MarkerX will",
+        "Modulnummer: SYN42",
+        "Qualifikationsziele",
+        "teach the module.",
+      ],
+    ]);
+    expect(result.fields.code).toBeNull();
+    expect(result.qualityReport.reasons).toContain(
+      "doubtful:code:unlocatable_evidence",
+    );
+    expect(result.fields.contents).toBe(syllabus);
+    expect(result.fragments.filter((f) => f.field === "code")).toEqual([]);
+  });
 
   it.each(["Fictional Systems", "Numerical Models", "Distributed Algorithms"])(
     "requires a new subject after the complete title %s",

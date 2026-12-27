@@ -650,8 +650,18 @@ function wrappedNameSuffixes(
       block.push(next);
       i++;
     }
+    let openTitle = false;
     const original = block.flatMap((section, index) => {
       const { id, lines, pdfLineBreaks, heading } = section;
+      const previous = sections[blockStart + index - 1];
+      // The first value can follow an empty label on the previous page.
+      // An ordinary page continuation is not another declaration.
+      const cellHeading =
+        heading &&
+        (section.headingOnPage ||
+          (previous?.heading === heading && previous.lines.length === 0))
+          ? heading
+          : undefined;
       // A complete academic cell can precede an independent predicate.
       // It cannot release an unverified subject or any following row.
       // Equivalent headings are scanned separately before the wider pass.
@@ -672,34 +682,32 @@ function wrappedNameSuffixes(
       const notices = acrossHeadings
         ? pdfNoticeRows(lines, rules.pdfStaffNotice, pdfLineBreaks)
         : undefined;
-      return lines.flatMap((line, index) =>
-        notices?.has(index)
-          ? []
-          : [
-              {
-                id,
-                index,
-                line,
-                source: line,
-                independent,
-                interruption:
-                  acrossHeadings &&
-                  rules.pdfStaffInterruption?.(
-                    line,
-                    index === 0 && section.headingOnPage
-                      ? (heading ?? undefined)
-                      : undefined,
-                  ),
-                pair: rules.pdfStaffPair?.(
-                  line,
-                  lines[index - 1],
-                  section.headingOnPage && lines.length === 1
-                    ? (heading ?? undefined)
-                    : undefined,
-                ),
-              },
-            ],
-      );
+      return lines.flatMap((line, index) => {
+        if (notices?.has(index)) return [];
+        const interruption =
+          acrossHeadings &&
+          rules.pdfStaffInterruption?.(
+            line,
+            index === 0 ? cellHeading : undefined,
+            lines[index - 1] ?? previous?.lines.at(-1),
+            openTitle && !(index === 0 && section.headingOnPage),
+          );
+        openTitle = interruption === "candidate";
+        return [
+          {
+            id,
+            index,
+            line,
+            source: line,
+            independent,
+            interruption,
+            pair: rules.pdfStaffPair?.(
+              line,
+              index === 0 && lines.length === 1 ? cellHeading : undefined,
+            ),
+          },
+        ];
+      });
     });
     const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
     const scan = (rows: typeof original, unwrap: boolean) => {
@@ -734,10 +742,10 @@ function wrappedNameSuffixes(
           // can start *after* it. Keep guarding all unverified rows on
           // either side, including earlier rows in the same match.
           const pair = current.line === current.source && current.pair;
-          // A repeated identifier is not the subject of the predicate.
-          // Recheck from the first non-code row following the metadata.
+          // A run of verified cells can precede another subject. Check
+          // the predicate again after the entire run, never after a label alone.
           let subject = j + 1;
-          while (rows[subject]?.pair === "code") subject++;
+          while (rows[subject]?.pair) subject++;
           const next = starts[subject];
           if (
             next !== undefined &&
@@ -792,8 +800,31 @@ function wrappedNameSuffixes(
       // Supplement the original reading across interleaved columns.
       // Only add redactions. Keep source indices and never project this
       // reading into the document, fields or citations.
-      if (rows.some(({ interruption }) => interruption))
-        scanRows(rows.filter(({ interruption }) => !interruption));
+      if (!rows.some(({ interruption }) => interruption)) continue;
+      const reading = rows.filter(({ interruption }) => interruption !== true);
+      if (reading.length < rows.length) scanRows(reading);
+      // Consecutive title rows can belong to a displaced column. Either
+      // edge can itself contain the agent or the predicate. Try the four
+      // edge readings in linear space, keeping each source position so
+      // that a match also withholds every uncertain row inside the gap.
+      const candidate = (i: number) => reading[i]?.interruption === "candidate";
+      if (!reading.some((_, i) => candidate(i))) continue;
+      for (const keepFirst of [false, true]) {
+        for (const keepLast of [false, true]) {
+          let skipped = false;
+          const projection = reading.map((row, i) => {
+            if (
+              !candidate(i) ||
+              (keepFirst && !candidate(i - 1)) ||
+              (keepLast && !candidate(i + 1))
+            )
+              return row;
+            skipped = true;
+            return { ...row, line: "" };
+          });
+          if (skipped) scanRows(projection);
+        }
+      }
     }
   }
   if (!acrossHeadings && rules.pdfStaffAttribution)

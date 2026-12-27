@@ -1652,6 +1652,42 @@ export async function extractDocument(
         field === "credits" ? pdfRows : undefined,
       );
       if (found.length > 0) {
+        // A repeated heading inside the opening identity block should
+        // not displace its first intact title pair. A different section
+        // (including the syllabus) ends that block and restores ordinary
+        // precedence for later, independently attested titles.
+        const firstTitle = field === "title" && found[0]?.section;
+        const pairKind = profile.pii?.pdfStaffPair;
+        if (
+          firstTitle &&
+          pairKind &&
+          cleanDoc.ambiguousNameBoundary &&
+          !interrupted
+        ) {
+          const earlier = cleanDoc.sections.findIndex(
+            (s) => s.id === firstTitle.id,
+          );
+          const prefix = cleanDoc.sections.slice(0, Math.max(0, earlier));
+          if (
+            prefix.some((s) =>
+              s.pairs.some(({ label }) =>
+                rules.some(
+                  ({ labelPattern }) =>
+                    labelPattern && matchesRegex(label, labelPattern),
+                ),
+              ),
+            ) &&
+            prefix.every(
+              (s) =>
+                s.lines.length &&
+                s.lines.every((line) => {
+                  const kind = pairKind(line, s.heading ?? undefined);
+                  return kind === "code" || kind === "title";
+                }),
+            )
+          )
+            continue;
+        }
         if (!matchedRule) {
           matchedRule = rule;
           matches = found;

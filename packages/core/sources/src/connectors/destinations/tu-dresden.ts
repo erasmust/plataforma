@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.29";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.30";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -280,13 +280,30 @@ const ENGLISH_TITLE_HEADING = /^Module\s+name\s*:?$/i;
 // When an attribution crosses the title cell, title case alone cannot
 // distinguish a person from a course. Require a complete academic noun
 // phrase, including its head, before checking the next subject separately.
-const ACADEMIC_TITLE_PAIR = new RegExp(
-  String.raw`^Module name:\s*(?:(?-i:\p{Lu}\p{Ll}+(?:al|ic|ed|ive|ary|ory|ent|ant))\s+)+(?:${STUDY_OBJECT}|systems?)$`,
+const INLINE_TITLE = /^Module\s+name\s*[:：]\s*(.+)$/i;
+const ACADEMIC_TITLE_VALUE = new RegExp(
+  String.raw`^(?:(?-i:\p{Lu}\p{Ll}+(?:al|ic|ed|ive|ary|ory|ent|ant))\s+)+(?:${STUDY_OBJECT}|systems?)$`,
   "iu",
 );
-const TERM_VALUE = /^(?:Winter|Summer)(?: semester)?$/i;
+const TERM = /(?:Winter|Summer)(?: semester)?/i;
+const TERM_VALUE = new RegExp(`^${TERM.source}$`, "i");
+const CREDIT_CELL = /(?:Credit points|ECTS):\s*\d+(?:[.,]\d+)?/i;
+const COMPLETE_CREDIT_CELL = new RegExp(`^${CREDIT_CELL.source}$`, "i");
+const TITLE_HEADING = /^(?:Modulname|Module\s+name)\s*:?$/i;
 const ACADEMIC_MODULE_TITLE =
   /^(?:\p{Lu}\p{Ll}+modul|(?:\p{Lu}\p{Ll}+(?:es|er|e) )?Modul)(?: [IVX]+)?$/u;
+
+// Label and value may be represented by a pair or by a heading and
+// its first row. Both layouts need exactly the same lexical evidence.
+function academicTitleCell(line: string, heading?: string) {
+  const title =
+    INLINE_TITLE.exec(line)?.[1] ??
+    (heading && TITLE_HEADING.test(heading) ? line : undefined);
+  return (
+    !!title &&
+    (ACADEMIC_MODULE_TITLE.test(title) || ACADEMIC_TITLE_VALUE.test(title))
+  );
+}
 
 // After one independently verified field, an adjacent different heading
 // can still introduce a private continuation. Require the complete value
@@ -1002,30 +1019,35 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
-    pdfStaffInterruption(line, heading) {
+    pdfStaffInterruption(line, heading, previous, openTitle) {
       // A column break can insert another field in the middle of a
       // predicate. Even an interrupted identifier can break that scan.
       if (
         INLINE_CODE.test(line) ||
         (heading && CODE_HEADING.test(heading)) ||
-        ACADEMIC_TITLE_PAIR.test(line) ||
+        (previous && INLINE_CODE.exec(previous)?.[1] === line) ||
+        academicTitleCell(line, heading) ||
         /^(?:Credit points(?: and grades)?|ECTS|Module frequency|Semester|Frequency)\s*[:：]/i.test(
           line,
         )
       )
         return true;
+      if (
+        INLINE_TITLE.test(line) ||
+        (heading && TITLE_HEADING.test(heading)) ||
+        (openTitle && /^\p{Lu}[\p{L}\p{M} \p{Dash}]+$/u.test(line))
+      )
+        return "candidate";
       if (!heading) return false;
       if (PERIOD_HEADING.test(heading))
         return TERM_VALUE.test(line) || OFFERING.test(line);
-      if (/^(?:Modulname|Module name)$/i.test(heading))
-        return ACADEMIC_MODULE_TITLE.test(line);
       return (
         /^(?:Leistungspunkte|Credits?|Arbeitsaufwand|Workload)\b/i.test(
           heading,
         ) && endsStaffSection(heading, [line])
       );
     },
-    pdfStaffPair(line, previous, heading) {
+    pdfStaffPair(line, heading) {
       // Only a complete typed cell can precede a separate subject.
       const id =
         INLINE_CODE.exec(line)?.[1] ??
@@ -1035,14 +1057,10 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
         /^(?:Module frequency|Semester|Frequency):\s*(.+)$/i.exec(line)?.[1] ??
         (heading && PERIOD_HEADING.test(heading) ? line : undefined);
       if (term && TERM_VALUE.test(term)) return "period";
-      const earlier = previous && INLINE_CODE.exec(previous)?.[1];
-      return earlier &&
-        endsStaffSection("Modulnummer", [earlier]) &&
-        ACADEMIC_TITLE_PAIR.test(line)
-        ? "title"
-        : null;
+      if (COMPLETE_CREDIT_CELL.test(line)) return "credits";
+      return academicTitleCell(line, heading) ? "title" : null;
     },
-    pdfTitleHeading: /^(?:Modulname|Module\s+name)\s*:?$/i,
+    pdfTitleHeading: TITLE_HEADING,
     pdfInlineNameSuffix: new RegExp(
       String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_CLAUSE}|${NOMINAL_ATTRIBUTION}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
       "iu",
@@ -1150,7 +1168,15 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     period: [
-      { sectionHeadingPattern: PERIOD_HEADING },
+      {
+        sectionHeadingPattern: PERIOD_HEADING,
+        // A trailing, complete credit pair belongs to its own cell. Keep
+        // all text for any other continuation, especially exceptions.
+        valuePattern: new RegExp(
+          String.raw`^(${TERM.source})\n${CREDIT_CELL.source}$|^[\s\S]+$`,
+          "i",
+        ),
+      },
       { labelPattern: /^(?:Module\s+frequency|Semester|Frequency)$/i },
     ],
     learningOutcomes: [
