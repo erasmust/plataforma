@@ -488,4 +488,22 @@ describe("two tabs on the same proposal draft (I2-10)", () => {
       snapshot: { title: "Guardada en la otra pestaña" },
     });
   });
+
+  it("stores an unreadable source date as unknown, also in a draft that already had it", async () => {
+    const tab = await openInTwoTabs();
+    const [course] = tab.exact.originItems;
+    if (!course) throw new Error("block without origin");
+    const undated = {
+      ...tab.exact,
+      analysisId: null,
+      originItems: [{ ...course, sourceDate: "s/f." }],
+    };
+    await sql().query(
+      "UPDATE mobility.proposal_draft SET blocks = $1 WHERE id = $2",
+      [JSON.stringify([undated]), tab.draftId],
+    );
+    expect((await tab.edit("Con fecha ilegible", 1, undated)).status).toBe(200);
+    const { draft } = await tab.read();
+    expect(draft.blocks[0].originItems[0].sourceDate).toBeNull();
+  });
 });

@@ -48,6 +48,14 @@ export type Paper = {
   otherYears: string[];
 };
 
+/** Stored drafts can predate the check of this date: only a real one counts. */
+function knownDate(value: string | null): string | null {
+  const day = value?.match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0];
+  if (!value || !day || Number.isNaN(Date.parse(value))) return null;
+  // Date.parse moves 30 February to March instead of refusing it.
+  return new Date(day).toISOString().startsWith(day) ? value : null;
+}
+
 export function proposalPaper(input: {
   blocks: readonly ProposalBlock[];
   academicYear: string | null;
@@ -59,7 +67,10 @@ export function proposalPaper(input: {
     return {
       href: safeSourceHref(item.sourceUrl ?? edition?.sourceUrl ?? null),
       year: item.academicYear ?? edition?.academicYear ?? null,
-      read: item.sourceDate ?? edition?.capturedAt?.toISOString() ?? null,
+      read:
+        knownDate(item.sourceDate) ??
+        edition?.capturedAt?.toISOString() ??
+        null,
     };
   };
   const course = (item: Item, i: number): PaperCourse => ({

@@ -514,6 +514,25 @@ test("a version never freezes a revision the student has not seen (I2-10)", asyn
   );
 });
 
+test("a stored source date that is not a date does not break the proposal (M6-25)", async ({
+  page,
+}) => {
+  const { first } = await openVersionableDraft(page);
+  await adminQuery(
+    `UPDATE mobility.proposal_draft
+     SET blocks = jsonb_set(blocks, '{0,originItems,0,sourceDate}', '"s/f."')
+     WHERE id = $1`,
+    [first.draftId],
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Antes del corte",
+  );
+  await expect(
+    page.getByRole("heading", { name: "De dónde sale" }),
+  ).toBeVisible();
+});
+
 test("a visitor is redirected to sign in on /estudiante/propuestas and gets 401 on the API", async ({
   page,
   request,

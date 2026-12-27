@@ -221,6 +221,20 @@ const exactPositiveCredits = z
     message: "Credits must be strictly positive",
   });
 
+const isoDate = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+
+/**
+ * When a course's source was read. A text that is not a real ISO date says
+ * nothing about it, so it is kept as unknown (null). It is not rejected: a
+ * draft that already holds one must still be saved.
+ */
+const sourceDate = z
+  .string()
+  .trim()
+  .min(4)
+  .max(64)
+  .transform((value) => (isoDate.safeParse(value).success ? value : null));
+
 export const proposalBlockItemInput = z
   .object({
     editionId: optional(proposalUuid),
@@ -232,7 +246,7 @@ export const proposalBlockItemInput = z
     period: z.enum(mobilityPeriods),
     academicYear: optional(academicYear),
     sourceUrl: optional(httpUrl),
-    sourceDate: optional(z.string().trim().min(4).max(64)),
+    sourceDate: optional(sourceDate),
     extractionId: optional(proposalUuid),
   })
   .strict();

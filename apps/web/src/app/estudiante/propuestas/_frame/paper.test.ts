@@ -99,4 +99,50 @@ describe("proposalPaper", () => {
     }).rows;
     expect(row?.destination[0]?.href).toBeNull();
   });
+
+  it.each(["s/f.", "2026", "2026-02-30", "2026-13-01T10:00:00Z"])(
+    "treats the stored date %s as unknown and keeps citing the guide",
+    (sourceDate) => {
+      const { sources } = proposalPaper({
+        blocks: [
+          block({
+            originItems: [
+              item("a", {
+                academicYear: "2026-27",
+                sourceUrl: "https://example.test/a",
+                sourceDate,
+              }),
+            ],
+            destinationItems: [],
+          }),
+        ],
+        academicYear: null,
+        editions: [],
+      });
+      expect(sources).toMatchObject([
+        { side: "origen", read: null, guides: [{ title: "Curso a" }] },
+      ]);
+    },
+  );
+
+  it("reads both a day and an instant as source dates", () => {
+    const read = (sourceDate: string) =>
+      proposalPaper({
+        blocks: [
+          block({
+            destinationItems: [
+              item("x", {
+                academicYear: "2026-27",
+                sourceUrl: "https://example.test/x",
+                sourceDate,
+              }),
+            ],
+          }),
+        ],
+        academicYear: null,
+        editions: [],
+      }).sources[0]?.read?.from;
+    for (const date of ["2026-09-01", "2026-09-01T10:00:00.000Z"])
+      expect(read(date)).toBe(date);
+  });
 });
