@@ -54,6 +54,7 @@ export {
   computeDestinationAnalysis,
 } from "./analysis-llm.ts";
 export {
+  AnalysisCapacityExceededError,
   AnalysisContextMissingError,
   AnalysisNotFoundError,
   getDestinationAnalysis,
