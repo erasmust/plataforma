@@ -552,41 +552,67 @@ function pdfCodeCells(
   parsed: StructuredDocument,
   clean: StructuredDocument,
   heading: RegExp,
+  inline: RegExp,
   profile: ConnectorExtractionProfile,
 ) {
   const labels = Object.values(profile.fields).flatMap((rules) =>
     rules.flatMap((rule) => (rule.labelPattern ? [rule.labelPattern] : [])),
   );
+  // Original declarations can veto a record, never supply its citation.
+  // Keep the distinction between an unrelated label, a damaged value and
+  // a complete repeat that was withheld inside a private continuation.
   const firstRows = new Map<string, string>();
+  const declared = new Set<string>();
+  let interrupted = 0;
+  const remember = (value: string) => {
+    if (!value || /[:：]/.test(value)) {
+      interrupted++;
+      return false;
+    }
+    if (!isPlaceholder(value, profile.placeholderPatterns))
+      declared.add(normalizeLine(value).toUpperCase());
+    return true;
+  };
   for (const [index, section] of parsed.sections.entries()) {
-    if (!section.heading || !matchesRegex(section.heading, heading)) continue;
-    const previous = parsed.sections[index - 1];
+    for (const line of section.lines) {
+      const pair = inline.exec(line);
+      if (pair) remember(pair[1]?.trim() ?? "");
+    }
     if (
-      !section.headingOnPage &&
-      !(
-        previous?.headingOnPage &&
-        previous.heading === section.heading &&
-        previous.lines.length === 0 &&
-        previous.page !== null &&
-        previous.page + 1 === section.page
-      )
+      !section.headingOnPage ||
+      !section.heading ||
+      !matchesRegex(section.heading, heading)
     )
       continue;
-    const first = section.lines[0];
+    const next = parsed.sections[index + 1];
+    const cell =
+      section.lines.length === 0 &&
+      next &&
+      !next.headingOnPage &&
+      next.heading === section.heading &&
+      section.page !== null &&
+      next.page === section.page + 1
+        ? next
+        : section;
+    const first = cell.lines[0];
+    if (!first) {
+      interrupted++;
+      continue;
+    }
+    const label = first.split(/[:：]/, 1)[0]?.trim() ?? "";
     if (
-      !first ||
-      /[:：]/.test(first) ||
-      labels.some((pattern) => matchesRegex(first, pattern))
+      inline.test(first) ||
+      labels.some((pattern) => matchesRegex(label, pattern))
     )
       continue;
-    firstRows.set(section.id, first);
+    if (remember(first)) firstRows.set(cell.id, first);
   }
   const sections = clean.sections.flatMap((section) => {
     const first = section.lines[0];
     if (!first || first !== firstRows.get(section.id)) return [];
     return [{ ...section, lines: [first], text: first }];
   });
-  return { sections, damaged: firstRows.size - sections.length };
+  return { sections, declared, interrupted };
 }
 
 function multipleCourseCodes(
@@ -1567,7 +1593,7 @@ export async function extractDocument(
     let matches: CandidateMatch[] = [];
     let hadRunningHeaderOnly = false;
     let detachedTitle = false;
-    let damagedCodes = 0;
+    let codeCells: ReturnType<typeof pdfCodeCells> | undefined;
     for (const rule of rules) {
       // Only a separate, intact heading can still supply direct evidence.
       if (interrupted && !rule.sectionHeadingPattern) continue;
@@ -1582,18 +1608,18 @@ export async function extractDocument(
           : (courseSections?.evidence ?? cleanDoc);
       if (
         field === "code" &&
-        rule.pdfFirstCell &&
+        rule.pdfInlineCode &&
         rule.sectionHeadingPattern &&
         parsedDoc.format === "pdf"
       ) {
-        const cells = pdfCodeCells(
+        codeCells = pdfCodeCells(
           parsedDoc,
           cleanDoc,
           rule.sectionHeadingPattern,
+          rule.pdfInlineCode,
           profile,
         );
-        evidence = { ...cleanDoc, sections: cells.sections };
-        damagedCodes += cells.damaged;
+        evidence = { ...cleanDoc, sections: codeCells.sections };
       }
       const titles = sanitized.pdfTitleStarts;
       if (field === "title" && rule.sectionHeadingPattern && titles) {
@@ -1636,14 +1662,24 @@ export async function extractDocument(
       }
     }
 
-    if (damagedCodes) {
-      unlocatable.add("code");
-      // A second identifier whose source was interrupted cannot certify
-      // that the remaining credits and content belong to the same module.
-      if (damagedCodes + matches.length > 1) {
+    if (codeCells) {
+      const { declared, interrupted } = codeCells;
+      // Do not attribute neighboring credits to the only code that
+      // happened to survive sanitization or a field boundary.
+      if (declared.size + interrupted > 1) {
         hasMultipleCourseCodes = true;
         doubtfulFields.push({ field: "code", reason: "multiple_course_codes" });
         break;
+      }
+      if (
+        interrupted ||
+        (declared.size &&
+          !matches.some((match) =>
+            declared.has(normalizeLine(match.text).toUpperCase()),
+          ))
+      ) {
+        unlocatable.add("code");
+        continue;
       }
     }
     if (matches.length === 0 || !matchedRule) {

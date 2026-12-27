@@ -675,7 +675,21 @@ function wrappedNameSuffixes(
       return lines.flatMap((line, index) =>
         notices?.has(index)
           ? []
-          : [{ id, index, line, source: line, independent }],
+          : [
+              {
+                id,
+                index,
+                line,
+                source: line,
+                independent,
+                previous: lines[index - 1],
+                startsTitle:
+                  index === 0 &&
+                  section.headingOnPage &&
+                  !!heading &&
+                  rules.pdfTitleHeading?.test(heading),
+              },
+            ],
       );
     });
     const wrap = /\p{L}[\p{Dash}\u00ad]$/u;
@@ -710,8 +724,25 @@ function wrappedNameSuffixes(
           // Only protect a certified cell when the complete attribution
           // can start *after* it. Keep guarding all unverified rows on
           // either side, including earlier rows in the same match.
-          const next = starts[j + 1];
-          if (current.independent && next !== undefined && next < end) {
+          const following = rows[j + 1];
+          const pair =
+            current.line === current.source
+              ? rules.pdfStaffPair?.(
+                  current.line,
+                  current.previous,
+                  following?.independent ? following.line : undefined,
+                  following?.startsTitle,
+                )
+              : null;
+          // A fresh title cell can begin its own attribution directly.
+          // Otherwise verify the complete subject after the closing code.
+          const next =
+            starts[j + (pair === "title" && !following?.startsTitle ? 2 : 1)];
+          if (
+            next !== undefined &&
+            next < end &&
+            (current.independent || pair)
+          ) {
             // Some predicates require a following object by lookahead.
             // Retain that context, but insist on the original end offset.
             const nested = rules.pdfStaffAttribution?.exec(text.slice(next));
@@ -2042,6 +2073,34 @@ export function sanitizeDocumentPii(
       text: lines.join("\n"),
     };
   });
+
+  // A repeated syllabus after an identity row can have the same page,
+  // heading and starting offset as its first occurrence. Preserve both
+  // literal intervals when only empty sections separate identical prose.
+  if (rules?.pdfStaffPair && rules.pdfAcademicPrefix) {
+    let previous: StructuredSection | undefined;
+    for (const section of cleanSections) {
+      if (!section.text) continue;
+      if (
+        previous &&
+        section.heading &&
+        previous.heading === section.heading &&
+        previous.page === section.page &&
+        !section.pairs.length &&
+        rules.pdfAcademicPrefix(section.text, "", "") &&
+        previous.lines.length === section.lines.length + 1 &&
+        previous.text.startsWith(section.text + "\n") &&
+        rules.pdfStaffPair(
+          previous.lines.at(-1) ?? "",
+          undefined,
+          undefined,
+        ) === "code"
+      ) {
+        repeatedFields.set(previous, [previous, section]);
+      }
+      previous = section;
+    }
+  }
 
   // Locators lack a section id. Allocate separate intervals for repeated
   // values without joining runs or changing the page text used for hashing.

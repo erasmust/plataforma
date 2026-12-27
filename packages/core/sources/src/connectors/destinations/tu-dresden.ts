@@ -19,7 +19,7 @@ export const TU_DRESDEN_MIN_INTERVAL_SECONDS = 5;
 export const TU_DRESDEN_DEFAULT_BASE_URL =
   "https://tu-dresden.de/ing/informatik";
 export const TU_DRESDEN_LEGAL_NOTICE_URL = "https://tu-dresden.de/impressum";
-const TU_DRESDEN_PROFILE_VERSION = "1.2.27";
+const TU_DRESDEN_PROFILE_VERSION = "1.2.28";
 export const TU_DRESDEN_NORMALIZER_VERSION = `tu-dresden-pdf-norm@${TU_DRESDEN_PROFILE_VERSION}`;
 
 // PDF fonts can map the slash and the optional hyphen to different glyphs.
@@ -267,6 +267,14 @@ const TEACHING_STATEMENT = new RegExp(
   String.raw`^(?:The module (?:comprises|includes) \d+ SWS ${TEACHING_ACTIVITY.source}\. )?(?:and learning )?${LANGUAGE_DECLARATION.source}(?: (?:of|for) (?:the )?${TEACHING_ACTIVITY.source}(?: and ${TEACHING_ACTIVITY.source})*)?(?: (?:is|may be)(?:\nlearning methods)?|\nlearning methods) ${LANGUAGE_LIST}\.$`,
   "iu",
 );
+
+const ENGLISH_CODE_HEADING = /^Module\s+(?:number|code)\s*:?$/i;
+const CODE_HEADING = /^(?:Modulnummer|Module\s+(?:number|code))\s*:?$/i;
+const INLINE_CODE = /^Module\s+(?:number|code)(?:\s*[:：]\s*|\s+)(.+)$/i;
+// A new identification row also terminates an earlier prose section.
+// Use a capture of the original prefix, never a reconstructed citation.
+const BEFORE_IDENTITY =
+  /^((?:(?!(?:Module[ \t]+(?:number|code)(?=[ \t:：])|(?:Credit points(?: and grades)?|ECTS)[ \t]*[:：]))[^\n]+(?:\n|$))*)/i;
 
 const ENGLISH_TITLE_HEADING = /^Module\s+name\s*:?$/i;
 const ACADEMIC_MODULE_TITLE =
@@ -887,6 +895,7 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
     // A standalone label starts a new cell even when the previous page
     // ended with a code. Keep inline key/value pairs on their own path.
     ENGLISH_TITLE_HEADING,
+    ENGLISH_CODE_HEADING,
     /^Modul(?:nummer|name)(?=$|[\s:])\s*:?\s*/i,
     GERMAN_CONTENTS_AND_OUTCOMES,
     /^Inhalte(?:\s*:?$|\s*:\s*|\s+(?=[A-ZÄÖÜ]))/,
@@ -985,6 +994,26 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       new RegExp(String.raw`^${STAFF_LABEL}(?=$|[\s:：\p{Dash}])`, "iu"),
     ],
     pdfStaffAttribution: new RegExp(STAFF_CLAUSE, "iu"),
+    pdfStaffPair(line, previous, next, startsTitle) {
+      // Only a complete typed pair can be kept before a separate subject.
+      const id = INLINE_CODE.exec(line)?.[1];
+      if (id) return endsStaffSection("Modulnummer", [id]) ? "code" : null;
+      if (
+        /^(?:Module frequency|Semester|Frequency):\s*(?:Winter|Summer)(?: semester)?$/i.test(
+          line,
+        )
+      )
+        return "period";
+      // A new title cell or the same identifier can close a complete
+      // metadata block. Do not release a dangling qualification.
+      const earlier = previous && INLINE_CODE.exec(previous)?.[1];
+      return !!earlier &&
+        (startsTitle || earlier === next) &&
+        endsStaffSection("Modulnummer", [earlier]) &&
+        /^Module name:\s*\p{Lu}\p{L}+(?:[ \p{Dash}]\p{L}{2,})+$/iu.test(line)
+        ? "title"
+        : null;
+    },
     pdfTitleHeading: /^(?:Modulname|Module\s+name)\s*:?$/i,
     pdfInlineNameSuffix: new RegExp(
       String.raw`${PARENTHESIZED_ROLE}|${EMBEDDED_ROLE}|(?:die|der)\s+${GERMAN_INLINE_STAFF_LABEL}\s+(?:ist|sind)\b|${STAFF_CLAUSE}|${NOMINAL_ATTRIBUTION}|(?<![\p{L}\p{M}\p{N}])${STAFF_LABEL}(?:\s*[:：\p{Dash}]|$)|(?<=[.!?;|]\s)${STAFF_LABEL}(?=\s)`,
@@ -1033,8 +1062,8 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
   fields: {
     code: [
       {
-        sectionHeadingPattern: /^Modulnummer$/i,
-        pdfFirstCell: true,
+        sectionHeadingPattern: CODE_HEADING,
+        pdfInlineCode: INLINE_CODE,
       },
       { labelPattern: /^Module\s+number$/i },
       { labelPattern: /^Module\s+code$/i },
@@ -1044,7 +1073,15 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       },
     ],
     title: [
-      { sectionHeadingPattern: /^Modulname$/i },
+      {
+        sectionHeadingPattern: /^Modulname$/i,
+        // A complete syllabus statement remains supplementary evidence.
+        // It cannot displace a separately attested title.
+        valuePattern: new RegExp(
+          `^(?!(?:${STUDENT_WORK.source}|${MODULE_TOPIC.source}))([\\s\\S]+)$`,
+          "i",
+        ),
+      },
       {
         sectionHeadingPattern: ENGLISH_TITLE_HEADING,
         valuePattern: ACADEMIC_MODULE_TITLE,
@@ -1089,18 +1126,28 @@ export const tuDresdenExtractionProfile: ConnectorExtractionProfile = {
       { labelPattern: /^(?:Module\s+frequency|Semester|Frequency)$/i },
     ],
     learningOutcomes: [
-      { sectionHeadingPattern: /^Qualifikationsziele$/i },
-      { sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES },
       {
+        valuePattern: BEFORE_IDENTITY,
+        sectionHeadingPattern: /^Qualifikationsziele$/i,
+      },
+      {
+        valuePattern: BEFORE_IDENTITY,
+        sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES,
+      },
+      {
+        valuePattern: BEFORE_IDENTITY,
         sectionHeadingPattern:
           /^Qualification(?:$|\s+goals\b|\s+objec(?:tives|-)?\b)/i,
       },
       { labelPattern: /^Qualification\s+objectives$/i },
     ],
     contents: [
-      { sectionHeadingPattern: /^Inhalte$/i },
-      { sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES },
-      { sectionHeadingPattern: /^Contents?\b/i },
+      { valuePattern: BEFORE_IDENTITY, sectionHeadingPattern: /^Inhalte$/i },
+      {
+        valuePattern: BEFORE_IDENTITY,
+        sectionHeadingPattern: GERMAN_CONTENTS_AND_OUTCOMES,
+      },
+      { valuePattern: BEFORE_IDENTITY, sectionHeadingPattern: /^Contents?\b/i },
       { labelPattern: /^Content$/i },
     ],
   },

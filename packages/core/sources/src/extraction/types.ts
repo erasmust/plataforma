@@ -284,8 +284,8 @@ export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */
   sectionHeadingPattern?: RegExp;
-  /** Only the first original row belonging to a PDF heading can supply its code. */
-  pdfFirstCell?: true;
+  /** Track the heading's original first cell and inline code declarations together. */
+  pdfInlineCode?: RegExp;
   /** Matches a key-value pair label or `Label: Value` line. */
   labelPattern?: RegExp;
   /** Apply valuePattern to the full redacted line, including embedded colons. */
@@ -357,6 +357,13 @@ export type PiiProfileRules = {
   pdfInlineNameSuffix?: RegExp;
   /** Teaching predicates whose agent may appear beyond a different header. */
   pdfStaffAttribution?: RegExp;
+  /** Verify a labeled row before a separate, complete attribution. */
+  pdfStaffPair?: (
+    row: string,
+    previous: string | undefined,
+    next: string | undefined,
+    startsTitle?: boolean,
+  ) => "code" | "title" | "period" | null;
   /** A section title must still start at its original first row. */
   pdfTitleHeading?: RegExp;
   /** Full, standalone public notice allowed inside an otherwise private PDF section. */
