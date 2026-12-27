@@ -22,7 +22,8 @@ const STATUS = {
 /**
  * POST /api/estudiante/propuestas/bloques (M6-05): adds one block of the
  * student's own analysis to their draft for that destination. Body:
- * `{ analysisId, blockId, alsoBlockIds?, expectedRevision?, replaceBlockIds? }`.
+ * `{ analysisId, blockId, alsoBlockIds?, expectedDraftId?, expectedRevision?,
+ * replaceBlockIds? }`.
  * Several blocks are saved together or not at all. Never creates a saved
  * version.
  */

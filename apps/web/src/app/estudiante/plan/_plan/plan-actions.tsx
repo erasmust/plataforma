@@ -43,11 +43,18 @@ type Message =
       kind: "joined" | "completed" | "removed";
       courses: string;
       undo: Snapshot;
-      /** Revision this change left: undoing it on any other would also undo
-       * what came later, perhaps in another tab. */
-      revision?: number;
+      /** Draft and revision this change left: undoing it on any other would
+       * also undo what came later, perhaps in another tab. */
+      left?: { draftId: string; revision: number };
     }
-  | { kind: "undone" | "conflict" | "notReady" | "error" };
+  | {
+      kind:
+        | "undone"
+        | "alreadyJoined"
+        | "conflict"
+        | "notReady"
+        | "error";
+    };
 
 type Actions = {
   busy: boolean;
@@ -122,15 +129,19 @@ export function PlanActions({
       });
       const answer = (await response.json().catch(() => null)) as {
         error?: string;
+        outcome?: string;
+        draftId?: string;
         revision?: number;
-        draft?: { revision?: number };
+        draft?: { id?: string; revision?: number };
       } | null;
       if (response.ok) {
-        if ("undo" in done)
-          next = {
-            ...done,
-            revision: answer?.draft?.revision ?? answer?.revision,
-          };
+        const draftId = answer?.draft?.id ?? answer?.draftId;
+        const revision = answer?.draft?.revision ?? answer?.revision;
+        // Nothing was written: there is nothing of this change to undo.
+        if (answer?.outcome === "already_included")
+          next = { kind: "alreadyJoined" };
+        else if ("undo" in done && draftId && revision)
+          next = { ...done, left: { draftId, revision } };
       } else {
         next = {
           kind:
@@ -184,6 +195,7 @@ export function PlanActions({
         analysisId,
         blockId,
         alsoBlockIds,
+        expectedDraftId: draft?.id ?? null,
         expectedRevision: draft?.revision ?? null,
       },
       {
@@ -253,8 +265,9 @@ export function PlanActions({
   const undoable =
     message &&
     "undo" in message &&
-    message.revision !== undefined &&
-    message.revision === draft?.revision
+    message.left !== undefined &&
+    message.left.draftId === draft?.id &&
+    message.left.revision === draft.revision
       ? message.undo
       : null;
   const undo = () => {

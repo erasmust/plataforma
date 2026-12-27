@@ -1,6 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
+import { loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
+import {
+  deleteProposalDraft,
+  listProposalDrafts,
+  saveProposalDraft,
+} from "@ea/mobility";
 import { expect, type Page } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
@@ -33,6 +39,15 @@ async function openPlan(page: Page) {
   await expect(
     page.getByRole("heading", { level: 1, name: /^Tu semestre en Bolonia/ }),
   ).toBeVisible();
+  return email;
+}
+
+async function bolognaDraft(email: string) {
+  const actor = await loadUserActorByEmail(email);
+  const drafts = await listProposalDrafts(actor);
+  const draft = drafts.ok ? drafts.drafts[0] : undefined;
+  if (!draft) throw new Error("draft");
+  return { actor, draft };
 }
 
 const total = (page: Page) =>
@@ -173,6 +188,42 @@ test.describe("study plan (M6-25)", () => {
       status(page).getByText(/^Tu propuesta había cambiado en otra pestaña/),
     ).toBeVisible();
     await expect(total(page)).toHaveText("24 de 30 ECTS");
+  });
+
+  test("a draft that replaced the one in view is not touched", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    // Another tab deletes it and makes a new one, at the same revision.
+    const { actor, draft } = await bolognaDraft(email);
+    await deleteProposalDraft(actor, draft.id);
+    const fields = {
+      academicYear: draft.academicYear,
+      period: draft.period,
+      title: draft.title,
+    };
+    const created = await saveProposalDraft(actor, {
+      ...fields,
+      destinationInstitutionId: draft.destinationInstitutionId,
+      blocks: [],
+    });
+    if (!created.ok) throw new Error(created.error);
+    const second = await saveProposalDraft(
+      actor,
+      { ...fields, expectedRevision: 1, blocks: draft.blocks.slice(1) },
+      { draftId: created.draft.id },
+    );
+    if (!second.ok) throw new Error(second.error);
+    expect(second.draft.revision).toBe(draft.revision);
+
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await expect(
+      status(page).getByText(/^Tu propuesta había cambiado en otra pestaña/),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
+    expect((await bolognaDraft(email)).draft).toEqual(second.draft);
   });
 
   test("the proposal is a document that can be copied and go back to a saved version", async ({

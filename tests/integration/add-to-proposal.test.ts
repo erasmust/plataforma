@@ -265,4 +265,51 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     ]);
     expect(await versionCount()).toBe(1);
   });
+
+  it("refuses another draft at the same revision", async () => {
+    const email = await verifiedAccount();
+    const [bo] = (await seedDemo(email, new Date())).destinations;
+    const actor = await loadUserActorByEmail(email);
+    const headers = await signInHeaders(email);
+    const analyses = await listDestinationAnalyses(actor);
+    if (!analyses.ok) throw new Error(analyses.error);
+    const analysis = analyses.analyses.find(
+      (a) => a.destinationInstitutionId === bo,
+    );
+    const [bo1, bo2, bo3] = analysis?.blocks ?? [];
+    if (!analysis || !bo1 || !bo2 || !bo3) throw new Error("bologna analysis");
+    const draft = async () => {
+      const drafts = await listProposalDrafts(actor);
+      if (!drafts.ok) throw new Error(drafts.error);
+      return drafts.drafts.find((d) => d.destinationInstitutionId === bo);
+    };
+
+    // Another tab deletes the draft in view and starts one, up to its revision.
+    const seen = await draft();
+    if (!seen) throw new Error("bologna draft");
+    await deleteProposalDraft(actor, seen.id);
+    const add = (blockId: string, over: object) =>
+      post(headers, { analysisId: analysis.id, blockId, ...over });
+    expect(
+      (await add(bo1.id, { expectedDraftId: seen.id })).status,
+      "there is no draft any more",
+    ).toBe(409);
+    expect((await add(bo1.id, { expectedDraftId: null })).status).toBe(201);
+    expect((await add(bo3.id, { expectedRevision: 1 })).status).toBe(200);
+    const fresh = await draft();
+    expect(fresh?.revision).toBe(seen.revision);
+    expect(fresh?.id).not.toBe(seen.id);
+
+    const other = await add(bo2.id, {
+      expectedDraftId: seen.id,
+      expectedRevision: seen.revision,
+    });
+    expect(other.status).toBe(409);
+    expect(await other.json()).toEqual({
+      error: "conflict",
+      currentRevision: seen.revision,
+    });
+    expect((await add(bo2.id, { expectedDraftId: "nope" })).status).toBe(400);
+    expect(await draft()).toEqual(fresh);
+  });
 });

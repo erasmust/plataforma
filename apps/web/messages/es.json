@@ -2156,6 +2156,7 @@
     "message_removed": "Sin unir: {courses}",
     "message_undone": "Cambio deshecho.",
     "message_conflict": "Tu propuesta había cambiado en otra pestaña. Ya ves la última versión; repite el cambio.",
+    "message_alreadyJoined": "Esa unión ya estaba en tu plan.",
     "message_notReady": "El análisis ha cambiado y esa unión ya no se puede añadir.",
     "message_error": "No se ha podido guardar. Inténtalo de nuevo.",
     "undo": "Deshacer",
