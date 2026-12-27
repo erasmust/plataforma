@@ -171,5 +171,26 @@ test.describe("sources on a phone (M6-25)", () => {
       expect(await fits(page)).toBe(true);
       await expectNoAxeViolations(page);
     }
+
+    // The random demo hostname can be narrow enough to hide a collision
+    // with the credits. Stress the same label after checking the real page.
+    const host = `demo-${"m".repeat(32)}.example.test`;
+    const source = page
+      .getByRole("main")
+      .getByRole("link")
+      .getByText(/^demo-\w+\.example\.test/)
+      .first();
+    const contained = await source.evaluate((label, domain) => {
+      label.textContent = label.textContent?.replace(/^[^,]+/, domain) ?? "";
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const column = label.getBoundingClientRect();
+      return Array.from(range.getClientRects()).every(
+        (line) => line.left >= column.left && line.right <= column.right,
+      );
+    }, host);
+    await expect(source).toContainText(host);
+    expect(contained).toBe(true);
+    expect(await fits(page)).toBe(true);
   });
 });
