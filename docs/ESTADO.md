@@ -24,7 +24,7 @@
 
 **Lotes de ofertas (M7-05, #419).** Revisar con datos ficticios que cada petición conserva sus citas o motivos al reordenar el lote. Antes de usarlo en el mapa o la lista, comprobar que el servidor acredita la vigencia y las retiradas y que el lector descarta entregas e intentos anteriores.
 
-**Vigencia de las ofertas (M7-01, #415).** Antes de conectar el ensayo ficticio, comprobar que el servidor entrega en una sola lectura los instantes originales en microsegundos, la última decisión por captura, los titulares de cada fragmento y las retiradas y sustituciones vigentes. Contrastar por separado el significado de las citas y si el lote está completo.
+**Vigencia de las ofertas (M7-01, #415).** Antes de conectar el ensayo ficticio, comprobar que el servidor entrega en una sola lectura los instantes originales en microsegundos, el historial completo y la última decisión por captura, los titulares de cada fragmento y las retiradas y sustituciones vigentes. Verificar que la revisión editorial de cada vínculo es independiente del catálogo. Contrastar por separado el significado de las citas y si el lote está completo.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -167,6 +167,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 27/12/2026 · M7-01 (#415). En el ensayo ficticio, cada vínculo de una edición y cada aviso de desfase de curso se contrastan con el catálogo y la revisión editorial. Si la fecha de publicación difiere en un microsegundo, la edición queda sin analizar. Si dos capturas reclaman la misma decisión de revisión, ninguna sirve de prueba, aunque una quede fuera de la selección.
 - 27/12/2026 · I1-11 (#21). Con PDF ficticios, FU-08 1.2.38 impide mezclar créditos entre fichas con códigos distintos o interrumpidos. Contrasta los títulos junto a otros campos, las fechas coordinadas y las menciones de docentes con tratamientos compuestos e iniciales partidas a ambos lados del guion entre filas o páginas.
 - 26/12/2026 · M7-07 (#421). Si se completa la retirada de una oferta en el mismo ensayo ficticio, la respuesta tardía del guardado no vuelve a registrar la huella de sus plazos.
 - 26/12/2026 · M7-01 (#415). En el ensayo ficticio, una extracción posterior a la revisión queda pendiente y la anterior conserva sus citas. Si dos sedes se disputan un fragmento, ninguna puede usarlo como prueba de su guía.
@@ -176,4 +177,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 26/12/2026 · M7-01 (#415). El ensayo interno de movilidad reúne por oferta las citas de la guía, el periodo, los idiomas docentes y las normas de periodo e idioma. Conserva los motivos cuando falta evidencia. En el ensayo aislado del motor, una lista con huecos se trata como incompleta. Se distinguen las acreditaciones desconocidas de una lista completa vacía y se conserva cada resultado con su cita. El cribado sigue desconectado de estos ensayos.
 - 26/12/2026 · M5-05 (#320 a #322). En el ensayo ficticio, cada reintento conserva la estancia, la etapa, la revisión y el cambio original. La cita debe coincidir con un fragmento guardado para el mismo ámbito, enlace, fecha válida y versión. Que el enlace responda no acredita el texto. El trámite del centro sigue pendiente.
 - 26/12/2026 · M7-01 (#415). El ensayo ficticio contrasta los créditos y su unidad con la publicación y una cita revisada de la misma edición, sede, curso y periodo. Si no puede comprobarlos conserva las demás evidencias. No calcula totales.
-- 26/12/2026 · M7-07 (#421). Solo dos lectores completos que comparten el mismo ensayo ficticio detectan la reasignación de un plazo sin identificador. El guardado conserva la revisión original para la guía y la norma.
