@@ -1,0 +1,227 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
+import { Icon } from "../../_home/icons";
+import { normalizeSearchText } from "../../asignaturas/courses-model";
+
+/** From here on, a list gets a search box. */
+export const LONG_LIST = 8;
+
+const FOCUS =
+  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring";
+/** The native control covers its label: it is what people press and focus. */
+const CONTROL =
+  "absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-default";
+
+type ChoiceProps = {
+  type: "radio" | "checkbox";
+  name: string;
+  value: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+};
+
+function controlProps({
+  onChange,
+  ...control
+}: Omit<ChoiceProps, "children">): ComponentProps<"input"> {
+  return {
+    ...control,
+    onChange: (event) => onChange(event.target.checked),
+    className: CONTROL,
+  };
+}
+
+export function CheckMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-[26px] shrink-0 place-items-center rounded-full border-[1.5px] border-input text-transparent transition-colors group-has-[:checked]:border-action group-has-[:checked]:bg-action group-has-[:checked]:text-on-action"
+    >
+      <Icon name="check" size={14} strokeWidth={3} />
+    </span>
+  );
+}
+
+/** One line of a list, with its mark on the left. */
+export function ChoiceRow({
+  detail,
+  end,
+  children,
+  ...control
+}: ChoiceProps & { detail?: string | null; end?: ReactNode }) {
+  return (
+    <label
+      className={`group relative flex min-h-[60px] cursor-pointer items-center gap-4 border-t px-0.5 py-2 last:border-b has-[:focus-visible]:-outline-offset-2 ${FOCUS}`}
+    >
+      <input {...controlProps(control)} />
+      <CheckMark />
+      <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
+        <span className="block text-lg group-has-[:checked]:font-bold">
+          {children}
+        </span>
+        {detail ? (
+          <span className="block font-data text-sm text-muted-foreground">
+            {detail}
+          </span>
+        ) : null}
+      </span>
+      {end}
+    </label>
+  );
+}
+
+/** The only answer there is, proposed as a card. */
+export function ChoiceCard({
+  badge,
+  detail,
+  children,
+  ...control
+}: ChoiceProps & { badge: string; detail: string }) {
+  return (
+    <label
+      className={`group relative flex cursor-pointer items-center gap-4 rounded-2xl border border-input p-5 leading-snug has-[:checked]:border-transparent has-[:checked]:bg-tint has-[:focus-visible]:outline-offset-2 sm:gap-[18px] sm:p-[22px] ${FOCUS}`}
+    >
+      <input {...controlProps(control)} />
+      <span
+        aria-hidden="true"
+        className="grid h-[54px] min-w-[54px] shrink-0 place-items-center rounded-[14px] bg-action px-2 text-md font-bold tracking-tight text-on-action max-sm:hidden"
+      >
+        {badge}
+      </span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <span className="block text-[19px] font-bold tracking-[-0.01em]">
+          {children}
+        </span>
+        <span className="mt-0.5 block text-sm text-muted-foreground">
+          {detail}
+        </span>
+      </span>
+      <CheckMark />
+    </label>
+  );
+}
+
+export function Chip({ children, ...control }: ChoiceProps) {
+  return (
+    <label
+      className={`relative inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border-strong px-[17px] text-body transition-colors hover:border-input has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:outline-offset-2 ${FOCUS}`}
+    >
+      <input {...controlProps(control)} />
+      {children}
+    </label>
+  );
+}
+
+/** Search box of a long list. Enter filters; it does not send the step. */
+export function ListFilter({
+  id,
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="mb-3 flex items-center gap-3 rounded-full border border-input px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+      <Icon
+        name="search"
+        size={18}
+        className="shrink-0 text-muted-foreground"
+      />
+      <input
+        id={id}
+        type="search"
+        aria-label={label}
+        placeholder={placeholder}
+        autoComplete="off"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+        className="min-h-11 w-full min-w-0 bg-transparent text-base placeholder:text-muted-foreground focus:outline-none"
+      />
+    </div>
+  );
+}
+
+/** One answer among several, with a search box when there are many. */
+export function RadioList({
+  name,
+  legend,
+  options,
+  value,
+  onSelect,
+  filterLabel,
+  filterPlaceholder,
+  filterEmpty,
+}: {
+  name: string;
+  legend: string;
+  options: readonly { id: string; label: string; detail?: string | null }[];
+  value: string;
+  onSelect: (id: string) => void;
+  filterLabel: string;
+  filterPlaceholder: string;
+  filterEmpty: string;
+}) {
+  const t = useTranslations("StudentWelcome");
+  const [filter, setFilter] = useState("");
+  const visible = useMemo(() => {
+    const query = normalizeSearchText(filter);
+    return query
+      ? options.filter((option) =>
+          normalizeSearchText(
+            `${option.label} ${option.detail ?? ""}`,
+          ).includes(query),
+        )
+      : options;
+  }, [options, filter]);
+  const long = options.length > LONG_LIST;
+  return (
+    <>
+      {long ? (
+        <ListFilter
+          id={`${name}-filter`}
+          label={filterLabel}
+          placeholder={filterPlaceholder}
+          value={filter}
+          onChange={setFilter}
+        />
+      ) : null}
+      {long ? (
+        <p role="status" className="sr-only">
+          {t("matches", { count: visible.length })}
+        </p>
+      ) : null}
+      {visible.length === 0 ? (
+        <p className="py-4 text-muted-foreground">{filterEmpty}</p>
+      ) : (
+        <fieldset className={long ? "welcome-scroller" : undefined}>
+          <legend className="sr-only">{legend}</legend>
+          {visible.map((option) => (
+            <ChoiceRow
+              key={option.id}
+              type="radio"
+              name={name}
+              value={option.id}
+              checked={value === option.id}
+              onChange={() => onSelect(option.id)}
+              detail={option.detail}
+            >
+              {option.label}
+            </ChoiceRow>
+          ))}
+        </fieldset>
+      )}
+    </>
+  );
+}

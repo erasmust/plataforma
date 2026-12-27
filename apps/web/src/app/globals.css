@@ -1121,3 +1121,126 @@ html:has(.home-sheet[open]) {
     transition: none;
   }
 }
+
+/*
+ * Student welcome (M6-26): photo beside the questions and a paper ticket that
+ * fills in with the answers.
+ */
+.welcome-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.welcome-photo[data-on] {
+  opacity: 1;
+}
+
+.welcome-scroller {
+  /* Ends halfway through a row, so it shows that there is more. */
+  max-height: 330px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: var(--border-control) transparent;
+}
+
+.welcome-ticket-shadow {
+  filter: drop-shadow(0 8px 14px rgb(20 24 29 / 0.22));
+}
+
+/* Paper stays white in both themes: these are the light MA-06 values. */
+.welcome-ticket {
+  --surface: #ffffff;
+  --brand-foreground: #14181d;
+  --ink-muted: #59636e;
+  --border-strong: #cbd1d6;
+  --sun: #c04a24;
+  --logo: #a82e1b;
+  --logo-coral: #a82e1b;
+  --foreground: var(--brand-foreground);
+  --muted-foreground: var(--ink-muted);
+  --stub: 82px;
+  --notch: calc(100% - var(--stub));
+  color-scheme: light;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--foreground);
+  mask:
+    radial-gradient(circle 10px at 0 var(--notch), transparent 97%, black),
+    radial-gradient(circle 10px at 100% var(--notch), transparent 97%, black);
+  mask-composite: intersect;
+}
+
+.welcome-ticket-route {
+  display: grid;
+  place-items: center;
+  color: var(--sun);
+  background:
+    radial-gradient(circle, var(--border-strong) 1px, transparent 1.2px) 0 50% /
+    5px 4px repeat-x;
+}
+
+.welcome-ticket-route svg {
+  box-sizing: content-box;
+  padding-inline: 7px;
+  background: var(--surface);
+}
+
+.welcome-ticket-stub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: var(--stub);
+  margin-inline: 14px;
+  padding-inline: 8px;
+  border-top: 2px dashed var(--border-strong);
+}
+
+.welcome-ticket-bars {
+  flex: 0 1 92px;
+  height: 40px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--foreground) 0 2px,
+    transparent 2px 5px,
+    var(--foreground) 5px 6px,
+    transparent 6px 10px,
+    var(--foreground) 10px 13px,
+    transparent 13px 15px
+  );
+}
+
+@keyframes welcome-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-photo {
+    transform: scale(1.07);
+    transition:
+      opacity 800ms ease,
+      transform 1600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .welcome-photo[data-on] {
+    transform: none;
+  }
+  .welcome-in > * {
+    animation: welcome-up 550ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .welcome-in > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .welcome-in > :nth-child(n + 3) {
+    animation-delay: 120ms;
+  }
+  .welcome-ink {
+    animation: welcome-up 600ms both;
+  }
+}
