@@ -63,6 +63,29 @@ function unique<T>(rows: readonly T[], key: (row: T) => string) {
   return (key: string) => values.get(key.toLowerCase());
 }
 
+// One decision can cover several extractions of the same capture. Collect
+// every claim before filtering, including those from incomplete histories.
+function disputedReviewOwners(read: EditorialEvidenceSnapshot) {
+  const owners = new Map<string, string>();
+  const disputed = new Set<string>();
+  function claim(reviewId: string | null, captureId: string) {
+    if (!reviewId) return;
+    const id = reviewId.toLowerCase();
+    const owner = captureId.toLowerCase();
+    const first = owners.get(id);
+    if (first === undefined) owners.set(id, owner);
+    else if (first !== owner) {
+      disputed.add(first);
+      disputed.add(owner);
+    }
+  }
+  for (const row of read.data.captures) claim(row.reviewId, row.captureId);
+  for (const row of read.latestReviews ?? []) claim(row.id, row.captureId);
+  for (const row of read.reviewHistory?.decisions ?? [])
+    claim(row.id, row.captureId);
+  return disputed;
+}
+
 // Cross-check the supplied head against all decisions, including rejections.
 // A UUID ordering can hide a tie. Never fall back to a previous publication.
 function coveredCaptures(read: EditorialEvidenceSnapshot, instant: bigint) {
@@ -71,7 +94,7 @@ function coveredCaptures(read: EditorialEvidenceSnapshot, instant: bigint) {
   const covered = unique(history?.completeCaptureIds ?? [], (id) => id);
   const byId = unique(history?.decisions ?? [], (row) => row.id);
   const heads = unique(read.latestReviews ?? [], (row) => row.captureId);
-  const disputed = new Set<string>();
+  const disputed = disputedReviewOwners(read);
   for (const row of history?.decisions ?? []) {
     const head = heads(row.captureId);
     if (

@@ -647,6 +647,73 @@ it("rejects reused historical identifiers but leaves unrelated histories alone",
   expect(result(snapshot)).toMatchObject(warning);
 });
 
+it.each([
+  { list: "extraction", id: "guide-head" },
+  { list: "extraction", id: "past" },
+  { list: "latest", id: "past" },
+])(
+  "withholds a guide when an outside $list claims its $id decision",
+  ({ list, id }) => {
+    for (const year of ["2026-27", "2025-26"]) {
+      const { snapshot, guideHead } = trial(year);
+      const guide = snapshot.data.captures[1];
+      if (!guide) throw Error("Missing guide");
+      snapshot.reviewHistory.decisions.push({
+        ...guideHead,
+        id: "past",
+        decidedAt: reviewed - 1n,
+      });
+      const outside = {
+        ...guide,
+        captureId: "outside",
+        extractionId: "ext-outside",
+        reviewId: list === "extraction" ? id.toUpperCase() : "other",
+        fragments: [],
+      };
+      snapshot.data.captures.push(outside);
+      snapshot.latestReviews.push({
+        ...guideHead,
+        captureId: outside.captureId,
+        id: list === "latest" ? id.toUpperCase() : "other",
+      });
+      for (let i = 0; i < 2; i++) {
+        expect(result(snapshot)).toEqual(unreviewed);
+        const indirect = inspect(now, snapshot, [
+          { scope: south, selection: ["ed-north"] },
+        ]);
+        expect(indirect).toMatchObject({
+          rows: [{ status: "ready", entries: [{ otherOffers: [] }] }],
+        });
+        snapshot.data.captures.reverse();
+        snapshot.latestReviews.reverse();
+        snapshot.reviewHistory.decisions.reverse();
+      }
+    }
+  },
+);
+
+it("preserves sister extractions and ignores disputes over unrelated reviews", () => {
+  const { snapshot, guideHead } = trial("2026-27");
+  const guide = snapshot.data.captures[1];
+  if (!guide) throw Error("Missing guide");
+  snapshot.data.captures.push(
+    { ...guide, extractionId: "sister", fragments: [] },
+    {
+      ...guide,
+      extractionId: "outside",
+      captureId: "outside",
+      reviewId: "other",
+      fragments: [],
+    },
+  );
+  snapshot.reviewHistory.decisions.push({
+    ...guideHead,
+    captureId: "another",
+    id: "OTHER",
+  });
+  expect(result(snapshot)).toMatchObject({ status: "accredited" });
+});
+
 it("checks the order of the two confirmations and the exact annex decision", () => {
   const { snapshot, approval, binding } = trial("2026-27");
   binding.evidence.confirmedAt = confirmedAt + 1n;
