@@ -27,10 +27,10 @@ import type {
   VerifiedClaim,
 } from "./analysis-types.ts";
 import {
-  aggregateDimensionCompatibility,
   evaluateLanguageCompatibility,
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
+import type { DimensionCompatibility } from "./types.ts";
 
 /**
  * Student-facing words for the rule types and reasons that doubts mention:
@@ -61,6 +61,52 @@ function toAnalysisRuleVerdict(verdict: RuleVerdict): AnalysisRuleVerdict {
     sourceUrl: verdict.sourceUrl,
     sourceQuote: verdict.sourceQuote,
   };
+}
+
+const VERDICT_WEAKNESS = {
+  cumple: 0,
+  no_se_puede_comprobar: 1,
+  no_cumple: 2,
+} as const;
+
+/**
+ * Every course of a block has to be taken, so each rule keeps the weakest
+ * verdict among them. Screening a whole destination is the opposite: there one
+ * compatible course is enough (`aggregateDimensionCompatibility`).
+ */
+function weakestCourseVerdicts(
+  type: "period" | "language",
+  courses: readonly DimensionCompatibility[],
+): AnalysisRuleVerdict[] {
+  const byRule = new Map<string | null, AnalysisRuleVerdict>();
+  for (const course of courses) {
+    const verdicts: AnalysisRuleVerdict[] =
+      course.citations.length > 0
+        ? course.citations
+        : [
+            {
+              ruleId: null,
+              type,
+              verdict: "no_se_puede_comprobar",
+              reason: course.reason ?? "no_applicable_sourced_rule",
+              sourceUrl: null,
+              sourceQuote: null,
+            },
+          ];
+    for (const verdict of verdicts) {
+      const current = byRule.get(verdict.ruleId);
+      if (
+        !current ||
+        VERDICT_WEAKNESS[verdict.verdict] > VERDICT_WEAKNESS[current.verdict]
+      ) {
+        byRule.set(verdict.ruleId, { ...verdict });
+      }
+    }
+  }
+  return [...byRule.values()].sort((left, right) => {
+    const [a, b] = [left.ruleId ?? "", right.ruleId ?? ""];
+    return a < b ? -1 : Number(a > b);
+  });
 }
 
 function hasAcademicContent(edition: AnalysisEditionInput): boolean {
@@ -488,7 +534,8 @@ export function buildDisjointAnalysisBlocks(
       ["block_credits"],
     ).map(toAnalysisRuleVerdict);
 
-    const periodCompat = aggregateDimensionCompatibility(
+    const periodVerdicts = weakestCourseVerdicts(
+      "period",
       destEditions.map((ed) =>
         evaluatePeriodCompatibility({
           rules: input.rules,
@@ -499,7 +546,8 @@ export function buildDisjointAnalysisBlocks(
         }),
       ),
     );
-    const languageCompat = aggregateDimensionCompatibility(
+    const languageVerdicts = weakestCourseVerdicts(
+      "language",
       destEditions.map((ed) =>
         evaluateLanguageCompatibility({
           rules: input.rules,
@@ -512,50 +560,10 @@ export function buildDisjointAnalysisBlocks(
       ),
     );
 
-    const dimensionVerdicts: AnalysisRuleVerdict[] = [
-      ...(periodCompat.citations.length > 0
-        ? periodCompat.citations.map((citation) => ({
-            ruleId: citation.ruleId,
-            type: citation.type,
-            verdict: citation.verdict,
-            ...(periodCompat.reason ? { reason: periodCompat.reason } : {}),
-            sourceUrl: citation.sourceUrl,
-            sourceQuote: citation.sourceQuote,
-          }))
-        : [
-            {
-              ruleId: null,
-              type: "period" as const,
-              verdict: "no_se_puede_comprobar" as const,
-              reason: periodCompat.reason ?? "no_applicable_sourced_rule",
-              sourceUrl: null,
-              sourceQuote: null,
-            },
-          ]),
-      ...(languageCompat.citations.length > 0
-        ? languageCompat.citations.map((citation) => ({
-            ruleId: citation.ruleId,
-            type: citation.type,
-            verdict: citation.verdict,
-            ...(languageCompat.reason ? { reason: languageCompat.reason } : {}),
-            sourceUrl: citation.sourceUrl,
-            sourceQuote: citation.sourceQuote,
-          }))
-        : [
-            {
-              ruleId: null,
-              type: "language" as const,
-              verdict: "no_se_puede_comprobar" as const,
-              reason: languageCompat.reason ?? "no_applicable_sourced_rule",
-              sourceUrl: null,
-              sourceQuote: null,
-            },
-          ]),
-    ];
-
     const ruleVerdicts: AnalysisRuleVerdict[] = [
       ...creditVerdicts,
-      ...dimensionVerdicts,
+      ...periodVerdicts,
+      ...languageVerdicts,
     ];
 
     const hasMissingGuides =

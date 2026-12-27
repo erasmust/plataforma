@@ -259,7 +259,11 @@ describe("analysis-blocks (disjoint N:M blocks, rules, and honest statuses)", ()
     expect(block?.originCreditsTotal).toBe("6");
     expect(block?.destinationCreditsTotal).toBe("6");
     expect(block?.creditsSystem).toBe("ECTS");
-    expect(block?.status).toBe("recomendada");
+    // The block is only as good as its S2 course for a mobility in S1.
+    expect(block?.status).toBe(period === "S1" ? "recomendada" : "condicional");
+    expect(block?.ruleVerdicts.find((v) => v.type === "period")?.verdict).toBe(
+      period === "S1" ? "cumple" : "no_cumple",
+    );
     expect(block?.claims).toHaveLength(1);
     expect(
       block?.ruleVerdicts.find((v) => v.type === "block_credits")?.verdict,
@@ -569,4 +573,129 @@ describe("analysis-blocks (disjoint N:M blocks, rules, and honest statuses)", ()
     expect(result.blocks[0]?.status).toBe("sin_evaluar");
     expect(result.blocks[0]?.claims).toEqual([]);
   });
+
+  const twoByTwo = (
+    second: Partial<AnalysisEditionInput>,
+    proposedBlocks: Parameters<
+      typeof buildDisjointAnalysisBlocks
+    >[0]["proposedBlocks"],
+    creditsValue = "6",
+  ) => {
+    const origin = (
+      editionId: string,
+      courseId: string,
+      extractionId: string,
+    ) =>
+      makeEdition({
+        editionId,
+        courseId,
+        institutionId: INST_ORIG,
+        code: courseId,
+        extractionId,
+        creditsValue,
+      });
+    const destination = (
+      editionId: string,
+      courseId: string,
+      extractionId: string,
+      overrides: Partial<AnalysisEditionInput> = {},
+    ) =>
+      makeEdition({
+        editionId,
+        courseId,
+        institutionId: INST_DEST,
+        code: courseId,
+        extractionId,
+        ...overrides,
+      });
+    return buildDisjointAnalysisBlocks({
+      proposedBlocks,
+      originEditionsById: new Map([
+        [ORIG_ED_1, origin(ORIG_ED_1, "o1", EXT_ORIG_1)],
+        [ORIG_ED_2, origin(ORIG_ED_2, "o2", EXT_ORIG_2)],
+      ]),
+      destinationEditionsById: new Map([
+        [DEST_ED_1, destination(DEST_ED_1, "d1", EXT_DEST_1)],
+        [DEST_ED_2, destination(DEST_ED_2, "d2", EXT_DEST_2, second)],
+      ]),
+      fragmentsById: makeFragments(),
+      rules: makeRules(),
+      asOf: "2026-10-01",
+      scope: {
+        institutionId: INST_ORIG,
+        centreId: null,
+        degreeId: DEGREE_ORIG,
+        studyPlanId: null,
+      },
+      mobilityPeriod: "S1",
+      studentLanguages: ["Inglés"],
+      isPartial: false,
+    });
+  };
+  const claim1 = {
+    fragmentId: FRAG_DEST_1,
+    quotedText: "complexity analysis",
+    rationale: "Coincide el temario de complejidad.",
+  };
+  const claim2 = {
+    fragmentId: FRAG_DEST_2,
+    quotedText: "Software testing",
+    rationale: "Coinciden las pruebas de software.",
+  };
+
+  it.each([
+    {
+      name: "unknown data",
+      second: {
+        periodRaw: null,
+        periodNormalized: "desconocido",
+        languages: [],
+      } satisfies Partial<AnalysisEditionInput>,
+      verdict: "no_se_puede_comprobar",
+      reason: "missing_data",
+      doubt: "not_verifiable",
+    },
+    {
+      name: "a known mismatch",
+      second: {
+        periodRaw: "S2",
+        periodNormalized: "S2",
+        languages: ["Alemán"],
+      } satisfies Partial<AnalysisEditionInput>,
+      verdict: "no_cumple",
+      reason: undefined,
+      doubt: "not_met",
+    },
+  ])(
+    "gives a block the weakest verdict of its courses in any order with $name",
+    ({ second, verdict, reason, doubt }) => {
+      for (const ids of [
+        [DEST_ED_1, DEST_ED_2],
+        [DEST_ED_2, DEST_ED_1],
+      ]) {
+        const [block] = twoByTwo(
+          second,
+          [
+            {
+              originCourseEditionIds: [ORIG_ED_1],
+              destinationCourseEditionIds: ids,
+              proposedStatus: "recomendada",
+              claims: [claim1, claim2],
+            },
+          ],
+          "12",
+        ).blocks;
+        expect(block?.status).toBe("condicional");
+        for (const type of ["period", "language"]) {
+          const found = block?.ruleVerdicts.filter((v) => v.type === type);
+          expect(found).toHaveLength(1);
+          expect(found?.[0]).toMatchObject({ verdict });
+          expect(found?.[0]?.reason).toBe(reason);
+          expect(block?.doubts.map((d) => d.code)).toContain(
+            `rule_${type}_${doubt}`,
+          );
+        }
+      }
+    },
+  );
 });
