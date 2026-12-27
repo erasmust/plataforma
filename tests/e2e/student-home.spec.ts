@@ -353,6 +353,13 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       }),
     ).toBeVisible();
 
+    // Comparing opens with the finalists, and their cards say so (M6-29).
+    const saved = page.getByRole("region", { name: "Tus destinos guardados" });
+    await expect(
+      saved.getByRole("link", { name: "Comparar tus finalistas" }),
+    ).toHaveAttribute("href", "/estudiante/comparar/frente-a-frente");
+    await expect(saved.getByText(/^Finalista · /)).toHaveCount(3);
+
     // The table of every destination belongs to the comparison, not here.
     await expect(page.getByRole("main").getByRole("table")).toHaveCount(0);
     await expect(page.getByText("Compara tus destinos")).toHaveCount(0);

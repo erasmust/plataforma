@@ -1,4 +1,6 @@
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
+import { MIN_COMPARED } from "../comparar/_explorer/explorer";
+import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
 import { formatCredits } from "./hero";
 import { missingGuideTitles } from "./missing-guides";
 import type { Decimal, HomeDestination, StudentHome } from "./types";
@@ -125,6 +127,7 @@ export function destinationTabs(home: StudentHome): DestinationTab[] {
 
 /** One card of «Tus destinos guardados» (M6-23). */
 export type DestinationCard = DestinationTab & {
+  finalist: boolean;
   country: string;
   /**
    * Bar of the card, only with a result comparable with today's credits.
@@ -145,10 +148,11 @@ export type DestinationCard = DestinationTab & {
 export function destinationCards(home: StudentHome): DestinationCard[] {
   return destinationTabs(home).map((tab, index) => {
     const d = home.destinations[index] as HomeDestination;
+    const finalist = d.finalist === true;
     const total = home.origin?.creditsTotal ?? "0";
     const units = parseExactDecimalUnits(total);
     if (tab.metric.kind !== "resultado" || !d.totals || units <= 0n)
-      return { ...tab, country: d.country, fit: null };
+      return { ...tab, finalist, country: d.country, fit: null };
     const open = sumExactCredits([
       d.totals.condicional,
       d.totals.sinEvaluar,
@@ -159,6 +163,7 @@ export function destinationCards(home: StudentHome): DestinationCard[] {
     const recommendedShare = share(d.totals.recomendada);
     return {
       ...tab,
+      finalist,
       country: d.country,
       fit: {
         recommended: d.totals.recomendada,
@@ -170,6 +175,20 @@ export function destinationCards(home: StudentHome): DestinationCard[] {
       },
     };
   });
+}
+
+/**
+ * Where «Comparar» goes (M6-29): side by side, which opens with the finalists
+ * (D46), once there are two of them; before that, to the saved destinations,
+ * where they are chosen.
+ */
+export function compareLink(home: StudentHome): {
+  key: "compare" | "seeSaved";
+  href: string;
+} {
+  return home.destinations.filter((d) => d.finalist).length >= MIN_COMPARED
+    ? { key: "compare", href: FACE_PATH }
+    : { key: "seeSaved", href: SAVED_PATH };
 }
 
 /** The first ones, always with the destination in focus among them. */

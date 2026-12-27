@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   balanceFor,
+  compareLink,
   destinationCards,
   destinationTabs,
   exactDifference,
@@ -87,6 +88,33 @@ describe("destinationCards", () => {
       ]),
     );
     expect(cards.map((c) => c.fit)).toEqual([null, null, null]);
+  });
+
+  it("compares the finalists, and only once there are two (M6-29, D46)", () => {
+    const saved = (finalists: number) =>
+      home(
+        ["a", "b", "c", "d"].map((id, index) => ({
+          ...destination(id, null),
+          finalist: index < finalists,
+        })),
+        "a",
+      );
+    for (const count of [2, 3])
+      expect(compareLink(saved(count))).toEqual({
+        key: "compare",
+        href: "/estudiante/comparar/frente-a-frente",
+      });
+    for (const count of [0, 1])
+      expect(compareLink(saved(count))).toEqual({
+        key: "seeSaved",
+        href: "/estudiante/comparar/guardados",
+      });
+    expect(destinationCards(saved(2)).map((c) => c.finalist)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it("always shows the destination in focus", () => {

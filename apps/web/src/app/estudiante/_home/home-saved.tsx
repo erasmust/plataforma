@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { countryName } from "./country";
 import { DestinationArt } from "./destination-art";
 import {
+  compareLink,
   type DestinationCard,
   destinationCards,
   shownCards,
@@ -49,7 +50,9 @@ async function Card({ card }: { card: DestinationCard }) {
             {card.name}
           </span>
           <span className="max-w-full text-xs wrap-break-word text-muted-foreground">
-            {countryName(card.country)}
+            {card.finalist
+              ? t("finalistIn", { country: countryName(card.country) })
+              : countryName(card.country)}
           </span>
         </span>
         {fit ? (
@@ -96,6 +99,7 @@ async function Card({ card }: { card: DestinationCard }) {
 export async function HomeSaved({ home }: { home: StudentHome }) {
   const cards = destinationCards(home);
   if (cards.length === 0) return null;
+  const compare = compareLink(home);
   const shown = shownCards(cards, 3);
   // Narrow columns show two: the one in focus is never the one that goes.
   const extra = shown.length < 3 ? -1 : shown[2]?.current ? 1 : 2;
@@ -109,8 +113,8 @@ export async function HomeSaved({ home }: { home: StudentHome }) {
         <h2 id="guardados" className={BLOCK_TITLE}>
           {t("title")}
         </h2>
-        <Link href="/estudiante/comparar" className={HEADER_LINK}>
-          {t("compare", { count: cards.length })}
+        <Link href={compare.href} className={HEADER_LINK}>
+          {t(compare.key)}
         </Link>
       </div>
       <nav aria-label={tDest("tabsLabel")}>
