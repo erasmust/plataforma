@@ -15,6 +15,7 @@ import { closeDb, getDb } from "@ea/db";
 import {
   ANALYSIS_DISCLAIMER,
   AnalysisContextMissingError,
+  engineAnalyzeDestinationJob,
   getDestinationAnalysis,
   listDestinationAnalyses,
   requestDestinationAnalysis,
@@ -23,7 +24,7 @@ import {
 import type { ActiveMembership, Actor } from "@ea/identity";
 import * as institutions from "@ea/institutions";
 import { type EntryKind, saveEntry, saveRule } from "@ea/institutions";
-import { closeJobs, drain } from "@ea/jobs";
+import { closeJobs, drain, getJobInfo } from "@ea/jobs";
 import * as memory from "@ea/memory";
 import * as mobility from "@ea/mobility";
 import {
@@ -41,6 +42,7 @@ import {
 } from "@ea/sources";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
+import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
 import { closeSql, sql } from "./helpers.ts";
 
 const teamActorId = "synthetic-engine-team";
@@ -1350,6 +1352,92 @@ async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
     },
   };
 }
+
+it("accepts 499 and 500 editions, rejects 501 after authorization and stops a queued run without retry", async () => {
+  const { suffix, profile, input, destination } =
+    await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-capacity-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  const options = { now, aiPort: { aiEnabled: true } };
+  const grow = (count: number) =>
+    addDestinationEditions(sql(), destination.editionId, count);
+
+  await grow(498);
+  const below = await requestDestinationAnalysis(student, input, {
+    ...options,
+    enqueueJob: false,
+  });
+  if (!below.ok) throw new Error(below.error);
+  await grow(1);
+  const limit = await requestDestinationAnalysis(student, input, options);
+  if (!limit.ok || !limit.jobId)
+    throw new Error("Expected a queued analysis at capacity");
+  expect(limit.analysis.inputFingerprint).not.toBe(
+    below.analysis.inputFingerprint,
+  );
+
+  await grow(1);
+  using editions = vi.spyOn(catalog, "listCurrentAnalysisEditions");
+  const outsideScope = makeActor(student.userId, [
+    makeMembership("student", {
+      scopeType: "institution",
+      scopeId: input.destinationInstitutionId,
+    }),
+  ]);
+  const denied = { ok: false, error: "forbidden" };
+  expect(
+    await requestDestinationAnalysis(outsideScope, input, options),
+  ).toEqual(denied);
+  expect(
+    await requestDestinationAnalysis(
+      student,
+      { ...input, ownerUserId: "another-student" },
+      options,
+    ),
+  ).toEqual(denied);
+  expect(editions).not.toHaveBeenCalled();
+
+  const counts = async () =>
+    (
+      await sql().query(
+        `SELECT (SELECT count(*) FROM engine.analysis WHERE user_id = $1) AS analyses,
+            (SELECT count(*) FROM jobs.job WHERE name = $2) AS jobs`,
+        [student.userId, engineAnalyzeDestinationJob.name],
+      )
+    ).rows[0];
+  const before = await counts();
+  using fingerprint = vi.spyOn(memory, "computeAnalysisFingerprint");
+  using lookup = vi.spyOn(memory, "findReusableAnalysis");
+  expect(await requestDestinationAnalysis(student, input, options)).toEqual({
+    ok: false,
+    error: "analysis_capacity_exceeded",
+  });
+  expect(await counts()).toEqual(before);
+
+  const handlers = createHandlers({ engineAnalysis: { now } }).filter(
+    (handler) => handler.job.name === engineAnalyzeDestinationJob.name,
+  );
+  expect(await drain(handlers)).toMatchObject({ failed: 0 });
+  expect(
+    await getJobInfo(engineAnalyzeDestinationJob, limit.jobId),
+  ).toMatchObject({
+    status: "done",
+    retryCount: 0,
+  });
+  expect(
+    await getDestinationAnalysis(student, limit.analysis.id, now),
+  ).toMatchObject({
+    ok: true,
+    analysis: { status: "failed", blocks: [], doubts: [] },
+  });
+  expect(await memory.getAnalysisMemory(limit.analysis.id)).toBeNull();
+  expect(fingerprint).not.toHaveBeenCalled();
+  expect(lookup).not.toHaveBeenCalled();
+});
 
 it("maps each hexadecimal fixture digit to a distinct letter", () => {
   expect(syntheticSuffix("01234567")).toBe("abcdefgh");
