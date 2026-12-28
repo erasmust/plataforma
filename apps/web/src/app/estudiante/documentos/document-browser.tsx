@@ -81,8 +81,8 @@ export function DocumentBrowser({
     const target = { id: item.id, source };
     setFeedback({ ...target, state: "working" });
     try {
-      await downloadProposalPdf(item.id, item.filename);
-      setFeedback({ ...target, state: "done" });
+      const downloaded = await downloadProposalPdf(item.id, item.filename);
+      setFeedback(downloaded ? { ...target, state: "done" } : null);
     } catch {
       setFeedback({ ...target, state: "error" });
     }

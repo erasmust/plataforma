@@ -9,7 +9,7 @@ export default async function CatalogNotFound() {
   const actor = await requireAccess("catalog.public.read", "/catalogo");
   const t = await getTranslations("PublicCatalog");
   return (
-    <SharedPageFrame actor={actor}>
+    <SharedPageFrame actor={actor} isPublic>
       <div className="space-y-6">
         <CatalogHeader title={t("notFound")}>{t("notFoundHelp")}</CatalogHeader>
         <Link href="/catalogo" className={buttonVariants()}>

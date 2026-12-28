@@ -143,6 +143,15 @@ describe("motorHeader (M6-09)", () => {
     });
   });
 
+  it("does not say there are no rules when no block can show them", () => {
+    const rulesOf = (over: Partial<AnalysisDetailRecord>) =>
+      motorHeader({ ...input(), analysis: analysis(over) }).rules;
+    // The rules may have left every guide out before there was a block.
+    expect(rulesOf({ blocks: [] })).toBeNull();
+    expect(rulesOf({ blocks: [], ruleVerdicts: [verdict("r1")] })).toBe(1);
+    expect(rulesOf({ blocks: [block(0, ["e-red"], ["e-reti"])] })).toBe(0);
+  });
+
   it("opens the existing draft instead of creating one", () => {
     expect(motorHeader(input({ draftId: "d1" })).proposal).toEqual({
       kind: "abrir",
@@ -260,6 +269,30 @@ describe("motorHeader (M6-09)", () => {
       blocks: 2,
       total: null,
     });
+  });
+
+  it("proves the total of an analysis that found no candidate", () => {
+    const empty = analysis({
+      blocks: [],
+      isPartial: true,
+      inputEditionIds: ["e-est", "e-ia", "e-red", "e-sl"],
+    });
+    expect(motorHeader(input({ analysis: empty })).headline).toMatchObject({
+      blocks: 0,
+      total: { credits: "30", system: "ECTS" },
+    });
+    // Without the editions it read, or without courses, nothing is proven.
+    expect(
+      motorHeader(input({ analysis: analysis({ blocks: [] }) })).headline,
+    ).toMatchObject({ blocks: 0, total: null });
+    expect(
+      motorHeader(
+        input({
+          analysis: empty,
+          originContext: { ...context, originCourseIds: [] },
+        }),
+      ).headline,
+    ).toMatchObject({ blocks: 0, total: null });
   });
 
   it("counts a selected course only once", () => {

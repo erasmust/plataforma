@@ -61,6 +61,8 @@ it("every write of student data first locks its account", () => {
       status,
       status,
       status,
+      status,
+      status,
       // The deletion itself: first the cleanup and then, with the account
       // locked by `@ea/identity`, what was written in between.
       `${cleanup} destinationInterest`,

@@ -6,6 +6,7 @@ import {
   saveStudentOriginCourses,
 } from "@ea/mobility";
 import { readJsonBody } from "../../../../lib/json-body";
+import { pageWrite } from "../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -52,8 +53,7 @@ export async function GET(request: Request): Promise<Response> {
   );
 }
 
-export async function PUT(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const PUT = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
@@ -67,10 +67,9 @@ export async function PUT(request: Request): Promise<Response> {
     { context: result.context, created: result.created },
     { status: result.created ? 201 : 200, headers: PRIVATE_HEADERS },
   );
-}
+});
 
-export async function PATCH(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const PATCH = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
@@ -84,10 +83,9 @@ export async function PATCH(request: Request): Promise<Response> {
     { context: result.context },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});
 
-export async function DELETE(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const DELETE = pageWrite(async (request, actor) => {
   const url = new URL(request.url);
   const ownerUserId = url.searchParams.get("ownerUserId") ?? undefined;
   const result = await deleteStudentContext(actor, { ownerUserId });
@@ -98,4 +96,4 @@ export async function DELETE(request: Request): Promise<Response> {
     { deleted: result.deleted, id: result.id },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});

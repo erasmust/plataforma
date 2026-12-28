@@ -6,6 +6,7 @@ import {
 } from "@ea/engine";
 import { getActor } from "@ea/identity";
 import { readJsonBody } from "../../../../lib/json-body";
+import { pageWrite } from "../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -41,6 +42,7 @@ function statusForError(error: AnalysisRouteError): number {
     case "mfa_required":
       return 403;
     case "context_required":
+    case "origin_courses_required":
       return 409;
     case "analysis_capacity_exceeded":
       return 422;
@@ -65,8 +67,7 @@ export async function GET(request: Request): Promise<Response> {
   );
 }
 
-export async function POST(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const POST = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
@@ -89,4 +90,4 @@ export async function POST(request: Request): Promise<Response> {
     },
     { status: result.reused ? 200 : 201, headers: PRIVATE_HEADERS },
   );
-}
+});

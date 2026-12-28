@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
 import { ANALYSIS_DISCLAIMER, containsForbiddenAcademicTerm } from "@ea/engine";
@@ -210,7 +211,10 @@ test("the table shows how each course fits and compares destinations side by sid
 
   // Choose two by keyboard and put them side by side.
   await page.goto(COMPARISON_PATH);
-  await expect(page.getByText("Marca dos o tres destinos")).toBeVisible();
+  // The boxes are explained in sight, beside the filters (M6-29).
+  const hint = page.getByText("Marca dos o tres destinos");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  expect((await hint.boundingBox())?.width).toBeGreaterThan(150);
   for (const name of ["Bolonia", "Brno"]) {
     await page
       .getByRole("link", { name: new RegExp(`^Comparar ${name}`) })
@@ -469,6 +473,16 @@ test("the detail opens beside the table, follows the arrows and closes; columns 
     page.getByRole("button", { name: /^Añadir Brno.* a destinos en estudio$/ }),
   ).toBeVisible();
 
+  // A destination that is no longer there does not take a place.
+  const gone = "00000000-0000-4000-8000-000000000000";
+  await page.goto(`${COMPARISON_PATH}?elegidos=${gone}`);
+  for (const name of [/^Comparar Bolonia/, /^Comparar Brno/, /^Comparar Łódź/])
+    await page.getByRole("link", { name }).click();
+  await expect(
+    page.getByRole("link", { name: /^Quitar .+ de la comparación$/ }),
+  ).toHaveCount(3);
+  await expect(page).not.toHaveURL(new RegExp(gone));
+
   // Two ticks in a row add up, although the first is not on screen yet.
   await page.goto(COMPARISON_PATH);
   for (const name of [/^Comparar Bolonia/, /^Comparar Brno/])
@@ -641,16 +655,586 @@ test("the saved destinations keep notes, up to three finalists and a way back (M
   // Removing one can be undone.
   const first = others.locator("[data-saved]").first();
   const name = (await first.getByRole("link").innerText()).split("\n")[0] ?? "";
+  const saved = async () => {
+    const answer = await page.request.get("/api/estudiante/destinos");
+    const { interests } = (await answer.json()) as {
+      interests: { destinationInstitutionId: string; offerId: string | null }[];
+    };
+    return new Map(
+      interests.map((i) => [i.destinationInstitutionId, i.offerId]),
+    );
+  };
+  const before = await saved();
   await first.getByRole("button", { name: /^Quitar/ }).click();
   await expect(page.getByRole("status")).toContainText([
     /Has quitado .+ de tus guardados/,
   ]);
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(others.getByText(name)).toBeVisible();
+  // With the offer it had, or without one if none was chosen.
+  expect(await saved()).toEqual(before);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await checkAxe(page);
   expect(await smallTargets(page, 44)).toEqual([]);
+});
+
+test("taking a destination out of the table or its sheet can be undone with its note and its place (M6-25)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  const interests = async () => {
+    const answer = await page.request.get("/api/estudiante/destinos");
+    const body = (await answer.json()) as {
+      interests: {
+        id: string;
+        destinationInstitutionId: string;
+        offerId: string | null;
+        priority: number | null;
+        notes: string | null;
+      }[];
+    };
+    return body.interests;
+  };
+  const kept = async () =>
+    (await interests())
+      .map((i) => [
+        i.destinationInstitutionId,
+        i.offerId,
+        i.priority,
+        i.notes ?? "",
+      ])
+      .sort();
+  await page.goto(`${COMPARISON_PATH}/guardados`);
+  const card = page.locator("[data-saved]").filter({ hasText: "Brno" });
+  const promote = card.getByRole("button", { name: /^Pasar a finalistas/ });
+  if (await promote.count()) await promote.click();
+  await card.getByRole("textbox").fill("Me gusta la ciudad");
+  await expect(card.getByText("Nota guardada")).toBeVisible();
+  const before = await kept();
+  expect(before.some((i) => i[3] === "Me gusta la ciudad" && i[2])).toBe(true);
+
+  await page.goto(COMPARISON_PATH);
+  const remove = page.getByRole("button", {
+    name: /^Quitar Brno.* en estudio$/,
+  });
+  const add = page.getByRole("button", { name: /^Añadir Brno.* en estudio$/ });
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  await remove.first().click();
+  await expect(
+    page.getByText(/^Has quitado Brno.+ de tus guardados/),
+  ).toBeVisible();
+  await expect(add.first()).toBeVisible();
+  expect(await kept()).toHaveLength(before.length - 1);
+  await undo.click();
+  await expect(remove.first()).toBeVisible();
+  expect(await kept()).toEqual(before);
+
+  // A failure is seen, not only heard.
+  await page.route("**/api/estudiante/destinos/*", (route) => route.abort());
+  await remove.first().click();
+  await expect(
+    page.getByRole("status").getByText(/no hemos podido/i),
+  ).toBeVisible();
+  await page.unroute("**/api/estudiante/destinos/*");
+  expect(await kept()).toEqual(before);
+
+  // On a phone the detail is a sheet over the page, and so is the way back.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(COMPARISON_PATH);
+  await page
+    .locator("a[data-destination-row]")
+    .filter({ hasText: "Brno" })
+    .click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Añadir a estudio" }),
+  ).toBeVisible();
+  await checkAxe(page);
+  await sheet.getByRole("button", { name: "Deshacer" }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Quitar de estudio" }),
+  ).toBeVisible();
+  expect(await kept()).toEqual(before);
+});
+
+test.describe("undoing a removal when something goes wrong (M6-25)", () => {
+  const API = "/api/estudiante/destinos";
+  const ONE = `**${API}/*`;
+  const ALL = `**${API}`;
+  type Interest = {
+    id: string;
+    offerId: string | null;
+    priority: number | null;
+    notes: string | null;
+  };
+  const undo = (page: Page) => page.getByRole("button", { name: "Deshacer" });
+  const bookmark = (page: Page, name: string) =>
+    page.getByRole("button", {
+      name: new RegExp(`^(Quitar|Añadir) ${name}.* en estudio$`),
+    });
+
+  async function interests(page: Page) {
+    const answer = await page.request.get(API);
+    return ((await answer.json()) as { interests: Interest[] }).interests;
+  }
+  const noted = async (page: Page) =>
+    (await interests(page))
+      .filter((i) => i.notes)
+      .map(({ offerId, priority, notes }) => ({ offerId, priority, notes }));
+  const patch = async (page: Page, id: string, data: object) => {
+    const answer = await page.request.patch(`${API}/${id}`, { data });
+    expect(answer.ok()).toBe(true);
+  };
+
+  /** Brno, a finalist with a note, on the page asked for. */
+  async function open(page: Page, path = COMPARISON_PATH) {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email);
+    await closeJobs();
+    await closeDb();
+    await page.goto(`${COMPARISON_PATH}/guardados`);
+    const card = page.locator("[data-saved]").filter({ hasText: "Brno" });
+    const promote = card.getByRole("button", { name: /^Pasar a finalistas/ });
+    if (await promote.count()) await promote.click();
+    await card.getByRole("textbox").fill("Me gusta la ciudad");
+    await expect(card.getByText("Nota guardada")).toBeVisible();
+    await page.goto(path);
+    const [saved] = (await interests(page)).filter((i) => i.notes);
+    if (!saved) throw new Error("Brno is not saved");
+    return saved;
+  }
+
+  test("brings back what was saved, also if another tab changed it", async ({
+    page,
+  }) => {
+    const { id } = await open(page);
+    // The page still shows the first note.
+    await patch(page, id, { notes: "Cambiada en otra pestaña" });
+    const before = await noted(page);
+    await bookmark(page, "Brno").first().click();
+    await undo(page).click();
+    await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
+    expect(await noted(page)).toEqual(before);
+    expect(before[0]?.notes).toBe("Cambiada en otra pestaña");
+  });
+
+  test("can be tried again after a failure, from the same place", async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await noted(page);
+    await bookmark(page, "Brno").first().click();
+    await expect(bookmark(page, "Brno").first()).toBeEnabled();
+    await page.route(ALL, (route) => route.abort());
+    await undo(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("status").getByText(/no hemos podido/i),
+    ).toBeVisible();
+    await expect(undo(page)).toBeFocused();
+    await page.unroute(ALL);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
+    expect(await noted(page)).toEqual(before);
+
+    // A removal that fails leaves the focus on its bookmark.
+    await page.route(ONE, (route) => route.abort());
+    const remove = bookmark(page, "Brno").first();
+    await expect(remove).toBeEnabled();
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("status").getByText(/no hemos podido/i),
+    ).toBeVisible();
+    await expect(remove).toBeFocused();
+  });
+
+  test("says what cannot come back: the offer or the place", async ({
+    page,
+  }) => {
+    const saved = await open(page);
+    // It had an offer that is gone: the server itself turns it down.
+    await page.route(ONE, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.interest.offerId = randomUUID();
+      await route.fulfill({ response, json: body });
+    });
+    await bookmark(page, "Brno").first().click();
+    await undo(page).click();
+    await expect(
+      page.getByText(/^Brno.+ vuelve .+ sin la oferta que tenía/),
+    ).toBeVisible();
+    expect(await noted(page)).toEqual([
+      { offerId: null, priority: saved.priority, notes: "Me gusta la ciudad" },
+    ]);
+    await page.unroute(ONE);
+
+    // Its place was taken by a third one.
+    await page.route(ALL, (route) =>
+      route.request().postDataJSON()?.priority
+        ? route.fulfill({ status: 409, json: { error: "limit" } })
+        : route.continue(),
+    );
+    await expect(bookmark(page, "Brno").first()).toBeEnabled();
+    await bookmark(page, "Brno").first().click();
+    await undo(page).click();
+    await expect(
+      page.getByText(/^Brno.+ no entre los finalistas/),
+    ).toBeVisible();
+    expect(await noted(page)).toEqual([
+      { offerId: null, priority: null, notes: "Me gusta la ciudad" },
+    ]);
+  });
+
+  test("two destinations in a row do not wait for each other nor hide a failure", async ({
+    page,
+  }) => {
+    const { id } = await open(page);
+    const count = (await interests(page)).length;
+    const [brno, bolonia] = [
+      bookmark(page, "Brno").first(),
+      bookmark(page, "Bolonia").first(),
+    ];
+    const was = await bolonia.getAttribute("aria-pressed");
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // The first one answers last, and badly.
+    await page.route(`**${API}/${id}`, async (route) => {
+      await held;
+      await route.abort();
+    });
+    await brno.click();
+    await expect(brno).toBeDisabled();
+    await expect(bolonia).toBeEnabled();
+    await bolonia.click();
+    const now = was === "true" ? "false" : "true";
+    await expect(bolonia).toHaveAttribute("aria-pressed", now);
+    await expect(bolonia).toBeEnabled();
+    await expect(brno).toBeDisabled();
+    answer();
+    const status = page.getByRole("status");
+    await expect(status.getByText(/^Brno.*: No hemos podido/)).toBeVisible();
+    await expect(status.getByText(/^Has .+ Bolonia/)).toBeVisible();
+    await expect(brno).toBeEnabled();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect(await interests(page)).toHaveLength(
+      count + (now === "true" ? 1 : -1),
+    );
+  });
+
+  test("two removals are undone one after the other", async ({ page }) => {
+    await open(page);
+    const bolonia = bookmark(page, "Bolonia").first();
+    if ((await bolonia.getAttribute("aria-pressed")) !== "true") {
+      await bolonia.click();
+      await expect(bolonia).toHaveAttribute("aria-pressed", "true");
+      await expect(bolonia).toBeEnabled();
+    }
+    const kept = async () =>
+      (await interests(page))
+        .map(({ offerId, priority, notes }) =>
+          JSON.stringify({ offerId, priority, notes }),
+        )
+        .sort();
+    const before = await kept();
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    // All is still before the second one, which leaves the first notice there.
+    await expect(brno).toBeEnabled();
+    await bolonia.click();
+    await expect(bolonia).toHaveAttribute("aria-pressed", "false");
+    await expect(bolonia).toBeEnabled();
+    await expect(undo(page)).toHaveCount(2);
+    await page.getByRole("button", { name: /^Deshacer: Bolonia/ }).click();
+    await expect(bolonia).toHaveAttribute("aria-pressed", "true");
+    await expect(bolonia).toBeEnabled();
+    await page.getByRole("button", { name: /^Deshacer: Brno/ }).click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect(await kept()).toEqual(before);
+  });
+
+  test("does not offer an older copy when the answer is cut short", async ({
+    page,
+  }) => {
+    const { id } = await open(page);
+    await patch(page, id, { notes: "Cambiada en otra pestaña" });
+    await page.route(ONE, async (route) => {
+      await route.fetch();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: '{"deleted":true,"id":"',
+      });
+    });
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(
+      page.getByText(/^Has quitado Brno.+ no podemos deshacerlo/),
+    ).toBeVisible();
+    await expect(undo(page)).toHaveCount(0);
+    // The page is drawn again with what there is.
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    expect(await noted(page)).toEqual([]);
+  });
+
+  test("pressing the bookmark again brings back all that was saved", async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await noted(page);
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    await expect(brno).toBeEnabled();
+    // A failure does not take the way back.
+    await page.route(ALL, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
+    await brno.click();
+    await expect(
+      page.getByRole("status").getByText(/no hemos podido/i),
+    ).toBeVisible();
+    await expect(undo(page)).toHaveCount(1);
+    await page.unroute(ALL);
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect(await noted(page)).toEqual(before);
+  });
+
+  test("a note left as it was is not a change of this page", async ({
+    page,
+  }) => {
+    const { id } = await open(page, `${COMPARISON_PATH}/guardados`);
+    const card = page.locator("[data-saved]").filter({ hasText: "Brno" });
+    await card.getByRole("textbox").press("End");
+    await card.getByRole("textbox").pressSequentially(" ");
+    await card.getByRole("textbox").blur();
+    await patch(page, id, { notes: "Cambiada en otra pestaña" });
+    const before = await noted(page);
+    // A finalist has no bookmark: it is taken out after leaving them.
+    await card.getByRole("button", { name: /^Quitar de finalistas/ }).click();
+    await card.getByRole("button", { name: /^Quitar .+ en estudio$/ }).click();
+    await undo(page).click();
+    await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
+    expect((await noted(page))[0]?.notes).toBe(before[0]?.notes);
+  });
+
+  test("a removal without an answer is not taken for one that failed", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.route(ONE, async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(
+      page.getByText(/^No hemos podido confirmar si Brno.+ sigue en/),
+    ).toBeVisible();
+    await expect(undo(page)).toHaveCount(0);
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("an old undo does not bring back what another tab has replaced", async ({
+    page,
+  }) => {
+    await open(page);
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    await expect(undo(page)).toBeVisible();
+    // Another tab saves it again, with another note.
+    const other = await page.context().newPage();
+    await other.goto(COMPARISON_PATH);
+    const before = (await interests(other)).map(({ id }) => id);
+    const again = bookmark(other, "Brno").first();
+    await again.click();
+    await expect(again).toHaveAttribute("aria-pressed", "true");
+    const saved = (await interests(other)).find(
+      ({ id }) => !before.includes(id),
+    );
+    await patch(other, saved?.id ?? "", { notes: "La más reciente" });
+    // A change of another destination draws this tab again.
+    await bookmark(page, "Bolonia").first().click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    await expect(brno).toBeEnabled();
+    await page.route(ONE, async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    await brno.click();
+    await expect(
+      page.getByText(/No hemos podido confirmar si Brno.+ sigue en/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Deshacer: Brno/ }),
+    ).toHaveCount(0);
+  });
+
+  test("without a connection the page and what it can undo stay", async ({
+    page,
+    context,
+  }) => {
+    await open(page);
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    await expect(brno).toBeEnabled();
+    const other = page
+      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .first();
+    await context.setOffline(true);
+    await other.click();
+    await expect(
+      page.getByText(/No hemos podido confirmar si .+ sigue en/),
+    ).toBeVisible();
+    await expect(other).toBeEnabled();
+    await context.setOffline(false);
+    await undo(page).click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect((await noted(page))[0]?.notes).toBe("Me gusta la ciudad");
+  });
+
+  test("two presses at once ask only once", async ({ page }) => {
+    await open(page);
+    let asked = 0;
+    page.on("request", (request) => {
+      if (request.method() === "DELETE") asked += 1;
+    });
+    const brno = bookmark(page, "Brno").first();
+    await brno.evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(undo(page)).toHaveCount(1);
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    expect(asked).toBe(1);
+  });
+
+  test("the page stays where it is when the mouse is used", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto(`${COMPARISON_PATH}/guardados`);
+    const last = page
+      .getByRole("button", { name: /^(Quitar|Añadir) .+ en estudio$/ })
+      .last();
+    const was = await last.getAttribute("aria-pressed");
+    if (was === "false") {
+      await last.click();
+      await expect(page.getByText(/^Has guardado/)).toBeVisible();
+    }
+    const removable = page
+      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .last();
+    await removable.scrollIntoViewIfNeeded();
+    await expect(removable).toBeEnabled();
+    const top = await page.evaluate(() => window.scrollY);
+    expect(top).toBeGreaterThan(100);
+    await removable.click();
+    await expect(undo(page)).toBeEnabled();
+    await page.getByRole("button", { name: /^Cerrar el aviso/ }).click();
+    await expect(undo(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+  });
+
+  test("closing a notice gives the focus back to its destination", async ({
+    page,
+  }) => {
+    const close = page.getByRole("button", { name: /^Cerrar el aviso/ });
+    await open(page, `${COMPARISON_PATH}/mapa`);
+    const button = bookmark(page, "Brno").first();
+    await button.click();
+    await expect(button).toBeEnabled();
+    await close.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(COMPARISON_PATH);
+    await page
+      .locator("a[data-destination-row]")
+      .filter({ hasText: "Brno" })
+      .click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
+    const add = sheet.getByRole("button", { name: "Añadir a estudio" });
+    await expect(add).toBeEnabled();
+    await close.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expect(add).toBeFocused();
+
+    // Its card may be gone: then, to the title of the page.
+    await page.goto(`${COMPARISON_PATH}/guardados`);
+    await page
+      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .first()
+      .click();
+    await expect(undo(page)).toBeVisible();
+    await expect(undo(page)).toBeEnabled();
+    await close.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expect(page.locator("h1:focus, [data-saved] :focus")).toHaveCount(1);
+  });
+
+  test("the notice is at hand in a sheet opened afterwards", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    const before = await noted(page);
+    const row = page
+      .locator("a[data-destination-row]")
+      .filter({ hasText: "Brno" });
+    await row.click();
+    const sheet = page.getByRole("dialog");
+    // There before it has anything to say, so that it is read out.
+    await expect(sheet.getByRole("status")).toBeAttached();
+    await expect(sheet.getByRole("status")).toBeEmpty();
+    // Only what is new: with several, not all of them each time.
+    await expect(sheet.getByRole("status")).toHaveAttribute(
+      "aria-atomic",
+      "false",
+    );
+    await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
+    await expect(undo(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(undo(page)).toBeVisible();
+    await row.click();
+    await sheet.getByRole("button", { name: "Deshacer" }).click();
+    await expect(
+      sheet.getByRole("button", { name: "Quitar de estudio" }),
+    ).toBeVisible();
+    expect(await noted(page)).toEqual(before);
+  });
+
+  test("works from the map too", async ({ page }) => {
+    await open(page, `${COMPARISON_PATH}/mapa`);
+    const before = await noted(page);
+    const button = bookmark(page, "Brno").first();
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(await noted(page)).toEqual([]);
+    await undo(page).click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(await noted(page)).toEqual(before);
+  });
 });
 
 test("the map says in which countries a course fits, with the list beside it (M7-05)", async ({
@@ -669,7 +1253,10 @@ test("the map says in which countries a course fits, with the list beside it (M7
   const italy = map.getByRole("link", { name: /^Italia/ });
   await expect(italy).toHaveAccessibleName(/1 destino, recomendada/);
   await expect(
-    map.getByRole("link", { name: /^Polonia.*sin analizar/ }),
+    map.getByRole("link", { name: /^Polonia.*analizando/ }),
+  ).toBeAttached();
+  await expect(
+    map.getByRole("link", { name: /^Alemania.*sin analizar/ }),
   ).toBeAttached();
   await checkAxe(page);
 

@@ -58,6 +58,7 @@ type Analysis = Pick<
   | "isPartial"
   | "createdAt"
   | "inputEditionIds"
+  | "doubts"
 > & {
   blocks: readonly Pick<
     AnalysisDetailRecord["blocks"][number],
@@ -99,6 +100,14 @@ export const unknownCell = (courseId: string): FitCell => ({
   needsReview: false,
   previous: false,
 });
+
+/**
+ * What a cell can answer today: a result that waits for a review is shown with
+ * its notice, but it neither leaves a destination out nor orders the table.
+ */
+export const currentStatus = (
+  cell: Pick<FitCell, "status" | "needsReview">,
+): CellStatus => (cell.needsReview ? "sin_analisis" : cell.status);
 
 export type Pending = {
   /** Open questions, each once, with the courses that raise it. */

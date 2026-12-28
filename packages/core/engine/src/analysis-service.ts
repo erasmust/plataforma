@@ -24,7 +24,7 @@ import {
   listPublishedRulesForInstitution,
   lockAndFindRuleReplacements,
 } from "@ea/institutions";
-import { enqueue } from "@ea/jobs";
+import { enqueue, expireLostJobs, hasOpenJob } from "@ea/jobs";
 import {
   computeAnalysisFingerprint,
   findReusableAnalysis,
@@ -41,7 +41,18 @@ import {
   getStudentContextForAction,
 } from "@ea/mobility";
 import { listFragmentsForExtractions } from "@ea/sources";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  notExists,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { analysisFingerprintIds } from "./analysis-capacity.ts";
 import { analysisEvaluationDigest } from "./analysis-evaluation.ts";
 import { engineAnalyzeDestinationJob } from "./analysis-jobs.ts";
@@ -116,6 +127,65 @@ export type RequestAnalysisOptions = {
   promptVersion?: string;
   db?: Db;
 };
+
+/**
+ * A row exists for a moment before its job does. Only past this margin does a
+ * missing job mean that nobody will finish it. It does not limit how long an
+ * analysis may wait: with a daily worker, hours in the queue are normal.
+ */
+const JOB_HANDOFF_MARGIN_MS = 15 * 60_000;
+
+/**
+ * Closes as `failed` the unfinished analyses that no job will ever finish: the
+ * process died on the last attempt, or between saving the row and queuing its
+ * job. The student can then ask for another one.
+ */
+async function failAbandonedAnalyses(
+  db: Db,
+  now: Date,
+  owner?: { userId: string; destinationInstitutionId: string },
+): Promise<number> {
+  const unfinished = inArray(analysis.status, ["queued", "running"]);
+  const rows = await db
+    .select({ id: analysis.id })
+    .from(analysis)
+    .where(
+      and(
+        unfinished,
+        lt(analysis.createdAt, new Date(now.getTime() - JOB_HANDOFF_MARGIN_MS)),
+        owner && eq(analysis.userId, owner.userId),
+        owner &&
+          eq(analysis.destinationInstitutionId, owner.destinationInstitutionId),
+      ),
+    );
+  let closed = 0;
+  for (const { id } of rows) {
+    if (await hasOpenJob(engineAnalyzeDestinationJob, { analysisId: id })) {
+      continue;
+    }
+    // It may have finished since it was read.
+    const updated = await db
+      .update(analysis)
+      .set({ status: "failed", completedAt: now })
+      .where(and(eq(analysis.id, id), unfinished))
+      .returning({ id: analysis.id });
+    closed += updated.length;
+  }
+  return closed;
+}
+
+/** Start of every worker pass: see `failAbandonedAnalyses`. */
+export async function reconcileAbandonedAnalyses(
+  options: { now?: Date; db?: Db } = {},
+): Promise<{ failed: number }> {
+  await expireLostJobs(engineAnalyzeDestinationJob);
+  return {
+    failed: await failAbandonedAnalyses(
+      options.db ?? getDb(),
+      options.now ?? new Date(),
+    ),
+  };
+}
 
 export type RunAnalysisOptions = {
   /** Set by the job handler only when no automatic retries remain. */
@@ -580,6 +650,11 @@ export async function requestDestinationAnalysis(
     return { ok: false, error: "same_institution" };
   }
 
+  // Nothing to compare: the result would blame guides nobody asked about.
+  if (context.originCourseIds.length === 0) {
+    return { ok: false, error: "origin_courses_required" };
+  }
+
   const [destInstitution] = await listInstitutionsByIds(
     [parsed.data.destinationInstitutionId],
     db,
@@ -760,8 +835,43 @@ export async function requestDestinationAnalysis(
     }
   }
 
-  const created = await db.transaction(async (tx) => {
+  // Callers that skip the queue run their own row and never share it.
+  const queues = options.enqueueJob !== false;
+  if (queues) {
+    await failAbandonedAnalyses(db, now, {
+      userId: actor.userId,
+      destinationInstitutionId: parsed.data.destinationInstitutionId,
+    });
+  }
+
+  const requested = await db.transaction(async (tx) => {
     if (!(await lockAccountForWrite(tx, actor.userId))) return null;
+    if (queues) {
+      // Equal requests at the same time (two tabs) wait for the first one and
+      // share its analysis instead of repeating the work.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`ea.engine.request:${actor.userId}:${parsed.data.destinationInstitutionId}`}))`,
+      );
+      const [open] = await tx
+        .select()
+        .from(analysis)
+        .where(
+          and(
+            eq(analysis.userId, actor.userId),
+            eq(analysis.contextId, context.id),
+            eq(analysis.inputFingerprint, completeFingerprint),
+            inArray(analysis.status, ["queued", "running"]),
+            // D20 needs a result dated after the saved selection.
+            gt(analysis.createdAt, context.updatedAt),
+          ),
+        )
+        .orderBy(desc(analysis.createdAt), desc(analysis.id))
+        .limit(1);
+      if (open) {
+        return { detail: await hydrateAnalysisDetail(open, tx), pending: true };
+      }
+    }
+
     const [inserted] = await tx
       .insert(analysis)
       .values({
@@ -801,21 +911,43 @@ export async function requestDestinationAnalysis(
       tx,
     );
 
-    return hydrateAnalysisDetail(inserted, tx);
+    return {
+      detail: await hydrateAnalysisDetail(inserted, tx),
+      pending: false,
+    };
   });
-  if (!created) return { ok: false, error: "unauthenticated" };
+  if (!requested) return { ok: false, error: "unauthenticated" };
+  const { detail: created, pending } = requested;
+  // A shared analysis still waiting may have lost its job or not have it yet.
+  // Queuing it again is safe: the queue keeps one open job per analysis.
+  if (pending && created.status !== "queued") {
+    return {
+      ok: true,
+      analysis: created,
+      reused: true,
+      enqueued: false,
+      jobId: null,
+    };
+  }
 
   let enqueued = false;
   let jobId: string | null = null;
-  if (options.enqueueJob !== false) {
+  if (queues) {
     const queued = await enqueue(engineAnalyzeDestinationJob, {
       analysisId: created.id,
     }).catch(async (error: unknown) => {
+      // The request that created a shared row may have queued its job.
+      if (pending) throw error;
+      // Another request may have shared this row and queued its job meanwhile.
+      const open = await hasOpenJob(engineAnalyzeDestinationJob, {
+        analysisId: created.id,
+      }).catch(() => false);
+      if (open) throw error;
       // Without a job nobody would ever finish this row. A job that did get in
       // despite the error can still start from `failed`.
       await db
         .update(analysis)
-        .set({ status: "failed" })
+        .set({ status: "failed", completedAt: now })
         .where(and(eq(analysis.id, created.id), eq(analysis.status, "queued")))
         // Report the queue error even when the database is down as well.
         .catch(() => undefined);
@@ -828,10 +960,84 @@ export async function requestDestinationAnalysis(
   return {
     ok: true,
     analysis: created,
-    reused: false,
+    reused: pending,
     enqueued,
     jobId,
   };
+}
+
+/** Longer than a request may take to queue its own job. */
+const STRANDED_AFTER_MS = 10 * 60_000;
+/** The worker runs once a day; nobody is waiting for a much older one. */
+const STRANDED_UNTIL_MS = 48 * 3_600_000;
+
+/**
+ * Queues again the recent analyses that still wait for their job. When the
+ * database stops answering while the web queues one, neither the job nor the
+ * `failed` mark may have been saved, and nobody would ever finish that row.
+ * Safe to repeat: a job that is waiting or running is not queued twice.
+ *
+ * - One that the student has asked for again since then is left as it is.
+ * - Without its context it can only fail, so it does here, as its job would.
+ * - One that cannot be queued does not stop the others: see `errors`.
+ */
+export async function requeueStrandedAnalyses(
+  options: { now?: Date } = {},
+): Promise<{ queued: number; errors: unknown[] }> {
+  const now = (options.now ?? new Date()).getTime();
+  const db = getDb();
+  const later = alias(analysis, "later");
+  const stranded = await db
+    .select({
+      id: analysis.id,
+      userId: analysis.userId,
+      contextId: analysis.contextId,
+    })
+    .from(analysis)
+    .where(
+      and(
+        eq(analysis.status, "queued"),
+        lt(analysis.createdAt, new Date(now - STRANDED_AFTER_MS)),
+        gt(analysis.createdAt, new Date(now - STRANDED_UNTIL_MS)),
+        notExists(
+          db
+            .select({ id: later.id })
+            .from(later)
+            .where(
+              and(
+                eq(later.userId, analysis.userId),
+                eq(later.contextId, analysis.contextId),
+                eq(
+                  later.destinationInstitutionId,
+                  analysis.destinationInstitutionId,
+                ),
+                gt(later.createdAt, analysis.createdAt),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(analysis.createdAt));
+  let queued = 0;
+  const errors: unknown[] = [];
+  for (const { id, userId, contextId } of stranded) {
+    try {
+      if (!(await getStudentContextByIdForOwner(contextId, userId, db))) {
+        await db
+          .update(analysis)
+          .set({ status: "failed", completedAt: new Date(now) })
+          .where(and(eq(analysis.id, id), eq(analysis.status, "queued")));
+        continue;
+      }
+      const result = await enqueue(engineAnalyzeDestinationJob, {
+        analysisId: id,
+      });
+      if (result.enqueued) queued += 1;
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  return { queued, errors };
 }
 
 /**
@@ -868,7 +1074,8 @@ export async function runDestinationAnalysis(
 
   await db
     .update(analysis)
-    .set({ status: "running" })
+    // A retry is unfinished again, so it drops the date of the failure.
+    .set({ status: "running", completedAt: null })
     .where(
       and(
         eq(analysis.id, normalizedId),
@@ -896,7 +1103,7 @@ export async function runDestinationAnalysis(
     // Never replace a committed result (including one awaiting review).
     const [failed] = await db
       .update(analysis)
-      .set({ status: "failed" })
+      .set({ status: "failed", completedAt: options.now ?? new Date() })
       .where(and(eq(analysis.id, normalizedId), eq(analysis.status, "running")))
       .returning({ id: analysis.id });
     if (!failed) {

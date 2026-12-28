@@ -5,6 +5,7 @@ import {
   saveProposalDraft,
 } from "@ea/mobility";
 import { readJsonBody } from "../../../../../../lib/json-body";
+import { pageWrite } from "../../../../../../lib/page-write";
 import { studentDraftInput } from "../../../../../estudiante/propuestas/honest-status";
 import { attributeProposal } from "../../../../../estudiante/propuestas/honest-status-service";
 
@@ -71,15 +72,11 @@ export async function GET(
   );
 }
 
-export async function PUT(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const PUT = pageWrite(async (request, actor, ctx: RouteContext) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  const { draftId } = await context.params;
+  const { draftId } = await ctx.params;
   const read = await readJsonBody(request);
   if (!read.ok) return jsonError(read.error, read.status);
   // A student never chooses a block's status (M6-11, decision 4).
@@ -99,20 +96,25 @@ export async function PUT(
     { draft: result.draft, created: result.created },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});
 
-export async function DELETE(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
-  const { draftId } = await context.params;
-  const result = await deleteProposalDraft(actor, draftId);
+export const DELETE = pageWrite(async (request, actor, ctx: RouteContext) => {
+  const { draftId } = await ctx.params;
+  // In the URL: a body in a DELETE may not survive every proxy.
+  const revision = new URL(request.url).searchParams.get("expectedRevision");
+  const result = await deleteProposalDraft(actor, draftId, {
+    expectedRevision: revision === null ? undefined : Number(revision),
+  });
   if (!result.ok) {
+    if (result.error === "conflict") {
+      return jsonError("conflict", 409, {
+        currentRevision: result.currentRevision,
+      });
+    }
     return jsonError(result.error, statusForError(result.error));
   }
   return Response.json(
     { deleted: result.deleted, id: result.id },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});

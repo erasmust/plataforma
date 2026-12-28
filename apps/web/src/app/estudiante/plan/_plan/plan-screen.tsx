@@ -13,7 +13,13 @@ import { JoinButton, PlanActions } from "./plan-actions";
 import { PlanAside } from "./plan-aside";
 import { PlanTable } from "./plan-table";
 
-const PARTS = ["recomendada", "condicional", "sin_evaluar"] as const;
+const PARTS = [
+  "recomendada",
+  "condicional",
+  "sin_evaluar",
+  "desactualizada",
+  "otherGuide",
+] as const;
 
 /** «Tu semestre en …»: the table, what it adds up to and why. */
 export async function PlanScreen({
@@ -27,7 +33,7 @@ export async function PlanScreen({
   const { view, draft, context, destination } = plan;
   const year = draft?.academicYear ?? context.academicYear;
   const open = (draft?.blocks ?? []).filter(
-    (b) => b.status !== "recomendada",
+    (b) => b.status !== "recomendada" || view.outdated.includes(b.id),
   ).length;
   const credits = view.credits;
   return (
@@ -147,7 +153,7 @@ export async function PlanScreen({
               className="mt-[18px] grid auto-cols-fr grid-flow-col gap-1"
             >
               {view.origins
-                .filter((o) => !o.outside)
+                .filter((o) => !o.outside && !o.otherEdition)
                 .map((o) => (
                   <span
                     key={o.key}
@@ -167,12 +173,16 @@ export async function PlanScreen({
                 {[
                   t("left", { count: view.loose }),
                   open > 0 ? t("open", { count: open }) : null,
-                  view.destinationCredits
-                    ? t("destinationSum", {
-                        credits: formatCredits(view.destinationCredits.amount),
-                        system: view.destinationCredits.system,
-                      })
-                    : null,
+                  view.destinationCredits === "repetida"
+                    ? t("destinationRepeated")
+                    : view.destinationCredits
+                      ? t("destinationSum", {
+                          credits: formatCredits(
+                            view.destinationCredits.amount,
+                          ),
+                          system: view.destinationCredits.system,
+                        })
+                      : null,
                 ]
                   .filter(Boolean)
                   .join(" ")}

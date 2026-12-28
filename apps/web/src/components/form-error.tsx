@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
@@ -7,6 +8,8 @@ import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 export type FormErrors = {
   /** Message that opens the summary. */
   summary: string;
+  /** Where to fix it, when that is on another page. */
+  link?: { href: string; label: string };
   /** Per-field messages, shown in the summary and next to each field. */
   fields?: Record<string, string>;
 };
@@ -43,6 +46,14 @@ export function FormErrorSummary({
       <AlertTitle as="h2">{t("title")}</AlertTitle>
       <AlertDescription>
         <p>{errors.summary}</p>
+        {errors.link ? (
+          <Link
+            href={errors.link.href}
+            className="inline-flex min-h-11 items-center underline underline-offset-4 md:min-h-6"
+          >
+            {errors.link.label}
+          </Link>
+        ) : null}
         {fieldMessages.length > 0 && (
           <ul className="mt-2 list-disc pl-5">
             {fieldMessages.map(([field, message]) => (

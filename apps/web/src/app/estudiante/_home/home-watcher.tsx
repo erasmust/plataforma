@@ -4,6 +4,8 @@ import type { AnalysisStatus } from "@ea/engine";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { accountFetch } from "../../../lib/account-fetch";
+import { isSessionEnded, reportSessionEnded } from "../../../lib/session-ended";
 import { pollDelay, type WatchedAnalysis } from "./watch";
 
 /**
@@ -36,14 +38,17 @@ export function HomeAnalysisWatcher({
     let timer: number | undefined;
 
     async function check() {
-      if (!document.hidden) {
+      if (!document.hidden && !isSessionEnded()) {
         for (const w of watched) {
+          // It may have ended while the one before was on its way.
+          if (isSessionEnded()) break;
           try {
-            const response = await fetch(
+            const response = await accountFetch(
               `/api/estudiante/analisis/${encodeURIComponent(w.analysisId)}`,
               { cache: "no-store" },
             );
-            if (!response.ok || !active) continue;
+            if (!active || reportSessionEnded(response)) break;
+            if (!response.ok) continue;
             const payload = (await response.json().catch(() => null)) as {
               analysis?: { status?: AnalysisStatus };
             } | null;

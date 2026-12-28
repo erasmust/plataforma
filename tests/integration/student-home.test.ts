@@ -475,7 +475,11 @@ describe("student home loader in PostgreSQL (M6-03)", () => {
       daysLeft: 10,
     });
     expect(home.alerts[0]).toMatchObject({ kind: "plazo" });
-    expect(home.nextStep).toMatchObject({ rule: "plazo_cercano" });
+    // The deadline is a dated alert; the step is something to do here (M6-29).
+    expect(home.nextStep).toMatchObject({
+      rule: "resolver_condicional",
+      destinationId: destA,
+    });
 
     const focused = await getStudentHome(
       owner,

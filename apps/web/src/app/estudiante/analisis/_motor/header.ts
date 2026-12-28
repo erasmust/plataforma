@@ -36,8 +36,11 @@ export type MotorHeader = {
   guideYears: string[];
   /** Null while there is nothing evaluated yet. */
   ai: "activa" | "apagada" | null;
-  /** Distinct sourced rules of the student's centre that were applied. */
-  rules: number;
+  /**
+   * Distinct sourced rules of the student's centre that were applied; null
+   * when there are no blocks to read them from, which is not «none».
+   */
+  rules: number | null;
   reanalyze: { destinationId: string } | null;
   proposal: { kind: "abrir" | "crear"; href: string } | null;
 };
@@ -55,19 +58,16 @@ export function verifiedOriginTotal(
   input: OriginCoverageInput,
 ): { credits: string; system: string } | null {
   const coverage = verifiedOriginCoverage(input);
+  if (!coverage?.complete) return null;
+  // An analysis without candidates has no blocks, only uncovered courses.
+  const read = [...coverage.blockEditions, ...coverage.uncoveredEditions];
   if (
-    !coverage?.complete ||
-    !coverage.blockEditions.length ||
-    [...coverage.blockEditions, ...coverage.uncoveredEditions].some(
-      (e) => !e.creditsValue.trim() || !e.creditsSystem.trim(),
-    )
+    !read.length ||
+    read.some((e) => !e.creditsValue.trim() || !e.creditsSystem.trim())
   )
     return null;
 
-  const { total, system, mixedSystems } = sumEditionCredits([
-    ...coverage.blockEditions,
-    ...coverage.uncoveredEditions,
-  ]);
+  const { total, system, mixedSystems } = sumEditionCredits(read);
   return mixedSystems ? null : { credits: total, system };
 }
 
@@ -127,7 +127,7 @@ export function motorHeader(input: MotorHeaderInput): MotorHeader {
           : { kind: "completado", at: a.completedAt?.toISOString() ?? null },
     guideYears,
     ai: evaluated ? (a.isPartial ? "apagada" : "activa") : null,
-    rules,
+    rules: rules || a.blocks.length ? rules : null,
     // A new request only makes sense once this one has finished.
     reanalyze: running ? null : { destinationId: a.destinationInstitutionId },
     proposal: input.draftId

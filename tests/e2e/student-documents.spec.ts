@@ -8,6 +8,8 @@ import { closeJobs } from "@ea/jobs";
 import { saveStudentContext } from "@ea/mobility";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
+import { revisionOf } from "../fixtures/entry-revision.ts";
 import {
   attachRandomAuthIp,
   expectPath,
@@ -60,6 +62,7 @@ test("a visitor must sign in and a new student can find the empty index through 
   await expectPath(page, "/entrar");
   expect(new URL(page.url()).searchParams.get("siguiente")).toBe(path);
   await signUpAndVerify(page, newEmail());
+  await page.goto("/estudiante/propuestas");
   await page
     .getByRole("button", { name: /Buscar asignatura, destino o sección/ })
     .click();
@@ -89,9 +92,9 @@ async function createDraft(
   return (await res.json()).draft.id as string;
 }
 
-async function saveVersion(page: Page, draftId: string) {
+async function saveVersion(page: Page, draftId: string, expectedRevision = 1) {
   const res = await page.request.post(`${api}/versiones`, {
-    data: { draftId, idempotencyKey: randomUUID() },
+    data: { draftId, idempotencyKey: randomUUID(), expectedRevision },
   });
   expect(res.status()).toBe(201);
   return (await res.json()).version.id as string;
@@ -144,7 +147,7 @@ async function fixture(page: Page) {
       },
     });
     expect(changed.status()).toBe(200);
-    return saveVersion(page, original.draftId);
+    return saveVersion(page, original.draftId, expectedRevision + 1);
   }
   const second = await revise(
     "Sistemas y aprendizaje estadístico",
@@ -164,9 +167,10 @@ async function fixture(page: Page) {
     page,
     await createDraft(page, br, "Propuesta para Brno"),
   );
-  expect((await req.delete(`${api}/borradores/${original.draftId}`)).ok()).toBe(
-    true,
+  const removed = await req.delete(
+    `${endpoint}?expectedRevision=${draft.revision + 2}`,
   );
+  expect(removed.ok()).toBe(true);
   await createDraft(page, bo, "Borrador nuevo sin versionar");
   return { first: original.id as string, second, third, dresden, brno };
 }
@@ -330,7 +334,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   const tab = main.getByRole("link", { name: /^Bolonia/ });
   const panel = main.getByRole("region", { name: "Versiones", exact: true });
   await expect(bar).toContainText("Borrador · sin versiones guardadas");
-  await expect(bar).not.toContainText("Basado en");
+  await expect(bar).not.toContainText("Has cambiado el borrador");
   await expect(bar.getByRole("button", { name: /PDF/ })).toHaveCount(0);
   await expect(tab).toContainText("sin versiones");
   await expect(panel).toContainText("Todavía no has guardado ninguna versión");
@@ -352,7 +356,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
       })
       .click(),
   ]);
-  const pdf = readFileSync(await download.path()).toString("latin1");
+  const pdf = readText(readFileSync(await download.path()));
   expect(pdf).toContain("NO OFICIAL");
   expect(pdf).toContain(title);
   expect((await page.request.get(file(third))).status()).toBe(404);
@@ -400,7 +404,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   await expect(
     detail.getByRole("heading", { name: /Bolonia.*v4/ }),
   ).toBeVisible();
-  await expect(detail).toContainText("Versión sin bloques");
+  await expect(detail).toContainText("Versión sin equivalencias");
   await expect(detail).not.toContainText(
     "¿Coinciden los horarios de prácticas?",
   );
@@ -439,6 +443,10 @@ test("keeps local download filenames stable across slug collisions, homonyms, re
         ...source(`inst-${key}`),
       },
       team,
+      {
+        expectedRevision:
+          id === null ? undefined : await revisionOf("institution", id),
+      },
     );
     if (!saved.ok) throw new Error(`institution ${code}: ${saved.error}`);
     return saved.id;

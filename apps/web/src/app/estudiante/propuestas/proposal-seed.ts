@@ -60,11 +60,51 @@ export function itemFromCurrentEdition(
 }
 
 /**
+ * What the analysis cites and the rules it read for one block. A claim
+ * without a public source URL is not cited (no source, no claim).
+ */
+export function blockEvidence(
+  block: Pick<
+    AnalysisDetailRecord["blocks"][number],
+    "claims" | "ruleVerdicts"
+  >,
+  fragmentById: ReadonlyMap<string, SeedFragment>,
+): Pick<ProposalBlock, "citations" | "ruleIds"> {
+  const citations: ProposalCitation[] = [];
+  for (const claim of block.claims) {
+    const fragment = fragmentById.get(claim.fragmentId);
+    const sourceUrl = safeSourceHref(fragment?.sourceUrl ?? null);
+    if (!fragment || !sourceUrl) continue;
+    citations.push({
+      fragmentId: claim.fragmentId,
+      quote: claim.quotedText,
+      sourceUrl,
+      capturedAt: fragment.capturedAt
+        ? fragment.capturedAt.toISOString()
+        : null,
+      locator: null,
+      textFingerprint:
+        fragment.textFingerprint &&
+        /^[0-9a-f]{64}$/.test(fragment.textFingerprint)
+          ? fragment.textFingerprint
+          : null,
+    });
+  }
+  const ruleIds = [
+    ...new Set(
+      block.ruleVerdicts
+        .map((verdict) => verdict.ruleId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  return { citations, ruleIds };
+}
+
+/**
  * Builds the blocks and doubts of a new draft from a student's analysis.
  * Only data already stored by the analysis is copied: blocks keep their
  * honest status, exact editions, rule references and verified literal quotes.
- * A block whose editions can no longer be read is left out, and a claim
- * without a public source URL is not cited (no source, no claim).
+ * A block whose editions can no longer be read is left out.
  */
 export function buildProposalSeed(
   analysis: AnalysisDetailRecord,
@@ -94,43 +134,13 @@ export function buildProposalSeed(
       continue;
     }
 
-    const citations: ProposalCitation[] = [];
-    for (const claim of block.claims) {
-      const fragment = fragmentById.get(claim.fragmentId);
-      const sourceUrl = safeSourceHref(fragment?.sourceUrl ?? null);
-      if (!fragment || !sourceUrl) continue;
-      citations.push({
-        fragmentId: claim.fragmentId,
-        quote: claim.quotedText,
-        sourceUrl,
-        capturedAt: fragment.capturedAt
-          ? fragment.capturedAt.toISOString()
-          : null,
-        locator: null,
-        textFingerprint:
-          fragment.textFingerprint &&
-          /^[0-9a-f]{64}$/.test(fragment.textFingerprint)
-            ? fragment.textFingerprint
-            : null,
-      });
-    }
-
-    const ruleIds = [
-      ...new Set(
-        block.ruleVerdicts
-          .map((verdict) => verdict.ruleId)
-          .filter((id): id is string => id !== null),
-      ),
-    ];
-
     blocks.push({
       id: block.id,
       status: block.status,
       originItems,
       destinationItems,
       analysisId: analysis.id,
-      ruleIds,
-      citations,
+      ...blockEvidence(block, fragmentById),
       notes: null,
     });
     keptBlockIds.add(block.id);

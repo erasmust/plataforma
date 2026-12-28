@@ -14,10 +14,12 @@ test("the student API only accepts writes from its own pages, with a bounded bod
   await page.goto("/estudiante");
 
   await test.step("the pages of the app can write", async () => {
-    const status = await page.evaluate(
-      async (url) => (await fetch(url, { method: "POST" })).status,
-      VISIT,
-    );
+    const status = await page.evaluate(async (url) => {
+      const session = await (await fetch("/api/auth/get-session")).json();
+      // As `accountFetch` does.
+      const headers = { "x-page-account": session.user.id };
+      return (await fetch(url, { method: "POST", headers })).status;
+    }, VISIT);
     expect(status).toBe(204);
     const old = await page.request.post(VISIT, {
       headers: { origin: baseURL ?? "" },

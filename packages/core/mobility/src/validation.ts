@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownIsoDate } from "./iso-date.ts";
 import { hasUniqueEditionIdsPerSide } from "./proposal-evidence.ts";
 import { proposalBlockStatuses } from "./proposal-types.ts";
 import { mobilityPeriods } from "./schema.ts";
@@ -36,6 +37,9 @@ export const contextIdSchema = uuid;
  * `.strict()` rejects any unexpected property (e.g. `ownerUserId`, `userId`,
  * `transcript`, `grades` or uploaded files).
  */
+/** Courses of origin that a profile can hold. */
+export const MAX_ORIGIN_COURSES = 60;
+
 export const studentContextInput = z
   .object({
     institutionId: uuid,
@@ -62,10 +66,11 @@ export const studentContextInput = z
       }),
     originCourseIds: z
       .array(uuid)
-      .max(60)
+      .max(MAX_ORIGIN_COURSES)
       .default([])
       .transform((items) => [...new Set(items)]),
-    expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+    /** The version read, or null when the form started without a profile. */
+    expectedUpdatedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   })
   .strict();
 
@@ -81,7 +86,7 @@ export const studentOriginCoursesInput = z
   .object({
     originCourseIds: z
       .array(uuid)
-      .max(60)
+      .max(MAX_ORIGIN_COURSES)
       .transform((items) => [...new Set(items)]),
     expectedUpdatedAt: z.iso.datetime({ offset: true }),
   })
@@ -181,12 +186,34 @@ export const versionIdSchema = proposalUuid;
 const FORBIDDEN_ACADEMIC_STATUS_RE =
   /\b(?:aprobad[oa]s?|convalidad[oa]s?|reconocid[oa]s?)\b/i;
 
+/** Letters that are drawn like the ones of those terms. */
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  а: "a",
+  В: "b",
+  с: "c",
+  ԁ: "d",
+  е: "e",
+  і: "i",
+  ı: "i",
+  о: "o",
+  р: "p",
+  ѕ: "s",
+};
+
 /**
  * Detects prohibited academic endorsement terms ("aprobado", "convalidado",
- * "reconocido" and inflections). The platform recommends; the university decides.
+ * "reconocido" and inflections) in the text as it is seen: a character that
+ * nobody sees or that looks like another one does not hide them.
+ * The platform recommends; the university decides.
  */
 export function containsForbiddenAcademicStatusTerm(text: string): boolean {
-  const normalized = text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  const normalized = text
+    .normalize("NFKD")
+    .replace(/[\p{Diacritic}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .replace(
+      /[ı\p{Script=Cyrillic}]/gu,
+      (c) => LOOKALIKES[c] ?? LOOKALIKES[c.toLowerCase()] ?? c,
+    );
   return FORBIDDEN_ACADEMIC_STATUS_RE.test(normalized);
 }
 
@@ -225,6 +252,12 @@ const exactPositiveCredits = z
     message: "Credits must be strictly positive",
   });
 
+/**
+ * When a course's source was read. An unreadable date is not rejected: a
+ * draft that already holds one must still be saved.
+ */
+const sourceDate = text().trim().min(4).max(64).transform(knownIsoDate);
+
 export const proposalBlockItemInput = z
   .object({
     editionId: optional(proposalUuid),
@@ -236,7 +269,7 @@ export const proposalBlockItemInput = z
     period: z.enum(mobilityPeriods),
     academicYear: optional(academicYear),
     sourceUrl: optional(httpUrl),
-    sourceDate: optional(text().trim().min(4).max(64)),
+    sourceDate: optional(sourceDate),
     extractionId: optional(proposalUuid),
   })
   .strict();
@@ -288,11 +321,14 @@ function uniqueIds<T extends { id: string }>(items: readonly T[]): boolean {
   return new Set(items.map((item) => item.id)).size === items.length;
 }
 
+/** Optional so a client that omits it gets a conflict, never a free pass. */
+const expectedRevision = z.number().int().min(1).optional();
+
 const proposalDraftFields = {
   academicYear: optional(academicYear),
   period: z.enum(mobilityPeriods),
   title: safeProposalText(200),
-  expectedRevision: z.number().int().min(1).optional(),
+  expectedRevision,
   blocks: z
     .array(proposalBlockInput)
     .max(50)
@@ -334,6 +370,8 @@ export const proposalDraftUpdateInput = z
   })
   .strict();
 
+export const proposalDraftDeleteInput = z.object({ expectedRevision }).strict();
+
 export const proposalIdempotencyKeySchema = text()
   .trim()
   .min(1)
@@ -345,6 +383,7 @@ export const proposalIdempotencyKeySchema = text()
 export const proposalVersionSaveInput = z
   .object({
     idempotencyKey: proposalIdempotencyKeySchema,
+    expectedRevision,
   })
   .strict();
 
@@ -352,6 +391,7 @@ export const proposalVersionCreateBodyInput = z
   .object({
     draftId: proposalUuid,
     idempotencyKey: proposalIdempotencyKeySchema,
+    expectedRevision,
   })
   .strict();
 

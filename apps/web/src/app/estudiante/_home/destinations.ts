@@ -1,7 +1,10 @@
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
-import { formatCredits } from "./hero";
-import { missingGuideTitles } from "./missing-guides";
-import type { Decimal, HomeDestination, StudentHome } from "./types";
+import { MIN_COMPARED } from "../comparar/_explorer/explorer";
+import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
+import { withoutCandidates } from "./hero";
+import { courseCredits } from "./matrix";
+import { hasMissingGuides, missingGuideTitles } from "./missing-guides";
+import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
 
 /**
  * View model of block 3 of the student home (M6-04): the destination tabs and
@@ -16,8 +19,12 @@ export type TabMetric =
   | { kind: "fallido" }
   /** Its figures cannot be compared with today's credits (Motor rule). */
   | { kind: "sin_comparar" }
+  /** Finished and up to date, without a figure to give. */
+  | { kind: NoFigure | "sin_candidatas"; review: boolean }
   /** A chosen course has no published guide: no figure, no new analysis. */
   | { kind: "sin_guias" | "fuera_plan" }
+  /** The analysis had no guide of the destination: nothing to compare. */
+  | { kind: "sin_guias_destino" }
   | { kind: "sin_analisis" };
 
 export type DestinationTab = {
@@ -51,7 +58,7 @@ export type CourseSegment = {
   title: string;
   kind: SegmentKind;
   origin: Decimal;
-  /** Credits of the destination courses of its block; null when uncovered. */
+  /** Of the courses of its block; null when uncovered or in mixed systems. */
   destination: Decimal | null;
   /** Block number from 1, only when the block groups several origin courses. */
   sharedBlock: number | null;
@@ -65,16 +72,21 @@ export type Balance =
       segments: BalanceSegment[];
       courses: CourseSegment[];
       origin: Decimal;
-      destinationCredits: Decimal;
+      /** Null when they are not in the same system as the origin ones. */
+      destinationCredits: Decimal | null;
       /** Signed difference destination − origin, exact. */
-      difference: { sign: Sign; value: Decimal };
+      difference: { sign: Sign; value: Decimal } | null;
       partial: boolean;
     }
   | { kind: "analizando"; destination: string }
   | { kind: "fallido"; destination: string }
   /** Not compared with today's credits; the Motor still has the analysis. */
   | { kind: "fuera_plan"; destination: string }
-  | { kind: "sin_comparar"; destination: string; engineHref: string }
+  | {
+      kind: "sin_comparar" | NoFigure;
+      destination: string;
+      engineHref: string;
+    }
   | {
       kind: "sin_guias";
       destination: string;
@@ -98,14 +110,23 @@ function metricOf(
     return { kind: "analizando" };
   if (a.status === "failed" || !d.totals) return { kind: "fallido" };
   // Same order as the headline and the balance of the destination.
+  if (d.unread) return { kind: "sin_guias_destino" };
+  if (d.totals.noFigure)
+    return a.isPartial
+      ? { kind: "parcial" }
+      : { kind: d.totals.noFigure, review: a.status === "needs_review" };
   if (!d.totals.comparable)
-    return { kind: missingGuides ? "sin_guias" : "sin_comparar" };
+    return {
+      kind: missingGuides && !d.repeatable ? "sin_guias" : "sin_comparar",
+    };
   if (a.isPartial) return { kind: "parcial" };
+  const review = a.status === "needs_review";
+  if (withoutCandidates(d.totals)) return { kind: "sin_candidatas", review };
   return {
     kind: "resultado",
     recommended: d.totals.recomendada,
     total,
-    review: a.status === "needs_review",
+    review,
   };
 }
 
@@ -119,12 +140,13 @@ export function destinationTabs(home: StudentHome): DestinationTab[] {
     current: d.institutionId === home.focus.destinationId,
     metric: outsidePlan
       ? { kind: "fuera_plan" }
-      : metricOf(d, total, missingGuideTitles(home).length > 0),
+      : metricOf(d, total, hasMissingGuides(home)),
   }));
 }
 
 /** One card of «Tus destinos guardados» (M6-23). */
 export type DestinationCard = DestinationTab & {
+  finalist: boolean;
   country: string;
   /**
    * Bar of the card, only with a result comparable with today's credits.
@@ -145,10 +167,11 @@ export type DestinationCard = DestinationTab & {
 export function destinationCards(home: StudentHome): DestinationCard[] {
   return destinationTabs(home).map((tab, index) => {
     const d = home.destinations[index] as HomeDestination;
+    const finalist = d.finalist === true;
     const total = home.origin?.creditsTotal ?? "0";
     const units = parseExactDecimalUnits(total);
     if (tab.metric.kind !== "resultado" || !d.totals || units <= 0n)
-      return { ...tab, country: d.country, fit: null };
+      return { ...tab, finalist, country: d.country, fit: null };
     const open = sumExactCredits([
       d.totals.condicional,
       d.totals.sinEvaluar,
@@ -159,6 +182,7 @@ export function destinationCards(home: StudentHome): DestinationCard[] {
     const recommendedShare = share(d.totals.recomendada);
     return {
       ...tab,
+      finalist,
       country: d.country,
       fit: {
         recommended: d.totals.recomendada,
@@ -170,6 +194,20 @@ export function destinationCards(home: StudentHome): DestinationCard[] {
       },
     };
   });
+}
+
+/**
+ * Where «Comparar» goes (M6-29): side by side, which opens with the finalists
+ * (D46), once there are two of them; before that, to the saved destinations,
+ * where they are chosen.
+ */
+export function compareLink(home: StudentHome): {
+  key: "compare" | "seeSaved";
+  href: string;
+} {
+  return home.destinations.filter((d) => d.finalist).length >= MIN_COMPARED
+    ? { key: "compare", href: FACE_PATH }
+    : { key: "seeSaved", href: SAVED_PATH };
 }
 
 /** The first ones, always with the destination in focus among them. */
@@ -223,10 +261,7 @@ function courseSegments(home: StudentHome, column: number): CourseSegment[] {
       segments.push({
         ...base,
         kind: cell.isPartial ? "sin_evaluar" : cell.status,
-        destination:
-          cell.destinationCourses.length > 0
-            ? sumExactCredits(cell.destinationCourses.map((c) => c.credits))
-            : null,
+        destination: courseCredits(cell.destinationCourses).credits,
         sharedBlock:
           cell.siblingCourseIds.length > 0 ? cell.blockIndex + 1 : null,
       });
@@ -263,11 +298,16 @@ export function balanceFor(home: StudentHome): Balance | null {
     return { kind: "fallido", destination };
 
   const t = focus.totals;
+  const engineHref = `/estudiante/analisis/${a.id}`;
+  if (t.noFigure) return { kind: t.noFigure, destination, engineHref };
   if (!t.comparable) {
-    const engineHref = `/estudiante/analisis/${a.id}`;
-    const courses = missingGuideTitles(home);
-    return courses.length > 0
-      ? { kind: "sin_guias", destination, courses, engineHref }
+    return hasMissingGuides(home) && !focus.repeatable
+      ? {
+          kind: "sin_guias",
+          destination,
+          courses: missingGuideTitles(home),
+          engineHref,
+        }
       : { kind: "sin_comparar", destination, engineHref };
   }
   const all: [SegmentKind, Decimal][] = [
@@ -286,13 +326,7 @@ export function balanceFor(home: StudentHome): Balance | null {
     courses: courseSegments(home, home.destinations.indexOf(focus)),
     origin,
     destinationCredits: t.destino,
-    difference: exactDifference(t.destino, origin),
+    difference: t.destino === null ? null : exactDifference(t.destino, origin),
     partial: a.isPartial,
   };
-}
-
-/** Figures of the balance keep one decimal, as in the canvas: "30,0", "6,5". */
-export function formatBalanceCredits(value: Decimal): string {
-  const text = formatCredits(value);
-  return text.includes(",") ? text : `${text},0`;
 }

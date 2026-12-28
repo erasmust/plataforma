@@ -21,7 +21,7 @@ import {
   explorerView,
   forChosenCourses,
 } from "./explorer";
-import { type CourseFit, courseFit } from "./fit";
+import { type CourseFit, courseFit, currentStatus } from "./fit";
 import { EXPLORER_PATH } from "./paths";
 
 export type ExplorerData = {
@@ -146,9 +146,11 @@ export async function loadExplorer(actor: Actor): Promise<ExplorerData | null> {
     extraInstitutions,
     analyses,
     totals,
-    fitOf: (destinationId, courseId) =>
-      fit.byDestination.get(destinationId)?.[chosen.get(courseId) ?? -1]
-        ?.status,
+    fitOf: (destinationId, courseId) => {
+      const cell =
+        fit.byDestination.get(destinationId)?.[chosen.get(courseId) ?? -1];
+      return cell && currentStatus(cell);
+    },
     path: EXPLORER_PATH,
   };
   return {

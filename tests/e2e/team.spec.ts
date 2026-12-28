@@ -75,7 +75,7 @@ test("a team member must enable two-factor before entering the back-office", asy
 test("signing in again asks for the second factor", async ({ page }) => {
   await signIn(page, email, "/entrar?siguiente=/equipo");
   await expectPath(page, "/entrar/verificacion");
-  await expect(page).toHaveURL(/\?siguiente=\/equipo$/);
+  expect(new URL(page.url()).searchParams.get("siguiente")).toBe("/equipo");
 
   // A wrong code does not get in.
   await page.getByLabel("Código de 6 dígitos").fill("000000");

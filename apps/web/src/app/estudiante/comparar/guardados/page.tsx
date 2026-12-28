@@ -32,9 +32,9 @@ import {
   SavedBoard,
   SavedBookmark,
   SavedHandle,
-  type SavedItem,
   SavedZone,
 } from "../_explorer/saved-board";
+import { savedItemOf } from "../_explorer/saved-item";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("StudentSaved");
@@ -46,15 +46,6 @@ const FOCUS =
 const H2 =
   "mb-3.5 text-[19px] leading-tight font-semibold tracking-[-0.02em] text-foreground";
 const SUGGESTED = 4;
-
-const itemOf = (row: ExplorerRow): SavedItem => ({
-  id: row.id,
-  name: row.name,
-  interestId: row.interestId,
-  offerId: row.offerId,
-  priority: row.priority,
-  notes: row.notes,
-});
 
 /** One of the three figures of a finalist; a dash is not a zero. */
 function Stat({
@@ -91,7 +82,7 @@ async function FinalistCard({
   const t = await getTranslations("StudentSaved");
   const te = await getTranslations("StudentExplorer");
   const a = row.analysis;
-  const item = itemOf(row);
+  const item = savedItemOf(row);
   const unknown = te("unknown");
   // White over a drawing, on its shade; over the plain cover, ink is enough.
   const drawn = artFor(row.name) !== null;
@@ -177,7 +168,7 @@ async function SmallCard({
 }) {
   const te = await getTranslations("StudentExplorer");
   const a = row.analysis;
-  const item = itemOf(row);
+  const item = savedItemOf(row);
   const art = (
     <span className="block h-[150px] overflow-hidden rounded-[8px]">
       <DestinationArt name={row.name} />

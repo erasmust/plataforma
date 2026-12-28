@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { recordAuditEvent } from "@ea/audit";
-import { type DbTransaction, getDb } from "@ea/db";
+import { createDb, type DbTransaction, getDb } from "@ea/db";
 import { createEmailSender } from "@ea/notifications";
 import { betterAuth, type DBTransactionAdapter } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -13,7 +13,6 @@ import {
 import { deleteSessionCookie } from "better-auth/cookies";
 import { twoFactor } from "better-auth/plugins";
 import { and, eq, relations } from "drizzle-orm";
-import { drizzle, type NodePgClient } from "drizzle-orm/node-postgres";
 import {
   finalizeAccountDeletion,
   lockAccountForWrite,
@@ -509,12 +508,12 @@ export function setAuthBackgroundTaskHandler(
 
 function createAuthDb() {
   const db = getDb() as ReturnType<typeof getDb> & {
-    $client?: NodePgClient;
+    $client?: Parameters<typeof createDb>[0];
   };
   if (!db.$client) {
     throw new Error("database client unavailable for relational auth queries");
   }
-  return drizzle(db.$client, { schema: authRelationalSchema });
+  return createDb(db.$client, authRelationalSchema);
 }
 
 type AuthHookContext = Parameters<
@@ -875,7 +874,7 @@ function createAuth() {
             "",
             url,
             "",
-            "Si no has creado una cuenta, ignora este mensaje.",
+            "El enlace caduca en una hora. Si ya no funciona y tu cuenta sigue sin confirmar, entra con tu correo y tu contraseña y te enviaremos otro. Si no has creado una cuenta, ignora este mensaje.",
           ].join("\n"),
         });
       },

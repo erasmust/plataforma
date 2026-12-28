@@ -11,7 +11,7 @@ import { ThemeToggle } from "../../../components/theme-toggle";
 import { cn } from "../../../lib/utils";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
-import { EXIT_ACTION, requestExit } from "./exit-guard";
+import { requestExit } from "./exit-guard";
 import { MenuPopover } from "./menu-popover";
 import {
   ACCOUNT_SECURITY_PATH,
@@ -179,7 +179,7 @@ function AccountMenu({
               {context?.degree ?? context?.institution ?? t("student")}
             </span>{" "}
             <span className="truncate text-[13px] text-muted-foreground">
-              {context ? t("student") : t("contextMissing")}
+              {context ? t("student") : t("contextPending")}
             </span>
           </span>
           {slim ? null : (
@@ -248,13 +248,11 @@ function AccountMenu({
               </svg>
               {t("accountSecurity")}
             </Link>
-            <div {...EXIT_ACTION}>
-              <SignOutButton className={cn(rowClass(false), row)}>
-                <svg {...ICON_PROPS} aria-hidden="true">
-                  <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
-                </svg>
-              </SignOutButton>
-            </div>
+            <SignOutButton className={cn(rowClass(false), row)}>
+              <svg {...ICON_PROPS} aria-hidden="true">
+                <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
+              </svg>
+            </SignOutButton>
           </>
         );
       }}

@@ -16,6 +16,7 @@ import {
   registerSource,
 } from "@ea/sources";
 import { afterAll, describe, expect, it } from "vitest";
+import { GET as getStudyCoursesRoute } from "../../apps/web/src/app/api/estudiante/asignaturas/route.ts";
 import {
   DELETE as deleteByIdRoute,
   GET as getByIdRoute,
@@ -33,6 +34,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  pageHeaders,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -58,7 +60,7 @@ async function signInHeaders(email: string): Promise<Headers> {
     body: { email, password: PASSWORD },
     returnHeaders: true,
   });
-  return cookieHeaders(headers);
+  return pageHeaders(cookieHeaders(headers));
 }
 
 async function requireSavedId(
@@ -212,6 +214,27 @@ describe("student academic context and UserResource authorization through real r
       [teamUser.userId],
     );
     const headersScoped = await signInHeaders(scopedStudent.email);
+
+    // The published courses of some studies (M6-26) are only for students.
+    const studies = `/api/estudiante/asignaturas?${new URLSearchParams({
+      institutionId: instA,
+      degreeId: degreeA,
+    })}`;
+    for (const [headers, status] of [
+      [undefined, 401],
+      [headersTeam, 403],
+      [headersScoped, 403],
+      [headersA, 200],
+    ] as const) {
+      const response = await getStudyCoursesRoute(
+        makeRequest(studies, "GET", headers),
+      );
+      expect(response.status).toBe(status);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      if (status !== 200) {
+        expect(Object.keys(await response.json())).toEqual(["error"]);
+      }
+    }
 
     // 3. Visitor gets 401 across GET/PUT/DELETE.
     expect(
@@ -968,6 +991,18 @@ describe("student academic context and UserResource authorization through real r
     );
     expect(stalePut.status).toBe(409);
     expect(await stalePut.json()).toEqual({ error: "conflict" });
+
+    // A first visit left open in another tab only creates: it never replaces the profile.
+    const lateCreation = await putOwnRoute(
+      makeRequest("/api/estudiante/contexto", "PUT", headersOwner, {
+        institutionId: inst,
+        degreeId: deg1,
+        period: "anual",
+        expectedUpdatedAt: null,
+      }),
+    );
+    expect(lateCreation.status).toBe(409);
+    expect(await lateCreation.json()).toEqual({ error: "conflict" });
 
     // 6. Fresh PUT succeeds and advances updatedAt; stale PATCH then gets 409 without overwriting profile.
     const freshPut = await putOwnRoute(

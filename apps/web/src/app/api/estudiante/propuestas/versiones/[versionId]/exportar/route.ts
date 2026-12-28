@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { exportProposalVersion, getProposalVersionExport } from "@ea/mobility";
+import { pageWrite } from "../../../../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -19,7 +20,8 @@ function statusForError(
     | "forbidden"
     | "mfa_required"
     | "invalid"
-    | "not_found",
+    | "not_found"
+    | "too_large",
 ): number {
   switch (error) {
     case "unauthenticated":
@@ -31,6 +33,8 @@ function statusForError(
       return 404;
     case "invalid":
       return 400;
+    case "too_large":
+      return 413;
   }
 }
 
@@ -52,18 +56,14 @@ function pdfResponse(result: ExportOk): Response {
 }
 
 /** Creates the PDF export if needed (idempotent). The only way to create one. */
-export async function POST(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
-  const { versionId } = await context.params;
+export const POST = pageWrite(async (_request, actor, ctx: RouteContext) => {
+  const { versionId } = await ctx.params;
   const result = await exportProposalVersion(actor, versionId);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }
   return pdfResponse(result);
-}
+});
 
 /**
  * Read-only (S-17): serves the PDF if it was already generated and answers 404

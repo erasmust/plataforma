@@ -8,6 +8,8 @@ import {
   resourceFromProposalRow,
 } from "./proposal-auth.ts";
 import { renderProposalPdf } from "./proposal-pdf.ts";
+import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
+import { ProposalPdfTooLargeError } from "./proposal-pdf-text.ts";
 import type { ProposalVersionRecord } from "./proposal-versions.ts";
 import { proposalExport, proposalVersion } from "./schema.ts";
 import { versionIdSchema } from "./validation.ts";
@@ -30,7 +32,7 @@ export type ExportProposalVersionResult =
       bytes: Uint8Array;
       created: boolean;
     }
-  | { ok: false; error: ProposalAuthError | "invalid" };
+  | { ok: false; error: ProposalAuthError | "invalid" | "too_large" };
 
 export type GetProposalVersionExportResult =
   | {
@@ -166,7 +168,19 @@ export async function exportProposalVersion(
   }
 
   // Render strictly from the immutable snapshot so source edits never alter exports.
-  const pdfBytes = renderProposalPdf(version.snapshot, version.versionNumber);
+  // The schema of the snapshot fixes its layout, even on a first download.
+  let pdfBytes: Uint8Array;
+  try {
+    const render =
+      version.snapshot.schemaVersion === 3
+        ? renderReadableProposalPdf
+        : renderProposalPdf;
+    pdfBytes = await render(version.snapshot, version.versionNumber);
+  } catch (error) {
+    if (error instanceof ProposalPdfTooLargeError)
+      return { ok: false, error: "too_large" };
+    throw error;
+  }
 
   return db.transaction(async (tx) => {
     if (!(await lockAccountForWrite(tx, actor.userId)))

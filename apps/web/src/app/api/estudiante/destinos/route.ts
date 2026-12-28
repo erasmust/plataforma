@@ -5,6 +5,7 @@ import {
   listDestinationInterests,
 } from "@ea/mobility";
 import { readJsonBody } from "../../../../lib/json-body";
+import { pageWrite } from "../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -55,8 +56,7 @@ export async function GET(request: Request): Promise<Response> {
   );
 }
 
-export async function POST(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const POST = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
@@ -70,10 +70,9 @@ export async function POST(request: Request): Promise<Response> {
     { interest: result.interest },
     { status: 201, headers: PRIVATE_HEADERS },
   );
-}
+});
 
-export async function DELETE(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const DELETE = pageWrite(async (request, actor) => {
   const url = new URL(request.url);
   const ownerUserId = url.searchParams.get("ownerUserId") ?? undefined;
   const result = await clearDestinationInterests(actor, { ownerUserId });
@@ -84,4 +83,4 @@ export async function DELETE(request: Request): Promise<Response> {
     { deletedCount: result.deletedCount, ids: result.ids },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});

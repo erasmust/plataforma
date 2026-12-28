@@ -56,6 +56,30 @@ export type SelectableOriginCourse = {
   capturedAt: string | null;
 };
 
+/** Published course as the selectors receive it; also crosses to the browser. */
+export function toSelectableCourse(
+  course: Omit<SelectableOriginCourse, "capturedAt"> & {
+    capturedAt: Date | null;
+  },
+): SelectableOriginCourse {
+  return {
+    courseId: course.courseId,
+    editionId: course.editionId,
+    code: course.code,
+    title: course.title,
+    yearOfStudy: course.yearOfStudy,
+    character: course.character,
+    academicYear: course.academicYear,
+    creditsValue: course.creditsValue,
+    creditsSystem: course.creditsSystem,
+    periodRaw: course.periodRaw,
+    periodNormalized: course.periodNormalized,
+    languages: course.languages,
+    sourceUrl: course.sourceUrl,
+    capturedAt: course.capturedAt ? course.capturedAt.toISOString() : null,
+  };
+}
+
 export type UnavailableSelectedCourse = {
   outsidePlan?: boolean;
   courseId: string;

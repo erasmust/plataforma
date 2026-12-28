@@ -2,7 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { requestExit } from "../app/estudiante/shell/exit-guard";
 import { authClient } from "../lib/auth-client";
+import { tellSignedOut } from "../lib/session-watch";
 import { Button } from "./ui/button";
 
 /** With `className` it is a plain row, for the menu of the student area. */
@@ -15,32 +17,60 @@ export function SignOutButton({
 }) {
   const t = useTranslations("SignOut");
   const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** Rejects when the session is still open, so the page stays guarded. */
   async function signOut() {
     setPending(true);
-    await authClient.signOut();
+    setFailed(false);
+    const { error } = await authClient.signOut();
+    if (error) {
+      // Leaving now would look signed out with the session still open.
+      setPending(false);
+      setFailed(true);
+      throw error;
+    }
+    tellSignedOut();
     // Full navigation: no page of the signed-in session stays in memory.
     window.location.assign("/entrar");
   }
+  function onClick() {
+    // The button already says that it failed.
+    if (requestExit(signOut)) signOut().catch(() => {});
+  }
+  const error = failed ? (
+    <p
+      role="alert"
+      className={`text-sm text-pretty text-destructive ${className ? "px-2 py-1" : "max-w-72"}`}
+    >
+      {t("error")}
+    </p>
+  ) : null;
   if (className)
     return (
-      <button
-        type="button"
-        disabled={pending}
-        onClick={signOut}
-        className={className}
-      >
-        {children}
-        {t("button")}
-      </button>
+      <>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={onClick}
+          className={className}
+        >
+          {children}
+          {t("button")}
+        </button>
+        {error}
+      </>
     );
   return (
-    <Button
-      type="button"
-      variant="outline"
-      disabled={pending}
-      onClick={signOut}
-    >
-      {t("button")}
-    </Button>
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={onClick}
+      >
+        {t("button")}
+      </Button>
+      {error}
+    </div>
   );
 }

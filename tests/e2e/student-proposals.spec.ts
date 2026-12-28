@@ -25,6 +25,7 @@ import {
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
 import { fillDraft } from "../fixtures/large-draft.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
@@ -352,12 +353,38 @@ for (const edit of [false, true]) {
         `${VERSIONS_API}/${saved.id}/exportar`,
       );
       expect(pdf.ok()).toBe(true);
-      const content = (await pdf.body()).toString("latin1");
+      const content = readText(await pdf.body());
       expect(content).toContain("NO OFICIAL");
       expect(content).toContain(saved.snapshot.title);
     }
   });
 }
+
+test("an old draft with a forbidden word says what to change before saving a version", async ({
+  page,
+}) => {
+  const { save, retitle, first } = await openVersionableDraft(page);
+  // Drafts saved before this check can still have the word.
+  const sql = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
+  try {
+    await sql.query(
+      "UPDATE mobility.proposal_draft SET title = $1 WHERE id = $2",
+      ["Materia conval\u0131dada", first.draftId],
+    );
+  } finally {
+    await sql.end();
+  }
+  await save.click();
+  const refusal = page.getByText(/^No se ha guardado la versión porque/);
+  await expect(refusal).toContainText("eso lo decide tu universidad");
+  await expect(page.getByText(/Inténtalo de nuevo/)).toHaveCount(0);
+  await retitle("Materia por revisar");
+  await expect(refusal).toHaveCount(0);
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 2. Ya no cambiará."),
+  ).toBeVisible();
+});
 
 test("a late version response cannot confirm a newer revision or another draft (#499)", async ({
   page,
@@ -409,6 +436,367 @@ test("a late version response cannot confirm a newer revision or another draft (
   await save.click();
   await expect(
     page.getByText("Guardada la versión 1. Ya no cambiará."),
+  ).toBeVisible();
+});
+
+type StoredDraft = {
+  title: string;
+  academicYear: string | null;
+  period: string;
+  revision: number;
+  blocks: { notes: string | null }[];
+  doubts: unknown[];
+};
+
+/** What another tab does: reads the stored draft and saves a change on it. */
+async function saveFromAnotherTab(
+  page: Page,
+  draftId: string,
+  change: (draft: StoredDraft) => Partial<StoredDraft>,
+) {
+  const api = `/api/estudiante/propuestas/borradores/${draftId}`;
+  const { draft } = (await (await page.request.get(api)).json()) as {
+    draft: StoredDraft;
+  };
+  const { title, academicYear, period, blocks, doubts } = draft;
+  const saved = await page.request.put(api, {
+    data: {
+      title,
+      academicYear,
+      period,
+      blocks,
+      doubts,
+      ...change(draft),
+      expectedRevision: draft.revision,
+    },
+  });
+  expect(saved.status()).toBe(200);
+}
+
+async function adminQuery(text: string, values: unknown[]) {
+  const sql = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
+  try {
+    const { rowCount } = await sql.query(text, values);
+    expect(rowCount).toBe(1);
+  } finally {
+    await sql.end();
+  }
+}
+
+test("deleting a draft another tab has changed stops, keeps what was typed and shows the change first (I2-10)", async ({
+  page,
+}) => {
+  const { title, first } = await openVersionableDraft(page);
+  await title.fill("Texto sin guardar");
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  await saveFromAnotherTab(page, first.draftId, () => ({
+    title: "Guardada en la otra pestaña",
+  }));
+  await page.getByRole("button", { name: "Sí, eliminar borrador" }).click();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "No hemos eliminado el borrador" }),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Texto sin guardar");
+  await checkAxe(page);
+
+  await page.getByRole("button", { name: "Recargar el borrador" }).click();
+  await expect(title).toHaveValue("Guardada en la otra pestaña");
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  await page.getByRole("button", { name: "Sí, eliminar borrador" }).click();
+  await expectPath(page, PROPOSALS_PATH);
+});
+
+const CHANGED =
+  "El borrador ha cambiado desde que lo pediste, así que no hemos hecho nada. Revísalo antes de volver a intentarlo.";
+
+test("a confirmation to delete is dropped when the draft changes under it (I2-10)", async ({
+  page,
+}) => {
+  const { save, first } = await openVersionableDraft(page);
+  const pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, ({ blocks }) => ({
+    blocks: blocks.map((b, i) => (i ? b : { ...b, notes: "Otra pestaña" })),
+  }));
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  const confirm = page.getByRole("button", { name: "Sí, eliminar borrador" });
+  await expect(confirm).toBeVisible();
+  // The page follows the draft by itself once the version is saved.
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 4");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText(CHANGED)).toBeVisible();
+  // What the other tab wrote is in view, not folded.
+  await expect(
+    page.getByRole("textbox", { name: "Nota de la equivalencia 1" }),
+  ).toHaveValue("Otra pestaña");
+  await expect(
+    page.getByRole("textbox", { name: "Nota de la equivalencia 1" }),
+  ).toBeVisible();
+  await checkAxe(page);
+
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  await expect(page.getByText(CHANGED)).toHaveCount(0);
+  await confirm.click();
+  await expectPath(page, PROPOSALS_PATH);
+});
+
+const GONE =
+  "Este borrador ya no está disponible. Lo que has escrito sigue en pantalla: copia lo que quieras conservar antes de salir de esta página.";
+
+// The student cannot tell one from the other: the page says the same.
+for (const [name, statement] of [
+  ["deleted", "DELETE FROM mobility.proposal_draft WHERE id = $1"],
+  [
+    "of another student",
+    "UPDATE mobility.proposal_draft SET user_id = gen_random_uuid()::text WHERE id = $1",
+  ],
+] as const)
+  test(`a draft that is now ${name} is no longer available, and what was typed stays (I2-10)`, async ({
+    page,
+  }) => {
+    const { save, title, first } = await openVersionableDraft(page);
+    const doubt = page.getByLabel("Nueva duda");
+    await doubt.fill("Una duda a medio escribir");
+    await adminQuery(statement, [first.draftId]);
+
+    await save.click();
+    await expect(page.getByText(GONE)).toHaveCount(1);
+    await expect(page.getByText(/ya está guardado/)).toHaveCount(0);
+
+    await title.fill("Texto sin guardar");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    const refused = page.getByRole("alert").filter({ hasText: GONE });
+    await expect(refused).toHaveCount(1);
+    await expect(page.getByText(/No tienes permiso/)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Eliminar borrador" }).click();
+    await page.getByRole("button", { name: "Sí, eliminar borrador" }).click();
+    await expect(refused).toHaveCount(2);
+    await expect(
+      page.getByText(/No hemos podido eliminar el borrador/),
+    ).toHaveCount(0);
+    // Nothing is left to confirm.
+    await expect(
+      page.getByRole("button", { name: "Eliminar borrador", exact: true }),
+    ).toBeFocused();
+    await expect(title).toHaveValue("Texto sin guardar");
+    await expect(doubt).toHaveValue("Una duda a medio escribir");
+    await checkAxe(page);
+  });
+
+test("a confirmation gives the focus back to the button that opened it, and never takes it from elsewhere (I2-10)", async ({
+  page,
+}) => {
+  const { save, title, first } = await openVersionableDraft(page);
+  const remove = page.getByRole("button", {
+    name: "Eliminar borrador",
+    exact: true,
+  });
+  const recover = page.getByRole("button", {
+    name: "Recuperar esta versión, la 1",
+  });
+
+  // Closed by the student.
+  for (const opener of [remove, recover]) {
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Cancelar" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(opener).toBeFocused();
+  }
+
+  // Refused, because the draft changed.
+  await recover.click();
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Otra" }));
+  await page.getByRole("button", { name: "Sí, recuperarla" }).click();
+  await expect(page.getByText(CHANGED)).toBeVisible();
+  await expect(recover).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Otra");
+
+  // Dropped when the page follows the draft, with the focus in the question.
+  let pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Y otra" }));
+  await remove.click();
+  const confirm = page.getByRole("button", { name: "Sí, eliminar borrador" });
+  await confirm.focus();
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Y otra");
+  await expect(confirm).toHaveCount(0);
+  await expect(remove).toBeFocused();
+
+  // With the focus elsewhere, it stays there.
+  pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "La última" }));
+  await remove.click();
+  await title.focus();
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("La última");
+  await expect(confirm).toHaveCount(0);
+  await expect(title).toBeFocused();
+});
+
+test("recovering a version never overwrites a draft that changed after asking (I2-10)", async ({
+  page,
+}) => {
+  const { save, first } = await openVersionableDraft(page);
+  const ask = page.getByRole("button", {
+    name: "Recuperar esta versión, la 1",
+  });
+  const confirm = page.getByRole("button", { name: "Sí, recuperarla" });
+  const stored = async () =>
+    (
+      await (
+        await page.request.get(
+          `/api/estudiante/propuestas/borradores/${first.draftId}`,
+        )
+      ).json()
+    ).draft;
+
+  // The page learns of the change while the question is open.
+  const pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Otra" }));
+  await ask.click();
+  await expect(confirm).toBeVisible();
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Otra");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText(CHANGED)).toBeVisible();
+
+  // Or only when it is confirmed.
+  await ask.click();
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Y otra" }));
+  await confirm.click();
+  await expect(page.getByText(CHANGED)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Y otra");
+  expect(await stored()).toMatchObject({ revision: 5, title: "Y otra" });
+
+  await ask.click();
+  await confirm.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    first.snapshot.title,
+  );
+});
+
+test("a version can be saved again when only an evaluation has expired (I2-10)", async ({
+  page,
+}) => {
+  const { save, first } = await openVersionableDraft(page);
+  await save.click();
+  await expect(page.getByText("Sin cambios desde la v2.")).toBeAttached();
+  await adminQuery(
+    "UPDATE engine.analysis SET status = 'needs_review' WHERE id = $1",
+    [first.snapshot.blocks[0].analysisId],
+  );
+  await page.reload();
+  await expect(
+    page.getByText("Ha cambiado el estado de alguna equivalencia desde la v2."),
+  ).toBeVisible();
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 3. Ya no cambiará."),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  const { versions } = await (await page.request.get(VERSIONS_API)).json();
+  expect(versions[0].snapshot.blocks[0].status).toBe("sin_evaluar");
+  expect(versions[1].snapshot.blocks[0].status).toBe(
+    first.snapshot.blocks[0].status,
+  );
+});
+
+test("a version never freezes a revision the student has not seen (I2-10)", async ({
+  page,
+}) => {
+  const { save, title, first } = await openVersionableDraft(page);
+  const doubt = page.getByLabel("Nueva duda");
+  await doubt.fill("Una duda a medio escribir");
+  await saveFromAnotherTab(page, first.draftId, () => ({
+    title: "Guardada en la otra pestaña",
+  }));
+  await save.click();
+  await expect(
+    page.getByText(/^La propuesta ha cambiado en otra pestaña/),
+  ).toBeVisible();
+  const versions = async () =>
+    (await (await page.request.get(VERSIONS_API)).json()).versions;
+  expect(await versions()).toEqual([first]);
+  await checkAxe(page);
+
+  await page.getByRole("button", { name: "Recargar la propuesta" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Guardada en la otra pestaña",
+  );
+  // The editor follows the document, and what was being typed is still there.
+  await expect(title).toHaveValue("Guardada en la otra pestaña");
+  await expect(doubt).toHaveValue("Una duda a medio escribir");
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 2. Ya no cambiará."),
+  ).toBeVisible();
+  expect((await versions())[0].snapshot.title).toBe(
+    "Guardada en la otra pestaña",
+  );
+});
+
+test("the editor shows the status the server gave each block when saving (M6-11)", async ({
+  page,
+}) => {
+  const { first, title } = await openVersionableDraft(page);
+  const block = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Equivalencia 1" }) });
+  await expect(block).not.toContainText("Sin evaluar");
+  await adminQuery(
+    `UPDATE engine.analysis
+     SET is_partial = true, llm_model_version = NULL, prompt_version = NULL
+     WHERE id = $1`,
+    [first.snapshot.blocks[0].analysisId],
+  );
+  await title.fill("Guardada tras cambiar su análisis");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 4");
+  await expect(block).toContainText("Sin evaluar");
+  await expect(page.getByText("Tienes cambios sin guardar.")).toHaveCount(0);
+});
+
+test("reloading after a conflict drops the undo of a block that is back (M6-21)", async ({
+  page,
+}) => {
+  const { first } = await openVersionableDraft(page);
+  const blocks = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: /^Equivalencia \d/ }) });
+  const count = await blocks.count();
+  await page
+    .getByRole("button", { name: "Quitar del borrador la equivalencia 1" })
+    .click();
+  await expect(blocks).toHaveCount(count - 1);
+  await saveFromAnotherTab(page, first.draftId, ({ blocks }) => ({
+    blocks: blocks.map((b, i) => (i ? b : { ...b, notes: "Otra pestaña" })),
+  }));
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await page.getByRole("button", { name: "Recargar el borrador" }).click();
+  await expect(blocks).toHaveCount(count);
+  await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
+});
+
+test("a stored source date that is not a date does not break the proposal (M6-25)", async ({
+  page,
+}) => {
+  const { first } = await openVersionableDraft(page);
+  await adminQuery(
+    `UPDATE mobility.proposal_draft
+     SET blocks = jsonb_set(blocks, '{0,originItems,0,sourceDate}', '"s/f."')
+     WHERE id = $1`,
+    [first.draftId],
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Antes del corte",
+  );
+  await expect(
+    page.getByRole("heading", { name: "De dónde sale" }),
   ).toBeVisible();
 });
 
@@ -501,18 +889,18 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   await page
     .getByLabel("Asignatura de destino")
     .selectOption(scenario.destGuide.editionId);
-  await page.getByRole("button", { name: "Añadir bloque" }).click();
+  await page.getByRole("button", { name: "Añadir equivalencia" }).click();
   await expect(
-    page.getByRole("heading", { name: "Bloque 1", level: 3 }),
+    page.getByRole("heading", { name: "Equivalencia 1", level: 3 }),
   ).toBeVisible();
   // A block added by hand is never evaluated by the engine (decision 4):
   // its status is fixed, with icon and word, and says who added it.
   const manualBlock = page
     .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: "Bloque 1" }) });
+    .filter({ has: page.getByRole("heading", { name: "Equivalencia 1" }) });
   await expect(manualBlock).toContainText("Sin evaluar");
-  await expect(manualBlock).toContainText("añadido por ti");
-  await expect(page.getByLabel("Estado del bloque 1")).toHaveCount(0);
+  await expect(manualBlock).toContainText("añadida por ti");
+  await expect(page.getByLabel("Estado de la equivalencia 1")).toHaveCount(0);
 
   await page
     .getByLabel("Nueva duda")
@@ -526,10 +914,12 @@ test("student creates, edits, saves with conflict handling, versions, exports an
 
   // «Quitar del borrador» can be undone before saving.
   await page
-    .getByRole("button", { name: "Quitar del borrador el bloque 1" })
+    .getByRole("button", { name: "Quitar del borrador la equivalencia 1" })
     .click();
   await expect(manualBlock).toHaveCount(0);
-  await expect(page.getByText(/^Has quitado el bloque de /)).toBeVisible();
+  await expect(
+    page.getByText(/^Has quitado la equivalencia de /),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(manualBlock).toBeVisible();
 
@@ -539,10 +929,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   // twice, and the open doubt just added.
   const checksPanel = page.getByRole("region", { name: "Comprobaciones" });
   await expect(checksPanel).toContainText(
-    "Sin doble conteo: ninguna asignatura de origen aparece en dos bloques.",
+    "Sin doble conteo: ninguna asignatura de origen aparece en dos equivalencias.",
   );
   await expect(checksPanel).toContainText("Dudas abiertas: 1 por resolver.");
-  await expect(checksPanel).toContainText("Créditos por bloque:");
+  await expect(checksPanel).toContainText("Créditos por equivalencia:");
   await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 2");
   await checkAxe(page);
 
@@ -641,7 +1031,7 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     .filter({ hasText: "Versión 1 ·" });
   await expect(versionRow).toBeVisible();
   await expect(versionsPanel).toContainText(
-    "Mismas asignaturas en cada bloque que en la última versión.",
+    "Mismas asignaturas en cada equivalencia que en la última versión.",
   );
 
   // It belongs to the moment of saving: it is not there on a later visit.
@@ -756,7 +1146,9 @@ test("student creates, edits, saves with conflict handling, versions, exports an
       },
     });
     expect(foreignPut.status()).toBe(403);
-    const foreignDelete = await otherPage.request.delete(draftApi);
+    const foreignDelete = await otherPage.request.delete(
+      `${draftApi}?expectedRevision=4`,
+    );
     expect(foreignDelete.status()).toBe(403);
     const foreignVersion = await otherPage.request.get(
       `/api/estudiante/propuestas/versiones/${versionId}`,
@@ -859,9 +1251,11 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
   const { versions } = await (await page.request.get(VERSIONS_API)).json();
   const [first] = versions;
   const { analysisId } = first.snapshot.blocks[0];
+  const draftApi = `/api/estudiante/propuestas/borradores/${first.draftId}`;
+  const { draft: stored } = await (await page.request.get(draftApi)).json();
   // One draft per destination: free Bologna before starting from its analysis.
   const removed = await page.request.delete(
-    `/api/estudiante/propuestas/borradores/${first.draftId}`,
+    `${draftApi}?expectedRevision=${stored.revision}`,
   );
   expect(removed.ok()).toBe(true);
   await page.goto(`${PROPOSALS_PATH}?analysisId=${analysisId}`);
@@ -871,7 +1265,7 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
 
   const block = page
     .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: "Bloque 2" }) });
+    .filter({ has: page.getByRole("heading", { name: "Equivalencia 2" }) });
   await expect(block).toContainText("Condicional");
   const quote = block.getByText("Architettura TCP/IP");
   await expect(quote).toBeHidden();
@@ -882,6 +1276,6 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
   ).toHaveAttribute("href", /^https:\/\//);
   await expect(
     page.getByRole("region", { name: "Dudas para coordinación" }),
-  ).toContainText("Relacionada con el bloque 2");
+  ).toContainText("Relacionada con la equivalencia 2");
   await checkAxe(page);
 });

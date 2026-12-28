@@ -1,6 +1,11 @@
 "use server";
 
-import { CatalogError, type Period, publishReviewedCapture } from "@ea/catalog";
+import {
+  CatalogError,
+  type Period,
+  type PublicationIssue,
+  publishReviewedCapture,
+} from "@ea/catalog";
 import { markCourseEditionSuperseded } from "@ea/memory";
 import {
   CaptureNotFoundError,
@@ -9,13 +14,36 @@ import {
   InvalidSourceUrlError,
   recordCaptureReview,
 } from "@ea/sources";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccess } from "../../../lib/access";
 import { isCaptureId } from "./capture-id";
 
 const path = "/equipo/revision";
+const issueErrors = {
+  guide_year: "guideYear",
+  plan_missing: "planMissing",
+  plan_unavailable: "planUnavailable",
+  plan_institution: "planInstitution",
+  plan_source: "planSource",
+  plan_source_scope: "planSourceScope",
+  plan_centre: "planCentre",
+  plan_repeated: "planRepeated",
+  plan_validity: "planValidity",
+  plan_quote: "planQuote",
+  plan_code: "planCode",
+} as const satisfies Record<PublicationIssue, string>;
+
 export type ReviewFormError = {
-  error: "invalid" | "stale" | "evidence" | "provenance" | "plan" | "older";
+  error:
+    | "invalid"
+    | "note"
+    | "stale"
+    | "evidence"
+    | "provenance"
+    | "plan"
+    | "older"
+    | (typeof issueErrors)[PublicationIssue];
 };
 
 export async function saveReviewNote(
@@ -27,15 +55,17 @@ export async function saveReviewNote(
   const actor = await requireAccess("team.catalog.review", path);
   const action = data.get("decision");
   const notes = data.get("notes");
+  const newId = data.get("newId");
   if (
     !isCaptureId(captureId) ||
     (extractionId !== null && !isCaptureId(extractionId)) ||
     (action !== "in_review" && action !== "rejected") ||
-    typeof notes !== "string" ||
-    !notes.trim() ||
-    notes.length > 2000
+    typeof notes !== "string"
   )
     return { error: "invalid" };
+  // Only a form from an earlier version of the page lacks its identifier.
+  if (!isCaptureId(newId)) return { error: "stale" };
+  if (!notes.trim() || notes.length > 2000) return { error: "note" };
 
   try {
     await recordCaptureReview({
@@ -44,6 +74,7 @@ export async function saveReviewNote(
       notes: notes.trim(),
       decidedBy: actor.userId,
       expectedExtractionId: extractionId,
+      newId,
     });
   } catch (error) {
     if (
@@ -55,6 +86,8 @@ export async function saveReviewNote(
     }
     throw error;
   }
+  // Going back must not offer the identifier that this note has used.
+  revalidatePath(path);
   redirect(`${path}?captura=${captureId}&resultado=${action}`);
 }
 
@@ -105,8 +138,11 @@ export async function publishReview(
         },
       },
     );
+    // Going back must not offer a capture that is already closed.
+    revalidatePath(path);
+    const published = studyPlanIds.length ? "published" : "unlisted";
     redirect(
-      `${path}?captura=${captureId}&resultado=${changed ? "published" : "unchanged"}`,
+      `${path}?captura=${captureId}&resultado=${changed ? published : "unchanged"}`,
     );
   } catch (error) {
     if (
@@ -117,6 +153,7 @@ export async function publishReview(
       return { error: "stale" };
     }
     if (error instanceof CatalogError) {
+      if (error.detail) return { error: issueErrors[error.detail] };
       if (error.reason === "edition_provenance_conflict")
         return { error: "provenance" };
       if (

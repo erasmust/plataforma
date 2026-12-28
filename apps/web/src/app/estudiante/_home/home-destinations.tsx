@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { type DestinationTab, destinationTabs } from "./destinations";
+import { EXPLORER_PATH } from "../comparar/_explorer/paths";
+import {
+  compareLink,
+  type DestinationTab,
+  destinationTabs,
+} from "./destinations";
 import { formatCredits } from "./hero";
 import type { StudentHome } from "./types";
 
@@ -50,6 +55,7 @@ async function Destination({ tab }: { tab: DestinationTab }) {
 export async function HomeDestinations({ home }: { home: StudentHome }) {
   const others = destinationTabs(home).filter((tab) => !tab.current);
   if (home.state !== "en_marcha") return null;
+  const compare = others.length > 0 ? compareLink(home) : null;
   const t = await getTranslations("StudentHomeDestinations");
   return (
     <div className="mt-[18px] text-[13.5px]">
@@ -71,10 +77,10 @@ export async function HomeDestinations({ home }: { home: StudentHome }) {
         </>
       ) : null}
       <Link
-        href="/estudiante/comparar"
+        href={compare?.href ?? EXPLORER_PATH}
         className={`ml-0.5 inline-flex min-h-10 items-center rounded-sm text-muted-foreground underline-offset-[3px] hover:text-foreground hover:underline md:min-h-[30px] ${FOCUS}`}
       >
-        {t(others.length > 0 ? "compare" : "addDestination")}
+        {t(compare?.key ?? "addDestination")}
       </Link>
     </div>
   );

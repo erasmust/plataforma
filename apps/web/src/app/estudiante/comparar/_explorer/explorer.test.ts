@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import es from "../../../../../messages/es.json";
 import {
   compareHref,
+  comparisonVerdict,
   type ExplorerInput,
   explorerAnswer,
   explorerContextSummary,
@@ -203,9 +204,12 @@ describe("comparison and destinations left out (M6-20)", () => {
     expect(picked.rows.map((r) => r.id)).toEqual(["br"]);
     expect(picked.compared.map((r) => r.id)).toEqual(["dr", "bo"]);
     expect(picked.query.compare).toEqual(["dr", "bo"]);
-    expect(
-      parseExplorerQuery({ elegidos: "a,b,c,d", vista: "comparar" }).compare,
-    ).toEqual(["a", "b", "c"]);
+    // What is no longer there does not take the place of the others.
+    for (const elegidos of ["gone,dr,bo,br", "dr,bo,br,pz"]) {
+      const { query, compared } = view({ elegidos, vista: "comparar" });
+      expect(query.compare).toEqual(["dr", "bo", "br"]);
+      expect(compared.map((r) => r.id)).toEqual(["dr", "bo", "br"]);
+    }
   });
 
   it("needs two destinations to put them side by side", () => {
@@ -391,6 +395,52 @@ describe("explorerView (M6-10)", () => {
     });
   });
 
+  it("does not take a language it cannot read for another one", () => {
+    const evidence = (teachingLanguages: string[], without = 0) => ({
+      requestedAcademicYear: null,
+      guideAcademicYears: ["2026-27"],
+      mismatchedEditionIds: null,
+      teachingLanguages,
+      editionsWithoutTeachingLanguage: without,
+    });
+    const run = (over: Partial<DestinationScreeningItem>) => {
+      const view = explorerView(
+        input({
+          screening: [item("a", "Alpha", "Italia", over)],
+          extraInstitutions: [],
+          interests: [],
+          query: parseExplorerQuery({ filtro: "ingles" }),
+        }),
+      );
+      return [
+        view.rows.length,
+        view.hiddenForMissingData.ingles,
+        view.outside.flatMap((o) => o.reasons),
+      ];
+    };
+    const unknown = [0, 1, ["ingles_sin_confirmar"]];
+    for (const text of [
+      "English on request",
+      "Not English",
+      "No consta",
+      "SE",
+    ]) {
+      expect(run({ guideEvidence: evidence([text]) })).toEqual(unknown);
+      expect(
+        run({ courses: [screenedCourse("x", { languages: [text] })] }),
+      ).toEqual(unknown);
+    }
+    expect(run({ guideEvidence: evidence(["Italiano"], 1) })).toEqual(unknown);
+    expect(run({ guideEvidence: evidence(["Italiano"]) })).toEqual([
+      0,
+      0,
+      ["sin_ingles"],
+    ]);
+    expect(
+      run({ guideEvidence: evidence(["Italiano", "English"], 1) }),
+    ).toEqual([1, 0, []]);
+  });
+
   it("counts unique hidden destinations after search and excludes unrelated filters", () => {
     const unknown = item("a", "Alpha", "Italia", {
       coverage: { ...item("a", "Alpha", "Italia").coverage, status: "parcial" },
@@ -510,11 +560,52 @@ describe("explorerView (M6-10)", () => {
       ["idioma", "https://centro.example/r2"],
     ]);
     // A studied destination without offer claims nothing.
-    const pz = explorerView(input()).rows.find((r) => r.id === "pz");
+    const pz = explorerView(
+      input({ query: parseExplorerQuery({ destino: "pz" }) }),
+    ).detail;
     expect(pz).toMatchObject({ rules: [], candidates: null, offers: [] });
   });
 
   describe("course-level rule evidence (M7-01, #415)", () => {
+    it("orders the rules of the open destination only, without setting up the locale per comparison", () => {
+      const closed = screenedCourse("cerrada");
+      Object.defineProperty(closed, "period", {
+        get: () => {
+          throw new Error("the rules of a closed destination were read");
+        },
+      });
+      const open = ["AB10", "ab2", "Á1", "", "ab10"].map((code, i) =>
+        screenedCourse(`x${i}`, {
+          code,
+          period: { status: "compatible", citations: [ruleCitation("r")] },
+        }),
+      );
+      const compare = vi.spyOn(String.prototype, "localeCompare");
+      try {
+        const { detail } = explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Norte", "DE", { courses: open }),
+              item("to", "Universidad Ficticia Sur", "IT", {
+                courses: [closed],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        );
+        expect(detail?.rules[0]?.courses.map((c) => c.code)).toEqual([
+          "Á1",
+          "ab2",
+          "AB10",
+          "ab10",
+          "",
+        ]);
+        expect(compare.mock.calls.filter((call) => call[2])).toEqual([]);
+      } finally {
+        compare.mockRestore();
+      }
+    });
+
     it("preserves no_cumple on one course when another course satisfies the same rule, in deterministic order", () => {
       const okCourse = screenedCourse("alg", {
         code: "INF101",
@@ -1219,9 +1310,10 @@ describe("explorerView (M6-10)", () => {
         months: null,
         languages: [],
         languageRequirement: null,
-        english: false,
+        // The language of the offer is not that of the guides: not known.
+        english: null,
       });
-      expect(detail([b, a], "A")?.english).toBe(false);
+      expect(detail([b, a], "A")?.english).toBeNull();
       for (const offers of [
         [a, b],
         [b, a],
@@ -1511,6 +1603,31 @@ describe("explorerView (M6-10)", () => {
       ],
       totalPlaces: 3,
     });
+    it("keeps what the student saved apart from the offer it shows", () => {
+      const rowOf = (offers: string[], offerId: string | null) =>
+        explorerView(
+          input({
+            screening: [
+              item("u1", "Uno", "Italia", {
+                offers: offers.map((id) => offer({ offerId: id })),
+              }),
+            ],
+            interests: [favorite("u1", offerId)],
+            extraInstitutions: [],
+          }),
+        ).rows[0];
+      // The only offer is shown, but the student never chose it.
+      expect(rowOf(["of-b"], null)).toMatchObject({
+        offerId: "of-b",
+        savedOfferId: null,
+      });
+      // The saved one is gone: another is never put in its place.
+      expect(rowOf(["of-b"], "of-a")).toMatchObject({
+        offerId: null,
+        savedOfferId: "of-a",
+      });
+    });
+
     const favorite = (id: string, offerId: string | null = null) => ({
       id: `i-${id}`,
       destinationInstitutionId: id,
@@ -2183,6 +2300,47 @@ describe("the table as an answer (M6-25)", () => {
       withCredits: 0,
       results: 0,
       best: null,
+    });
+  });
+});
+
+describe("comparisonVerdict (M6-20)", () => {
+  const row = (name: string, recommended: string, total = "30") => ({
+    name,
+    analysis: {
+      kind: "resultado" as const,
+      recommended,
+      open: "0",
+      total,
+      system: "ECTS",
+      href: "",
+    },
+  });
+
+  it("never announces a lead of zero credits", () => {
+    expect(
+      comparisonVerdict([row("A", "6.00001"), row("B", "6")]),
+    ).toMatchObject({ kind: "ventaja", name: "A", credits: "0.00001" });
+    expect(comparisonVerdict([row("A", "6.0"), row("B", "6")])).toEqual({
+      kind: "empate",
+    });
+  });
+
+  it("subtracts exactly and compares the totals without rounding", () => {
+    expect(
+      comparisonVerdict([row("A", "4.2"), row("B", "4.35")]),
+    ).toMatchObject({
+      kind: "ventaja",
+      name: "B",
+      other: "A",
+      credits: "0.15",
+    });
+    const tiny = "30.000000000000000001";
+    expect(comparisonVerdict([row("A", "6"), row("B", "3", tiny)])).toEqual({
+      kind: "distinta_base",
+    });
+    expect(comparisonVerdict([row("A", "0"), row("B", "0.0")])).toEqual({
+      kind: "ninguno",
     });
   });
 });

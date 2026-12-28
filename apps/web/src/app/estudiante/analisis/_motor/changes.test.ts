@@ -200,6 +200,31 @@ describe("blockTimeline", () => {
     ]);
   });
 
+  it("groups captures by the day in Madrid that is shown", () => {
+    const captures = (first: string, second: string) =>
+      blockTimeline({
+        analysis: analysis({ completedAt: null }),
+        block: {
+          ...block,
+          originCourseEditionIds: [],
+          destinationCourseEditionIds: ["e-reti", "e-lab"],
+        },
+        editions: [
+          edition("e-reti", "bo", "Reti", first),
+          edition("e-lab", "bo", "Laboratorio", second),
+        ],
+      }).map((e) => (e.kind === "captura" ? e.courses : e.kind));
+    // 23:59 on the 25th and 00:01 on the 26th.
+    expect(captures("2026-07-25T21:59:00Z", "2026-07-25T22:01:00Z")).toEqual([
+      ["Laboratorio"],
+      ["Reti"],
+    ]);
+    // 00:30 and 12:00 of the same day.
+    expect(captures("2026-07-25T22:30:00Z", "2026-07-26T10:00:00Z")).toEqual([
+      ["Reti", "Laboratorio"],
+    ]);
+  });
+
   it("leaves out guides without a capture date", () => {
     const timeline = blockTimeline({
       analysis: analysis({ completedAt: null }),

@@ -1,10 +1,14 @@
 import {
   type AnalysisStatus,
+  compareExactCredits,
   type DestinationScreeningItem,
+  formatExactDecimalUnits,
+  parseExactDecimalUnits,
   sumExactCredits,
 } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
 import type { CellStatus } from "../../_home/matrix";
+import { taughtInEnglish } from "../../languages";
 import {
   type OfferDeadline,
   offerDeadlines,
@@ -121,7 +125,10 @@ export type ExplorerRow = {
   status: ExplorerStatus;
   inStudy: boolean;
   interestId: string | null;
+  /** The offer whose conditions are shown, if it is a single one. */
   offerId: string | null;
+  /** The offer the student saved, even if it is no longer published. */
+  savedOfferId: string | null;
   notes: string | null;
   priority: number | null;
   /** Why the screening gave this status, as the engine words it. */
@@ -130,14 +137,12 @@ export type ExplorerRow = {
   months: string | null;
   languages: string[];
   languageRequirement: string | null;
-  english: boolean;
+  /** Taught in English, or null when its guides do not let it be known. */
+  english: boolean | null;
   guideEvidence: DestinationScreeningItem["guideEvidence"] | null;
-  missingTeachingLanguage: boolean;
   period: string | null;
   languageFit: string | null;
   coverage: { status: string; withContents: number; total: number } | null;
-  /** Rules behind the period and language verdicts, with their source. */
-  rules: ExplorerRule[];
   /** Courses of the destination that the screening keeps or excludes. */
   candidates: {
     total: number;
@@ -153,6 +158,12 @@ export type ExplorerRow = {
   missingOffer: boolean;
   href: string;
   selected: boolean;
+};
+
+/** The open destination, which also shows what decides its verdicts. */
+export type ExplorerDetail = ExplorerRow & {
+  /** Rules behind the period and language verdicts, with their source. */
+  rules: ExplorerRule[];
 };
 
 /** Three destinations still fit side by side on a phone. */
@@ -308,7 +319,7 @@ export type ExplorerView = {
   /** Why `rows` is empty, or null when at least one destination matches. */
   emptyKind: ExplorerEmptyKind | null;
   academicYear: string | null;
-  detail: ExplorerRow | null;
+  detail: ExplorerDetail | null;
   query: ExplorerQuery;
 };
 
@@ -425,11 +436,6 @@ export function normalize(text: string): string {
     .trim();
 }
 
-const isEnglish = (language: string) => {
-  const n = normalize(language);
-  return n.startsWith("ingl") || n.startsWith("engl") || n === "en";
-};
-
 export type ExplorerSearchParams = Partial<
   Record<
     | "q"
@@ -468,9 +474,8 @@ export function parseExplorerQuery(
     reversed: one(params.sentido) === "inverso",
     must: [...new Set(one(params.imprescindibles).split(",").filter(Boolean))],
     selected: one(params.destino) || null,
-    compare: [
-      ...new Set(one(params.elegidos).split(",").filter(Boolean)),
-    ].slice(0, MAX_COMPARED),
+    // Up to three, once it is known which ones are still there (explorerView).
+    compare: [...new Set(one(params.elegidos).split(",").filter(Boolean))],
     faceToFace: one(params.vista) === "comparar",
     onlyChanges: one(params.cambios) === "1",
   };
@@ -570,12 +575,15 @@ const cleanText = (value: string | null | undefined): string =>
 const compareText = (left: string, right: string): number =>
   left < right ? -1 : Number(left > right);
 
+// Built once: `localeCompare` with options sets up the locale on every call.
+const naturalOrder = new Intl.Collator("es", {
+  numeric: true,
+  sensitivity: "base",
+});
+
 const compareOptionalLocale = (left: string, right: string): number => {
   if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
-  return (
-    left.localeCompare(right, "es", { numeric: true, sensitivity: "base" }) ||
-    compareText(left, right)
-  );
+  return naturalOrder.compare(left, right) || compareText(left, right);
 };
 
 /** Stable deduplication and React key for a course edition under a rule. */
@@ -869,6 +877,20 @@ function screeningYear(screening: ExplorerInput["screening"]) {
   return years.size === 1 ? (years.values().next().value ?? null) : null;
 }
 
+/** One guide in English is enough; to rule it out, all of them must say so. */
+function englishOf(item: DestinationScreeningItem): boolean | null {
+  const evidence = item.guideEvidence;
+  const guides = evidence
+    ? [
+        evidence.teachingLanguages,
+        ...(evidence.editionsWithoutTeachingLanguage > 0 ? [[]] : []),
+      ]
+    : item.courses.map((course) => course.languages);
+  const answers = guides.map(taughtInEnglish);
+  if (answers.includes(true)) return true;
+  return answers.length === 0 || answers.includes(null) ? null : false;
+}
+
 function missingCounts(
   matches: ExplorerRow[],
   visible: ExplorerRow[],
@@ -883,7 +905,7 @@ function missingCounts(
     if (filters.includes("analizados") && row.analysis.kind === "sin_analisis")
       continue;
     if (filters.includes("ingles") && !row.english) {
-      if (!row.missingTeachingLanguage) continue;
+      if (row.english === false) continue;
       ingles.add(row.id);
     }
     if (filters.includes("guias") && row.coverage?.status !== "disponible")
@@ -906,9 +928,7 @@ function outsideReasons(
   if (!matchesSearch) reasons.push("busqueda");
   if (lacksCourse) reasons.push("sin_asignatura");
   if (filters.includes("ingles") && !row.english)
-    reasons.push(
-      row.missingTeachingLanguage ? "ingles_sin_confirmar" : "sin_ingles",
-    );
+    reasons.push(row.english === null ? "ingles_sin_confirmar" : "sin_ingles");
   if (filters.includes("guias") && row.coverage?.status !== "disponible")
     reasons.push(
       row.coverage === null
@@ -970,6 +990,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     | "inStudy"
     | "interestId"
     | "offerId"
+    | "savedOfferId"
     | "notes"
     | "priority"
     | "analysis"
@@ -980,6 +1001,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       inStudy: interest !== undefined,
       interestId: interest?.id ?? null,
       offerId: interest?.offerId ?? null,
+      savedOfferId: interest?.offerId ?? null,
       notes: interest?.notes?.trim() ? interest.notes : null,
       priority: interest?.priority ?? null,
       analysis: analysisOf(id, status),
@@ -1008,16 +1030,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       languages: [...new Set(offer?.languages.filter(Boolean) ?? [])],
       languageRequirement: offer?.languageRequirement ?? null,
       guideEvidence: item.guideEvidence ?? null,
-      english: item.guideEvidence
-        ? item.guideEvidence.teachingLanguages.some(isEnglish)
-        : item.courses.some((c) => c.languages.some(isEnglish)),
-      missingTeachingLanguage: item.guideEvidence
-        ? item.guideEvidence.teachingLanguages.length === 0 ||
-          item.guideEvidence.editionsWithoutTeachingLanguage > 0
-        : !item.courses.length ||
-          item.courses.some(
-            (c) => !c.languages.some((language) => language.trim()),
-          ),
+      english: englishOf(item),
       period: item.period.status,
       languageFit: item.language.status,
       coverage: {
@@ -1025,7 +1038,6 @@ export function explorerView(input: ExplorerInput): ExplorerView {
         withContents: item.coverage.editionsWithContents,
         total: item.coverage.totalCurrentEditions,
       },
-      rules: rulesOf(item),
       candidates: {
         total: item.candidateCount,
         confirmed: item.confirmedCandidateCount,
@@ -1053,13 +1065,11 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       months: null,
       languages: [],
       languageRequirement: null,
-      english: false,
+      english: null,
       guideEvidence: null,
-      missingTeachingLanguage: true,
       period: null,
       languageFit: null,
       coverage: null,
-      rules: [],
       candidates: null,
       offers: [],
       offerCount: 0,
@@ -1070,7 +1080,7 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   const needle = normalize(input.query.q);
   const test: Record<ExplorerFilter, (r: ExplorerRow) => boolean> = {
-    ingles: (r) => r.english,
+    ingles: (r) => r.english === true,
     guias: (r) => r.coverage?.status === "disponible",
     analizados: (r) => r.analysis.kind !== "sin_analisis",
     estudio: (r) => r.inStudy,
@@ -1109,7 +1119,9 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   const all = [...screened, ...extra];
   const byId = new Map(all.map((r) => [r.id, r]));
-  const compared = input.query.compare.flatMap((id) => byId.get(id) ?? []);
+  const compared = input.query.compare
+    .flatMap((id) => byId.get(id) ?? [])
+    .slice(0, MAX_COMPARED);
   // Ids that are not in the offer any more leave the comparison.
   const query: ExplorerQuery = {
     ...input.query,
@@ -1131,11 +1143,16 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       selected: id,
       faceToFace: false,
     });
+  // Only the open destination shows its rules, and ordering them is costly.
+  const selectedItem = input.screening.find(
+    (item) => item.destinationInstitutionId === selectedId,
+  );
   const withLinks = rows.map((r) => ({
     ...r,
     href: detailHref(r.id),
     selected: r.id === selectedId,
   }));
+  const selectedRow = withLinks.find((r) => r.selected);
   // «Solo en estudio» is a view of its own: what was never saved is not
   // something the search left out.
   const universe = query.filters.includes("estudio")
@@ -1177,7 +1194,9 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     studyCount,
     emptyKind,
     academicYear: screeningYear(input.screening),
-    detail: withLinks.find((r) => r.selected) ?? null,
+    detail: selectedRow
+      ? { ...selectedRow, rules: selectedItem ? rulesOf(selectedItem) : [] }
+      : null,
     query: { ...query, selected: selectedId },
   };
 }
@@ -1258,26 +1277,29 @@ export function comparisonVerdict(
         .filter((r) => r.analysis.kind !== "resultado")
         .map((r) => r.name),
     };
-  const sorted = results.toSorted(
-    (a, b) => Number(b.recommended) - Number(a.recommended),
+  // Exact from end to end: rounding could announce a lead of zero credits.
+  const sorted = results.toSorted((a, b) =>
+    compareExactCredits(b.recommended, a.recommended),
   );
   const [first, second] = sorted;
   if (!first || !second) return { kind: "incompleto", names: [] };
   if (
     results.some(
       (r) =>
-        r.system !== first.system || Number(r.total) !== Number(first.total),
+        r.system !== first.system ||
+        compareExactCredits(r.total, first.total) !== 0,
     )
   )
     return { kind: "distinta_base" };
-  if (Number(first.recommended) === 0) return { kind: "ninguno" };
-  const gap = Number(first.recommended) - Number(second.recommended);
-  if (gap === 0) return { kind: "empate" };
+  const most = parseExactDecimalUnits(first.recommended);
+  if (most === 0n) return { kind: "ninguno" };
+  const gap = most - parseExactDecimalUnits(second.recommended);
+  if (gap === 0n) return { kind: "empate" };
   return {
     kind: "ventaja",
     name: first.name,
     other: second.name,
-    credits: String(Number(gap.toFixed(4))),
+    credits: formatExactDecimalUnits(gap),
     recommended: first.recommended,
     total: first.total,
     system: first.system,

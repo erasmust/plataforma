@@ -2,6 +2,7 @@ import { recordAuditEvent } from "@ea/audit";
 import { getDb } from "@ea/db";
 import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { knownIsoDate } from "./iso-date.ts";
 import {
   canManageOwnEmptyProposals,
   type ProposalAuthError,
@@ -15,6 +16,7 @@ import {
   type ResolvedProposalReferences,
   resolveAndValidateProposalReferences,
 } from "./proposal-evidence.ts";
+import { fitsInPdf } from "./proposal-pdf-readable.ts";
 import {
   PROPOSAL_RECOMMENDATION_NOTICE,
   PROPOSAL_UNOFFICIAL_MARK,
@@ -28,6 +30,7 @@ import {
 } from "./proposal-types.ts";
 import { proposalDraft, proposalVersion, studentContext } from "./schema.ts";
 import {
+  containsForbiddenAcademicStatusTerm,
   draftIdSchema,
   ownerUserIdSchema,
   proposalVersionSaveInput,
@@ -53,7 +56,15 @@ export type SaveProposalVersionResult =
   | { ok: true; version: ProposalVersionRecord; created: boolean }
   | {
       ok: false;
-      error: ProposalAuthError | "invalid" | "reference" | "conflict";
+      error:
+        | ProposalAuthError
+        | "invalid"
+        | "reference"
+        | "conflict"
+        | "forbidden_wording"
+        | "too_large";
+      /** Only when the draft is not at the revision the student has seen. */
+      currentRevision?: number;
     };
 
 function toSnapshotInstitution(row: {
@@ -117,7 +128,9 @@ function buildProposalSnapshot(
         fragmentId: frag ? frag.id : citation.fragmentId,
         quote: citation.quote,
         sourceUrl: frag?.sourceUrl ?? citation.sourceUrl,
-        capturedAt: frag ? frag.capturedAt.toISOString() : citation.capturedAt,
+        capturedAt: frag
+          ? frag.capturedAt.toISOString()
+          : knownIsoDate(citation.capturedAt),
         locator: citation.locator,
         textFingerprint: frag?.textFingerprint ?? citation.textFingerprint,
       };
@@ -183,7 +196,7 @@ function buildProposalSnapshot(
     .map(([analysisId, blockIds]) => ({ analysisId, blockIds }));
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     unofficialMark: PROPOSAL_UNOFFICIAL_MARK,
     notice: PROPOSAL_RECOMMENDATION_NOTICE,
     savedAt: now.toISOString(),
@@ -356,6 +369,10 @@ export async function getProposalVersion(
  * Resolves live institution metadata, catalog course editions, rule versions
  * and cited fragments at save time so later source updates never alter the
  * saved version.
+ *
+ * A new version only freezes the revision the student has seen
+ * (`expectedRevision`): another one, or none, is a `conflict` with the
+ * `currentRevision`. A retry of a version already saved replays it first.
  */
 export async function saveProposalVersion(
   actor: Actor,
@@ -377,16 +394,16 @@ export async function saveProposalVersion(
     return await getDb().transaction(async (tx) => {
       if (!(await lockAccountForWrite(tx, actor.userId)))
         return { ok: false, error: "unauthenticated" };
-      const [draft] = await tx
+      const [found] = await tx
         .select()
         .from(proposalDraft)
         .where(eq(proposalDraft.id, canonicalDraftId));
 
-      if (draft) {
+      if (found) {
         const decision = authorize(
           actor,
           "student.proposals.manage",
-          resourceFromProposalRow(draft),
+          resourceFromProposalRow(found),
           now,
         );
         if (!decision.allowed) {
@@ -400,9 +417,9 @@ export async function saveProposalVersion(
       if (!parsed.success) {
         // An unknown draft id must look like another user's id, so the body is
         // not even reported as invalid until the draft is known to be the actor's.
-        return { ok: false, error: draft ? "invalid" : "forbidden" };
+        return { ok: false, error: found ? "invalid" : "forbidden" };
       }
-      const { idempotencyKey } = parsed.data;
+      const { idempotencyKey, expectedRevision } = parsed.data;
 
       // Check idempotency before requiring the draft to still exist: if the
       // student already created this version and later deleted the draft, a
@@ -433,14 +450,14 @@ export async function saveProposalVersion(
         return { ok: false, error: "conflict" };
       }
 
-      if (!draft) {
+      if (!found) {
         // Unknown draft id (and no replay of an own version): same answer as
         // another user's draft id, never a distinguishable "not found".
         return { ok: false, error: "forbidden" };
       }
 
       // Serialize version numbering and idempotency per (user, destination).
-      const lockKey = `ea.proposal_version:${actor.userId}:${draft.destinationInstitutionId}`;
+      const lockKey = `ea.proposal_version:${actor.userId}:${found.destinationInstitutionId}`;
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
 
       // Re-check idempotency after acquiring the lock.
@@ -460,26 +477,59 @@ export async function saveProposalVersion(
         return { ok: false, error: "conflict" };
       }
 
-      const resolved = await resolveAndValidateProposalReferences(
-        tx,
-        draft.originInstitutionId,
-        draft.destinationInstitutionId,
-        draft.blocks,
-      );
-      if (!resolved.ok) {
-        return resolved;
+      // The draft may have been saved or deleted while this waited: freeze only
+      // the row locked here. Like every other write, take the account first,
+      // then the context, which the attribution reads, and the draft last.
+      await tx
+        .select({ id: studentContext.id })
+        .from(studentContext)
+        .where(eq(studentContext.userId, actor.userId))
+        .for("share");
+      const [draft] = await tx
+        .select()
+        .from(proposalDraft)
+        .where(eq(proposalDraft.id, canonicalDraftId))
+        .for("share");
+      if (!draft) return { ok: false, error: "forbidden" };
+
+      if (expectedRevision !== draft.revision) {
+        return {
+          ok: false,
+          error: "conflict",
+          currentRevision: draft.revision,
+        };
       }
 
       // Old drafts can predate validation. Recheck new snapshots only, after
       // both idempotency checks, without rewriting the draft or saved versions.
       const blocks = attribute
-        ? await attribute(tx, actor, draft, draft.blocks, now)
+        ? await attribute(tx, actor, draft, draft.blocks, now, draft.blocks)
         : draft.blocks;
+      // After the attribution, which decides what an evaluated block cites.
+      const resolved = await resolveAndValidateProposalReferences(
+        tx,
+        draft.originInstitutionId,
+        draft.destinationInstitutionId,
+        blocks,
+      );
+      if (!resolved.ok) {
+        return resolved;
+      }
+
       const snapshot = buildProposalSnapshot(
         { ...draft, blocks },
         resolved,
         now,
       );
+
+      const written = [
+        draft.title,
+        ...draft.blocks.map((block) => block.notes ?? ""),
+        ...draft.doubts.map((doubt) => doubt.text),
+      ];
+      if (written.some(containsForbiddenAcademicStatusTerm)) {
+        return { ok: false, error: "forbidden_wording" };
+      }
 
       const [latestVersion] = await tx
         .select({
@@ -497,6 +547,11 @@ export async function saveProposalVersion(
         );
 
       const nextVersionNumber = (latestVersion?.maxVersion ?? 0) + 1;
+
+      // A saved version cannot change, so it must be possible to export it.
+      if (!(await fitsInPdf(snapshot, nextVersionNumber))) {
+        return { ok: false, error: "too_large" };
+      }
 
       const [created] = await tx
         .insert(proposalVersion)

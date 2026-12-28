@@ -17,7 +17,7 @@ export default async function CatalogPage() {
     getTranslations("PublicCatalog"),
   ]);
   return (
-    <SharedPageFrame actor={actor}>
+    <SharedPageFrame actor={actor} isPublic>
       <div className="space-y-8">
         <CatalogHeader title={t("title")}>{t("intro")}</CatalogHeader>
         <CatalogLinks

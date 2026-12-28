@@ -14,10 +14,21 @@ function entries(node: Messages, path = ""): [string, string][] {
 // «Tu semestre en…» is a heading, not the name of a period.
 const NOT_A_PERIOD_NAME = ["StudentHomeDestinations.title"];
 
+// The ticket of the welcome has no room for the full names (M6-26).
+const SHORT_NAMES = "StudentWelcome.ticketPeriod";
+
 describe("names of the periods", () => {
-  const names = entries(messages).filter(
+  const periods = entries(messages).filter(
     ([key, text]) => /\bS1 \{/.test(text) && !NOT_A_PERIOD_NAME.includes(key),
   );
+  const names = periods.filter(([key]) => key !== SHORT_NAMES);
+
+  it("shortens them only on the ticket", () => {
+    const [, text] = periods.find(([key]) => key === SHORT_NAMES) ?? [];
+    expect(text).toContain("S1 {1.er semestre}");
+    expect(text).toContain("S2 {2.º semestre}");
+    expect(text).toContain("anual {Curso completo}");
+  });
 
   it("finds the messages that name a period", () => {
     expect(names.length).toBeGreaterThan(5);

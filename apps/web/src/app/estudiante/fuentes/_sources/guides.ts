@@ -3,6 +3,7 @@ import type { AnalysisDetailRecord } from "@ea/engine";
 import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
 import type { FragmentSnapshotRecord } from "@ea/sources";
 import { httpUrl } from "../../_home/alerts";
+import { sharesLanguage } from "../../languages";
 
 export const SOURCES_PATH = "/estudiante/fuentes";
 export const RULES_PATH = `${SOURCES_PATH}/normas`;
@@ -70,7 +71,8 @@ export type GuideSheet = {
   /** null when the guide or the student leaves it open. */
   periodFits: boolean | null;
   languages: string[];
-  languageFits: boolean | null;
+  /** null as above; the names of both sides may also not be comparable. */
+  languageFits: boolean | "sin_equivalencia" | null;
   quotes: { key: string; text: string; means: string }[];
   href: string | null;
   capturedAt: string | null;
@@ -85,14 +87,6 @@ export type GuidesView = {
   /** The address names a guide: on a phone, the sheet comes alone. */
   asked: boolean;
 };
-
-const language = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .trim()
-    .toLocaleLowerCase("es")
-    .split(/[\s(,]/)[0];
 
 export function periodFits(
   guide: Edition["periodNormalized"],
@@ -163,7 +157,6 @@ export function guidesView(input: GuidesInput): GuidesView {
   });
   if (!open) return { groups, sheet: null, asked: false };
   const { edition, block, analysis } = open;
-  const spoken = new Set(input.context.languages.map(language));
   return {
     groups,
     asked: asked !== undefined,
@@ -182,9 +175,10 @@ export function guidesView(input: GuidesInput): GuidesView {
       periodFits: periodFits(edition.periodNormalized, input.context.period),
       languages: edition.languages,
       languageFits:
-        edition.languages.length === 0 || spoken.size === 0
+        edition.languages.length === 0 || input.context.languages.length === 0
           ? null
-          : edition.languages.some((l) => spoken.has(language(l))),
+          : (sharesLanguage(edition.languages, input.context.languages) ??
+            "sin_equivalencia"),
       quotes: analysis.isPartial
         ? []
         : block.claims
@@ -208,4 +202,27 @@ export function guidesView(input: GuidesInput): GuidesView {
       engineHref: `/estudiante/analisis/${analysis.id}?${new URLSearchParams({ bloque: block.id })}`,
     },
   };
+}
+
+/**
+ * The student's courses by what happens to their guide. One outside the plan
+ * may have a published guide: it is not waiting for it. Without a known plan
+ * no guide is searched for, so nothing can be said about the missing ones.
+ */
+export function ownGuidesView<
+  T extends { credits: object | null; outsidePlan: boolean },
+>(courses: readonly T[], { planKnown }: { planKnown: boolean }) {
+  const have = courses.filter((c) => c.credits !== null);
+  const rest = courses.filter((c) => c.credits === null);
+  const unknown = planKnown ? [] : rest;
+  const missing = planKnown ? rest.filter((c) => !c.outsidePlan) : [];
+  const outside = planKnown ? rest.filter((c) => c.outsidePlan) : [];
+  const heading: "unknown" | "missing" | "outside" | "all" = unknown.length
+    ? "unknown"
+    : missing.length
+      ? "missing"
+      : outside.length
+        ? "outside"
+        : "all";
+  return { have, missing, outside, unknown, heading };
 }

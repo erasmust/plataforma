@@ -181,7 +181,7 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
     status: "covered",
     spec: "student-home.spec.ts",
     testName:
-      "a new account sees «Construye tu perfil» with a single primary action, in light and dark",
+      "after the profile, one main action and the route to the destinations, in light and dark",
     evidenceName: "student-home-new-account",
   },
   {

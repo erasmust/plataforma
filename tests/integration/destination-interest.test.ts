@@ -40,6 +40,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  pageHeaders,
   persistAccount,
   sql,
   verificationTokenFor,
@@ -531,7 +532,12 @@ describe("destination interest service in PostgreSQL (I3-03)", () => {
     // 10. Remove one entry, then clear remaining entries.
     expect(
       await removeDestinationInterest(actor, added2.interest.id, now),
-    ).toEqual({ ok: true, deleted: true, id: added2.interest.id });
+    ).toEqual({
+      ok: true,
+      deleted: true,
+      id: added2.interest.id,
+      interest: added2.interest,
+    });
 
     const cleared = await clearDestinationInterests(actor, {}, now);
     expect(cleared.ok).toBe(true);
@@ -606,7 +612,7 @@ async function signInHeaders(email: string): Promise<Headers> {
     body: { email, password: PASSWORD },
     returnHeaders: true,
   });
-  return cookieHeaders(headers);
+  return pageHeaders(cookieHeaders(headers));
 }
 
 function makeRequest(
@@ -739,6 +745,42 @@ describe("finalists among the saved destinations (M6-25)", () => {
       interest: { priority: 1 },
     });
 
+    // A place that somebody else holds is not given twice.
+    const [taken] = await finalists();
+    const leaver = (await finalists())[2]?.[0] as string;
+    const gone = await removeDestinationInterest(actor, leaver, now);
+    if (!gone.ok) throw new Error(gone.error);
+    const back = await addDestinationInterest(
+      actor,
+      {
+        destinationInstitutionId: gone.interest.destinationInstitutionId,
+        priority: taken?.[1],
+        notes: gone.interest.notes,
+      },
+      now,
+    );
+    expect(back).toMatchObject({
+      ok: true,
+      interest: { notes: "Nota propia" },
+    });
+    expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
+
+    // Nor to one that is already a finalist, also with two requests at once.
+    const [first, second, third] = (await finalists()).map(([id]) => id);
+    await set(String(first), { priority: 2 });
+    expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
+    await set(String(third), { finalist: false });
+    const moved = await Promise.all(
+      [first, second].map((id) => set(String(id), { priority: 3 })),
+    );
+    expect(moved.every((r) => r.ok)).toBe(true);
+    const places = (await finalists()).map(([, place]) => place);
+    expect(places).toHaveLength(2);
+    expect(places[1]).toBe(3);
+    expect(places[0]).not.toBe(3);
+    await set(String(third), { finalist: true });
+    expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
+
     // Contradictory or malformed input changes nothing.
     for (const input of [
       { finalist: true, priority: 1 },
@@ -777,6 +819,31 @@ describe("finalists among the saved destinations (M6-25)", () => {
       error: "unauthenticated",
     });
     expect(await finalists()).toEqual(before);
+
+    // One that another request deletes meanwhile is like any that is not there.
+    const added = await addDestinationInterest(actor, again, now);
+    if (!added.ok) throw new Error(added.error);
+    const client = await sql().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "DELETE FROM mobility.destination_interest WHERE id = $1",
+        [added.interest.id],
+      );
+      const late = set(added.interest.id, { notes: "Tarde" }).catch(String);
+      await expect
+        .poll(async () => {
+          const { rows } = await sql().query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE 'update%destination_interest%' AND datname = current_database()",
+          );
+          return rows.length;
+        })
+        .toBe(1);
+      await client.query("COMMIT");
+      expect(await late).toEqual({ ok: false, error: "forbidden" });
+    } finally {
+      client.release();
+    }
   });
 });
 
@@ -1173,6 +1240,8 @@ describe("destination interest route handlers and UserResource tampering protect
         { params: Promise.resolve({ interestId: interestA1.id }) },
       );
       expect(deleteForeign.status).toBe(403);
+      // Nothing of the other student's note, place or offer.
+      expect(await deleteForeign.json()).toEqual({ error: "forbidden" });
 
       const listTamperedOwner = await listDestinationsRoute(
         makeRequest(
@@ -1370,7 +1439,12 @@ describe("destination interest route handlers and UserResource tampering protect
       { params: Promise.resolve({ interestId: interestA2.id }) },
     );
     expect(delOne.status).toBe(200);
-    expect(await delOne.json()).toEqual({ deleted: true, id: interestA2.id });
+    // With what was deleted, so undoing brings back that and not an older copy.
+    expect(await delOne.json()).toEqual({
+      deleted: true,
+      id: interestA2.id,
+      interest: listed.find((i) => i.id === interestA2.id),
+    });
 
     const getDeleted = await getDestinationByIdRoute(
       makeRequest(`/api/estudiante/destinos/${interestA2.id}`, "GET", headersA),

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type CourseFitInput, courseFit, pendingOf } from "./fit";
+import {
+  type CourseFitInput,
+  courseFit,
+  currentStatus,
+  pendingOf,
+} from "./fit";
 
 const doubt = (code: string) =>
   ({
@@ -29,6 +34,7 @@ const analysis = (
   createdAt: new Date("2026-12-08T10:00:00Z"),
   blocks: [block()],
   inputEditionIds: ["o-net", "o-os", "d-reti"],
+  doubts: [],
   ...over,
 });
 
@@ -60,6 +66,29 @@ const statuses = (over: Partial<CourseFitInput> = {}) =>
     ?.map((cell) => cell.status);
 
 describe("courseFit (M6-20)", () => {
+  it("never says «sin candidata» of a destination without guides", () => {
+    const without = analysis({
+      blocks: [],
+      doubts: [
+        {
+          id: "q",
+          analysisId: "a1",
+          blockId: null,
+          code: "missing_destination_guides",
+          message: "No hay guías publicadas.",
+          sourceUrl: null,
+        },
+      ],
+    });
+    expect(statuses({ analyses: [without] })?.slice(0, 2)).toEqual([
+      "sin_evaluar",
+      "sin_evaluar",
+    ]);
+    expect(
+      statuses({ analyses: [{ ...without, doubts: [] }] })?.slice(0, 2),
+    ).toEqual(["sin_cubrir", "sin_cubrir"]);
+  });
+
   it("keeps the student's order and points every result to its evidence", () => {
     const fit = run();
     expect(fit.courses.map((c) => c.title)).toEqual([
@@ -172,6 +201,19 @@ describe("courseFit (M6-20)", () => {
       ],
     }).byDestination.get("bo")?.[0];
     expect(partial).toMatchObject({ status: "sin_evaluar", doubts: 0 });
+  });
+
+  it("treats what waits for a review as unknown when filtering and ordering", () => {
+    const status = (over: Partial<CourseFitInput>) =>
+      run(over).byDestination.get("bo")?.map(currentStatus);
+    expect(status({})).toEqual(["recomendada", "sin_cubrir", "sin_analisis"]);
+    const review = { analyses: [analysis({ status: "needs_review" })] };
+    expect(status(review)).toEqual(Array(3).fill("sin_analisis"));
+    // The table still shows the old result, with its notice.
+    expect(run(review).byDestination.get("bo")?.[1]).toMatchObject({
+      status: "sin_cubrir",
+      needsReview: true,
+    });
   });
 
   it("marks a result to review and counts only open questions", () => {

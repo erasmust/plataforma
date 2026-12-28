@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { closeDb } from "@ea/db";
+import { closeJobs } from "@ea/jobs";
 import { log } from "../log.ts";
 import { seedDemo } from "./seed-demo-scenario.ts";
 
@@ -32,6 +33,7 @@ try {
   });
   exitCode = 1;
 } finally {
+  await closeJobs();
   await closeDb();
 }
 process.exitCode = exitCode;

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { serviceError } from "../lib/network-error";
 import { safeNextPath } from "../lib/safe-redirect";
 import { AuthPanel } from "./auth/auth-panel";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
@@ -40,9 +41,10 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
       : await authClient.twoFactor.verifyTotp({ code });
     if (error) {
       setPending(false);
+      const service = serviceError(error);
       setErrors(
-        error.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
+        service
+          ? { summary: t(`Common.${service}`) }
           : {
               summary: t("TwoFactorVerify.errorSummary"),
               fields: { code: t("TwoFactorVerify.errorField") },
