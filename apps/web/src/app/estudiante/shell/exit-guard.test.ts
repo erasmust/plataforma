@@ -134,15 +134,16 @@ describe("guardExits", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("cancels Back and goes to the same entry on discard", () => {
+  it("cancels Back, goes to the same entry on discard and tells when it fails", async () => {
     const { traverse, traverseTo, release } = start();
     const url = `${ORIGIN}/estudiante/plan`;
     expect(traverse({ url })).toBe(false);
     expect(traverseTo).not.toHaveBeenCalled();
 
     release();
-    ask.mock.calls[0]?.[0]();
+    const departure = ask.mock.calls[0]?.[0]();
     expect(traverseTo).toHaveBeenCalledExactlyOnceWith(`key of ${url}`);
+    await expect(departure).rejects.toThrow("gone");
     expect(traverse({ url })).toBe(true);
     expect(ask).toHaveBeenCalledTimes(1);
   });
