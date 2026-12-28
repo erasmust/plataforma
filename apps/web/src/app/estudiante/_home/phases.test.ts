@@ -141,6 +141,7 @@ describe("phasesOf", () => {
       title: "",
       updatedAt: "2026-12-05T10:00:00Z",
       blockCount: 2,
+      courseIds: ["c1", "c2"],
       hasUnversionedChanges: true,
       versions: [],
     };

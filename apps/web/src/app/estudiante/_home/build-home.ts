@@ -12,6 +12,7 @@ import {
   resolveOffer,
 } from "../offer-deadlines";
 import { courseResult, isOutdated } from "./course-result";
+import { type PendingCourse, pendingCourses } from "./pending";
 import type {
   Decimal,
   EvidencePanel,
@@ -205,6 +206,7 @@ function proposalFor(
   drafts: HomeSources["drafts"],
   versions: HomeSources["versions"],
   destinationId: string,
+  courseOf: (editionId: string) => string | undefined,
 ): (HomeProposal & { blocks: readonly ProposalBlock[] }) | null {
   const draft = [...drafts]
     .filter((d) => d.destinationInstitutionId === destinationId)
@@ -220,6 +222,16 @@ function proposalFor(
     title: draft.title,
     updatedAt: draft.updatedAt.toISOString(),
     blockCount: draft.blocks.length,
+    courseIds: [
+      ...new Set(
+        draft.blocks
+          .flatMap((b) => b.originItems)
+          .map(
+            (i) => i.courseId ?? (i.editionId ? courseOf(i.editionId) : null),
+          )
+          .filter((id): id is string => !!id),
+      ),
+    ],
     hasUnversionedChanges: last
       ? draft.updatedAt > last.createdAt
       : draft.blocks.length > 0,
@@ -402,15 +414,20 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   const focusAnalysis = focusDestination
     ? (latest.get(focusDestination) ?? null)
     : null;
-  const focusProposal = focusDestination
-    ? proposalFor(sources.drafts, sources.versions, focusDestination)
-    : null;
   const draftByDestination = new Map(
     interests.map((i) => [
       i.destinationInstitutionId,
-      proposalFor(sources.drafts, sources.versions, i.destinationInstitutionId),
+      proposalFor(
+        sources.drafts,
+        sources.versions,
+        i.destinationInstitutionId,
+        (id) => editionById.get(id)?.courseId,
+      ),
     ]),
   );
+  const focusProposal = focusDestination
+    ? (draftByDestination.get(focusDestination) ?? null)
+    : null;
 
   const inProposal = (
     destinationId: string,
@@ -633,6 +650,17 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   else if (interests.length === 0) state = "sin_destinos";
   else state = "en_marcha";
 
+  const origin: StudentHome["origin"] = context
+    ? {
+        courses: originCourses,
+        creditsTotal: sum(
+          originCourses
+            .map((c) => creditsOf(c.courseId))
+            .filter((v): v is string => v !== null),
+        ),
+        creditsSystem: originSystem,
+      }
+    : null;
   const focusTotals = destinations.find(
     (d) => d.institutionId === focusDestination,
   )?.totals;
@@ -649,7 +677,13 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusUnproven: !focusTotals?.comparable && !focusTotals?.noFigure,
     originGuidesMissing: originCourses.some((c) => c.editionId === null),
     coursesOutsidePlan: originCourses.some((c) => c.outsidePlan),
-    focusCells,
+    pending: pendingCourses({
+      destinations,
+      focus: { destinationId: focusDestination, courseId: focusCourse },
+      matrix,
+      origin,
+      proposal: focusProposal,
+    }),
     focusProposal,
   });
 
@@ -665,17 +699,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
           languages: [...context.languages],
         }
       : null,
-    origin: context
-      ? {
-          courses: originCourses,
-          creditsTotal: sum(
-            originCourses
-              .map((c) => creditsOf(c.courseId))
-              .filter((v): v is string => v !== null),
-          ),
-          creditsSystem: originSystem,
-        }
-      : null,
+    origin,
     originCatalogAvailable:
       sources.originCatalogAvailable ??
       (context ? originCourses.length > 0 || true : undefined),
@@ -709,6 +733,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
           title: focusProposal.title,
           updatedAt: focusProposal.updatedAt,
           blockCount: focusProposal.blockCount,
+          courseIds: focusProposal.courseIds,
           hasUnversionedChanges: focusProposal.hasUnversionedChanges,
           versions: focusProposal.versions,
         }
@@ -741,6 +766,12 @@ function analysisStep(interests: readonly InterestAnalysis[]): NextStep | null {
   return null;
 }
 
+const PENDING_RULE = {
+  condicional: "resolver_condicional",
+  sin_cubrir: "buscar_alternativa",
+  sin_evaluar: "comprobar_equivalencia",
+} as const;
+
 /**
  * The first rule that applies, in a fixed order (M6-29). The home is about
  * the destination in focus, so its pending work goes first; the others only
@@ -759,7 +790,7 @@ export function decideNextStep(input: {
   /** Without them analysing again would not make it comparable. */
   originGuidesMissing: boolean;
   coursesOutsidePlan: boolean;
-  focusCells: { course: OriginCourse; cell: MatrixCell }[];
+  pending: readonly PendingCourse[];
   focusProposal: HomeProposal | null;
 }): NextStep {
   if (input.state === "sin_contexto") return { rule: "completar_contexto" };
@@ -794,39 +825,14 @@ export function decideNextStep(input: {
       analysisId: input.focusAnalysis.id,
     };
 
-  // With AI off every block is "sin evaluar": asking to resolve or replace
-  // them would be noise, so those two rules only apply to full analyses.
-  if (!input.focusAnalysis.isPartial) {
-    const conditional = input.focusCells.find(
-      // Once it is in the proposal, the student has already decided on it.
-      ({ cell }) =>
-        cell.kind === "bloque" &&
-        cell.status === "condicional" &&
-        !cell.inProposal,
-    );
-    if (conditional)
-      return {
-        rule: "resolver_condicional",
-        destinationId,
-        courseId: conditional.course.courseId,
-      };
-    const uncovered = input.focusCells.find(
-      ({ cell }) =>
-        cell.kind === "sin_bloque" ||
-        (cell.kind === "bloque" &&
-          cell.status === "sin_evaluar" &&
-          !cell.inProposal),
-    );
-    if (uncovered)
-      return {
-        rule:
-          uncovered.cell.kind === "bloque"
-            ? "comprobar_equivalencia"
-            : "buscar_alternativa",
-        destinationId,
-        courseId: uncovered.course.courseId,
-      };
-  }
+  const course =
+    input.pending.find((c) => c.kind === "condicional") ?? input.pending[0];
+  if (course)
+    return {
+      rule: PENDING_RULE[course.kind],
+      destinationId,
+      courseId: course.courseId,
+    };
 
   // An empty draft is not "up to date": it still has to be filled.
   if (!input.focusProposal || input.focusProposal.blockCount === 0)

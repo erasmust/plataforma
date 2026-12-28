@@ -106,6 +106,7 @@ const draft: HomeProposal = {
   title: "Propuesta",
   updatedAt: "2026-12-02T10:00:00.000Z",
   blockCount: 1,
+  courseIds: [],
   hasUnversionedChanges: true,
   versions: [],
 };

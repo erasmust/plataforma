@@ -162,6 +162,8 @@ export type HomeProposal = {
   title: string;
   updatedAt: string;
   blockCount: number;
+  /** Origin courses in the draft, from an analysis or joined by hand. */
+  courseIds: string[];
   hasUnversionedChanges: boolean;
   versions: { id: string; versionNumber: number; createdAt: string }[];
 };

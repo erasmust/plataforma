@@ -56,6 +56,7 @@ function home(over: Partial<StudentHome> = {}): StudentHome {
       title: "",
       updatedAt: "2026-12-25T10:00:00Z",
       blockCount: 1,
+      courseIds: ["c1"],
       hasUnversionedChanges: true,
       versions: [],
     },

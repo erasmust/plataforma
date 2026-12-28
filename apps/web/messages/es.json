@@ -480,6 +480,7 @@
     "missing_comparar_creditos": "comparar los créditos",
     "missing_revisar_analisis": "revisar el análisis",
     "missing_propuesta": "la propuesta",
+    "missing_asignaturas_pendientes": "decidir qué hacer con alguna asignatura",
     "missing_guardar_propuesta": "guardar la propuesta",
     "until": "Hasta el {date}",
     "noApplicationDate": "Plazo por confirmar",
@@ -501,6 +502,8 @@
     "propuestaBody": "{version, plural, =0 {Tu borrador para {destination} aún no tiene ninguna} other {Has cambiado tu borrador para {destination} después de la v#}}",
     "condicionalTitle": "Revisa {course}",
     "condicionalBody": "{doubts, plural, =0 {Equivalencia condicional} one {Condicional, con # duda} other {Condicional, con # dudas}}",
+    "sin_evaluarTitle": "Mira por qué {course} sigue sin evaluar",
+    "sin_evaluarBody": "{doubts, plural, =0 {Hay una candidata sin evaluar} one {Candidata sin evaluar, con # duda} other {Candidata sin evaluar, con # dudas}}",
     "sin_cubrirTitle": "Busca alternativa para {course}",
     "sin_cubrirBody": "Sin candidata con citas suficientes"
   },
