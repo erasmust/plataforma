@@ -93,7 +93,7 @@ Siempre **icono + texto + color**. El color nunca va solo. «Recomendada» compa
 
 ### Tipografía
 
-**Geist**, con licencia abierta (OFL) y cargada con `next/font`, en titulares, interfaz y texto. Cifras tabulares en códigos, créditos y fechas.
+**Geist**, con licencia abierta (OFL) y cargada con `next/font`, en titulares, interfaz y texto. Cifras tabulares en códigos, créditos y fechas. El PDF de una propuesta la incrusta en regular y semibold, con los ficheros y la licencia de `packages/core/mobility/src/fonts/`.
 
 **Pesos:** 400 en texto, 550 en etiquetas y botones, 600 en títulos.
 
