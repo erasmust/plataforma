@@ -129,6 +129,12 @@ export function BlockCard({
   const status = outdated ? "sin_evaluar" : block.status;
   // Open with a saved note; emptying it while typing must not fold it.
   const [noteOpen, setNoteOpen] = useState(Boolean(block.notes));
+  // Nor may a note that arrives from another tab stay folded.
+  const [seenNote, setSeenNote] = useState(block.notes);
+  if (seenNote !== block.notes) {
+    setSeenNote(block.notes);
+    if (block.notes) setNoteOpen(true);
+  }
   const manual = block.analysisId === null;
   const motorHref = block.analysisId
     ? `/estudiante/analisis/${block.analysisId}?${new URLSearchParams({ bloque: block.id })}`

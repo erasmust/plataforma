@@ -22,6 +22,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { useConfirmation } from "../_home/use-confirmation";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
 import { setDraftDirty, useDraftLocked } from "./_frame/draft-dirty";
@@ -161,7 +162,9 @@ export function ProposalDraftEditor({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
 
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const confirmation = useConfirmation(revision);
+  // The deletion was refused because the draft had changed.
+  const [deleteRefused, setDeleteRefused] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -213,9 +216,10 @@ export function ProposalDraftEditor({
   const [reloadRequested, setReloadRequested] = useState(false);
   if (
     draft.revision > knownRevision &&
-    (reloadRequested || (!dirty && !saving))
+    (reloadRequested || (!dirty && !saving && !deleting))
   ) {
     loadDraft(draft);
+    setDeleteRefused(conflict?.deleting ?? false);
     setConflict(null);
     setErrors(null);
     setStatusMessage("");
@@ -376,7 +380,7 @@ export function ProposalDraftEditor({
   }
 
   async function handleDelete() {
-    if (busy) return;
+    if (busy || !confirmation.asking) return;
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -392,7 +396,7 @@ export function ProposalDraftEditor({
           revision: result?.currentRevision ?? revision + 1,
           deleting: true,
         });
-        setConfirmingDelete(false);
+        confirmation.close();
         setDeleting(false);
         return;
       }
@@ -763,7 +767,7 @@ export function ProposalDraftEditor({
       </div>
 
       <div className="flex flex-col gap-3 border-t pt-5">
-        {confirmingDelete ? (
+        {confirmation.asking ? (
           <>
             <p className="font-medium text-pretty">
               {t("deleteConfirmQuestion")}
@@ -782,7 +786,7 @@ export function ProposalDraftEditor({
                 type="button"
                 variant="outline"
                 className={OUTLINE}
-                onClick={() => setConfirmingDelete(false)}
+                onClick={confirmation.close}
                 disabled={deleting}
               >
                 {t("deleteCancel")}
@@ -793,7 +797,10 @@ export function ProposalDraftEditor({
           <div className="flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
             <button
               type="button"
-              onClick={() => setConfirmingDelete(true)}
+              onClick={() => {
+                setDeleteRefused(false);
+                confirmation.ask();
+              }}
               disabled={busy}
               className={`${TEXT_ACTION} text-destructive hover:text-destructive`}
             >
@@ -802,6 +809,9 @@ export function ProposalDraftEditor({
             <p>{t("deleteDescription")}</p>
           </div>
         )}
+        <p role="status" className="text-sm text-pretty empty:sr-only">
+          {confirmation.dropped || deleteRefused ? t("askAgain") : null}
+        </p>
         {deleteError ? (
           <p role="alert" className="text-sm text-destructive">
             {deleteError}
