@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · I2-06a (#30), pendiente de revisión. Un análisis interrumpido se cierra o se reintenta sin quedarse «Analizando…», y pedir dos veces el mismo no lo duplica. Un bloque con varias asignaturas toma el peor resultado de sus normas.
 - 28/12/2026 · M7-07 (#421). En el ensayo de Guardados, una oferta con la misma institución en origen y destino se rechaza aunque cambien las mayúsculas del UUID. Si ya estaba guardada, queda sin analizar y se puede retirar.
 - 28/12/2026 · M6-13 (#595). Al recargar Plan de estudios tras descartar cambios de Asignaturas, la prueba espera a que se monte la página antes de abrir la paleta. Comprueba el mismo gesto en móvil y escritorio.
 - 28/12/2026 · M7-01 (#415). En un ensayo con ofertas ficticias, retirar la cita de las plazas conserva el centro si tiene respaldo propio. Si falta la evidencia común de sede y periodo, se omiten ambos datos. La ficha sigue sin usar este ensayo.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 27/12/2026 · M6-27 (#494). Inicio lee solo las guías de los destinos que sigue el estudiante. En local, con 308 ofertas y 30.307 ediciones ficticias, preparar sus datos baja de 1.565 a 63 ms con la misma respuesta.
 - 27/12/2026 · I2-06a (#30). Si las guías o las normas superan el límite de un análisis, el estudiante recibe el motivo en vez de un error. Un análisis que no llega a encolarse queda como fallido y no «Analizando…» sin fin. El límite no cambia.
 - 27/12/2026 · M7-01 (#415). En Frente a frente, «Solo lo que cambia» conserva la fila de encaje cuando los motivos de «Sin analizar» son distintos.
-- 27/12/2026 · M7-07 (#421). Al guardar o recuperar una oferta ficticia, las fuentes y capturas con hechos contradictorios dejan la evidencia afectada sin analizar. Se conservan las sedes con respaldo independiente.
