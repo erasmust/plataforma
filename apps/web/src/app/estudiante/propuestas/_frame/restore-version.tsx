@@ -1,10 +1,12 @@
 "use client";
 
 import type { ProposalSnapshot } from "@ea/mobility";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { accountFetch } from "../../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../../lib/session-ended";
+import { useConfirmation } from "../../_home/use-confirmation";
 import { TEXT_ACTION } from "../proposal-ui";
 import { setDraftLocked, useDraftDirty, useDraftLocked } from "./draft-dirty";
 
@@ -24,15 +26,18 @@ export function RestoreVersion({
   number: number;
 }) {
   const t = useTranslations("StudentProposalVersions");
+  const tp = useTranslations("StudentProposals");
+  const router = useRouter();
+  const confirmation = useConfirmation(revision);
   const dirty = useDraftDirty();
   // Only one version at a time.
   const locked = useDraftLocked();
-  const [state, setState] = useState<"idle" | "asking" | "working" | "error">(
+  const [state, setState] = useState<"idle" | "working" | "changed" | "error">(
     "idle",
   );
 
   async function restore() {
-    if (dirty || locked) return;
+    if (dirty || locked || !confirmation.asking) return;
     setState("working");
     setDraftLocked(true);
     /** Stops here if the session has ended; any other refusal is an error. */
@@ -67,18 +72,27 @@ export function RestoreVersion({
           }),
         },
       );
+      if (saved.status === 409) {
+        confirmation.close();
+        setDraftLocked(false);
+        setState("changed");
+        // Nothing is unsaved here: bring the draft as it is now.
+        router.refresh();
+        return;
+      }
       if (refused(saved)) return;
       // The editor keeps its own copy of the draft: start again from the new.
       window.location.assign(window.location.pathname);
     } catch {
+      confirmation.close();
       setDraftLocked(false);
       setState("error");
     }
   }
 
-  if (state === "asking" || state === "working")
+  if (confirmation.asking || state === "working")
     return (
-      <span className="flex flex-col text-sm">
+      <span ref={confirmation.areaRef} className="flex flex-col text-sm">
         <span className="text-pretty">{t("restoreAsk", { number })}</span>
         <span className="flex flex-wrap gap-x-4">
           <button
@@ -91,7 +105,7 @@ export function RestoreVersion({
           </button>
           <button
             type="button"
-            onClick={() => setState("idle")}
+            onClick={confirmation.close}
             disabled={state === "working"}
             className={TEXT_ACTION}
           >
@@ -101,10 +115,14 @@ export function RestoreVersion({
       </span>
     );
   return (
-    <span className="flex flex-col text-sm">
+    <span ref={confirmation.areaRef} className="flex flex-col text-sm">
       <button
+        ref={confirmation.openerRef}
         type="button"
-        onClick={() => setState("asking")}
+        onClick={() => {
+          setState("idle");
+          confirmation.ask();
+        }}
         disabled={dirty || locked}
         aria-label={t("restoreNamed", { number })}
         className={TEXT_ACTION}
@@ -112,7 +130,11 @@ export function RestoreVersion({
         {t("restore")}
       </button>
       <span role="status" className="text-destructive">
-        {state === "error" ? t("restoreError") : null}
+        {state === "error"
+          ? t("restoreError")
+          : state === "changed" || confirmation.dropped
+            ? tp("askAgain")
+            : null}
       </span>
     </span>
   );

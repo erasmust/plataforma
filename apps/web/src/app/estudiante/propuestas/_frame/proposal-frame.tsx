@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { formatBalanceCredits } from "../../_home/destinations";
+import { formatCredits } from "../../_home/hero";
 import type { ProposalFrame } from "./frame";
 import { SaveVersionButton } from "./save-version-button";
 
@@ -93,7 +93,7 @@ export async function ProposalSummary({
             <dt className="text-muted-foreground">{t("origin")}</dt>
             <dd className="font-semibold">
               {t("credits", {
-                value: formatBalanceCredits(b.origin),
+                value: formatCredits(b.origin),
                 system: b.system,
               })}
             </dd>
@@ -102,7 +102,7 @@ export async function ProposalSummary({
             <dt className="text-muted-foreground">{t("destination")}</dt>
             <dd className="font-semibold">
               {t("credits", {
-                value: formatBalanceCredits(b.destination),
+                value: formatCredits(b.destination),
                 system: b.system,
               })}
             </dd>
@@ -114,7 +114,7 @@ export async function ProposalSummary({
             >
               {SIGN[b.difference.sign]}
               {t("credits", {
-                value: formatBalanceCredits(b.difference.value),
+                value: formatCredits(b.difference.value),
                 system: b.system,
               })}
             </dd>
@@ -129,12 +129,14 @@ export async function ProposalSummary({
         <span className="font-semibold">
           {t("state", {
             kind: frame.state.kind,
-            number: frame.state.kind === "guardado" ? frame.state.version : 0,
+            number: frame.lastVersion?.number ?? 0,
           })}
         </span>
         {frame.state.kind === "sin_guardar" ? (
           <span className="block text-muted-foreground">
-            {t("basedOn", { number: frame.state.base })}
+            {t(frame.state.onlyStatuses ? "statusesChanged" : "basedOn", {
+              number: frame.state.base,
+            })}
           </span>
         ) : null}
       </p>

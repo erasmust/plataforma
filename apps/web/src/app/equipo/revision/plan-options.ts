@@ -25,7 +25,11 @@ export function selectReviewPlans({
       .map((degree) => [degree.id, degree]),
   );
 
+  // A superseded version can never be published, so it is not an option.
+  const previousIds = new Set(plans.map(({ previousId }) => previousId));
+
   return plans
+    .filter(({ id }) => !previousIds.has(id))
     .flatMap(
       ({
         id,

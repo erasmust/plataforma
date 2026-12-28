@@ -369,6 +369,28 @@ describe("proposal draft and version validation (I2-10)", () => {
     expect(parsed.doubts).toHaveLength(1);
   });
 
+  it("keeps a real source date and stores an unreadable one as unknown", () => {
+    const [block] = validDraft.blocks;
+    const dateOf = (sourceDate: string) =>
+      proposalDraftSaveInput.parse({
+        ...validDraft,
+        blocks: [
+          {
+            ...block,
+            originItems: [{ ...block?.originItems[0], sourceDate }],
+          },
+        ],
+      }).blocks[0]?.originItems[0]?.sourceDate;
+    for (const date of [
+      "2026-09-01",
+      "2026-09-01T10:00:00.000Z",
+      "2026-09-01T10:00:00+02:00",
+    ])
+      expect(dateOf(date)).toBe(date);
+    for (const date of ["s/f.", "2026", "2026-02-30", "01/09/2026"])
+      expect(dateOf(date), date).toBeNull();
+  });
+
   it("rejects unknown, uploaded-file, transcript, grade and ownership-spoofing fields", () => {
     for (const extra of [
       { files: ["expediente.pdf"] },
@@ -424,6 +446,26 @@ describe("proposal draft and version validation (I2-10)", () => {
         }).success,
       ).toBe(false);
     }
+    // As they are seen: a space of no width, a soft hyphen, an accent apart,
+    // letters of full width, Cyrillic letters with the same drawing and an i
+    // without its dot.
+    for (const word of [
+      "a\u200bprobada",
+      "conva\u00adlidado",
+      "reco\u2060nocido",
+      "apróbada",
+      "ａｐｒｏｂａｄａ",
+      "\u0430pr\u043eb\u0430d\u043e",
+      "\u0410PRO\u0412ADA",
+      "conval\u0131dado",
+    ])
+      expect(
+        proposalDraftSaveInput.safeParse({
+          ...validDraft,
+          title: `Propuesta ${word}`,
+        }).success,
+      ).toBe(false);
+    expect(containsForbiddenAcademicStatusTerm("Основы и анализ")).toBe(false);
     expect(
       containsForbiddenAcademicStatusTerm(
         "Propuesta orientativa recomendada en revisión de coordinación",

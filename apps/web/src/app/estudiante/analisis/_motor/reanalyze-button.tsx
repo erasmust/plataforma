@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -33,7 +34,7 @@ export function ReanalyzeButton({
   const ta = useTranslations("StudentAnalysis");
   const router = useRouter();
   const [state, setState] = useState<
-    "idle" | "pending" | "same" | "capacity" | "error"
+    "idle" | "pending" | "same" | "capacity" | "courses" | "error"
   >("idle");
 
   async function request() {
@@ -55,7 +56,9 @@ export function ReanalyzeButton({
             ? "idle"
             : payload?.error === "analysis_capacity_exceeded"
               ? "capacity"
-              : "error",
+              : payload?.error === "origin_courses_required"
+                ? "courses"
+                : "error",
         );
         return;
       }
@@ -101,6 +104,17 @@ export function ReanalyzeButton({
             : state === "error"
               ? t("reanalyzeError")
               : null}
+        {state === "courses" ? (
+          <>
+            {ta("errorOriginCoursesRequired")}{" "}
+            <Link
+              href="/estudiante/asignaturas"
+              className="font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {ta("chooseCoursesLink")}
+            </Link>
+          </>
+        ) : null}
       </p>
     </>
   );

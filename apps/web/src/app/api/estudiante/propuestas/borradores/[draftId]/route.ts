@@ -98,10 +98,19 @@ export const PUT = pageWrite(async (request, actor, ctx: RouteContext) => {
   );
 });
 
-export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
+export const DELETE = pageWrite(async (request, actor, ctx: RouteContext) => {
   const { draftId } = await ctx.params;
-  const result = await deleteProposalDraft(actor, draftId);
+  // In the URL: a body in a DELETE may not survive every proxy.
+  const revision = new URL(request.url).searchParams.get("expectedRevision");
+  const result = await deleteProposalDraft(actor, draftId, {
+    expectedRevision: revision === null ? undefined : Number(revision),
+  });
   if (!result.ok) {
+    if (result.error === "conflict") {
+      return jsonError("conflict", 409, {
+        currentRevision: result.currentRevision,
+      });
+    }
     return jsonError(result.error, statusForError(result.error));
   }
   return Response.json(

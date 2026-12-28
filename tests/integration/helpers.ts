@@ -23,6 +23,20 @@ export function newEmail(): string {
   return `student-${randomUUID()}@example.test`;
 }
 
+/**
+ * Stores the account of a fictitious actor: every write of student data first
+ * checks that its account still exists. Returns the same actor.
+ */
+export async function persistAccount<T extends { userId: string }>(
+  actor: T,
+): Promise<T> {
+  await sql().query(
+    'INSERT INTO identity."user" (id, name, email) VALUES ($1, $2, $3)',
+    [actor.userId, "", newEmail()],
+  );
+  return actor;
+}
+
 export type OutboxMessage = { to: string; subject: string; text: string };
 
 export function readOutbox(): OutboxMessage[] {

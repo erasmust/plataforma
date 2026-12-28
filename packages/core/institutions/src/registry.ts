@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { recordAuditEvent } from "@ea/audit";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
 import {
@@ -34,6 +35,24 @@ export type SaveResult =
   | { ok: true; id: string }
   | { ok: false; error: "invalid" | "reference" | "conflict" | "missing" };
 
+type SaveEntryOptions = {
+  /** Identifier reserved by a form, so that sending it twice adds one record. */
+  newId?: string;
+  /** `entryRevision` of the values that the editor has read. */
+  expectedRevision?: string | undefined;
+};
+
+/** Editing a record that keeps no versions requires the marker of what was read. */
+type SaveEntryArguments<Kind extends EntryKind, Id extends string | null> = [
+  Id,
+] extends [null]
+  ? [options?: Pick<SaveEntryOptions, "newId">]
+  : [Kind] extends ["studyPlan"]
+    ? [options?: Pick<SaveEntryOptions, "newId">]
+    : [Id] extends [string]
+      ? [options: { expectedRevision: string }]
+      : [options: SaveEntryOptions & { expectedRevision: string | undefined }];
+
 type TableWithId = PgTable & {
   id: AnyPgColumn<{ data: string; notNull: true }>;
 };
@@ -42,16 +61,43 @@ function insert<T extends TableWithId>(
   tx: DbTransaction,
   table: T,
   values: PgInsertValue<T>,
+  newId?: string,
 ) {
-  return tx.insert(table).values(values).returning({ id: table.id });
+  return tx
+    .insert(table)
+    .values(newId === undefined ? values : { ...values, id: newId })
+    .returning({ id: table.id });
 }
 
-function update<T extends TableWithId>(
+/**
+ * Opaque marker of the values an editor has read. The registry tables keep no
+ * version or modification time, so the marker is a digest of the whole row.
+ */
+export function entryRevision(record: EntryRecord): string {
+  const values = Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1));
+  return createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
+/** The row changed after the editor read it. Rolls the transaction back. */
+class OutdatedEntryError extends Error {
+  override name = "OutdatedEntryError";
+}
+
+async function update<T extends TableWithId>(
   tx: DbTransaction,
   table: T,
   id: string,
   values: PgUpdateSetSource<T>,
+  expectedRevision: string | undefined,
 ) {
+  const [current] = await tx
+    .select()
+    .from(table as PgTable)
+    .where(eq(table.id, id))
+    .for("update");
+  if (!current) return [];
+  if (entryRevision(current as EntryRecord) !== expectedRevision)
+    throw new OutdatedEntryError();
   return tx
     .update(table)
     .set(values)
@@ -64,10 +110,10 @@ function mutable<T extends TableWithId, V extends PgInsertValue<T>>(
   schema: z.ZodType<V>,
   changes: (values: V) => PgUpdateSetSource<T>,
 ) {
-  return registry(table, schema, (tx, id, values) =>
+  return registry(table, schema, (tx, id, values, options) =>
     id === null
-      ? insert(tx, table, values)
-      : update(tx, table, id, changes(values)),
+      ? insert(tx, table, values, options.newId)
+      : update(tx, table, id, changes(values), options.expectedRevision),
   );
 }
 
@@ -78,6 +124,7 @@ function registry<T extends TableWithId, V>(
     tx: DbTransaction,
     id: string | null,
     values: V,
+    options: SaveEntryOptions,
   ) => PromiseLike<{ id: string }[]>,
 ) {
   return {
@@ -85,8 +132,11 @@ function registry<T extends TableWithId, V>(
     parse: (input: unknown) => {
       const result = schema.safeParse(input);
       if (!result.success) return null;
-      return (tx: DbTransaction, id: string | null) =>
-        persist(tx, id, result.data);
+      return (
+        tx: DbTransaction,
+        id: string | null,
+        options: SaveEntryOptions,
+      ) => persist(tx, id, result.data, options);
     },
   };
 }
@@ -216,8 +266,8 @@ const entries = {
   studyPlan: registry(
     studyPlan,
     entryInput.studyPlan,
-    async (tx, id, values) => {
-      if (id === null) return insert(tx, studyPlan, values);
+    async (tx, id, values, { newId }) => {
+      if (id === null) return insert(tx, studyPlan, values, newId);
       await tx.execute(
         sql`select pg_advisory_xact_lock(${studyPlanVersionLock(id)})`,
       );
@@ -236,14 +286,20 @@ const entries = {
   planCohort: registry(
     planCohort,
     entryInput.planCohort,
-    async (tx, id, values) => {
-      if (id !== null) return update(tx, planCohort, id, values);
+    async (tx, id, values, options) => {
+      if (id !== null)
+        return update(tx, planCohort, id, values, options.expectedRevision);
       const [plan] = await tx
         .select({ degreeId: studyPlan.degreeId })
         .from(studyPlan)
         .where(eq(studyPlan.id, values.studyPlanId));
       if (!plan) return [];
-      return insert(tx, planCohort, { ...values, degreeId: plan.degreeId });
+      return insert(
+        tx,
+        planCohort,
+        { ...values, degreeId: plan.degreeId },
+        options.newId,
+      );
     },
   ),
   vocabularyTerm: mutable(
@@ -415,22 +471,40 @@ export async function resolveAcademicSelection(
   };
 }
 
-/** The caller must authorize the global team action before calling this API. */
-export async function saveEntry(
-  kind: EntryKind,
-  id: string | null,
+/**
+ * The caller must authorize the global team action before calling this API.
+ *
+ * To edit a record, pass the `entryRevision` of the values that were read. An
+ * absent or outdated marker returns `conflict` and changes nothing. Study plans
+ * do not need it: every edit adds a version and a second successor conflicts.
+ * A form that creates a record can reserve its `newId`: repeating the request
+ * after losing the answer returns `conflict` instead of adding a copy.
+ */
+export async function saveEntry<
+  Kind extends EntryKind,
+  Id extends string | null,
+>(
+  kind: Kind,
+  id: Id,
   input: unknown,
   actorUserId: string,
+  ...rest: SaveEntryArguments<Kind, Id>
 ): Promise<SaveResult> {
+  const options: SaveEntryOptions = rest[0] ?? {};
   const entry = entries[kind];
   const persist = entry.parse(input);
-  if (!persist || (id !== null && !entryId.safeParse(id).success)) {
+  if (
+    !persist ||
+    [id, options.newId].some(
+      (value) => value != null && !entryId.safeParse(value).success,
+    )
+  ) {
     return { ok: false, error: "invalid" };
   }
 
   try {
     return await getDb().transaction(async (tx) => {
-      const [saved] = await persist(tx, id);
+      const [saved] = await persist(tx, id, options);
       if (!saved)
         return { ok: false, error: id === null ? "reference" : "missing" };
       await recordAuditEvent(
@@ -445,6 +519,8 @@ export async function saveEntry(
       return { ok: true, id: saved.id };
     });
   } catch (error) {
+    if (error instanceof OutdatedEntryError)
+      return { ok: false, error: "conflict" };
     if (
       error instanceof Error &&
       error.cause &&

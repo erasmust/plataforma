@@ -14,6 +14,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
+import { stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
 import {
   type ExplorerData,
@@ -28,6 +29,7 @@ import {
 } from "../_motor/blocks";
 import { motorReview } from "../_motor/changes";
 import { motorHeader } from "../_motor/header";
+import { analysisEditionsInUse } from "../_motor/in-use";
 import { MotorBlocksView } from "../_motor/motor-blocks";
 import { MotorCommands } from "../_motor/motor-commands";
 import { MotorFacts, MotorQuestion } from "../_motor/motor-header";
@@ -215,6 +217,7 @@ async function AnalysisDetail({
   const originRecord = institutions.find(
     (entry) => entry.id === analysis.originInstitutionId,
   );
+  const inUse = await analysisEditionsInUse(analysis, context, blockEditions);
   const blocks = motorBlocks({
     analysis,
     destination: {
@@ -231,6 +234,7 @@ async function AnalysisDetail({
     originTotal:
       header.headline.kind === "resultado" ? header.headline.total : null,
     drafts,
+    stillHolds: (ids) => stillHolds(analysis, context, ids, inUse),
     selected: typeof bloque === "string" ? bloque : null,
   });
 

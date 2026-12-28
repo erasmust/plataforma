@@ -210,7 +210,10 @@ test("the table shows how each course fits and compares destinations side by sid
 
   // Choose two by keyboard and put them side by side.
   await page.goto(COMPARISON_PATH);
-  await expect(page.getByText("Marca dos o tres destinos")).toBeVisible();
+  // The boxes are explained in sight, beside the filters (M6-29).
+  const hint = page.getByText("Marca dos o tres destinos");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  expect((await hint.boundingBox())?.width).toBeGreaterThan(150);
   for (const name of ["Bolonia", "Brno"]) {
     await page
       .getByRole("link", { name: new RegExp(`^Comparar ${name}`) })
@@ -669,7 +672,10 @@ test("the map says in which countries a course fits, with the list beside it (M7
   const italy = map.getByRole("link", { name: /^Italia/ });
   await expect(italy).toHaveAccessibleName(/1 destino, recomendada/);
   await expect(
-    map.getByRole("link", { name: /^Polonia.*sin analizar/ }),
+    map.getByRole("link", { name: /^Polonia.*analizando/ }),
+  ).toBeAttached();
+  await expect(
+    map.getByRole("link", { name: /^Alemania.*sin analizar/ }),
   ).toBeAttached();
   await checkAxe(page);
 

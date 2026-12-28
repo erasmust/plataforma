@@ -1,3 +1,5 @@
+import { calendarDaysBetween, madridDate } from "../../../lib/madrid-date";
+
 /**
  * How old the analysis in view is (M6-04 polish): «Analizado hace 2 horas».
  * The unit and value are chosen here; the words come from
@@ -12,6 +14,16 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+/** Whole months between two calendar dates. */
+function monthsBetween(from: string, to: string): number {
+  const [fromYear = 0, fromMonth = 0, fromDay = 0] = from
+    .split("-")
+    .map(Number);
+  const [toYear = 0, toMonth = 0, toDay = 0] = to.split("-").map(Number);
+  const months = (toYear - fromYear) * 12 + toMonth - fromMonth;
+  return toDay < fromDay ? months - 1 : months;
+}
+
 export function ageOf(iso: string, now: Date): Age | null {
   const at = Date.parse(iso);
   if (Number.isNaN(at)) return null;
@@ -24,25 +36,22 @@ export function ageOf(iso: string, now: Date): Age | null {
       value: -Math.floor(elapsed / MINUTE),
       unit: "minute",
     };
-  if (elapsed < DAY)
+  // From a day on, dates of the calendar in Madrid: «ayer» is always the day
+  // before, whatever the time.
+  const from = madridDate(new Date(at));
+  const to = madridDate(now);
+  const days = calendarDaysBetween(from, to);
+  if (elapsed < DAY || days < 1)
     return {
       kind: "relativa",
       value: -Math.floor(elapsed / HOUR),
       unit: "hour",
     };
-  if (elapsed < 30 * DAY)
-    return { kind: "relativa", value: -Math.floor(elapsed / DAY), unit: "day" };
-  if (elapsed < 365 * DAY)
-    return {
-      kind: "relativa",
-      value: -Math.floor(elapsed / (30 * DAY)),
-      unit: "month",
-    };
-  return {
-    kind: "relativa",
-    value: -Math.floor(elapsed / (365 * DAY)),
-    unit: "year",
-  };
+  const months = monthsBetween(from, to);
+  if (days < 30 || months < 1)
+    return { kind: "relativa", value: -days, unit: "day" };
+  if (months < 12) return { kind: "relativa", value: -months, unit: "month" };
+  return { kind: "relativa", value: -Math.floor(months / 12), unit: "year" };
 }
 
 const relative = new Intl.RelativeTimeFormat("es", { numeric: "auto" });

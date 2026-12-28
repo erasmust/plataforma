@@ -57,6 +57,15 @@ export function AnalysisRequestForm({
           case "context_required":
             setErrors({ summary: t("errorContextRequired") });
             break;
+          case "origin_courses_required":
+            setErrors({
+              summary: t("errorOriginCoursesRequired"),
+              link: {
+                href: "/estudiante/asignaturas",
+                label: t("chooseCoursesLink"),
+              },
+            });
+            break;
           case "same_institution":
             setErrors({ summary: t("errorSameInstitution") });
             break;
