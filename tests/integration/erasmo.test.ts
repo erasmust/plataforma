@@ -19,6 +19,12 @@ import {
   verificationTokenFor,
 } from "./helpers.ts";
 
+/** The cookie with the destination opened last, as the browser sends it. */
+const opened = vi.hoisted(() => ({ value: undefined as string | undefined }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => opened }),
+}));
+
 /** Makes the read of the home fail, with the question in its message. */
 const broken = vi.hoisted(() => ({ with: null as string | null }));
 vi.mock(
@@ -214,6 +220,22 @@ describe("Erasmo answers with the student's own data", () => {
     expect(got.hello.suggestions).toHaveLength(3);
   });
 
+  it("speaks of the destination opened last, as the home does", async () => {
+    const actor = await loadUserActorByEmail(owner);
+    if (actor?.kind !== "user") throw new Error("no account");
+    const about = async (value?: string) => {
+      opened.value = value;
+      try {
+        return (await answer("¿Qué encaja?")).subject?.destinationId;
+      } finally {
+        opened.value = undefined;
+      }
+    };
+    const usual = await about();
+    const other = destinations.find((d) => d !== usual);
+    expect(await about(`${actor.userId}:${other}`)).toBe(other);
+    expect(await about(`somebody-else:${other}`)).toBe(usual);
+  });
   it("ticks the steps from the state, not from the clicks", async () => {
     const got = await reply({ guide: "pdf" });
     if (got.kind !== "guide") throw new Error(got.kind);

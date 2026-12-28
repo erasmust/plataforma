@@ -20,7 +20,13 @@ import {
   getOriginSelection,
   noGuideReason,
 } from "../../_home/origin-selection";
+import { watchedOf } from "../../_home/watch";
 import { latestByDestination } from "../../analisis/_motor/list";
+import {
+  currentDestination,
+  inSavedOrder,
+} from "../../shell/current-destination";
+import { rememberedDestination } from "../../shell/remembered-destination";
 import { PLAN_PATH, planHref, withCourseIds } from "./join";
 import { type PlanInput, planView } from "./plan";
 
@@ -50,7 +56,7 @@ export async function loadPlan(
   const analyses = analysesResult.ok ? analysesResult.analyses : [];
   const latest = latestByDestination(analyses);
   const interests = [...(interestsResult.ok ? interestsResult.interests : [])];
-  // The proposal edited last, then what was analysed, then what was saved.
+  // To choose from: the proposal edited last, then what was analysed, then what was saved.
   const ids = [
     ...new Set([
       ...drafts.map((d) => d.destinationInstitutionId),
@@ -58,8 +64,23 @@ export async function loadPlan(
       ...interests.map((i) => i.destinationInstitutionId),
     ]),
   ].filter((id) => id !== context.institutionId);
+  const saved = inSavedOrder(interests)
+    .map((i) => i.destinationInstitutionId)
+    .filter((id) => ids.includes(id));
   const destinationId =
-    ids.find((id) => id === asked.destination) ?? ids[0] ?? null;
+    ids.find((id) => id === asked.destination) ??
+    currentDestination({
+      remembered:
+        actor.kind === "user"
+          ? await rememberedDestination(actor.userId)
+          : null,
+      saved,
+      // One that failed counts too, unlike in the home, which shows results: the
+      // page can be drawn again before the browser remembers the destination.
+      analysedAt: (id) => latest.get(id)?.completedAt?.getTime() ?? null,
+    }) ??
+    ids[0] ??
+    null;
   if (!destinationId) return { kind: "sin_destino" as const };
   if (context.originCourseIds.length === 0)
     return { kind: "sin_asignaturas" as const };
@@ -136,11 +157,17 @@ export async function loadPlan(
     context,
     draft,
     analysis,
+    watched: watchedOf(
+      summary
+        ? [{ ...summary, destination: byId.get(destinationId)?.name }]
+        : [],
+    ),
     view: planView(input),
     originName: byId.get(context.institutionId)?.name ?? "",
     destination: {
       id: destinationId,
       name: byId.get(destinationId)?.name ?? "",
+      saved: saved.includes(destinationId),
     },
     destinations: ids.flatMap((id) => {
       const name = byId.get(id)?.name;

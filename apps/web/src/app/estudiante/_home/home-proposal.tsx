@@ -85,6 +85,21 @@ async function ProposalCard({ view }: { view: ProposalView }) {
           <p className="text-sm text-pretty text-muted-foreground">
             {t("none", { destination: view.destination })}
           </p>
+          {view.others > 0 ? (
+            <p className="text-sm text-pretty text-muted-foreground">
+              {t.rich("others", {
+                count: view.others,
+                link: (chunks) => (
+                  <Link
+                    href="/estudiante/propuestas"
+                    className="underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
+          ) : null}
           <div className="mt-auto pt-1">
             <Button asChild variant="outline" className={BUTTON}>
               <Link href={view.createHref}>{t("create")}</Link>

@@ -1,6 +1,7 @@
 import { readJsonBody } from "../../../../lib/json-body";
 import { pageWrite } from "../../../../lib/page-write";
 import { answerQuestion } from "../../../estudiante/_erasmo/answer-question";
+import { rememberedDestination } from "../../../estudiante/shell/remembered-destination";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -29,7 +30,13 @@ export const POST = pageWrite(async (request, actor) => {
   const read = await readJsonBody(request, MAX_QUESTION_BYTES);
   if (!read.ok) return json({ error: read.error }, read.status);
   try {
-    const result = await answerQuestion(actor, read.body);
+    const result = await answerQuestion(
+      actor,
+      read.body,
+      undefined,
+      undefined,
+      await rememberedDestination(actor.userId),
+    );
     return result.ok
       ? json(result.reply, 200)
       : json({ error: result.error }, STATUS[result.error]);

@@ -465,7 +465,7 @@ function SidebarContent({
           onOpen={onClose}
           className={cn(
             rowClass(false),
-            "min-h-11 w-full text-left lg:min-h-[34px]",
+            "min-h-11 w-full text-left lg:pointer-fine:min-h-[34px]",
             slim && "justify-center px-0",
           )}
         />

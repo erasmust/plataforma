@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { formatAcademicYear, formatCredits } from "../_home/hero";
+import { TEXT_LINK } from "../_home/ui";
 import type { SavedDocument } from "./documents";
 
 const date = new Intl.DateTimeFormat("es-ES", {
@@ -111,6 +113,11 @@ export function DocumentDetail({
               ? t("behindNewer", { number: item.behind.number })
               : t("behindChanged")}
           </p>
+        ) : null}
+        {item.proposalHref ? (
+          <Link href={item.proposalHref} className={`mt-1 ${TEXT_LINK}`}>
+            {t("openProposal")}
+          </Link>
         ) : null}
         <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-t pt-5">
           {facts.map(({ label, value }) => (

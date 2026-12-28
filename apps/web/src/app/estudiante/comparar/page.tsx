@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
+import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import {
   type ExplorerSearchParams,
   explorerHref,
@@ -64,6 +65,7 @@ export default async function StudentExplorerPage({
         fit={data.fit}
         unread={data.unread}
       />
+      <HomeAnalysisWatcher watched={data.watched} />
       <ExplorerCommands all={all} path={EXPLORER_PATH} />
     </>
   );

@@ -21,6 +21,7 @@ import { Button } from "../../../components/ui/button";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { formatAcademicYear } from "../_home/hero";
+import { watchDeparture } from "../shell/departure";
 import { guardExits, type Leave } from "../shell/exit-guard";
 import { STUDENT_HOME_PATH } from "../shell/navigation";
 import {
@@ -434,6 +435,7 @@ export function OriginCoursesSelector({
       setSaving(true);
       setErrorKind(null);
 
+      const departure = watchDeparture();
       try {
         const response = await accountFetch("/api/estudiante/contexto", {
           method: "PATCH",
@@ -468,11 +470,12 @@ export function OriginCoursesSelector({
         }
         setModal(null);
         releaseExits.current?.();
-        router.push(
-          nextSelection.length > 0
-            ? "/estudiante?asignaturas=guardadas"
-            : "/estudiante?asignaturas=vaciadas",
-        );
+        if (departure.stayed())
+          router.push(
+            nextSelection.length > 0
+              ? "/estudiante?asignaturas=guardadas"
+              : "/estudiante?asignaturas=vaciadas",
+          );
         router.refresh();
       } catch {
         if (dialogRef.current?.open) {
@@ -481,6 +484,8 @@ export function OriginCoursesSelector({
         setModal(null);
         setErrorKind("generic");
         setSaving(false);
+      } finally {
+        departure.stop();
       }
     },
     [initialUpdatedAt, router, saving],

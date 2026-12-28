@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -43,6 +44,8 @@ const LINK = `inline-flex min-h-11 items-center rounded-sm text-sm text-muted-fo
 
 type Notice = {
   text: string;
+  /** Its proposal is still there, though the destination is not. */
+  hasProposal?: boolean;
   /** With `finalist`, among the finalists even if it was not one. */
   undo?: (finalist?: boolean) => Promise<void>;
   /** What `undo` brings back: saved again elsewhere, it has another id. */
@@ -74,7 +77,7 @@ const SIGNED_OUT = "unauthenticated";
 /** What was saved of a destination; a deletion answers with it. */
 type Kept = Pick<SavedItem, "offerId" | "priority" | "notes">;
 type Answer =
-  | { ok: true; interest?: Kept }
+  | { ok: true; interest?: Kept; hasProposal?: boolean }
   /** `lost`: it was sent, and nothing says whether it was done. */
   | { ok: false; error: string; lost?: true };
 
@@ -101,8 +104,13 @@ async function send(
       // Without it, whole, there is nothing sure to bring back.
       const saved = (await response.json().catch(() => null)) as {
         interest?: Kept;
+        hasProposal?: boolean;
       } | null;
-      return { ok: true, interest: saved?.interest };
+      return {
+        ok: true,
+        interest: saved?.interest,
+        hasProposal: saved?.hasProposal === true,
+      };
     }
     if (reportSessionEnded(response)) return { ok: false, error: SIGNED_OUT };
     const answer = (await response.json().catch(() => null)) as {
@@ -288,7 +296,10 @@ export function SavedBoard({
       });
       return;
     }
-    setNotice(typeof done === "function" ? done(answer.interest) : done);
+    setNotice({
+      ...(typeof done === "function" ? done(answer.interest) : done),
+      hasProposal: answer.hasProposal,
+    });
   }
 
   const add = (item: SavedItem, more: object) =>
@@ -428,6 +439,21 @@ export function SavedBoard({
             {notice.error && notices.length > 1
               ? `${notice.name}: ${notice.text}`
               : notice.text}
+            {notice.hasProposal ? (
+              <>
+                {" "}
+                {t.rich("proposalKept", {
+                  link: (chunks) => (
+                    <Link
+                      href="/estudiante/propuestas"
+                      className="rounded-sm font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-background"
+                    >
+                      {chunks}
+                    </Link>
+                  ),
+                })}
+              </>
+            ) : null}
           </span>
           {notice.undo ? (
             <button

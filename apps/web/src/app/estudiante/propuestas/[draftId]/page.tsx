@@ -30,6 +30,7 @@ import {
 import { latestByDestination } from "../../analisis/_motor/list";
 import { loadPlan, planHref } from "../../plan/_plan/load-plan";
 import { outdatedBlocks } from "../../plan/_plan/plan";
+import { RememberDestination } from "../../shell/remember-destination";
 import { draftChecks } from "../_frame/checks";
 import { EditDisclosure } from "../_frame/edit-disclosure";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
@@ -318,6 +319,14 @@ async function Proposal({
         </aside>
       </div>
 
+      {plan.kind === "plan" &&
+      plan.destination.id === draft.destinationInstitutionId &&
+      plan.destination.saved ? (
+        <RememberDestination
+          accountId={actor.userId}
+          destinationId={plan.destination.id}
+        />
+      ) : null}
       <ProposalCommands
         frame={frame}
         draftId={draft.id}

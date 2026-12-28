@@ -3,7 +3,7 @@
 import type { AnalysisStatus } from "@ea/engine";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "../../../components/ui/button";
 import { StatusIcon } from "../_home/status-icon";
 import { watchAnalysis } from "./watch-analysis";
@@ -17,7 +17,9 @@ export function AnalysisProgressWatcher({
 }) {
   const router = useRouter();
   const t = useTranslations("StudentAnalysis");
-  const [checking, setChecking] = useState(false);
+  const [checking, startChecking] = useTransition();
+  // Once it ends this is no longer on the page, so an answer is always this.
+  const [asked, setAsked] = useState(false);
 
   const inProgress = initialStatus === "queued" || initialStatus === "running";
 
@@ -28,17 +30,13 @@ export function AnalysisProgressWatcher({
     );
   }, [analysisId, inProgress, router]);
 
-  useEffect(() => {
-    if (!checking) return;
-    const timer = window.setTimeout(() => setChecking(false), 600);
-    return () => window.clearTimeout(timer);
-  }, [checking]);
-
   if (!inProgress) return null;
 
   function handleManualRefresh() {
-    setChecking(true);
-    router.refresh();
+    startChecking(() => {
+      router.refresh();
+      setAsked(true);
+    });
   }
 
   return (
@@ -55,6 +53,7 @@ export function AnalysisProgressWatcher({
           {t("progressTitle")}
         </span>
         <span className="text-pretty text-muted-foreground">
+          {asked && !checking ? `${t("progressStill")} ` : null}
           {t("progressBody")}
         </span>
       </span>

@@ -453,6 +453,8 @@ export async function answerQuestion(
   input: unknown,
   now: Date = new Date(),
   model: IntentModel | null = intentModel,
+  /** The destination opened last, for when the page speaks of none. */
+  remembered: string | null = null,
 ): Promise<ErasmoResult> {
   if (actor.kind !== "user") return { ok: false, error: "unauthenticated" };
   const decision = authorize(actor, "student.area.enter", GLOBAL_RESOURCE);
@@ -470,6 +472,7 @@ export async function answerQuestion(
     {
       destinationId: at?.destinationId ?? null,
       courseId: at?.courseId ?? null,
+      remembered,
     },
     now,
   );

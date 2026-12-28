@@ -433,7 +433,11 @@ export function isDraftEqualToContext(
     (draft.planCohortId || null) === saved.planCohortId &&
     resolveAcademicYear(draft) === saved.academicYear &&
     draft.period === saved.period &&
-    sameStringList(resolveLanguages(draft), saved.languages) &&
+    // In any order: the form puts the ones it lists first.
+    sameStringList(
+      resolveLanguages(draft).sort(),
+      [...saved.languages].sort(),
+    ) &&
     sameStringList(draft.originCourseIds, saved.originCourseIds)
   );
 }

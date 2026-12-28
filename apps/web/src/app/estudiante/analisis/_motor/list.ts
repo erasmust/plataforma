@@ -3,6 +3,7 @@ import {
   type AnalysisStatus,
   sumExactCredits,
 } from "@ea/engine";
+import { isOutdated, type SavedSelection } from "../../_home/course-result";
 
 /**
  * «Tus análisis» (M6-09, block 5; ficha section 6): one row per destination
@@ -14,6 +15,8 @@ import {
 export type ListStatus =
   | "completado"
   | "a_revisar"
+  /** Computed before the last change of the courses or the profile (D20). */
+  | "anterior"
   | "parcial"
   | "analizando"
   | "fallido"
@@ -36,6 +39,7 @@ export type AnalysisListRow = {
 type Analysis = Pick<
   AnalysisDetailRecord,
   | "id"
+  | "contextId"
   | "destinationInstitutionId"
   | "status"
   | "isPartial"
@@ -52,6 +56,8 @@ export type AnalysisListInput = {
   /** Destinations in study, in the student's order. */
   interests: readonly string[];
   analyses: readonly Analysis[];
+  /** What the student has saved now; null without a profile. */
+  selection: SavedSelection | null;
   institutions: readonly { id: string; name: string; code: string | null }[];
   /**
    * Origin credits each analysis was computed for, by analysis id: only
@@ -61,7 +67,7 @@ export type AnalysisListInput = {
   totals: ReadonlyMap<string, { credits: string; system: string } | null>;
 };
 
-function statusOf(a: Pick<Analysis, "status" | "isPartial">): ListStatus {
+function statusOf(a: Analysis, selection: SavedSelection | null): ListStatus {
   const byStatus: Record<AnalysisStatus, ListStatus> = {
     queued: "analizando",
     running: "analizando",
@@ -70,7 +76,9 @@ function statusOf(a: Pick<Analysis, "status" | "isPartial">): ListStatus {
     completed: "completado",
   };
   const status = byStatus[a.status];
-  return status === "completado" && a.isPartial ? "parcial" : status;
+  if (status !== "completado") return status;
+  if (selection && isOutdated(a, selection)) return "anterior";
+  return a.isPartial ? "parcial" : status;
 }
 
 /** The latest analysis of each destination (newest, then highest id). */
@@ -102,7 +110,7 @@ export function analysisList(input: AnalysisListInput): AnalysisListRow[] {
   return [...study, ...others].map((id): AnalysisListRow => {
     const a = latest.get(id) ?? null;
     const inst = institution.get(id);
-    const status = a ? statusOf(a) : "sin_analisis";
+    const status = a ? statusOf(a, input.selection) : "sin_analisis";
     const withResult = status === "completado" || status === "a_revisar";
     const recommended =
       a && withResult

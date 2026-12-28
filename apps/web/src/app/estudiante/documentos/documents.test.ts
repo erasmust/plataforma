@@ -134,6 +134,17 @@ describe("M6-15 · immutable proposal index", () => {
       items: [],
     });
   });
+  it("opens the proposal of a version only while its draft exists", () => {
+    const own = { ...old, draftId: "draft" };
+    const href = (...drafts: string[]) =>
+      documentIndex(
+        [own],
+        drafts.map((id) => ({ id, updatedAt: new Date(0) })),
+      ).documents[0]?.proposalHref;
+    expect(href("draft")).toBe("/estudiante/propuestas/draft");
+    expect(href("another")).toBeNull();
+    expect(href()).toBeNull();
+  });
   it("keeps historical labels and filenames when an institution changes name", () => {
     const before = documentIndex([old]).documents[0]?.filename;
     const v = version(

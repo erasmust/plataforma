@@ -15,7 +15,7 @@ import { institutionsWithDegrees } from "./welcome-model";
  * Inicio. `/estudiante` and `/estudiante/contexto` draw it where they are, so
  * there is no redirect to loop on and every link keeps its address.
  */
-export async function StudentWelcome() {
+export async function StudentWelcome({ accountId }: { accountId: string }) {
   const [options, t, tWelcome] = await Promise.all([
     loadProfileOptions(),
     getTranslations("StudentContext"),
@@ -42,6 +42,7 @@ export async function StudentWelcome() {
         </header>
       ) : (
         <WelcomeForm
+          accountId={accountId}
           institutions={institutions}
           degrees={options.degrees}
           studyPlans={options.studyPlans}

@@ -520,6 +520,13 @@ describe("student home: state and next step", () => {
 
   it("goes to the other destinations while the one in focus is running", () => {
     // Łódź is being analysed: nothing to do on it but wait.
+    // The one opened last, unless the address or the saved ones say otherwise.
+    const focus = (query: HomeSources["query"]) =>
+      buildStudentHome(sources({ query })).focus.destinationId;
+    expect(focus({ remembered: "lo" })).toBe("lo");
+    expect(focus({ destinationId: "br", remembered: "lo" })).toBe("br");
+    expect(focus({ remembered: "not-saved" })).toBe("bo");
+
     const waiting = sources({ query: { destinationId: "lo" } });
     expect(buildStudentHome(waiting).nextStep).toEqual({
       rule: "revisar_guia_cambiada",
@@ -889,6 +896,29 @@ describe("student home: state and next step", () => {
         createdAt: "2026-12-03T11:00:00.000Z",
       },
     ]);
+    expect(buildStudentHome(versioned)).toMatchObject({
+      proposals: [
+        {
+          destinationId: "bo",
+          draftId: "dr1",
+          version: 1,
+          hasUnversionedChanges: false,
+        },
+      ],
+      otherProposals: 0,
+    });
+    // Its destination was taken out: the menu has none, the home counts it.
+    const removed = {
+      ...versioned,
+      interests: sources().interests.filter(
+        (i) => i.destinationInstitutionId === "dr",
+      ),
+    };
+    expect(buildStudentHome(removed)).toMatchObject({
+      proposal: null,
+      proposals: [],
+      otherProposals: 1,
+    });
     expect(buildStudentHome(versioned).nextStep).toEqual({
       rule: "propuesta_al_dia",
       destinationId: "bo",

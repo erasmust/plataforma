@@ -141,6 +141,10 @@ async function storedProfile(page: Page) {
   ).context;
 }
 
+/** What this tab, or this browser, keeps. */
+const kept = (page: Page, storage: "localStorage" | "sessionStorage") =>
+  page.evaluate((name) => JSON.stringify({ ...window[name] }), storage);
+
 /** Axe, no sideways scroll and 44 px targets, in both themes. */
 async function checkScreen(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -275,13 +279,15 @@ for (const { name, ...viewport } of VIEWPORTS) {
       await expect(course(page, 0)).toBeChecked();
       await expect(course(page, 1)).toBeChecked();
 
-      // Nothing is stored until the end, on the server or in the browser.
+      // Until the end the answers are only in this tab: a reload keeps them.
       expect(await storedProfile(page)).toBeNull();
-      expect(
-        await page.evaluate(() =>
-          JSON.stringify({ ...localStorage, ...sessionStorage }),
-        ),
-      ).not.toContain(degreeId);
+      expect(await kept(page, "localStorage")).not.toContain(degreeId);
+      expect(await kept(page, "sessionStorage")).toContain(degreeId);
+      await page.reload();
+      await expect(title(page, "¿Qué quieres cursar fuera?")).toBeVisible();
+      await expect(course(page, 0)).toBeChecked();
+      await expect(course(page, 1)).toBeChecked();
+      await expect(ticket(page)).toContainText("1.er semestre, 2029/30");
 
       // A failure keeps the answers and the same button saves them.
       let failures = 1;
@@ -313,6 +319,9 @@ for (const { name, ...viewport } of VIEWPORTS) {
         languages: ["Inglés"],
         originCourseIds: [courseIds[0], courseIds[1]],
       });
+
+      expect(await kept(page, "sessionStorage")).not.toContain(degreeId);
+      expect(await kept(page, "localStorage")).not.toContain(degreeId);
 
       // The welcome is over: neither Back nor its address bring it again.
       await page.goBack();
@@ -689,9 +698,29 @@ test("a profile created in another tab is not overwritten", async ({
   await expect(title(page, "Tu perfil está guardado")).toBeVisible();
 });
 
+test("the answers of the welcome go with the session", async ({ page }) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Segundo semestre" }).check();
+  await page.reload();
+  await expect(title(page, "¿Cuándo te ves fuera?")).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Segundo semestre" }),
+  ).toBeChecked();
+  expect(await kept(page, "sessionStorage")).toContain(degreeId);
+
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expectPath(page, "/entrar");
+  expect(await kept(page, "sessionStorage")).not.toContain(degreeId);
+  await signUpAndVerify(page, newEmail());
+  await page.goto("/estudiante?paso=cuando");
+  await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+});
+
 test("other addresses are not taken over by the welcome", async ({ page }) => {
   await signUpAndVerify(page, newEmail());
-  // An address cannot skip the questions, and a reload starts them again.
+  // An address cannot skip the questions.
   await page.goto("/estudiante?paso=asignaturas");
   await expect(title(page, "¿Dónde estudias?")).toBeVisible();
   await expect(page).toHaveURL(/\?paso=universidad$/);

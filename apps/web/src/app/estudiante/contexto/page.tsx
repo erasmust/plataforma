@@ -25,7 +25,7 @@ export default async function StudentContextPage() {
 
   const contextResult = await getStudentContext(actor);
   const existing = contextResult.ok ? contextResult.context : null;
-  if (!existing) return <StudentWelcome />;
+  if (!existing) return <StudentWelcome accountId={actor.userId} />;
 
   const { institutions, degrees, studyPlans, planCohorts } =
     await loadProfileOptions();
