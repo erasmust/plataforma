@@ -1052,6 +1052,42 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     await expect(brno).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("an old undo does not bring back what another tab has replaced", async ({
+    page,
+  }) => {
+    await open(page);
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    await expect(undo(page)).toBeVisible();
+    // Another tab saves it again, with another note.
+    const other = await page.context().newPage();
+    await other.goto(COMPARISON_PATH);
+    const before = (await interests(other)).map(({ id }) => id);
+    const again = bookmark(other, "Brno").first();
+    await again.click();
+    await expect(again).toHaveAttribute("aria-pressed", "true");
+    const saved = (await interests(other)).find(
+      ({ id }) => !before.includes(id),
+    );
+    await patch(other, saved?.id ?? "", { notes: "La más reciente" });
+    // A change of another destination draws this tab again.
+    await bookmark(page, "Bolonia").first().click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    await expect(brno).toBeEnabled();
+    await page.route(ONE, async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    await brno.click();
+    await expect(
+      page.getByText(/No hemos podido confirmar si Brno.+ sigue en/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Deshacer: Brno/ }),
+    ).toHaveCount(0);
+  });
+
   test("without a connection the page and what it can undo stay", async ({
     page,
     context,

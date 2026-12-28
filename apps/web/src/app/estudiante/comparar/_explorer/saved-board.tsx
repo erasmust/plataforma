@@ -40,6 +40,8 @@ type Notice = {
   text: string;
   /** With `finalist`, among the finalists even if it was not one. */
   undo?: (finalist?: boolean) => Promise<void>;
+  /** What `undo` brings back: saved again elsewhere, it has another id. */
+  removedId?: string | null;
   error?: boolean;
 };
 /** Where a change is: on its way, or answered and not on screen yet. */
@@ -215,7 +217,12 @@ export function SavedBoard({
 
   /** What was told of a destination, if it can still be undone. */
   const undoable = (item: SavedItem) =>
-    notices.find((notice) => notice.id === item.id && notice.undo);
+    notices.find(
+      (notice) =>
+        notice.id === item.id &&
+        notice.undo &&
+        (!item.interestId || item.interestId === notice.removedId),
+    );
 
   async function run(
     item: SavedItem,
@@ -323,6 +330,7 @@ export function SavedBoard({
 
   const removed = (item: SavedItem): Notice => ({
     text: t("removed", { name: item.name }),
+    removedId: item.interestId,
     undo: (finalist) => restore(item, finalist),
   });
 
