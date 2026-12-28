@@ -88,6 +88,14 @@ export function handleJob<P extends JobPayload>(
   };
 }
 
+/**
+ * Somebody waits in the web for a job to be queued: a limit for PostgreSQL to
+ * run each statement and, if it does not even answer, for this side to give
+ * up. The worker has none, as in `@ea/db`. An error here does not say whether
+ * the job got in, so the caller must be able to queue the same payload again.
+ */
+const REQUEST_WAITS = { statement_timeout: 20_000, query_timeout: 25_000 };
+
 let boss: PgBoss | undefined;
 let starting: Promise<PgBoss> | undefined;
 const knownQueues = new Set<string>();
@@ -129,6 +137,8 @@ export async function getBoss(): Promise<PgBoss> {
       persistWarnings: false,
       registerInstance: false,
       max: 4,
+      // Next.js sets NEXT_RUNTIME in the web server and nobody else does.
+      ...(process.env.NEXT_RUNTIME ? REQUEST_WAITS : {}),
     });
     instance.on("error", logBossError);
     await instance.start();
