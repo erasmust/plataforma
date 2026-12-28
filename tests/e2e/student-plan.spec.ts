@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
+import { listDestinationAnalyses } from "@ea/engine";
 import { loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
 import {
@@ -286,7 +287,7 @@ test.describe("study plan (M6-25)", () => {
     page,
   }) => {
     const email = await openPlan(page);
-    const { actor } = await bolognaDraft(email);
+    const { actor, draft } = await bolognaDraft(email);
     const current = await getStudentContext(actor);
     if (!current.ok || !current.context) throw new Error("context");
     const c = current.context;
@@ -324,7 +325,25 @@ test.describe("study plan (M6-25)", () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole("link", { name: "Ver mi propuesta" }).click();
+    // Nor does the analysis offer its blocks any more.
+    const analyses = await listDestinationAnalyses(actor);
+    const old = analyses.ok
+      ? analyses.analyses.find(
+          (a) => a.destinationInstitutionId === draft.destinationInstitutionId,
+        )
+      : undefined;
+    const block = old?.blocks.find((b) => b.status === "condicional");
+    if (!old || !block) throw new Error("analysis");
+    await page.goto(`/estudiante/analisis/${old.id}?bloque=${block.id}`);
+    await expect(
+      page.getByText(/^Este análisis es anterior a tu selección/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Añadir a mi propuesta" }),
+    ).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    await page.goto(`/estudiante/propuestas/${draft.id}`);
     const rows = page
       .getByRole("article", { name: "Tu propuesta" })
       .getByRole("table")
