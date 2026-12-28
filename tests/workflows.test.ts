@@ -108,10 +108,12 @@ describe("Workflow safeguards (S-25)", () => {
     expect(job).not.toHaveProperty("if");
     expect(job).not.toHaveProperty("needs");
     expect(job).not.toHaveProperty("continue-on-error");
+    expect(job).not.toHaveProperty("defaults");
     return job.steps.flatMap((step) => {
       if (step.uses?.startsWith("actions/upload-artifact@")) return [];
       expect(step).not.toHaveProperty("if");
       expect(step).not.toHaveProperty("continue-on-error");
+      expect(step).not.toHaveProperty("shell");
       return step.run ? [step.run] : [];
     });
   }
@@ -119,6 +121,7 @@ describe("Workflow safeguards (S-25)", () => {
   it("ci always runs every check on the required events", () => {
     const flow = readWorkflow("ci.yml");
     expect(flow.name).toBe("ci");
+    expect(flow).not.toHaveProperty("defaults");
     expect(flow.on).toStrictEqual({
       pull_request: null,
       push: { branches: ["main"] },
@@ -129,6 +132,7 @@ describe("Workflow safeguards (S-25)", () => {
         "pnpm typecheck",
         "pnpm check:boundaries",
         "pnpm test",
+        "pnpm db:migrate",
         "pnpm test:integration",
         "pnpm build",
       ]),
@@ -146,6 +150,11 @@ describe("Workflow safeguards (S-25)", () => {
   it("the required ci check only passes when every job succeeds", () => {
     const { ci, ...others } = readWorkflow("ci.yml").jobs;
     const [step] = ci.steps;
+    // Only one job may carry the name of the required check.
+    expect(Object.values(others).map((job) => job.name)).toEqual([
+      "checks",
+      `e2e (${expression("matrix.shard")})`,
+    ]);
     // Without always(), a failed job would skip this one, and GitHub accepts
     // a skipped required check.
     expect(ci).toStrictEqual({
