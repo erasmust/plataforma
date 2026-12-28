@@ -1,3 +1,5 @@
+import { isSessionEnded } from "../../../lib/session-ended";
+
 /**
  * Leaving a page of the student area with unsaved changes (M6-13). While a page
  * holds the guard, every way out asks first: links, commands that navigate on
@@ -72,13 +74,18 @@ export function guardExits({
 }): () => void {
   const controller = new AbortController();
   const { signal } = controller;
+  // With the session ended the page is hidden, and so would be its question:
+  // it stays as it is, and only the notice on top offers ways out.
+  const askIfShown: typeof ask = (leave, opener) => {
+    if (!isSessionEnded()) ask(leave, opener);
+  };
 
   // On the way down, before Next's Link sees the click: it ignores a prevented
   // one, so a drawer stays open and the focus can return to the link.
   window.addEventListener(
     "click",
     (event) => {
-      if (!(event.target instanceof Element)) return;
+      if (isSessionEnded() || !(event.target instanceof Element)) return;
       const source = event.target.closest<HTMLElement>("a[href], button");
       if (!source) return;
       let leave: Leave;
@@ -99,7 +106,7 @@ export function guardExits({
     EXIT_REQUEST,
     (event) => {
       event.preventDefault();
-      ask((event as CustomEvent<Leave>).detail);
+      askIfShown((event as CustomEvent<Leave>).detail);
     },
     { signal },
   );
@@ -127,7 +134,7 @@ export function guardExits({
         if (!sameDocument || isSamePage(window.location.href, url ?? ""))
           return;
         event.preventDefault();
-        ask(() => {
+        askIfShown(() => {
           const { committed, finished } = navigation.traverseTo(key);
           // The entry may be gone by then.
           finished?.catch(() => {});

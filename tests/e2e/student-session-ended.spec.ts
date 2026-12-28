@@ -532,3 +532,65 @@ test("versions of a proposal: save, recover, delete the draft and create another
     "/estudiante/propuestas",
   );
 });
+
+test("unsaved courses: the notice stays usable, Back waits and another account takes nothing", async ({
+  page,
+  browser,
+}) => {
+  const email = await demoStudent(page);
+  const other = await otherStudent(browser);
+  const statistics = page.getByRole("checkbox", { name: /Estadística II/ });
+  async function endWhileSaving() {
+    await page.goto("/estudiante/plan");
+    await page
+      .getByRole("navigation", { name: "Principal" })
+      .getByRole("link", { name: "Asignaturas", exact: true })
+      .click();
+    await expectPath(page, "/estudiante/asignaturas");
+    await statistics.press("Space");
+    await expect(statistics).not.toBeChecked();
+    const cookies = await page.context().cookies();
+    await page.context().clearCookies();
+    await page.getByRole("button", { name: "Guardar selección" }).click();
+    await expectHidden(page);
+    return cookies;
+  }
+
+  const cookies = await endWhileSaving();
+  // Back does not leave, nor does it open a question nobody can see.
+  await page.evaluate(() => window.history.back());
+  await expectHidden(page);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.context().addCookies(cookies);
+  await resume(page).click();
+  await expect(main(page)).toBeVisible();
+  await expectPath(page, "/estudiante/asignaturas");
+  await expect(statistics).not.toBeChecked();
+
+  // The browser itself asks before the edit is lost.
+  await page.context().clearCookies();
+  await page.getByRole("button", { name: "Guardar selección" }).click();
+  await expectHidden(page);
+  const asked = page.waitForEvent("dialog");
+  const link = notice(page).getByRole("link", { name: /^Entrar aquí/ });
+  await Promise.all([
+    asked.then((dialog) => {
+      expect(dialog.type()).toBe("beforeunload");
+      return dialog.accept();
+    }),
+    link.click(),
+  ]);
+  await expectPath(page, "/entrar");
+  await fillSignIn(page, email);
+  await expectPath(page, "/estudiante/asignaturas");
+  await expect(statistics).toBeChecked();
+
+  // The edit is thrown away without a question for another account.
+  await endWhileSaving();
+  await page.context().addCookies(other.cookies);
+  await resume(page).click();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(main(page)).toBeVisible();
+  await expect(statistics).toBeChecked();
+  await other.close();
+});
