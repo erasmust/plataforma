@@ -164,22 +164,23 @@ describe("database pool error recovery", () => {
 describe("a database that stops answering", () => {
   const databaseUrl = process.env.DATABASE_URL ?? "";
   /** Those of the web, shorter. */
-  const waits = { connect: 1_000, statement: 600, answer: 300 };
+  const waits = { connect: 1_000, statement: 1_000, answer: 300 };
   const PLACES = 10;
 
-  it("lets two statements sent together to a transaction take their time each", async () => {
+  it("lets several statements sent together to a transaction take their time each", async () => {
     vi.spyOn(process, "emitWarning").mockImplementation(() => {});
     const pool = createPool(databaseUrl, waits);
     try {
-      // 1,000 ms in all, over the 900 that one statement may take.
+      // 1,500 ms in all, over the 1,300 that one statement may take.
       await expect(
         createDb(pool).transaction((tx) =>
           Promise.all([
             tx.execute("SELECT pg_sleep(0.5)"),
             tx.execute("SELECT pg_sleep(0.5)"),
+            tx.execute("SELECT pg_sleep(0.5)"),
           ]),
         ),
-      ).resolves.toHaveLength(2);
+      ).resolves.toHaveLength(3);
       // PostgreSQL itself cancels the one that takes too long.
       await expect(pool.query("SELECT pg_sleep(5)")).rejects.toMatchObject({
         code: "57014",
