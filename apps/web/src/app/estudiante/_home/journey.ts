@@ -53,7 +53,8 @@ function analysisStage(
 function proposalStage(home: StudentHome) {
   const p = home.proposal;
   const version = p?.versions.at(-1)?.versionNumber ?? null;
-  if (!p || (p.blockCount === 0 && version === null))
+  // An empty draft cannot be saved, even if an earlier version was.
+  if (!p || p.blockCount === 0)
     return { state: "sin_empezar", version } as const;
   if (version === null) return { state: "borrador", version } as const;
   return {

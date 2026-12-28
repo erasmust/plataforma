@@ -424,3 +424,16 @@ describe("an analysis whose guides changed", () => {
       expect(todoItems(h)).toEqual([]);
     });
 });
+
+describe("a draft emptied after saving it", () => {
+  it("has to be prepared again, not saved", () => {
+    const h = home({
+      analyses: [analysis(each("recomendada", "recomendada", "recomendada"))],
+      drafts: draft([]),
+      versions: version("2026-12-02T12:00:00Z"),
+    });
+    expect(h.nextStep).toMatchObject({ rule: "crear_borrador", draftId: "dr" });
+    expect(missing(h)).toEqual(["propuesta"]);
+    expect(suggestions(h)).toEqual([]);
+  });
+});
