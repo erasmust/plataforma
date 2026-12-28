@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isEnglish, sharesLanguage } from "../../languages";
 import { type GuidesInput, guidesView, periodFits } from "./guides";
 import { type RulesInput, rulesView } from "./rules";
 
@@ -96,6 +97,36 @@ describe("guides (M6-25)", () => {
     expect(fits(["Italian", "to be confirmed"], ["Inglés"])).toBe(
       "sin_equivalencia",
     );
+  });
+
+  it("takes a phrase it does not fully understand, or a loose code, as unknown", () => {
+    const fits = (guide: string, own: string) => sharesLanguage([guide], [own]);
+    // Country codes that are also the code of another language.
+    expect(fits("SE", "Sueco")).toBeNull();
+    expect(fits("SI", "Esloveno")).toBeNull();
+    expect(fits("EE", "Estonio")).toBeNull();
+    expect(fits("BR", "Portugués")).toBeNull();
+    expect(fits("NO", "Inglés")).toBeNull();
+    // One language with two codes, and codes that leave no doubt.
+    expect(fits("YI", "Yiddish")).toBe(true);
+    expect(fits("SV", "Sueco")).toBe(true);
+    expect(fits("IT", "Inglés")).toBe(false);
+    // A «no» in the phrase, or anything else, is never a «yes».
+    for (const phrase of [
+      "No se imparte en inglés",
+      "Not English",
+      "No inglés",
+      "English, to be confirmed",
+    ]) {
+      expect(fits(phrase, "Inglés")).toBeNull();
+      expect(fits(phrase, "Francés")).toBeNull();
+      expect(isEnglish(phrase)).toBe(false);
+    }
+    expect(fits("Not English", "not english")).toBe(true);
+    // How well it is spoken does not make it another language.
+    expect(fits("English", "Inglés nativo")).toBe(true);
+    expect(fits("Italian", "Inglés (lengua materna)")).toBe(false);
+    expect(isEnglish("English (B2 level)")).toBe(true);
   });
 
   it("does not guess what the guide or the student leave open", () => {

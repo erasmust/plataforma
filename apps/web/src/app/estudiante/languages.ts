@@ -19,7 +19,10 @@ function names(): Map<string, string> {
     ["castilian", "es"],
   ]);
   const letters = [..."abcdefghijklmnopqrstuvwxyz"];
-  const codes = letters.flatMap((a) => letters.map((b) => a + b));
+  const codes = letters
+    .flatMap((a) => letters.map((b) => a + b))
+    // One code for each language: «ji» is an old one of «yi».
+    .filter((code) => Intl.getCanonicalLocales(code)[0] === code);
   const add = (locale: string, of: readonly string[]) => {
     const display = new Intl.DisplayNames(locale, {
       type: "language",
@@ -37,22 +40,34 @@ function names(): Map<string, string> {
 }
 
 /** Words around a language that do not name another: «B2», «nivel», «y». */
-const FILLER = /^(?:[abc][12]|nivel|level|y|e|o|and|or)$/;
+const FILLER =
+  /^(?:[abc][12]|nivel|level|y|e|o|and|or|idiomas?|languages?|lengua|materna|nativ[oa]|native|bilingue|bilingual)$/;
 
+/**
+ * Codes that, alone, are read as a language and not as a country: «SE» may be
+ * Sweden and not Northern Sami, so the others confirm a match but never deny it.
+ */
+const CLEAR_CODES = new Set(
+  "es en fr de it pt nl pl sv da fi cs hu ro el".split(" "),
+);
+
+/**
+ * The languages a text names. With a word that is not understood, which may
+ * be a «not», it names none; `complete` is whether it can also deny a match.
+ */
 function read(value: string): { codes: Set<string>; complete: boolean } {
   const text = plain(value);
   const codes = new Set<string>();
   // A bare code counts only alone: «no» or «es» are also words.
   if (/^[a-z]{2}$/.test(text) && [...names().values()].includes(text))
-    return { codes: codes.add(text), complete: true };
-  let complete = true;
+    return { codes: codes.add(text), complete: CLEAR_CODES.has(text) };
   for (const word of text.split(/[^\p{L}\p{N}]+/u)) {
     if (!word || FILLER.test(word)) continue;
     const code = /^(?:ingl|engl)/.test(word) ? "en" : names().get(word);
-    if (code) codes.add(code);
-    else complete = false;
+    if (!code) return { codes: new Set(), complete: false };
+    codes.add(code);
   }
-  return { codes, complete };
+  return { codes, complete: codes.size > 0 };
 }
 
 export const isEnglish = (value: string) => read(value).codes.has("en");
@@ -73,7 +88,5 @@ export function sharesLanguage(
     theirs.some((l) => [...l.codes].some((code) => spoken.has(code)))
   )
     return true;
-  return [...theirs, ...mine].every((l) => l.complete && l.codes.size > 0)
-    ? false
-    : null;
+  return [...theirs, ...mine].every((l) => l.complete) ? false : null;
 }
