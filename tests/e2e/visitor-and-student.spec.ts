@@ -84,6 +84,34 @@ test("an unverified user cannot sign in, with a generic message", async ({
   await expect(alert).toHaveText(message);
 });
 
+test("signing up looks the same whether or not the address had an account", async ({
+  page,
+}) => {
+  const confirmed = newEmail();
+  await signUpAndVerify(page, confirmed);
+  await signOut(page);
+  const pending = newEmail();
+  await signUp(page, pending);
+
+  // Where it ends and everything it says, with the way back it offers.
+  const seen = async (email: string) => {
+    await signUp(page, email);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    return {
+      url: page.url(),
+      title: await page.title(),
+      main: await page.locator("main").ariaSnapshot(),
+    };
+  };
+  const unknown = await seen(newEmail());
+  expect(unknown.main).toContain("Si el correo no tenía cuenta");
+  expect(await seen(pending)).toEqual(unknown);
+  expect(await seen(confirmed)).toEqual(unknown);
+  // It has not signed anyone in either.
+  await page.goto("/estudiante");
+  await expectPath(page, "/entrar");
+});
+
 test("a confirmation link that does not work says how to get another", async ({
   page,
 }) => {
