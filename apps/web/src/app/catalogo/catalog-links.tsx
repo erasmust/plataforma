@@ -17,7 +17,11 @@ export function CatalogLinks({
   items,
 }: {
   kind: "institutions" | "degrees";
-  items: readonly { href: string; name: string }[];
+  items: readonly {
+    href: string;
+    name: string;
+    description?: string;
+  }[];
 }) {
   const t = useTranslations("PublicCatalog");
   const [query, setQuery] = useState("");
@@ -53,13 +57,22 @@ export function CatalogLinks({
         </p>
       ) : visible.length ? (
         <ul className="divide-y border-y">
-          {visible.map(({ href, name }) => (
+          {visible.map(({ href, name, description }) => (
             <li key={href}>
               <Link
                 href={href}
                 className="group flex min-h-14 items-center justify-between gap-4 rounded-md px-3 py-3 font-semibold wrap-anywhere hover:bg-stone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
-                {name}
+                {description ? (
+                  <span className="min-w-0">
+                    {name}
+                    <span className="block text-sm font-normal text-muted-foreground">
+                      {description}
+                    </span>
+                  </span>
+                ) : (
+                  name
+                )}
                 <span
                   aria-hidden="true"
                   className="shrink-0 text-accent-text transition-transform motion-safe:group-hover:translate-x-0.5"
