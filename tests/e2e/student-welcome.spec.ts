@@ -6,6 +6,7 @@ import { expect, type Page } from "@playwright/test";
 import pg from "pg";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
+  chooseWelcomeUniversity,
   expectPath,
   newEmail,
   signUpAndVerify,
@@ -32,6 +33,7 @@ let suffix: string;
 let institutionId: string;
 let degreeId: string;
 let otherDegreeId: string;
+let studyPlanId: string;
 let courseIds: string[];
 
 const COURSES = [
@@ -58,6 +60,19 @@ test.beforeAll(async () => {
     country: "ES",
     website: REGISTRY_URL,
   });
+  // A second university, so the welcome asks for it, also on its own.
+  const neighbourId = await saveRecord("institution", {
+    code: `WV-${suffix}`,
+    name: `Universidad Vecina ${suffix}`,
+    country: "ES",
+    website: REGISTRY_URL,
+  });
+  await saveRecord("degree", {
+    institutionId: neighbourId,
+    centreId: null,
+    name: `Grado Vecino ${suffix}`,
+    level: "grado",
+  });
   const degree = (name: string) =>
     saveRecord("degree", {
       institutionId,
@@ -67,7 +82,7 @@ test.beforeAll(async () => {
     });
   degreeId = await degree("Grado Con Asignaturas");
   otherDegreeId = await degree("Grado Sin Asignaturas");
-  const studyPlanId = await saveRecord("studyPlan", {
+  studyPlanId = await saveRecord("studyPlan", {
     degreeId,
     code: `P-${suffix}`,
     validFrom: "2024-09-01",
@@ -104,11 +119,7 @@ const course = (page: Page, index: number) =>
   page.getByRole("checkbox", { name: new RegExp(`W${index}-${suffix}`) });
 
 async function chooseStudies(page: Page, degree = "Grado Con Asignaturas") {
-  await page
-    .getByRole("radio", {
-      name: new RegExp(`Universidad Bienvenida ${suffix}`),
-    })
-    .check();
+  await chooseWelcomeUniversity(page, `Universidad Bienvenida ${suffix}`);
   await button(page, "Continuar").click();
   await page
     .getByRole("radio", { name: new RegExp(`${degree} ${suffix}`) })
@@ -116,6 +127,11 @@ async function chooseStudies(page: Page, degree = "Grado Con Asignaturas") {
   await button(page, "Continuar").click();
   await expect(title(page, "¿Cuándo te ves fuera?")).toBeFocused();
 }
+
+const chooseNeighbour = (page: Page) =>
+  page
+    .getByRole("radio", { name: new RegExp(`Universidad Vecina ${suffix}`) })
+    .click();
 
 async function storedProfile(page: Page) {
   const response = await page.request.get(PROFILE_API);
@@ -194,7 +210,7 @@ for (const { name, ...viewport } of VIEWPORTS) {
       await page.getByRole("radio", { name: "Otro curso" }).check();
       await page.getByLabel("¿Qué curso académico?").fill("2029-30");
       await page.getByRole("checkbox", { name: "Inglés" }).check();
-      await expect(ticket(page)).toContainText("Primer semestre, 2029/30");
+      await expect(ticket(page)).toContainText("1.er semestre, 2029/30");
       await checkScreen(page);
       if (name === "desktop") {
         await captureJourneyEvidence(page, testInfo, "student-welcome-when");
@@ -216,7 +232,16 @@ for (const { name, ...viewport } of VIEWPORTS) {
       await expect(page.getByText("Paso 3 de 3")).toBeVisible();
       await course(page, 0).check();
       await course(page, 1).check();
-      await expect(ticket(page)).toContainText("10,5 ECTS");
+      await expect(ticket(page)).toContainText(/Créditos10,5$/);
+      // The guide is from another year: the row says it and links to it.
+      await expect(
+        page.getByText(`W0-${suffix} · 3.º curso · guía de 2026/27`),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", {
+          name: /^Ver la guía de Redes ficticias, curso 2026\/27/,
+        }),
+      ).toHaveAttribute("href", /^https:\/\/example\.test\//);
       // Credits of another system stay apart.
       await course(page, 2).check();
       await expect(ticket(page)).toContainText("10,5 ECTS");
@@ -320,6 +345,8 @@ test("the welcome works with the keyboard alone, without motion", async ({
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signUpAndVerify(page, newEmail());
+  const search = page.getByRole("searchbox", { name: "Buscar universidad" });
+  if (await search.isVisible()) await search.fill(`Bienvenida ${suffix}`);
   await page
     .getByRole("radio", {
       name: new RegExp(`Universidad Bienvenida ${suffix}`),
@@ -381,6 +408,142 @@ test("changing the degree drops the courses it does not have, and says it", asyn
   });
 });
 
+test("clearing answers is asked first, and cancelling keeps them", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await button(page, "Continuar").click();
+  await course(page, 0).check();
+  await button(page, "Atrás").click();
+  await button(page, "Atrás").click();
+  await page
+    .getByLabel("Plan de estudios (opcional)")
+    .selectOption(studyPlanId);
+
+  const degreeDialog = page.getByRole("dialog", {
+    name: "Cambiar de titulación",
+  });
+  const chosen = page.getByRole("radio", { name: /Grado Con Asignaturas/ });
+  await chosen.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(degreeDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(degreeDialog).toBeHidden();
+  await expect(chosen).toBeChecked();
+  await expect(chosen).toBeFocused();
+  await expect(page.getByLabel("Plan de estudios (opcional)")).toHaveValue(
+    studyPlanId,
+  );
+
+  await button(page, "No es mi universidad").click();
+  // The question is the university: the ticket waits for the answer.
+  await expect(ticket(page)).not.toContainText(suffix);
+  await expect(ticket(page)).toContainText("Tu universidad");
+  const search = page.getByRole("searchbox", { name: "Buscar universidad" });
+  if (await search.isVisible()) await search.fill(suffix);
+  const dialog = page.getByRole("dialog", { name: "Cambiar de universidad" });
+  const university = page.getByRole("radio", {
+    name: new RegExp(`Universidad Bienvenida ${suffix}`),
+  });
+  await university.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog).toContainText("la asignatura seleccionada");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(university).toBeChecked();
+  await expect(university).toBeFocused();
+  await button(page, "Continuar").click();
+  await expect(chosen).toBeChecked();
+
+  await button(page, "No es mi universidad").click();
+  await chooseNeighbour(page);
+  await dialog.getByRole("button", { name: "Cambiar universidad" }).click();
+  await button(page, "Continuar").click();
+  await expect(title(page, "¿Es este tu grado?")).toBeVisible();
+  await expect(ticket(page)).toContainText(`Grado Vecino ${suffix}`);
+});
+
+test("while the courses are not checked again, the ticket does not count them", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await button(page, "Continuar").click();
+  await course(page, 0).check();
+  await button(page, "Atrás").click();
+  await page.getByRole("radio", { name: "Otro curso" }).check();
+  await page.getByLabel("¿Qué curso académico?").fill("2029-30");
+  await expect(ticket(page)).toContainText("AsignaturasPor comprobar");
+  await page.route(`**${COURSES_API}?**`, (route) => route.abort());
+  await button(page, "Continuar").click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "No hemos podido cargar las asignaturas",
+  );
+  await expect(ticket(page)).toContainText("CréditosPor comprobar");
+  await expect(button(page, "Lo haré luego")).toBeVisible();
+  // Nothing was lost: they count again with the catalogue.
+  await page.unroute(`**${COURSES_API}?**`);
+  await button(page, "Volver a intentarlo").click();
+  await expect(course(page, 0)).toBeChecked();
+  await expect(ticket(page)).toContainText(/Asignaturas1Créditos6$/);
+});
+
+test("a long list grows with a button and stops at 60 courses", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await page.route(`**${COURSES_API}?**`, (route) =>
+    route.fulfill({
+      json: {
+        courses: Array.from({ length: 61 }, (_, index) => ({
+          courseId: randomUUID(),
+          editionId: randomUUID(),
+          code: `L${index + 1}`,
+          title: `Asignatura larga ${index + 1}`,
+          yearOfStudy: null,
+          character: null,
+          academicYear: "2026-27",
+          creditsValue: "6",
+          creditsSystem: "ECTS",
+          periodRaw: null,
+          periodNormalized: "desconocido",
+          languages: [],
+          sourceUrl: null,
+          capturedAt: null,
+        })),
+      },
+    }),
+  );
+  await button(page, "Continuar").click();
+  const rows = page.locator("main").getByRole("checkbox");
+  await expect(rows).toHaveCount(6);
+  await page.getByRole("button", { name: "Ver más (6 de 61)" }).click();
+  await expect(rows).toHaveCount(18);
+  await expect(rows.nth(6)).toBeFocused();
+  const more = page.getByRole("button", { name: /^Ver más/ });
+  while (await more.isVisible()) await more.click();
+  await expect(rows).toHaveCount(61);
+  for (let index = 0; index < 60; index++) await rows.nth(index).check();
+  await expect(
+    page.getByText("Has llegado al máximo de 60 asignaturas."),
+  ).toBeVisible();
+  await expect(rows.nth(60)).toBeDisabled();
+  await checkScreen(page);
+  await rows.nth(0).uncheck();
+  await expect(rows.nth(60)).toBeEnabled();
+});
+
+test("an address cannot claim that a profile was deleted", async ({ page }) => {
+  await signUpAndVerify(page, newEmail());
+  await page.goto("/estudiante?perfil=borrado");
+  await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+  await expect(page.getByText("Hemos borrado tu perfil.")).toHaveCount(0);
+});
+
 test("courses that do not load can be asked again", async ({ page }) => {
   await signUpAndVerify(page, newEmail());
   await chooseStudies(page);
@@ -434,6 +597,9 @@ test("other addresses are not taken over by the welcome", async ({ page }) => {
   await signUpAndVerify(page, newEmail());
   // An address cannot skip the questions, and a reload starts them again.
   await page.goto("/estudiante?paso=asignaturas");
+  await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+  await expect(page).toHaveURL(/\?paso=universidad$/);
+  await chooseWelcomeUniversity(page, `Universidad Bienvenida ${suffix}`);
   await expect(title(page, "¿Dónde estudias?")).toBeVisible();
   await page.goto("/estudiante/contexto");
   await expect(title(page, "¿Dónde estudias?")).toBeVisible();
