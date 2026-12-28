@@ -1,7 +1,6 @@
 import {
   listCourseSummariesByIds,
   listOriginCatalogCoursesForStudyPlans,
-  listPlanCourses,
 } from "@ea/catalog";
 import { getPublicDegree, listStudyPlanLabels } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
@@ -10,6 +9,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
+import { planMembership } from "../_home/plan-membership";
 import {
   toSelectableCourse,
   type UnavailableSelectedCourse,
@@ -115,11 +115,11 @@ export default async function StudentOriginCoursesPage() {
   );
 
   // An institutional edition says nothing about membership in this plan.
-  // Keep the choice unclassified when its plan or identity is unknown.
+  // Keep the choice unclassified when its plan is unknown.
   const knownScope =
     accreditedPlanIds.length > 0 &&
     (context.studyPlanId === null || studyPlanCode !== null);
-  const [unavailableSummaries, memberships] =
+  const [unavailableSummaries, { planKnown, outsidePlan }] =
     unavailableIds.length > 0
       ? await Promise.all([
           listCourseSummariesByIds(
@@ -127,14 +127,9 @@ export default async function StudentOriginCoursesPage() {
             unavailableIds,
             context.academicYear,
           ),
-          Promise.all(
-            knownScope
-              ? accreditedPlanIds.map((id) => listPlanCourses(id))
-              : [],
-          ),
+          planMembership(knownScope ? accreditedPlanIds : [], unavailableIds),
         ])
-      : [[], []];
-  const inPlan = new Set(memberships.flat().map((row) => row.course.id));
+      : [[], await planMembership([], [])];
   const summaryById = new Map(
     unavailableSummaries.map((item) => [item.courseId, item]),
   );
@@ -146,8 +141,8 @@ export default async function StudentOriginCoursesPage() {
         courseId: id,
         code: found?.code ?? null,
         title: found?.title ?? null,
-        outsidePlan: knownScope && found !== undefined && !inPlan.has(id),
-        planUnknown: !knownScope,
+        outsidePlan: outsidePlan.has(id),
+        planUnknown: !planKnown,
         creditsValue: null,
         creditsSystem: null,
       };

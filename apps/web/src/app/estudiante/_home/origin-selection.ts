@@ -1,7 +1,6 @@
 import {
   type AnalysisCourseEdition,
   listCourseSummariesByIds,
-  listPlanCourses,
 } from "@ea/catalog";
 import {
   listOriginAnalysisEditions,
@@ -9,6 +8,7 @@ import {
 } from "@ea/engine";
 import type { StudentContextRecord } from "@ea/mobility";
 import type { NoGuide } from "./missing-guides";
+import { planMembership } from "./plan-membership";
 
 /** The guides of the selected courses, and the one a new analysis would read
  * of each. */
@@ -34,22 +34,19 @@ export async function getOriginSelection(context: StudentContextRecord) {
     await currentOriginEditions(context);
   const available = new Set(selected.map((e) => e.courseId));
   const missing = context.originCourseIds.filter((id) => !available.has(id));
-  const outsidePlan = new Set<string>();
+  let outsidePlan = new Set<string>();
   const titles = new Map<string, string>();
-  // Without a known plan nothing says which courses are outside it.
-  const planKnown = studyPlanIds.length > 0;
+  let planKnown = studyPlanIds.length > 0;
   if (missing.length) {
-    const [summaries, plans] = await Promise.all([
+    const [summaries, membership] = await Promise.all([
       listCourseSummariesByIds(
         context.institutionId,
         missing,
         context.academicYear,
       ),
-      Promise.all(studyPlanIds.map((id) => listPlanCourses(id))),
+      planMembership(studyPlanIds, missing),
     ]);
-    const inPlan = new Set(plans.flat().map((row) => row.course.id));
-    if (planKnown)
-      for (const id of missing) if (!inPlan.has(id)) outsidePlan.add(id);
+    ({ planKnown, outsidePlan } = membership);
     for (const row of summaries) titles.set(row.courseId, row.title);
   }
   return {

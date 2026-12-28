@@ -34,7 +34,7 @@ afterEach(() => {
 const current = { id: "current", code: "CUR" };
 const other = { id: "other", code: "ALT" };
 
-it("distinguishes an unidentified retained choice from a choice outside the known plan", async () => {
+it("puts a choice the catalogue does not name outside the known plan, as the plan page does", async () => {
   vi.stubGlobal("React", React);
   data.context.mockResolvedValue({
     ok: true,
@@ -87,7 +87,7 @@ it("distinguishes an unidentified retained choice from a choice outside the know
       courseId: "unknown",
       code: null,
       title: null,
-      outsidePlan: false,
+      outsidePlan: true,
       planUnknown: false,
       creditsValue: null,
       creditsSystem: null,
@@ -142,6 +142,14 @@ for (const creditsValue of ["6", null]) {
       unknown: true,
     },
     {
+      name: "a plan without courses yet",
+      plans: [current],
+      selected: "current",
+      outside: false,
+      unknown: true,
+      empty: true,
+    },
+    {
       name: "one degree plan covers the choice",
       plans: [other, current],
       selected: null,
@@ -149,7 +157,7 @@ for (const creditsValue of ["6", null]) {
     },
   ])(
     `retains a choice with institutional credits ${creditsValue} and $name`,
-    async ({ plans, selected, outside, unknown = false }) => {
+    async ({ plans, selected, outside, unknown = false, empty = false }) => {
       vi.stubGlobal("React", React);
       data.context.mockResolvedValue({
         ok: true,
@@ -167,9 +175,11 @@ for (const creditsValue of ["6", null]) {
         institution: { name: "Universidad de Ejemplo" },
       });
       data.choices.mockResolvedValue([]);
-      data.members.mockImplementation(async (id: string) => [
-        { course: { id: id === "current" ? "retained" : "another" } },
-      ]);
+      data.members.mockImplementation(async (id: string) =>
+        empty
+          ? []
+          : [{ course: { id: id === "current" ? "retained" : "another" } }],
+      );
       data.summaries.mockResolvedValue([
         {
           courseId: "retained",

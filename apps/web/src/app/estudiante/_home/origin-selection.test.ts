@@ -45,6 +45,15 @@ it("puts no course outside a plan that is not known", async () => {
   expect(selection.titles.get("out")).toBe("Redes");
 });
 
+it("does not know a plan that has no courses yet", async () => {
+  mocks.editions.mockResolvedValue({ editions: [], studyPlanIds: ["empty"] });
+  mocks.planCourses.mockResolvedValue([]);
+  expect(await getOriginSelection(context)).toMatchObject({
+    planKnown: false,
+    outsidePlan: new Set(),
+  });
+});
+
 it("says that a guide is missing only of a course of a known plan", () => {
   const outsidePlan = new Set(["out"]);
   const known = { planKnown: true, outsidePlan };
