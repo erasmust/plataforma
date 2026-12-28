@@ -110,8 +110,8 @@ function Month({
                 const day = Number(date.slice(-2));
                 const now = date === today;
                 const shape =
-                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:pointer-fine:h-[30px] sm:max-w-[30px]";
-                const cell = `relative mx-auto max-w-11 sm:max-w-9 ${now ? "pb-2.5" : ""}`;
+                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:pointer-fine:h-[30px] sm:pointer-fine:max-w-[30px]";
+                const cell = `relative mx-auto max-w-11 sm:pointer-fine:max-w-9 ${now ? "pb-2.5" : ""}`;
                 const bar = now ? (
                   <span
                     aria-hidden="true"
