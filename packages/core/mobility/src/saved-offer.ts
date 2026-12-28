@@ -15,6 +15,7 @@ import {
   type OfferScopeData,
   offerScopeKey,
   resolveOfferScope,
+  sameOfferInstitution,
 } from "./offer-scope.ts";
 import {
   compareSavedOffer,
@@ -186,6 +187,11 @@ function service(
     return (scope) => {
       const current = resolveOfferScope(scope, { ...data, claims });
       if (current.status !== "accredited") return current;
+      if (sameOfferInstitution(scope))
+        return {
+          status: "not_analyzed",
+          reason: "invalid_condition_identity",
+        } as const;
       const hasDeadlines = offers.find((o) => o.id === scope.offerId)
         ?.callDeadlines.length;
       return {
@@ -210,8 +216,7 @@ function service(
       const parsed = selector.safeParse(input);
       if (!parsed.success) return { ok: false, error: "invalid" } as const;
       const s = parsed.data;
-      if (s.originInstitutionId === s.destinationInstitutionId)
-        return unavailable;
+      if (sameOfferInstitution(s)) return unavailable;
       const verify = await resolveData(tx, [s.offerId], context, now);
       const resolved = verify(s);
       if (resolved.status !== "accredited") return unavailable;

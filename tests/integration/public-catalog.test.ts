@@ -5,11 +5,55 @@ import {
   getPublicDegree,
   getPublicInstitution,
   listPublicInstitutions,
+  listPublicInstitutionsWithDegreeCount,
 } from "@ea/institutions";
 import { afterAll, expect, it } from "vitest";
-import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
+import { save, seedPublicCatalog } from "../fixtures/public-catalog.ts";
 
 afterAll(closeDb);
+
+it("counts every degree shown on each institution page in stable name and ID order", async () => {
+  const prefix = `Institución ficticia ${randomUUID()}`;
+  const expected = new Map<string, number>();
+  for (const [suffix, count] of [
+    ["B", 1],
+    ["A", 0],
+    ["A", 3],
+  ] as const) {
+    const institutionId = await save("institution", {
+      code: randomUUID(),
+      name: `${prefix} ${suffix}`,
+      country: "País ficticio",
+      website: "https://example.test/registro",
+    });
+    expected.set(institutionId, count);
+    for (let i = 0; i < count; i++) {
+      await save("degree", {
+        institutionId,
+        name: `Titulación ficticia ${i}`,
+        level: "Grado ficticio",
+      });
+    }
+  }
+
+  const institutions = (await listPublicInstitutions()).filter(({ id }) =>
+    expected.has(id),
+  );
+  const rows = (await listPublicInstitutionsWithDegreeCount()).filter(
+    ({ id }) => expected.has(id),
+  );
+  expect(rows).toHaveLength(expected.size);
+  expect(rows).toEqual(
+    institutions.map(({ id, name }) => ({
+      id,
+      name,
+      degreeCount: expected.get(id),
+    })),
+  );
+  for (const { id, degreeCount } of rows) {
+    expect((await getPublicInstitution(id))?.degrees).toHaveLength(degreeCount);
+  }
+});
 
 it("projects only current public editions and original capture metadata using the app role", async () => {
   const fixture = await seedPublicCatalog();

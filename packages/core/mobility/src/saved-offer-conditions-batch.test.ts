@@ -21,7 +21,7 @@ import {
   type OfferEditionData,
 } from "./offer-edition.ts";
 import { createOfferRuleEvidenceVerifier } from "./offer-rule-evidence.ts";
-import type { OfferReference } from "./offer-scope.ts";
+import { type OfferReference, resolveOfferScope } from "./offer-scope.ts";
 import {
   createSavedOfferService,
   createSavedOfferTrial,
@@ -203,17 +203,18 @@ type Service = ReturnType<typeof createSavedOfferService>;
 
 // One selected row per transaction. Keep the actual insert payload across
 // readers and model ON CONFLICT DO NOTHING on every retry.
-function storage(rows: Row[] = []) {
+function storage(rows: Row[] = [], activeProfile = profile) {
   const tx = {
     select: () => ({
       from: () => ({
         where: () =>
           Object.assign([...rows], {
-            for: () => [profile],
+            for: () => [activeProfile],
             orderBy: () => rows,
           }),
       }),
     }),
+    delete: () => ({ where: () => ({ returning: () => rows.splice(0, 1) }) }),
     insert: () => ({
       values: (values: Omit<Row, "id">) => ({
         onConflictDoNothing: () => ({
@@ -532,5 +533,79 @@ it.each([independent, identified])(
         { ruleIds: [rule.id], asOf: data.asOf, replacements: [] },
       ),
     ).toMatchObject({ status: "accredited", reference });
+  },
+);
+
+it.each(["conditions", "claims"])(
+  "blocks a UUID alias on save and flags it on reread without blocking removal (%s)",
+  async (reader) => {
+    const originInstitutionId = "aaaa0000-0000-4000-8000-000000000001";
+    const destinationInstitutionId = originInstitutionId.toUpperCase();
+    const key = { ...selector, originInstitutionId, destinationInstitutionId };
+    const active = { ...profile, institutionId: originInstitutionId } as const;
+    const row = {
+      ...snapshot,
+      originInstitutionId,
+      destinationInstitutionId,
+      callDeadlines: [],
+      callSourceQuote: offer().callSourceQuote,
+      applicationClosesAt: offer().applicationClosesAt,
+    };
+    const quote = ref("scope");
+    const claims = [
+      {
+        scope: key,
+        evidence: { ...quote, public: true, excerpt: quote.sourceQuote },
+      },
+    ];
+    const service = createSavedOfferTrial()(
+      reader === "conditions"
+        ? {
+            reviews: [review({ scope: key, offer: row, deadlines: [] })],
+            captures: [{ ...capture(), institutionId: originInstitutionId }],
+          }
+        : async () => claims,
+    );
+    const rows = storage([], active);
+    mocks.listOffers.mockResolvedValue([row]);
+    const refused = { ok: false, error: "unavailable" };
+    expect.soft(await service.save(owner, key, before)).toStrictEqual(refused);
+    expect.soft(rows).toHaveLength(0);
+
+    // Seed a synthetic original independently of the write guard.
+    const checked = resolveOfferScope(key, {
+      context: active,
+      offers: [row],
+      claims,
+      asOf: "2026-09-20",
+    });
+    if (checked.status !== "accredited") throw Error(checked.reason);
+    const original = checked.reference;
+    const id = randomUUID();
+    const stored = {
+      ...key,
+      userId: owner.userId,
+      id,
+      revision: original.revision,
+      createdAt: before,
+    };
+    storage([stored], active);
+    mocks.listOffers.mockResolvedValue([row]);
+    const selection = { id, original, reason: "invalid_condition_identity" };
+    expect
+      .soft(await service.get(owner, id, before))
+      .toStrictEqual({ ok: true, selection });
+    expect
+      .soft(await service.list(owner, before))
+      .toStrictEqual({ ok: true, selections: [selection] });
+    expect.soft(await service.save(owner, key, before)).toStrictEqual(refused);
+    expect(await service.remove(owner, id, before)).toStrictEqual({
+      ok: true,
+      id,
+    });
+    expect(await service.list(owner, before)).toStrictEqual({
+      ok: true,
+      selections: [],
+    });
   },
 );

@@ -67,7 +67,7 @@ const editions = [
   },
 ] as const;
 
-async function save(kind: EntryKind, values: object) {
+export async function save(kind: EntryKind, values: object) {
   const result = await saveEntry(
     kind,
     null,
