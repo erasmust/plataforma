@@ -6,7 +6,7 @@ import messages from "../../../../messages/es.json";
 import { buildStudentHome, type HomeSources } from "./build-home";
 import { headlineFor, nextStepView } from "./hero";
 import { evidenceView } from "./matrix";
-import { phasesOf } from "./phases";
+import { type MissingStep, phasesOf } from "./phases";
 import { todoItems } from "./todo";
 import type { StudentHome } from "./types";
 
@@ -436,4 +436,184 @@ describe("a draft emptied after saving it", () => {
     expect(missing(h)).toEqual(["propuesta"]);
     expect(suggestions(h)).toEqual([]);
   });
+});
+
+/**
+ * Every combination of analysis, draft and saved version: there is always one
+ * possible step, and the phases and «Te toca» agree with it.
+ */
+describe("every state of the destination in focus", () => {
+  const full = each("recomendada", "recomendada", "recomendada");
+  const older = { createdAt: new Date("2026-11-01T10:00:00Z") };
+  const noGuides: Partial<Analysis> = {
+    doubts: [
+      {
+        id: "q",
+        analysisId: "a-bo",
+        blockId: null,
+        code: "missing_destination_guides",
+        message: "No hay guías publicadas.",
+        sourceUrl: null,
+      },
+    ],
+  };
+  const unproven = { provenTotals: new Map() };
+  const [est, red] = [edition("est"), edition("red")];
+  const mixed = {
+    originEditions: [est, red, edition("so", "hp")],
+    ...unproven,
+  };
+  const withoutGuide = {
+    originEditions: [est, red],
+    courseTitles: new Map([["so", "Asignatura so"]]),
+    ...unproven,
+  };
+  const of = (blocks: Block[], over: Partial<Analysis> = {}) => ({
+    analyses: [analysis(blocks, over)],
+  });
+
+  const ANALYSES: Record<string, Partial<HomeSources>> = {
+    none: {},
+    queued: of([], { status: "queued", completedAt: null }),
+    running: of([], { status: "running", completedAt: null }),
+    "running, older": of([], {
+      status: "running",
+      completedAt: null,
+      ...older,
+    }),
+    failed: of([], { status: "failed", completedAt: null }),
+    recommended: of(full),
+    conditional: of(each("recomendada", "recomendada", "condicional")),
+    "conditional pair": of([
+      block(0, "recomendada", ["est"]),
+      block(1, "condicional", ["red", "so"]),
+    ]),
+    "not evaluated": of(each("recomendada", "recomendada", "sin_evaluar")),
+    "one without a candidate": of(each("recomendada", "recomendada")),
+    "no candidates": of([]),
+    "without the AI": of(each("sin_evaluar", "sin_evaluar"), {
+      isPartial: true,
+    }),
+    "without the AI or candidates": of([], { isPartial: true }),
+    "no destination guides": of([], noGuides),
+    "no destination guides, published since": {
+      ...of([], noGuides),
+      screening: screening("disponible"),
+    },
+    "no destination guides nor AI": of([], { ...noGuides, isPartial: true }),
+    changed: of(full, { status: "needs_review" }),
+    "changed, without the AI": of(full, {
+      status: "needs_review",
+      isPartial: true,
+    }),
+    "changed, not comparable": {
+      ...of(full, { status: "needs_review" }),
+      ...unproven,
+    },
+    older: of(full, older),
+    "older, without the AI": of(full, { ...older, isPartial: true }),
+    "older, not comparable": { ...of(full, older), ...unproven },
+    "not comparable": { ...of(full), ...unproven },
+    "several credit systems": { ...of(full), ...mixed },
+    "several credit systems, one not read": {
+      ...of(each("recomendada", "recomendada"), {
+        inputEditionIds: ["o-est", "o-red"],
+      }),
+      ...mixed,
+    },
+    "a course without a guide": {
+      ...of(each("recomendada", "condicional"), {
+        inputEditionIds: ["o-est", "o-red"],
+      }),
+      ...withoutGuide,
+    },
+    "a course without a guide, older": {
+      ...of(each("recomendada", "condicional"), older),
+      ...withoutGuide,
+    },
+    "a course without a guide or a title": {
+      ...of(each("recomendada", "condicional"), older),
+      ...withoutGuide,
+      courseTitles: new Map(),
+    },
+    "a course outside the plan": {
+      ...of(each("recomendada", "condicional")),
+      outsidePlan: new Set(["so"]),
+    },
+  };
+  const DRAFTS: Record<string, ProposalBlock[] | null> = {
+    "no draft": null,
+    "an empty draft": [],
+    "a draft with one course": [joined(["est"], "a-bo")],
+    "a course joined by hand": [joined(["est", "red"], "a-bo"), joined(["so"])],
+  };
+  const VERSIONS: Record<string, HomeSources["versions"]> = {
+    "never saved": [],
+    "changed after saving": version("2026-12-02T12:00:00Z"),
+    saved: SAVED_AFTER,
+  };
+
+  /** What the phases have to miss for each step of the button. */
+  const MISSING: Partial<
+    Record<StudentHome["nextStep"]["rule"], (steps: MissingStep[]) => boolean>
+  > = {
+    revisar_asignaturas: (m) => m[0] === "asignaturas",
+    analizar_destino: (m) => m[0] === "analisis",
+    esperar_analisis: (m) => m[0] === "terminar_analisis",
+    reintentar_analisis: (m) => m[0] === "repetir_analisis",
+    repetir_analisis: (m) => m[0] === "repetir_analisis",
+    revisar_guia_cambiada: (m) => m[0] === "revisar_analisis",
+    falta_guia: (m) => m[0] === "guia",
+    sin_guias_destino: (m) => m[0] === "guias_destino",
+    resolver_condicional: decides,
+    buscar_alternativa: decides,
+    comprobar_equivalencia: decides,
+    crear_borrador: (m) => m.at(-1) === "propuesta",
+    guardar_version: (m) =>
+      m.at(-1) === "guardar_propuesta" && !m.includes("asignaturas_pendientes"),
+    // Only what does not depend on the student.
+    propuesta_al_dia: (m) =>
+      m.every((s) => ["evaluacion", "guia", "guias_destino"].includes(s)),
+  };
+  function decides(m: MissingStep[]) {
+    return m.includes("asignaturas_pendientes") || m.includes("propuesta");
+  }
+
+  for (const [a, sources] of Object.entries(ANALYSES))
+    for (const [d, blocks] of Object.entries(DRAFTS))
+      for (const [v, versions] of Object.entries(VERSIONS)) {
+        if (!blocks && versions.length > 0) continue;
+        it(`agrees with ${a}, ${d}, ${v}`, () => {
+          const h = home({
+            ...sources,
+            drafts: blocks ? draft(blocks) : [],
+            versions,
+          });
+          const { rule } = h.nextStep;
+          const text = stepText(h);
+          expect(text.href).toMatch(/^\/estudiante/);
+          for (const part of [text.title, text.body, text.cta])
+            expect(part.trim()).not.toBe("");
+
+          const steps = missing(h) ?? [];
+          expect({ rule, steps, agree: MISSING[rule]?.(steps) }).toEqual({
+            rule,
+            steps,
+            agree: true,
+          });
+          if (steps.length === 0) expect(rule).toBe("propuesta_al_dia");
+
+          // Nothing is said twice, nor asked when the phases give it as done.
+          const tasks = suggestions(h).map((i) => i.key);
+          expect(new Set(tasks).size).toBe(tasks.length);
+          const courses = tasks.filter((key) => key !== "propuesta");
+          if (courses.length > 0) expect(decides(steps)).toBe(true);
+          if ("courseId" in h.nextStep) {
+            const { courseId } = h.nextStep;
+            expect(courses.some((k) => k.endsWith(`:${courseId}`))).toBe(false);
+          }
+          if (rule === "guardar_version" || rule === "propuesta_al_dia")
+            expect(tasks).toEqual([]);
+        });
+      }
 });
