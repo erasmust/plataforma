@@ -23,12 +23,18 @@ import {
   summarizeSelectedCredits,
 } from "../../asignaturas/courses-model";
 import {
+  ConfirmChangeDialog,
+  type PendingChange,
+} from "../confirm-change-dialog";
+import {
+  applyDegreeChange,
   buildContextPayload,
   type ContextDegreeOption,
   type ContextInstitutionOption,
   type ContextPlanCohortOption,
   type ContextStudyPlanOption,
   createEmptyDraft,
+  needsDegreeChangeConfirmation,
   type ProfileDraft,
   type StepValidationError,
 } from "../profile-model";
@@ -36,6 +42,7 @@ import { readProfileSaveResponse } from "../profile-save";
 import {
   chooseInstitution,
   coursesQuery,
+  institutionChangeLosesAnswers,
   keepOffered,
   resolveScreen,
   stepOfScreen,
@@ -95,6 +102,9 @@ export function WelcomeForm({
       : createEmptyDraft(),
   );
   const [confirmedDegreeId, setConfirmedDegreeId] = useState("");
+  const [pendingChange, setPendingChange] = useState<PendingChange | null>(
+    null,
+  );
   const [error, setError] = useState<StepValidationError | null>(null);
   const [saveErrors, setSaveErrors] = useState<FormErrors | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -200,6 +210,30 @@ export function WelcomeForm({
     },
     [],
   );
+
+  function applyChange({ kind, nextId }: PendingChange) {
+    setPendingChange(null);
+    changeDraft((current) =>
+      kind === "university"
+        ? chooseInstitution(current, nextId, degrees)
+        : applyDegreeChange(current, nextId),
+    );
+  }
+
+  /** Clearing other answers is asked first. */
+  function requestChange(change: PendingChange) {
+    const asks =
+      change.kind === "university"
+        ? institutionChangeLosesAnswers(
+            draft,
+            change.nextId,
+            confirmedDegreeId,
+            degrees,
+          )
+        : needsDegreeChangeConfirmation(draft, change.nextId);
+    if (asks) setPendingChange(change);
+    else applyChange(change);
+  }
 
   function toggleCourse(courseId: string, on: boolean) {
     const next = on
@@ -380,15 +414,19 @@ export function WelcomeForm({
                 <InstitutionStep
                   heading={heading}
                   draft={draft}
-                  onChange={changeDraft}
+                  onSelect={(nextId) =>
+                    requestChange({ kind: "university", nextId })
+                  }
                   institutions={institutions}
-                  degrees={degrees}
                 />
               ) : screen === "titulacion" ? (
                 <DegreeStep
                   heading={heading}
                   draft={draft}
                   onChange={changeDraft}
+                  onSelect={(nextId) =>
+                    requestChange({ kind: "degree", nextId })
+                  }
                   onChangeInstitution={() => go("universidad")}
                   institution={institution}
                   degrees={ownDegrees}
@@ -480,6 +518,14 @@ export function WelcomeForm({
           />
         </div>
       </div>
+      <ConfirmChangeDialog
+        pending={pendingChange}
+        courseCount={draft.originCourseIds.length}
+        formRef={formRef}
+        filterSelector="#institutionId-filter"
+        onCancel={() => setPendingChange(null)}
+        onAccept={() => pendingChange && applyChange(pendingChange)}
+      />
     </div>
   );
 }

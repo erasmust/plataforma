@@ -6,6 +6,7 @@ import { createEmptyDraft, type ProfileDraft } from "../profile-model";
 import {
   chooseInstitution,
   coursesQuery,
+  institutionChangeLosesAnswers,
   institutionsWithDegrees,
   keepOffered,
   resolveScreen,
@@ -42,6 +43,28 @@ describe("welcome model (M6-26)", () => {
   it("proposes the degree only when there is a single one", () => {
     expect(chooseInstitution(draft(), "a", degrees).degreeId).toBe("a1");
     expect(chooseInstitution(draft(), "b", degrees).degreeId).toBe("");
+  });
+
+  it("asks before a university change clears an answer, not a proposal", () => {
+    const proposed = chooseInstitution(draft(), "a", degrees);
+    const asks = (current: ProfileDraft, confirmed: string) =>
+      institutionChangeLosesAnswers(current, "b", confirmed, degrees);
+    expect(asks(draft(), "")).toBe(false);
+    expect(asks(proposed, "")).toBe(false);
+    expect(asks({ ...proposed, studyPlanId: "p" }, "")).toBe(true);
+    expect(asks({ ...proposed, originCourseIds: ["x"] }, "")).toBe(true);
+    expect(asks(proposed, "a1")).toBe(true);
+    expect(
+      institutionChangeLosesAnswers(
+        draft({ institutionId: "b", degreeId: "b1" }),
+        "a",
+        "",
+        degrees,
+      ),
+    ).toBe(true);
+    expect(institutionChangeLosesAnswers(proposed, "a", "a1", degrees)).toBe(
+      false,
+    );
   });
 
   it("keeps the other answers when the university changes", () => {

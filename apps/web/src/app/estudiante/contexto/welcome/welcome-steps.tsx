@@ -17,7 +17,6 @@ import {
 import {
   ACADEMIC_YEAR_OTHER,
   ACADEMIC_YEAR_UNKNOWN,
-  applyDegreeChange,
   applyStudyPlanChange,
   type ContextDegreeOption,
   type ContextInstitutionOption,
@@ -36,7 +35,6 @@ import {
   LONG_LIST,
   RadioList,
 } from "./welcome-choice";
-import { chooseInstitution } from "./welcome-model";
 
 export type ChangeDraft = (
   change: (current: ProfileDraft) => ProfileDraft,
@@ -67,15 +65,13 @@ function CatalogNote({ children }: { children: ReactNode }) {
 export function InstitutionStep({
   heading,
   draft,
-  onChange,
+  onSelect,
   institutions,
-  degrees,
 }: {
   heading: ReactNode;
   draft: ProfileDraft;
-  onChange: ChangeDraft;
+  onSelect: (institutionId: string) => void;
   institutions: readonly ContextInstitutionOption[];
-  degrees: readonly ContextDegreeOption[];
 }) {
   const t = useTranslations("StudentWelcome");
   const tProfile = useTranslations("StudentContext");
@@ -93,9 +89,7 @@ export function InstitutionStep({
             detail: entry.code === entry.name ? null : entry.code,
           }))}
           value={draft.institutionId}
-          onSelect={(id) =>
-            onChange((current) => chooseInstitution(current, id, degrees))
-          }
+          onSelect={onSelect}
           filterLabel={tProfile("institutionFilterLabel")}
           filterPlaceholder={tProfile("institutionFilterPlaceholder")}
           filterEmpty={tProfile("institutionFilterEmpty")}
@@ -189,6 +183,7 @@ export function DegreeStep({
   heading,
   draft,
   onChange,
+  onSelect,
   onChangeInstitution,
   institution,
   degrees,
@@ -198,6 +193,7 @@ export function DegreeStep({
   heading: ReactNode;
   draft: ProfileDraft;
   onChange: ChangeDraft;
+  onSelect: (degreeId: string) => void;
   onChangeInstitution: () => void;
   institution: ContextInstitutionOption | undefined;
   /** Degrees of this university. */
@@ -214,8 +210,6 @@ export function DegreeStep({
   );
   const only = degrees.length === 1 ? degrees[0] : undefined;
   const name = institution?.name ?? "";
-  const choose = (id: string) =>
-    onChange((current) => applyDegreeChange(current, id));
   return (
     <>
       {heading}
@@ -231,7 +225,7 @@ export function DegreeStep({
               name="degreeId"
               value={only.id}
               checked={draft.degreeId === only.id}
-              onChange={() => choose(only.id)}
+              onChange={() => onSelect(only.id)}
               badge={(institution?.code || name).slice(0, 6)}
               detail={[
                 name,
@@ -254,7 +248,7 @@ export function DegreeStep({
               label: entry.name,
             }))}
             value={draft.degreeId}
-            onSelect={choose}
+            onSelect={onSelect}
             filterLabel={t("degreeFilterLabel")}
             filterPlaceholder={t("degreeFilterPlaceholder")}
             filterEmpty={t("degreeFilterEmpty")}

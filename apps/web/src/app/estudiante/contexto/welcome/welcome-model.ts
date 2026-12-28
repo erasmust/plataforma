@@ -3,6 +3,7 @@ import {
   applyDegreeChange,
   applyUniversityChange,
   type ContextDegreeOption,
+  needsUniversityChangeConfirmation,
   type ProfileDraft,
   resolveAcademicYear,
   type StepValidationError,
@@ -45,6 +46,26 @@ export function chooseInstitution(
   const next = applyUniversityChange(draft, institutionId);
   const own = degrees.filter((entry) => entry.institutionId === institutionId);
   return own.length === 1 && own[0] ? applyDegreeChange(next, own[0].id) : next;
+}
+
+/**
+ * Whether another university would clear answers. A degree that was only
+ * proposed is not one yet, so looking through the list does not ask.
+ */
+export function institutionChangeLosesAnswers(
+  draft: ProfileDraft,
+  nextInstitutionId: string,
+  confirmedDegreeId: string,
+  degrees: readonly ContextDegreeOption[],
+): boolean {
+  const own = degrees.filter(
+    (entry) => entry.institutionId === draft.institutionId,
+  );
+  const proposed = own.length === 1 && draft.degreeId !== confirmedDegreeId;
+  return needsUniversityChangeConfirmation(
+    proposed ? { ...draft, degreeId: "" } : draft,
+    nextInstitutionId,
+  );
 }
 
 /** What is wrong with the answers about when to go, in the order shown. */
