@@ -9,7 +9,13 @@ import {
   type PlanIssue,
   planIssue,
 } from "./missing-guides";
-import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
+import type {
+  Decimal,
+  HomeDestination,
+  HomeDestinationTotals,
+  NoFigure,
+  StudentHome,
+} from "./types";
 
 /**
  * View model of block 3 of the student home (M6-04): the destination tabs and
@@ -318,7 +324,7 @@ export function balanceFor(home: StudentHome): Balance | null {
   const all: [SegmentKind, Decimal][] = [
     ["recomendada", t.recomendada],
     ["condicional", t.condicional],
-    ["sin_evaluar", sumExactCredits([t.sinEvaluar, t.sinBloqueSinEvaluar])],
+    ["sin_evaluar", notEvaluatedCredits(t)],
     ["sin_cubrir", t.sinBloque],
   ];
   const origin = home.origin?.creditsTotal ?? "0";
@@ -335,3 +341,8 @@ export function balanceFor(home: StudentHome): Balance | null {
     partial: a.isPartial,
   };
 }
+
+/** With no reading at all, a course without a block is not evaluated either. */
+export const notEvaluatedCredits = (
+  t: Pick<HomeDestinationTotals, "sinEvaluar" | "sinBloqueSinEvaluar">,
+): Decimal => sumExactCredits([t.sinEvaluar, t.sinBloqueSinEvaluar]);
