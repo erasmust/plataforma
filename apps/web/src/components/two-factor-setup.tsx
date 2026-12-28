@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
-import { serviceError } from "../lib/network-error";
+import { isIncompleteAnswer, serviceError } from "../lib/network-error";
 import { reportSessionEnded, useInterruption } from "../lib/session-ended";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
@@ -71,14 +70,11 @@ export function TwoFactorSetup({
   const pending = pendingAction !== null;
 
   // The key and the backup codes do not outlive the session, which may have
-  // ended because the second factor changed: ask the server how it is now.
-  const router = useRouter();
+  // ended because the second factor changed: what the server says now counts.
   const ended = useInterruption() !== null;
   useEffect(() => {
-    if (!ended) return;
-    setPhase(null);
-    return () => router.refresh();
-  }, [ended, router]);
+    if (ended) setPhase(null);
+  }, [ended]);
 
   async function onEnable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,9 +124,21 @@ export function TwoFactorSetup({
     setPendingAction("verify");
     setErrors(null);
     const { error } = await authClient.twoFactor.verifyTotp({ code });
-    setPendingAction(null);
     // A wrong code is also a 401; any other one means that nobody is signed in.
-    if (error?.code !== "INVALID_CODE" && reportSessionEnded(error)) return;
+    let wrongCode = error?.code === "INVALID_CODE";
+    if (error?.status === 401 && isIncompleteAnswer(error)) {
+      const session = await authClient.getSession({
+        query: { disableCookieCache: true },
+      });
+      if (session.error) {
+        setPendingAction(null);
+        setErrors({ summary: t("Common.networkError") });
+        return;
+      }
+      wrongCode = session.data !== null;
+    }
+    setPendingAction(null);
+    if (!wrongCode && reportSessionEnded(error)) return;
     if (error) {
       const service = serviceError(error);
       setErrors(

@@ -2,6 +2,7 @@ import { createAuthClient } from "better-auth/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchOrNetworkError,
+  isIncompleteAnswer,
   isNetworkError,
   serviceError,
 } from "./network-error";
@@ -45,6 +46,8 @@ describe("authentication requests without a connection", () => {
       const { error } = await signIn();
       expect(error?.status).toBe(status);
       expect(isNetworkError(error)).toBe(false);
+      // A 401 may be a wrong code or an ended session: this tells to ask.
+      expect(isIncompleteAnswer(error)).toBe(true);
     },
   );
 
@@ -57,6 +60,7 @@ describe("authentication requests without a connection", () => {
       status: 401,
       code: "INVALID_EMAIL_OR_PASSWORD",
     });
+    expect(isIncompleteAnswer(error)).toBe(false);
     expect(isNetworkError(error)).toBe(false);
     expect(isNetworkError(null)).toBe(false);
   });
