@@ -44,6 +44,7 @@ export function RestoreVersion({
     const refused = (response: Response) => {
       if (response.ok) return false;
       if (!reportSessionEnded(response)) throw new Error("refused");
+      confirmation.close();
       setDraftLocked(false);
       setState("idle");
       return true;
