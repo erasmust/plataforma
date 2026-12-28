@@ -224,7 +224,9 @@ export function WelcomeForm({
   );
   const credits = useMemo(() => summarize(selected), [summarize, selected]);
   const removed = ready ? draft.originCourseIds.length - selected.length : 0;
-  const unchecked = !ready && draft.originCourseIds.length > 0;
+  const unchecked = ready ? 0 : draft.originCourseIds.length;
+  // Saving now would leave out what was chosen: first it has to load or fail.
+  const checking = waiting && unchecked > 0;
 
   const changeDraft = useCallback(
     (change: (current: ProfileDraft) => ProfileDraft) => {
@@ -292,7 +294,7 @@ export function WelcomeForm({
   }
 
   async function save() {
-    if (submitting) return;
+    if (submitting || checking) return;
     const payload = buildContextPayload({
       ...draft,
       originCourseIds: selected,
@@ -377,7 +379,13 @@ export function WelcomeForm({
   const submitLabel = submitting
     ? tProfile("savingButton")
     : screen === "asignaturas"
-      ? t(selected.length > 0 ? "finish" : "later")
+      ? t(
+          selected.length > 0 || checking
+            ? "finish"
+            : unchecked > 0
+              ? "saveWithoutCourses"
+              : "later",
+        )
       : screen === "titulacion" && single
         ? t("degreeConfirm")
         : tProfile("continueButton");
@@ -482,6 +490,7 @@ export function WelcomeForm({
                   maxCourses={maxCourses}
                   credits={credits}
                   removed={removed}
+                  unchecked={unchecked}
                   onToggle={toggleCourse}
                   onRetry={() => setFailedQuery("")}
                 />
@@ -524,7 +533,7 @@ export function WelcomeForm({
               ) : null}
               <Button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || checking}
                 className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg font-bold lg:h-[54px]"
               >
                 {submitLabel}
@@ -551,7 +560,7 @@ export function WelcomeForm({
             credits={
               screen === "universidad"
                 ? summarize([])
-                : unchecked
+                : unchecked > 0
                   ? null
                   : credits
             }

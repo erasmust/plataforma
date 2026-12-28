@@ -671,6 +671,7 @@ export function CoursesStep({
   maxCourses,
   credits,
   removed,
+  unchecked,
   onToggle,
   onRetry,
 }: {
@@ -684,6 +685,8 @@ export function CoursesStep({
   credits: SelectionCreditsSummary;
   /** Chosen before, but not offered for the studies chosen now. */
   removed: number;
+  /** Chosen before, while the catalogue has not said if it offers them. */
+  unchecked: number;
   onToggle: (courseId: string, on: boolean) => void;
   onRetry: () => void;
 }) {
@@ -714,7 +717,9 @@ export function CoursesStep({
         <div role="alert" className="border-y py-5">
           <p className="font-bold">{t("coursesFailedTitle")}</p>
           <p className="mt-1 text-pretty text-muted-foreground">
-            {t("coursesFailedBody")}
+            {unchecked > 0
+              ? t("coursesFailedWithSelection", { count: unchecked })
+              : t("coursesFailedBody")}
           </p>
           <button type="button" onClick={onRetry} className={TEXT_ACTION}>
             {t("coursesRetry")}

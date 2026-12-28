@@ -499,10 +499,28 @@ test("while the courses are not checked again, the ticket does not count them", 
     "No hemos podido cargar las asignaturas",
   );
   await expect(ticket(page)).toContainText("CréditosPor comprobar");
-  await expect(button(page, "Lo haré luego")).toBeVisible();
-  // Nothing was lost: they count again with the catalogue.
+  // Saving now would leave the chosen course out: it says so before.
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "Si guardas ahora, tu perfil quedará sin la asignatura que habías elegido",
+  );
+  await expect(button(page, "Guardar sin asignaturas")).toBeEnabled();
+  await expect(button(page, "Lo haré luego")).toHaveCount(0);
+
+  // While they load again there is nothing to save yet.
   await page.unroute(`**${COURSES_API}?**`);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(`**${COURSES_API}?**`, async (route) => {
+    await held;
+    await route.continue();
+  });
   await button(page, "Volver a intentarlo").click();
+  await expect(page.getByText("Buscando las asignaturas")).toBeVisible();
+  await expect(page.locator('main form button[type="submit"]')).toBeDisabled();
+  answer();
+  // Nothing was lost: they count again with the catalogue.
   await expect(course(page, 0)).toBeChecked();
   await expect(ticket(page)).toContainText(/Asignaturas1Créditos6$/);
 });
