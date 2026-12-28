@@ -109,7 +109,11 @@ const reachable = () =>
   );
 
 /** The button of a destination or, without one to press, the nearest title. */
-function focusOn(place: HTMLElement | null, id: string) {
+function focusOn(
+  place: HTMLElement | null,
+  id: string,
+  options?: FocusOptions,
+) {
   const card = `[data-saved="${CSS.escape(id)}"]`;
   const all = [
     `${card} [data-saved-move]:enabled`,
@@ -117,7 +121,7 @@ function focusOn(place: HTMLElement | null, id: string) {
     ":is(h1, h2, [role=heading])[tabindex]",
   ].flatMap((s) => [...(place?.querySelectorAll<HTMLElement>(s) ?? [])]);
   // The table hides some of its buttons when it has no room for them.
-  all.find((el) => el.getClientRects().length > 0)?.focus();
+  all.find((el) => el.getClientRects().length > 0)?.focus(options);
 }
 
 export function SavedBoard({
@@ -139,6 +143,19 @@ export function SavedBoard({
   const root = useRef<HTMLDivElement>(null);
   /** Destination whose card takes the focus once it is in its new place. */
   const follow = useRef<string | null>(null);
+  /** With the mouse the focus also comes back, but the page does not move. */
+  const still = useRef<FocusOptions>({});
+  useEffect(() => {
+    const look = (event: Event) => {
+      still.current = { preventScroll: event.type === "pointerdown" };
+    };
+    document.addEventListener("pointerdown", look, true);
+    document.addEventListener("keydown", look, true);
+    return () => {
+      document.removeEventListener("pointerdown", look, true);
+      document.removeEventListener("keydown", look, true);
+    };
+  }, []);
   /** The sheet open over the page: outside it, nothing can be pressed. */
   const [sheet, setSheet] = useState<HTMLDialogElement | null>(null);
   // «Deshacer» is of an earlier render: it asks for the steps of now.
@@ -192,8 +209,8 @@ export function SavedBoard({
     const retry = document.querySelector<HTMLElement>(
       `[data-retry="${CSS.escape(id)}"]`,
     );
-    if (retry) retry.focus();
-    else focusOn(sheet ?? root.current, id);
+    if (retry) retry.focus(still.current);
+    else focusOn(sheet ?? root.current, id, still.current);
   }, [steps, sheet]);
 
   /** What was told of a destination, if it can still be undone. */
@@ -399,7 +416,7 @@ export function SavedBoard({
             type="button"
             onClick={() => {
               setNotices((now) => now.filter((n) => n !== notice));
-              focusOn(sheet ?? root.current, notice.id);
+              focusOn(sheet ?? root.current, notice.id, still.current);
             }}
             className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
           >
