@@ -79,6 +79,9 @@ async function replaceDraft(email: string, blocks: ProposalBlock[]) {
   return second.draft;
 }
 
+const REPLACED =
+  "Esta propuesta ya no está disponible y no hemos guardado el cambio. Ya ves la situación actual.";
+
 const total = (page: Page) =>
   page.getByRole("main").getByText(/^\d+(,\d+)? de 30 ECTS$/);
 const status = (page: Page) => page.getByRole("main").getByRole("status");
@@ -249,9 +252,54 @@ test.describe("study plan (M6-25)", () => {
     const { draft } = await bolognaDraft(email);
     const second = await replaceDraft(email, draft.blocks.slice(1));
     await undo.click();
+    await expect(status(page).getByText(REPLACED)).toBeVisible();
     await expect(undo).toHaveCount(0);
     await expect(status(page).getByText("Cambio deshecho.")).toHaveCount(0);
     expect((await bolognaDraft(email)).draft).toEqual(second);
+  });
+
+  test("removing or joining by hand says that the draft is gone", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    const { draft } = await bolognaDraft(email);
+    const refused = () =>
+      page.waitForResponse(
+        (r) => r.request().method() === "PUT" && r.status() === 403,
+      );
+
+    await page
+      .getByRole("link", { name: /^Sistemas Operativos/ })
+      .first()
+      .click();
+    const remove = aside(page).getByRole("button", {
+      name: "Quitar esta unión",
+    });
+    await expect(remove).toBeVisible();
+    const second = await replaceDraft(email, draft.blocks);
+    let answer = refused();
+    await remove.click();
+    await answer;
+    await expect(status(page).getByText(REPLACED)).toBeVisible();
+    expect((await bolognaDraft(email)).draft).toEqual(second);
+
+    await page.reload();
+    await page
+      .getByRole("button", {
+        name: "Elegir con qué unir Ingeniería del Software",
+      })
+      .click();
+    await aside(page)
+      .getByRole("searchbox", { name: "Buscar por nombre o código" })
+      .fill("reti");
+    const third = await replaceDraft(email, draft.blocks);
+    answer = refused();
+    await aside(page)
+      .getByRole("button", { name: /^Reti di Calcolatori/ })
+      .click();
+    await answer;
+    await expect(status(page).getByText(REPLACED)).toBeVisible();
+    expect((await bolognaDraft(email)).draft).toEqual(third);
   });
 
   test("each edition of a course opens the evidence of its own block", async ({
