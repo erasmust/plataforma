@@ -66,6 +66,16 @@ export async function grantMembership(
   return executor.transaction((tx) => insertMembershipWithAudit(tx, input));
 }
 
+/** Whether the user is or was in the team: what they did there is kept. */
+export async function hasBeenInTeam(userId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: membership.id })
+    .from(membership)
+    .where(and(eq(membership.userId, userId), eq(membership.role, "team")))
+    .limit(1);
+  return row !== undefined;
+}
+
 /**
  * Grants the initial global student membership only if the user has zero rows
  * in identity.membership (neither active, expired, future nor revoked).

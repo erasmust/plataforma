@@ -1,4 +1,4 @@
-import { authorize, GLOBAL_RESOURCE } from "@ea/identity";
+import { authorize, GLOBAL_RESOURCE, hasBeenInTeam } from "@ea/identity";
 import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
 import type { Metadata } from "next";
@@ -85,9 +85,10 @@ export default async function SeguridadPage({
     "account.security.manage",
     "/cuenta/seguridad",
   );
-  const [{ motivo }, t] = await Promise.all([
+  const [{ motivo }, t, team] = await Promise.all([
     searchParams,
     getTranslations("AccountSettings"),
+    hasBeenInTeam(actor.userId),
   ]);
   const student = authorize(
     actor,
@@ -117,7 +118,7 @@ export default async function SeguridadPage({
               <SignOutButton />
             </SettingsRow>
           </SettingsSection>
-          <DeleteAccountSection />
+          <DeleteAccountSection team={team} />
         </div>
       </div>
     </SharedPageFrame>

@@ -4,8 +4,11 @@ import { type FileStore, getFileStore } from "@ea/files";
 import {
   type Actor,
   getAuth,
+  grantTeamRole,
+  hasBeenInTeam,
   loadUserActorByEmail,
   registerAccountDeletionCleanup,
+  revokeTeamRole,
   runAccountDeletionCleanups,
 } from "@ea/identity";
 import { saveEntry } from "@ea/institutions";
@@ -20,6 +23,7 @@ import {
   saveStudentContext,
 } from "@ea/mobility";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
 import {
   closeSql,
   cookieHeaders,
@@ -282,6 +286,13 @@ const KEPT_TABLES = [
   ...DEFERRED_TABLES,
 ].sort();
 
+/** The same for who has been in the team (`DeleteAccount.teamNote`). */
+const KEPT_TEAM_TABLES = [
+  "audit.event",
+  "catalog.course_edition",
+  "sources.capture_review",
+];
+
 /** Tables with a row that mentions the text, in any column. */
 async function tablesMentioning(value: string): Promise<string[]> {
   const { rows: tables } = await sql().query<{ name: string }>(
@@ -337,6 +348,27 @@ describe("every table with student data (S-07, S-17)", () => {
     expect(deleted.success).toBe(true);
 
     expect(await tablesMentioning(userId)).toEqual(KEPT_TABLES);
+    expect(await tablesMentioning(email)).toEqual([]);
+  });
+
+  it("keeps only what a team member reviewed and published", async () => {
+    const { email, userId } = await signUpVerified();
+    expect(await hasBeenInTeam(userId)).toBe(false);
+    await grantTeamRole({ email });
+    expect(await hasBeenInTeam(userId)).toBe(true);
+    await revokeTeamRole({ email });
+    // What they did stays after leaving the team, and so does the notice.
+    expect(await hasBeenInTeam(userId)).toBe(true);
+    await seedPublicCatalog(userId);
+    const headers = await signInHeaders(email);
+
+    const deleted = await getAuth().api.deleteUser({
+      body: { password: PASSWORD },
+      headers,
+    });
+    expect(deleted.success).toBe(true);
+
+    expect(await tablesMentioning(userId)).toEqual(KEPT_TEAM_TABLES);
     expect(await tablesMentioning(email)).toEqual([]);
   });
 });

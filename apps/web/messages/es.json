@@ -682,6 +682,7 @@
     "title": "Eliminar cuenta",
     "description": "Esta acción es irreversible. Se borran tu cuenta (correo electrónico, contraseña, sesiones, verificación en dos pasos y permisos), tu contexto académico, tus destinos en estudio, tus ofertas guardadas, tus borradores de propuesta y la fecha de tus últimas visitas.",
     "auditNote": "No se borran tus análisis, con las asignaturas y los destinos que comparaste. Tampoco las versiones de propuesta que guardaste, con lo que escribiste en ellas, ni sus PDF, ni los registros técnicos de actividad. Todo eso sigue unido a un identificador interno, sin tu correo ni tu contraseña. Qué se hará con esos datos está pendiente de revisión legal.",
+    "teamNote": "Las revisiones de guías y las ediciones que publicaste como parte del equipo también se conservan, unidas a ese identificador.",
     "formLabel": "Eliminar cuenta",
     "passwordLabel": "Contraseña actual para confirmar el borrado",
     "confirmLabel": "Entiendo que esta acción es irreversible y quiero eliminar mi cuenta.",

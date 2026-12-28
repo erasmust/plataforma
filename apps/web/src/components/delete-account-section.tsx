@@ -9,7 +9,8 @@ import { SettingsSection } from "./settings-section";
 import { Button } from "./ui/button";
 import { Label } from "./ui/label";
 
-export function DeleteAccountSection() {
+/** `team`: the account is or was in the team, and more of its data stays. */
+export function DeleteAccountSection({ team }: { team: boolean }) {
   const t = useTranslations();
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [pending, setPending] = useState(false);
@@ -62,6 +63,11 @@ export function DeleteAccountSection() {
         <p className="max-w-[70ch] text-sm text-pretty text-muted-foreground">
           {t("DeleteAccount.auditNote")}
         </p>
+        {team ? (
+          <p className="max-w-[70ch] text-sm text-pretty text-muted-foreground">
+            {t("DeleteAccount.teamNote")}
+          </p>
+        ) : null}
         <form
           onSubmit={onSubmit}
           noValidate
