@@ -68,6 +68,8 @@ export const OUTSIDE = [
   "language",
   "grades",
   "guideUpload",
+  "teaching",
+  "places",
   "message",
   "life",
   "other",

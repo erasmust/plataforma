@@ -2585,7 +2585,7 @@
     "profileFirst": "Todavía no sé qué estudias ni cuándo quieres irte. Con tu perfil puedo responderte con tus datos.",
     "coursesFirst": "Todavía no has elegido qué asignaturas quieres cursar fuera. Sin ellas no hay nada que comparar.",
     "destinationsFirst": "Todavía no has guardado ningún destino. Guarda uno y te respondo sobre él.",
-    "otherCity": "Esa ciudad no está entre tus destinos guardados, así que no tengo nada tuyo sobre ella. Puedes buscarla en Destinos.",
+    "otherCity": "{city} no está entre tus destinos guardados, así que no tengo nada tuyo sobre esa ciudad. Puedes buscarla en Destinos.",
     "didYouMean": "No estoy seguro de haber leído bien el nombre. ¿Te refieres a…?",
     "stranger": "En tu pregunta hay un nombre que no es de tus asignaturas ni de tus destinos guardados, y prefiero no adivinar. ¿Sobre cuál me preguntas?",
     "whichDestination": "¿Sobre cuál de tus otros destinos?",

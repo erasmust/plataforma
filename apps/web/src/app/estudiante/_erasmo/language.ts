@@ -86,6 +86,111 @@ const LEAVE = new Set(
     .split(/\s+/),
 );
 
+/**
+ * Everyday words of a question. One that is not here, where a name would be,
+ * is taken for a course or a city that Erasmo does not know.
+ */
+const EVERYDAY = new Set(
+  `ahora hoy manana ayer antes despues luego pronto tarde siempre nunca jamas
+  todo toda todos todas nada algo alguien nadie alguno algunos varias varios
+  mucho mucha muchos muchas poco poca pocos pocas menos bastante demasiado
+  cada otro otra otros otras mismo misma mismos mismas propio propia solo sola
+  tambien tampoco ademas aunque pero sino como para entre sobre hasta desde
+  hacia segun durante mediante contra sin con este esta esto estos estas ese
+  esa eso esos esas aquel aquella aquello aqui alli alla ahi cerca lejos dentro
+  fuera arriba abajo encima debajo delante detras medio mitad doble resto parte
+  partes total cosa cosas forma manera modo caso casos vez veces momento rato
+  dias semana semanas meses anos ano enero febrero marzo abril mayo
+  junio julio agosto septiembre octubre noviembre diciembre lunes martes
+  miercoles jueves viernes sabado domingo invierno primavera verano otono
+  primero primera primeros segundo segunda tercero tercera cuarto cuarta ultimo
+  ultima ultimos ultimas proximo proxima proximos proximas anual cuatrimestre
+  cuatrimestres trimestre curso cursos clase clases examen examenes horario
+  horarios nota notas media minima minimo maxima maximo numero cantidad suma
+  materia materias ramo ramos lista listas opcion opciones oferta ofertas
+  plaza plazas ciudad ciudades pais paises sitio sitios lugar lugares europa
+  espana erasmus erasmo movilidad intercambio estancia viaje facultad escuela
+  centro campus oficina secretaria profesor profesora profesores profe tutor
+  tutora tutoria companero companeros amigo amiga amigos gente persona personas
+  estudiante estudiantes alumno alumna alumnos grado grados carrera carreras
+  titulacion plan planes tema temas nivel ingles italiano frances aleman
+  portugues polaco checo espanol idioma idiomas examen favor gracias hola
+  verdad serio acuerdo ejemplo culpa motivo causa razon error problema problemas
+  ayuda respuesta respuestas estado estados situacion proceso tramite tramites
+  papeles papel hoja texto pagina paginas pantalla boton menu enlace correo
+  email mail telefono mensaje cuenta contrasena sesion datos dato cita citas
+  fuente fuentes convocatoria convocatorias publicado publicada publicados
+  oficial tiempo dinero euros precio casa piso alquiler vivir comida fiesta
+  clima mapa inicio portada busqueda buscador chat robot 
+  humano maquina recomendada recomendadas recomendado recomendados
+  recomendacion recomendaciones condicional sirve sirven sale salen salga
+  salido salieron cubre cubren cubrir cubra tiene tienen tengo tenia tendria
+  tener tenemos teneis estoy estas estamos estan estaba estara este seria sera
+  seran sido siendo siguen sigue sigo hago hace haces haceis hacen hecho hizo
+  haria hare dice dicen dijo dime digo decir digas dame dale damos dando quiero
+  quieres quiere quieren queria querria quisiera prefiero preferia gusta gustan
+  gustaria puedo puede pueden podria podrian podemos debo debe deben deberia
+  tocaria toca tocan vale valen valdria parece parecen parecida parecidas
+  parecido parecidos similar similares igual iguales distinto distinta distintos
+  distintas diferente diferentes mejor mejores peor peores bueno buena buenos
+  malo mala facil dificil rapido claro clara listo lista listos nuevo nueva
+  nuevos viejo vieja actual actuales anterior anteriores posible posibles
+  imposible probable disponible disponibles pendiente completo completa
+  completos abierto abierta abiertos cerrado cerrada cerrados falta faltan
+  sobra sobran queda quedan quedo quede llevo llevar llevas paso pasos pasa
+  pasan pasar paso pasado pasada saber conocer entender elegido elegida elegidas
+  elegidos cogido cogida puesto puesta guardada guardadas ir irme irse vamos
+  voy vais fui viajar volver vuelta venir vengo cuatro cinco seis siete ocho
+  nueve diez doble juntas juntos junto cambio cambios menos excepto salvo
+  descartar descarto descartado preferiria interesa interesan conviene convienen
+  mostrar muestra muestrame ensename ensena verlo verla verlos verlas usar
+  usarlo resumen resumir detalle detalles general concreto especial importante
+  fiable confiar confianza fijo cuadran casan pega pegan emparejo
+  ningun ninguno quien quienes cuyo cuya cual cuales porque acaso quiza quizas
+  bien fatal regular ojala vaya venga oye mira perdon perdona disculpa sobre
+  tareas tarea agenda aviso avisos carta certificado certificados beca seguro
+  viendo haciendo mirando pensando buscando intentando vista larga largo corto
+  corta grande pequeno alta alto baja bajo carga practicas 
+  temario temarios silabo syllabus asignaturas optativa optativas obligatoria
+  obligatorias troncal basica basicas troncales tipo tipos distintivo
+  mucha vecina gato azul chiste hazme hacerme ponme dejan deja dejar llegar
+  llego llega llegan entra entran entrar pide piden pedir exige exigen dentro
+  universidades destinos version versiones candidata candidatas candidato
+  evaluar evaluado evaluada evaluadas sacar saca saco saque sumar suman sumo
+  valida valido validas aceptar firma firmar firmado decidido marcada marcado
+  estudio estudias estudiar tratar trata tratan contar cuenta cuentame habla
+  hablar hablo relleno rellenar repetir repito ordenar orden prioridad
+  prioritaria importa importan bachillerato master doctorado
+  ambos ambas dos tres uno una unos unas cualquiera cualquier`
+    .trim()
+    .split(/\s+/),
+);
+
+/** Letters lost, added or swapped inside a long word, never one for another. */
+export function slip(typed: string, word: string): boolean {
+  if (typed.length < 6 || word.length < 6) return false;
+  if (typed.slice(0, 3) !== word.slice(0, 3)) return false;
+  if (distance(typed, word, 1) > 1) return false;
+  const sorted = (w: string) => [...w].sort().join("");
+  return typed.length !== word.length || sorted(typed) === sorted(word);
+}
+
+/** Verbs with or without a pronoun: «comparar», «decirme». */
+const VERB = /^[a-z]{2,}(ar|er|ir|ando|iendo)(me|te|se|lo|la|los|las|le|les)*$/;
+
+export const familiar = (word: string): boolean =>
+  word.length < 4 ||
+  // «Programación» is no typo of «programa», but it is a subject.
+  (word !== "programacion" && isEveryday(word));
+
+const isEveryday = (word: string): boolean =>
+  EVERYDAY.has(word) ||
+  Object.hasOwn(SHORT, word) ||
+  LEAVE.has(word) ||
+  KNOWN.has(word) ||
+  VOCABULARY.some((known) => slip(word, known)) ||
+  VERB.test(word);
+
 /** Edits between two words, a swap of neighbours counting as one. */
 export function distance(a: string, b: string, limit: number): number {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;

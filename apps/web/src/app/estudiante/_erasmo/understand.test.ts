@@ -260,8 +260,8 @@ describe("what a question names", () => {
   });
 
   it("notices a city that is not among the destinations", () => {
-    expect(understand("plazos de Milán", NAMES).elsewhere).toBe(true);
-    expect(understand("plazos de Bologna", NAMES).elsewhere).toBe(false);
+    expect(understand("plazos de Milán", NAMES).elsewhere).toBe("Milán");
+    expect(understand("plazos de Bologna", NAMES).elsewhere).toBeNull();
   });
 
   it("does not take everyday words for courses", () => {

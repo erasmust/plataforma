@@ -61,6 +61,10 @@ const RULES: Record<
     [/\b(seleccion|lista) de asignaturas\b/, 1.5],
   ],
   why: [
+    [
+      /\bdiferencia.*\b(recomendad[oa]s?|condicional(es)?|evaluar|candidatas?)\b/,
+      7,
+    ],
     [/\bpor que\b/, 2],
     [/\b(motivo|razon|a que se debe|a que viene)\b/, 2.5],
     [/\b(explica|explicame|explicar|entiendo|significa|quiere decir)\b/, 1.5],
@@ -85,6 +89,11 @@ const RULES: Record<
       /\b(equivale|equivalen|equivalente|equivalentes|equivalencia|equivalencias|equiparar|correspondencia|corresponde|corresponden)\b/,
       3,
     ],
+    // «Dime las recomendadas», but not «¿por qué no salen recomendadas?».
+    [
+      /\b(las|los|cuales|que|asignaturas|cuantas|hay|tengo) (\w+ )?recomendad[oa]s\b/,
+      3,
+    ],
     [/\b(alternativa|alternativas|sustitu\w+|reemplaz\w+)\b/, 2.5],
     [/\b(se parece|parecid[oa]s?|similar(es)?|coincide|coinciden)\b/, 2.5],
     [
@@ -106,6 +115,7 @@ const RULES: Record<
     [/\b(tomar|cursar|coger|llevar)\b.*\b(asignaturas?|materias?|ramos?)\b/, 2],
   ],
   guides: [
+    [/\bguias? (de|del) \w+/, 0.5],
     [
       /\b(guia|guias|temario|temarios|silabo|silabos|syllabus|programas? docentes?|fichas? docentes?|programas? de (la|las|mis))\b/,
       2.5,
@@ -203,7 +213,9 @@ const RULES: Record<
       /\b(analisis|analiz\w+)\b.*\b(terminado|list[oa]|tarda|tardar|estado|acabado|fallado|fallo|hecho)\b/,
       2,
     ],
+    [/\bcuando (termin\w*|acab\w*|estara?|sale)\b.*\banalisis\b/, 4],
     [/\bcomo (funciona|haceis|se hace) (el|un|vuestro) analisis\b/, 1],
+    [/\b(resumen|resume|resumeme|resumir)\b/, 3],
     [/\bmis destinos\b/, 2],
     [
       /\b(destinos|universidades|ciudades)\b.*\b(guardad\w+|tengo|llevo|he puesto|puestos|elegid\w+)\b/,
@@ -224,6 +236,7 @@ const RULES: Record<
     ],
     [/\b(me l[oa]s? (van a )?(dan|dar|dejan|dejar|cogen|pasan|ponen))\b/, 3],
     [/\b(seguro que|es seguro|fijo que)\b/, 2.5],
+    [/\b(fiables?|fiar|fiarme|me fio|confiar|confio|de fiar)\b/, 4],
     [/\b(ultima palabra|visto bueno|validez|luz verde)\b/, 4],
   ],
   abilities: [
@@ -254,8 +267,10 @@ const RULES: Record<
     [/\b(esta|la) (web|plataforma|pagina|app) (puede|sirve|hace|me)\b/, 3.5],
   ],
   action: [
+    // The period of the stay, which is part of the profile.
+    [/^(\w+ )?(el )?(primer|segundo|1|2|1er|2o) (cuatrimestre|semestre)$/, 4],
     [
-      /^(por favor )?(me )?(puedes |podrias |quiero que |eres capaz de |necesito que |haz que )?(guarda(me|lo|la)?|borra(me|lo|la)?|elimina(me|lo|la)?|quita(me|lo|la)?|anade(me|lo|la)?|agrega(me|lo|la)?|mete(me|lo|la)?|envia(me|lo|la)?|manda(me|lo|la|sela|selo)?|cambia(me|lo|la)?|analiza(me|lo|la)?|crea(me|lo|la)?|descarga(me|lo|la)?|genera(me|lo|la)?|rellena(me|lo|la)?|haz(me|lo|la)?|monta(me|la|lo)?|elige(me)?|escoge(me)?|solicita(me)?|modifica(me)?|repite(me)?|lanza(me|lo)?|pon(me|lo|la)?|manda(le|les)|pide(me|lo)?|baja(me|lo)?)\b/,
+      /^(por favor )?(me )?(puedes |podrias |quiero que |eres capaz de |necesito que |haz que )?(guarda(me|lo|la)?|borra(me|lo|la)?|elimina(me|lo|la)?|quita(me|lo|la)?|anade(me|lo|la)?|agrega(me|lo|la)?|mete(me|lo|la)?|envia(me|lo|la|le|les)?|manda(me|lo|la|sela|selo)?|cambia(me|lo|la)?|analiza(me|lo|la)?|crea(me|lo|la)?|descarga(me|lo|la)?|genera(me|lo|la)?|rellena(me|lo|la)?|haz(me|lo|la)?|monta(me|la|lo)?|elige(me)?|escoge(me)?|solicita(me)?|modifica(me)?|repite(me)?|lanza(me|lo)?|pon(me|lo|la)?|manda(le|les)|pide(me|lo)?|baja(me|lo)?)\b/,
       4,
     ],
     [
@@ -278,9 +293,13 @@ const OUTSIDE_RULES: Record<Outside, RegExp> = {
   language:
     /\b(b1|b2|c1|c2|toefl|ielts|cambridge|certificado de idioma|nivel de (idioma|ingles|italiano|frances|aleman|portugues|polaco)|curso de idiomas?|examen de (idioma|ingles)|traduce|traducir|nivel de idioma)\b/,
   grades:
-    /\b(nota media|notas|calificacion|calificaciones|media (del|de) expediente|expediente|suspend\w+|suspenso|nota de corte|como se pasan las notas)\b/,
+    /\b(notas? (media|minima|necesaria|de acceso)|que nota|notas|calificacion|calificaciones|media (del|de) expediente|expediente|suspend\w+|suspenso|como se pasan las notas)\b/,
+  teaching:
+    /\b(examen|examenes|horarios?|profesor\w*|profes?|dificil(es)?|facil(es)?|dificultad|las clases|dan clase|presencial(es)?|online|en (ingles|italiano|frances|aleman|portugues|polaco|checo)|que idioma|idioma de docencia|en (el )?(primer|segundo) (cuatri|se)mestre)\b/,
+  places:
+    /\b(plazas?|hay sitio|nota de corte|admiten|admitid[oa]s?|admision|me cogeran)\b/,
   message:
-    /\b(escrib\w+|contact\w+|habl\w+|llam\w+|correo|email|mail|telefono|whatsapp|mensaje|mensajes)\b.*\b(coordina\w+|tutor\w*|universidad|oficina|alguien|persona|profesor\w*|secretaria|humano|companer\w+|estudiantes)\b|\b(telefono|correo|email|mail|whatsapp) (de|del)\b/,
+    /\b(escrib\w+|contact\w+|habl\w+|llam\w+|correo|email|mail|telefono|whatsapp|mensaje|mensajes)\b.*\b(coordina\w+|tutor\w*|universidad|oficina|alguien|persona|profesor\w*|secretaria|humano|companer\w+|estudiantes)\b|\b(telefono|correo|email|mail|whatsapp) (de|del)\b|\bquien es (el|la|mi) (coordina|tutor)\w*/,
   life: /\b(fiesta|fiestas|clima|frio|calor|llueve|tiempo hace|comida|restaurantes?|turismo|visitar|viajar|ligar|discotecas?|marcha|ambiente|seguridad ciudadana|transporte)\b/,
   other:
     /\b(chiste|poema|cancion|futbol|receta|receta|deberes|ejercicios?|resuelve|capital de|presidente|trabajo de fin|tfg|tfm|practicas en empresa|programa(me)? (un|en)|codigo en|horoscopo|bitcoin|pelicula|serie)\b/,
@@ -337,14 +356,14 @@ const TASK_RULES: readonly (readonly [Task, RegExp])[] = [
     /\b(destinos?|universidad|ciudad|guardad[oa]s?|favorit[oa]s?|lista)\b/,
   ],
   ["courses", /\b(asignaturas?|materias?|seleccion)\b/],
-  ["profile", /\b(perfil|grado|carrera|periodo|semestre|curso)\b/],
+  ["profile", /\b(perfil|grado|carrera|periodo|(cuatri|se)mestre|curso)\b/],
 ];
 
 export const taskIn = (text: string): Task | undefined =>
   TASK_RULES.find(([, pattern]) => pattern.test(text))?.[0];
 
 const WHERE =
-  /\b(donde (esta|estan|veo|encuentro|puedo|se|miro|busco|consulto|aparece|aparecen|salen|sale|tengo|cambio|edito|guardo|descargo|elijo|pongo)|en que (parte|pagina|apartado|sitio|seccion|pantalla)|como (llego|voy|entro|accedo|encuentro)|llevame|abre(me)?|abrir|ir a|ensename|muestrame|no encuentro|quiero (ver|ir|entrar))\b/;
+  /\b(donde (esta|estan|veo|encuentro|puedo|se|miro|busco|consulto|aparece|aparecen|salen|sale|tengo|cambio|edito|guardo|descargo|elijo|pongo)|en que (parte|pagina|apartado|sitio|seccion|pantalla)|como (llego|voy|entro|accedo|encuentro)|llevame|abre(me)?|abrir|^(quiero )?ir a|ensename|muestrame|no encuentro|quiero (ver|ir|entrar))\b/;
 
 const GREETING =
   /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|hi|hello|que tal|como estas|gracias|muchas gracias|mil gracias|vale|ok|okey|perfecto|genial|adios|hasta luego|hasta manana|chao|chau|bien|grax|listo|entendido)( (erasmo|gracias|hola|que tal|buenas|muchas|por todo|por la ayuda|crack|tio|tia|a todos|como estas|vale|ok|perfecto|genial|adios|grax|me (ha servido|has ayudado|sirve)|un monton|mucho|de nuevo|hasta luego|chao|eres de (gran|mucha) ayuda|eres genial))*$/;
@@ -387,18 +406,30 @@ export function classify(text: string, clues: Clues): Understood {
   if (clues.course && has("why")) add("why", 2);
   if (clues.course && has("fit")) add("fit", 1);
   if (clues.course && clues.destinations === 1 && !has("why")) add("fit", 1.5);
-  if (clues.destinations >= 2) add("compare", 2.5);
+  if (clues.destinations >= 2) add("compare", 2.4);
   if (clues.destinations === 1 && has("fit")) add("fit", 1);
 
   const outside = outsideIn(text);
   // «¿Qué nivel de idioma exige mi universidad?» has an answer in its rules.
-  if (outside) add("outside", (scores.get("rules") ?? 0) >= 5 ? 1 : 4.5);
+  if (outside)
+    add(
+      "outside",
+      (scores.get("rules") ?? 0) >= 5
+        ? 1
+        : // «¿Qué puedo cursar en inglés?»: a list would say that all of it is.
+          outside === "teaching"
+          ? 9
+          : 4.5,
+    );
 
   const place = placeIn(text);
   if (WHERE.test(text)) add("where", place ? 5.5 : 2);
 
   // «¿Me convalidan…?» asks who decides; «¿por qué…?» asks for the reasons.
   if (has("why") && has("decision")) add("why", 1);
+  // «¿Cuántos créditos me convalidan?»: a figure would sound like a yes.
+  if (has("decision") && has("credits") && /\b(convalid|reconoc)/.test(text))
+    add("decision", 3);
   // «Dudas para coordinación» is one thing, not a message to write.
   if (has("questions") && /\b(dudas?|preguntas?)\b/.test(text))
     add("questions", 1);

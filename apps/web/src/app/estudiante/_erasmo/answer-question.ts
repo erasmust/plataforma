@@ -11,7 +11,7 @@ import type { Names } from "./entities";
 import { guideFor } from "./guides";
 import { type IntentModel, intentModel } from "./model";
 import { say } from "./say";
-import { ask, screenSuggestions } from "./suggestions";
+import { afterwards, ask, screenSuggestions } from "./suggestions";
 import {
   type Answer,
   type Ask,
@@ -138,44 +138,122 @@ type Asked = {
   last: Ask | undefined;
 };
 
-/** The city is not one of theirs: answering about another would be a lie. */
-const otherCity = (home: StudentHome, intent: Intent): Answer => ({
-  intent,
-  text: [t("otherCity")],
-  actions: [{ kind: "link", label: t("exploreAction"), href: EXPLORER_PATH }],
-  choices: home.destinations
-    .slice(0, 3)
-    .map((d) => ask(intent, d.name, { destinationId: d.institutionId })),
-});
+/** They speak of the student's own things, so a wrong name is a wrong answer. */
+const ABOUT_THEIRS: ReadonlySet<Intent> = new Set([
+  ...ABOUT_COURSE,
+  ...ABOUT_DESTINATION,
+  "deadlines",
+  "compare",
+]);
 
-const whichCourse = (home: StudentHome, question: Question): Answer => ({
-  intent: question.intent,
-  text: [t("whichCourse")],
-  choices: (home.origin?.courses ?? [])
-    .filter((c) => question.courses.includes(c.courseId))
+const pickDestination = (
+  home: StudentHome,
+  { intent, courses }: Question,
+  among: readonly string[],
+) =>
+  home.destinations
+    .filter((d) => among.includes(d.institutionId))
+    .slice(0, 4)
+    .map((d) =>
+      ask(intent, d.name, {
+        destinationId: d.institutionId,
+        ...(courses.length === 1 ? { courseId: courses[0] } : {}),
+      }),
+    );
+const pickCourse = (
+  home: StudentHome,
+  { intent, destinations }: Question,
+  among: readonly string[],
+) =>
+  (home.origin?.courses ?? [])
+    .filter((c) => among.includes(c.courseId))
     .slice(0, 5)
     .map((c) =>
-      ask(question.intent, c.title, {
+      ask(intent === "compare" ? "fit" : intent, c.title, {
         courseId: c.courseId,
-        ...(question.destinations[0]
-          ? { destinationId: question.destinations[0] }
-          : {}),
+        ...(destinations[0] ? { destinationId: destinations[0] } : {}),
       }),
-    ),
-});
+    );
+
+/**
+ * What has to be asked before answering: a name that is only alike, one that
+ * is not theirs, or several at once. Taking one for another would give the
+ * data of something else as if it were the answer.
+ */
+function toClarify(question: Question, home: StudentHome): Answer | null {
+  const { intent, courses, destinations, maybe, elsewhere } = question;
+  // «Quiero ir a Turku» asks for no page of the platform.
+  const lost =
+    elsewhere !== null &&
+    (intent === "unknown" || (intent === "where" && !question.place));
+  if (!ABOUT_THEIRS.has(intent) && !lost) return null;
+  const all = home.destinations.map((d) => d.institutionId);
+  const others = all.filter((d) => !question.against.includes(d));
+  const aboutCourse = ABOUT_COURSE.has(intent) || intent === "compare";
+  const say = (text: string, choices: Answer["choices"]): Answer => ({
+    intent,
+    text: [text],
+    choices,
+  });
+
+  if (elsewhere && home.destinations.length > 0) {
+    if (intent === "compare" && destinations.length >= 2) return null;
+    return {
+      ...say(
+        t("otherCity", { city: elsewhere }),
+        pickDestination(
+          home,
+          question,
+          destinations.length > 0 ? destinations : others,
+        ),
+      ),
+      actions: [
+        { kind: "link", label: t("exploreAction"), href: EXPLORER_PATH },
+      ],
+    };
+  }
+  if (maybe.destinations.length > 0)
+    return say(
+      t("didYouMean"),
+      pickDestination(home, question, maybe.destinations),
+    );
+  if (aboutCourse && maybe.courses.length > 0)
+    return say(
+      t("didYouMean"),
+      pickCourse(home, question, [...courses, ...maybe.courses]),
+    );
+  if (question.stranger && (home.origin?.courses.length ?? 0) > 0) {
+    const mine = (home.origin?.courses ?? []).map((c) => c.courseId);
+    return say(
+      t("stranger"),
+      destinations.length > 0 && ABOUT_COURSE.has(intent)
+        ? pickCourse(home, question, mine)
+        : pickDestination(home, question, others),
+    );
+  }
+  if (aboutCourse && courses.length > 1)
+    return say(t("whichCourse"), pickCourse(home, question, courses));
+  // «No quiero ir a Brno» does not say which of the rest.
+  if (
+    question.against.length > 0 &&
+    destinations.length === 0 &&
+    intent !== "compare" &&
+    others.length > 0
+  )
+    return say(t("whichDestination"), pickDestination(home, question, others));
+  return null;
+}
 
 async function answer(question: Question, asked: Asked): Promise<Answer> {
   const { actor, now, home, here, last } = asked;
-  const { intent, courses, destinations } = question;
-  const aboutDestination =
-    ABOUT_DESTINATION.has(intent) ||
-    intent === "guides" ||
-    intent === "deadlines" ||
-    intent === "compare";
-  if (question.elsewhere && aboutDestination && home.destinations.length > 0)
-    return otherCity(home, intent);
-  if (courses.length > 1 && ABOUT_COURSE.has(intent))
-    return whichCourse(home, question);
+  const { courses, destinations } = question;
+  const unclear = toClarify(question, home);
+  if (unclear) return unclear;
+  // «Compara Redes en Bolonia y Brno» is about that course in each.
+  const intent =
+    question.intent === "compare" && courses.length === 1
+      ? "fit"
+      : question.intent;
 
   // «¿Y en Brno?» keeps the course; «¿y Redes?», the destination.
   const before = last?.intent === intent ? last : undefined;
@@ -214,7 +292,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
     ownGuides: () => loadOwnGuides(actor),
     rules: () => loadRules(actor, null),
   };
-  return answerFor(
+  const found = await answerFor(
     intent,
     {
       home: focused,
@@ -223,7 +301,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
           (d) => d.institutionId === focused.focus.destinationId,
         ) ?? null,
       named: destinations,
-      against: [],
+      against: question.against,
       courseId:
         focused.origin?.courses.find((c) => c.courseId === courseId)
           ?.courseId ?? null,
@@ -234,6 +312,45 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
     },
     sources,
   );
+  return withTheRest(found, question, home);
+}
+
+/** Says what of the question has not been answered, and offers it. */
+function withTheRest(
+  found: Answer,
+  question: Question,
+  home: StudentHome,
+): Answer {
+  const { destinations, elsewhere, also } = question;
+  const { destinationId } = found.subject ?? {};
+  // What is about one destination leaves out the others that were named.
+  const one =
+    destinations.length > 1 && ABOUT_THEIRS.has(found.intent)
+      ? home.destinations.find((d) => d.institutionId === destinationId)
+      : undefined;
+  const others = one ? destinations.filter((d) => d !== destinationId) : [];
+  const text = [
+    ...(elsewhere && found.intent === "compare"
+      ? [t("otherCity", { city: elsewhere })]
+      : []),
+    // The rules shown are those of the home university, whatever it names.
+    ...(found.intent === "rules" && (destinations.length > 0 || elsewhere)
+      ? [t("rulesAreOurs")]
+      : []),
+    ...(one ? [t("oneAtATime", { destination: one.name })] : []),
+    ...(also ? [t("twoTopics")] : []),
+  ];
+  if (text.length === 0) return found;
+  const second = also ? afterwards(home, [also], 1) : [];
+  return {
+    ...found,
+    text: [...text, ...found.text],
+    choices: [
+      ...pickDestination(home, { ...question, intent: found.intent }, others),
+      ...second,
+      ...(found.choices ?? []),
+    ].slice(0, 4),
+  };
 }
 
 function greet(home: StudentHome, here: Here, path: string): Hello {
@@ -266,7 +383,11 @@ function fromAsk(home: StudentHome, wanted: Ask): Question {
     destinations: home.destinations
       .map((d) => d.institutionId)
       .filter((d) => d === destinationId || d === otherId),
-    elsewhere: false,
+    maybe: { courses: [], destinations: [] },
+    against: [],
+    elsewhere: null,
+    stranger: false,
+    also: null,
     sure: true,
   };
 }
@@ -339,7 +460,11 @@ export async function answerQuestion(
       ? { ...row, word: say.evidence("status", { value: row.status }) }
       : row,
   );
-  const doubtful = !question.sure && question.intent !== "unknown";
+  // A question back is not a guess that has to be excused.
+  const doubtful =
+    !question.sure &&
+    question.intent !== "unknown" &&
+    toClarify(question, home) === null;
   return {
     ok: true,
     reply: {
