@@ -53,7 +53,7 @@ export function proxy(request: NextRequest): NextResponse {
     const securityHeaders = buildSecurityHeaders({ kind: "api", isHttps });
     const response =
       !isAuthPath(request.nextUrl.pathname) &&
-      isForeignWrite(request.method, request.headers)
+      isForeignWrite(request.method, request.headers, isHttps)
         ? NextResponse.json(
             { error: "forbidden" },
             { status: 403, headers: { "cache-control": "private, no-store" } },

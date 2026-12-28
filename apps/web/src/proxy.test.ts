@@ -114,7 +114,24 @@ describe("web security headers proxy", () => {
     expect(send(visit, "POST", "https://ea.example.test").status).toBe(200);
     expect(send(visit, "POST").status).toBe(200);
     expect(send(visit, "GET", other).status).toBe(200);
+    expect(send(visit, "POST", "http://ea.example.test").status).toBe(403);
     // Better Auth answers for its own routes.
     expect(send("/api/auth/sign-in/email", "POST", other).status).toBe(200);
+  });
+
+  it("knows the origin of a write behind the proxy that ends HTTPS", () => {
+    const send = (origin: string) =>
+      proxy(
+        new NextRequest("http://10.0.0.4:3000/api/estudiante/inicio/visita", {
+          method: "POST",
+          headers: {
+            host: "ea.example.test",
+            "x-forwarded-proto": "https",
+            origin,
+          },
+        }),
+      ).status;
+    expect(send("https://ea.example.test")).toBe(200);
+    expect(send("http://ea.example.test")).toBe(403);
   });
 });

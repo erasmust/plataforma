@@ -1,8 +1,8 @@
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function hostOf(origin: string): string | null {
+function parseOrigin(origin: string): URL | null {
   try {
-    return new URL(origin).host;
+    return new URL(origin);
   } catch {
     return null; // Includes the opaque origin, sent as "null".
   }
@@ -15,18 +15,24 @@ function hostOf(origin: string): string | null {
  * `Sec-Fetch-Site` decides when present: the browser sets it, pages cannot
  * change it and it does not depend on what a proxy does to `Host`. Browsers
  * leave it out over plain HTTP outside localhost, and old ones never send it;
- * then `Origin` must name the host of the request, as Next.js requires of
- * server actions.
+ * then `Origin` must be the one of the request: its protocol and its host.
+ * `isHttps` says how the browser connected (`isHttpsRequest`).
  */
-export function isForeignWrite(method: string, headers: Headers): boolean {
+export function isForeignWrite(
+  method: string,
+  headers: Headers,
+  isHttps: boolean,
+): boolean {
   if (SAFE_METHODS.has(method)) return false;
   const site = headers.get("sec-fetch-site");
   if (site) return site !== "same-origin" && site !== "none";
   const origin = headers.get("origin");
   if (origin === null) return false;
-  const host = hostOf(origin);
+  const page = parseOrigin(origin);
   return (
-    host === null ||
-    (host !== headers.get("host") && host !== headers.get("x-forwarded-host"))
+    page === null ||
+    page.protocol !== (isHttps ? "https:" : "http:") ||
+    (page.host !== headers.get("host") &&
+      page.host !== headers.get("x-forwarded-host"))
   );
 }
