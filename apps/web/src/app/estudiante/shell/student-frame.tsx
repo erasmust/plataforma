@@ -3,6 +3,7 @@ import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
 import type { ReactNode } from "react";
 import { PublicFrame } from "../../../components/public-frame";
+import { SessionGuard } from "../../../components/session-guard";
 import { CommandPaletteProvider } from "./command-palette";
 import {
   type StudentContextSummary,
@@ -33,12 +34,18 @@ async function loadContextSummary(
   return summarizeStudentContext(context, institutions[0], degree);
 }
 
+const accountIdOf = (actor: Actor) =>
+  actor.kind === "user" ? actor.userId : null;
+
 /** Menu, search and main landmark of the student area. */
 export async function StudentFrame({
   actor,
+  isPublic = false,
   children,
 }: {
   actor: Actor;
+  /** Whether the page can also be read without an account. */
+  isPublic?: boolean;
   children: ReactNode;
 }) {
   // Not awaited: the menu paints first and its foot streams in.
@@ -46,19 +53,21 @@ export async function StudentFrame({
   const context = await loadContextSummary(actor);
   const navigation = studentNavigation(context?.degreePath);
   return (
-    <CommandPaletteProvider navigation={navigation}>
-      <div className="group/frame min-h-screen lg:flex">
-        {/* The welcome has no menu, only its own way out (M6-26). */}
-        <div className="contents group-has-[[data-welcome]]/frame:hidden">
-          <StudentSidebar
-            context={context}
-            navigation={navigation}
-            live={live}
-          />
+    <SessionGuard accountId={accountIdOf(actor)} isPublic={isPublic}>
+      <CommandPaletteProvider navigation={navigation}>
+        <div className="group/frame min-h-screen lg:flex">
+          {/* The welcome has no menu, only its own way out (M6-26). */}
+          <div className="contents group-has-[[data-welcome]]/frame:hidden">
+            <StudentSidebar
+              context={context}
+              navigation={navigation}
+              live={live}
+            />
+          </div>
+          <StudentMain>{children}</StudentMain>
         </div>
-        <StudentMain>{children}</StudentMain>
-      </div>
-    </CommandPaletteProvider>
+      </CommandPaletteProvider>
+    </SessionGuard>
   );
 }
 
@@ -71,14 +80,21 @@ export async function StudentFrame({
  */
 export function SharedPageFrame({
   actor,
+  isPublic = false,
   children,
 }: {
   actor: Actor;
+  /** Whether the page can also be read without an account. */
+  isPublic?: boolean;
   children: ReactNode;
 }) {
   return authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
-    <StudentFrame actor={actor}>{children}</StudentFrame>
+    <StudentFrame actor={actor} isPublic={isPublic}>
+      {children}
+    </StudentFrame>
   ) : (
-    <PublicFrame>{children}</PublicFrame>
+    <SessionGuard accountId={accountIdOf(actor)} isPublic={isPublic}>
+      <PublicFrame>{children}</PublicFrame>
+    </SessionGuard>
   );
 }

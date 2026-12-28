@@ -10,6 +10,8 @@ import {
   validateProposalEvidence,
 } from "./proposal-evidence.ts";
 import { renderProposalPdf } from "./proposal-pdf.ts";
+import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
+import { readText } from "./proposal-pdf-reader-fixture.ts";
 import {
   PROPOSAL_RECOMMENDATION_NOTICE,
   PROPOSAL_UNOFFICIAL_MARK,
@@ -28,6 +30,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@ea/db", () => ({ getDb: mocks.getDb }));
+// The account exists: integration tests cover the lock with PostgreSQL.
+vi.mock("@ea/identity", async (original) => ({
+  ...(await original<typeof import("@ea/identity")>()),
+  lockAccountForWrite: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("@ea/institutions", () => ({
   listInstitutionsByIds: mocks.listInstitutionsByIds,
   listRulesByIds: mocks.listRulesByIds,
@@ -715,6 +722,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     chain.where.mockReturnValue(
       Object.assign(Promise.resolve(rows), {
         orderBy: vi.fn().mockResolvedValue(rows),
+        for: vi.fn().mockResolvedValue(rows),
       }),
     );
     return chain;
@@ -937,7 +945,10 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
         .fn()
         .mockReturnValueOnce(makeSelectChain([legacyDupDraft]))
         .mockReturnValueOnce(makeSelectChain([]))
-        .mockReturnValueOnce(makeSelectChain([])),
+        .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([legacyDupDraft])),
       execute: vi.fn().mockResolvedValue(undefined),
       insert: insertMock,
     };
@@ -948,7 +959,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
       await saveProposalVersion(
         actor,
         DRAFT_ID,
-        { idempotencyKey: "new-v2-dup" },
+        { idempotencyKey: "new-v2-dup", expectedRevision: 3 },
         now,
       ),
     ).toEqual({ ok: false, error: "invalid" });
@@ -964,7 +975,10 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
         .fn()
         .mockReturnValueOnce(makeSelectChain([legacyStaleDraft]))
         .mockReturnValueOnce(makeSelectChain([]))
-        .mockReturnValueOnce(makeSelectChain([])),
+        .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([legacyStaleDraft])),
       execute: vi.fn().mockResolvedValue(undefined),
       insert: insertMock,
     };
@@ -977,7 +991,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
       await saveProposalVersion(
         actor,
         DRAFT_ID,
-        { idempotencyKey: "new-v2-stale" },
+        { idempotencyKey: "new-v2-stale", expectedRevision: 3 },
         now,
       ),
     ).toEqual({ ok: false, error: "reference" });
@@ -1001,7 +1015,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     const replayed = await saveProposalVersion(
       actor,
       DRAFT_ID.toUpperCase(),
-      { idempotencyKey: "legacy-v1-key" },
+      { idempotencyKey: "legacy-v1-key", expectedRevision: 2 },
       now,
     );
     expect(replayed).toEqual({
@@ -1100,6 +1114,9 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
         .mockReturnValueOnce(makeSelectChain([nmDraft]))
         .mockReturnValueOnce(makeSelectChain([]))
         .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([nmDraft]))
         .mockReturnValueOnce(makeSelectChain([{ maxVersion: 0 }])),
       execute: vi.fn().mockResolvedValue(undefined),
       insert: vi.fn(() => ({
@@ -1130,7 +1147,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     const saved = await saveProposalVersion(
       actor,
       DRAFT_ID.toUpperCase(),
-      { idempotencyKey: "nm-v1" },
+      { idempotencyKey: "nm-v1", expectedRevision: 2 },
       now,
     );
     expect(saved.ok).toBe(true);
@@ -1155,10 +1172,78 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     });
 
     // Rendered PDF sums exact credits once per edition (4.5 + 4.5 = 9 ECTS, 6 + 3 = 9 ECTS).
-    const pdfLatin1 = Buffer.from(
-      renderProposalPdf(saved.version.snapshot, saved.version.versionNumber),
-    ).toString("latin1");
-    expect(pdfLatin1).toContain("Origen \\(9 ECTS\\):");
-    expect(pdfLatin1).toContain("Destino \\(9 ECTS\\):");
+    const pdf = readText(
+      await renderReadableProposalPdf(
+        saved.version.snapshot,
+        saved.version.versionNumber,
+      ),
+    );
+    expect(pdf).toContain("Origen (9 ECTS):");
+    expect(pdf).toContain("Destino (9 ECTS):");
+  });
+
+  it.each<[string, { quote?: string; title?: string }, string]>([
+    ["text for more than one PDF", { quote: "Ł".repeat(2000) }, "too_large"],
+    [
+      "a hidden academic status",
+      { title: "Propuesta a\u200bprobada" },
+      "forbidden_wording",
+    ],
+  ])("does not save a version with %s", async (_, { quote, title }, error) => {
+    const draft = {
+      id: DRAFT_ID,
+      userId: actor.userId,
+      originInstitutionId: ORIGIN_INST_ID,
+      destinationInstitutionId: DEST_INST_ID,
+      academicYear: "2026-27",
+      period: "S1" as const,
+      title: title ?? "Propuesta",
+      revision: 1,
+      blocks: Array.from({ length: quote ? 10 : 0 }, (_, i) => ({
+        id: `bloque-${i}`,
+        status: "sin_evaluar" as const,
+        originItems: [itemOf(orig1.edition, { editionId: null })],
+        destinationItems: [itemOf(dest1.edition, { editionId: null })],
+        analysisId: null,
+        ruleIds: [],
+        citations: Array.from({ length: 50 }, () => ({
+          fragmentId: null,
+          quote: quote ?? "",
+          sourceUrl: "https://manual.example.test/ref",
+          capturedAt: null,
+          locator: null,
+          textFingerprint: null,
+        })),
+        notes: null,
+      })),
+      doubts: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    const tx = {
+      select: vi
+        .fn()
+        .mockReturnValueOnce(makeSelectChain([draft]))
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([draft]))
+        .mockReturnValueOnce(makeSelectChain([{ maxVersion: 0 }])),
+      execute: vi.fn().mockResolvedValue(undefined),
+      insert: vi.fn(),
+    };
+    mocks.getDb.mockReturnValue({
+      transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    });
+    expect(
+      await saveProposalVersion(
+        actor,
+        DRAFT_ID,
+        { idempotencyKey: "k", expectedRevision: 1 },
+        now,
+      ),
+    ).toEqual({ ok: false, error });
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 });

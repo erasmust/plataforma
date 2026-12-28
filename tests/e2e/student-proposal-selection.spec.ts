@@ -28,11 +28,11 @@ test("the saved draft keeps its balance when the student changes the selection",
     .getByRole("definition")
     .first();
   await expect(selection).toContainText(
-    "Créditos de tu selección: 18 de 30 ECTS en bloques",
+    "Créditos de tu selección: 18 de 30 ECTS incluidos en tu borrador",
   );
   await expect(selection).toContainText("Redes I");
   await expect(selection).toContainText("Ingeniería del Software");
-  await expect(originBalance).toHaveText("18,0 ECTS");
+  await expect(originBalance).toHaveText("18 ECTS");
   const draft = page.url();
   await captureJourneyEvidence(page, testInfo, "proposal-selection-before");
 
@@ -52,9 +52,9 @@ test("the saved draft keeps its balance when the student changes the selection",
   await expect(page).toHaveURL(/asignaturas=guardadas$/);
   await page.goto(draft);
   await expect(selection).toContainText(
-    "Créditos de tu selección: 6 de 6 ECTS en bloques; todas tus asignaturas tienen bloque.",
+    "Créditos de tu selección: 6 de 6 ECTS incluidos en tu borrador. Todas tus asignaturas están incluidas.",
   );
-  await expect(originBalance).toHaveText("18,0 ECTS");
+  await expect(originBalance).toHaveText("18 ECTS");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const colorScheme of ["light", "dark"] as const) {
@@ -85,7 +85,7 @@ test("the saved draft keeps its balance when the student changes the selection",
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(draft);
   await expect(selection).toContainText(
-    "no se puede comprobar cuántos créditos de tu selección están en los bloques.",
+    "no se puede comprobar cuántos créditos de tu selección están en las equivalencias.",
   );
   await expect(selection).toContainText("Resultado: no se puede comprobar.");
   await expect(selection).not.toContainText(/\d+ de \d+/);

@@ -13,6 +13,13 @@ export function missingGuideTitles(home: StudentHome): string[] {
     .filter((title) => title !== "");
 }
 
+/** Also with a course the catalogue no longer names. */
+export function hasMissingGuides(home: StudentHome): boolean {
+  return (home.origin?.courses ?? []).some(
+    (c) => c.editionId === null && !c.outsidePlan,
+  );
+}
+
 const list = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
 
 /** «Estadística II y Redes I», as Spanish lists are written. */

@@ -1,4 +1,5 @@
-import { type EntryKind, listEntries } from "@ea/institutions";
+import { randomUUID } from "node:crypto";
+import { type EntryKind, entryRevision, listEntries } from "@ea/institutions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -137,6 +138,10 @@ export async function RegistryPage({
           key={record?.id ?? kind}
           kind={kind}
           record={record}
+          revision={
+            record && kind !== "studyPlan" ? entryRevision(record) : undefined
+          }
+          newId={record ? undefined : randomUUID()}
           options={options}
         />
       ) : (
@@ -175,7 +180,7 @@ export async function RegistryPage({
                       {fields[kind]
                         .filter(({ name }) => name !== key && item[name])
                         .map(({ name, relation }) => (
-                          <div key={name}>
+                          <div key={name} className="min-w-0">
                             <dt className="text-muted-foreground">
                               {fieldLabel(name)}
                             </dt>

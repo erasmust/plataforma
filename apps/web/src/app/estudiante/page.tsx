@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { requireAccess } from "../../lib/access";
+import { FAILED_LINK_PATH } from "../../lib/failed-link";
+import { DEFAULT_NEXT_PATH } from "../../lib/safe-redirect";
 import { getStudentHome } from "./_home/get-student-home";
 import { HomeActivity } from "./_home/home-activity";
 import { HomeCommands } from "./_home/home-commands";
@@ -51,6 +53,8 @@ type Query = Promise<{
   asignatura?: string | string[];
   perfil?: string | string[];
   asignaturas?: string | string[];
+  /** Added by a confirmation link that did not work. */
+  error?: string | string[];
 }>;
 
 type SignedInActor = Awaited<ReturnType<typeof requireAccess>>;
@@ -151,7 +155,11 @@ export default async function EstudiantePage({
 }: {
   searchParams: Query;
 }) {
-  const actor = await requireAccess("student.area.enter", "/estudiante");
+  const { error } = await searchParams;
+  const actor = await requireAccess(
+    "student.area.enter",
+    error === undefined ? DEFAULT_NEXT_PATH : FAILED_LINK_PATH,
+  );
   // Before the skeleton: a first visit never sees the home it does not have.
   const profile = await getStudentContext(actor);
   if (profile.ok && !profile.context) return <FirstVisit />;

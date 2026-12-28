@@ -11,6 +11,11 @@ import {
   useState,
   useTransition,
 } from "react";
+import { accountFetch } from "../../../../lib/account-fetch";
+import {
+  isSessionEnded,
+  reportSessionEnded,
+} from "../../../../lib/session-ended";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
 
@@ -53,6 +58,7 @@ function useBoard(): Board {
   return board;
 }
 
+const SIGNED_OUT = "unauthenticated";
 type Answer = { ok: true } | { ok: false; error: string };
 
 async function send(
@@ -61,8 +67,10 @@ async function send(
   body?: object,
   more: RequestInit = {},
 ): Promise<Answer> {
+  // The notes save themselves: not while nobody is signed in.
+  if (isSessionEnded()) return { ok: false, error: SIGNED_OUT };
   try {
-    const response = await fetch(url, {
+    const response = await accountFetch(url, {
       method,
       ...more,
       ...(body
@@ -73,12 +81,13 @@ async function send(
         : {}),
     });
     if (response.ok) return { ok: true };
+    if (reportSessionEnded(response)) return { ok: false, error: SIGNED_OUT };
     const answer = (await response.json().catch(() => null)) as {
       error?: unknown;
     } | null;
     return { ok: false, error: String(answer?.error ?? response.status) };
   } catch {
-    return { ok: false, error: "network" };
+    return { ok: false, error: isSessionEnded() ? SIGNED_OUT : "network" };
   }
 }
 
@@ -121,6 +130,8 @@ export function SavedBoard({
     item: SavedItem,
     request: () => Promise<Answer>,
     done: Notice,
+    /** The notice to go back to if this, which undoes it, does not work. */
+    undoing?: Notice,
   ) {
     if (busy) return;
     setSending(true);
@@ -128,7 +139,13 @@ export function SavedBoard({
     const answer = await request();
     setSending(false);
     if (!answer.ok) {
+      // The notice of the session already says it.
+      if (answer.error === SIGNED_OUT) {
+        if (undoing) setNotice(undoing);
+        return;
+      }
       setNotice({
+        ...undoing,
         error: true,
         text: t(answer.error === "limit" ? "errorLimit" : "error"),
       });
@@ -169,11 +186,17 @@ export function SavedBoard({
     save: (item) =>
       run(item, () => add(item, {}), { text: t("saved", { name: item.name }) }),
     remove: (item) =>
-      run(item, () => send(`${API}/${item.interestId}`, "DELETE"), {
-        text: t("removed", { name: item.name }),
-        undo: () => restore(item),
-      }),
+      run(
+        item,
+        () => send(`${API}/${item.interestId}`, "DELETE"),
+        removed(item),
+      ),
   };
+
+  const removed = (item: SavedItem): Notice => ({
+    text: t("removed", { name: item.name }),
+    undo: () => restore(item),
+  });
 
   async function restore(item: SavedItem) {
     const text = (
@@ -195,6 +218,7 @@ export function SavedBoard({
           : answer;
       },
       { text: t("restored", { name: item.name }) },
+      removed(item),
     );
   }
 
@@ -413,7 +437,9 @@ export function DestinationNote({
       else sent.current = stored.current;
       // Something typed meanwhile is not saved yet, and it does not say so.
       if (field.current?.value === text)
-        setState(answer.ok ? "saved" : "error");
+        setState(
+          answer.ok ? "saved" : answer.error === SIGNED_OUT ? "quiet" : "error",
+        );
     });
     inFlight.current = { done, stop: () => control.abort() };
     await done;

@@ -21,6 +21,9 @@ export type RetryPolicy = {
   retryDelaySeconds: number;
   /** Upper bound for the growing delay. */
   retryDelayMaxSeconds: number;
+  /** Seconds after which a running attempt counts as lost (15 minutes unless
+   * set). An attempt that can last longer would end after being given up. */
+  attemptLimitSeconds?: number;
 };
 
 export const DEFAULT_RETRY: RetryPolicy = {
@@ -88,6 +91,14 @@ export function handleJob<P extends JobPayload>(
   };
 }
 
+/**
+ * Somebody waits in the web for a job to be queued: a limit for PostgreSQL to
+ * run each statement and, if it does not even answer, for this side to give
+ * up. The worker has none, as in `@ea/db`. An error here does not say whether
+ * the job got in, so the caller must be able to queue the same payload again.
+ */
+const REQUEST_WAITS = { statement_timeout: 20_000, query_timeout: 25_000 };
+
 let boss: PgBoss | undefined;
 let starting: Promise<PgBoss> | undefined;
 const knownQueues = new Set<string>();
@@ -129,9 +140,17 @@ export async function getBoss(): Promise<PgBoss> {
       persistWarnings: false,
       registerInstance: false,
       max: 4,
+      // Next.js sets NEXT_RUNTIME in the web server and nobody else does.
+      ...(process.env.NEXT_RUNTIME ? REQUEST_WAITS : {}),
     });
     instance.on("error", logBossError);
-    await instance.start();
+    try {
+      await instance.start();
+    } catch (error) {
+      // What did start, its connections and timers, would outlive it.
+      await instance.stop({ graceful: false, close: true }).catch(() => {});
+      throw error;
+    }
     boss = instance;
     return instance;
   })();
@@ -194,19 +213,8 @@ async function ensureQueue(
   knownQueues.add(job.name);
 }
 
-export type EnqueueResult =
-  { enqueued: true; jobId: string } | { enqueued: false; reason: "duplicate" };
-
-/**
- * Queues a job. The payload is validated by the job schema and must hold
- * identifiers only. The same payload is not queued twice while a previous
- * job with it is still waiting, retrying or running.
- */
-export async function enqueue<P extends JobPayload>(
-  job: JobDefinition<P>,
-  payload: P,
-  options: { priority?: number } = {},
-): Promise<EnqueueResult> {
+/** The validated payload and the key under which pg-boss keeps one open job. */
+function identify<P extends JobPayload>(job: JobDefinition<P>, payload: P) {
   const data = job.schema.parse(payload);
   assertIdOnlyPayload(data);
   const field = job.singletonField;
@@ -218,15 +226,89 @@ export async function enqueue<P extends JobPayload>(
     }
     identity = { [field]: value };
   }
+  return { data, singletonKey: idempotencyKeyFor(job.name, identity) };
+}
+
+export type EnqueueResult =
+  { enqueued: true; jobId: string } | { enqueued: false; reason: "duplicate" };
+
+/**
+ * Queues a job. The payload is validated by the job schema and must hold
+ * identifiers only. The same payload is not queued twice while a previous
+ * job with it is still waiting, retrying or running.
+ */
+export async function enqueue<P extends JobPayload>(
+  job: JobDefinition<P>,
+  payload: P,
+  options: {
+    priority?: number;
+    /** The job waits in the queue until then. */
+    startAfter?: Date;
+  } = {},
+): Promise<EnqueueResult> {
+  const { data, singletonKey } = identify(job, payload);
   const instance = await getBoss();
   await ensureQueue(instance, job as JobDefinition<JobPayload>);
   const jobId = await instance.send(job.name, data, {
     ...(options.priority === undefined ? {} : { priority: options.priority }),
-    singletonKey: idempotencyKeyFor(job.name, identity),
+    ...(options.startAfter === undefined
+      ? {}
+      : { startAfter: options.startAfter }),
+    singletonKey,
+    // On each job, because a queue that already exists keeps its own limit.
+    ...(job.retry.attemptLimitSeconds === undefined
+      ? {}
+      : { expireInSeconds: job.retry.attemptLimitSeconds }),
   });
   return jobId
     ? { enqueued: true, jobId }
     : { enqueued: false, reason: "duplicate" };
+}
+
+/**
+ * Whether a job with this payload is still waiting, retrying or running. When
+ * it is not, nobody will do that work: the job ended, was lost with its
+ * process on the last attempt, or never reached the queue.
+ */
+export async function hasOpenJob<P extends JobPayload>(
+  job: JobDefinition<P>,
+  payload: P,
+): Promise<boolean> {
+  const { singletonKey } = identify(job, payload);
+  const instance = await getBoss();
+  await ensureQueue(instance, job as JobDefinition<JobPayload>);
+  const found = await instance.findJobs(job.name, { key: singletonKey });
+  return found.some(({ state }) =>
+    ["created", "retry", "active"].includes(state),
+  );
+}
+
+/**
+ * Lets pg-boss retry or fail the attempts that outlived their time limit. Its
+ * own timer first fires after a minute, which a short `drain` never reaches.
+ */
+export async function expireLostJobs(
+  job: JobDefinition<JobPayload>,
+): Promise<void> {
+  const instance = await getBoss();
+  await ensureQueue(instance, job);
+  await instance.supervise(job.name);
+}
+
+/** When the earliest retry waiting in this queue is due, if there is one. */
+export async function nextRetryAt(
+  job: JobDefinition<JobPayload>,
+): Promise<Date | null> {
+  const instance = await getBoss();
+  await ensureQueue(instance, job);
+  const waiting = await instance.findJobs(job.name, {
+    where: { state: "retry" },
+  });
+  return waiting.reduce<Date | null>(
+    (first, { startAfter }) =>
+      first && first <= startAfter ? first : startAfter,
+    null,
+  );
 }
 
 export type JobInfo = {

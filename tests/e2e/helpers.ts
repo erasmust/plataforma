@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
+  type APIRequestContext,
   type BrowserContext,
   test as base,
   expect,
@@ -68,6 +69,22 @@ export async function resetPasswordLinkFor(email: string): Promise<string> {
   return emailLinkFor(email, "Restablece tu contraseña");
 }
 
+function verificationsFor(email: string) {
+  return readOutbox().filter(
+    (m) => m.to === email && m.subject === "Confirma tu correo electrónico",
+  );
+}
+
+/** How many verification emails `email` has got. */
+export function verificationCountFor(email: string): number {
+  return verificationsFor(email).length;
+}
+
+/** The text of the latest verification email sent to `email`. */
+export function verificationTextFor(email: string): string {
+  return verificationsFor(email).at(-1)?.text ?? "";
+}
+
 async function emailLinkFor(email: string, subject: string): Promise<string> {
   let link = "";
   await expect
@@ -102,6 +119,31 @@ export async function signUpAndVerify(
   await signUp(page, email);
   await page.goto(await verificationLinkFor(email));
   await expectPath(page, "/estudiante");
+  declareAccount(page.context().request);
+}
+
+const declaring = new WeakSet<APIRequestContext>();
+
+/**
+ * Makes the writes a test sends on its own name the signed-in account, as the
+ * pages do. What the pages themselves send is left alone.
+ */
+function declareAccount(request: APIRequestContext): void {
+  if (declaring.has(request)) return;
+  declaring.add(request);
+  for (const method of ["post", "put", "patch", "delete"] as const) {
+    const send = request[method].bind(request);
+    request[method] = async (url, options) => {
+      const session = await (await request.get("/api/auth/get-session")).json();
+      return send(url, {
+        ...options,
+        headers: {
+          ...(session ? { "x-page-account": session.user.id } : {}),
+          ...options?.headers,
+        },
+      });
+    };
+  }
 }
 
 /**

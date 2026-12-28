@@ -18,6 +18,8 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { accountFetch } from "../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { formatAcademicYear } from "../_home/hero";
 import { guardExits, type Leave } from "../shell/exit-guard";
 import { STUDENT_HOME_PATH } from "../shell/navigation";
@@ -432,7 +434,7 @@ export function OriginCoursesSelector({
       setErrorKind(null);
 
       try {
-        const response = await fetch("/api/estudiante/contexto", {
+        const response = await accountFetch("/api/estudiante/contexto", {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -453,7 +455,7 @@ export function OriginCoursesSelector({
             setErrorKind("conflict");
           } else if (data?.error === "reference") {
             setErrorKind("reference");
-          } else {
+          } else if (!reportSessionEnded(response)) {
             setErrorKind("generic");
           }
           setSaving(false);

@@ -1,5 +1,5 @@
-import { getActor } from "@ea/identity";
 import { recordHomeVisit } from "@ea/mobility";
+import { pageWrite } from "../../../../../lib/page-write";
 
 const STATUS = {
   unauthenticated: 401,
@@ -11,8 +11,7 @@ const STATUS = {
  * POST /api/estudiante/inicio/visita (M6-08): records a view of the home by
  * the signed-in student. No body: whose visit it is comes from the session.
  */
-export async function POST(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const POST = pageWrite(async (_request, actor) => {
   const result = await recordHomeVisit(actor);
   if (!result.ok)
     return Response.json(
@@ -26,4 +25,4 @@ export async function POST(request: Request): Promise<Response> {
     status: 204,
     headers: { "cache-control": "private, no-store" },
   });
-}
+});

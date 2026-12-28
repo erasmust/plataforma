@@ -12,6 +12,8 @@ import { type PdfVersion, proposalPdfFilename } from "../pdf-filename";
  * own drafts and versions, already authorised.
  */
 
+type BlockStatus = Pick<ProposalBlock, "id" | "status">;
+
 type Draft = {
   id: string;
   title: string;
@@ -25,10 +27,13 @@ type Version = PdfVersion & {
   id: string;
   draftId: string | null;
   createdAt: Date;
+  snapshot: { blocks: readonly BlockStatus[] };
 };
 
 export type ProposalFrameInput = {
   draft: Draft;
+  /** What each of its blocks can say today: what a new version would freeze. */
+  today: readonly BlockStatus[];
   drafts: readonly Draft[];
   versions: readonly Version[];
   institutions: readonly { id: string; name: string }[];
@@ -47,7 +52,12 @@ export type ProposalTab = {
 /** Where the draft stands against its last version. */
 export type DraftState =
   | { kind: "sin_versiones" }
-  | { kind: "sin_guardar"; base: number }
+  | {
+      kind: "sin_guardar";
+      base: number;
+      /** The student changed nothing: only what its evaluations are worth. */
+      onlyStatuses?: true;
+    }
   | { kind: "guardado"; version: number };
 
 export type ProposalBalance =
@@ -130,6 +140,14 @@ export function versionsWithoutDraft<T extends VersionRef>(
   );
 }
 
+function statusesDiffer(
+  today: readonly BlockStatus[],
+  frozen: readonly BlockStatus[],
+): boolean {
+  const before = new Map(frozen.map((b) => [b.id, b.status]));
+  return today.some((b) => before.has(b.id) && before.get(b.id) !== b.status);
+}
+
 export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
   const { draft } = input;
   const name = new Map(input.institutions.map((i) => [i.id, i.name]));
@@ -170,7 +188,9 @@ export function proposalFrame(input: ProposalFrameInput): ProposalFrame {
     ? { kind: "sin_versiones" }
     : draft.updatedAt > last.createdAt
       ? { kind: "sin_guardar", base: last.versionNumber }
-      : { kind: "guardado", version: last.versionNumber };
+      : statusesDiffer(input.today, last.snapshot.blocks)
+        ? { kind: "sin_guardar", base: last.versionNumber, onlyStatuses: true }
+        : { kind: "guardado", version: last.versionNumber };
 
   return {
     academicYear: draft.academicYear

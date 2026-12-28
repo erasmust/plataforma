@@ -40,6 +40,8 @@ async function save(
       ...values,
     },
     reviewFixtureActor,
+    // Only study plans are edited here, and their versions need no marker.
+    { expectedRevision: undefined },
   );
   if (!result.ok) throw new Error(result.error);
   return result.id;

@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
+import { pageAddress } from "../../../lib/return-path";
 import { PAGE } from "../comparar/_explorer/page-class";
 import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
 import { PlanScreen } from "./_plan/plan-screen";
@@ -21,7 +22,10 @@ type PlanPageProps = {
 };
 
 export default async function StudentPlanPage({ searchParams }: PlanPageProps) {
-  const actor = await requireAccess("student.area.enter", PLAN_PATH);
+  const actor = await requireAccess(
+    "student.area.enter",
+    pageAddress(PLAN_PATH, await searchParams),
+  );
   const t = await getTranslations("StudentPlan");
   return (
     <Suspense

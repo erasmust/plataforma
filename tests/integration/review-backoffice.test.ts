@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -126,11 +127,16 @@ it("reviews, serves originals and publishes atomically using the application gra
       decidedBy: reviewFixtureActor,
       expectedExtractionId,
     };
-    await recordCaptureReview({
+    const note = {
       ...rejectInput,
       decision: "in_review",
       notes: "Nota ficticia",
-    });
+      newId: randomUUID(),
+    } as const;
+    await recordCaptureReview(note);
+    await expect(recordCaptureReview(note)).rejects.toBeInstanceOf(
+      CaptureReviewConflictError,
+    );
     await recordCaptureReview({
       ...rejectInput,
       decision: "rejected",

@@ -3,6 +3,7 @@ import {
   associatePlanCourse,
   createCourseDraft,
   type FieldFragmentRefs,
+  getPublicationOutcome,
   publishCourseEdition,
   publishReviewedCapture,
   resolveCourse,
@@ -64,6 +65,8 @@ async function save(
       ...values,
     },
     curator,
+    // Only study plans are edited here, and their versions need no marker.
+    { expectedRevision: undefined },
   );
   if (!result.ok) throw new Error(`${kind}: ${result.error}`);
   return result.id;
@@ -191,6 +194,7 @@ async function rejectBatch(
   f: Fixture,
   selection: Partial<Publication>,
   reason: string,
+  detail?: string,
 ) {
   const before = await snapshot(f);
   expect(before.reviews.filter((row) => row.decision !== "in_review")).toEqual(
@@ -200,7 +204,11 @@ async function rejectBatch(
   try {
     await expect(
       publishReviewedCapture({ ...f.input, ...selection }, reviewer),
-    ).rejects.toMatchObject({ name: "CatalogError", reason });
+    ).rejects.toMatchObject({
+      name: "CatalogError",
+      reason,
+      detail,
+    });
     expect(review).not.toHaveBeenCalled();
     expect(await snapshot(f)).toEqual(before);
   } finally {
@@ -211,7 +219,7 @@ async function rejectBatch(
 it("requires the server's origin plan even with a custom profile and an existing membership", async () => {
   const f = await fixture();
   expect((await snapshot(f)).reviews).toEqual([]);
-  await rejectBatch(f, {}, "plan_course_conflict");
+  await rejectBatch(f, {}, "plan_course_conflict", "plan_missing");
   const a = await f.plan("P-A");
   const course = await resolveCourse(
     { institutionId: f.institutionId, code: f.code, title: "Materia ficticia" },
@@ -221,7 +229,12 @@ it("requires the server's origin plan even with a custom profile and an existing
     { studyPlanId: a, courseId: course.id, yearOfStudy: 2 },
     curator,
   );
-  await rejectBatch(f, { studyPlanIds: [] }, "plan_course_conflict");
+  await rejectBatch(
+    f,
+    { studyPlanIds: [] },
+    "plan_course_conflict",
+    "plan_missing",
+  );
   const forged = { ...f.input, connector: sources.AGH_CONNECTOR_ID };
   const before = await snapshot(f);
   await expect(publishReviewedCapture(forged, reviewer)).rejects.toMatchObject({
@@ -254,7 +267,10 @@ it("requires a literal centre for a known school and permits correction before r
   const incomplete = await f.plan("P-A", { degreeId });
   await expect(
     publishReviewedCapture({ ...f.input, studyPlanId: incomplete }, reviewer),
-  ).rejects.toMatchObject({ reason: "plan_course_conflict" });
+  ).rejects.toMatchObject({
+    reason: "plan_course_conflict",
+    detail: "plan_quote",
+  });
   const corrected = await f.plan(
     "P-A",
     {
@@ -292,19 +308,30 @@ it("rejects foreign, missing and superseded plan versions even alongside two pro
   });
   const old = await f.plan("P-D");
   await f.plan("P-D", {}, old);
-  for (const invalid of [foreign, randomUUID(), old]) {
+  for (const [invalid, detail] of [
+    [foreign, "plan_institution"],
+    [randomUUID(), "plan_unavailable"],
+    [old, "plan_unavailable"],
+  ]) {
     await rejectBatch(
       f,
-      { studyPlanIds: [a, invalid, b] },
+      { studyPlanIds: [a, invalid as string, b] },
       "plan_issuer_mismatch",
+      detail,
     );
   }
-  await rejectBatch(f, { studyPlanIds: [b] }, "plan_course_conflict");
+  await rejectBatch(
+    f,
+    { studyPlanIds: [b] },
+    "plan_course_conflict",
+    "plan_code",
+  );
   const duplicate = await f.plan("P-A");
   await rejectBatch(
     f,
     { studyPlanIds: [a, duplicate] },
     "plan_course_conflict",
+    "plan_repeated",
   );
 });
 
@@ -317,24 +344,39 @@ it("rejects an invalid additional citation or URL without consuming the review",
     `Plan P-B. Curso 2026/27. Asignatura ${f.code}. Materia OTRA.`,
   ]) {
     const b = await f.plan("P-B", { sourceQuote });
-    await rejectBatch(f, { studyPlanIds: [a, b] }, "plan_course_conflict");
+    await rejectBatch(
+      f,
+      { studyPlanIds: [a, b] },
+      "plan_course_conflict",
+      "plan_quote",
+    );
   }
   const impostor = await f.plan("P-B", {
     sourceUrl: "https://origin.test.foreign.test/planes/b",
   });
-  await rejectBatch(f, { studyPlanIds: [a, impostor] }, "plan_issuer_mismatch");
-  const misleading = await f.plan("P-B", {
-    sourceUrl: sources.buildUrjcGuideUrl({
+  await rejectBatch(
+    f,
+    { studyPlanIds: [a, impostor] },
+    "plan_issuer_mismatch",
+    "plan_source",
+  );
+  for (const unproven of [
+    sources.buildUrjcGuideUrl({
       academicYear,
       planCode: "P-A",
       subjectCode: f.code,
     }),
-  });
-  await rejectBatch(
-    f,
-    { studyPlanIds: [a, misleading] },
-    "plan_course_conflict",
-  );
+    // A repeated parameter is ambiguous even when both values agree.
+    `${website}/planes/P-B?version=1&version=1`,
+  ]) {
+    const b = await f.plan("P-B", { sourceUrl: unproven });
+    await rejectBatch(
+      f,
+      { studyPlanIds: [a, b] },
+      "plan_course_conflict",
+      "plan_source_scope",
+    );
+  }
 });
 
 it("rejects exclusions disguised as teaching mode without closing the capture", async () => {
@@ -356,6 +398,7 @@ it("rejects exclusions disguised as teaching mode without closing the capture", 
       f,
       { studyPlanIds: [primary, additional] },
       "plan_course_conflict",
+      "plan_quote",
     );
   }
 
@@ -418,7 +461,15 @@ it("distinguishes degree ordinal, expired validity, partial dates and the litera
     { ...dates, sourceQuote: `Plan P-B. Curso 2025/26. Asignatura ${f.code}.` },
   ]) {
     const b = await f.plan("P-B", evidence);
-    await rejectBatch(f, { studyPlanIds: [a, b] }, "plan_course_conflict");
+    await rejectBatch(
+      f,
+      { studyPlanIds: [a, b] },
+      "plan_course_conflict",
+      "sourceQuote" in evidence &&
+        !("validAcademicYear" in evidence && evidence.validAcademicYear)
+        ? "plan_quote"
+        : "plan_validity",
+    );
   }
   const b = await f.plan("P-B", dates);
   await expect(
@@ -440,6 +491,7 @@ it("checks subject and academic year against the unambiguous guide URL", async (
             : "2025-26",
       },
       "extraction_invalid",
+      options.otherSubject || options.duplicateYear ? undefined : "guide_year",
     );
   }
 });
@@ -509,10 +561,13 @@ it("reuses equivalent content and retains the extraction proving each plan", asy
     { ...f, input: second },
     { studyPlanIds: [a, b] },
     "plan_course_conflict",
+    "plan_quote",
   );
   await expect(
     publishReviewedCapture({ ...second, studyPlanId: b }, reviewer),
   ).resolves.toEqual({ changed: false, edition });
+  expect(await getPublicationOutcome(f.input.extractionId)).toBe("published");
+  expect(await getPublicationOutcome(second.extractionId)).toBe("unchanged");
   const state = await snapshot(f);
   expect(state.catalog.editions).toEqual([
     expect.objectContaining({
@@ -588,6 +643,7 @@ it("publishes a destination without a plan using the same extraction profile", a
     memberships: null,
     links: null,
   });
+  expect(await getPublicationOutcome(f.input.extractionId)).toBe("unlisted");
 });
 
 it("keeps the additional version locked against real succession until publication commits", async () => {
@@ -632,5 +688,6 @@ it("keeps the additional version locked against real succession until publicatio
     { ...f, input: alias },
     { studyPlanIds: [b] },
     "plan_issuer_mismatch",
+    "plan_unavailable",
   );
 });

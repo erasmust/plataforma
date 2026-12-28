@@ -443,7 +443,15 @@ async function CompareAction({
     <>
       <p
         role="status"
-        className={count === 1 ? "text-sm text-muted-foreground" : "sr-only"}
+        // What the boxes are for is said beside the filters on a wide screen
+        // (M6-29); once two are ticked, the button says it.
+        className={
+          count === 0
+            ? "sr-only md:not-sr-only md:order-first md:text-sm md:text-muted-foreground"
+            : count < MIN_COMPARED
+              ? "text-sm text-muted-foreground md:order-first"
+              : "sr-only"
+        }
       >
         {count >= MIN_COMPARED
           ? t("compareReady", { count })

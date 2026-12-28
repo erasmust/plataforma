@@ -117,6 +117,7 @@ export {
   type StudentContextTarget,
   saveStudentContext,
   saveStudentOriginCourses,
+  studentContextHolds,
 } from "./student-context.ts";
 export {
   containsForbiddenAcademicStatusTerm,

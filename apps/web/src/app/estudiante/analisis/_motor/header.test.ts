@@ -262,6 +262,30 @@ describe("motorHeader (M6-09)", () => {
     });
   });
 
+  it("proves the total of an analysis that found no candidate", () => {
+    const empty = analysis({
+      blocks: [],
+      isPartial: true,
+      inputEditionIds: ["e-est", "e-ia", "e-red", "e-sl"],
+    });
+    expect(motorHeader(input({ analysis: empty })).headline).toMatchObject({
+      blocks: 0,
+      total: { credits: "30", system: "ECTS" },
+    });
+    // Without the editions it read, or without courses, nothing is proven.
+    expect(
+      motorHeader(input({ analysis: analysis({ blocks: [] }) })).headline,
+    ).toMatchObject({ blocks: 0, total: null });
+    expect(
+      motorHeader(
+        input({
+          analysis: empty,
+          originContext: { ...context, originCourseIds: [] },
+        }),
+      ).headline,
+    ).toMatchObject({ blocks: 0, total: null });
+  });
+
   it("counts a selected course only once", () => {
     const originContext = {
       ...context,

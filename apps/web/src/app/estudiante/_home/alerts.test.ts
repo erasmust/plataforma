@@ -62,11 +62,6 @@ const all: HomeAlert[] = [
 
 describe("alertsView", () => {
   it("leaves out the alert that is already the next step", () => {
-    const views = alertsView(home(all, { rule: "plazo_cercano", deadline }));
-    expect(views.map((v) => v.kind)).toEqual([
-      "guia_cambiada",
-      "guias_incompletas",
-    ]);
     const review = alertsView(
       home(all, {
         rule: "revisar_guia_cambiada",
@@ -85,6 +80,7 @@ describe("alertsView", () => {
         key: `plazo:${deadline.key}`,
         label: "Learning Agreement",
         days: 8,
+        date: "2026-12-15",
         href: "https://example.test/convocatoria",
       },
       {

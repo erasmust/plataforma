@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isNetworkError } from "../lib/network-error";
 import { AuthLink } from "./auth/auth-link";
 import { AuthNotice } from "./auth/auth-notice";
 import { AuthPanel } from "./auth/auth-panel";
@@ -39,6 +40,10 @@ export function ForgotPasswordForm() {
     });
     setPending(false);
 
+    if (isNetworkError(error)) {
+      setErrors({ summary: t("Common.networkError") });
+      return;
+    }
     if (error?.status === 429) {
       setErrors({ summary: t("Common.tooManyAttempts") });
       return;

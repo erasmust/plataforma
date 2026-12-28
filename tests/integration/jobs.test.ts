@@ -13,6 +13,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { getBoss } from "../../packages/base/jobs/src/queue.ts";
 import { closeSql, sql } from "./helpers.ts";
+import { startUnreliableDatabase } from "./unreliable-database.ts";
 
 const byId = z.object({ id: z.string() });
 
@@ -290,4 +291,64 @@ describe("jobs queue", () => {
     // The second job is still waiting for the next run.
     expect(await drain([handler])).toEqual({ completed: 1, failed: 0 });
   });
+});
+
+describe("queueing from the web while the database fails", () => {
+  const job = defineJob("test.outage", byId);
+
+  it.each(["silent", "cut", "never ready"] as const)(
+    "gives up when it is %s, and queues once when it is back",
+    async (failure) => {
+      const id = `${failure.replace(" ", "-")}-lost`;
+      await closeJobs();
+      const database = await startUnreliableDatabase(
+        process.env.DATABASE_URL ?? "",
+      );
+      vi.stubEnv("NEXT_RUNTIME", "nodejs");
+      vi.stubEnv("DATABASE_URL", database.url);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await enqueue(job, { id: "before" });
+        // Whether the job got in or not, nobody hears about it.
+        database.when(id, failure);
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const outcome = { state: "waiting" };
+        const lost = enqueue(job, { id }).then(
+          () => {
+            outcome.state = "queued";
+          },
+          () => {
+            outcome.state = "failed";
+          },
+        );
+        for (let i = 0; i < 200 && outcome.state === "waiting"; i++) {
+          await new Promise((done) => setImmediate(done));
+          await sleep(5);
+        }
+        if (failure !== "cut") {
+          expect(outcome.state).toBe("waiting");
+          await vi.advanceTimersByTimeAsync(26_000);
+        }
+        await lost;
+        vi.useRealTimers();
+        database.set("open");
+
+        const counts = [];
+        for (let i = 0; i < 6; i++)
+          counts.push((await enqueue(job, { id })).enqueued);
+        expect(counts.slice(1)).toEqual([false, false, false, false, false]);
+        const { rows } = await sql().query(
+          "SELECT count(*)::int AS n FROM jobs.job WHERE name = $1 AND data->>'id' = $2",
+          [job.name, id],
+        );
+        expect(rows).toEqual([{ n: 1 }]);
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+        await closeJobs();
+        await database.stop();
+      }
+    },
+  );
 });

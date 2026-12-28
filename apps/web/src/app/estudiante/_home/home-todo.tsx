@@ -6,7 +6,7 @@ import { nextStepView } from "./hero";
 import { Icon } from "./icons";
 import { type TodoItem, todoItems } from "./todo";
 import type { StudentHome } from "./types";
-import { BLOCK_TITLE, CARD, TEXT_LINK } from "./ui";
+import { BLOCK_TITLE, CARD } from "./ui";
 
 const ROW =
   "group flex w-full items-center gap-3 rounded-sm py-[11px] leading-[1.35] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -46,7 +46,10 @@ async function Todo({ item }: { item: TodoItem }) {
         <RowText
           link={alert.href !== null}
           title={t("plazoTitle", { label: alert.label })}
-          detail={t("plazoBody", { days: alert.days })}
+          detail={t("plazoBody", {
+            days: alert.days,
+            date: formatShortDate(alert.date),
+          })}
         />
       ) : alert.kind === "guia_cambiada" ? (
         <RowText
@@ -86,7 +89,10 @@ async function Todo({ item }: { item: TodoItem }) {
       <Link href={item.href} className={ROW}>
         <RowText
           title={t("propuestaTitle")}
-          detail={t("propuestaBody", { destination: item.destination })}
+          detail={t("propuestaBody", {
+            destination: item.destination,
+            version: item.version,
+          })}
         />
       </Link>
     );
@@ -108,10 +114,6 @@ export async function HomeTodo({ home }: { home: StudentHome }) {
     getTranslations("StudentHomeNextStep"),
   ]);
   const view = nextStepView(home);
-  const values =
-    view.rule === "plazo_cercano"
-      ? { ...view.values, date: formatShortDate(String(view.values.date)) }
-      : view.values;
   const items = todoItems(home);
   return (
     <section
@@ -126,22 +128,11 @@ export async function HomeTodo({ home }: { home: StudentHome }) {
           {tStep("label")}
         </p>
         <h3 className="mt-0.5 text-body leading-[1.45] font-semibold wrap-break-word">
-          {tStep(`${view.rule}Title`, values)}
+          {tStep(`${view.rule}Title`, view.values)}
         </h3>
         <p className="mt-1 text-sm text-pretty text-muted-foreground">
-          {tStep(`${view.rule}Body`, values)}
+          {tStep(`${view.rule}Body`, view.values)}
         </p>
-        {view.rule === "plazo_cercano" && view.primary?.kind === "external" ? (
-          <a
-            href={view.primary.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`mt-1.5 ${TEXT_LINK}`}
-          >
-            {tStep("plazo_cercanoCta")}
-            <span className="sr-only"> {tStep("externalHint")}</span>
-          </a>
-        ) : null}
       </div>
       {items.length > 0 ? (
         <ul className="divide-y">

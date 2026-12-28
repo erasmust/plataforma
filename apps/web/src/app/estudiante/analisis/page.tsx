@@ -82,9 +82,19 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
           ) : null}
         </span>
         <span className="text-xs wrap-anywhere text-muted-foreground">
-          {[row.code, row.inStudy ? null : t("notInStudy")]
-            .filter(Boolean)
-            .join(" · ")}
+          {row.code ? (
+            // A long code would break the row on phones: there it is read in
+            // the analysis, or cut while there is none to open.
+            <span
+              className={
+                row.href ? "max-md:hidden" : "max-md:block max-md:truncate"
+              }
+            >
+              {row.code}
+              {row.inStudy ? null : " · "}
+            </span>
+          ) : null}
+          {row.inStudy ? null : t("notInStudy")}
         </span>
       </span>
       {figure && row.figure ? (
@@ -276,6 +286,18 @@ async function AnalysisList({
               className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {ta("configureContextLink")}
+            </Link>
+          </div>
+        ) : context.originCourseIds.length === 0 ? (
+          <div className="flex flex-col gap-2 text-sm">
+            <p className="text-pretty text-ink-2">
+              {ta("errorOriginCoursesRequired")}
+            </p>
+            <Link
+              href="/estudiante/asignaturas"
+              className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {ta("chooseCoursesLink")}
             </Link>
           </div>
         ) : destinationOptions.length > 0 ? (
