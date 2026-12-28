@@ -8,7 +8,7 @@
 
 **Interfaz del estudiante (M6-23 a M6-25, #541).** La interfaz del estudiante se integró en #578 y está en pruebas. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. El rediseño de la portada queda para después (#197). En Fuentes (#582), comprobar en móvil que los dominios largos se leen completos sin tapar los créditos.
 
-**Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada. Al salir con cambios (#580), comprobar en dispositivos móviles la confirmación de recarga y la vuelta del foco desde la paleta. Probar en Safari y Firefox la confirmación del botón Atrás. En Chromium, dos Atrás seguidos sin tocar la página salen sin preguntar.
+**Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada. Al salir con cambios (#580), comprobar en dispositivos móviles la confirmación de recarga y la vuelta del foco desde la paleta. Revisar por separado las salidas a otras secciones y el botón Atrás.
 
 **Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
 
@@ -170,6 +170,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 27/12/2026 · M6-13 (#580). Con cambios sin guardar, Asignaturas pide confirmación en todas las salidas de la aplicación, también en Atrás y al cerrar sesión. Al descartar, lleva a la página pedida.
+- 27/12/2026 · I2-06a (#30). Si las guías o las normas superan el límite de un análisis, el estudiante recibe el motivo en vez de un error. Un análisis que no llega a encolarse queda como fallido y no «Analizando…» sin fin. El límite no cambia.
 - 27/12/2026 · M7-01 (#415). En Frente a frente, «Solo lo que cambia» conserva la fila de encaje cuando los motivos de «Sin analizar» son distintos.
 - 27/12/2026 · M7-07 (#421). Al guardar o recuperar una oferta ficticia, las fuentes y capturas con hechos contradictorios dejan la evidencia afectada sin analizar. Se conservan las sedes con respaldo independiente.
 - 27/12/2026 · M7-01 (#415). El lector exacto retiene las citas cuya revisión se atribuyen dos capturas, aunque falte una cabecera. La oferta se retiene si pierde su único anexo. El ensayo sigue desconectado.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 27/12/2026 · M7-05 (#419). En el ensayo en memoria con datos ficticios, reordenar los vínculos de una oferta con dos sedes conserva las muestras vigentes. Retirar un vínculo invalida las muestras que dependían de él y conserva las de sedes independientes. El mapa y la lista siguen sin usar este ensayo.
 - 27/12/2026 · M7-01 (#415). En el ensayo ficticio, cada vínculo de una edición y cada aviso de desfase de curso se contrastan con el catálogo y la revisión editorial. Si la fecha de publicación difiere en un microsegundo, la edición queda sin analizar. Si dos capturas reclaman la misma decisión de revisión, ninguna sirve de prueba, aunque una quede fuera de la selección.
 - 27/12/2026 · I1-11 (#21). Con PDF ficticios, FU-08 1.2.38 impide mezclar créditos entre fichas con códigos distintos o interrumpidos. Contrasta los títulos junto a otros campos, las fechas coordinadas y las menciones de docentes con tratamientos compuestos e iniciales partidas a ambos lados del guion entre filas o páginas.
-- 26/12/2026 · **Interfaz del estudiante completa (M6-23 a M6-25, #541).** Todas las secciones siguen la composición del prototipo con los datos reales. En el plan se puede deshacer cada cambio, salvo que el borrador haya cambiado después en otra pestaña. Fuentes enseña los datos y las citas de cada guía y enlaza la original.
