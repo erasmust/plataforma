@@ -545,6 +545,73 @@ describe("the page of new versions", () => {
   }, 60_000);
 });
 
+describe("the cuts between pages of new versions", () => {
+  const LABELS =
+    /^(\d\. |Equivalencia \d+ · |(Origen|Destino) \(.*\):$|Citas literales:$|- (Créditos por|Carga mínima))/;
+  const words = (pages: DrawnPage[]) =>
+    pages.map(({ lines }) => lines.slice(0, -1).map((line) => line.text));
+
+  it("does not separate a label, its quote and its source", async () => {
+    const quote = "Una frase de la guía que ocupa varias líneas. ".repeat(8);
+    // One more line each time, so the cut falls in every place.
+    for (let extra = 0; extra < 30; extra += 1) {
+      const pages = readPdf(
+        await render(
+          makeSnapshot({
+            schemaVersion: 3,
+            blocks: Array.from({ length: 4 }, (_, i) => ({
+              ...block,
+              id: String(i),
+              notes: i === 0 ? `${"palabra ".repeat(13 * extra)}.` : null,
+              citations: [1, 2].map(() => ({ ...citation, quote })),
+            })),
+            rules: [1, 2, 3].map(() => ({ ...rule, sourceQuote: quote })),
+          }),
+        ),
+      );
+      expectInside(pages);
+      const shown = words(pages);
+      expect(shown.length).toBeGreaterThan(1);
+      for (const page of shown) {
+        expect(page.at(-1)).not.toMatch(LABELS);
+        expect(page[0]).not.toMatch(/^(Fuente: |https:)/);
+        const text = page.join(" ");
+        // Every quote that starts in a page ends there, with its source.
+        expect(text.match(/«Una frase/g)?.length).toBe(
+          text.match(/líneas\. ?» (Fuente: )?https:/g)?.length,
+        );
+      }
+    }
+  }, 60_000);
+
+  it("cuts a quote longer than a page with its label and its source", async () => {
+    for (let extra = 0; extra < 14; extra += 1) {
+      const pages = readPdf(
+        await render(
+          makeSnapshot({
+            schemaVersion: 3,
+            blocks: [
+              {
+                ...block,
+                notes: null,
+                citations: [
+                  { ...citation, quote: "línea\n".repeat(120 + extra) },
+                ],
+              },
+            ],
+          }),
+        ),
+      );
+      expectInside(pages);
+      for (const page of words(pages)) {
+        expect(page.at(-1)).not.toMatch(LABELS);
+        expect(page[0]).not.toMatch(/^(Fuente: |https:)/);
+      }
+      expect(times(words(pages).flat().join(" "), "línea")).toBe(120 + extra);
+    }
+  });
+});
+
 describe("the file of new versions", () => {
   it("gives the same bytes for the same version, whatever was made before", async () => {
     const first = await render(readable);

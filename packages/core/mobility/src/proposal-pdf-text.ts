@@ -32,6 +32,8 @@ export type PdfParagraph = {
   spaceBefore?: number;
   spaceAfter?: number;
   ruleBelow?: boolean;
+  /** In the same page as the next one, when both fit in a page. */
+  keepWithNext?: boolean;
 };
 
 /**
@@ -216,12 +218,16 @@ export function readableProposal(
     spend(text.length + LINE_WORK * text.split("\n").length);
     paragraphs.push({ text, ...options });
   };
-  /** A quote is never altered in silence: what changes is said beside it. */
+  /**
+   * A quote is never altered in silence: what changes is said beside it. Its
+   * source is always the next paragraph.
+   */
   const writeQuote = (
     quote: string,
-    options: Omit<PdfParagraph, "text">,
+    place: Omit<PdfParagraph, "text">,
     before = "",
   ) => {
+    const options = { ...place, keepWithNext: true };
     const shown = shownText(quote, mark, { lines: true });
     const { hidden, unseen, replaced } = shown;
     write(`${before}«${show(quote, shown)}»`, options);
@@ -238,7 +244,13 @@ export function readableProposal(
       write(`${changes.join(" ")} Léela tal cual en su fuente.`, options);
   };
   const heading = (text: string) =>
-    write(text, { bold: true, size: 12, spaceBefore: 10, spaceAfter: 4 });
+    write(text, {
+      bold: true,
+      size: 12,
+      spaceBefore: 10,
+      spaceAfter: 4,
+      keepWithNext: true,
+    });
 
   write(
     `${PROPOSAL_UNOFFICIAL_MARK} — Propuesta académica orientativa (Versión ${versionNumber})`,
@@ -271,7 +283,7 @@ export function readableProposal(
   institutions.forEach(([label, institution], index) => {
     write(
       `${label}: ${plain(institution.name)} (${plain(countryName(institution.country))})`,
-      { bold: true, size: 10 },
+      { bold: true, size: 10, keepWithNext: true },
     );
     writeQuote(
       institution.sourceQuote,
@@ -299,6 +311,7 @@ export function readableProposal(
       size: 10.5,
       spaceBefore: 6,
       spaceAfter: 2,
+      keepWithNext: true,
     });
     const sides = [
       ["Origen", block.originItems],
@@ -313,8 +326,17 @@ export function readableProposal(
         size: 9.5,
         indent: 8,
         spaceBefore: 2,
+        keepWithNext: true,
       });
       for (const item of items) {
+        const source = joined([
+          item.sourceUrl ? `Fuente: ${url(item.sourceUrl)}` : null,
+          item.sourceDate
+            ? item.editionId
+              ? dated("consultada", code(item.sourceDate))
+              : `fecha de la fuente: ${pdfDate(code(item.sourceDate))}`
+            : null,
+        ]);
         write(
           `- ${joined([
             `${plain(item.title)} (${code(item.code)})`,
@@ -324,16 +346,8 @@ export function readableProposal(
               ? `curso ${code(yearText(item.academicYear))}`
               : null,
           ])}`,
-          { size: 9.5, indent: 16 },
+          { size: 9.5, indent: 16, keepWithNext: source !== "" },
         );
-        const source = joined([
-          item.sourceUrl ? `Fuente: ${url(item.sourceUrl)}` : null,
-          item.sourceDate
-            ? item.editionId
-              ? dated("consultada", code(item.sourceDate))
-              : `fecha de la fuente: ${pdfDate(code(item.sourceDate))}`
-            : null,
-        ]);
         if (source) write(source, { size: 8.5, indent: 24 });
       }
     }
@@ -349,6 +363,7 @@ export function readableProposal(
         size: 9,
         indent: 8,
         spaceBefore: 2,
+        keepWithNext: true,
       });
       for (const citation of block.citations) {
         writeQuote(citation.quote, { size: 9, indent: 16 });
@@ -384,7 +399,13 @@ export function readableProposal(
           ? `Fechas indicadas en la norma: del ${pdfDate(rule.validFrom)} al ${pdfDate(rule.validUntil)}`
           : `Fecha de inicio indicada en la norma: ${pdfDate(rule.validFrom)}`,
       ])}`,
-      { bold: true, size: 9.5, indent: 8, spaceBefore: 3 },
+      {
+        bold: true,
+        size: 9.5,
+        indent: 8,
+        spaceBefore: 3,
+        keepWithNext: true,
+      },
     );
     writeQuote(rule.sourceQuote, { size: 9, indent: 16 }, "Cita literal: ");
     write(`Fuente: ${url(rule.sourceUrl)}`, { size: 8.5, indent: 16 });
@@ -402,7 +423,7 @@ export function readableProposal(
           ? `idioma: ${edition.languages.map((l) => plain(languageName(l))).join(", ")}`
           : null,
       ])}`,
-      { size: 9, indent: 8 },
+      { size: 9, indent: 8, keepWithNext: true },
     );
     write(
       joined([
@@ -436,7 +457,12 @@ export function readableProposal(
     const block = snapshot.blocks.findIndex((b) => b.id === doubt.blockId);
     write(
       `- ${doubt.resolved ? "[Resuelta]" : "[Abierta]"}${block >= 0 ? ` Equivalencia ${block + 1}:` : ""} ${plain(doubt.text)}`,
-      { size: 9.5, indent: 8, spaceBefore: 2 },
+      {
+        size: 9.5,
+        indent: 8,
+        spaceBefore: 2,
+        keepWithNext: Boolean(doubt.sourceUrl),
+      },
     );
     if (doubt.sourceUrl)
       write(`Fuente: ${url(doubt.sourceUrl)}`, { size: 8, indent: 16 });
