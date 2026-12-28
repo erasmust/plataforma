@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../../lib/session-ended";
 
 /**
@@ -38,7 +39,7 @@ export function ReanalyzeButton({
   async function request() {
     setState("pending");
     try {
-      const response = await fetch("/api/estudiante/analisis", {
+      const response = await accountFetch("/api/estudiante/analisis", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ destinationInstitutionId: destinationId }),

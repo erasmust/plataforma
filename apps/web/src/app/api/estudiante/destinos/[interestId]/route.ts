@@ -4,6 +4,7 @@ import {
   removeDestinationInterest,
   updateDestinationInterest,
 } from "@ea/mobility";
+import { pageWrite } from "../../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -56,15 +57,11 @@ export async function GET(
   );
 }
 
-export async function PATCH(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const PATCH = pageWrite(async (request, actor, ctx: RouteContext) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  const { interestId } = await context.params;
+  const { interestId } = await ctx.params;
   let body: unknown;
   try {
     body = await request.json();
@@ -79,14 +76,10 @@ export async function PATCH(
     { interest: result.interest },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});
 
-export async function DELETE(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
-  const { interestId } = await context.params;
+export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
+  const { interestId } = await ctx.params;
   const result = await removeDestinationInterest(actor, interestId);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
@@ -95,4 +88,4 @@ export async function DELETE(
     { deleted: result.deleted, id: result.id },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});

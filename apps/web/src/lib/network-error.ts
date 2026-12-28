@@ -1,3 +1,5 @@
+import { accountFetch } from "./account-fetch";
+
 /** Code of the answer that stands for a request the server never answered. */
 const NETWORK_ERROR = "NETWORK_ERROR";
 
@@ -14,7 +16,7 @@ export async function fetchOrNetworkError(
 ): Promise<Response> {
   let response: Response | null = null;
   try {
-    response = await fetch(input, init);
+    response = await accountFetch(input, init);
     await response.clone().arrayBuffer();
     return response;
   } catch {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "./icons";
 import { ProposalMark } from "./status-icon";
@@ -65,16 +66,19 @@ export function AddToProposal({
     if (!add) return;
     setState({ kind: "pending" });
     try {
-      const response = await fetch("/api/estudiante/propuestas/bloques", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          analysisId: add.analysisId,
-          blockId: add.blockId,
-          expectedRevision: add.expectedRevision,
-          replaceBlockIds,
-        }),
-      });
+      const response = await accountFetch(
+        "/api/estudiante/propuestas/bloques",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            analysisId: add.analysisId,
+            blockId: add.blockId,
+            expectedRevision: add.expectedRevision,
+            replaceBlockIds,
+          }),
+        },
+      );
       const payload = (await response.json().catch(() => null)) as {
         error?: string;
         draftId?: string;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../../lib/session-ended";
 import { STUDENT_DOCUMENTS_PATH } from "../../shell/navigation";
 import { ProposalExportButton } from "../proposal-export-button";
@@ -56,14 +57,17 @@ export function SaveVersionButton({
     };
     setAttempt({ ...request, kind: "pending" });
     try {
-      const response = await fetch("/api/estudiante/propuestas/versiones", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          draftId,
-          idempotencyKey: request.idempotencyKey,
-        }),
-      });
+      const response = await accountFetch(
+        "/api/estudiante/propuestas/versiones",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            draftId,
+            idempotencyKey: request.idempotencyKey,
+          }),
+        },
+      );
       const result = (await response.json().catch(() => null)) as {
         version?: {
           draftId?: string;

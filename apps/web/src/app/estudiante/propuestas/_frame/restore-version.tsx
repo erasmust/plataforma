@@ -3,6 +3,7 @@
 import type { ProposalSnapshot } from "@ea/mobility";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { accountFetch } from "../../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../../lib/session-ended";
 import { TEXT_ACTION } from "../proposal-ui";
 import { setDraftLocked, useDraftDirty, useDraftLocked } from "./draft-dirty";
@@ -43,7 +44,7 @@ export function RestoreVersion({
       return true;
     };
     try {
-      const read = await fetch(
+      const read = await accountFetch(
         `/api/estudiante/propuestas/versiones/${versionId}`,
       );
       if (refused(read)) return;
@@ -51,7 +52,7 @@ export function RestoreVersion({
         version: { snapshot: ProposalSnapshot };
       };
       const { title, academicYear, period, blocks, doubts } = version.snapshot;
-      const saved = await fetch(
+      const saved = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draftId}`,
         {
           method: "PUT",

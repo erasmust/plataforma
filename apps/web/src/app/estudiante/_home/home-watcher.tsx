@@ -4,6 +4,7 @@ import type { AnalysisStatus } from "@ea/engine";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { accountFetch } from "../../../lib/account-fetch";
 import { isSessionEnded, reportSessionEnded } from "../../../lib/session-ended";
 import { pollDelay, type WatchedAnalysis } from "./watch";
 
@@ -40,7 +41,7 @@ export function HomeAnalysisWatcher({
       if (!document.hidden && !isSessionEnded()) {
         for (const w of watched) {
           try {
-            const response = await fetch(
+            const response = await accountFetch(
               `/api/estudiante/analisis/${encodeURIComponent(w.analysisId)}`,
               { cache: "no-store" },
             );

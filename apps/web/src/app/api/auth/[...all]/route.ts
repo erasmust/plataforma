@@ -2,6 +2,7 @@ import { getAuth, setAuthBackgroundTaskHandler } from "@ea/identity";
 import { registerMobilityAccountDeletionCleanup } from "@ea/mobility";
 import { toNextJsHandler } from "better-auth/next-js";
 import { after } from "next/server";
+import { refuseOtherAccountStep } from "../../../../lib/page-write";
 
 // Never prerendered, and nothing is read from the environment at import or
 // build time: the Better Auth instance is created on the first request.
@@ -22,6 +23,6 @@ export function GET(request: Request): Promise<Response> {
   return handler().GET(request);
 }
 
-export function POST(request: Request): Promise<Response> {
-  return handler().POST(request);
+export async function POST(request: Request): Promise<Response> {
+  return (await refuseOtherAccountStep(request)) ?? handler().POST(request);
 }

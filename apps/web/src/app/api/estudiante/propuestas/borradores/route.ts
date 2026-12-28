@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalDrafts, saveProposalDraft } from "@ea/mobility";
+import { pageWrite } from "../../../../../lib/page-write";
 import { studentDraftInput } from "../../../../estudiante/propuestas/honest-status";
 import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
 
@@ -57,8 +58,7 @@ export async function GET(request: Request): Promise<Response> {
   );
 }
 
-export async function PUT(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const PUT = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
@@ -84,4 +84,4 @@ export async function PUT(request: Request): Promise<Response> {
     { draft: result.draft, created: result.created },
     { status: result.created ? 201 : 200, headers: PRIVATE_HEADERS },
   );
-}
+});

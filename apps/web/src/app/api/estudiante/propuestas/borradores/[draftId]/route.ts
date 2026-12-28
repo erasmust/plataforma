@@ -4,6 +4,7 @@ import {
   getProposalDraft,
   saveProposalDraft,
 } from "@ea/mobility";
+import { pageWrite } from "../../../../../../lib/page-write";
 import { studentDraftInput } from "../../../../../estudiante/propuestas/honest-status";
 import { attributeProposal } from "../../../../../estudiante/propuestas/honest-status-service";
 
@@ -67,15 +68,11 @@ export async function GET(
   );
 }
 
-export async function PUT(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const PUT = pageWrite(async (request, actor, ctx: RouteContext) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  const { draftId } = await context.params;
+  const { draftId } = await ctx.params;
   let body: unknown;
   try {
     body = await request.json();
@@ -99,14 +96,10 @@ export async function PUT(
     { draft: result.draft, created: result.created },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});
 
-export async function DELETE(
-  request: Request,
-  context: RouteContext,
-): Promise<Response> {
-  const actor = await getActor(request.headers);
-  const { draftId } = await context.params;
+export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
+  const { draftId } = await ctx.params;
   const result = await deleteProposalDraft(actor, draftId);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
@@ -115,4 +108,4 @@ export async function DELETE(
     { deleted: result.deleted, id: result.id },
     { status: 200, headers: PRIVATE_HEADERS },
   );
-}
+});

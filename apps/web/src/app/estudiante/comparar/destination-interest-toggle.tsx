@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
 
@@ -32,10 +33,10 @@ export function DestinationInterestToggle({
     setError(null);
     try {
       const response = interestId
-        ? await fetch(`/api/estudiante/destinos/${interestId}`, {
+        ? await accountFetch(`/api/estudiante/destinos/${interestId}`, {
             method: "DELETE",
           })
-        : await fetch("/api/estudiante/destinos", {
+        : await accountFetch("/api/estudiante/destinos", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({

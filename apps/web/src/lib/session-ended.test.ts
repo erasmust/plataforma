@@ -29,5 +29,9 @@ describe("reportSessionEnded", () => {
 
     restoreSession();
     expect(isSessionEnded()).toBe(false);
+
+    // Signed in as somebody else, which also counts after a 401.
+    expect(reportSessionEnded({ status: 412 })).toBe(true);
+    expect(isSessionEnded()).toBe(true);
   });
 });

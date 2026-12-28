@@ -16,6 +16,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { PERIOD_OPTIONS, SELECT_CLASS, TEXT_ACTION } from "./proposal-ui";
 
@@ -111,18 +112,21 @@ export function ProposalCreateForm({
 
     const includeSeed = seedApplies && useSeed && seed !== null;
     try {
-      const response = await fetch("/api/estudiante/propuestas/borradores", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          destinationInstitutionId: destinationId,
-          title,
-          academicYear: academicYear.trim() || null,
-          period,
-          blocks: includeSeed ? seed.blocks : [],
-          doubts: includeSeed ? seed.doubts : [],
-        }),
-      });
+      const response = await accountFetch(
+        "/api/estudiante/propuestas/borradores",
+        {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            destinationInstitutionId: destinationId,
+            title,
+            academicYear: academicYear.trim() || null,
+            period,
+            blocks: includeSeed ? seed.blocks : [],
+            doubts: includeSeed ? seed.doubts : [],
+          }),
+        },
+      );
       const payload = (await response.json().catch(() => null)) as {
         draft?: { id?: string };
         error?: string;

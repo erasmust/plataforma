@@ -177,7 +177,8 @@ El puerto puede retirar un total final en ECTS de una frase temática de estruct
 3. Al exportar se genera el documento a partir de esa versión, con fuentes y dudas, y marcado como «no oficial».
 
 *Si algo falla:*
-- **La sesión caduca:** la página se oculta y se vacían contraseñas y códigos. Vuelve con lo escrito cuando el servidor confirma que ha entrado la misma cuenta; con otra, se descarta y se recarga (`components/session-guard.tsx`).
+- **La sesión caduca:** la página se oculta, se anulan las peticiones pendientes y se vacían contraseñas y códigos. Vuelve con lo escrito cuando el servidor confirma que ha entrado la misma cuenta y dibuja otra vez la página con los permisos vigentes (`components/session-guard.tsx`).
+- **Entra otra cuenta:** toda escritura del estudiante, y las de su cuenta en Better Auth, llevan en `X-Page-Account` la cuenta para la que se dibujó la página (`lib/account-fetch.ts`). Si falta o no coincide con la sesión, el servidor responde `412` antes de leer el cuerpo (`lib/page-write.ts`). La cabecera solo sirve para rechazar: el dueño y los permisos salen de la sesión y de `authorize`. La página se descarta y se abre el Inicio. Una ruta de escritura nueva se declara con `pageWrite`; una prueba falla si no lo hace.
 - **Respuesta incierta:** se consulta el estado antes de repetir.
 
 ## 6. Estados

@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { getActor } from "@ea/identity";
 import pg from "pg";
 
 export const PASSWORD = "correct horse battery staple";
@@ -54,6 +55,15 @@ export function cookieHeaders(responseHeaders: Headers): Headers {
     .map((c) => c.split(";")[0])
     .join("; ");
   return new Headers({ cookie });
+}
+
+/** The same headers as sent by a page drawn for the account of the session. */
+export async function pageHeaders(headers: Headers): Promise<Headers> {
+  const actor = await getActor(headers);
+  if (actor.kind !== "user") throw new Error("no session");
+  const sent = new Headers(headers);
+  sent.set("x-page-account", actor.userId);
+  return sent;
 }
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

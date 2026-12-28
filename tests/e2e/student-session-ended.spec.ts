@@ -229,7 +229,7 @@ test("another account sees nothing of the first one and its data is safe", async
   const theirs = await profile();
   expect(theirs).not.toBeNull();
 
-  // What was written is thrown away and the page loads again for the other.
+  // What was written is thrown away and the other one starts at the home.
   await openDraftEditor(page);
   await page.getByLabel("Título de la propuesta").fill("Texto privado");
   const mine = await page.context().cookies();
@@ -237,11 +237,10 @@ test("another account sees nothing of the first one and its data is safe", async
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expectHidden(page);
   await page.context().addCookies(other.cookies);
-  await Promise.all([page.waitForEvent("load"), resume(page).click()]);
+  await resume(page).click();
+  await expect(page).toHaveURL(/\/estudiante$/);
   await expect(notice(page)).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "No encontramos esta página" }),
-  ).toBeVisible();
+  await expect(main(page)).toBeVisible();
   expect(await page.content()).not.toContain("Texto privado");
 
   // A confirmation given for one profile never reaches another.
@@ -252,9 +251,7 @@ test("another account sees nothing of the first one and its data is safe", async
   await page.context().clearCookies();
   await page.context().addCookies(other.cookies);
   await page.getByRole("button", { name: "Confirmar borrado" }).click();
-  await expect(main(page).getByRole("alert")).toContainText(
-    "No hemos podido borrar tu perfil",
-  );
+  await expect(page).toHaveURL(/\/estudiante$/);
   expect(await profile()).toEqual(theirs);
   await other.close();
 });
@@ -301,6 +298,7 @@ test("passwords, codes and keys do not outlive the session", async ({
   await page.getByLabel("Código de 6 dígitos").fill(await totp(secret));
   await page.getByRole("button", { name: "Confirmar y activar" }).click();
   const codes = page.getByRole("list", { name: "Códigos de respaldo" });
+  await expect(codes).toBeVisible();
   const [first] = await codes.getByRole("listitem").allInnerTexts();
   expect(first).toBeTruthy();
   await password.fill(PASSWORD);
@@ -589,8 +587,10 @@ test("unsaved courses: the notice stays usable, Back waits and another account t
   await endWhileSaving();
   await page.context().addCookies(other.cookies);
   await resume(page).click();
+  await expect(page).toHaveURL(/\/estudiante$/);
   await expect(notice(page)).toHaveCount(0);
   await expect(main(page)).toBeVisible();
+  await page.goto("/estudiante/asignaturas");
   await expect(statistics).toBeChecked();
   await other.close();
 });

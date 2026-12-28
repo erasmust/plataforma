@@ -7,7 +7,7 @@ import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { serviceError } from "../lib/network-error";
-import { reportSessionEnded, useSessionEnded } from "../lib/session-ended";
+import { reportSessionEnded, useInterruption } from "../lib/session-ended";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -73,7 +73,7 @@ export function TwoFactorSetup({
   // The key and the backup codes do not outlive the session, which may have
   // ended because the second factor changed: ask the server how it is now.
   const router = useRouter();
-  const ended = useSessionEnded() !== null;
+  const ended = useInterruption() !== null;
   useEffect(() => {
     if (!ended) return;
     setPhase(null);

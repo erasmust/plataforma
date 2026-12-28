@@ -11,6 +11,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { accountFetch } from "../../../../lib/account-fetch";
 import {
   isSessionEnded,
   reportSessionEnded,
@@ -69,7 +70,7 @@ async function send(
   // The notes save themselves: not while nobody is signed in.
   if (isSessionEnded()) return { ok: false, error: SIGNED_OUT };
   try {
-    const response = await fetch(url, {
+    const response = await accountFetch(url, {
       method,
       ...more,
       ...(body

@@ -21,6 +21,7 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
 import {
@@ -408,7 +409,7 @@ export function StudentContextForm({
       : payload;
 
     try {
-      const response = await fetch("/api/estudiante/contexto", {
+      const response = await accountFetch("/api/estudiante/contexto", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(requestBody),
@@ -466,9 +467,12 @@ export function StudentContextForm({
 
     try {
       // The profile on screen and no other.
-      const response = await fetch(`/api/estudiante/contexto/${saved.id}`, {
-        method: "DELETE",
-      });
+      const response = await accountFetch(
+        `/api/estudiante/contexto/${saved.id}`,
+        {
+          method: "DELETE",
+        },
+      );
       if (!response.ok) {
         const ended = reportSessionEnded(response);
         // Asked again after signing in.

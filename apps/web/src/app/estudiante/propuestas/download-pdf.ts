@@ -1,3 +1,4 @@
+import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 
 /**
@@ -8,7 +9,7 @@ export async function downloadProposalPdf(
   versionId: string,
   filename: string,
 ): Promise<boolean> {
-  const response = await fetch(
+  const response = await accountFetch(
     `/api/estudiante/propuestas/versiones/${encodeURIComponent(versionId)}/exportar`,
     { method: "POST" },
   );

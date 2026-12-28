@@ -2,15 +2,21 @@
 
 import { useTranslations } from "next-intl";
 import {
+  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
+import { setPageAccount } from "../lib/account-fetch";
 import { authClient } from "../lib/auth-client";
-import { restoreSession, useSessionEnded } from "../lib/session-ended";
+import { DEFAULT_NEXT_PATH } from "../lib/safe-redirect";
+import {
+  reportOtherAccount,
+  restoreSession,
+  useInterruption,
+} from "../lib/session-ended";
 import { Button } from "./ui/button";
 
 /** Emptied as soon as the session ends, also while they are being shown. */
@@ -21,10 +27,11 @@ const SECRETS = [
 ].join();
 
 /**
- * Hides a signed-in page when its session ends and shows it again only once
- * the server confirms that the same account is back. The page stays mounted
- * meanwhile, so what the student was writing is kept in memory; passwords and
- * codes are not. With another account it is thrown away and loaded again.
+ * Ties a page to the account it was drawn for. It hides the page when the
+ * session ends and shows it again only once the server confirms that the
+ * same account is back. The page stays mounted meanwhile,
+ * so what the student was writing is kept in memory; passwords and codes are
+ * not. With another account it is thrown away, its address too.
  */
 export function SessionGuard({
   accountId,
@@ -34,10 +41,30 @@ export function SessionGuard({
   accountId: string | null;
   children: ReactNode;
 }) {
-  const returnTo = useSessionEnded();
-  const ended = returnTo !== null;
+  const interruption = useInterruption();
+  const ended = interruption !== null;
   const content = useRef<HTMLDivElement>(null);
-  const [discarded, setDiscarded] = useState(false);
+
+  // A refresh can also bring the page of somebody else, under what was being
+  // done in this one. Signing in or out changes the account to or from none.
+  const [drawnFor, setDrawnFor] = useState(accountId);
+  const discarded =
+    interruption?.reason === "otherAccount" ||
+    (drawnFor !== null && accountId !== null && drawnFor !== accountId);
+  if (!discarded && drawnFor !== accountId) setDrawnFor(accountId);
+
+  useLayoutEffect(() => {
+    setPageAccount(accountId);
+    return () => setPageAccount(null);
+  }, [accountId]);
+  // What was interrupted is this page, not the one that replaces it.
+  useLayoutEffect(() => restoreSession, []);
+
+  // By now the page is empty: nothing in it asks before leaving, and its
+  // address, which may hold a search, is not for the other account.
+  useEffect(() => {
+    if (discarded) window.location.replace(DEFAULT_NEXT_PATH);
+  }, [discarded]);
 
   // The button that asked for something is often disabled while it waits, and
   // by the time of the answer the browser has already taken its focus away.
@@ -76,23 +103,16 @@ export function SessionGuard({
     };
   }, [ended]);
 
-  function discard() {
-    // Out of the page first: the browser would fill the fields in again.
-    flushSync(() => setDiscarded(true));
-    window.location.reload();
-  }
-
   return (
     <>
       <div ref={content} hidden={ended} className="contents">
-        {discarded ? null : children}
+        {discarded ? null : <Fragment key={accountId}>{children}</Fragment>}
       </div>
-      {returnTo !== null ? (
+      {interruption?.reason === "ended" ? (
         <SessionEndedNotice
           accountId={accountId}
           // `returnTo` has already gone through `returnPath`.
-          signIn={`/entrar?siguiente=${encodeURIComponent(returnTo)}`}
-          onOtherAccount={discard}
+          signIn={`/entrar?siguiente=${encodeURIComponent(interruption.returnTo)}`}
         />
       ) : null}
     </>
@@ -105,11 +125,9 @@ const BUTTON = "h-auto min-h-11 whitespace-normal text-center lg:h-auto";
 function SessionEndedNotice({
   accountId,
   signIn,
-  onOtherAccount,
 }: {
   accountId: string | null;
   signIn: string;
-  onOtherAccount: () => void;
 }) {
   const t = useTranslations("SessionEnded");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -129,8 +147,8 @@ function SessionEndedNotice({
     });
     if (error) setState("failed");
     else if (!data) setState("signedOut");
-    else if (data.user.id === accountId) restoreSession();
-    else onOtherAccount();
+    else if (data.user.id !== accountId) reportOtherAccount();
+    else restoreSession();
   }
 
   return (

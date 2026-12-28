@@ -22,6 +22,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
@@ -322,7 +323,7 @@ export function ProposalDraftEditor({
     setStatusMessage("");
     const body = { ...payload, expectedRevision: revision };
     try {
-      const response = await fetch(
+      const response = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draft.id}`,
         {
           method: "PUT",
@@ -367,7 +368,7 @@ export function ProposalDraftEditor({
     setDeleting(true);
     setDeleteError(null);
     try {
-      const response = await fetch(
+      const response = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draft.id}`,
         { method: "DELETE" },
       );

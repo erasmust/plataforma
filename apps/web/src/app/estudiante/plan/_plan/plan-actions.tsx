@@ -18,6 +18,7 @@ import {
   useTransition,
 } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
 import { itemKey, joinByHand, planHref } from "./join";
@@ -117,11 +118,14 @@ export function PlanActions({
     setMessage(null);
     let next: Message = done;
     try {
-      const response = await fetch(`/api/estudiante/propuestas/${path}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const response = await accountFetch(
+        `/api/estudiante/propuestas/${path}`,
+        {
+          method,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
       const answer = (await response.json().catch(() => null)) as {
         error?: string;
         revision?: number;

@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalVersions, saveProposalVersion } from "@ea/mobility";
+import { pageWrite } from "../../../../../lib/page-write";
 import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
 
 const PRIVATE_HEADERS = {
@@ -52,8 +53,7 @@ export async function GET(request: Request): Promise<Response> {
   );
 }
 
-export async function POST(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const POST = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
@@ -100,4 +100,4 @@ export async function POST(request: Request): Promise<Response> {
     { version: result.version, created: result.created },
     { status: result.created ? 201 : 200, headers: PRIVATE_HEADERS },
   );
-}
+});
