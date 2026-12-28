@@ -5,6 +5,7 @@ import {
   type BrowserContext,
   test as base,
   expect,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { generate } from "otplib";
@@ -143,6 +144,35 @@ function declareAccount(request: APIRequestContext): void {
       });
     };
   }
+}
+
+/**
+ * Finds the university in the welcome. The base is shared, so the list can be
+ * long: then it is searched first.
+ */
+export async function findWelcomeUniversity(
+  page: Page,
+  name: string,
+): Promise<Locator> {
+  const radio = page.getByRole("radio", { name: new RegExp(name) });
+  const search = page.getByRole("searchbox", { name: "Buscar universidad" });
+  await expect(radio.or(search).first()).toBeVisible();
+  if (await search.isVisible()) {
+    // Right after a load, what is typed before React arrives does not filter.
+    await expect(async () => {
+      await search.fill("");
+      await search.fill(name);
+      await expect(radio).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
+  return radio;
+}
+
+export async function chooseWelcomeUniversity(
+  page: Page,
+  name: string,
+): Promise<void> {
+  await (await findWelcomeUniversity(page, name)).check();
 }
 
 export async function signOut(page: Page): Promise<void> {

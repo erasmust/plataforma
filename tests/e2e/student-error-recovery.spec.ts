@@ -43,6 +43,8 @@ test.describe("student error boundary and DB pool recovery", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
+    // The welcome of a new account has no menu; the other pages keep it.
+    await page.goto("/estudiante/plazos");
 
     const nav = page.getByRole("navigation", { name: "Principal" });
     await expect(nav).toBeVisible();

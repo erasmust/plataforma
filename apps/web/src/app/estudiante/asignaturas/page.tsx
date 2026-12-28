@@ -10,9 +10,9 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
-import type {
-  SelectableOriginCourse,
-  UnavailableSelectedCourse,
+import {
+  toSelectableCourse,
+  type UnavailableSelectedCourse,
 } from "./courses-model";
 import { OriginCoursesSelector } from "./origin-courses-selector";
 
@@ -107,22 +107,7 @@ export default async function StudentOriginCoursesPage() {
     academicYear: context.academicYear,
   });
 
-  const courses: SelectableOriginCourse[] = rawCourses.map((course) => ({
-    courseId: course.courseId,
-    editionId: course.editionId,
-    code: course.code,
-    title: course.title,
-    yearOfStudy: course.yearOfStudy,
-    character: course.character,
-    academicYear: course.academicYear,
-    creditsValue: course.creditsValue,
-    creditsSystem: course.creditsSystem,
-    periodRaw: course.periodRaw,
-    periodNormalized: course.periodNormalized,
-    languages: course.languages,
-    sourceUrl: course.sourceUrl,
-    capturedAt: course.capturedAt ? course.capturedAt.toISOString() : null,
-  }));
+  const courses = rawCourses.map(toSelectableCourse);
 
   const availableIds = new Set(courses.map((course) => course.courseId));
   const unavailableIds = context.originCourseIds.filter(

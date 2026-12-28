@@ -285,7 +285,9 @@ export async function saveStudentContext(
       }
     }
 
-    if (parsed.data.expectedUpdatedAt !== undefined) {
+    if (parsed.data.expectedUpdatedAt === null) {
+      if (current) return { ok: false, error: "conflict" };
+    } else if (parsed.data.expectedUpdatedAt !== undefined) {
       const expectedTime = new Date(parsed.data.expectedUpdatedAt).getTime();
       if (!current || current.updatedAt.getTime() !== expectedTime) {
         return { ok: false, error: "conflict" };

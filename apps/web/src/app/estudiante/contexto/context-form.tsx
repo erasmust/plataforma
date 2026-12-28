@@ -25,6 +25,11 @@ import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
 import {
+  ConfirmChangeDialog,
+  type PendingChange,
+} from "./confirm-change-dialog";
+import { profileDeleted } from "./profile-deleted";
+import {
   ACADEMIC_YEAR_OTHER,
   applyDegreeChange,
   applyUniversityChange,
@@ -34,7 +39,6 @@ import {
   type ContextPlanCohortOption,
   type ContextSelectedCourseSummary,
   type ContextStudyPlanOption,
-  createEmptyDraft,
   draftFromContext,
   type InitialStudentContext,
   isDraftEqualToContext,
@@ -71,9 +75,6 @@ export type {
 } from "./profile-model";
 
 type Screen = "step" | "review" | "profile";
-
-type PendingChange =
-  { kind: "university"; nextId: string } | { kind: "degree"; nextId: string };
 
 function CheckIcon() {
   return (
@@ -140,7 +141,7 @@ export function StudentContextForm({
   selectedCourses,
   baseYear,
 }: {
-  initialContext: InitialStudentContext | null;
+  initialContext: InitialStudentContext;
   institutions: readonly ContextInstitutionOption[];
   degrees: readonly ContextDegreeOption[];
   studyPlans: readonly ContextStudyPlanOption[];
@@ -156,17 +157,11 @@ export function StudentContextForm({
     [baseYear],
   );
 
-  const [saved, setSaved] = useState<InitialStudentContext | null>(
-    initialContext,
-  );
+  const [saved, setSaved] = useState<InitialStudentContext>(initialContext);
   const [draft, setDraft] = useState<ProfileDraft>(() =>
-    initialContext
-      ? draftFromContext(initialContext, yearPresets)
-      : createEmptyDraft(),
+    draftFromContext(initialContext, yearPresets),
   );
-  const [screen, setScreen] = useState<Screen>(
-    initialContext ? "profile" : "step",
-  );
+  const [screen, setScreen] = useState<Screen>("profile");
   const [step, setStep] = useState<ProfileStep>(0);
   const [fromReview, setFromReview] = useState(false);
 
@@ -187,15 +182,14 @@ export function StudentContextForm({
   // Legacy `#asignaturas` bookmark forwarding: when a student with a saved
   // profile visits `/estudiante/contexto#asignaturas`, open the dedicated selector.
   useEffect(() => {
-    if (saved && window.location.hash === "#asignaturas") {
+    if (window.location.hash === "#asignaturas") {
       router.replace("/estudiante/asignaturas");
     }
-  }, [saved, router]);
+  }, [router]);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const stageFormRef = useRef<HTMLFormElement>(null);
-  const confirmDialogRef = useRef<HTMLDialogElement>(null);
   const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const deleteFocusTargetRef = useRef<"cancel" | "trigger" | null>(null);
@@ -217,26 +211,6 @@ export function StudentContextForm({
     // Each stage reads from its top, also when it opens from a row further down.
     window.scrollTo(0, 0);
   }, [focusTrigger]);
-
-  // Open/close the native confirmation dialog when pendingChange toggles, and
-  // restore focus only after dialog.close() clears modal inertness.
-  useEffect(() => {
-    const dialog = confirmDialogRef.current;
-    if (!dialog) return;
-    if (pendingChange && !dialog.open) {
-      dialog.showModal();
-    } else if (!pendingChange && dialog.open) {
-      dialog.close();
-      const target =
-        stageFormRef.current?.querySelector<HTMLInputElement>(
-          'input[type="radio"]:checked',
-        ) ??
-        stageFormRef.current?.querySelector<HTMLInputElement>(
-          "#institution-filter",
-        );
-      target?.focus();
-    }
-  }, [pendingChange]);
 
   // Move focus intentionally when opening or cancelling inline profile
   // deletion, without stealing focus on initial load or after saving.
@@ -269,7 +243,6 @@ export function StudentContextForm({
   );
 
   const savedSelectedCourses = useMemo(() => {
-    if (!saved) return [];
     const byId = new Map(
       selectedCourses.map((entry) => [entry.courseId, entry]),
     );
@@ -361,7 +334,7 @@ export function StudentContextForm({
   function handleStepBack() {
     if (fromReview && draft.degreeId) {
       setFromReview(false);
-      if (saved && isDraftEqualToContext(draft, saved)) {
+      if (isDraftEqualToContext(draft, saved)) {
         navigateStage("profile");
       } else {
         navigateStage("review");
@@ -382,7 +355,6 @@ export function StudentContextForm({
   }
 
   function handleDiscardChanges() {
-    if (!saved) return;
     setDraft(draftFromContext(saved, yearPresets));
     setFromReview(false);
     setStatusMessage(null);
@@ -398,15 +370,12 @@ export function StudentContextForm({
       return;
     }
 
-    const wasSavedBefore = saved !== null;
     setSubmitting(true);
     setSaveErrors(null);
     setSaveConflict(false);
     setStatusMessage(null);
 
-    const requestBody = saved
-      ? { ...payload, expectedUpdatedAt: saved.updatedAt }
-      : payload;
+    const requestBody = { ...payload, expectedUpdatedAt: saved.updatedAt };
 
     try {
       const response = await accountFetch("/api/estudiante/contexto", {
@@ -420,7 +389,7 @@ export function StudentContextForm({
         setSaveErrors(
           reportSessionEnded(response) ? null : { summary: t(result.error) },
         );
-        if (inPlace && saved) setDraft(draftFromContext(saved, yearPresets));
+        if (inPlace) setDraft(draftFromContext(saved, yearPresets));
         setSubmitting(false);
         return;
       }
@@ -431,18 +400,12 @@ export function StudentContextForm({
       setConfirmDelete(false);
       setSubmitting(false);
 
-      if (!wasSavedBefore) {
-        router.push("/estudiante?perfil=guardado");
-        router.refresh();
-        return;
-      }
-
       setStatusMessage(t("saveSuccess"));
       if (!inPlace) navigateStage("profile");
       router.refresh();
     } catch {
       setSaveErrors({ summary: t("errorGeneric") });
-      if (inPlace && saved) setDraft(draftFromContext(saved, yearPresets));
+      if (inPlace) setDraft(draftFromContext(saved, yearPresets));
       setSubmitting(false);
     }
   }
@@ -482,13 +445,8 @@ export function StudentContextForm({
         return;
       }
 
-      setSaved(null);
-      setDraft(createEmptyDraft());
-      setFromReview(false);
-      setConfirmDelete(false);
-      setStatusMessage(t("deleteSuccess"));
-      setDeleting(false);
-      navigateStage("step", 0);
+      // Without a profile this address is the welcome, which says it is gone.
+      profileDeleted.mark();
       router.refresh();
     } catch {
       setDeleteErrors({ summary: t("deleteError") });
@@ -510,17 +468,13 @@ export function StudentContextForm({
         t,
       });
     const rows = rowsOf(draft);
-    const savedRows = saved
-      ? rowsOf(draftFromContext(saved, yearPresets))
-      : null;
+    const savedRows = rowsOf(draftFromContext(saved, yearPresets));
     return {
       summaryRows: rows,
       changedSteps: new Set(
-        savedRows
-          ? rows
-              .filter((row, index) => row.value !== savedRows[index]?.value)
-              .map((row) => row.step)
-          : [],
+        rows
+          .filter((row, index) => row.value !== savedRows[index]?.value)
+          .map((row) => row.step),
       ),
     };
   }, [
@@ -550,11 +504,7 @@ export function StudentContextForm({
           {t("breadcrumbHome")}
         </Link>
         <span aria-hidden="true">/</span>
-        <span>
-          {saved || screen === "profile"
-            ? t("breadcrumbProfile")
-            : t("breadcrumbOnboarding")}
-        </span>
+        <span>{t("breadcrumbProfile")}</span>
       </nav>
 
       {statusMessage ? (
@@ -565,16 +515,14 @@ export function StudentContextForm({
           <AlertTitle>{t("statusHeading")}</AlertTitle>
           <AlertDescription>
             <p>{statusMessage}</p>
-            {saved ? (
-              <div className="mt-1 flex flex-wrap gap-x-5">
-                <Link href="/estudiante" className={TOUCH_LINK_CLASS}>
-                  {t("backToStudent")}
-                </Link>
-                <Link href="/estudiante/comparar" className={TOUCH_LINK_CLASS}>
-                  {t("nextCompareLink")}
-                </Link>
-              </div>
-            ) : null}
+            <div className="mt-1 flex flex-wrap gap-x-5">
+              <Link href="/estudiante" className={TOUCH_LINK_CLASS}>
+                {t("backToStudent")}
+              </Link>
+              <Link href="/estudiante/comparar" className={TOUCH_LINK_CLASS}>
+                {t("nextCompareLink")}
+              </Link>
+            </div>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -584,27 +532,8 @@ export function StudentContextForm({
           <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,640px)_minmax(0,260px)]">
             <div className="min-w-0">
               <p className="mb-2 font-data text-sm font-semibold text-accent-text">
-                {/* Changing one saved answer is not a step of the onboarding. */}
-                {saved
-                  ? t(`stepLabel_${currentStepKey}`)
-                  : t("stepProgress", {
-                      current: step + 1,
-                      total: PROFILE_STEP_KEYS.length,
-                      label: t(`stepLabel_${currentStepKey}`),
-                    })}
+                {t(`stepLabel_${currentStepKey}`)}
               </p>
-              {saved ? null : (
-                <div aria-hidden="true" className="mb-6 flex h-1 gap-1">
-                  {PROFILE_STEP_KEYS.map((key, index) => (
-                    <span
-                      key={key}
-                      className={`h-full flex-1 rounded-full ${
-                        index <= step ? "bg-accent-text" : "bg-border"
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
               <h1
                 id="profile-question"
                 ref={headingRef}
@@ -730,9 +659,7 @@ export function StudentContextForm({
                 <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
                   {screen === "profile"
                     ? t("profileTitle")
-                    : saved
-                      ? t("reviewEditedTitle")
-                      : t("reviewTitle")}
+                    : t("reviewEditedTitle")}
                 </h1>
                 {screen === "profile" ? (
                   <p className="mt-1 leading-normal text-pretty wrap-anywhere text-muted-foreground">
@@ -765,7 +692,7 @@ export function StudentContextForm({
               </div>
             ) : null}
 
-            {saved && screen === "profile" ? (
+            {screen === "profile" ? (
               <>
                 <ProfileLanguages
                   selected={draft.selectedLanguages}
@@ -790,26 +717,14 @@ export function StudentContextForm({
 
             {screen === "review" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
-                {saved ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleDiscardChanges}
-                    disabled={busy}
-                  >
-                    {t("discardChangesButton")}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => navigateStage("step", 4)}
-                    disabled={busy}
-                  >
-                    <ArrowLeftIcon />
-                    <span>{t("backButton")}</span>
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDiscardChanges}
+                  disabled={busy}
+                >
+                  {t("discardChangesButton")}
+                </Button>
                 <Button
                   type="button"
                   size="lg"
@@ -826,7 +741,7 @@ export function StudentContextForm({
 
       <div className="mx-auto max-w-[1080px] border-t pt-9">
         <PrivacySection>
-          {saved && screen === "profile" ? (
+          {screen === "profile" ? (
             <div className="mt-6 space-y-3">
               <h3 className="text-base">{t("deleteHeading")}</h3>
               <p className="max-w-[62ch] text-pretty text-muted-foreground">
@@ -879,53 +794,15 @@ export function StudentContextForm({
         </PrivacySection>
       </div>
 
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click only; Escape triggers onCancel and Cancel button handles keyboard close. */}
-      <dialog
-        ref={confirmDialogRef}
-        aria-labelledby="confirm-change-title"
-        className="profile-confirm-dialog"
-        onCancel={(event) => {
-          event.preventDefault();
-          handleCancelPendingChange();
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            handleCancelPendingChange();
-          }
-        }}
-      >
-        <h2
-          id="confirm-change-title"
-          className="font-display text-2xl font-medium text-foreground"
-        >
-          {pendingChange?.kind === "degree"
-            ? t("confirmDegreeTitle")
-            : t("confirmUniTitle")}
-        </h2>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          {pendingChange?.kind === "degree"
-            ? t("confirmDegreeBody")
-            : draft.originCourseIds.length > 0
-              ? t("confirmUniBodyWithCourses", {
-                  count: draft.originCourseIds.length,
-                })
-              : t("confirmUniBody")}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCancelPendingChange}
-          >
-            {t("confirmCancel")}
-          </Button>
-          <Button type="button" onClick={handleAcceptPendingChange}>
-            {pendingChange?.kind === "degree"
-              ? t("confirmDegreeAccept")
-              : t("confirmUniAccept")}
-          </Button>
-        </div>
-      </dialog>
+      <ConfirmChangeDialog
+        pending={pendingChange}
+        courseCount={draft.originCourseIds.length}
+        degreeBody={t("confirmDegreeBody")}
+        formRef={stageFormRef}
+        filterSelector="#institution-filter"
+        onCancel={handleCancelPendingChange}
+        onAccept={handleAcceptPendingChange}
+      />
     </div>
   );
 }

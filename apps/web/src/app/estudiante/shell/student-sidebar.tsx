@@ -179,7 +179,7 @@ function AccountMenu({
               {context?.degree ?? context?.institution ?? t("student")}
             </span>{" "}
             <span className="truncate text-[13px] text-muted-foreground">
-              {context ? t("student") : t("contextMissing")}
+              {context ? t("student") : t("contextPending")}
             </span>
           </span>
           {slim ? null : (
