@@ -487,7 +487,7 @@ En FU-01, la sesión técnica y las redirecciones se limitan al portal de guías
 
 ### 12.6 Entornos
 
-**Errores de base de datos.** `@ea/db` sustituye todo error de consulta de Drizzle, en web y worker, por otro sin la consulta, los valores ni el texto del controlador (`query-errors.ts`). Quedan el código, el esquema, la tabla, la columna y la restricción en `error.cause`, donde los módulos leen `error.cause.code`.
+**Errores de base de datos.** `@ea/db` sustituye todo error de consulta de Drizzle, en web y worker, por otro sin la consulta, los valores ni el texto del controlador (`query-errors.ts`). Quedan la clase del error, el código, el esquema, la tabla, la columna, la restricción y, si falló la conexión, el texto fijo del controlador en `error.cause`, donde los módulos leen `error.cause.code`.
 
 **Escrituras en la API propia.** `apps/web/src/proxy.ts` responde `403` a los métodos que escriben en `/api/` si la petición viene de otro origen (`request-origin.ts`). Decide `Sec-Fetch-Site` y, si falta, `Origin` frente al host. Sin ninguna de las dos cabeceras la petición sigue, porque un navegador siempre envía `Origin` al escribir. `/api/auth/` queda fuera porque Better Auth hace su propia comprobación, y Next.js hace la de las acciones de servidor. Las rutas con cuerpo comprueban antes la sesión y leen como máximo 2 MiB (`json-body.ts`, `413`).
 

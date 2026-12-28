@@ -84,6 +84,31 @@ describe("query errors", () => {
     expect(Object.keys(error.cause as object)).toEqual([]);
   });
 
+  it.each([
+    "Connection terminated unexpectedly",
+    "timeout exceeded when trying to connect",
+  ])("keep the fixed text of a connection failure (%s)", (message) => {
+    const error = toSafeQueryError({ cause: new Error(message) });
+    expect(error.message).toBe(`Database query failed: ${message}`);
+    expect(error.cause).toMatchObject({ name: "Error", message });
+  });
+
+  it("keep the class of an error without a code, never its text", () => {
+    const cause = new TypeError(`cannot convert "${PRIVATE}"`);
+    // Without a wrapper it is the driver that fails.
+    for (const error of [
+      toSafeQueryError({ cause }),
+      toSafeQueryError(cause),
+    ]) {
+      expect(error.cause).toMatchObject({ name: "TypeError" });
+      expect(printed(error)).not.toContain(PRIVATE);
+    }
+    const renamed = Object.assign(new Error(PRIVATE), { name: PRIVATE });
+    expect(printed(toSafeQueryError({ cause: renamed }))).not.toContain(
+      PRIVATE,
+    );
+  });
+
   it("keep network codes, which help to tell an outage from a bad query", () => {
     expect(
       toSafeQueryError({ cause: { code: "ECONNREFUSED" } }).cause,
