@@ -1597,7 +1597,7 @@
     "doubts": "{count, plural, =0 {ninguna.} one {# por resolver.} other {# por resolver.}}",
     "doubtsLink": "Ver las dudas",
     "ruleLabel": "{type, select, block_credits {Créditos por bloque:} period {Periodo:} language {Idioma:} other {Carga mínima:}}",
-    "ruleNone": "no se puede comprobar, porque ninguna norma de tu centro con fuente lo regula.",
+    "ruleNone": "no se puede comprobar. No disponemos de una norma aplicable con fuente para este caso.",
     "ruleAll": "cumple en {count, plural, one {el bloque} other {los # bloques}}.",
     "ruleVerdict": "{verdict, select, cumple {cumple.} no_cumple {no cumple.} other {no se puede comprobar.}}",
     "ruleBlocks": "{verdict, select, no_cumple {no cumple} other {no se puede comprobar}} en {count, plural, one {el bloque {blocks}} other {los bloques {blocks}}}.",

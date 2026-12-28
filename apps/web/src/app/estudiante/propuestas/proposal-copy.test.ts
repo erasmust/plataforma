@@ -25,6 +25,12 @@ describe("StudentProposals copy guard (I2-10, D05, D19)", () => {
     );
   });
 
+  it("does not say that no rule exists when none could be checked", () => {
+    expect(messages.StudentProposalChecks.ruleNone).toBe(
+      "no se puede comprobar. No disponemos de una norma aplicable con fuente para este caso.",
+    );
+  });
+
   it("labels every block status with visible text", () => {
     const blockStatus = messages.StudentProposals.blockStatus;
     for (const label of ["Recomendada", "Condicional", "Sin evaluar"]) {
