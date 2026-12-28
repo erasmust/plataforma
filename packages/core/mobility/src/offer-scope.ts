@@ -33,6 +33,21 @@ const scopeSchema = z.object({
 export type OfferScope = Readonly<z.infer<typeof scopeSchema>>;
 export type OfferReference = Readonly<{ scope: OfferScope; revision: string }>;
 
+const institutionUuid = z.guid();
+
+// UUID aliases can rule out a pair, never establish a positive match.
+export function sameOfferInstitution({
+  originInstitutionId,
+  destinationInstitutionId,
+}: Pick<OfferScope, "originInstitutionId" | "destinationInstitutionId">) {
+  return (
+    originInstitutionId === destinationInstitutionId ||
+    (institutionUuid.safeParse(originInstitutionId).success &&
+      originInstitutionId.toLowerCase() ===
+        destinationInstitutionId.toLowerCase())
+  );
+}
+
 export function offerScopeKey(scope: OfferScope) {
   const parsed = scopeSchema.safeParse(scope);
   if (!parsed.success) return null;
