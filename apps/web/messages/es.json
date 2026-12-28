@@ -629,7 +629,7 @@
   },
   "SessionEnded": {
     "title": "Tu sesión ha terminado",
-    "body": "Hemos ocultado la página para proteger tus datos y no hemos completado lo último que has pedido. Entra en otra pestaña, vuelve aquí y pulsa «Ya he entrado». Recuperarás lo que estabas haciendo, salvo contraseñas y códigos.",
+    "body": "Hemos ocultado la página para proteger tus datos. Puede que lo último que has pedido no se haya guardado. Compruébalo al volver. Entra en otra pestaña, vuelve aquí y pulsa «Ya he entrado». Recuperarás lo que estabas haciendo, salvo contraseñas y códigos.",
     "otherTab": "Entrar en otra pestaña",
     "resume": "Ya he entrado",
     "checking": "Comprobando…",
