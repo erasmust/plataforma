@@ -89,9 +89,9 @@ async function createDraft(
   return (await res.json()).draft.id as string;
 }
 
-async function saveVersion(page: Page, draftId: string) {
+async function saveVersion(page: Page, draftId: string, expectedRevision = 1) {
   const res = await page.request.post(`${api}/versiones`, {
-    data: { draftId, idempotencyKey: randomUUID() },
+    data: { draftId, idempotencyKey: randomUUID(), expectedRevision },
   });
   expect(res.status()).toBe(201);
   return (await res.json()).version.id as string;
@@ -144,7 +144,7 @@ async function fixture(page: Page) {
       },
     });
     expect(changed.status()).toBe(200);
-    return saveVersion(page, original.draftId);
+    return saveVersion(page, original.draftId, expectedRevision + 1);
   }
   const second = await revise(
     "Sistemas y aprendizaje estadístico",
@@ -164,9 +164,10 @@ async function fixture(page: Page) {
     page,
     await createDraft(page, br, "Propuesta para Brno"),
   );
-  expect((await req.delete(`${api}/borradores/${original.draftId}`)).ok()).toBe(
-    true,
+  const removed = await req.delete(
+    `${endpoint}?expectedRevision=${draft.revision + 2}`,
   );
+  expect(removed.ok()).toBe(true);
   await createDraft(page, bo, "Borrador nuevo sin versionar");
   return { first: original.id as string, second, third, dresden, brno };
 }
@@ -330,7 +331,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   const tab = main.getByRole("link", { name: /^Bolonia/ });
   const panel = main.getByRole("region", { name: "Versiones", exact: true });
   await expect(bar).toContainText("Borrador · sin versiones guardadas");
-  await expect(bar).not.toContainText("Basado en");
+  await expect(bar).not.toContainText("Has cambiado el borrador");
   await expect(bar.getByRole("button", { name: /PDF/ })).toHaveCount(0);
   await expect(tab).toContainText("sin versiones");
   await expect(panel).toContainText("Todavía no has guardado ninguna versión");
@@ -400,7 +401,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   await expect(
     detail.getByRole("heading", { name: /Bolonia.*v4/ }),
   ).toBeVisible();
-  await expect(detail).toContainText("Versión sin bloques");
+  await expect(detail).toContainText("Versión sin equivalencias");
   await expect(detail).not.toContainText(
     "¿Coinciden los horarios de prácticas?",
   );

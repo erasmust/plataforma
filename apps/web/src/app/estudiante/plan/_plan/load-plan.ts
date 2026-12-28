@@ -15,7 +15,10 @@ import {
   listDestinationInterests,
   listProposalDrafts,
 } from "@ea/mobility";
-import { getOriginSelection } from "../../_home/origin-selection";
+import {
+  editionsInUse,
+  getOriginSelection,
+} from "../../_home/origin-selection";
 import { latestByDestination } from "../../analisis/_motor/list";
 import { PLAN_PATH, planHref, withCourseIds } from "./join";
 import { type PlanInput, planView } from "./plan";
@@ -43,9 +46,8 @@ export async function loadPlan(
   const drafts = [...(draftsResult.ok ? draftsResult.drafts : [])].sort(
     (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
   );
-  const latest = latestByDestination(
-    analysesResult.ok ? analysesResult.analyses : [],
-  );
+  const analyses = analysesResult.ok ? analysesResult.analyses : [];
+  const latest = latestByDestination(analyses);
   const interests = [...(interestsResult.ok ? interestsResult.interests : [])];
   // The proposal edited last, then what was analysed, then what was saved.
   const ids = [
@@ -81,6 +83,8 @@ export async function loadPlan(
         ...b.originCourseEditionIds,
         ...b.destinationCourseEditionIds,
       ]),
+      // What it read also proves which courses it did not cover.
+      ...(analysis?.inputEditionIds ?? []),
       ...(stored?.blocks ?? []).flatMap((b) =>
         [...b.originItems, ...b.destinationItems].flatMap((i) =>
           i.editionId ? [i.editionId] : [],
@@ -112,6 +116,9 @@ export async function loadPlan(
     }),
     blocks: draft?.blocks ?? [],
     analysis,
+    analyses,
+    selection: context,
+    inUse: editionsInUse(context, selection.selected, destinationEditions),
     editions,
     selected: asked.course,
     hrefOf: (key) => planHref(destinationId, key),

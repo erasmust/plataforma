@@ -3,10 +3,14 @@ import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 /** What the browser also needs of the plan: no server module here. */
 
 /** Solid when recommended; hatched while something is open. */
-export const STATUS_BAR: Record<ProposalBlock["status"], string> = {
+export const STATUS_BAR: Record<
+  ProposalBlock["status"] | "desactualizada",
+  string
+> = {
   recomendada: "bg-status-recommended-bar",
   condicional: "plan-hatched",
   sin_evaluar: "plan-hatched",
+  desactualizada: "plan-hatched",
 };
 
 export const itemKey = (item: ProposalBlockItem) =>
@@ -25,6 +29,8 @@ export function joinByHand(
   blocks: ProposalBlock[];
   /** Blocks that became another one, so that their doubts follow them. */
   moved: { from: string[]; to: string } | null;
+  /** Nothing changed: the result would hold two editions of one course. */
+  ambiguous?: true;
 } {
   const has = (items: readonly ProposalBlockItem[], item: ProposalBlockItem) =>
     items.some((i) => itemKey(i) === itemKey(item));
@@ -55,6 +61,17 @@ export function joinByHand(
     has(first.destinationItems, destination)
   )
     return { blocks: [...blocks], moved: null };
+  const editions = (side: "originItems" | "destinationItems") =>
+    touched
+      .flatMap((b) => b[side])
+      .some((i, _, all) =>
+        all.some(
+          (o) => itemKey(o) === itemKey(i) && o.editionId !== i.editionId,
+        ),
+      );
+  // Keeping one would lose the other: the student decides which one goes.
+  if (editions("originItems") || editions("destinationItems"))
+    return { blocks: [...blocks], moved: null, ambiguous: true };
   const merge = (lists: readonly ProposalBlockItem[][], item: typeof origin) =>
     [...lists.flat(), item].filter(
       (i, at, all) => all.findIndex((o) => itemKey(o) === itemKey(i)) === at,

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   balanceFor,
+  compareLink,
   destinationCards,
   destinationTabs,
   exactDifference,
-  formatBalanceCredits,
   shownCards,
 } from "./destinations";
 import { headlineFor } from "./hero";
@@ -87,6 +87,33 @@ describe("destinationCards", () => {
       ]),
     );
     expect(cards.map((c) => c.fit)).toEqual([null, null, null]);
+  });
+
+  it("compares the finalists, and only once there are two (M6-29, D46)", () => {
+    const saved = (finalists: number) =>
+      home(
+        ["a", "b", "c", "d"].map((id, index) => ({
+          ...destination(id, null),
+          finalist: index < finalists,
+        })),
+        "a",
+      );
+    for (const count of [2, 3])
+      expect(compareLink(saved(count))).toEqual({
+        key: "compare",
+        href: "/estudiante/comparar/frente-a-frente",
+      });
+    for (const count of [0, 1])
+      expect(compareLink(saved(count))).toEqual({
+        key: "seeSaved",
+        href: "/estudiante/comparar/guardados",
+      });
+    expect(destinationCards(saved(2)).map((c) => c.finalist)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it("always shows the destination in focus", () => {
@@ -330,7 +357,7 @@ describe("course segments of the balance (canvas Main)", () => {
 });
 
 describe("exact credit figures", () => {
-  it("subtracts without floats and keeps one decimal on screen", () => {
+  it("subtracts without floats", () => {
     expect(exactDifference("27", "30")).toEqual({
       sign: "negative",
       value: "3",
@@ -340,7 +367,5 @@ describe("exact credit figures", () => {
       value: "0.1",
     });
     expect(exactDifference("30.0", "30")).toEqual({ sign: "zero", value: "0" });
-    expect(formatBalanceCredits("30")).toBe("30,0");
-    expect(formatBalanceCredits("6.50")).toBe("6,5");
   });
 });

@@ -11,7 +11,7 @@ import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" }
+  | { kind: "pending" | "error" | "conflict" | "gone" }
   | { kind: "saved"; number: number }
 );
 
@@ -19,7 +19,8 @@ type Attempt = { revision: number; idempotencyKey: string } & (
  * «Guardar como versión» in the frame of «Mis propuestas» (M6-11, block 1):
  * freezes the saved draft as a new immutable version (I2-10), idempotently.
  * It waits for the editor's unsaved changes, and has nothing to do when the
- * draft has not changed since the last version. Once saved, the confirmation
+ * draft has not changed since the last version. It only freezes the revision
+ * on this page: when another tab has saved since, it asks to reload. Once saved, the confirmation
  * gathers what the student can do with that version: download and open it.
  */
 export function SaveVersionButton({
@@ -36,10 +37,18 @@ export function SaveVersionButton({
   lastVersion: { id: string; number: number; filename: string } | null;
 }) {
   const t = useTranslations("StudentProposalFrame");
+  const tp = useTranslations("StudentProposals");
   const router = useRouter();
   const dirty = useDraftDirty();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const current = attempt?.revision === revision ? attempt : null;
+  // A version of this same revision that no longer says what the draft does is
+  // an attempt of the past: the next one is another version, with its own key.
+  const past =
+    attempt?.kind === "saved" &&
+    unchangedSince === null &&
+    lastVersion !== null &&
+    lastVersion.number >= attempt.number;
+  const current = attempt?.revision === revision && !past ? attempt : null;
   const pending = attempt?.kind === "pending";
 
   // Refresh only from the mounted draft. A late response after navigation
@@ -61,6 +70,7 @@ export function SaveVersionButton({
         body: JSON.stringify({
           draftId,
           idempotencyKey: request.idempotencyKey,
+          expectedRevision: revision,
         }),
       });
       const result = (await response.json().catch(() => null)) as {
@@ -69,7 +79,16 @@ export function SaveVersionButton({
           versionNumber?: number;
           idempotencyKey?: string;
         };
+        currentRevision?: number;
       } | null;
+      if (response.status === 409 && result?.currentRevision !== undefined) {
+        setAttempt({ ...request, kind: "conflict" });
+        return;
+      }
+      if (response.status === 403) {
+        setAttempt({ ...request, kind: "gone" });
+        return;
+      }
       const number = result?.version?.versionNumber;
       if (
         !response.ok ||
@@ -91,6 +110,7 @@ export function SaveVersionButton({
     : unchangedSince !== null
       ? t("saveNothing", { number: unchangedSince })
       : null;
+  const conflict = !dirty && current?.kind === "conflict";
   // Only once the page has read the version back, and until the draft changes.
   const saved =
     !dirty &&
@@ -104,7 +124,9 @@ export function SaveVersionButton({
       <Button
         type="button"
         onClick={save}
-        disabled={pending || current?.kind === "saved" || reason !== null}
+        disabled={
+          pending || conflict || current?.kind === "saved" || reason !== null
+        }
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
         className="min-h-11 w-full px-4 md:min-h-10"
@@ -153,11 +175,26 @@ export function SaveVersionButton({
           >
             {saved
               ? t("saved", { number: saved.number })
-              : !dirty && current?.kind === "error" && unchangedSince === null
-                ? t("saveError")
-                : null}
+              : conflict
+                ? t("saveConflict")
+                : current?.kind === "gone"
+                  ? tp("draftGone")
+                  : !dirty &&
+                      current?.kind === "error" &&
+                      unchangedSince === null
+                    ? t("saveError")
+                    : null}
           </p>
         </div>
+        {conflict ? (
+          <button
+            type="button"
+            onClick={() => router.refresh()}
+            className={`${TEXT_ACTION} self-start`}
+          >
+            {t("saveConflictReload")}
+          </button>
+        ) : null}
         {lastVersion ? (
           <ProposalExportButton
             key={lastVersion.id}

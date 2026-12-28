@@ -1,4 +1,5 @@
 import { ANALYSIS_DISCLAIMER, containsForbiddenAcademicTerm } from "@ea/engine";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../messages/es.json";
 
@@ -25,5 +26,18 @@ describe("StudentComparison copy guard (I3-05, D05, M5)", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("writes one month in the singular", () => {
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentExplorer",
+    });
+    expect(["1", "5", "4,5"].map((months) => t("months", { months }))).toEqual([
+      "1 mes",
+      "5 meses",
+      "4,5 meses",
+    ]);
   });
 });

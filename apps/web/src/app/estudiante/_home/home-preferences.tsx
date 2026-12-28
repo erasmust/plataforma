@@ -48,7 +48,9 @@ export async function HomePreferences({ home }: { home: StudentHome }) {
         degree: degreeName ?? "",
         hasDegree: String(Boolean(degreeName)),
         courses: home.origin.courses.length,
-        languages: languages.format(home.context.languages),
+        languages: languages
+          .format(home.context.languages)
+          .toLocaleLowerCase("es"),
         hasLanguages: String(home.context.languages.length > 0),
         length:
           period === "S1" || period === "S2" ? "semestre" : String(period),

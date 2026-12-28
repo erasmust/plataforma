@@ -16,7 +16,14 @@ export default async function RevisaTuCorreoPage() {
       <AuthNotice
         icon="mail"
         body={t("body")}
-        action={<AuthLink href="/entrar">{t("signInLink")}</AuthLink>}
+        action={
+          <div className="flex flex-wrap gap-x-6">
+            <AuthLink href="/entrar">{t("signInLink")}</AuthLink>
+            <AuthLink href="/recuperar-contrasena">
+              {t("forgotPasswordLink")}
+            </AuthLink>
+          </div>
+        }
       />
     </AuthPanel>
   );

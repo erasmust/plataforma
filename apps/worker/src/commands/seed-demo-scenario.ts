@@ -771,6 +771,7 @@ export async function seedDemo(
   if (!created.ok) throw new Error(`draft: ${created.error}`);
   const version = await saveProposalVersion(actor, created.draft.id, {
     idempotencyKey: `demo-${run}-v1`,
+    expectedRevision: created.draft.revision,
   });
   if (!version.ok) throw new Error(`version: ${version.error}`);
   const updated = await saveProposalDraft(

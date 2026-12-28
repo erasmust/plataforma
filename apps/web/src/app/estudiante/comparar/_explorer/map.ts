@@ -9,20 +9,32 @@ import places from "./map-places.json";
  */
 
 /** How the chosen course does in a destination, from best to unknown. */
-export type MapStatus = "encaja" | "aclarar" | "sin_candidata" | "sin_analizar";
+export type MapStatus =
+  | "encaja"
+  | "aclarar"
+  | "sin_candidata"
+  | "sin_evaluar"
+  | "analizando"
+  | "sin_analizar";
 export const MAP_STATUSES: readonly MapStatus[] = [
   "encaja",
   "aclarar",
   "sin_candidata",
+  "sin_evaluar",
+  "analizando",
   "sin_analizar",
 ];
+
+const HOLLOW = "border border-muted-foreground";
 
 /** Colour of each status, always beside its words. */
 export const STATUS_DOT: Record<MapStatus, string> = {
   encaja: "bg-status-recommended-bar",
   aclarar: "bg-status-conditional-bar",
   sin_candidata: "bg-muted-foreground",
-  sin_analizar: "border-[1.5px] border-muted-foreground bg-surface",
+  sin_evaluar: `${HOLLOW} bg-status-not-evaluated-bg`,
+  analizando: `${HOLLOW} border-dashed bg-surface`,
+  sin_analizar: `${HOLLOW} bg-surface`,
 };
 
 export type MapDestination = {
@@ -93,6 +105,10 @@ export function mapStatus(cell: FitCell | null): MapStatus {
       return "aclarar";
     case "sin_cubrir":
       return cell.needsReview ? "aclarar" : "sin_candidata";
+    // Analysed, without automatic reading: not the same as nothing to read.
+    case "sin_evaluar":
+    case "analizando":
+      return cell.status;
     default:
       return "sin_analizar";
   }
@@ -121,7 +137,14 @@ export function mapView(
     .sort((a, b) => rank(a.status) - rank(b.status));
   const countries = new Map<string, MapCountry>();
   const offMap: MapDestination[] = [];
-  const counts = { encaja: 0, aclarar: 0, sin_candidata: 0, sin_analizar: 0 };
+  const counts: Record<MapStatus, number> = {
+    encaja: 0,
+    aclarar: 0,
+    sin_candidata: 0,
+    sin_evaluar: 0,
+    analizando: 0,
+    sin_analizar: 0,
+  };
   for (const destination of destinations) {
     counts[destination.status] += 1;
     const point = countryPoint(destination.row.country);
@@ -140,6 +163,34 @@ export function mapView(
       });
   }
   return { destinations, countries: [...countries.values()], offMap, counts };
+}
+
+/** How many destinations of a country are in each state, best first. */
+export function statusCounts(country: Pick<MapCountry, "destinations">) {
+  return MAP_STATUSES.map((status) => ({
+    status,
+    count: country.destinations.filter((d) => d.status === status).length,
+  })).filter(({ count }) => count > 0);
+}
+
+/** The dot shows the best state of the country; its words name them all. */
+export function pinLabel(
+  statuses: ReturnType<typeof statusCounts>,
+  t: (
+    key: "pin" | "pinMixed" | "pinStatus",
+    values: { count: number; status: MapStatus; statuses: string },
+  ) => string,
+): string {
+  const count = statuses.reduce((sum, s) => sum + s.count, 0);
+  const status = statuses[0]?.status ?? "sin_analizar";
+  const text = statuses
+    .map((s) => t("pinStatus", { ...s, statuses: "" }))
+    .join(", ");
+  return t(statuses.length > 1 ? "pinMixed" : "pin", {
+    count,
+    status,
+    statuses: text,
+  });
 }
 
 /** What the map frames at first: the countries with something to show. */

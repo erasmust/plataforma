@@ -13,14 +13,14 @@ async function Versions({
   view: Extract<ProposalView, { kind: "propuesta" }>;
 }) {
   const t = await getTranslations("StudentHomeProposal");
-  const status = view.unsaved
-    ? t("unsaved")
-    : view.latest
-      ? t("saved", {
+  const status = !view.latest
+    ? t("noVersions")
+    : view.unsaved
+      ? t("unsaved", { number: view.latest.number })
+      : t("saved", {
           number: view.latest.number,
           date: formatShortDate(view.latest.createdAt),
-        })
-      : t("noVersions");
+        });
   return (
     <div className="flex items-center gap-x-3">
       {view.versions.length > 0 ? (

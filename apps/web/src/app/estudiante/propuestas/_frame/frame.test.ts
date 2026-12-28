@@ -43,6 +43,7 @@ const version = (
   id: `v${n}-${destination}`,
   snapshot: {
     destinationInstitution: { name: "Nombre histórico", code: "PR" },
+    blocks: [{ id: "b1", status: "recomendada" as const }],
   },
   draftId,
   destinationInstitutionId: destination,
@@ -54,6 +55,7 @@ function input(over: Partial<ProposalFrameInput> = {}): ProposalFrameInput {
   const bo = draft("d-bo", "bo");
   return {
     draft: bo,
+    today: [{ id: "b1", status: "recomendada" }],
     drafts: [bo, draft("d-br", "br")],
     versions: [
       version(2, "bo", "2026-12-08T10:00:00Z"),
@@ -99,6 +101,21 @@ describe("proposalFrame (M6-11, block 1)", () => {
       destination: "12.5",
       difference: { sign: "positive", value: "0.5" },
       system: "ECTS",
+    });
+  });
+
+  it("can save a version when only what its blocks can say has changed", () => {
+    const saved = draft("d-bo", "bo", {
+      updatedAt: new Date("2026-12-07T10:00:00Z"),
+    });
+    const state = (status: "recomendada" | "sin_evaluar") =>
+      proposalFrame(input({ draft: saved, today: [{ id: "b1", status }] }))
+        .state;
+    expect(state("recomendada")).toEqual({ kind: "guardado", version: 2 });
+    expect(state("sin_evaluar")).toEqual({
+      kind: "sin_guardar",
+      base: 2,
+      onlyStatuses: true,
     });
   });
 

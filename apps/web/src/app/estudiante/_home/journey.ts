@@ -1,7 +1,9 @@
+import type { AnalysisStatus } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
 import { destinationTabs, type TabMetric } from "./destinations";
 import { formatAcademicYear } from "./hero";
-import type { Decimal, StudentHome } from "./types";
+import { pendingCourses } from "./pending";
+import type { Decimal, NoFigure, StudentHome } from "./types";
 
 /**
  * Stages of the route for the destination in focus (M6-19). Only stages the
@@ -12,7 +14,9 @@ import type { Decimal, StudentHome } from "./types";
 export type StageStatus = "hecho" | "actual" | "pendiente";
 
 export type AnalysisStage =
-  "analizado" | "a_revisar" | Exclude<TabMetric["kind"], "resultado">;
+  | "analizado"
+  | "a_revisar"
+  | Exclude<TabMetric["kind"], "resultado" | "sin_candidatas" | NoFigure>;
 
 export type Stage = { status: StageStatus; href: string } & (
   | {
@@ -31,18 +35,26 @@ export type Stage = { status: StageStatus; href: string } & (
       key: "propuesta";
       state: "sin_empezar" | "borrador" | "con_cambios" | "guardada";
       version: number | null;
+      /** Courses still to decide: a saved version does not close them. */
+      pending: number;
     }
 );
 
-function analysisStage(metric: TabMetric): AnalysisStage {
-  if (metric.kind !== "resultado") return metric.kind;
-  return metric.review ? "a_revisar" : "analizado";
+function analysisStage(
+  metric: TabMetric,
+  status: AnalysisStatus | undefined,
+): AnalysisStage {
+  if (metric.kind === "fuera_plan") return metric.kind;
+  // First of all, as in the next step: what it says may no longer hold.
+  if (status === "needs_review") return "a_revisar";
+  return "review" in metric ? "analizado" : metric.kind;
 }
 
 function proposalStage(home: StudentHome) {
   const p = home.proposal;
   const version = p?.versions.at(-1)?.versionNumber ?? null;
-  if (!p || (p.blockCount === 0 && version === null))
+  // An empty draft cannot be saved, even if an earlier version was.
+  if (!p || p.blockCount === 0)
     return { state: "sin_empezar", version } as const;
   if (version === null) return { state: "borrador", version } as const;
   return {
@@ -57,16 +69,19 @@ export function journeyStages(home: StudentHome): Stage[] | null {
   if (home.state !== "en_marcha" || !home.context || !home.origin || !tab)
     return null;
   const { courses, creditsTotal, creditsSystem } = home.origin;
-  const analysis = analysisStage(tab.metric);
   const proposal = proposalStage(home);
-  const analysisId = home.destinations.find((d) => d.institutionId === tab.id)
-    ?.analysis?.id;
+  const pending = pendingCourses(home).length;
+  const latest = home.destinations.find(
+    (d) => d.institutionId === tab.id,
+  )?.analysis;
+  const analysisId = latest?.id;
+  const analysis = analysisStage(tab.metric, latest?.status);
 
   const done = [
     true,
     !courses.some((c) => c.outsidePlan),
     analysis === "analizado",
-    proposal.state === "guardada",
+    proposal.state === "guardada" && pending === 0,
   ];
   const current = done.indexOf(false);
   const status = (index: number): StageStatus =>
@@ -107,6 +122,7 @@ export function journeyStages(home: StudentHome): Stage[] | null {
         ? `/estudiante/propuestas/${home.proposal.draftId}`
         : "/estudiante/propuestas",
       ...proposal,
+      pending,
     },
   ];
 }
