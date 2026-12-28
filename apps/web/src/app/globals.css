@@ -142,6 +142,7 @@
   --color-soft: var(--soft);
   --color-stone: var(--stone);
   --color-border-strong: var(--border-strong);
+  --color-border-control: var(--border-control);
   --color-ink-2: var(--ink-2);
   --color-ink-quote: var(--ink-quote);
   --color-action: var(--action);
@@ -231,7 +232,6 @@
   }
 }
 
-@layer base {
 /* The same under the fixed header of the landing, 70 px. */
 html:has(.landing-light-canvas) {
   scroll-padding-top: 5.5rem;
@@ -286,6 +286,7 @@ html:has(.landing-light-canvas) {
   }
 }
 
+@layer base {
   * {
     border-color: var(--border);
   }

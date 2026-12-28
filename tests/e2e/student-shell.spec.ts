@@ -245,6 +245,44 @@ test.describe("student frame (M6-02)", () => {
     ).toBeFocused();
   });
 
+  test("the account menu closes when the keyboard leaves it, and paper drops the bars", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signUpAndVerify(page, newEmail());
+    await page.goto("/estudiante/plazos");
+    await page.getByRole("button", { name: /^Tu cuenta/ }).click();
+    const settings = page.getByRole("link", { name: "Ajustes" });
+    await expect(settings).toBeVisible();
+    await page.getByRole("main").getByRole("link").first().focus();
+    await expect(settings).toBeHidden();
+
+    // The bars are fixed on a phone: on paper they would cover the text.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const bar = page.getByRole("navigation", { name: "Secciones" });
+    await expect(bar).toBeVisible();
+    await page.emulateMedia({ media: "print", colorScheme: "dark" });
+    await expect(bar).toBeHidden();
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+    await page.emulateMedia({ media: "screen", colorScheme: "light" });
+
+    // Zoomed to 400 % there is no height for them either.
+    await page.setViewportSize({ width: 320, height: 256 });
+    await expect(page.locator("[data-student-bar]")).toHaveCSS(
+      "position",
+      "static",
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // With forced colours a filled button keeps an edge.
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.goto("/estudiante/documentos");
+    await expect(page.locator("main a.bg-action").first()).toHaveCSS(
+      "border-top-width",
+      "1px",
+    );
+  });
+
   test("the command palette finds sections with the keyboard and gives the focus back (M6-07)", async ({
     page,
   }) => {
