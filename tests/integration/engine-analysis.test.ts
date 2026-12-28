@@ -3225,4 +3225,25 @@ describe("analyses that nobody will finish", () => {
     ]);
     await drain(handlers);
   });
+
+  it("queues the missing job of an analysis it shares", async () => {
+    await drain(handlers);
+    const { student, input, request } = await seedStudent("shared-orphan");
+    // The process died between saving the row and queuing its job.
+    const orphan = await requestDestinationAnalysis(student, input, {
+      enqueueJob: false,
+    });
+    if (!orphan.ok) throw new Error(orphan.error);
+    const shared = await request();
+    expect(shared).toMatchObject({ reused: true, enqueued: true });
+    expect(shared.analysis.id).toBe(orphan.analysis.id);
+    // With its job in the queue, asking again adds nothing.
+    expect(await request()).toMatchObject({
+      reused: true,
+      enqueued: false,
+      jobId: null,
+    });
+    expect(await drain(handlers)).toEqual({ completed: 1, failed: 0 });
+    expect((await rowOf(orphan.analysis.id)).status).toBe("completed");
+  });
 });

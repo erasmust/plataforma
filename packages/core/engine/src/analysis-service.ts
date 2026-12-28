@@ -898,7 +898,9 @@ export async function requestDestinationAnalysis(
       pending: false,
     };
   });
-  if (pending) {
+  // A shared analysis still waiting may have lost its job or not have it yet.
+  // Queuing it again is safe: the queue keeps one open job per analysis.
+  if (pending && created.status !== "queued") {
     return {
       ok: true,
       analysis: created,
@@ -914,6 +916,8 @@ export async function requestDestinationAnalysis(
     const queued = await enqueue(engineAnalyzeDestinationJob, {
       analysisId: created.id,
     }).catch(async (error: unknown) => {
+      // The request that created a shared row may have queued its job.
+      if (pending) throw error;
       // Without a job nobody would ever finish this row. A job that did get in
       // despite the error can still start from `failed`.
       await db
@@ -931,7 +935,7 @@ export async function requestDestinationAnalysis(
   return {
     ok: true,
     analysis: created,
-    reused: false,
+    reused: pending,
     enqueued,
     jobId,
   };
