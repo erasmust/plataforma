@@ -1,6 +1,6 @@
 "use client";
 
-import Link, { type LinkProps } from "next/link";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, Suspense, useEffect, useRef } from "react";
@@ -11,6 +11,7 @@ import { ThemeToggle } from "../../../components/theme-toggle";
 import { cn } from "../../../lib/utils";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
+import { EXIT_ACTION, requestExit } from "./exit-guard";
 import { MenuPopover } from "./menu-popover";
 import {
   ACCOUNT_SECURITY_PATH,
@@ -19,7 +20,6 @@ import {
   STUDENT_BAR_KEYS,
   STUDENT_CONTEXT_PATH,
   STUDENT_HOME_PATH,
-  STUDENT_HOME_REQUEST,
   type StudentNavItem,
   type StudentNavKey,
   sectionCurrent,
@@ -118,7 +118,11 @@ function BackButton({ pathname }: { pathname: string }) {
     <button
       type="button"
       disabled={!can}
-      onClick={() => router.back()}
+      onClick={() => {
+        // Asked here too: not every browser lets the page hold a traversal.
+        const leave = () => router.back();
+        if (requestExit(leave)) leave();
+      }}
       title={t("back")}
       className={TOOL}
     >
@@ -244,32 +248,18 @@ function AccountMenu({
               </svg>
               {t("accountSecurity")}
             </Link>
-            <SignOutButton className={cn(rowClass(false), row)}>
-              <svg {...ICON_PROPS} aria-hidden="true">
-                <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
-              </svg>
-            </SignOutButton>
+            <div {...EXIT_ACTION}>
+              <SignOutButton className={cn(rowClass(false), row)}>
+                <svg {...ICON_PROPS} aria-hidden="true">
+                  <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
+                </svg>
+              </SignOutButton>
+            </div>
           </>
         );
       }}
     </MenuPopover>
   );
-}
-
-// Next calls onNavigate only for same-tab client navigation. Keep the drawer
-// open when the page cancels so focus can return to the original link.
-function homeNavigation(onClose?: () => void): LinkProps["onNavigate"] {
-  return (event) => {
-    if (
-      !window.dispatchEvent(
-        new Event(STUDENT_HOME_REQUEST, { cancelable: true }),
-      )
-    ) {
-      event.preventDefault();
-      return;
-    }
-    onClose?.();
-  };
 }
 
 function SidebarContent({
@@ -305,7 +295,7 @@ function SidebarContent({
     return (
       <Link
         href={item.href}
-        onNavigate={item.key === "home" ? homeNavigation(onClose) : onClose}
+        onNavigate={onClose}
         aria-current={current}
         title={slim ? t(item.key) : undefined}
         className={cn(
@@ -366,7 +356,7 @@ function SidebarContent({
           </button>
           <Link
             href={STUDENT_HOME_PATH}
-            onNavigate={homeNavigation(onClose)}
+            onNavigate={onClose}
             className={cn(
               "mr-auto flex min-h-11 items-center rounded-md px-2",
               FOCUS,
@@ -384,7 +374,6 @@ function SidebarContent({
         >
           <Link
             href={STUDENT_HOME_PATH}
-            onNavigate={homeNavigation()}
             className={cn(
               "flex items-center rounded-md",
               slim ? "size-9 justify-center" : "mr-auto px-2",
@@ -572,9 +561,6 @@ function BottomBar({
               <li key={key}>
                 <Link
                   href={item.href}
-                  onNavigate={
-                    item.key === "home" ? homeNavigation() : undefined
-                  }
                   aria-current={sectionCurrent(pathname, item, navigation)}
                   aria-label={t(key)}
                   className={itemClass}
@@ -693,7 +679,6 @@ export function StudentSidebar(props: SidebarProps) {
           <CommandTrigger compact />
           <Link
             href={STUDENT_HOME_PATH}
-            onNavigate={homeNavigation()}
             className={cn(
               "flex size-11 items-center justify-center rounded-md",
               FOCUS,

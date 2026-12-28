@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
-import { type EntryKind, saveEntry } from "@ea/institutions";
 import { expect, type Page, test } from "@playwright/test";
-import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
+import { save, seedPublicCatalog } from "../fixtures/public-catalog.ts";
 
 import { newEmail, signUpAndVerify } from "./helpers.ts";
 
@@ -40,7 +39,12 @@ test("the student menu goes on the next page once the session ends in another ta
   await other.getByRole("button", { name: /^Tu cuenta/ }).click();
   await other.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(other).toHaveURL("/entrar");
-  await page.locator(`a[href="/catalogo/${fixture.institutionId}"]`).click();
+  await openInstitution(
+    page,
+    fixture.institutionId,
+    fixture.institutionName,
+    "1 titulación",
+  );
   await expect(
     page.getByRole("heading", { name: fixture.institutionName, level: 1 }),
   ).toBeVisible();
@@ -57,7 +61,7 @@ test("a visitor can browse current editions and their original guides", async ({
 
   for (const [link, heading] of [
     ["Catálogo público", "Catálogo público"],
-    [fixture.institutionName, fixture.institutionName],
+    [`${fixture.institutionName} 1 titulación`, fixture.institutionName],
     [fixture.degreeName, fixture.degreeName],
   ]) {
     await page.getByRole("link", { name: link, exact: true }).click();
@@ -140,19 +144,16 @@ async function fitsWidths(page: Page) {
   }
 }
 
-async function save(kind: EntryKind, values: object): Promise<string> {
-  const result = await saveEntry(
-    kind,
-    null,
-    {
-      ...values,
-      sourceUrl: "https://example.test/registro",
-      sourceQuote: "Cita institucional ficticia del catálogo.",
-    },
-    "synthetic-public-catalog-reviewer",
-  );
-  if (!result.ok) throw new Error(result.error);
-  return result.id;
+async function openInstitution(
+  page: Page,
+  id: string,
+  name: string,
+  description: string,
+) {
+  const link = page.locator(`a[href="/catalogo/${id}"]`);
+  await expect(link).toHaveAccessibleName(`${name} ${description}`);
+  await expect(link.getByText(description, { exact: true })).toBeVisible();
+  await link.click();
 }
 
 test("an institution without degrees never asks to choose one", async ({
@@ -165,7 +166,9 @@ test("an institution without degrees never asks to choose one", async ({
     country: "País ficticio",
     website: "https://example.test/registro",
   }).finally(closeDb);
-  await page.goto(`/catalogo/${id}`);
+  await page.goto("/catalogo");
+  await fitsWidths(page);
+  await openInstitution(page, id, name, "Sin titulaciones todavía");
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(
     page.getByText("Todavía no hay titulaciones en esta institución."),
@@ -198,7 +201,8 @@ test("a visitor can search a long list and recover from no matches", async ({
     });
   await closeDb();
 
-  await page.goto(`/catalogo/${institutionId}`);
+  await page.goto("/catalogo");
+  await openInstitution(page, institutionId, institutionName, "6 titulaciones");
   const degrees = page.getByRole("region", { name: "Titulaciones" });
   await expect(degrees.getByRole("listitem")).toHaveCount(6);
   const search = page.getByRole("searchbox", { name: "Busca una titulación" });

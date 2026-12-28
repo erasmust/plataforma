@@ -372,6 +372,50 @@ describe("the title of the comparison (M6-25)", () => {
   });
 });
 
+describe("the visible answer and the history of offered destinations (M7-01)", () => {
+  const analysis = {
+    id: "a-bo",
+    destinationInstitutionId: "bo",
+    status: "completed" as const,
+    isPartial: false,
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    blocks: [{ status: "recomendada", originCreditsTotal: "6" }],
+  };
+
+  it.each([true, false])(
+    "keeps a completed analysis without a proven total in history (previous selection: %s)",
+    async (previous) => {
+      const html = await render(
+        {},
+        {
+          analyses: [analysis],
+          outdated: previous ? { bo: "/estudiante/analisis/a-bo" } : {},
+        },
+      );
+      expect(html).toContain("2 destinos ofertados · 1 con análisis completo");
+      if (previous) expect(html).toContain("anterior a tu selección actual");
+      const header = html.match(/<header\b[^>]*>(.*?)<\/header>/s)?.[1];
+      expect(header).toContain(
+        "Con los créditos que constan no se puede dar una cifra.",
+      );
+      expect(header).not.toContain(es.StudentExplorer.answerNoneHere);
+      expect(header).not.toContain(es.StudentExplorer.answerNone);
+    },
+  );
+
+  it("still distinguishes a completed analysis hidden by the search", async () => {
+    const html = await render(
+      { q: "Brno" },
+      {
+        analyses: [analysis],
+        totals: new Map([["a-bo", { credits: "6", system: "ECTS" }]]),
+      },
+    );
+    expect(html).toContain(es.StudentExplorer.answerNoneHere);
+    expect(html).toContain("2 destinos ofertados · 1 con análisis completo");
+  });
+});
+
 describe("an attempt older than the selection (M6-20)", () => {
   it("does not promise the fit when it ends, nor offers it as today's", async () => {
     const attempt = (status: "running" | "failed") => ({

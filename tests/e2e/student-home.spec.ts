@@ -266,6 +266,42 @@ test.describe("student drawer resizing", () => {
 });
 
 test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () => {
+  test("a stale Home link cannot restore a removed destination still offered in Compare (M6-27)", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    const path = "/api/estudiante/destinos";
+    const { interests } = await (await page.request.get(path)).json();
+    const brno = interests[1];
+    const removed = await page.request.delete(`${path}/${brno.id}`);
+    expect(removed.ok()).toBe(true);
+
+    const id = brno.destinationInstitutionId;
+    await page.goto(
+      `/estudiante?destino=${id}&scope=full&followedDestinationIds=${id}`,
+    );
+    const tabs = page.getByRole("navigation", { name: "Destino en foco" });
+    await expect(tabs.getByRole("link", { name: /^Bolonia/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(tabs.getByRole("link", { name: /^Brno/ })).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("region", { name: "Próximas fechas" })
+        .getByText("Learning Agreement"),
+    ).toBeVisible();
+
+    await page.goto("/estudiante/comparar");
+    await expect(
+      page.locator("a[data-destination-row]", {
+        hasText: "Brno (demostración)",
+      }),
+    ).toBeVisible();
+  });
+
   test("destinations, balance, evidence, activity, deadlines and proposal work with the keyboard, in light and dark", async ({
     page,
   }) => {
