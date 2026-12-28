@@ -34,7 +34,7 @@ describe("headline of an analysis without automatic reading", () => {
       "En Dresde hay candidatas para 18 de 30 créditos, todavía sin evaluar",
     );
     expect(sub("18")).toBe(
-      "No hubo lectura automática de las guías: ves parecidos de temario y las normas de tu centro con su cita, sin recomendación.",
+      "No hubo lectura automática de las guías: ves parecidos de temario con su cita y las normas que tenemos, sin recomendación.",
     );
   });
 });

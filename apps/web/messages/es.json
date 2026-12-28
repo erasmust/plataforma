@@ -341,7 +341,7 @@
     "fallido": "El análisis de {destination} no se pudo completar",
     "fallidoSub": "Puedes volver a intentarlo desde el motor de equivalencias.",
     "parcial": "{notEvaluated, select, 0 {No hemos encontrado candidatas en <dest>{destination}</dest> para tus {total} créditos} other {En <dest>{destination}</dest> hay candidatas para <num>{notEvaluated}</num> de {total} créditos, todavía sin evaluar}}",
-    "parcialSub": "No hubo lectura automática de las guías{candidates, select, 0 {, así que puede haber opciones que no hemos visto. Puedes buscar tú una alternativa o mirar otro destino.} other {: ves parecidos de temario y las normas de tu centro con su cita, sin recomendación.}}",
+    "parcialSub": "No hubo lectura automática de las guías{candidates, select, 0 {, así que puede haber opciones que no hemos visto. Puedes buscar tú una alternativa o mirar otro destino.} other {: ves parecidos de temario con su cita y las normas que tenemos, sin recomendación.}}",
     "resultado": "En <dest>{destination}</dest> hay <num>{recommended}</num> de {total} créditos recomendados",
     "resultadoNone": "En <dest>{destination}</dest> todavía no hay créditos recomendados",
     "resultadoReview": "En <dest>{destination}</dest> había <num>{recommended}</num> de {total} créditos recomendados, pero una guía ha cambiado",
