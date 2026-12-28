@@ -255,7 +255,8 @@ export async function addAnalysisBlockToDraft(
           blocks: plan.blocks,
           doubts: plan.doubts,
         },
-        { draftId: draft.id, now, attribute },
+        // Without `now`: the change is dated when it is written.
+        { draftId: draft.id, attribute },
       );
     } else {
       const [destination] = await listInstitutionsByIds([

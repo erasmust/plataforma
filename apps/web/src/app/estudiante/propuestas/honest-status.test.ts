@@ -64,7 +64,7 @@ const block: ProposalBlock = {
       fragmentId: uuid("31"),
       quote: "Se estudian métodos numéricos.",
       sourceUrl: "https://guides.example.test/mat",
-      capturedAt: "2026-09-01",
+      capturedAt: "2026-09-01T00:00:00.000Z",
       locator: null,
       textFingerprint: null,
     },
@@ -72,11 +72,30 @@ const block: ProposalBlock = {
   notes: "Consultar el horario.",
 };
 
+type Source = Analysis["blocks"][number];
+const verdict = (ruleId: string) =>
+  ({ ruleId }) as Source["ruleVerdicts"][number];
+const claim = (fragmentId: string, quotedText: string) =>
+  ({ fragmentId, quotedText }) as Source["claims"][number];
+const fragments = new Map([
+  [
+    uuid("31"),
+    {
+      id: uuid("31"),
+      sourceUrl: "https://guides.example.test/mat",
+      capturedAt: new Date("2026-09-01"),
+      textFingerprint: null,
+    },
+  ],
+]);
+
 const source: Analysis["blocks"][number] = {
   id: block.id,
   status: "condicional",
   originCourseEditionIds: [uuid("e11"), uuid("e12")],
   destinationCourseEditionIds: [uuid("e13"), uuid("e14"), uuid("e15")],
+  ruleVerdicts: [verdict(uuid("30"))],
+  claims: [claim(uuid("31"), "Se estudian métodos numéricos.")],
 };
 
 const analysis: Analysis = {
@@ -90,6 +109,8 @@ const analysis: Analysis = {
       status: "recomendada",
       originCourseEditionIds: [uuid("e17")],
       destinationCourseEditionIds: [uuid("e18")],
+      ruleVerdicts: [],
+      claims: [],
     },
     source,
   ],
@@ -99,7 +120,28 @@ function attribute(
   candidate: ProposalBlock = block,
   record: Analysis = analysis,
 ): ProposalBlock[] {
-  return attributedBlocks([candidate], new Map([[analysis.id, record]]), scope);
+  return attributedBlocks(
+    [candidate],
+    new Map([[analysis.id, record]]),
+    fragments,
+    scope,
+  );
+}
+
+/** Saving again a draft that already held `stored`. */
+function attributeAgain(
+  stored: ProposalBlock,
+  candidate: ProposalBlock,
+  changes: Partial<Analysis> = {},
+): ProposalBlock[] {
+  const record: Analysis = { ...analysis, status: "needs_review", ...changes };
+  return attributedBlocks(
+    [candidate],
+    new Map([[analysis.id, record]]),
+    fragments,
+    scope,
+    [stored],
+  );
 }
 
 function manual(candidate: ProposalBlock): ProposalBlock {
@@ -241,6 +283,63 @@ it.each(["queued", "running", "failed", "needs_review"] as const)(
   },
 );
 
+it("keeps where an untouched block came from when its analysis needs review", () => {
+  // Its status is the one of the analysis, never the one stored or sent.
+  const stored = { ...block, status: "sin_evaluar" } satisfies ProposalBlock;
+  const candidate = {
+    ...block,
+    status: "recomendada",
+    notes: "Otra nota",
+  } satisfies ProposalBlock;
+  expect(attributeAgain(stored, candidate)).toEqual([
+    { ...candidate, status: "condicional" },
+  ]);
+  expect(attributeAgain(stored, candidate, { isPartial: true })).toEqual([
+    { ...candidate, status: "sin_evaluar" },
+  ]);
+});
+
+it("cites what the analysis cites, whatever the request or the draft say", () => {
+  const [cited] = block.citations;
+  if (!cited) throw new Error("citation");
+  const forged = {
+    ...block,
+    ruleIds: [uuid("77")],
+    citations: [{ ...cited, fragmentId: null, quote: "Una frase inventada." }],
+  };
+  const expected = [{ ...block, status: "condicional" }];
+  expect(attribute(forged)).toEqual(expected);
+  expect(attributeAgain(forged, forged)).toEqual(expected);
+  // Without attribution the student's own citations stay as they were.
+  const byHand = { ...forged, analysisId: null };
+  expect(attribute(byHand)).toEqual([manual(byHand)]);
+});
+
+it.each([
+  ["was not in the draft", { id: uuid("97") }],
+  ["was in the draft without it", { analysisId: null }],
+  ["came from another analysis", { analysisId: uuid("98") }],
+  ["had other editions", { originItems: [item("11"), item("16")] }],
+] satisfies [string, Partial<ProposalBlock>][])(
+  "never accepts an analysis that needs review for a block that %s",
+  (_, before) => {
+    expect(attributeAgain({ ...block, ...before }, block)).toEqual([
+      manual(block),
+    ]);
+  },
+);
+
+it("removes the attribution of a stored block whose editions change or whose analysis is not of this draft", () => {
+  const changed = { ...block, originItems: [item("11"), item("16")] };
+  expect(attributeAgain(block, changed)).toEqual([manual(changed)]);
+  for (const changes of [
+    { userId: "Student-a" },
+    { destinationInstitutionId: uuid("03") },
+    { status: "failed" },
+  ] satisfies Partial<Analysis>[])
+    expect(attributeAgain(block, block, changes)).toEqual([manual(block)]);
+});
+
 it("keeps a valid partial link and removes a partial link with different editions", () => {
   const partial = { ...analysis, isPartial: true };
   const candidate = { ...block, originItems: [item("11"), item("16")] };
@@ -262,7 +361,7 @@ it("removes a cross-reference between two analyses of the same editions", () => 
     [analysis.id, analysis],
     [otherAnalysis.id, otherAnalysis],
   ]);
-  expect(attributedBlocks([candidate], analyses, scope)).toEqual([
+  expect(attributedBlocks([candidate], analyses, fragments, scope)).toEqual([
     manual(candidate),
   ]);
 });
@@ -276,6 +375,7 @@ it("preserves block order and contents without mutating draft blocks or analysis
   const result = attributedBlocks(
     blocks,
     new Map([[record.id, record]]),
+    fragments,
     scope,
   );
   expect(result).toEqual([

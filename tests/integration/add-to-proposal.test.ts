@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { closeDb } from "@ea/db";
 import { listDestinationAnalyses } from "@ea/engine";
 import { getAuth, loadUserActorByEmail } from "@ea/identity";
@@ -8,6 +9,7 @@ import {
   listProposalDrafts,
   listProposalVersions,
   saveProposalDraft,
+  saveProposalVersion,
   saveStudentContext,
 } from "@ea/mobility";
 import { afterAll, describe, expect, it } from "vitest";
@@ -270,7 +272,9 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect((await draftFor(bo))?.revision).toBe(5);
 
     // Without a draft, adding creates one with the default title.
-    const removed = await deleteProposalDraft(actor, draft.id);
+    const removed = await deleteProposalDraft(actor, draft.id, {
+      expectedRevision: 5,
+    });
     if (!removed.ok) throw new Error(removed.error);
     const created = await post(headers, add);
     expect(created.status).toBe(201);
@@ -337,7 +341,9 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     // Another tab deletes the draft in view and starts one, up to its revision.
     const seen = await draft();
     if (!seen) throw new Error("bologna draft");
-    await deleteProposalDraft(actor, seen.id);
+    await deleteProposalDraft(actor, seen.id, {
+      expectedRevision: seen.revision,
+    });
     const add = (blockId: string, over: object) =>
       post(headers, { analysisId: analysis.id, blockId, ...over });
     expect(
@@ -415,6 +421,7 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     };
     const seen = await draft();
     return {
+      actor,
       userId: actor.userId,
       block,
       draft,
@@ -428,6 +435,51 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
         }),
     };
   }
+
+  it("dates the block when it is written, so a version saved meanwhile is never taken to have it (I2-10)", async () => {
+    const { actor, draft, seen, add } = await bologna();
+    if (!seen) throw new Error("bologna draft");
+    // A lock that lets a version read the draft, and makes the block wait.
+    const other = await sql().connect();
+    try {
+      await other.query("BEGIN");
+      await other.query(
+        "SELECT FROM mobility.proposal_draft WHERE id = $1 FOR SHARE",
+        [seen.id],
+      );
+      const adding = add();
+      await expect
+        .poll(
+          async () =>
+            (
+              await sql().query(
+                `SELECT FROM pg_stat_activity
+                 WHERE datname = current_database() AND wait_event_type = 'Lock'
+                   AND query ILIKE '%proposal_draft%'`,
+              )
+            ).rowCount,
+          { timeout: 15_000 },
+        )
+        .toBe(1);
+      const frozen = await saveProposalVersion(actor, seen.id, {
+        idempotencyKey: randomUUID(),
+        expectedRevision: seen.revision,
+      });
+      if (!frozen.ok) throw new Error(frozen.error);
+      await other.query("COMMIT");
+
+      expect((await adding).status).toBe(200);
+      const after = await draft();
+      expect(after?.blocks.length).toBe(seen.blocks.length + 1);
+      expect(frozen.version.snapshot.blocks.length).toBe(seen.blocks.length);
+      expect(after?.updatedAt.getTime()).toBeGreaterThan(
+        frozen.version.createdAt.getTime(),
+      );
+    } finally {
+      await other.query("ROLLBACK");
+      other.release();
+    }
+  });
 
   it("refuses the block when the selection is saved while it is being added", async () => {
     const { userId, draft, seen, add } = await bologna();

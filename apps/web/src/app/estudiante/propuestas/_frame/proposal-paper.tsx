@@ -245,7 +245,7 @@ export async function ProposalPaper({
                 const from = s.read ? day.format(new Date(s.read.from)) : null;
                 const to = s.read ? day.format(new Date(s.read.to)) : null;
                 return (
-                  <p key={`${s.side}:${s.year}`}>
+                  <p key={`${s.side}:${s.year}:${s.read !== null}`}>
                     {t("sourceLine", {
                       institution: s.side === "origen" ? origin : destination,
                       year: formatAcademicYear(s.year),

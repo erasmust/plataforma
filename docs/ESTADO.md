@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · I2-10. Eliminar un borrador o guardar una versión exige la revisión que ha visto el estudiante. Una evaluación que ya no está al día se guarda en la versión como «Sin evaluar»; las versiones anteriores no cambian.
 - 28/12/2026 · M6-21. Plan de estudios solo cuenta como recomendadas las equivalencias de un análisis al día y conserva las demás a la vista con su motivo. Añadir o deshacer no escribe en un borrador distinto del que se ve ni con una selección que ya ha cambiado.
 - 28/12/2026 · Textos de la interfaz del estudiante. Inicio, Destinos, Análisis, Fuentes y la portada dejan de afirmar más de lo que consta: un análisis sin lectura automática válida no promete citas, y una asignatura sin plan conocido no figura como guía ausente. Tras confirmar el correo se vuelve a la pantalla de partida.
 - 28/12/2026 · M6-29. Inicio propone un único siguiente paso, dice qué falta en cada fase y usa los mismos textos de borrador y versión que Mis propuestas. En las pantallas del estudiante, «bloque» pasa a «equivalencia» y «Motor» a «Tus análisis».
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · M6-13 (#595). Al recargar Plan de estudios tras descartar cambios de Asignaturas, la prueba espera a que se monte la página antes de abrir la paleta. Comprueba el mismo gesto en móvil y escritorio.
 - 28/12/2026 · M7-01 (#415). En un ensayo con ofertas ficticias, retirar la cita de las plazas conserva el centro si tiene respaldo propio. Si falta la evidencia común de sede y periodo, se omiten ambos datos. La ficha sigue sin usar este ensayo.
 - 27/12/2026 · M6-28 (#564). El catálogo público dice cuántas titulaciones tiene cada universidad y cuáles no tienen ninguna todavía.
-- 27/12/2026 · M6-13 (#580). Con cambios sin guardar, Asignaturas pide confirmación en todas las salidas de la aplicación, también en Atrás y al cerrar sesión. Al descartar, lleva a la página pedida.

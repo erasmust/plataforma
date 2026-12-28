@@ -984,6 +984,122 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toHaveCount(0);
   });
 
+  test("replacing a block of the proposal is asked again when the draft changes (I2-10)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    await page
+      .getByRole("region", { name: /^Tu semestre en Bolonia/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
+    const evidence = page.getByRole("dialog", {
+      name: "Redes I frente a Reti di Calcolatori",
+    });
+    const overlaps = [
+      { blockId: "otro", origin: ["Redes I"], destination: ["Otra"] },
+    ];
+    await page.route(
+      "**/api/estudiante/propuestas/bloques",
+      (route) =>
+        route.fulfill({ status: 409, json: { error: "overlap", overlaps } }),
+      { times: 1 },
+    );
+    const add = evidence.getByRole("button", { name: "Añadir a mi propuesta" });
+    await add.click();
+    const replace = evidence.getByRole("button", {
+      name: "Sustituir esa equivalencia",
+    });
+    await expect(replace).toBeVisible();
+
+    // Another tab saves the draft, and this page learns of it.
+    const api = "/api/estudiante/propuestas/borradores";
+    const { drafts } = await (await page.request.get(api)).json();
+    for (const { id, revision, ...draft } of drafts) {
+      const { title, academicYear, period, blocks, doubts } = draft;
+      const saved = await page.request.put(`${api}/${id}`, {
+        data: {
+          title,
+          academicYear,
+          period,
+          blocks,
+          doubts,
+          expectedRevision: revision,
+        },
+      });
+      expect(saved.status()).toBe(200);
+    }
+    await page.evaluate(() =>
+      (
+        window as unknown as { next: { router: { refresh(): void } } }
+      ).next.router.refresh(),
+    );
+    await expect(replace).toHaveCount(0);
+    await expect(evidence.getByRole("status")).toHaveText(
+      /^Tu propuesta ha cambiado desde que abriste esta página/,
+    );
+    await expect(add).toBeFocused();
+    await expectNoAxeViolations(page);
+    await add.click();
+    await expect(evidence.getByText("En tu propuesta")).toBeVisible();
+  });
+
+  test("a question about a block that is already in goes away and leaves the focus on its heading (I2-10)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    await page
+      .getByRole("region", { name: /^Tu semestre en Bolonia/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
+    const evidence = page.getByRole("dialog", {
+      name: "Redes I frente a Reti di Calcolatori",
+    });
+    const api = "/api/estudiante/propuestas/bloques";
+    const overlaps = [
+      { blockId: "otro", origin: ["Redes I"], destination: ["Otra"] },
+    ];
+    let asked: unknown;
+    await page.route(
+      `**${api}`,
+      (route) => {
+        asked = route.request().postDataJSON();
+        return route.fulfill({
+          status: 409,
+          json: { error: "overlap", overlaps },
+        });
+      },
+      { times: 1 },
+    );
+    await evidence
+      .getByRole("button", { name: "Añadir a mi propuesta" })
+      .click();
+    const replace = evidence.getByRole("button", {
+      name: "Sustituir esa equivalencia",
+    });
+    await replace.focus();
+
+    // Another tab adds the same block: there is no button to go back to.
+    const added = await page.request.post(api, { data: asked });
+    expect(added.status()).toBe(200);
+    await page.evaluate(() =>
+      (
+        window as unknown as { next: { router: { refresh(): void } } }
+      ).next.router.refresh(),
+    );
+    await expect(evidence.getByText("En tu propuesta")).toBeVisible();
+    await expect(replace).toHaveCount(0);
+    await expect(evidence.locator(":is(h1, h2, h3, h4):focus")).toHaveCount(1);
+    await expectNoAxeViolations(page);
+  });
+
   test("the command palette goes to a course in a destination and opens its evidence (M6-07)", async ({
     page,
   }) => {
