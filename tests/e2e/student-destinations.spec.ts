@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
 import { ANALYSIS_DISCLAIMER, containsForbiddenAcademicTerm } from "@ea/engine";
@@ -757,6 +758,223 @@ test("taking a destination out of the table or its sheet can be undone with its 
     sheet.getByRole("button", { name: "Quitar de estudio" }),
   ).toBeVisible();
   expect(await kept()).toEqual(before);
+});
+
+test.describe("undoing a removal when something goes wrong (M6-25)", () => {
+  const API = "/api/estudiante/destinos";
+  const ONE = `**${API}/*`;
+  const ALL = `**${API}`;
+  type Interest = {
+    id: string;
+    offerId: string | null;
+    priority: number | null;
+    notes: string | null;
+  };
+  const undo = (page: Page) => page.getByRole("button", { name: "Deshacer" });
+  const bookmark = (page: Page, name: string) =>
+    page.getByRole("button", {
+      name: new RegExp(`^(Quitar|Añadir) ${name}.* en estudio$`),
+    });
+
+  async function interests(page: Page) {
+    const answer = await page.request.get(API);
+    return ((await answer.json()) as { interests: Interest[] }).interests;
+  }
+  const noted = async (page: Page) =>
+    (await interests(page))
+      .filter((i) => i.notes)
+      .map(({ offerId, priority, notes }) => ({ offerId, priority, notes }));
+  const patch = (page: Page, id: string, data: object) =>
+    page.evaluate(
+      async ([url, body]) => {
+        const answer = await fetch(url as string, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: body as string,
+        });
+        if (!answer.ok) throw new Error(String(answer.status));
+      },
+      [`${API}/${id}`, JSON.stringify(data)],
+    );
+
+  /** Brno, a finalist with a note, on the page asked for. */
+  async function open(page: Page, path = COMPARISON_PATH) {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email);
+    await closeJobs();
+    await closeDb();
+    await page.goto(`${COMPARISON_PATH}/guardados`);
+    const card = page.locator("[data-saved]").filter({ hasText: "Brno" });
+    const promote = card.getByRole("button", { name: /^Pasar a finalistas/ });
+    if (await promote.count()) await promote.click();
+    await card.getByRole("textbox").fill("Me gusta la ciudad");
+    await expect(card.getByText("Nota guardada")).toBeVisible();
+    await page.goto(path);
+    const [saved] = (await interests(page)).filter((i) => i.notes);
+    if (!saved) throw new Error("Brno is not saved");
+    return saved;
+  }
+
+  test("brings back what was saved, also if another tab changed it", async ({
+    page,
+  }) => {
+    const { id } = await open(page);
+    // The page still shows the first note.
+    await patch(page, id, { notes: "Cambiada en otra pestaña" });
+    const before = await noted(page);
+    await bookmark(page, "Brno").first().click();
+    await undo(page).click();
+    await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
+    expect(await noted(page)).toEqual(before);
+    expect(before[0]?.notes).toBe("Cambiada en otra pestaña");
+  });
+
+  test("can be tried again after a failure, from the same place", async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await noted(page);
+    await bookmark(page, "Brno").first().click();
+    await expect(bookmark(page, "Brno").first()).toBeEnabled();
+    await page.route(ALL, (route) => route.abort());
+    await undo(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("status").getByText(/no hemos podido/i),
+    ).toBeVisible();
+    await expect(undo(page)).toBeFocused();
+    await page.unroute(ALL);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
+    expect(await noted(page)).toEqual(before);
+
+    // A removal that fails leaves the focus on its bookmark.
+    await page.route(ONE, (route) => route.abort());
+    const remove = bookmark(page, "Brno").first();
+    await expect(remove).toBeEnabled();
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("status").getByText(/no hemos podido/i),
+    ).toBeVisible();
+    await expect(remove).toBeFocused();
+  });
+
+  test("says what cannot come back: the offer or the place", async ({
+    page,
+  }) => {
+    const saved = await open(page);
+    // It had an offer that is gone: the server itself turns it down.
+    await page.route(ONE, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.interest.offerId = randomUUID();
+      await route.fulfill({ response, json: body });
+    });
+    await bookmark(page, "Brno").first().click();
+    await undo(page).click();
+    await expect(
+      page.getByText(/^Brno.+ vuelve .+ sin la oferta que tenía/),
+    ).toBeVisible();
+    expect(await noted(page)).toEqual([
+      { offerId: null, priority: saved.priority, notes: "Me gusta la ciudad" },
+    ]);
+    await page.unroute(ONE);
+
+    // Its place was taken by a third one.
+    await page.route(ALL, (route) =>
+      route.request().postDataJSON()?.priority
+        ? route.fulfill({ status: 409, json: { error: "limit" } })
+        : route.continue(),
+    );
+    await expect(bookmark(page, "Brno").first()).toBeEnabled();
+    await bookmark(page, "Brno").first().click();
+    await undo(page).click();
+    await expect(
+      page.getByText(/^Brno.+ no entre los finalistas/),
+    ).toBeVisible();
+    expect(await noted(page)).toEqual([
+      { offerId: null, priority: null, notes: "Me gusta la ciudad" },
+    ]);
+  });
+
+  test("two destinations in a row do not wait for each other nor hide a failure", async ({
+    page,
+  }) => {
+    const { id } = await open(page);
+    const count = (await interests(page)).length;
+    const [brno, bolonia] = [
+      bookmark(page, "Brno").first(),
+      bookmark(page, "Bolonia").first(),
+    ];
+    const was = await bolonia.getAttribute("aria-pressed");
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // The first one answers last, and badly.
+    await page.route(`**${API}/${id}`, async (route) => {
+      await held;
+      await route.abort();
+    });
+    await brno.click();
+    await expect(brno).toBeDisabled();
+    await expect(bolonia).toBeEnabled();
+    await bolonia.click();
+    const now = was === "true" ? "false" : "true";
+    await expect(bolonia).toHaveAttribute("aria-pressed", now);
+    await expect(bolonia).toBeEnabled();
+    await expect(brno).toBeDisabled();
+    answer();
+    const status = page.getByRole("status");
+    await expect(status.getByText(/^Brno.*: No hemos podido/)).toBeVisible();
+    await expect(status.getByText(/^Has .+ Bolonia/)).toBeVisible();
+    await expect(brno).toBeEnabled();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect(await interests(page)).toHaveLength(
+      count + (now === "true" ? 1 : -1),
+    );
+  });
+
+  test("the notice is at hand in a sheet opened afterwards", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    const before = await noted(page);
+    const row = page
+      .locator("a[data-destination-row]")
+      .filter({ hasText: "Brno" });
+    await row.click();
+    const sheet = page.getByRole("dialog");
+    // There before it has anything to say, so that it is read out.
+    await expect(sheet.getByRole("status")).toBeAttached();
+    await expect(sheet.getByRole("status")).toBeEmpty();
+    await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
+    await expect(undo(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(undo(page)).toBeVisible();
+    await row.click();
+    await sheet.getByRole("button", { name: "Deshacer" }).click();
+    await expect(
+      sheet.getByRole("button", { name: "Quitar de estudio" }),
+    ).toBeVisible();
+    expect(await noted(page)).toEqual(before);
+  });
+
+  test("works from the map too", async ({ page }) => {
+    await open(page, `${COMPARISON_PATH}/mapa`);
+    const before = await noted(page);
+    const button = bookmark(page, "Brno").first();
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(await noted(page)).toEqual([]);
+    await undo(page).click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(await noted(page)).toEqual(before);
+  });
 });
 
 test("the map says in which countries a course fits, with the list beside it (M7-05)", async ({
