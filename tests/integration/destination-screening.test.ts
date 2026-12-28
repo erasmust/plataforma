@@ -1775,6 +1775,12 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
     });
     const admin = await sql().connect();
     try {
+      // Reading the stored size is only a safe answer while PostgreSQL tries to
+      // compress these texts before moving them out of the row ("extended").
+      const { rows: storage } = await admin.query(
+        "select distinct attstorage from pg_attribute where attrelid = 'catalog.course_edition'::regclass and attname in ('contents', 'learning_outcomes')",
+      );
+      expect(storage).toEqual([{ attstorage: "x" }]);
       const long = randomBytes(6_000).toString("hex");
       for (const [text, says, other = text] of [
         ["Temario", true],
