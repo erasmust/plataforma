@@ -1237,6 +1237,50 @@ const TRAPS: Trap[] = [
     ["questions"],
     /^\{Bolonia.*Ojo: el análisis de Bolonia .* es anterior/,
   ],
+  [
+    "base",
+    "creditos de aleman en dresde",
+    ["credits"],
+    /un nombre que no es/,
+    /30 ECTS/,
+  ],
+  [
+    "base",
+    "que encaja fuera de bolonia",
+    ["fit"],
+    /¿Sobre cuál de tus otros destinos/,
+    /Statistical/,
+  ],
+  [
+    "cities",
+    "creditos en ucl lovaina",
+    ["credits"],
+    /¿Te refieres a.*> KU Leuven/,
+    /ECTS/,
+  ],
+  ["cities", "creditos en ku leuven", ["credits"], /^\{KU Leuven\}/],
+  ["base", "plazos uni bolonia", ["deadlines"], /^\{Bolonia.*13 dic/],
+  [
+    "base",
+    "que hago con ingenieria del software",
+    ["why"],
+    /^\{Ingeniería del Software · Bolonia.*no propone/,
+  ],
+  [
+    "base",
+    "cuantas de mis asignaturas estan cubiertas en bolonia",
+    ["fit"],
+    /^\{Bolonia/,
+  ],
+  [
+    "base",
+    "que me falta por mirar en bolonia",
+    ["questions"],
+    /^\{Bolonia.*Sin laboratorio/,
+  ],
+  ["cities", "que me vale en lovaina", ["fit"], /^\{KU Leuven/],
+  ["base", "que falta de analizar", ["analysis"], /^\{Todos tus destinos/],
+  ["base", "que tal va lo de lodz", ["analysis"], /^\{Łódź.*no ha terminado/],
 ];
 
 /** The whole answer as it is read, with its choices after a «>». */
@@ -1287,6 +1331,17 @@ it.each([
   ["cities", "historia de europa en lovaina", "Historia de España"],
   ["cities", "guia de contabilidad de costes", "Contabilidad Financiera"],
   ["cities", "derecho civil en lovaina", "Derecho Penal I"],
+  ["cities", "historia economica de españa en lovaina", "Historia de España"],
+  [
+    "base",
+    "introduccion a la inteligencia artificial en bolonia",
+    "Inteligencia Artificial",
+  ],
+  [
+    "base",
+    "auditoria de sistemas operativos en bolonia",
+    "Sistemas Operativos",
+  ],
 ] as const)("%s: %s is not taken for theirs", async (name, text, title) => {
   const [answer] = await talk(name, [text]);
   expect(written(answer as Answer)).toMatch(doubt(title));
@@ -1361,6 +1416,16 @@ it.each<[keyof typeof WORLDS, string[], RegExp[]]>([
     "base",
     ["redes en bolonia", "cuantos creditos tiene esa asignatura"],
     [/^\{Redes I · Bolonia/, /^\{Redes I.*son 6 ECTS/],
+  ],
+  [
+    "base",
+    ["redes en bolonia", "por que es condicional", "y su guia", "y en brno?"],
+    [
+      /^\{Redes I · Bolonia/,
+      /^\{Redes I · Bolonia/,
+      /la guía de Redes I/,
+      /^\{Redes I · Brno.*guías/,
+    ],
   ],
   [
     "cities",

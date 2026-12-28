@@ -25,13 +25,14 @@ const FOLLOW_UP = /^(y|e|o|pero|ahora)\b/;
 const THERE =
   /\b(alli|alla|ahi|(ese|este|dicho|mismo) (destino|sitio)|(esa|esta|misma) (universidad|ciudad))\b/;
 const THAT_COURSE =
-  /\b(esa|dicha|misma) (asignatura|materia)\b|^(y )?(la|su|sus|los|que) (guia|creditos)( tiene)?$/;
+  /\b(esa|dicha|misma) (asignatura|materia)\b|^(y )?(la|su|sus|los|que) (guia|creditos)( tiene)?$|\bpor que (no )?(es|sale|esta) (condicional|recomendad[oa]|sin)\b/;
 
 /** Intents that make sense again with another course or destination. */
 const REPEATABLE: ReadonlySet<Intent> = new Set([
   "proposal",
   "why",
   "fit",
+  "guides",
   "credits",
   "deadlines",
   "questions",

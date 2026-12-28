@@ -295,7 +295,7 @@ function apart(
 
 /** What comes before a destination that is being ruled out. */
 const AGAINST =
-  /\b(no (me )?(quiero|quisiera|interesa|gusta|convence|voy|ire|iria|sea)( \w+)?( ir| irme| nada)?( a| en| con| de)?|menos|excepto|salvo|sin contar|descart\w+( a)?|en vez de|en lugar de|quitando)( a| en)?$/;
+  /\b(no (me )?(quiero|quisiera|interesa|gusta|convence|voy|ire|iria|sea)( \w+)?( ir| irme| nada)?( a| en| con| de)?|menos|excepto|salvo|sin contar|descart\w+( a)?|en vez de|en lugar de|quitando|fuera de|aparte de|ademas de|que no sean?)( a| en)?$/;
 /** Or after it: «Bolonia no me convence». */
 const AGAINST_AFTER =
   /^(no (me )?(convence|gusta|interesa|la quiero|lo quiero)|descartad[oa])\b/;
@@ -390,7 +390,7 @@ export function entitiesIn(text: string, names: Names): Entities {
       doubt(hit, i);
     const near = Math.min(...hit.at) - 1;
     let j = near;
-    while (OF.has(tokens[j] ?? "")) j--;
+    while (OF.has(tokens[j] ?? "") || (j < near && tokens[j] === "a")) j--;
     const before = tokens[j] ?? "";
     if (
       unknown(j) ||
@@ -403,6 +403,16 @@ export function entitiesIn(text: string, names: Names): Entities {
     )
       doubt(hit, j);
   }
+
+  // «Historia económica de España» is not «Historia de España».
+  for (const hit of courseHits)
+    for (let i = Math.min(...hit.at) + 1; i < Math.max(...hit.at); i++)
+      if (
+        !taken.has(i) &&
+        !cityAt(i) &&
+        (SUBJECTS.has(tokens[i] ?? "") || !plainAfterTitle(tokens[i] ?? ""))
+      )
+        doubt(hit, i);
 
   const flat = normalizeText(text);
   /** Unknown, and not a typo of a word of the rules either. */
@@ -430,6 +440,17 @@ export function entitiesIn(text: string, names: Names): Entities {
     let i = near;
     while (OF.has(tokens[i] ?? "")) i--;
     if (strange(i) || (i < near && odd(i))) doubt(hit, i);
+    // «UCL Lovaina» is not «KU Leuven».
+    const short = tokens[near] ?? "";
+    if (
+      /^[a-z]{2,4}$/.test(short) &&
+      !taken.has(near) &&
+      !plainAfterTitle(short) &&
+      !names.destinations.some(
+        (d) => d.id === hit.id && d.names.flatMap(words).includes(short),
+      )
+    )
+      doubt(hit, near);
     if (strange(end + 1)) doubt(hit, end + 1);
     if (hit.at.length === 1 && compound(end)) hit.sure = false;
   }
@@ -449,6 +470,15 @@ export function entitiesIn(text: string, names: Names): Entities {
   const stranger =
     initialled ||
     tokens.some((_, i) => !taken.has(i) && cityAt(i) && compound(i)) ||
+    // «Créditos de alemán»: a subject, though an everyday word.
+    tokens.some(
+      (word, i) =>
+        SUBJECTS.has(word) &&
+        !taken.has(i) &&
+        !beside.has(i) &&
+        /^(de|con)$/.test(tokens[i - 1] ?? "") &&
+        /^(creditos|ects|guia|encaja|equivale)$/.test(tokens[i - 2] ?? ""),
+    ) ||
     // «Plazos Villach», without anything before the name.
     (about &&
       tokens.length <= 5 &&

@@ -111,6 +111,8 @@ const RULES: Record<
     [/\b(sirve|sirven|vale|valen|valdria|serviria)\b.*\b(para|por|como)\b/, 2],
     [/\b(cuantas?|cuantos|cuales|que) me recomiendan\b/, 3],
     [/\bse quedan? (sin|fuera)\b/, 3],
+    [/\bcubiert[oa]s?\b/, 2.5],
+    [/\bque (me )?(vale|valdria|sirve|serviria)\b/, 2.5],
     [/\b(emparej\w+|calz\w+|calc[ea]n?|empalm\w+|parecen)\b/, 3],
     [
       /\bque (asignaturas?|materias?|ramos?|cursos?) .*(alla|alli|ahi|puedo|podria|tomar|cursar)/,
@@ -188,6 +190,10 @@ const RULES: Record<
     [/\b(coordinador|coordinadora|coordinacion|tutor|tutora|tutoria)\b/, 2],
     [/\bcoordina\b/, 2],
     [
+      /\bque (me )?(falta|queda)n?( por)? (mirar|revisar|aclarar|resolver|ver)\b/,
+      4,
+    ],
+    [
       /\b(aclarar|consultar|comentar|preguntar|decir|decirle|digo)\b.*\b(coordina\w*|tutor\w*)\b/,
       2,
     ],
@@ -224,6 +230,8 @@ const RULES: Record<
       2,
     ],
     [/\bcuando\b.*\banalisis\b/, 4],
+    [/\b(falta|queda)n?( por| de| sin)? analizar\b/, 4],
+    [/\bque tal (va|esta|anda|sigue)\b/, 3],
     [/\bcomo (funciona|haceis|se hace) (el|un|vuestro) analisis\b/, 1],
     [/\b(resumen|resume|resumeme|resumir)\b/, 3],
     [/\bmis destinos\b/, 2],
@@ -429,6 +437,8 @@ export function classify(text: string, clues: Clues): Understood {
   if (clues.course && has("why")) add("why", 2);
   if (clues.course && has("fit")) add("fit", 1);
   if (clues.course && clues.destinations === 1 && !has("why")) add("fit", 1.5);
+  if (clues.course && /\bque (hago|puedo hacer) con\b/.test(text))
+    add("why", 6);
   if (clues.destinations >= 2) add("compare", 2.4);
   if (clues.destinations === 1 && has("fit")) add("fit", 1);
   // «¿Qué me recomiendas en Bolonia?» and «¿qué me queda por hacer allí?».

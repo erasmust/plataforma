@@ -162,7 +162,7 @@ const EVERYDAY = new Set(
   hablar hablo relleno rellenar repetir repito ordenar orden prioridad
   prioritaria importa importan bachillerato master doctorado
   ambos ambas dos tres uno una unos unas cualquiera cualquier
-  porfa porfavor plis porfi tio tia xfa totales finales amarillo amarilla verde
+  cubierta cubiertas cubierto cubiertos porfa porfavor plis porfi tio tia xfa totales finales amarillo amarilla verde
   rojo roja gris naranja color colores eres sois somos soy vuestra vuestro
   vuestras vuestros nuestra nuestro tuya tuyo suya suyo mia mio urgente
   enseguida basta parado parada raro rara entonces igualmente realmente
@@ -224,7 +224,7 @@ const LITTLE = new Set(
  */
 export const plainAfterTitle = (word: string): boolean =>
   word.length < 4
-    ? LITTLE.has(word)
+    ? LITTLE.has(word) || Object.hasOwn(SHORT, word)
     : EVERYDAY.has(word) ||
       Object.hasOwn(SHORT, word) ||
       LEAVE.has(word) ||
