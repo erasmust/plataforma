@@ -3,11 +3,12 @@
 import type { RuleRecord, RuleType } from "@ea/institutions";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useMemo, useState } from "react";
 import { FormErrorSummary } from "../../../components/form-error";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { readSubmission, useKeptForm } from "../use-kept-form";
 import { saveInstitutionRule } from "./actions";
 
 type Choice = { id: string; label: string };
@@ -42,7 +43,7 @@ export function RuleForm({
   const parametersHelp = useTranslations("RuleParametersHelp");
   const shared = useTranslations("Institutions");
   const labels = useTranslations("InstitutionFields");
-  const errors = useTranslations("InstitutionErrors");
+  const errorMessage = useTranslations("InstitutionErrors");
   const [values, setValues] = useState({
     institutionId: record?.institutionId ?? "",
     centreId: record?.centreId ?? "",
@@ -56,9 +57,21 @@ export function RuleForm({
     sourceQuote: record?.sourceQuote ?? "",
     params: record ? JSON.stringify(record.params, null, 2) : "",
   });
-  const [result, action, pending] = useActionState(
+  const { result, pending, submit } = useKeptForm(
     saveInstitutionRule.bind(null, record?.id ?? null),
-    null,
+    { ok: false, error: "unreachable" },
+  );
+  const errors = useMemo(
+    () =>
+      result && !result.ok
+        ? {
+            summary:
+              result.error === "invalid"
+                ? t("invalid")
+                : errorMessage(result.error),
+          }
+        : null,
+    [result, t, errorMessage],
   );
   const set = (key: keyof typeof values, value: string) => {
     setValues((current) => ({
@@ -91,26 +104,19 @@ export function RuleForm({
   };
 
   return (
-    <form action={action} aria-labelledby="rule-heading" className="space-y-5">
+    <form
+      action={submit}
+      onSubmit={(event) => submit(readSubmission(event))}
+      aria-labelledby="rule-heading"
+      className="space-y-5"
+    >
       <h2 id="rule-heading" className="text-xl font-semibold">
         {t(record ? "newVersion" : "create")}
       </h2>
       {record && (
         <p className="text-sm text-muted-foreground">{t("versionHelp")}</p>
       )}
-      <FormErrorSummary
-        id="rule-form-error"
-        errors={
-          result && !result.ok
-            ? {
-                summary:
-                  result.error === "invalid"
-                    ? t("invalid")
-                    : errors(result.error),
-              }
-            : null
-        }
-      />
+      <FormErrorSummary id="rule-form-error" errors={errors} />
       <div className="grid gap-4 sm:grid-cols-2">
         {(
           ["institutionId", "centreId", "degreeId", "studyPlanId"] as const

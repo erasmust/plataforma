@@ -621,7 +621,10 @@
   "Team": {
     "metaTitle": "Back-office del equipo",
     "title": "Back-office del equipo",
-    "body": "Esta zona es solo para el equipo."
+    "body": "Esta zona es solo para el equipo.",
+    "errorTitle": "No se ha podido cargar esta página",
+    "errorHelp": "Puede ser un corte de conexión o un fallo momentáneo del servidor. Vuelve a intentarlo en unos segundos.",
+    "retry": "Reintentar"
   },
   "SignOut": {
     "button": "Cerrar sesión"
@@ -809,7 +812,8 @@
     "studyPlanInvalid": "Revisa los campos obligatorios, la URL oficial de la fuente y la vigencia elegida: indica fechas exactas en orden o un único curso AAAA-AA consecutivo, sin mezclar ambos. En la vigencia por curso, la cita literal debe incluir el código de versión aislado y ese curso.",
     "reference": "Comprueba que los registros seleccionados siguen disponibles y pertenecen a la institución o titulación correspondiente.",
     "conflict": "Ya existe un registro con esos datos o alguien guardó una versión más reciente. Vuelve al listado y comprueba los cambios.",
-    "missing": "El registro ya no está disponible."
+    "missing": "El registro ya no está disponible.",
+    "unreachable": "No sabemos si se ha guardado: se ha cortado la conexión o el servidor no ha respondido bien. Lo que has escrito sigue aquí. Antes de repetir, comprueba en otra pestaña si el cambio ya aparece."
   },
   "ReviewCommon": {
     "backToTeam": "Volver al equipo",
