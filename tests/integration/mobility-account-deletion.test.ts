@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { closeDb } from "@ea/db";
+import { type FileStore, getFileStore } from "@ea/files";
 import {
   type Actor,
   getAuth,
@@ -10,10 +11,12 @@ import {
 import { saveEntry } from "@ea/institutions";
 import {
   addDestinationInterest,
+  exportProposalVersion,
   purgeMutableStudentDataForUser,
   recordHomeVisit,
   registerMobilityAccountDeletionCleanup,
   saveProposalDraft,
+  saveProposalVersion,
   saveStudentContext,
 } from "@ea/mobility";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -519,6 +522,84 @@ describe("student writes while the account is deleted (S-07, S-17)", () => {
     expect(saved).toMatchObject({ ok: true });
     expect((await deleting)?.success).toBe(true);
     await expectNothingLeft(userId);
+  });
+
+  describe("the PDF of a version", () => {
+    async function withVersion() {
+      const student = await signedIn();
+      expect(await saveContext(student.actor)).toMatchObject({ ok: true });
+      const course = (code: string) => ({
+        code,
+        title: "Asignatura ficticia",
+        creditsValue: "6",
+        creditsSystem: "ECTS",
+        period: "S1",
+      });
+      const saved = await saveProposalDraft(student.actor, {
+        ...draft(),
+        blocks: [
+          {
+            id: "bloque",
+            status: "sin_evaluar",
+            originItems: [course("ORIGEN")],
+            destinationItems: [course("DESTINO")],
+          },
+        ],
+      });
+      if (!saved.ok) throw new Error(saved.error);
+      const version = await saveProposalVersion(student.actor, saved.draft.id, {
+        idempotencyKey: randomUUID(),
+      });
+      if (!version.ok) throw new Error(version.error);
+      return { ...student, versionId: version.version.id };
+    }
+
+    /** The real store, with something that happens before each file. */
+    function storeAfter(before: () => Promise<unknown>) {
+      const store = getFileStore();
+      const stored: string[] = [];
+      const files: FileStore = {
+        get: (key) => store.get(key),
+        exists: (key) => store.exists(key),
+        async put(bytes, options) {
+          await before();
+          const key = await store.put(bytes, options);
+          stored.push(key);
+          return key;
+        },
+      };
+      return { files, stored };
+    }
+
+    it("is not stored once the account is gone", async () => {
+      const { userId, actor, versionId, deleteAccount } = await withVersion();
+      expect((await deleteAccount()).success).toBe(true);
+      const { files, stored } = storeAfter(async () => {});
+      expect(await exportProposalVersion(actor, versionId, { files })).toEqual({
+        ok: false,
+        error: "unauthenticated",
+      });
+      expect(stored).toEqual([]);
+      expect(await countRows("mobility.proposal_export", userId)).toBe(0);
+    });
+
+    it("is stored with its record before the account goes", async () => {
+      const { userId, actor, versionId, deleteAccount } = await withVersion();
+      let deleting: ReturnType<typeof deleteAccount> | undefined;
+      const { files, stored } = storeAfter(async () => {
+        deleting = deleteAccount();
+        await Promise.race([deleting, waitForBlocked(ACCOUNT_LOCK)]);
+      });
+      const exported = await exportProposalVersion(actor, versionId, { files });
+      expect(exported).toMatchObject({ ok: true, created: true });
+      expect((await deleting)?.success).toBe(true);
+      // Versions and exports are kept until Q-06, always with their record.
+      const { rows } = await sql().query(
+        "SELECT file_key FROM mobility.proposal_export WHERE user_id = $1",
+        [userId],
+      );
+      expect(rows).toEqual(stored.map((file_key) => ({ file_key })));
+    });
   });
 });
 

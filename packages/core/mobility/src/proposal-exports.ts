@@ -164,12 +164,14 @@ export async function exportProposalVersion(
 
   // Render strictly from the immutable snapshot so source edits never alter exports.
   const pdfBytes = renderProposalPdf(version.snapshot, version.versionNumber);
-  const fileKey = await files.put(pdfBytes, { space: "exports" });
-  assertExportKey(fileKey);
 
   return db.transaction(async (tx) => {
     if (!(await lockAccountForWrite(tx, actor.userId)))
       return { ok: false, error: "unauthenticated" };
+    // With the account locked: an export cannot be deleted, and its key may
+    // belong to several records, so it is only stored if the account exists.
+    const fileKey = await files.put(pdfBytes, { space: "exports" });
+    assertExportKey(fileKey);
     const [inserted] = await tx
       .insert(proposalExport)
       .values({
