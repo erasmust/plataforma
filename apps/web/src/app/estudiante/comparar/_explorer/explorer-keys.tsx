@@ -349,6 +349,14 @@ export function RevealLink(props: ComponentProps<typeof Link>) {
 let asked: string[] = [];
 let settled = "";
 
+function settle(current: string) {
+  if (current === settled) return;
+  settled = current;
+  // Any other navigation leaves behind what was asked before it.
+  const at = asked.indexOf(current);
+  asked = at < 0 ? [] : asked.slice(at + 1);
+}
+
 /**
  * Link that adds a value to a list of the URL or takes it out. Two in a row
  * add up: the second starts from what the first asked for, not from the
@@ -372,13 +380,7 @@ export function ToggleLink({
 }) {
   const router = useRouter();
   const current = useSearchParams().toString();
-  useEffect(() => {
-    if (current === settled) return;
-    settled = current;
-    // Any other navigation leaves behind what was asked before it.
-    const at = asked.indexOf(current);
-    asked = at < 0 ? [] : asked.slice(at + 1);
-  }, [current]);
+  useEffect(() => settle(current), [current]);
   return (
     <Link
       {...props}
@@ -388,6 +390,8 @@ export function ToggleLink({
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();
+        // A click may come before the effect of a page that has just loaded.
+        settle(current);
         const search = toggledSearch({
           asked: asked.at(-1),
           current,
