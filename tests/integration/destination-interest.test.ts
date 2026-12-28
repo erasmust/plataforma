@@ -813,6 +813,31 @@ describe("finalists among the saved destinations (M6-25)", () => {
       error: "unauthenticated",
     });
     expect(await finalists()).toEqual(before);
+
+    // One that another request deletes meanwhile is like any that is not there.
+    const added = await addDestinationInterest(actor, again, now);
+    if (!added.ok) throw new Error(added.error);
+    const client = await sql().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "DELETE FROM mobility.destination_interest WHERE id = $1",
+        [added.interest.id],
+      );
+      const late = set(added.interest.id, { notes: "Tarde" }).catch(String);
+      await expect
+        .poll(async () => {
+          const { rows } = await sql().query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE 'update%destination_interest%' AND datname = current_database()",
+          );
+          return rows.length;
+        })
+        .toBe(1);
+      await client.query("COMMIT");
+      expect(await late).toEqual({ ok: false, error: "forbidden" });
+    } finally {
+      client.release();
+    }
   });
 });
 

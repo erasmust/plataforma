@@ -483,9 +483,8 @@ export async function updateDestinationInterest(
         .set(patch)
         .where(eq(destinationInterest.id, row.id))
         .returning();
-      if (!updated) {
-        throw new Error("destination_interest update returned no row");
-      }
+      // Another request deleted it first: like any id that does not exist.
+      if (!updated) return { ok: false, error: "forbidden" };
 
       await recordAuditEvent(
         {
