@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { runPaletteCommand } from "./command-palette";
-import { STUDENT_HOME_PATH, STUDENT_HOME_REQUEST } from "./navigation";
+import { STUDENT_HOME_PATH } from "./navigation";
 
 const COURSES_URL = "http://127.0.0.1:3186/estudiante/asignaturas";
+const EXIT_REQUEST = "exit-request";
 const HOME_URL = "http://127.0.0.1:3186/estudiante";
 
 /**
@@ -19,6 +20,7 @@ function createGuardHarness(initialFocus: string) {
   let confirmOpen = false;
   let confirmReturnFocus: string | null = null;
   let guardController: AbortController | null = null;
+  let heldLeave: (() => void) | null = null;
   const pushed: Array<{ href: string; scroll: boolean }> = [];
 
   function openPalette() {
@@ -43,9 +45,10 @@ function createGuardHarness(initialFocus: string) {
     const controller = new AbortController();
     guardController = controller;
     events.addEventListener(
-      STUDENT_HOME_REQUEST,
+      EXIT_REQUEST,
       (event) => {
         event.preventDefault();
+        heldLeave = (event as CustomEvent<() => void>).detail;
         if (!confirmOpen) {
           confirmReturnFocus = activeElement;
         }
@@ -73,8 +76,8 @@ function createGuardHarness(initialFocus: string) {
     confirmOpen = false;
     confirmReturnFocus = null;
     disableUnsavedGuard();
-    pushed.push({ href: STUDENT_HOME_PATH, scroll: true });
-    trace.push("confirm:discard->push:/estudiante");
+    heldLeave?.();
+    heldLeave = null;
   }
 
   function choose(
@@ -85,9 +88,9 @@ function createGuardHarness(initialFocus: string) {
       closeDialog: closePalette,
       locationHref: from,
       setHash: (hash) => trace.push(`hash:${hash}`),
-      requestHome: () =>
+      requestExit: (leave) =>
         events.dispatchEvent(
-          new Event(STUDENT_HOME_REQUEST, { cancelable: true }),
+          new CustomEvent(EXIT_REQUEST, { cancelable: true, detail: leave }),
         ),
       revealEvidence: (same) => trace.push(`reveal:${same}`),
       push: (href, options) => {
@@ -116,7 +119,7 @@ function createGuardHarness(initialFocus: string) {
 }
 
 describe("runPaletteCommand (M6-13 R1)", () => {
-  it("closes the palette before dispatching STUDENT_HOME_REQUEST so cancel restores prior focus without navigation", () => {
+  it("closes the palette before dispatching EXIT_REQUEST so cancel restores prior focus without navigation", () => {
     const h = createGuardHarness("checkbox:estadistica-ii");
     h.enableUnsavedGuard();
     h.openPalette();
@@ -162,7 +165,7 @@ describe("runPaletteCommand (M6-13 R1)", () => {
       confirmOpen: false,
     });
 
-    // After discard aborts the guard, a fresh Home request navigates directly.
+    // After discard aborts the guard, a fresh request navigates directly.
     h.openPalette();
     expect(h.choose({ href: STUDENT_HOME_PATH })).toBe("pushed");
     expect(h.pushed).toHaveLength(2);
@@ -187,35 +190,46 @@ describe("runPaletteCommand (M6-13 R1)", () => {
     expect(h.pushed).toHaveLength(2);
   });
 
-  it("does not dispatch STUDENT_HOME_REQUEST for non-Home commands (scope control)", () => {
-    const closeDialog = vi.fn();
-    const requestHome = vi.fn(() => false);
-    const push = vi.fn();
-    const revealEvidence = vi.fn();
-    const setHash = vi.fn();
+  it.each([
+    "/estudiante/plan",
+    "/estudiante/comparar",
+    "/cuenta/seguridad",
+    "/catalogo",
+  ])("holds %s too and leads there on discard, not to Home", (href) => {
+    const h = createGuardHarness("checkbox:estadistica-ii");
+    h.enableUnsavedGuard();
+    h.openPalette();
 
-    const outcome = runPaletteCommand(
-      { href: "/estudiante/plan" },
-      {
-        closeDialog,
-        locationHref: COURSES_URL,
-        setHash,
-        requestHome,
-        revealEvidence,
-        push,
-      },
-    );
+    expect(h.choose({ href })).toBe("cancelled");
+    expect(h.pushed).toEqual([]);
+    h.cancelConfirmLeave();
+    expect(h.state().activeElement).toBe("checkbox:estadistica-ii");
 
-    expect(outcome).toBe("pushed");
-    expect(closeDialog).toHaveBeenCalledTimes(1);
-    expect(requestHome).not.toHaveBeenCalled();
-    expect(push).toHaveBeenCalledWith("/estudiante/plan", { scroll: true });
-    expect(revealEvidence).not.toHaveBeenCalled();
-    expect(setHash).not.toHaveBeenCalled();
+    h.openPalette();
+    expect(h.choose({ href })).toBe("cancelled");
+    h.discardConfirmLeave();
+    expect(h.pushed).toEqual([{ href, scroll: true }]);
+  });
+
+  it("reveals the evidence only once the departure is confirmed", () => {
+    const h = createGuardHarness("checkbox:estadistica-ii");
+    h.enableUnsavedGuard();
+    h.openPalette();
+
+    h.choose({ href: "/estudiante?destino=demo", reveal: true });
+    expect(h.trace).not.toContain("reveal:false");
+    h.discardConfirmLeave();
+    expect(h.trace.slice(-2)).toEqual([
+      "reveal:false",
+      "push:/estudiante?destino=demo",
+    ]);
+    expect(h.pushed).toEqual([
+      { href: "/estudiante?destino=demo", scroll: false },
+    ]);
   });
 
   it("normalizes trailing slash on Home and ignores external origins", () => {
-    const requestHome = vi.fn(() => false);
+    const requestExit = vi.fn(() => false);
     const push = vi.fn();
 
     expect(
@@ -225,13 +239,13 @@ describe("runPaletteCommand (M6-13 R1)", () => {
           closeDialog: vi.fn(),
           locationHref: COURSES_URL,
           setHash: vi.fn(),
-          requestHome,
+          requestExit,
           revealEvidence: vi.fn(),
           push,
         },
       ),
     ).toBe("cancelled");
-    expect(requestHome).toHaveBeenCalledTimes(1);
+    expect(requestExit).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
 
     expect(
@@ -241,18 +255,18 @@ describe("runPaletteCommand (M6-13 R1)", () => {
           closeDialog: vi.fn(),
           locationHref: COURSES_URL,
           setHash: vi.fn(),
-          requestHome,
+          requestExit,
           revealEvidence: vi.fn(),
           push,
         },
       ),
     ).toBe("pushed");
-    expect(requestHome).toHaveBeenCalledTimes(1);
+    expect(requestExit).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledTimes(1);
   });
 
   it("preserves same-page hash, reveal, and already-on-Home semantics without dispatching or double pushing", () => {
-    const requestHome = vi.fn(() => false);
+    const requestExit = vi.fn(() => false);
     const push = vi.fn();
     const setHash = vi.fn();
     const revealEvidence = vi.fn();
@@ -265,13 +279,13 @@ describe("runPaletteCommand (M6-13 R1)", () => {
           closeDialog: vi.fn(),
           locationHref: HOME_URL,
           setHash,
-          requestHome,
+          requestExit,
           revealEvidence,
           push,
         },
       ),
     ).toBe("same");
-    expect(requestHome).not.toHaveBeenCalled();
+    expect(requestExit).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
 
     // Same-page hash without reveal updates hash directly.
@@ -282,14 +296,14 @@ describe("runPaletteCommand (M6-13 R1)", () => {
           closeDialog: vi.fn(),
           locationHref: HOME_URL,
           setHash,
-          requestHome,
+          requestExit,
           revealEvidence,
           push,
         },
       ),
     ).toBe("hash");
     expect(setHash).toHaveBeenCalledWith("#bloque-1");
-    expect(requestHome).not.toHaveBeenCalled();
+    expect(requestExit).not.toHaveBeenCalled();
 
     // Reveal on same page calls revealEvidence(true) without pushing.
     expect(
@@ -299,7 +313,7 @@ describe("runPaletteCommand (M6-13 R1)", () => {
           closeDialog: vi.fn(),
           locationHref: HOME_URL,
           setHash,
-          requestHome,
+          requestExit,
           revealEvidence,
           push,
         },
@@ -307,7 +321,7 @@ describe("runPaletteCommand (M6-13 R1)", () => {
     ).toBe("same");
     expect(revealEvidence).toHaveBeenCalledWith(true);
     expect(push).not.toHaveBeenCalled();
-    expect(requestHome).not.toHaveBeenCalled();
+    expect(requestExit).not.toHaveBeenCalled();
 
     // Cancelled Home command with reveal must not trigger revealEvidence.
     revealEvidence.mockClear();
@@ -318,13 +332,13 @@ describe("runPaletteCommand (M6-13 R1)", () => {
           closeDialog: vi.fn(),
           locationHref: COURSES_URL,
           setHash,
-          requestHome,
+          requestExit,
           revealEvidence,
           push,
         },
       ),
     ).toBe("cancelled");
-    expect(requestHome).toHaveBeenCalledTimes(1);
+    expect(requestExit).toHaveBeenCalledTimes(1);
     expect(revealEvidence).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
