@@ -193,7 +193,14 @@ test("the table shows how each course fits and compares destinations side by sid
   await expect(pending.getByRole("listitem")).toHaveCount(1);
   await expect(pending).toContainText("Dresde");
   await expect(pending).toContainText(
-    "Las normas citadas no dejan ninguna asignatura candidata.",
+    "Una primera comprobación con las normas citadas no deja ninguna asignatura candidata.",
+  );
+
+  // What a heading does is its description, not part of its name.
+  const plazas = table.getByRole("columnheader", { name: "Plazas" });
+  await expect(plazas).toHaveAccessibleName("Plazas");
+  await expect(plazas.getByRole("link")).toHaveAccessibleDescription(
+    "Ordena la tabla por esta columna",
   );
 
   expect(await smallTargets(page, 24)).toEqual([]);
