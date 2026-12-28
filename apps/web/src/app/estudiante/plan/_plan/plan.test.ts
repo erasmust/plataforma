@@ -369,6 +369,32 @@ describe("two editions of one course", () => {
     const joined = view.destinations.filter((d) => d.blockId);
     expect(joined.map((d) => d.blockId).sort()).toEqual(["1", "2"]);
     expect(joined.every((d) => d.ambiguous)).toBe(true);
+    // The same title and credits: the year and its pair tell them apart.
+    expect(joined.map((d) => d.copy?.joinedTo)).toEqual([
+      ["Curso a"],
+      ["Curso b"],
+    ]);
+  });
+
+  it("names the guide of each edition, and only when there are two", () => {
+    const view = planView(
+      input({
+        blocks: [
+          block(
+            "1",
+            [item("a", { editionId: "e-a0", academicYear: "2025-26" })],
+            [item("x")],
+          ),
+          block("2", [item("a", { sourceDate: "2026-12-12" })], [item("y")]),
+        ],
+      }),
+    );
+    expect(view.origins.map((o) => o.copy)).toEqual([
+      { year: null, read: "2026-12-12", joinedTo: ["Curso y"] },
+      null,
+      null,
+      { year: "2025-26", read: null, joinedTo: ["Curso x"] },
+    ]);
   });
 
   it("does not join while it is ambiguous, so neither edition is lost", () => {

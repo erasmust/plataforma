@@ -8,11 +8,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { formatCredits } from "../../_home/hero";
+import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { STATUS_BAR } from "./join";
 import { requestJoinByHand } from "./join-by-hand";
-import type { PlanDestination, PlanOrigin, PlanView } from "./plan";
+import type { PlanCopy, PlanDestination, PlanOrigin, PlanView } from "./plan";
 import { usePlan } from "./plan-actions";
 
 /** Width of a ribbon, in pixels per credit, and its limit. */
@@ -145,7 +145,7 @@ export function PlanTable({
       d.languages === null || d.languages.length === 0
         ? t("languageUnknown")
         : d.languages.join(", ").toLocaleLowerCase("es"),
-      d.ambiguous ? t("twoEditions") : null,
+      d.copy ? copyFacts(d.copy, t) : null,
     ]
       .filter(Boolean)
       .join(", ");
@@ -366,6 +366,25 @@ export function PlanTable({
   );
 }
 
+const day = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  dateStyle: "medium",
+});
+
+/** Visible and in the name of the link: two editions may look the same. */
+function copyFacts(
+  copy: PlanCopy,
+  t: ReturnType<typeof useTranslations<"StudentPlan">>,
+) {
+  return t("editionOf", {
+    year: copy.year ? formatAcademicYear(copy.year) : "no",
+    read: copy.read ? day.format(new Date(copy.read)) : "no",
+    courses: joinedTitles.format(copy.joinedTo),
+  });
+}
+
+const joinedTitles = new Intl.ListFormat("es", { type: "conjunction" });
+
 function originFacts(
   o: PlanOrigin,
   t: ReturnType<typeof useTranslations<"StudentPlan">>,
@@ -375,7 +394,7 @@ function originFacts(
       ? t("guideMissing")
       : `${formatCredits(o.credits)} ${o.system}`,
     o.status ? t("status", { value: o.status }).toLocaleLowerCase("es") : null,
-    o.otherEdition ? t("otherEdition") : null,
+    o.copy ? copyFacts(o.copy, t) : null,
     o.outside ? t("outside") : null,
   ]
     .filter(Boolean)

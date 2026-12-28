@@ -35,6 +35,15 @@ export type LooseReason =
   | "recomendada"
   | "condicional";
 
+/** Which of the two editions of a course a card is, from its own guide. */
+export type PlanCopy = {
+  year: string | null;
+  /** Day its guide was read, as an ISO date. */
+  read: string | null;
+  /** The other side of its block. */
+  joinedTo: string[];
+};
+
 /** A course of the destination, with what its guide says. */
 export type PlanCourse = {
   key: string;
@@ -68,6 +77,8 @@ export type PlanOrigin = {
   otherEdition: boolean;
   /** In the draft more than once: it cannot be joined to anything else. */
   ambiguous: boolean;
+  /** What tells it from the other one; null when it is the only one. */
+  copy: PlanCopy | null;
   blockId: string | null;
   status: PlanStatus | null;
   /** Null once joined, unless that evaluation no longer holds. */
@@ -81,6 +92,7 @@ export type PlanOrigin = {
 export type PlanDestination = PlanCourse & {
   blockId: string | null;
   ambiguous: boolean;
+  copy: PlanCopy | null;
   /** Analysis blocks that propose it, while it is not joined. */
   suggestedBy: string[];
   /** The selected course is joined to it, or could be. */
@@ -137,6 +149,8 @@ type Edition = {
   creditsSystem: string;
   languages: string[];
   periodNormalized: MobilityPeriod;
+  academicYear?: string;
+  capturedAt?: Date | null;
 };
 
 export type PlanInput = {
@@ -337,6 +351,22 @@ export function planView(input: PlanInput): PlanView {
     base[0]?.key ??
     null;
 
+  const copyOf = (
+    card: Card | undefined,
+    other: "originItems" | "destinationItems",
+  ) => {
+    if (!card?.ambiguous) return null;
+    const { item, block } = card;
+    const edition = item.editionId
+      ? editionById.get(item.editionId)
+      : undefined;
+    return {
+      year: item.academicYear ?? edition?.academicYear ?? null,
+      read: item.sourceDate ?? edition?.capturedAt?.toISOString() ?? null,
+      joinedTo: block[other].map((i) => i.title),
+    };
+  };
+
   const reasonOf = (course: (typeof base)[number]): LooseReason => {
     const offer = offerFor.get(course.key);
     if (course.credits === null) return "sin_guia";
@@ -384,6 +414,7 @@ export function planView(input: PlanInput): PlanView {
     return {
       ...c,
       ambiguous: card?.ambiguous ?? false,
+      copy: copyOf(card, "destinationItems"),
       blockId: block?.id ?? null,
       status,
       reason: block && status !== "desactualizada" ? null : reasonOf(c),
@@ -406,9 +437,8 @@ export function planView(input: PlanInput): PlanView {
   const destinations = new Map<string, PlanDestination>();
   for (const origin of origins) {
     const block = originCard.get(origin.key)?.block;
-    for (const { key, item, ambiguous } of destinationCards.filter(
-      (c) => c.block === block,
-    )) {
+    for (const card of destinationCards.filter((c) => c.block === block)) {
+      const { key, item, ambiguous } = card;
       if (destinations.has(key)) continue;
       const edition = item.editionId
         ? editionById.get(item.editionId)
@@ -422,6 +452,7 @@ export function planView(input: PlanInput): PlanView {
         period: item.period,
         blockId: block?.id ?? null,
         ambiguous,
+        copy: copyOf(card, "originItems"),
         suggestedBy: [],
         selected: block?.id === selectedBlock?.id,
         href: origin.href,
@@ -453,6 +484,7 @@ export function planView(input: PlanInput): PlanView {
         period: edition.periodNormalized,
         blockId: null,
         ambiguous: false,
+        copy: null,
         suggestedBy: [offer.id],
         selected: offer.id === selectedOffer?.id,
         href: origin.href,
