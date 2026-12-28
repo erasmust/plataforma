@@ -546,6 +546,19 @@ describe("the page of new versions", () => {
 });
 
 describe("the cuts between pages of new versions", () => {
+  it("says in the foot of every page that it is not official", async () => {
+    const pages = readPdf(
+      await render(quoting("Una frase de la guía. ".repeat(400))),
+    );
+    expect(pages.length).toBeGreaterThan(3);
+    expect(pages.map(({ lines }) => lines.at(-1)?.text)).toEqual(
+      pages.map(
+        (_, i) =>
+          `NO OFICIAL · ${PROPOSAL_RECOMMENDATION_NOTICE} · v1 · Página ${i + 1} de ${pages.length}`,
+      ),
+    );
+  });
+
   const LABELS =
     /^(\d\. |Equivalencia \d+ · |(Origen|Destino) \(.*\):$|Citas literales:$|- (Créditos por|Carga mínima))/;
   const words = (pages: DrawnPage[]) =>
