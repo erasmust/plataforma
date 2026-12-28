@@ -161,6 +161,7 @@ function input(over: Partial<MotorBlocksInput> = {}): MotorBlocksInput {
     ],
     originTotal: { credits: "24", system: "ECTS" },
     drafts: [],
+    stillHolds: () => true,
     selected: null,
     ...over,
   };
@@ -407,6 +408,11 @@ describe("motorBlocks (M6-09, block 3)", () => {
         }),
       )?.detail,
     ).toMatchObject({ add: null, cannotAdd: "a_revisar" });
+    expect(
+      motorBlocks(
+        input({ stillHolds: (ids) => !ids.includes("e-est"), selected: "b0" }),
+      )?.detail,
+    ).toMatchObject({ add: null, cannotAdd: "anterior" });
   });
 
   it("marks the blocks a change touches and draws their timeline", () => {

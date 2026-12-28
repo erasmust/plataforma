@@ -18,6 +18,7 @@ const PARTS = [
   "condicional",
   "sin_evaluar",
   "desactualizada",
+  "otherGuide",
 ] as const;
 
 /** «Tu semestre en …»: the table, what it adds up to and why. */
@@ -172,12 +173,16 @@ export async function PlanScreen({
                 {[
                   t("left", { count: view.loose }),
                   open > 0 ? t("open", { count: open }) : null,
-                  view.destinationCredits
-                    ? t("destinationSum", {
-                        credits: formatCredits(view.destinationCredits.amount),
-                        system: view.destinationCredits.system,
-                      })
-                    : null,
+                  view.destinationCredits === "repetida"
+                    ? t("destinationRepeated")
+                    : view.destinationCredits
+                      ? t("destinationSum", {
+                          credits: formatCredits(
+                            view.destinationCredits.amount,
+                          ),
+                          system: view.destinationCredits.system,
+                        })
+                      : null,
                 ]
                   .filter(Boolean)
                   .join(" ")}

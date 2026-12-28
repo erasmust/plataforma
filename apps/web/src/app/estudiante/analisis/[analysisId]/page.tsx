@@ -1,4 +1,7 @@
-import { listEditionSnapshotsByIds } from "@ea/catalog";
+import {
+  listCurrentAnalysisEditions,
+  listEditionSnapshotsByIds,
+} from "@ea/catalog";
 import {
   type AnalysisDetailRecord,
   getDestinationAnalysis,
@@ -13,7 +16,12 @@ import { forbidden, notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
+import { stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
+import {
+  editionsInUse,
+  getOriginSelection,
+} from "../../_home/origin-selection";
 import {
   type ExplorerData,
   loadExplorer,
@@ -214,6 +222,16 @@ async function AnalysisDetail({
   const originRecord = institutions.find(
     (entry) => entry.id === analysis.originInstitutionId,
   );
+  const [selection, destinationEditions] = await Promise.all([
+    context ? getOriginSelection(context) : null,
+    listCurrentAnalysisEditions({
+      institutionId: analysis.destinationInstitutionId,
+    }),
+  ]);
+  const inUse =
+    context && selection
+      ? editionsInUse(context, selection.selected, destinationEditions)
+      : new Set<string>();
   const blocks = motorBlocks({
     analysis,
     destination: {
@@ -230,6 +248,7 @@ async function AnalysisDetail({
     originTotal:
       header.headline.kind === "resultado" ? header.headline.total : null,
     drafts,
+    stillHolds: (ids) => stillHolds(analysis, context, ids, inUse),
     selected: typeof bloque === "string" ? bloque : null,
   });
 

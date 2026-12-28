@@ -1,5 +1,6 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { describe, expect, it } from "vitest";
+import { draftChecks } from "../../propuestas/_frame/checks";
 import { joinByHand, withCourseIds } from "./join";
 import { outdatedBlocks, type PlanInput, planView } from "./plan";
 
@@ -268,13 +269,39 @@ describe("planView, what no longer holds", () => {
       }),
     );
     expect(view.credits).toEqual({
-      joined: "21",
+      joined: "12",
       total: "21",
       system: "ECTS",
       recomendada: "0",
       condicional: "6",
       sin_evaluar: "0",
-      desactualizada: "15",
+      desactualizada: "6",
+      otherGuide: "9",
+    });
+    // «Comprobaciones» of the proposal says the same of this draft.
+    const [selection] = draftChecks({
+      blocks: joined,
+      doubts: [],
+      period: "S1",
+      rules: [],
+      scope: {
+        institutionId: "o",
+        centreId: null,
+        degreeId: null,
+        studyPlanId: null,
+      },
+      asOf: "2026-12-28",
+      declaredLanguages: [],
+      editionLanguages: new Map(),
+      selection: [
+        { ...a, editionId: "e-a2", credits: "9" },
+        ...rest.map((c) => ({ ...c, editionId: `e-${c.courseId}` })),
+      ],
+    });
+    expect(selection).toMatchObject({
+      kind: "seleccion",
+      inBlocks: view.credits?.joined,
+      total: view.credits?.total,
     });
     expect(view.outdated).toEqual(["1"]);
     expect(view.origins[0]).toMatchObject({
@@ -366,9 +393,37 @@ describe("two editions of one course", () => {
         ],
       }),
     );
+    // Neither 12, which counts it twice, nor one of the two.
+    expect(view.destinationCredits).toBe("repetida");
     const joined = view.destinations.filter((d) => d.blockId);
     expect(joined.map((d) => d.blockId).sort()).toEqual(["1", "2"]);
     expect(joined.every((d) => d.ambiguous)).toBe(true);
+    // The same title and credits: the year and its pair tell them apart.
+    expect(joined.map((d) => d.copy?.joinedTo)).toEqual([
+      ["Curso a"],
+      ["Curso b"],
+    ]);
+  });
+
+  it("names the guide of each edition, and only when there are two", () => {
+    const view = planView(
+      input({
+        blocks: [
+          block(
+            "1",
+            [item("a", { editionId: "e-a0", academicYear: "2025-26" })],
+            [item("x")],
+          ),
+          block("2", [item("a", { sourceDate: "2026-12-12" })], [item("y")]),
+        ],
+      }),
+    );
+    expect(view.origins.map((o) => o.copy)).toEqual([
+      { year: null, read: "2026-12-12", joinedTo: ["Curso y"] },
+      null,
+      null,
+      { year: "2025-26", read: null, joinedTo: ["Curso x"] },
+    ]);
   });
 
   it("does not join while it is ambiguous, so neither edition is lost", () => {

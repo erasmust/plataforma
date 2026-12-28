@@ -1,11 +1,14 @@
+import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
+import { listDestinationAnalyses } from "@ea/engine";
 import { loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
 import {
   deleteProposalDraft,
   getStudentContext,
   listProposalDrafts,
+  type ProposalBlock,
   saveProposalDraft,
   saveStudentContext,
 } from "@ea/mobility";
@@ -50,6 +53,32 @@ async function bolognaDraft(email: string) {
   const draft = drafts.ok ? drafts.drafts[0] : undefined;
   if (!draft) throw new Error("draft");
   return { actor, draft };
+}
+
+/** Another tab deletes the draft and makes a new one, saved twice. */
+async function replaceDraft(email: string, blocks: ProposalBlock[]) {
+  const { actor, draft } = await bolognaDraft(email);
+  await deleteProposalDraft(actor, draft.id, {
+    expectedRevision: draft.revision,
+  });
+  const fields = {
+    academicYear: draft.academicYear,
+    period: draft.period,
+    title: draft.title,
+  };
+  const created = await saveProposalDraft(actor, {
+    ...fields,
+    destinationInstitutionId: draft.destinationInstitutionId,
+    blocks: [],
+  });
+  if (!created.ok) throw new Error(created.error);
+  const second = await saveProposalDraft(
+    actor,
+    { ...fields, expectedRevision: 1, blocks },
+    { draftId: created.draft.id },
+  );
+  if (!second.ok) throw new Error(second.error);
+  return second.draft;
 }
 
 const total = (page: Page) =>
@@ -196,29 +225,9 @@ test.describe("study plan (M6-25)", () => {
     page,
   }) => {
     const email = await openPlan(page);
-    // Another tab deletes it and makes a new one, at the same revision.
-    const { actor, draft } = await bolognaDraft(email);
-    await deleteProposalDraft(actor, draft.id, {
-      expectedRevision: draft.revision,
-    });
-    const fields = {
-      academicYear: draft.academicYear,
-      period: draft.period,
-      title: draft.title,
-    };
-    const created = await saveProposalDraft(actor, {
-      ...fields,
-      destinationInstitutionId: draft.destinationInstitutionId,
-      blocks: [],
-    });
-    if (!created.ok) throw new Error(created.error);
-    const second = await saveProposalDraft(
-      actor,
-      { ...fields, expectedRevision: 1, blocks: draft.blocks.slice(1) },
-      { draftId: created.draft.id },
-    );
-    if (!second.ok) throw new Error(second.error);
-    expect(second.draft.revision).toBe(draft.revision);
+    const { draft } = await bolognaDraft(email);
+    const second = await replaceDraft(email, draft.blocks.slice(1));
+    expect(second.revision).toBe(draft.revision);
 
     await aside(page)
       .getByRole("button", { name: "Unir con Reti di Calcolatori" })
@@ -227,7 +236,77 @@ test.describe("study plan (M6-25)", () => {
       status(page).getByText(/^Tu propuesta había cambiado en otra pestaña/),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
-    expect((await bolognaDraft(email)).draft).toEqual(second.draft);
+    expect((await bolognaDraft(email)).draft).toEqual(second);
+  });
+
+  test("undoing does not touch a draft that replaced the one it wrote", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    const undo = status(page).getByRole("button", { name: "Deshacer" });
+    await expect(undo).toBeEnabled();
+    const { draft } = await bolognaDraft(email);
+    const second = await replaceDraft(email, draft.blocks.slice(1));
+    await undo.click();
+    await expect(undo).toHaveCount(0);
+    await expect(status(page).getByText("Cambio deshecho.")).toHaveCount(0);
+    expect((await bolognaDraft(email)).draft).toEqual(second);
+  });
+
+  test("each edition of a course opens the evidence of its own block", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    const { draft } = await bolognaDraft(email);
+    const net = draft.blocks.find((b) =>
+      b.originItems.some((i) => i.title === "Redes I"),
+    );
+    const rest = draft.blocks.filter((b) => b !== net);
+    const twice = rest.find((b) =>
+      b.originItems.some((i) => i.title === "Sistemas Operativos"),
+    );
+    const [item] = twice?.originItems ?? [];
+    if (!net || !item) throw new Error("blocks");
+    // The block of Redes I now holds an older guide of the other course.
+    await replaceDraft(email, [
+      ...rest,
+      {
+        ...net,
+        originItems: [
+          { ...item, editionId: randomUUID(), academicYear: "2025-26" },
+        ],
+      },
+    ]);
+    await page.reload();
+    const older = page.getByRole("link", {
+      name: /^Sistemas Operativos.+guía de 2025\/26.+unida con Reti di Calcolatori/,
+    });
+    await older.first().click();
+    await expect(aside(page).getByRole("heading", { level: 2 })).toHaveText(
+      "Sistemas Operativos con Reti di Calcolatori",
+    );
+    await expect(
+      page.getByText(/^Los créditos de destino no se pueden sumar/),
+    ).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    const evidence = aside(page).getByRole("link", {
+      name: "Ver las dos guías",
+    });
+    await expect(evidence).toHaveAttribute(
+      "href",
+      `/estudiante/analisis/${net.analysisId}?bloque=${net.id}`,
+    );
+    await evidence.click();
+    await expect(
+      page.getByRole("heading", { name: /Redes I.+Reti di Calcolatori/ }),
+    ).toBeVisible();
   });
 
   test("a late answer does not bring the student back", async ({ page }) => {
@@ -286,9 +365,11 @@ test.describe("study plan (M6-25)", () => {
 
   test("what was analysed before the last change is kept, but not as recommended", async ({
     page,
+    context,
   }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const email = await openPlan(page);
-    const { actor } = await bolognaDraft(email);
+    const { actor, draft } = await bolognaDraft(email);
     const current = await getStudentContext(actor);
     if (!current.ok || !current.context) throw new Error("context");
     const c = current.context;
@@ -326,7 +407,25 @@ test.describe("study plan (M6-25)", () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole("link", { name: "Ver mi propuesta" }).click();
+    // Nor does the analysis offer its blocks any more.
+    const analyses = await listDestinationAnalyses(actor);
+    const old = analyses.ok
+      ? analyses.analyses.find(
+          (a) => a.destinationInstitutionId === draft.destinationInstitutionId,
+        )
+      : undefined;
+    const block = old?.blocks.find((b) => b.status === "condicional");
+    if (!old || !block) throw new Error("analysis");
+    await page.goto(`/estudiante/analisis/${old.id}?bloque=${block.id}`);
+    await expect(
+      page.getByText(/^Este análisis es anterior a tu selección/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Añadir a mi propuesta" }),
+    ).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    await page.goto(`/estudiante/propuestas/${draft.id}`);
     const rows = page
       .getByRole("article", { name: "Tu propuesta" })
       .getByRole("table")
@@ -337,6 +436,11 @@ test.describe("study plan (M6-25)", () => {
       "Era «Recomendada» en un análisis que ya no está al día.",
     );
     await expectNoAxeViolations(page);
+    await page.getByRole("button", { name: "Copiar la tabla" }).click();
+    await expect(page.getByText("Copiada.")).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("Desactualizada");
+    expect(copied).not.toMatch(/Recomendada(?!»)/);
   });
 
   test("the proposal is a document that can be copied and go back to a saved version", async ({

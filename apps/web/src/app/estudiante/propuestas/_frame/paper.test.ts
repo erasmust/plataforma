@@ -143,6 +143,7 @@ describe("proposalPaper", () => {
         ],
         academicYear: null,
         editions: [],
+        outdated: [],
       });
       expect(sources).toMatchObject([
         { side: "origen", read: null, guides: [{ title: "Curso a" }] },
@@ -166,6 +167,7 @@ describe("proposalPaper", () => {
         ],
         academicYear: null,
         editions: [],
+        outdated: [],
       }).sources[0]?.read?.from;
     for (const date of ["2026-09-01", "2026-09-01T10:00:00.000Z"])
       expect(read(date)).toBe(date);

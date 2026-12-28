@@ -70,6 +70,8 @@ export type MotorBlocksInput = {
   /** Total origin credits of the student's context (header), if known. */
   originTotal: { credits: string; system: string } | null;
   drafts: readonly Draft[];
+  /** It is still of today for these guides: only then can it be added. */
+  stillHolds: (editionIds: readonly string[]) => boolean;
   /**
    * Raw `?bloque=` value: a block, or a course (`curso-…`), which opens the
    * block that covers it when there is one.
@@ -214,7 +216,7 @@ export type MotorDetail =
         conflictBlock: number | null;
       } | null;
       /** Why it cannot be added, when it cannot. */
-      cannotAdd: "sin_evaluar" | "a_revisar" | null;
+      cannotAdd: "sin_evaluar" | "a_revisar" | "anterior" | null;
     }
   | {
       kind: "sin_bloque";
@@ -470,7 +472,12 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
         ? "sin_evaluar"
         : a.status === "needs_review"
           ? "a_revisar"
-          : null;
+          : input.stillHolds([
+                ...b.originCourseEditionIds,
+                ...b.destinationCourseEditionIds,
+              ])
+            ? null
+            : "anterior";
 
     return {
       kind: "bloque",
