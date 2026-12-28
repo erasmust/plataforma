@@ -17,10 +17,6 @@ function hostOf(origin: string): string | null {
  * leave it out over plain HTTP outside localhost, and old ones never send it;
  * then `Origin` must name the host of the request, as Next.js requires of
  * server actions.
- *
- * Without either header the request is let through: every supported browser
- * sends `Origin` when it writes, so this is not a page acting with someone
- * else's cookie but a client that already holds its own (tests, scripts).
  */
 export function isForeignWrite(method: string, headers: Headers): boolean {
   if (SAFE_METHODS.has(method)) return false;
