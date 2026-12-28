@@ -41,7 +41,6 @@ test("sign-up, recovery, reset and sign-in recover from a lost connection", asyn
   await signUpAndVerify(page, email);
   await signOut(page);
 
-  // Same text whether the address has an account or not.
   await page.goto("/registro");
   const other = newEmail();
   await page.getByLabel("Correo electrónico").fill(other);
@@ -53,8 +52,13 @@ test("sign-up, recovery, reset and sign-in recover from a lost connection", asyn
   await expectPath(page, "/registro/revisa-tu-correo");
 
   await page.goto("/recuperar-contrasena");
+  // The same whether the address has an account or not.
+  await page.getByLabel("Correo electrónico").fill(newEmail());
+  await submitOffline(page, "Enviar enlace");
+  const unknown = await alert(page).textContent();
   await page.getByLabel("Correo electrónico").fill(email);
   await submitOffline(page, "Enviar enlace");
+  expect(await alert(page).textContent()).toBe(unknown);
   await expect(page.getByLabel("Correo electrónico")).toHaveValue(email);
   await page.getByRole("button", { name: "Enviar enlace" }).click();
 
@@ -178,14 +182,20 @@ test("signing out and deleting the account recover from a lost connection", asyn
 test("sign-in does not blame the address or the password when the server fails", async ({
   page,
 }) => {
+  const registered = newEmail();
+  await signUpAndVerify(page, registered);
+  await signOut(page);
   await page.route("**/api/auth/sign-in/email", (route) =>
     route.fulfill({ status: 500, body: "" }),
   );
-  // No account needed: the text cannot depend on whether there is one.
-  const email = newEmail();
-  await signIn(page, email);
-  await expect(alert(page)).toContainText("por un problema nuestro");
-  await expect(alert(page)).not.toContainText(/comprueba|contraseña|correo/i);
-  await expect(page.getByLabel("Correo electrónico")).toHaveValue(email);
-  await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
+  const seen: (string | null)[] = [];
+  for (const email of [registered, newEmail()]) {
+    await signIn(page, email);
+    await expect(alert(page)).toContainText("por un problema nuestro");
+    await expect(alert(page)).not.toContainText(/comprueba|contraseña|correo/i);
+    await expect(page.getByLabel("Correo electrónico")).toHaveValue(email);
+    await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
+    seen.push(await alert(page).textContent());
+  }
+  expect(seen[0]).toBe(seen[1]);
 });

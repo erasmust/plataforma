@@ -1,19 +1,28 @@
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
 import { closeJobs } from "@ea/jobs";
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import {
+  activateMfa,
+  attachRandomAuthIp,
   expectPath,
   newEmail,
   PASSWORD,
   signUpAndVerify,
   test,
+  totp,
 } from "./helpers.ts";
 
-// The session can end with the page open. What the student does next says so
-// and offers to sign in and come back, with the page as it was, instead of
-// asking to try again what cannot work.
+// The session can end with the page open. The page is hidden then, and only
+// comes back, with what was being written, for the same account.
+
+test.use({ viewport: { width: 1440, height: 900 } });
 
 test.afterAll(async () => {
   await closeJobs();
@@ -22,7 +31,11 @@ test.afterAll(async () => {
 
 const notice = (page: Page) =>
   page.getByRole("dialog", { name: "Tu sesión ha terminado" });
+const resume = (page: Page) =>
+  notice(page).getByRole("button", { name: "Ya he entrado" });
+const main = (page: Page) => page.locator("main");
 const RETRY = /int[ée]ntalo de nuevo|vuelve a intentarlo/i;
+const DRAFTS = "/api/estudiante/propuestas/borradores";
 
 async function demoStudent(page: Page): Promise<string> {
   const email = newEmail();
@@ -31,54 +44,101 @@ async function demoStudent(page: Page): Promise<string> {
   return email;
 }
 
+/** Another student of the demo, in a browser of their own. */
+async function otherStudent(browser: Browser) {
+  const context = await browser.newContext();
+  await attachRandomAuthIp(context);
+  const page = await context.newPage();
+  await demoStudent(page);
+  return {
+    request: page.request,
+    cookies: await context.cookies(),
+    close: () => context.close(),
+  };
+}
+
 async function fillSignIn(page: Page, email: string) {
   await page.getByLabel("Correo electrónico").fill(email);
   await page.getByLabel("Contraseña").fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-/** Acts without a session, checks the notice and gives the session back. */
-async function actSignedOut(page: Page, target: Locator) {
+async function openDraftEditor(page: Page): Promise<string> {
+  const { drafts } = await (await page.request.get(DRAFTS)).json();
+  const path = `/estudiante/propuestas/${drafts[0].id}`;
+  await page.goto(path);
+  await page.getByText("Editar la propuesta", { exact: true }).click();
+  await page.getByText("Datos de la propuesta", { exact: true }).click();
+  return path;
+}
+
+/** Nothing of the page can be seen or reached, whatever is pressed. */
+async function expectHidden(page: Page) {
+  await expect(notice(page)).toBeVisible();
+  await expect(main(page)).toBeHidden();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+}
+
+/**
+ * Acts without a session: the page is hidden until the session is back, and
+ * then `target` can be used again. `back` is where signing in returns to.
+ */
+async function actSignedOut(page: Page, target: Locator, back?: string) {
   await expect(target).toBeVisible();
   const cookies = await page.context().cookies();
-  const { pathname, search } = new URL(page.url());
+  const { pathname } = new URL(page.url());
   await page.context().clearCookies();
   await target.click();
-  await expect(notice(page)).toBeVisible();
+  await expectHidden(page);
   await expect(
     notice(page).getByRole("link", { name: "Entrar en otra pestaña" }),
   ).toHaveAttribute(
     "href",
-    `/entrar?siguiente=${encodeURIComponent(pathname + search)}`,
+    `/entrar?siguiente=${encodeURIComponent(back ?? pathname)}`,
   );
-  await notice(page).getByRole("button", { name: "Cerrar" }).click();
-  await expect(notice(page)).toHaveCount(0);
-  await expect(page.getByRole("main")).not.toContainText(RETRY);
-  expect(new URL(page.url()).pathname).toBe(pathname);
-  await expect(target).toBeEnabled();
   await page.context().addCookies(cookies);
+  await resume(page).click();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(main(page)).toBeVisible();
+  await expect(main(page)).not.toContainText(RETRY);
+  expect(new URL(page.url()).pathname).toBe(pathname);
 }
 
-test("«Tu semestre» stays as it was and the change works after signing in elsewhere", async ({
+test("the page stays hidden until the same account is back, and the change then works", async ({
   page,
 }) => {
   const email = await demoStudent(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/estudiante/plan");
-  const total = page.getByRole("main").getByText(/^\d+(,\d+)? de 30 ECTS$/);
+  const total = main(page).getByText(/^\d+(,\d+)? de 30 ECTS$/);
   await expect(total).toHaveText("18 de 30 ECTS");
   const join = page.getByRole("button", {
     name: "Unir con Reti di Calcolatori",
   });
 
   await page.context().clearCookies();
-  await join.click();
-  await expect(notice(page)).toBeVisible();
-  await expect(total).toHaveText("18 de 30 ECTS");
+  await join.focus();
+  await page.keyboard.press("Enter");
+  await expectHidden(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(violations).toEqual([]);
+
+  // Neither Escape, nor the shortcuts, nor claiming it brings the page back.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expectHidden(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expectHidden(page);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await resume(page).click();
+  await expect(notice(page)).toContainText("Todavía no has entrado");
+  await expectHidden(page);
+  await page.route("**/api/auth/get-session*", (route) => route.abort());
+  await resume(page).click();
+  await expect(notice(page)).toContainText("No hemos podido comprobar");
+  await expectHidden(page);
+  await page.unroute("**/api/auth/get-session*");
 
   const [other] = await Promise.all([
     page.context().waitForEvent("page"),
@@ -88,97 +148,340 @@ test("«Tu semestre» stays as it was and the change works after signing in else
   await expectPath(other, "/estudiante/plan");
   await other.close();
 
-  await notice(page).getByRole("button", { name: "Cerrar" }).click();
+  await resume(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(total).toHaveText("18 de 30 ECTS");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(join).toBeFocused();
   await join.click();
   await expect(total).toHaveText("24 de 30 ECTS");
 });
 
-test("an edited draft keeps its text until the student decides, and signing in returns to it", async ({
+test("undoing can still be done after the session comes back", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plan");
+  const total = main(page).getByText(/^\d+(,\d+)? de 30 ECTS$/);
+  await page
+    .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+    .click();
+  await expect(total).toHaveText("24 de 30 ECTS");
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  const { pathname, search } = new URL(page.url());
+  await actSignedOut(page, undo, pathname + search);
+  // A failure of the network does not take it away either.
+  await page.route(`**${DRAFTS}/*`, (route) => route.abort());
+  await undo.click();
+  await expect(page.getByText("No se ha podido guardar")).toBeVisible();
+  await page.unroute(`**${DRAFTS}/*`);
+  await undo.click();
+  await expect(total).toHaveText("18 de 30 ECTS");
+
+  await page.goto("/estudiante/comparar/guardados");
+  const cards = main(page).locator("[data-saved]");
+  const saved = cards.filter({
+    has: page.getByRole("button", { name: /^Quitar(?! de finalistas)/ }),
+  });
+  const before = await saved.count();
+  await saved
+    .first()
+    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .click();
+  await expect(undo).toBeEnabled();
+  await expect(saved).toHaveCount(before - 1);
+  await actSignedOut(page, undo);
+  await undo.click();
+  await expect(saved).toHaveCount(before);
+});
+
+test("an edited draft keeps its text for the same account", async ({
   page,
 }) => {
   const email = await demoStudent(page);
-  const { drafts } = await (
-    await page.request.get("/api/estudiante/propuestas/borradores")
-  ).json();
-  const pathname = `/estudiante/propuestas/${drafts[0].id}`;
-  await page.goto(pathname);
-  await page.getByText("Editar la propuesta", { exact: true }).click();
-  await page.getByText("Datos de la propuesta", { exact: true }).click();
+  const pathname = await openDraftEditor(page);
   const title = page.getByLabel("Título de la propuesta");
   await title.fill("Escrito sin sesión");
-  await actSignedOut(
-    page,
-    page.getByRole("button", { name: "Guardar borrador" }),
-  );
+  const save = page.getByRole("button", { name: "Guardar borrador" });
+  await actSignedOut(page, save);
   await expect(title).toHaveValue("Escrito sin sesión");
 
   await page.context().clearCookies();
-  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await save.click();
   await notice(page)
-    .getByRole("link", { name: "Entrar aquí y volver a esta página" })
+    .getByRole("link", { name: "Entrar aquí y descartar lo no guardado" })
     .click();
   await expectPath(page, "/entrar");
   await fillSignIn(page, email);
   await expectPath(page, pathname);
-
-  // Opening the page itself without a session also comes back to it.
-  await page.context().clearCookies();
-  await page.reload();
-  await expectPath(page, "/entrar");
-  expect(new URL(page.url()).searchParams.get("siguiente")).toBe(pathname);
 });
 
-test("every other action of the student says that the session has ended", async ({
+test("another account sees nothing of the first one and its data is safe", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await demoStudent(page);
+  const other = await otherStudent(browser);
+  const profile = async () =>
+    (await (await other.request.get("/api/estudiante/contexto")).json())
+      .context;
+  const theirs = await profile();
+  expect(theirs).not.toBeNull();
+
+  // What was written is thrown away and the page loads again for the other.
+  await openDraftEditor(page);
+  await page.getByLabel("Título de la propuesta").fill("Texto privado");
+  const mine = await page.context().cookies();
+  await page.context().clearCookies();
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expectHidden(page);
+  await page.context().addCookies(other.cookies);
+  await Promise.all([page.waitForEvent("load"), resume(page).click()]);
+  await expect(notice(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "No encontramos esta página" }),
+  ).toBeVisible();
+  expect(await page.content()).not.toContain("Texto privado");
+
+  // A confirmation given for one profile never reaches another.
+  await page.context().clearCookies();
+  await page.context().addCookies(mine);
+  await page.goto("/estudiante/contexto");
+  await page.getByRole("button", { name: "Borrar mi perfil" }).click();
+  await page.context().clearCookies();
+  await page.context().addCookies(other.cookies);
+  await page.getByRole("button", { name: "Confirmar borrado" }).click();
+  await expect(main(page).getByRole("alert")).toContainText(
+    "No hemos podido borrar tu perfil",
+  );
+  expect(await profile()).toEqual(theirs);
+  await other.close();
+});
+
+test("passwords, codes and keys do not outlive the session", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await page.goto("/cuenta/seguridad");
+  const deletion = main(page).getByRole("form", { name: "Eliminar cuenta" });
+  const password = deletion.getByLabel(/^Contraseña actual/);
+  const enable = main(page).getByRole("form", {
+    name: "Activar la verificación en dos pasos",
+  });
+
+  // Also while it is being shown.
+  await enable.getByLabel("Contraseña").fill(PASSWORD);
+  await password.fill(PASSWORD);
+  await deletion.getByRole("button", { name: "Mostrar la clave" }).click();
+  await deletion.getByRole("checkbox").check();
+  await actSignedOut(
+    page,
+    deletion.getByRole("button", { name: /^Eliminar cuenta/ }),
+  );
+  await expect(password).toHaveValue("");
+  await expect(enable.getByLabel("Contraseña")).toHaveValue("");
+
+  // The key to scan, with a code.
+  await enable.getByLabel("Contraseña").fill(PASSWORD);
+  await enable.getByRole("button", { name: /^Activar/ }).click();
+  await expect(page.getByTestId("totp-secret")).toBeVisible();
+  await page.getByLabel("Código de 6 dígitos").fill("123456");
+  await actSignedOut(
+    page,
+    page.getByRole("button", { name: "Confirmar y activar" }),
+  );
+  await expect(page.getByTestId("totp-secret")).toHaveCount(0);
+  await expect(enable).toBeVisible();
+
+  // The backup codes just shown.
+  await enable.getByLabel("Contraseña").fill(PASSWORD);
+  await enable.getByRole("button", { name: /^Activar/ }).click();
+  const secret = (await page.getByTestId("totp-secret").innerText()).trim();
+  await page.getByLabel("Código de 6 dígitos").fill(await totp(secret));
+  await page.getByRole("button", { name: "Confirmar y activar" }).click();
+  const codes = page.getByRole("list", { name: "Códigos de respaldo" });
+  const [first] = await codes.getByRole("listitem").allInnerTexts();
+  expect(first).toBeTruthy();
+  await password.fill(PASSWORD);
+  await deletion.getByRole("checkbox").check();
+  await actSignedOut(
+    page,
+    deletion.getByRole("button", { name: /^Eliminar cuenta/ }),
+  );
+  expect(await page.content()).not.toContain(first);
+  await expect(
+    main(page).getByText("La verificación en dos pasos está activada."),
+  ).toBeVisible();
+});
+
+test("the second factor tells an ended session and a failure of ours from a wrong code", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await page.goto("/cuenta/seguridad");
+  const enable = main(page).getByRole("form", {
+    name: "Activar la verificación en dos pasos",
+  });
+  const activate = enable.getByRole("button", { name: /^Activar/ });
+  const alert = main(page).getByRole("alert");
+  const answer = (path: string, status: number, code?: string) =>
+    page.route(
+      `**/api/auth/two-factor/${path}`,
+      (route) => route.fulfill({ status, json: code ? { code } : {} }),
+      { times: 1 },
+    );
+
+  await enable.getByLabel("Contraseña").fill(PASSWORD);
+  await answer("enable", 500);
+  await activate.click();
+  await expect(alert).toContainText("por un problema nuestro");
+  await expect(alert).not.toContainText("contraseña no es correcta");
+  await activate.click();
+
+  const code = page.getByLabel("Código de 6 dígitos");
+  const confirm = page.getByRole("button", { name: "Confirmar y activar" });
+  await code.fill("000000");
+  await answer("verify-totp", 500);
+  await confirm.click();
+  await expect(alert).toContainText("por un problema nuestro");
+  await confirm.click();
+  await expect(alert).toContainText("No hemos podido activar la verificación");
+
+  // What the server answers when another tab has closed this session.
+  await answer("verify-totp", 401, "UNAUTHORIZED");
+  await confirm.click();
+  await expectHidden(page);
+  await resume(page).click();
+  await activateMfa(page);
+
+  await page.goto("/entrar/verificacion");
+  await code.fill("000000");
+  await answer("verify-totp", 500);
+  await page.getByRole("button", { name: "Verificar" }).click();
+  await expect(page.locator('[role="alert"][data-slot="alert"]')).toContainText(
+    "por un problema nuestro",
+  );
+});
+
+test("an analysis in progress stops asking while there is no session", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  const { analyses } = await (
+    await page.request.get("/api/estudiante/analisis")
+  ).json();
+  const queued = analyses.find(
+    (a: { status: string }) => a.status === "queued",
+  );
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/estudiante/analisis/")) asked += 1;
+  });
+  for (const path of [`/estudiante/analisis/${queued.id}`, "/estudiante"]) {
+    await page.goto(path);
+    await expect(main(page).getByRole("heading").first()).toBeVisible();
+    const cookies = await page.context().cookies();
+    await page.context().clearCookies();
+    await expect(notice(page)).toBeVisible({ timeout: 20_000 });
+    asked = 0;
+    await page.waitForTimeout(9_000);
+    expect(asked).toBe(0);
+    await page.context().addCookies(cookies);
+    await resume(page).click();
+    await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThan(0);
+  }
+});
+
+test("the way back keeps the item that was open and nothing that was searched", async ({
+  page,
+}) => {
+  const id = "3f1c2a4e-0b6d-4c1e-9a57-1d2e3f4a5b6c";
+  for (const [path, back = path] of [
+    [`/estudiante/plan?asignatura=${id}`],
+    [`/estudiante/plan?destino=${id}&asignatura=${id}`],
+    [`/estudiante/analisis/${id}?bloque=${id}`],
+    [`/estudiante/propuestas/${id}`],
+    ["/estudiante/plan?destino=texto+libre", "/estudiante/plan"],
+  ] as const) {
+    await page.goto(path);
+    await expectPath(page, "/entrar");
+    expect(new URL(page.url()).searchParams.get("siguiente")).toBe(back);
+  }
+
+  await demoStudent(page);
+  await page.goto("/estudiante/comparar?q=Brno");
+  await actSignedOut(
+    page,
+    main(page)
+      .getByRole("button", { name: /destinos en estudio$/ })
+      .first(),
+    "/estudiante/comparar",
+  );
+  await expect(page).toHaveURL(/\?q=Brno$/);
+});
+
+test("saved destinations, notes, analyses, profile, courses and documents", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await demoStudent(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const main = page.getByRole("main");
-
-  await page.goto("/estudiante/comparar");
-  await actSignedOut(
-    page,
-    main.getByRole("button", { name: /destinos en estudio$/ }).first(),
-  );
 
   await page.goto("/estudiante/comparar/guardados");
   await actSignedOut(
     page,
-    main.getByRole("button", { name: /finalistas: / }).first(),
+    main(page)
+      .getByRole("button", { name: /finalistas: / })
+      .first(),
   );
   // The note saves itself: its text stays in the field.
-  const note = main.getByRole("textbox", { name: /^Tu nota sobre / }).first();
+  const note = main(page)
+    .getByRole("textbox", { name: /^Tu nota sobre / })
+    .first();
   const cookies = await page.context().cookies();
   await page.context().clearCookies();
   await note.fill("Nota sin sesión");
-  await expect(notice(page)).toBeVisible();
+  await expectHidden(page);
   await page.context().addCookies(cookies);
-  await notice(page).getByRole("button", { name: "Cerrar" }).click();
+  await resume(page).click();
   await expect(note).toHaveValue("Nota sin sesión");
+  await note.focus();
   await note.blur();
-  await expect(main.getByText("Nota guardada")).toBeVisible();
+  await expect(main(page).getByText("Nota guardada")).toBeVisible();
 
   await page.goto("/estudiante/analisis");
   await actSignedOut(
     page,
-    main.getByRole("button", { name: /^(Volver a analizar|Analizar)/ }).first(),
+    main(page)
+      .getByRole("button", { name: /^(Volver a analizar|Analizar)/ })
+      .first(),
   );
 
   await page.goto("/estudiante/contexto");
   await actSignedOut(
     page,
-    main.getByRole("button", { name: "Francés", exact: true }),
+    main(page).getByRole("button", { name: "Francés", exact: true }),
   );
+  // Deleting is confirmed again after signing in.
+  await page.getByRole("button", { name: "Borrar mi perfil" }).click();
+  await actSignedOut(
+    page,
+    page.getByRole("button", { name: "Confirmar borrado" }),
+  );
+  await expect(
+    page.getByRole("button", { name: "Confirmar borrado" }),
+  ).toHaveCount(0);
 
   await page.goto("/estudiante/documentos");
   await actSignedOut(
     page,
-    main.getByRole("button", { name: /^Descargar PDF/ }).first(),
+    main(page)
+      .getByRole("button", { name: /^Descargar PDF/ })
+      .first(),
   );
 
   await page.goto("/estudiante/asignaturas");
-  const course = main.getByRole("checkbox").first();
+  const course = main(page).getByRole("checkbox").first();
   const checked = await course.isChecked();
   await course.click();
   await actSignedOut(
@@ -188,10 +491,44 @@ test("every other action of the student says that the session has ended", async 
   expect(await course.isChecked()).toBe(!checked);
   // Leave without the unsaved-changes prompt.
   await course.click();
+});
 
-  await page.goto("/cuenta/seguridad");
-  const form = main.getByRole("form", { name: "Eliminar cuenta" });
-  await form.getByLabel(/^Contraseña actual/).fill(PASSWORD);
-  await form.getByRole("checkbox").check();
-  await actSignedOut(page, form.getByRole("button", { name: /^Eliminar/ }));
+test("versions of a proposal: save, recover, delete the draft and create another", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await demoStudent(page);
+  await openDraftEditor(page);
+  await actSignedOut(
+    page,
+    page.getByRole("button", { name: "Guardar como versión" }),
+  );
+  await expect(
+    page.getByRole("button", { name: "Guardar como versión" }),
+  ).toBeEnabled();
+
+  const recover = page.getByRole("button", {
+    name: "Recuperar esta versión, la 1",
+  });
+  await recover.click();
+  await actSignedOut(
+    page,
+    page.getByRole("button", { name: "Sí, recuperarla" }),
+  );
+  await expect(recover).toBeEnabled();
+
+  const remove = page.getByRole("button", { name: /^Eliminar borrador/ });
+  await remove.click();
+  const confirm = page.getByRole("button", { name: /^(Sí|Confirmar)/ });
+  await actSignedOut(page, confirm);
+  await confirm.click();
+  await expectPath(page, "/estudiante/propuestas");
+
+  await page.goto("/estudiante/propuestas?nueva=1");
+  await page.locator("#proposal-destination").selectOption({ index: 1 });
+  await actSignedOut(
+    page,
+    page.getByRole("button", { name: "Crear borrador" }),
+    "/estudiante/propuestas",
+  );
 });
