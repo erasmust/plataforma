@@ -106,6 +106,8 @@ export function AddToProposal({
         payload?.error === "too_large"
       ) {
         setState({ kind: payload.error });
+        // Its question went away with the focus: it goes back to the button.
+        confirmation.close();
       } else {
         setState({ kind: reportSessionEnded(response) ? "idle" : "error" });
         confirmation.close();
