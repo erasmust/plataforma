@@ -77,6 +77,7 @@ export function ReanalyzeButton({
     <>
       <Button
         type="button"
+        data-erasmo="analyse"
         variant={main ? "default" : "outline"}
         onClick={request}
         disabled={state === "pending"}

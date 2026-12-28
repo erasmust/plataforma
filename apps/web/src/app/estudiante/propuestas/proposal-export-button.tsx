@@ -61,6 +61,7 @@ export function ProposalExportButton({
         <Button
           type="button"
           variant="outline"
+          data-erasmo="pdf"
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfHomeNamed", { number: versionNumber })}
@@ -82,6 +83,7 @@ export function ProposalExportButton({
           type="button"
           variant="outline"
           size={appearance === "card" ? "default" : "sm"}
+          data-erasmo="pdf"
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfNamed", { number: versionNumber })}

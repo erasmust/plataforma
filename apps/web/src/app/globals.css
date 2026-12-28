@@ -819,6 +819,22 @@ body:has(.landing-light-canvas)::-webkit-scrollbar {
   }
 }
 
+/* The symbol of Erasmo while it looks for an answer. */
+@media (prefers-reduced-motion: no-preference) {
+  .erasmo-busy {
+    animation: erasmo-busy 1.1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes erasmo-busy {
+  from {
+    transform: rotate(-8deg) scale(0.92);
+  }
+  to {
+    transform: rotate(8deg) scale(1.04);
+  }
+}
+
 /*
  * Evidence as a bottom sheet on phones (EvidenceRegion). Until hydration the
  * evidence is inline; it is hidden there when scripts run, so the page does
