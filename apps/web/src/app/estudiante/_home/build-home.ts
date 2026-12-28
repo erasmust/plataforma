@@ -378,14 +378,26 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     );
   };
 
+  /** A chosen course has a guide today, and the analysis did not read any. */
+  const skippedGuide = (analysis: Analysis): boolean => {
+    if (!analysis.inputEditionIds?.length) return false;
+    const read = new Set(
+      analysis.inputEditionIds.map((id) => editionById.get(id)?.courseId),
+    );
+    return originCourses.some((c) => c.editionId && !read.has(c.courseId));
+  };
+
   const destinations: HomeDestination[] = interests.map((interest) => {
     const id = interest.destinationInstitutionId;
     const inst = institutionById.get(id);
     const analysis = latest.get(id) ?? null;
     const coverage = screeningById.get(id)?.coverage.status ?? null;
     const noGuides = isReadable(analysis) && withoutDestinationGuides(analysis);
-    const repeatable =
-      noGuides && coverage !== null && coverage !== "sin_guias";
+    // Read by a new analysis: the guides of the destination, if it had none,
+    // or that of a course it did not know.
+    const repeatable = noGuides
+      ? coverage !== null && coverage !== "sin_guias"
+      : isReadable(analysis) && skippedGuide(analysis);
     let totals: HomeDestination["totals"] = null;
     if (isReadable(analysis)) {
       const byStatus = (status: Block["status"]) =>

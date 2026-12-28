@@ -600,6 +600,14 @@ describe("every state of the destination in focus", () => {
       ...of(each("recomendada", "condicional"), older),
       ...withoutGuide,
     },
+    "a course without a guide, another not read": {
+      ...of(each("recomendada"), { inputEditionIds: ["o-est"] }),
+      ...withoutGuide,
+    },
+    "a course without a guide, another not read, older": {
+      ...of(each("recomendada"), { inputEditionIds: ["o-est"], ...older }),
+      ...withoutGuide,
+    },
     "a course without a guide or a title": {
       ...of(each("recomendada", "condicional"), older),
       ...withoutGuide,
@@ -692,4 +700,20 @@ describe("every state of the destination in focus", () => {
             expect(tasks).toEqual([]);
         });
       }
+});
+
+describe("a guide of a chosen course published after the analysis", () => {
+  it("is read by a new one, even if another course has none", () => {
+    const h = home({
+      originEditions: [edition("est"), edition("red")],
+      provenTotals: new Map(),
+      analyses: [analysis(each("recomendada"), { inputEditionIds: ["o-est"] })],
+    });
+    const red = h.matrix.find((row) => row.course.courseId === "red");
+    expect(red?.cells[0]?.kind).toBe("sin_leer");
+    expect(h.nextStep.rule).toBe("repetir_analisis");
+    expect(headlineFor(h).kind).toBe("sin_comparar");
+    expect(missing(h)?.[0]).toBe("repetir_analisis");
+    expect(suggestions(h)).toEqual([]);
+  });
 });
