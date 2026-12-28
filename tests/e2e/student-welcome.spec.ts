@@ -507,6 +507,10 @@ test("while the courses are not checked again, the ticket does not count them", 
     "Si guardas ahora, tu perfil quedará sin la asignatura que habías elegido",
   );
   await expect(button(page, "Guardar sin asignaturas")).toBeEnabled();
+  // The main button asks for them again: a failure never costs the choice.
+  await expect(page.locator('main form button[type="submit"]')).toHaveText(
+    "Volver a intentarlo",
+  );
   // The longest button of the welcome also fits on a phone.
   const viewport = page.viewportSize();
   for (const width of [320, 390]) {

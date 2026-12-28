@@ -1898,7 +1898,7 @@
     "credits": "créditos",
     "coursesLoading": "Buscando las asignaturas de tu grado…",
     "coursesFailedTitle": "No hemos podido cargar las asignaturas",
-    "coursesFailedBody": "Tus respuestas siguen aquí. Inténtalo de nuevo o elige las asignaturas más tarde.",
+    "coursesFailedBody": "Tus respuestas siguen aquí. Vuelve a intentarlo o elige las asignaturas más tarde.",
     "coursesFailedWithSelection": "Tus respuestas siguen aquí. Si guardas ahora, tu perfil quedará sin {count, plural, one {la asignatura que habías elegido} other {las # asignaturas que habías elegido}}.",
     "coursesRetry": "Volver a intentarlo",
     "coursesEmptyBody": "Guarda tu perfil ahora y elígelas cuando estén en el catálogo.",

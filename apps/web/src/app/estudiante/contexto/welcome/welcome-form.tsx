@@ -392,7 +392,9 @@ export function WelcomeForm({
         return;
       }
       case "asignaturas":
-        void save();
+        // What failed is only the list: asking again never drops an answer.
+        if (failed) setFailedQuery("");
+        else void save();
     }
   }
 
@@ -410,10 +412,10 @@ export function WelcomeForm({
     ? tProfile("savingButton")
     : screen === "asignaturas"
       ? t(
-          selected.length > 0 || checking
-            ? "finish"
-            : unchecked > 0
-              ? "saveWithoutCourses"
+          failed
+            ? "coursesRetry"
+            : selected.length > 0 || checking
+              ? "finish"
               : "later",
         )
       : screen === "titulacion" && single
@@ -521,7 +523,6 @@ export function WelcomeForm({
                   removed={removed}
                   unchecked={unchecked}
                   onToggle={toggleCourse}
-                  onRetry={() => setFailedQuery("")}
                 />
               )}
             </div>
@@ -548,6 +549,16 @@ export function WelcomeForm({
               >
                 {tProfile("reloadButton")}
               </Button>
+            ) : null}
+            {screen === "asignaturas" && failed ? (
+              <button
+                type="button"
+                disabled={submitting || !hydrated}
+                onClick={() => void save()}
+                className="block min-h-11 cursor-pointer rounded-sm text-left font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              >
+                {t(unchecked > 0 ? "saveWithoutCourses" : "later")}
+              </button>
             ) : null}
             <div className="flex items-center justify-between gap-3">
               {back ? (
