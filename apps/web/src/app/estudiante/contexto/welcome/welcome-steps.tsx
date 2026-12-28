@@ -342,7 +342,7 @@ export function WhenStep({
             {MOBILITY_PERIODS.map((value) => (
               <label
                 key={value}
-                className="group relative cursor-pointer rounded-2xl border border-border-strong px-[11px] py-3.5 leading-tight font-medium transition-colors hover:border-input has-[:checked]:border-accent-text has-[:checked]:bg-tint has-[:checked]:inset-ring has-[:checked]:inset-ring-accent-text has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:p-4 sm:pt-[18px] sm:text-base"
+                className="group relative cursor-pointer rounded-lg border border-input px-[11px] py-3.5 leading-tight font-medium transition-colors hover:border-foreground has-[:checked]:border-accent-text has-[:checked]:bg-tint has-[:checked]:inset-ring has-[:checked]:inset-ring-accent-text has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:px-3 sm:py-4 sm:text-base"
               >
                 <input
                   type="radio"
@@ -361,7 +361,7 @@ export function WhenStep({
                   {HALVES[value]?.map((filled, index) => (
                     <span
                       key={index === 0 ? "first" : "second"}
-                      className={`h-2 rounded-sm ${filled ? "bg-sun" : "bg-fit-rest group-has-[:checked]:bg-fit-partial"}`}
+                      className={`h-2 rounded-sm ${filled ? "bg-sun" : "bg-border-strong group-has-[:checked]:bg-fit-partial"}`}
                     />
                   ))}
                 </span>

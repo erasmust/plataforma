@@ -113,17 +113,17 @@ export function ChoiceCard({
 }: ChoiceProps & { badge: string; detail: string }) {
   return (
     <label
-      className={`group relative flex cursor-pointer items-center gap-4 rounded-2xl border border-input p-5 leading-snug has-[:checked]:border-transparent has-[:checked]:bg-tint has-[:focus-visible]:outline-offset-2 sm:gap-[18px] sm:p-[22px] ${FOCUS}`}
+      className={`group relative flex cursor-pointer items-center gap-4 rounded-lg border border-input p-5 leading-snug has-[:checked]:border-transparent has-[:checked]:bg-tint has-[:focus-visible]:outline-offset-2 sm:gap-[18px] sm:p-[22px] ${FOCUS}`}
     >
       <input {...controlProps(control)} />
       <span
         aria-hidden="true"
-        className="grid h-[54px] min-w-[54px] shrink-0 place-items-center rounded-[14px] bg-action px-2 text-md font-bold tracking-tight text-on-action max-sm:hidden"
+        className="grid h-11 min-w-11 shrink-0 place-items-center rounded-md bg-action px-2 text-sm font-bold tracking-tight text-on-action sm:h-[54px] sm:min-w-[54px] sm:text-md"
       >
         {badge}
       </span>
       <span className="min-w-0 flex-1 wrap-anywhere">
-        <span className="block text-[19px] font-bold tracking-[-0.01em]">
+        <span className="block text-lg font-bold tracking-[-0.01em]">
           {children}
         </span>
         <span className="mt-0.5 block text-sm text-muted-foreground">
@@ -138,7 +138,7 @@ export function ChoiceCard({
 export function Chip({ children, ...control }: ChoiceProps) {
   return (
     <label
-      className={`relative inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border-strong px-[17px] text-body transition-colors hover:border-input has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:outline-offset-2 ${FOCUS}`}
+      className={`relative inline-flex min-h-11 cursor-pointer items-center rounded-full border border-input px-[17px] text-body transition-colors hover:border-foreground has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:outline-offset-2 ${FOCUS}`}
     >
       <input {...controlProps(control)} />
       {children}

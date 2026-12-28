@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { Logotipo } from "../../../../components/brand/logotipo";
+import { Isotipo } from "../../../../components/brand/isotipo";
 import { formatAcademicYear } from "../../_home/hero";
 import {
   formatCredits,
@@ -92,11 +92,11 @@ export function WelcomeTicket({
     .filter(Boolean)
     .join(", ");
   return (
-    <aside aria-label={t("ticketLabel")} className="welcome-ticket-shadow">
+    <aside aria-label={t("ticketLabel")}>
       <div className="welcome-ticket">
         <div className="px-[22px] pt-[18px] pb-4">
           <p className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
-            <Logotipo label="erasmust" width={87} height={22} />
+            <Isotipo label="erasmust" size={26} />
             {t("ticketKicker")}
           </p>
           <div className="grid grid-cols-[minmax(0,auto)_minmax(56px,1fr)_auto] items-center gap-3.5">

@@ -379,7 +379,7 @@ export function WelcomeForm({
           {tProfile("deleteSuccess")}
         </Alert>
       ) : null}
-      <div className="relative grid overflow-hidden rounded-[22px] border bg-surface @min-[820px]/welcome:min-h-[720px] @min-[820px]/welcome:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+      <div className="relative grid overflow-hidden rounded-lg border bg-surface @min-[820px]/welcome:min-h-[720px] @min-[820px]/welcome:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         <div
           aria-hidden="true"
           className="relative h-[200px] overflow-hidden bg-art @min-[820px]/welcome:absolute @min-[820px]/welcome:inset-y-0 @min-[820px]/welcome:right-0 @min-[820px]/welcome:h-auto @min-[820px]/welcome:w-[46%]"
@@ -522,7 +522,7 @@ export function WelcomeForm({
           </p>
         </form>
 
-        <div className="z-[1] mx-4 mb-7 min-w-0 self-end @min-[820px]/welcome:m-[clamp(16px,2.2vw,28px)]">
+        <div className="z-[1] min-w-0 self-end border-t bg-soft p-4 @min-[820px]/welcome:border-0 @min-[820px]/welcome:bg-transparent @min-[820px]/welcome:p-0 @min-[820px]/welcome:m-[clamp(16px,2.2vw,28px)]">
           <WelcomeTicket
             draft={draft}
             institution={institution}

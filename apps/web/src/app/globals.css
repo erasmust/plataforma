@@ -1139,10 +1139,6 @@ html:has(.home-sheet[open]) {
   opacity: 1;
 }
 
-.welcome-ticket-shadow {
-  filter: drop-shadow(0 8px 14px rgb(20 24 29 / 0.22));
-}
-
 /* Paper stays white in both themes: these are the light MA-06 values. */
 .welcome-ticket {
   --surface: #ffffff;
@@ -1157,7 +1153,7 @@ html:has(.home-sheet[open]) {
   --stub: 82px;
   --notch: calc(100% - var(--stub));
   color-scheme: light;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--foreground);
   mask:
