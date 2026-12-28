@@ -75,11 +75,11 @@ export async function getStudentHome(
   const versions = unwrap("versions", versionsResult).versions;
   const lastVisitSince = unwrap("visit", visitResult).since;
 
-  const destinationIds = [
-    ...new Set(interests.map((i) => i.destinationInstitutionId)),
-  ];
+  const destinationIds = new Set(
+    interests.map((i) => i.destinationInstitutionId),
+  );
   const latestBlocks = analyses
-    .filter((a) => destinationIds.includes(a.destinationInstitutionId))
+    .filter((a) => destinationIds.has(a.destinationInstitutionId))
     .flatMap((a) => a.blocks);
 
   const [
@@ -91,10 +91,15 @@ export async function getStudentHome(
     degree,
   ] = await Promise.all([
     context ? getOriginSelection(context) : null,
-    context && destinationIds.length > 0
-      ? screenDestinationsForStudent(actor, { asOf: madridDate(now) }, now)
+    context && destinationIds.size > 0
+      ? screenDestinationsForStudent(
+          actor,
+          { asOf: madridDate(now) },
+          now,
+          destinationIds,
+        )
       : Promise.resolve({ ok: true as const, screening: null }),
-    listInstitutionsByIds(destinationIds),
+    listInstitutionsByIds([...destinationIds]),
     listEditionSnapshotsByIds(
       latestBlocks.flatMap((b) => [
         ...b.originCourseEditionIds,
@@ -128,7 +133,7 @@ export async function getStudentHome(
   // the home compares an analysis with today's credits only when they match.
   const readable = [...latestByDestination(analyses).values()].filter(
     (a) =>
-      destinationIds.includes(a.destinationInstitutionId) &&
+      destinationIds.has(a.destinationInstitutionId) &&
       (a.status === "completed" || a.status === "needs_review"),
   );
   const details = context
