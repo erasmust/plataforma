@@ -8,6 +8,7 @@ import { captureJourneyEvidence } from "./evidence.ts";
 import {
   chooseWelcomeUniversity,
   expectPath,
+  findWelcomeUniversity,
   newEmail,
   signUpAndVerify,
   test,
@@ -128,10 +129,8 @@ async function chooseStudies(page: Page, degree = "Grado Con Asignaturas") {
   await expect(title(page, "¿Cuándo te ves fuera?")).toBeFocused();
 }
 
-const chooseNeighbour = (page: Page) =>
-  page
-    .getByRole("radio", { name: new RegExp(`Universidad Vecina ${suffix}`) })
-    .click();
+const chooseNeighbour = async (page: Page) =>
+  (await findWelcomeUniversity(page, `Universidad Vecina ${suffix}`)).click();
 
 async function storedProfile(page: Page) {
   const response = await page.request.get(PROFILE_API);
