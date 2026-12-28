@@ -937,6 +937,103 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     );
   });
 
+  test("two removals are undone one after the other", async ({ page }) => {
+    await open(page);
+    const bolonia = bookmark(page, "Bolonia").first();
+    if ((await bolonia.getAttribute("aria-pressed")) !== "true") {
+      await bolonia.click();
+      await expect(bolonia).toHaveAttribute("aria-pressed", "true");
+      await expect(bolonia).toBeEnabled();
+    }
+    const kept = async () =>
+      (await interests(page))
+        .map(({ offerId, priority, notes }) =>
+          JSON.stringify({ offerId, priority, notes }),
+        )
+        .sort();
+    const before = await kept();
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    // All is still before the second one, which leaves the first notice there.
+    await expect(brno).toBeEnabled();
+    await bolonia.click();
+    await expect(bolonia).toHaveAttribute("aria-pressed", "false");
+    await expect(bolonia).toBeEnabled();
+    await expect(undo(page)).toHaveCount(2);
+    await page.getByRole("button", { name: /^Deshacer: Bolonia/ }).click();
+    await expect(bolonia).toHaveAttribute("aria-pressed", "true");
+    await expect(bolonia).toBeEnabled();
+    await page.getByRole("button", { name: /^Deshacer: Brno/ }).click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect(await kept()).toEqual(before);
+  });
+
+  test("does not offer an older copy when the answer is cut short", async ({
+    page,
+  }) => {
+    const { id } = await open(page);
+    await patch(page, id, { notes: "Cambiada en otra pestaña" });
+    await page.route(ONE, async (route) => {
+      await route.fetch();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: '{"deleted":true,"id":"',
+      });
+    });
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(
+      page.getByText(/^Has quitado Brno.+ no podemos deshacerlo/),
+    ).toBeVisible();
+    await expect(undo(page)).toHaveCount(0);
+    // The page is drawn again with what there is.
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    expect(await noted(page)).toEqual([]);
+  });
+
+  test("closing a notice gives the focus back to its destination", async ({
+    page,
+  }) => {
+    const close = page.getByRole("button", { name: /^Cerrar el aviso/ });
+    await open(page, `${COMPARISON_PATH}/mapa`);
+    const button = bookmark(page, "Brno").first();
+    await button.click();
+    await expect(button).toBeEnabled();
+    await close.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(COMPARISON_PATH);
+    await page
+      .locator("a[data-destination-row]")
+      .filter({ hasText: "Brno" })
+      .click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
+    const add = sheet.getByRole("button", { name: "Añadir a estudio" });
+    await expect(add).toBeEnabled();
+    await close.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expect(add).toBeFocused();
+
+    // Its card may be gone: then, to the title of the page.
+    await page.goto(`${COMPARISON_PATH}/guardados`);
+    await page
+      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .first()
+      .click();
+    await expect(undo(page)).toBeVisible();
+    await expect(undo(page)).toBeEnabled();
+    await close.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expect(page.locator("h1:focus, [data-saved] :focus")).toHaveCount(1);
+  });
+
   test("the notice is at hand in a sheet opened afterwards", async ({
     page,
   }) => {
