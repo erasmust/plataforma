@@ -17,6 +17,7 @@ import { isCaptureId } from "./capture-id";
 import { CourseCards } from "./course-cards";
 import { ReviewExtraction } from "./extraction";
 import { confirmedOutcome } from "./outcome";
+import { OutcomeNotice } from "./outcome-notice";
 import { selectReviewPlans } from "./plan-options";
 import { publicationGaps } from "./publication-gaps";
 import { PublishReviewForm, ReviewNoteForm } from "./review-forms";
@@ -104,13 +105,9 @@ async function SelectedCapture({
         </p>
       </header>
       {outcome && (
-        // The previous outcome must not contradict a new error.
-        <p
-          role="status"
-          className="rounded-md border bg-muted p-3 group-has-[[role=alert]]:hidden"
-        >
+        <OutcomeNotice key={detail.reviews[0]?.id}>
           {t(outcomeMessages[outcome])}
-        </p>
+        </OutcomeNotice>
       )}
       <div className="grid gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {catalogue ? (

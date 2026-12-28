@@ -32,13 +32,19 @@ function useReadValue<Value>(value: Value) {
 function useConfirmation(submit: (data: FormData) => void) {
   const [draft, setDraft] = useState<FormData | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   return {
     draft,
     trigger,
+    heading,
     ask: setDraft,
     confirm() {
       if (draft) submit(draft);
       setDraft(null);
+      // The confirmed button is gone. An error may already have the focus.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) heading.current?.focus();
+      });
     },
     cancel() {
       setDraft(null);
@@ -78,7 +84,8 @@ function NoteForm({ captureId, extractionId, newId, guide }: NoteFormProps) {
     saveReviewNote.bind(null, captureId, useReadValue(extractionId)),
     { error: "unreachable" },
   );
-  const { draft, trigger, ask, confirm, cancel } = useConfirmation(submit);
+  const { draft, trigger, heading, ask, confirm, cancel } =
+    useConfirmation(submit);
   const summary = useMemo(
     () => (result ? { summary: errors(result.error) } : null),
     [result, errors],
@@ -97,7 +104,12 @@ function NoteForm({ captureId, extractionId, newId, guide }: NoteFormProps) {
       className="space-y-3"
     >
       <input type="hidden" name="newId" value={newId} />
-      <h3 id="review-actions" className="text-lg font-semibold">
+      <h3
+        ref={heading}
+        tabIndex={-1}
+        id="review-actions"
+        className="text-lg font-semibold"
+      >
         {t("reviewActions")}
       </h3>
       <FormErrorSummary id="review-note-error" errors={summary} />
@@ -187,7 +199,8 @@ export function PublishReviewForm({
     publishReview.bind(null, captureId, useReadValue(extractionId)),
     { error: "unreachable" },
   );
-  const { draft, trigger, ask, confirm, cancel } = useConfirmation(submit);
+  const { draft, trigger, heading, ask, confirm, cancel } =
+    useConfirmation(submit);
   const summary = useMemo(
     () => (result ? { summary: errors(result.error) } : null),
     [result, errors],
@@ -241,7 +254,12 @@ export function PublishReviewForm({
       aria-labelledby="publish-heading"
       className="space-y-3"
     >
-      <h3 id="publish-heading" className="text-lg font-semibold">
+      <h3
+        ref={heading}
+        tabIndex={-1}
+        id="publish-heading"
+        className="text-lg font-semibold"
+      >
         {t("publication")}
       </h3>
       <FormErrorSummary id="review-publication-error" errors={summary} />
@@ -343,8 +361,9 @@ export function PublishReviewForm({
         </fieldset>
       </div>
       <Button ref={trigger} type="submit" disabled={pending}>
-        {t(pending ? "saving" : "publish")}
+        {t("publish")}
       </Button>
+      {pending && <p role="status">{t("saving")}</p>}
     </form>
   );
   return (

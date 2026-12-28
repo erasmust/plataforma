@@ -544,7 +544,7 @@ test("a second note can be written after going back", async ({ page }) => {
   const saved = page.getByText("Nota guardada.", { exact: true });
   await note.fill("Primera nota ficticia");
   await annotate.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toBeFocused();
   await page.goBack();
   await expect(saved).toHaveCount(0);
   await expect(page.getByText("Primera nota ficticia")).toBeVisible();
@@ -575,6 +575,37 @@ test("a note by someone else keeps the one being written", async ({ page }) => {
   await page.getByRole("button", { name: "Anotar", exact: true }).click();
   await expect(page.getByText("Nota guardada.", { exact: true })).toBeVisible();
   await expect(note).toHaveValue("");
+});
+
+test("the focus follows a confirmed publication to its result", async ({
+  page,
+}) => {
+  const { institutionId } = await seedDegree();
+  const guide = await seedGuide(institutionId);
+  await enterAsTeam(page);
+  await page.goto(guide.path);
+  await page.getByLabel("Curso académico").fill("2026-27");
+  await page.getByLabel("Periodo normalizado").selectOption("S1");
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/equipo/**", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Confirmar publicación" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Guardando…" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Publicación en el catálogo" }),
+  ).toBeFocused();
+  release();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Edición publicada" }),
+  ).toBeFocused();
 });
 
 test("an address cannot announce a result that did not happen", async ({
