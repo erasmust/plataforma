@@ -217,12 +217,24 @@ export function containsForbiddenAcademicStatusTerm(text: string): boolean {
   return FORBIDDEN_ACADEMIC_STATUS_RE.test(normalized);
 }
 
-/** The words of a text that have one of those terms, as they are written. */
-export function forbiddenAcademicStatusWords(text: string): string[] {
-  return text
-    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
-    .split(/[\s\p{P}]+/u)
-    .filter(containsForbiddenAcademicStatusTerm);
+const MAX_FORBIDDEN_WORDS = 5;
+
+/** The first words with one of those terms, once each, as they are written. */
+export function forbiddenAcademicStatusWords(
+  texts: readonly string[],
+): string[] {
+  const found = new Map<string, string>();
+  for (const text of texts)
+    for (const word of text
+      .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+      .split(/[\s\p{P}\p{S}]+/u)) {
+      const key = word.toLocaleLowerCase("es");
+      if (found.has(key) || !containsForbiddenAcademicStatusTerm(word))
+        continue;
+      found.set(key, word);
+      if (found.size === MAX_FORBIDDEN_WORDS) return [...found.values()];
+    }
+  return [...found.values()];
 }
 
 function safeProposalText(maxLength: number) {

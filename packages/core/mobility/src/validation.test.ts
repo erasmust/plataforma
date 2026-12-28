@@ -475,13 +475,30 @@ describe("proposal draft and version validation (I2-10)", () => {
     ).toBe(false);
   });
 
-  it("names the forbidden words as the student wrote them", () => {
+  it("names the forbidden words once, as the student wrote them", () => {
     expect(
-      forbiddenAcademicStatusWords(
-        "¿Está Aprobada? Redes (conval\u0131dada), re\u00adconocido y por revisar",
-      ),
-    ).toEqual(["Aprobada", "conval\u0131dada", "reconocido"]);
-    expect(forbiddenAcademicStatusWords("Propuesta por revisar")).toEqual([]);
+      forbiddenAcademicStatusWords([
+        "¿Está Aprobada? Redes (conval\u0131dada), re\u00adconocido",
+        "APROBADA y aprobada, por revisar",
+        "convalidado+reconocida=Redes",
+      ]),
+    ).toEqual([
+      "Aprobada",
+      "conval\u0131dada",
+      "reconocido",
+      "convalidado",
+      "reconocida",
+    ]);
+    expect(forbiddenAcademicStatusWords(["Propuesta por revisar"])).toEqual([]);
+  });
+
+  it("names no more than five forbidden words", () => {
+    const words = ["aprobad", "convalidad"].flatMap((stem) =>
+      ["o", "a", "os", "as"].map((ending) => stem + ending),
+    );
+    expect(forbiddenAcademicStatusWords([words.join(" ")])).toEqual(
+      words.slice(0, 5),
+    );
   });
 
   it("rejects float, zero, negative or malformed credits and duplicate block/doubt IDs", () => {

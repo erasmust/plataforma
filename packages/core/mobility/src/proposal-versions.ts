@@ -531,11 +531,10 @@ export async function saveProposalVersion(
         ...draft.doubts.map((doubt) => doubt.text),
       ];
       if (written.some(containsForbiddenAcademicStatusTerm)) {
-        const words = written.flatMap(forbiddenAcademicStatusWords);
         return {
           ok: false,
           error: "forbidden_wording",
-          words: [...new Set(words)],
+          words: forbiddenAcademicStatusWords(written),
         };
       }
 
