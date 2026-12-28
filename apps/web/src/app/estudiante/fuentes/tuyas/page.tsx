@@ -40,8 +40,10 @@ export default async function OwnGuidesPage() {
         }}
       />
     );
-  const { context, courses } = found;
-  const { have, missing, outside, heading } = ownGuidesView(courses);
+  const { context, courses, planKnown } = found;
+  const { have, missing, outside, unknown, heading } = ownGuidesView(courses, {
+    planKnown,
+  });
   const named = (list: typeof courses) =>
     joinCourses(list.map((c) => c.title || t("unnamed")));
   const notices = [
@@ -56,6 +58,12 @@ export default async function OwnGuidesPage() {
       title: t("outside", { courses: named(outside), count: outside.length }),
       body: t("outsideBody", { count: outside.length }),
       count: outside.length,
+    },
+    {
+      key: "unknown",
+      title: t("unknown", { courses: named(unknown), count: unknown.length }),
+      body: t("unknownBody", { count: unknown.length }),
+      count: unknown.length,
     },
   ].filter((notice) => notice.count > 0);
   const wishes = [
@@ -81,15 +89,20 @@ export default async function OwnGuidesPage() {
         <div className="min-w-0 px-4 pt-5 pb-8 sm:px-7 lg:px-10 lg:pt-8 lg:pb-12">
           <header>
             <h1 className="font-display text-2xl leading-[1.15] font-semibold tracking-[-0.035em] text-pretty lg:text-[30px]">
-              {heading === "outside"
-                ? t("headingOutside", {
-                    count: outside.length,
-                    course: outside[0]?.title || t("unnamed"),
+              {heading === "unknown"
+                ? t("headingUnknown", {
+                    count: unknown.length,
+                    course: unknown[0]?.title || t("unnamed"),
                   })
-                : t("heading", {
-                    count: missing.length,
-                    course: missing[0]?.title ?? "",
-                  })}
+                : heading === "outside"
+                  ? t("headingOutside", {
+                      count: outside.length,
+                      course: outside[0]?.title || t("unnamed"),
+                    })
+                  : t("heading", {
+                      count: missing.length,
+                      course: missing[0]?.title ?? "",
+                    })}
             </h1>
             <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
               {t("lead")}
