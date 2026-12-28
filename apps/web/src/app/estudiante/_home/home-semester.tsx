@@ -246,6 +246,8 @@ async function Course({
     value ? formatCredits(value) : null;
   const origin = credits(row.credits);
   const destination = credits(cell.block?.credits);
+  const destinationSystem = cell.block?.system ?? "";
+  const sameSystem = destinationSystem === row.system;
   const recommended = cell.status === "recomendada";
   // Beyond what is recommended, the row says its status and what to do.
   const action =
@@ -314,7 +316,12 @@ async function Course({
                 {cell.block && cell.block.siblingTitles.length > 0
                   ? t("sharedBlock", { index: cell.block.index })
                   : destination
-                    ? t("coursePair", { origin, destination })
+                    ? t("coursePair", {
+                        origin: sameSystem ? origin : `${origin} ${row.system}`,
+                        destination: sameSystem
+                          ? destination
+                          : `${destination} ${destinationSystem}`,
+                      })
                     : t("courseCredits", {
                         credits: origin,
                         system: row.system ?? "",
@@ -324,8 +331,15 @@ async function Course({
             <span className="sr-only">
               {t("coursePairSr", {
                 origin,
-                destination: destination ?? (cell.block ? "unknown" : "none"),
+                destination:
+                  destination ??
+                  (cell.block?.mixedSystems
+                    ? "mixed"
+                    : cell.block
+                      ? "unknown"
+                      : "none"),
                 system: row.system ?? "",
+                destinationSystem,
               })}
             </span>
           </>

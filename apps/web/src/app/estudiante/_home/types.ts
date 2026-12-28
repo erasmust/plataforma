@@ -39,7 +39,8 @@ export type HomeDestinationTotals = {
   sinBloque: Decimal;
   /** The same without the AI: no block, but nothing was evaluated either. */
   sinBloqueSinEvaluar: Decimal;
-  destino: Decimal;
+  /** Null when its courses do not share one system with the origin ones. */
+  destino: Decimal | null;
   system: string;
   /**
    * The analysis proves the origin total it was computed for, and it is the

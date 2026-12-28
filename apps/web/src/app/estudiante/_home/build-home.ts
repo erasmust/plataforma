@@ -359,7 +359,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         sinEvaluar: byStatus("sin_evaluar"),
         sinBloque: without("sin_candidata"),
         sinBloqueSinEvaluar: without("sin_evaluar"),
-        destino: sum(analysis.blocks.map((b) => b.destinationCreditsTotal)),
+        destino: analysis.blocks.every((b) => b.creditsSystem === originSystem)
+          ? sum(analysis.blocks.map((b) => b.destinationCreditsTotal))
+          : null,
         system: originSystem ?? analysis.blocks[0]?.creditsSystem ?? "",
         comparable,
         ...(noFigure ? { noFigure } : {}),

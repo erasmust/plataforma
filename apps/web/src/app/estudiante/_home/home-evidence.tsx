@@ -48,8 +48,12 @@ async function BlockEvidence({
   ev: Extract<EvidenceView, { kind: "bloque" }>;
 }) {
   const t = await getTranslations("StudentHomeEvidence");
-  const credits = (value: string | null) =>
-    value ? formatBalanceCredits(value) : "—";
+  const credits = (side: typeof ev.originCredits) =>
+    side.credits
+      ? `${formatBalanceCredits(side.credits)} ${side.system}`
+      : side.mixedSystems
+        ? t("creditsMixed")
+        : "—";
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap gap-x-3.5 gap-y-1 font-data text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
@@ -58,7 +62,6 @@ async function BlockEvidence({
           {t("credits", {
             origin: credits(ev.originCredits),
             destination: credits(ev.destinationCredits),
-            system: ev.system ?? "",
           })}
         </span>
       </p>

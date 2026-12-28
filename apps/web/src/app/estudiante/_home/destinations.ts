@@ -2,6 +2,7 @@ import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
 import { MIN_COMPARED } from "../comparar/_explorer/explorer";
 import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
 import { formatCredits } from "./hero";
+import { courseCredits } from "./matrix";
 import { missingGuideTitles } from "./missing-guides";
 import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
 
@@ -55,7 +56,7 @@ export type CourseSegment = {
   title: string;
   kind: SegmentKind;
   origin: Decimal;
-  /** Credits of the destination courses of its block; null when uncovered. */
+  /** Of the courses of its block; null when uncovered or in mixed systems. */
   destination: Decimal | null;
   /** Block number from 1, only when the block groups several origin courses. */
   sharedBlock: number | null;
@@ -69,9 +70,10 @@ export type Balance =
       segments: BalanceSegment[];
       courses: CourseSegment[];
       origin: Decimal;
-      destinationCredits: Decimal;
+      /** Null when they are not in the same system as the origin ones. */
+      destinationCredits: Decimal | null;
       /** Signed difference destination − origin, exact. */
-      difference: { sign: Sign; value: Decimal };
+      difference: { sign: Sign; value: Decimal } | null;
       partial: boolean;
     }
   | { kind: "analizando"; destination: string }
@@ -252,10 +254,7 @@ function courseSegments(home: StudentHome, column: number): CourseSegment[] {
       segments.push({
         ...base,
         kind: cell.isPartial ? "sin_evaluar" : cell.status,
-        destination:
-          cell.destinationCourses.length > 0
-            ? sumExactCredits(cell.destinationCourses.map((c) => c.credits))
-            : null,
+        destination: courseCredits(cell.destinationCourses).credits,
         sharedBlock:
           cell.siblingCourseIds.length > 0 ? cell.blockIndex + 1 : null,
       });
@@ -316,7 +315,7 @@ export function balanceFor(home: StudentHome): Balance | null {
     courses: courseSegments(home, home.destinations.indexOf(focus)),
     origin,
     destinationCredits: t.destino,
-    difference: exactDifference(t.destino, origin),
+    difference: t.destino === null ? null : exactDifference(t.destino, origin),
     partial: a.isPartial,
   };
 }
