@@ -200,7 +200,10 @@ export async function PlanScreen({
                 </JoinButton>
               ) : null}
               {draft ? (
-                <Button asChild className="h-auto min-h-11 md:min-h-9">
+                <Button
+                  asChild
+                  className="h-auto min-h-11 md:pointer-fine:min-h-9"
+                >
                   <Link href={`/estudiante/propuestas/${draft.id}`}>
                     {t("seeProposal")}
                   </Link>

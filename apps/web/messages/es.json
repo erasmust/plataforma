@@ -2322,6 +2322,7 @@
     "left": "{count, plural, =0 {Todas tienen pareja.} one {Queda una asignatura sin unir.} other {Quedan # asignaturas sin unir.}}",
     "open": "{count, plural, one {Una unión rayada tiene algo por aclarar.} other {# uniones rayadas tienen algo por aclarar.}}",
     "destinationRepeated": "Los créditos de destino no se pueden sumar: hay una asignatura en dos uniones.",
+    "joinedWith": "Unida con {courses}",
     "destinationSum": "En destino sumas {credits} {system}.",
     "complete": "Completar con lo que encaja",
     "seeProposal": "Ver mi propuesta",

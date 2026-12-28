@@ -24,7 +24,7 @@ import {
   reportSessionEnded,
 } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
-import { itemKey, joinByHand, planHref } from "./join";
+import { itemKey, joinByHand, PLAN_COURSE_ID, planHref } from "./join";
 
 /**
  * What the plan can do (M6-25): every change is stored at once on the draft
@@ -115,6 +115,30 @@ export function PlanActions({
   const [refreshing, refresh] = useTransition();
   const [message, setMessage] = useState<Message | null>(null);
   const busy = sending || refreshing;
+  /** A change is on its way, and its button may be gone once it is drawn. */
+  const follow = useRef(false);
+  const mouse = useRef(false);
+  useEffect(() => {
+    const look = (event: Event) => {
+      mouse.current = event.type === "pointerdown";
+    };
+    document.addEventListener("pointerdown", look, true);
+    document.addEventListener("keydown", look, true);
+    return () => {
+      document.removeEventListener("pointerdown", look, true);
+      document.removeEventListener("keydown", look, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (busy || !follow.current) return;
+    follow.current = false;
+    // Only what lost its place: a click elsewhere meanwhile is respected.
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
+    document
+      .getElementById(PLAN_COURSE_ID)
+      ?.focus({ preventScroll: mouse.current });
+  }, [busy]);
   const now: Snapshot = {
     blocks: draft?.blocks ?? [],
     doubts: draft?.doubts ?? [],
@@ -136,6 +160,7 @@ export function PlanActions({
         "",
         planHref(empty.destinationInstitutionId, course),
       );
+    follow.current = true;
     setSending(true);
     setMessage(null);
     let next: Message = done;
@@ -351,8 +376,8 @@ export function PlanActions({
               <button
                 type="button"
                 onClick={undo}
-                disabled={busy}
-                className="min-h-11 shrink-0 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-current disabled:opacity-60 md:min-h-8"
+                aria-disabled={busy || undefined}
+                className="min-h-11 shrink-0 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-current aria-disabled:opacity-60 md:pointer-fine:min-h-8"
               >
                 {t("undo")}
               </button>
@@ -390,9 +415,9 @@ export function JoinButton({
     <Button
       type="button"
       variant={variant}
-      disabled={plan.busy}
+      aria-disabled={plan.busy || undefined}
       onClick={() => plan.join(blockIds, courses)}
-      className="h-auto min-h-11 text-left whitespace-normal md:min-h-9"
+      className="h-auto min-h-11 text-left aria-disabled:opacity-50 whitespace-normal md:pointer-fine:min-h-9"
     >
       {children}
     </Button>
@@ -410,9 +435,9 @@ export function RemoveButton({
   return (
     <button
       type="button"
-      disabled={plan.busy}
+      aria-disabled={plan.busy || undefined}
       onClick={() => plan.remove(blockId)}
-      className="min-h-11 self-start rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 md:min-h-6"
+      className="min-h-11 self-start rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:opacity-60 md:pointer-fine:min-h-6"
     >
       {children}
     </button>

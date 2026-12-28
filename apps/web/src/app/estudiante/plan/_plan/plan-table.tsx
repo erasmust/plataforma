@@ -155,7 +155,7 @@ export function PlanTable({
     return (
       <button
         type="button"
-        disabled={plan.busy}
+        aria-disabled={plan.busy || undefined}
         aria-label={
           s
             ? t("portJoin", {
@@ -193,7 +193,7 @@ export function PlanTable({
                 ?.click();
           }
         }}
-        className={`absolute top-1/2 right-1.5 z-10 flex size-[30px] -translate-y-1/2 touch-none items-center justify-center rounded-full pointer-coarse:size-11 ${o.blockId || o.selected ? "bg-surface" : "bg-transparent"} text-foreground hover:bg-primary hover:text-primary-foreground disabled:opacity-60 ${FOCUS}`}
+        className={`absolute top-1/2 right-1.5 z-10 flex size-[30px] -translate-y-1/2 touch-none items-center justify-center rounded-full pointer-coarse:size-11 ${o.blockId || o.selected ? "bg-surface" : "bg-transparent"} text-foreground hover:bg-primary hover:text-primary-foreground aria-disabled:opacity-60 ${FOCUS}`}
       >
         <Icon name="plus" size={18} />
       </button>
@@ -230,6 +230,7 @@ export function PlanTable({
                   <span className="text-sm text-muted-foreground">
                     {originFacts(o, t)}
                   </span>
+                  <Partners of={o} among={view.destinations} />
                 </Link>
                 {o.credits === null || o.ambiguous ? null : port(o)}
               </li>
@@ -260,9 +261,7 @@ export function PlanTable({
                     <span className="text-sm text-muted-foreground">
                       {facts(d)}
                     </span>
-                    {d.blockId ? null : (
-                      <span className="sr-only">{t("notJoined")}</span>
-                    )}
+                    <Partners of={d} among={view.origins} />
                   </Link>
                 </li>
               ))}
@@ -331,7 +330,7 @@ export function PlanTable({
                 href={`${o.href}#por-que`}
                 data-select=""
                 aria-current={o.selected ? "true" : undefined}
-                className={`flex min-h-[76px] items-center gap-3 py-3 ${o.selected ? "bg-accent-soft" : ""} ${FOCUS}`}
+                className={`flex min-h-[76px] items-center gap-3 py-3 pr-3 ${o.selected ? "bg-accent-soft" : ""} ${FOCUS}`}
               >
                 <span
                   aria-hidden="true"
@@ -363,6 +362,29 @@ export function PlanTable({
         })}
       </ul>
     </>
+  );
+}
+
+/** What the ribbons say, for whoever does not see them. */
+function Partners({
+  of,
+  among,
+}: {
+  of: PlanOrigin | PlanDestination;
+  among: readonly (PlanOrigin | PlanDestination)[];
+}) {
+  const t = useTranslations("StudentPlan");
+  // Another edition of a course already says in sight what it is joined to.
+  if (of.copy) return null;
+  const joined = among.filter((c) => c.blockId && c.blockId === of.blockId);
+  return (
+    <span className="sr-only">
+      {joined.length
+        ? t("joinedWith", {
+            courses: joinedTitles.format(joined.map((c) => c.title)),
+          })
+        : t("notJoined")}
+    </span>
   );
 }
 
