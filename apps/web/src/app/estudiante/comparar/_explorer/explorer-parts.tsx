@@ -100,7 +100,7 @@ export async function Figure({
   if (a.kind !== "resultado")
     return size === "large" ? (
       <span className="flex flex-col gap-1.5">
-        <span className="text-[22px] leading-tight font-semibold tracking-[-0.03em] text-foreground md:text-[30px]">
+        <span className="text-[22px] leading-tight font-semibold tracking-[-0.03em] text-foreground lg:text-[30px]">
           {t("analysis", { kind: a.kind })}
         </span>
         <span className="text-sm text-pretty text-muted-foreground">
@@ -218,7 +218,6 @@ export async function FitStatus({
   // Nothing found is a word, not an empty measure.
   const ticks =
     cell.status !== "sin_cubrir" && hasTicks(credits) ? credits : null;
-  const measured = cell.status in TICK;
   const doubt = cell.status === "condicional" || cell.doubts > 0;
   const body = (
     <>
@@ -237,7 +236,7 @@ export async function FitStatus({
         </span>
       ) : null}
       <span
-        className={`text-xs ${measured && ticks && compact ? "max-md:sr-only md:@max-[860px]/dest:sr-only" : ""} ${cell.status === "condicional" ? "text-status-conditional" : "text-muted-foreground"}`}
+        className={`text-xs ${cell.status === "condicional" ? "text-status-conditional" : "text-muted-foreground"}`}
       >
         {t("fitStatus", { value: cell.status })}
         {cell.doubts > 0 ? (
