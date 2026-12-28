@@ -2162,7 +2162,7 @@
     "message_undone": "Cambio deshecho.",
     "message_conflict": "Tu propuesta había cambiado en otra pestaña. Ya ves la última versión; repite el cambio.",
     "message_notReady": "El análisis ha cambiado y esa unión ya no se puede añadir.",
-    "message_tooLarge": "Tu propuesta ocupa demasiado y no se ha guardado el cambio. Separa antes alguna unión.",
+    "message_tooLarge": "Con este cambio tu propuesta ocuparía demasiado y no se ha guardado. Separa alguna unión que no necesites y repítelo.",
     "message_error": "No se ha podido guardar. Inténtalo de nuevo.",
     "undo": "Deshacer",
     "closeMessage": "Cerrar aviso",

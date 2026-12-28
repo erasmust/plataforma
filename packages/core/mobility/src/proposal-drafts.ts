@@ -72,14 +72,32 @@ export type DeleteProposalDraftResult =
   | { ok: true; deleted: true; id: string }
   | { ok: false; error: ProposalAuthError | "invalid" };
 
-/** Measures what is stored, not what arrived: the catalog completes blocks. */
+function draftBytes(
+  data: Pick<
+    ProposalDraftRecord,
+    "title" | "academicYear" | "period" | "doubts"
+  >,
+  blocks: ProposalBlock[],
+): number {
+  const { title, academicYear, period, doubts } = data;
+  const draft = { title, academicYear, period, blocks, doubts };
+  return Buffer.byteLength(JSON.stringify(draft));
+}
+
+/**
+ * Measures what is stored, not what arrived: the catalog completes blocks. A
+ * draft from before the limit can still be saved if it gets smaller.
+ */
 function fitsInOneDraft(
   data: ParsedProposalDraftUpdateInput,
   blocks: ProposalBlock[],
+  stored?: ProposalDraftRecord,
 ): boolean {
-  const { title, academicYear, period, doubts } = data;
-  const draft = { title, academicYear, period, blocks, doubts };
-  return Buffer.byteLength(JSON.stringify(draft)) <= MAX_PROPOSAL_DRAFT_BYTES;
+  const bytes = draftBytes(data, blocks);
+  return (
+    bytes <= MAX_PROPOSAL_DRAFT_BYTES ||
+    (stored !== undefined && bytes < draftBytes(stored, stored.blocks))
+  );
 }
 
 async function prepareDraftBlocks(
@@ -325,7 +343,7 @@ export async function saveProposalDraft(
       if (!blocks) {
         return { ok: false, error: "reference" };
       }
-      if (!fitsInOneDraft(parsed.data, blocks)) {
+      if (!fitsInOneDraft(parsed.data, blocks, row)) {
         return { ok: false, error: "too_large" };
       }
       const [updated] = await tx
@@ -433,7 +451,7 @@ export async function saveProposalDraft(
         if (!blocks) {
           return { ok: false, error: "reference" };
         }
-        if (!fitsInOneDraft(parsed.data, blocks)) {
+        if (!fitsInOneDraft(parsed.data, blocks, existing)) {
           return { ok: false, error: "too_large" };
         }
         const [updated] = await tx

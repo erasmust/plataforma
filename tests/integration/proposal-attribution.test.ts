@@ -441,4 +441,52 @@ describe("the size of a draft over HTTP (I2-10)", () => {
     );
     expect(rows).toEqual([]);
   });
+
+  it("lets a draft stored above the limit get smaller step by step", async () => {
+    const { headers, exact } = await analysedBlock();
+    const saved = await saveNew(headers, exact);
+    const path = `borradores/${saved.id}`;
+    const params = Promise.resolve({ draftId: saved.id });
+    const first = (await (
+      await readDraft(request(headers, path), { params })
+    ).json()) as { draft: Parameters<typeof draftFields>[0] };
+    const old = fillDraft(first.draft, MAX_PROPOSAL_DRAFT_BYTES + 400_000);
+    await sql().query(
+      "UPDATE mobility.proposal_draft SET blocks = $1, doubts = $2 WHERE id = $3",
+      [JSON.stringify(old.blocks), JSON.stringify(old.doubts), saved.id],
+    );
+    const same = { ...old, title: `${old.title.slice(0, -1)}x` };
+    const larger = { ...old, title: `${old.title}x` };
+    const smaller = { ...old, blocks: old.blocks.slice(0, -1) };
+    const byDraft = (body: object) =>
+      updateDraft(request(headers, path, "PUT", body), { params });
+    const byDestination = (body: object) =>
+      createDraft(
+        request(headers, "borradores", "PUT", {
+          ...body,
+          destinationInstitutionId: data.host.institutionId,
+        }),
+      );
+    for (const put of [byDraft, byDestination])
+      for (const body of [same, larger]) {
+        const response = await put({ ...body, expectedRevision: 1 });
+        expect(response.status).toBe(413);
+        expect(await response.json()).toEqual({ error: "too_large" });
+      }
+
+    // Still above the limit, but less than before.
+    expect(Buffer.byteLength(JSON.stringify(smaller))).toBeGreaterThan(
+      MAX_PROPOSAL_DRAFT_BYTES,
+    );
+    expect((await byDraft({ ...smaller, expectedRevision: 1 })).status).toBe(
+      200,
+    );
+    const doubts = smaller.doubts.slice(0, -1);
+    expect(
+      (await byDestination({ ...smaller, doubts, expectedRevision: 2 })).status,
+    ).toBe(200);
+    expect((await byDraft({ ...smaller, expectedRevision: 3 })).status).toBe(
+      413,
+    );
+  });
 });
