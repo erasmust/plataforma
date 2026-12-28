@@ -75,12 +75,9 @@ export async function loadPlan(
           ? await rememberedDestination(actor.userId)
           : null,
       saved,
-      analysedAt: (id) => {
-        const a = latest.get(id);
-        return a?.status === "completed" || a?.status === "needs_review"
-          ? (a.completedAt?.getTime() ?? 0)
-          : null;
-      },
+      // One that failed counts too, unlike in the home, which shows results: the
+      // page can be drawn again before the browser remembers the destination.
+      analysedAt: (id) => latest.get(id)?.completedAt?.getTime() ?? null,
     }) ??
     ids[0] ??
     null;
