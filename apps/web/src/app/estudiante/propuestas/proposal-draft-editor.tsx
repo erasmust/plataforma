@@ -324,7 +324,8 @@ export function ProposalDraftEditor({
       case "reference":
         return { summary: t("errorReference") };
       case "forbidden":
-        return { summary: t("errorForbidden") };
+        // Deleted, or never theirs: the server does not say which.
+        return { summary: t("draftGone") };
       case "context_required":
         return { summary: t("errorContextRequired") };
       default:
@@ -401,7 +402,10 @@ export function ProposalDraftEditor({
         return;
       }
       if (!response.ok) {
-        setDeleteError(t("deleteError"));
+        const gone = response.status === 403;
+        setDeleteError(t(gone ? "draftGone" : "deleteError"));
+        // Nothing is left to confirm.
+        if (gone) confirmation.close();
         setDeleting(false);
         return;
       }

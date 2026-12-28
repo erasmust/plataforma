@@ -11,7 +11,7 @@ import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" | "conflict" }
+  | { kind: "pending" | "error" | "conflict" | "gone" }
   | { kind: "saved"; number: number }
 );
 
@@ -37,6 +37,7 @@ export function SaveVersionButton({
   lastVersion: { id: string; number: number; filename: string } | null;
 }) {
   const t = useTranslations("StudentProposalFrame");
+  const tp = useTranslations("StudentProposals");
   const router = useRouter();
   const dirty = useDraftDirty();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -82,6 +83,10 @@ export function SaveVersionButton({
       } | null;
       if (response.status === 409 && result?.currentRevision !== undefined) {
         setAttempt({ ...request, kind: "conflict" });
+        return;
+      }
+      if (response.status === 403) {
+        setAttempt({ ...request, kind: "gone" });
         return;
       }
       const number = result?.version?.versionNumber;
@@ -172,9 +177,13 @@ export function SaveVersionButton({
               ? t("saved", { number: saved.number })
               : conflict
                 ? t("saveConflict")
-                : !dirty && current?.kind === "error" && unchangedSince === null
-                  ? t("saveError")
-                  : null}
+                : current?.kind === "gone"
+                  ? tp("draftGone")
+                  : !dirty &&
+                      current?.kind === "error" &&
+                      unchangedSince === null
+                    ? t("saveError")
+                    : null}
           </p>
         </div>
         {conflict ? (

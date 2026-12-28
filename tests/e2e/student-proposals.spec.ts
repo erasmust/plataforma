@@ -514,6 +514,50 @@ test("a confirmation to delete is dropped when the draft changes under it (I2-10
   await expectPath(page, PROPOSALS_PATH);
 });
 
+const GONE =
+  "Este borrador ya no está disponible. Lo que has escrito sigue en pantalla: copia lo que quieras conservar antes de salir de esta página.";
+
+// The student cannot tell one from the other: the page says the same.
+for (const [name, statement] of [
+  ["deleted", "DELETE FROM mobility.proposal_draft WHERE id = $1"],
+  [
+    "of another student",
+    "UPDATE mobility.proposal_draft SET user_id = gen_random_uuid()::text WHERE id = $1",
+  ],
+] as const)
+  test(`a draft that is now ${name} is no longer available, and what was typed stays (I2-10)`, async ({
+    page,
+  }) => {
+    const { save, title, first } = await openVersionableDraft(page);
+    const doubt = page.getByLabel("Nueva duda");
+    await doubt.fill("Una duda a medio escribir");
+    await adminQuery(statement, [first.draftId]);
+
+    await save.click();
+    await expect(page.getByText(GONE)).toHaveCount(1);
+    await expect(page.getByText(/ya está guardado/)).toHaveCount(0);
+
+    await title.fill("Texto sin guardar");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    const refused = page.getByRole("alert").filter({ hasText: GONE });
+    await expect(refused).toHaveCount(1);
+    await expect(page.getByText(/No tienes permiso/)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Eliminar borrador" }).click();
+    await page.getByRole("button", { name: "Sí, eliminar borrador" }).click();
+    await expect(refused).toHaveCount(2);
+    await expect(
+      page.getByText(/No hemos podido eliminar el borrador/),
+    ).toHaveCount(0);
+    // Nothing is left to confirm.
+    await expect(
+      page.getByRole("button", { name: "Eliminar borrador", exact: true }),
+    ).toBeFocused();
+    await expect(title).toHaveValue("Texto sin guardar");
+    await expect(doubt).toHaveValue("Una duda a medio escribir");
+    await checkAxe(page);
+  });
+
 test("a confirmation gives the focus back to the button that opened it, and never takes it from elsewhere (I2-10)", async ({
   page,
 }) => {
