@@ -475,7 +475,7 @@
     "vivirTitle": "Vivir",
     "volverTitle": "Volver",
     "steps": "{done} de {steps} pasos",
-    "missing": "{count, plural, one {Falta {steps}} other {Faltan {steps}}}",
+    "missing": "Falta {steps}",
     "missing_asignaturas": "revisar las asignaturas",
     "missing_analisis": "el análisis",
     "missing_terminar_analisis": "que termine el análisis",

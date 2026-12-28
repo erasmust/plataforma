@@ -15,10 +15,7 @@ async function Detail({ phase }: { phase: Phase }) {
           {t("steps", { done: phase.done, steps: phase.steps })}
           {missing.length > 0 ? (
             <span className="block">
-              {t("missing", {
-                steps: formatCourseList(missing),
-                count: missing.length,
-              })}
+              {t("missing", { steps: formatCourseList(missing) })}
             </span>
           ) : null}
         </>
