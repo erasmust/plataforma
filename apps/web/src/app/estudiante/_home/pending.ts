@@ -37,6 +37,7 @@ export function pendingCourses(
   if (focus?.analysis?.status !== "completed" || focus.analysis.isPartial)
     return [];
   const { totals } = focus;
+  if (focus.repeatable) return [];
   const courses = home.origin?.courses ?? [];
   if (courses.some((c) => c.outsidePlan)) return [];
   const guideMissing = courses.some((c) => c.editionId === null);

@@ -60,10 +60,15 @@ export type NoFigure = "sistemas_distintos";
 
 export type HomeDestination = {
   /**
-   * The analysis had no guide of the destination to read, by its own doubts:
-   * nothing it lacks can be called «sin candidata».
+   * The analysis had no guide of the destination to compare with, and there
+   * is still none: nothing can be checked, and repeating it changes nothing.
    */
   unread?: true;
+  /**
+   * There are guides it did not read, published since: only a new analysis
+   * says something of them, whatever else is missing.
+   */
+  repeatable?: true;
   institutionId: string;
   code: string;
   name: string;

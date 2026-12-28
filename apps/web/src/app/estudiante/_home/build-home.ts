@@ -329,6 +329,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     originSystem && originCredits.length === originCourses.length
       ? sum(originCredits)
       : null;
+  const originGuidesMissing = originCourses.some((c) => c.editionId === null);
   const comparableWithToday = (analysis: Analysis) => {
     const proven = sources.provenTotals?.get(analysis.id);
     return (
@@ -397,9 +398,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     const inst = institutionById.get(id);
     const analysis = latest.get(id) ?? null;
     const coverage = screeningById.get(id)?.coverage.status ?? null;
-    const unread = isReadable(analysis) && withoutDestinationGuides(analysis);
-    // Its guides were published later: only a new analysis can read them.
-    const guidesSince = unread && coverage !== null && coverage !== "sin_guias";
+    const noGuides = isReadable(analysis) && withoutDestinationGuides(analysis);
+    const repeatable =
+      noGuides && coverage !== null && coverage !== "sin_guias";
     let totals: HomeDestination["totals"] = null;
     if (isReadable(analysis)) {
       const byStatus = (status: Block["status"]) =>
@@ -416,9 +417,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
               : [],
           ),
         );
-      const comparable = !guidesSince && comparableWithToday(analysis);
+      const comparable = !repeatable && comparableWithToday(analysis);
       const noFigure =
-        comparable || guidesSince ? undefined : noFigureOf(analysis);
+        comparable || repeatable ? undefined : noFigureOf(analysis);
       totals = {
         recomendada: byStatus("recomendada"),
         condicional: byStatus("condicional"),
@@ -433,13 +434,19 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         ...(noFigure ? { noFigure } : {}),
       };
     }
+    const unread =
+      noGuides &&
+      !repeatable &&
+      !(context && isOutdated(analysis, context)) &&
+      (totals?.comparable || totals?.noFigure || originGuidesMissing);
     return {
       institutionId: id,
       code: inst?.code ?? "",
       name: inst?.name ?? "",
       country: inst?.country ?? "",
       coverage,
-      ...(unread ? { unread } : {}),
+      ...(unread ? { unread: true } : {}),
+      ...(repeatable ? { repeatable } : {}),
       analysis: analysis
         ? {
             id: analysis.id,
@@ -582,7 +589,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       destinationId: focusDestination,
       courseId: focusCourse,
       cell: cell.kind,
-      ...(focus?.unread ? { unread: true } : {}),
+      ...(focusAnalysis && withoutDestinationGuides(focusAnalysis)
+        ? { unread: true }
+        : {}),
       blockId: cell.kind === "anterior" ? cell.blockId : null,
       blockIndex: null,
       status: null,
@@ -737,7 +746,8 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusOutdated:
       !!context && !!focusAnalysis && isOutdated(focusAnalysis, context),
     focusUnproven: !focus?.totals?.comparable && !focus?.totals?.noFigure,
-    originGuidesMissing: originCourses.some((c) => c.editionId === null),
+    focusRepeatable: focus?.repeatable ?? false,
+    originGuidesMissing,
     focusUnread: focus?.unread ?? false,
     coursesOutsidePlan: originCourses.some((c) => c.outsidePlan),
     pending: pendingCourses({
@@ -856,6 +866,8 @@ export function decideNextStep(input: {
   focusOutdated: boolean;
   /** Its credits cannot be compared with today's, for no known reason. */
   focusUnproven: boolean;
+  /** There are published guides it did not read. */
+  focusRepeatable: boolean;
   /** Without them analysing again would not make it comparable. */
   originGuidesMissing: boolean;
   /** It had no guide of the destination either: there is nothing to join. */
@@ -884,9 +896,14 @@ export function decideNextStep(input: {
         ...(input.focusOutdated ? { outdated: true } : {}),
       }
     );
-  if (input.focusOutdated && input.originGuidesMissing)
+  if (
+    input.focusOutdated &&
+    input.originGuidesMissing &&
+    !input.focusRepeatable
+  )
     return { rule: "falta_guia", destinationId };
   if (
+    input.focusRepeatable ||
     input.focusOutdated ||
     (input.focusUnproven && !input.originGuidesMissing)
   )

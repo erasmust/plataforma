@@ -114,7 +114,7 @@ export function headlineFor(home: StudentHome): Headline {
     return { kind: "fallido", destination };
 
   const needsReview = analysis.status === "needs_review";
-  if (focus.unread && (focus.totals.comparable || focus.totals.noFigure))
+  if (focus.unread)
     return { kind: "sin_guias_destino", destination, needsReview };
   if (focus.totals.noFigure)
     return {
@@ -124,7 +124,7 @@ export function headlineFor(home: StudentHome): Headline {
       needsReview,
     };
   if (!focus.totals.comparable) {
-    return hasMissingGuides(home)
+    return hasMissingGuides(home) && !focus.repeatable
       ? { kind: "sin_guias", destination, courses: missingGuideTitles(home) }
       : { kind: "sin_comparar", destination };
   }

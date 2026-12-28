@@ -4,6 +4,7 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../messages/es.json";
 import { buildStudentHome, type HomeSources } from "./build-home";
+import { balanceFor } from "./destinations";
 import { headlineFor, nextStepView } from "./hero";
 import { evidenceView } from "./matrix";
 import { type MissingStep, phasesOf } from "./phases";
@@ -282,6 +283,28 @@ describe("an analysis without any guide of the destination", () => {
       expect(todoItems(h)).toEqual([]);
     });
 
+  it("says the same when a chosen course has no guide either", () => {
+    const originEditions = [edition("est"), edition("red")];
+    const still = home({
+      analyses: [unread()],
+      originEditions,
+      screening: screening("sin_guias"),
+    });
+    expect(headlineFor(still).kind).toBe("sin_guias_destino");
+    expect(still.nextStep.rule).toBe("sin_guias_destino");
+    expect(missing(still)?.[0]).toBe("guias_destino");
+
+    const since = home({
+      analyses: [unread()],
+      originEditions,
+      screening: screening("disponible"),
+    });
+    expect(headlineFor(since).kind).toBe("sin_comparar");
+    expect(balanceFor(since)?.kind).toBe("sin_comparar");
+    expect(since.nextStep.rule).toBe("repetir_analisis");
+    expect(missing(since)?.[0]).toBe("repetir_analisis");
+  });
+
   it("is repeated once the guides are published", () => {
     const h = home({
       analyses: [unread()],
@@ -500,6 +523,20 @@ describe("every state of the destination in focus", () => {
       ...of([], noGuides),
       screening: screening("disponible"),
     },
+    "no destination guides, nor one of a course": {
+      ...of([], noGuides),
+      ...withoutGuide,
+    },
+    "no destination guides, published since, nor one of a course": {
+      ...of([], noGuides),
+      ...withoutGuide,
+      screening: screening("disponible"),
+    },
+    "no destination guides, published since, older, nor one of a course": {
+      ...of([], { ...noGuides, ...older }),
+      ...withoutGuide,
+      screening: screening("disponible"),
+    },
     "no destination guides nor AI": of([], { ...noGuides, isPartial: true }),
     changed: of(full, { status: "needs_review" }),
     "changed, without the AI": of(full, {
@@ -553,6 +590,12 @@ describe("every state of the destination in focus", () => {
     saved: SAVED_AFTER,
   };
 
+  /** What the headline has to say for the steps that only it explains. */
+  const HEADLINE: Partial<Record<StudentHome["nextStep"]["rule"], string>> = {
+    repetir_analisis: "sin_comparar",
+    falta_guia: "sin_guias",
+    sin_guias_destino: "sin_guias_destino",
+  };
   /** What the phases have to miss for each step of the button. */
   const MISSING: Partial<
     Record<StudentHome["nextStep"]["rule"], (steps: MissingStep[]) => boolean>
@@ -601,6 +644,7 @@ describe("every state of the destination in focus", () => {
             steps,
             agree: true,
           });
+          if (HEADLINE[rule]) expect(headlineFor(h).kind).toBe(HEADLINE[rule]);
           if (steps.length === 0) expect(rule).toBe("propuesta_al_dia");
 
           // Nothing is said twice, nor asked when the phases give it as done.

@@ -110,14 +110,15 @@ function metricOf(
     return { kind: "analizando" };
   if (a.status === "failed" || !d.totals) return { kind: "fallido" };
   // Same order as the headline and the balance of the destination.
-  if (d.unread && (d.totals.comparable || d.totals.noFigure))
-    return { kind: "sin_guias_destino" };
+  if (d.unread) return { kind: "sin_guias_destino" };
   if (d.totals.noFigure)
     return a.isPartial
       ? { kind: "parcial" }
       : { kind: d.totals.noFigure, review: a.status === "needs_review" };
   if (!d.totals.comparable)
-    return { kind: missingGuides ? "sin_guias" : "sin_comparar" };
+    return {
+      kind: missingGuides && !d.repeatable ? "sin_guias" : "sin_comparar",
+    };
   if (a.isPartial) return { kind: "parcial" };
   const review = a.status === "needs_review";
   if (withoutCandidates(d.totals)) return { kind: "sin_candidatas", review };
@@ -300,7 +301,7 @@ export function balanceFor(home: StudentHome): Balance | null {
   const engineHref = `/estudiante/analisis/${a.id}`;
   if (t.noFigure) return { kind: t.noFigure, destination, engineHref };
   if (!t.comparable) {
-    return hasMissingGuides(home)
+    return hasMissingGuides(home) && !focus.repeatable
       ? {
           kind: "sin_guias",
           destination,
