@@ -80,7 +80,7 @@ export function WelcomeTicket({
   // The usual system goes without its name; any other, or several, with it.
   const named = credits?.breakdown.some((entry) => entry.system !== "ECTS");
   const unchecked = (
-    <span className="text-sm font-normal tracking-normal">
+    <span className="block text-sm leading-tight font-normal tracking-normal">
       {t("ticketChecking")}
     </span>
   );

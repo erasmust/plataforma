@@ -563,14 +563,14 @@ export function WelcomeForm({
               <Button
                 type="submit"
                 disabled={submitting || checking || !hydrated}
-                className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg font-bold lg:h-[54px]"
+                className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg leading-tight font-bold whitespace-normal lg:h-[54px]"
               >
                 {submitLabel}
                 <Icon
                   name="arrow"
                   size={18}
                   strokeWidth={2.2}
-                  className="transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+                  className="shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
                 />
               </Button>
             </div>

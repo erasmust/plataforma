@@ -507,6 +507,18 @@ test("while the courses are not checked again, the ticket does not count them", 
     "Si guardas ahora, tu perfil quedará sin la asignatura que habías elegido",
   );
   await expect(button(page, "Guardar sin asignaturas")).toBeEnabled();
+  // The longest button of the welcome also fits on a phone.
+  const viewport = page.viewportSize();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page
+        .locator("main form")
+        .evaluate((form) => form.scrollWidth - form.clientWidth),
+      `${width} px`,
+    ).toBeLessThanOrEqual(0);
+  }
+  if (viewport) await page.setViewportSize(viewport);
   await expect(button(page, "Lo haré luego")).toHaveCount(0);
 
   // While they load again there is nothing to save yet.
