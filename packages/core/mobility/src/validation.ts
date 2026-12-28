@@ -217,6 +217,14 @@ export function containsForbiddenAcademicStatusTerm(text: string): boolean {
   return FORBIDDEN_ACADEMIC_STATUS_RE.test(normalized);
 }
 
+/** The words of a text that have one of those terms, as they are written. */
+export function forbiddenAcademicStatusWords(text: string): string[] {
+  return text
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+    .split(/[\s\p{P}]+/u)
+    .filter(containsForbiddenAcademicStatusTerm);
+}
+
 function safeProposalText(maxLength: number) {
   return text()
     .trim()

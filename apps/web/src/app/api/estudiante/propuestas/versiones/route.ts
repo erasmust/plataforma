@@ -109,7 +109,11 @@ export const POST = pageWrite(async (request, actor) => {
         currentRevision: result.currentRevision,
       });
     }
-    return jsonError(result.error, statusForError(result.error));
+    return jsonError(
+      result.error,
+      statusForError(result.error),
+      result.words ? { words: result.words } : {},
+    );
   }
   return Response.json(
     { version: result.version, created: result.created },

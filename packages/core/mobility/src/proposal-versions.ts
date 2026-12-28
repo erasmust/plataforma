@@ -32,6 +32,7 @@ import { proposalDraft, proposalVersion, studentContext } from "./schema.ts";
 import {
   containsForbiddenAcademicStatusTerm,
   draftIdSchema,
+  forbiddenAcademicStatusWords,
   ownerUserIdSchema,
   proposalVersionSaveInput,
   versionIdSchema,
@@ -65,6 +66,8 @@ export type SaveProposalVersionResult =
         | "too_large";
       /** Only when the draft is not at the revision the student has seen. */
       currentRevision?: number;
+      /** Only with `forbidden_wording`: what the student wrote. */
+      words?: string[];
     };
 
 function toSnapshotInstitution(row: {
@@ -528,7 +531,12 @@ export async function saveProposalVersion(
         ...draft.doubts.map((doubt) => doubt.text),
       ];
       if (written.some(containsForbiddenAcademicStatusTerm)) {
-        return { ok: false, error: "forbidden_wording" };
+        const words = written.flatMap(forbiddenAcademicStatusWords);
+        return {
+          ok: false,
+          error: "forbidden_wording",
+          words: [...new Set(words)],
+        };
       }
 
       const [latestVersion] = await tx

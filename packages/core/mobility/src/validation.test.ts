@@ -4,6 +4,7 @@ import {
   destinationInterestAddInput,
   destinationInterestUpdateInput,
   draftIdSchema,
+  forbiddenAcademicStatusWords,
   interestIdSchema,
   ownerUserIdSchema,
   proposalDraftSaveInput,
@@ -472,6 +473,15 @@ describe("proposal draft and version validation (I2-10)", () => {
         "Propuesta orientativa recomendada en revisión de coordinación",
       ),
     ).toBe(false);
+  });
+
+  it("names the forbidden words as the student wrote them", () => {
+    expect(
+      forbiddenAcademicStatusWords(
+        "¿Está Aprobada? Redes (conval\u0131dada), re\u00adconocido y por revisar",
+      ),
+    ).toEqual(["Aprobada", "conval\u0131dada", "reconocido"]);
+    expect(forbiddenAcademicStatusWords("Propuesta por revisar")).toEqual([]);
   });
 
   it("rejects float, zero, negative or malformed credits and duplicate block/doubt IDs", () => {

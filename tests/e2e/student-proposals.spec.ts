@@ -377,6 +377,7 @@ test("an old draft with a forbidden word says what to change before saving a ver
   await save.click();
   const refusal = page.getByText(/^No se ha guardado la versión porque/);
   await expect(refusal).toContainText("eso lo decide tu universidad");
+  await expect(refusal).toContainText("aparece «conval\u0131dada»");
   await expect(page.getByText(/Inténtalo de nuevo/)).toHaveCount(0);
   await retitle("Materia por revisar");
   await expect(refusal).toHaveCount(0);
