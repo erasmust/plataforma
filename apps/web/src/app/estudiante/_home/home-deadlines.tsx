@@ -61,7 +61,7 @@ async function Deadline({ d }: { d: DeadlineView }) {
           </span>
         ) : null}
         <details className="group text-xs text-muted-foreground">
-          <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6 [&::-webkit-details-marker]:hidden">
             <svg
               width="10"
               height="10"

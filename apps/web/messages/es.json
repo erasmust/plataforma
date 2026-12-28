@@ -543,6 +543,7 @@
     "title": "Tus destinos guardados",
     "compare": "Comparar tus finalistas",
     "seeSaved": "Ver tus guardados",
+    "seeAll": "Ver los {count} guardados",
     "finalistIn": "Finalista · {country}",
     "add": "Añadir un destino",
     "credits": "<strong>{recommended}</strong> de {total} recomendados",
