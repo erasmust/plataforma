@@ -581,6 +581,7 @@ describe("student writes while the account is deleted (S-07, S-17)", () => {
       if (!saved.ok) throw new Error(saved.error);
       const version = await saveProposalVersion(student.actor, saved.draft.id, {
         idempotencyKey: randomUUID(),
+        expectedRevision: 1,
       });
       if (!version.ok) throw new Error(version.error);
       return { ...student, versionId: version.version.id };

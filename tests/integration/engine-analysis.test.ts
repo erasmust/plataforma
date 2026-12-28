@@ -1371,9 +1371,9 @@ async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
 
 it("rejects a request without chosen origin courses and creates nothing", async () => {
   const { suffix, profile, input } = await seedSingleAnalysisPair();
-  const student = makeActor(`synthetic-no-courses-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-no-courses-${suffix}`, [makeMembership("student")]),
+  );
   const saved = await saveStudentContext(
     student,
     { ...profile, originCourseIds: [] },
