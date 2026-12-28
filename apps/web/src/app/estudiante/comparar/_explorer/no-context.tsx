@@ -19,7 +19,7 @@ export async function NoContext({ title }: { title: string }) {
         <p className="text-pretty text-ink-2">{t("noContextBody")}</p>
         <Link
           href="/estudiante/contexto"
-          className={`${buttonClass} ${primaryButton} md:min-h-11`}
+          className={`${buttonClass} ${primaryButton} md:pointer-fine:min-h-11`}
         >
           {t("configureContextLink")}
         </Link>

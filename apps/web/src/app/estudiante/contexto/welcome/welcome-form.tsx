@@ -574,7 +574,7 @@ export function WelcomeForm({
               <Button
                 type="submit"
                 disabled={submitting || checking || !hydrated}
-                className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg leading-tight font-bold whitespace-normal lg:h-[54px]"
+                className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg leading-tight font-bold whitespace-normal lg:pointer-fine:h-[54px]"
               >
                 {submitLabel}
                 <Icon

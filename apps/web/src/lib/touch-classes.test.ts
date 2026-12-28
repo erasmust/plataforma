@@ -25,4 +25,17 @@ describe("touch targets", () => {
       );
     expect(wrong).toEqual([]);
   });
+
+  // The base of the buttons shrinks with `pointer-fine`: a height of the same
+  // breakpoint without it no longer replaces that one.
+  test("a button that asks for its own height says it for a mouse too", () => {
+    const wrong = readdirSync(SRC, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .filter((file) =>
+        /<Button\b[^>]*?className="[^"]*(?<![\w-])(?:md|lg):h-|\$\{buttonClass\}[^`]*(?<![\w-])(?:md|lg):min-h-/s.test(
+          readFileSync(join(SRC, file), "utf8"),
+        ),
+      );
+    expect(wrong).toEqual([]);
+  });
 });
