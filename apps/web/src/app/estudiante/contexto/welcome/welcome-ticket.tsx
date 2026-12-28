@@ -130,13 +130,11 @@ export function WelcomeTicket({
               ?
             </span>
           </div>
-          <p className="mt-1.5 mb-3.5 flex justify-between gap-4 text-xs text-muted-foreground">
-            <span className="min-w-0 wrap-anywhere">
+          <p className="mt-1.5 mb-3.5 grid grid-cols-[minmax(min-content,1fr)_auto] gap-4 text-xs text-muted-foreground">
+            <span className="wrap-break-word">
               {institution?.name ?? t("ticketInstitution")}
             </span>
-            <span className="shrink-0 text-right">
-              {t("ticketDestination")}
-            </span>
+            <span className="text-right">{t("ticketDestination")}</span>
           </p>
           <dl className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-[18px] gap-y-2.5">
             <Field label={t("ticketDegree")} value={degree?.name ?? ""} wide />

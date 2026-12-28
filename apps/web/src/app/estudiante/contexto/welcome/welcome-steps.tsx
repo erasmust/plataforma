@@ -345,7 +345,7 @@ export function WhenStep({
           }
         >
           <legend className="sr-only">{t("periodLegend")}</legend>
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+          <div className="grid gap-2 min-[360px]:grid-cols-3 sm:gap-2.5">
             {MOBILITY_PERIODS.map((value) => (
               <label
                 key={value}

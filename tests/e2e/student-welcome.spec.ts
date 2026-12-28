@@ -733,3 +733,34 @@ test("a second click on «Continuar» does not answer the next screen", async ({
   await expect(page).toHaveURL(/perfil=guardado$/);
   expect(saves).toHaveLength(1);
 });
+
+test("nothing is cut on a 320 px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Segundo semestre" }).check();
+  await checkScreen(page);
+  const cut = await page
+    .locator('label:has(input[name="period"])')
+    .evaluateAll((cards) =>
+      cards
+        .filter((card) => card.scrollWidth > card.clientWidth)
+        .map((card) => card.textContent),
+    );
+  expect(cut).toEqual([]);
+  // No word of the ticket is split between two lines.
+  const split = await ticket(page).evaluate((root) => {
+    const words: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? "").matchAll(/\p{L}+/gu)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        if (range.getClientRects().length > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  });
+  expect(split).toEqual([]);
+});
