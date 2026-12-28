@@ -195,6 +195,30 @@ function parties(
   return { key, input, conditions };
 }
 
+it.each([null, undefined, 123])(
+  "withholds a malformed destination (%s) even when the reviewed row agrees",
+  (destinationInstitutionId) => {
+    const { key, input, conditions } = parties(uuid, "destination");
+    // Simulate malformed data entering both snapshots at runtime.
+    for (const row of input.offers)
+      Object.assign(row, { destinationInstitutionId });
+    for (const entry of conditions.reviews)
+      Object.assign(entry.offer, { destinationInstitutionId });
+    const verify = createOfferConditionsVerifier(
+      conditions.reviews,
+      conditions.captures,
+    );
+    expect(verify(key, input)).toMatchObject({
+      status: "not_analyzed",
+      reason: "invalid_condition_identity",
+    });
+    expect(createSavedOfferConditions(conditions)(key, input)).toMatchObject({
+      status: "not_analyzed",
+      reason: "scope_mismatch",
+    });
+  },
+);
+
 it.each([
   [uuid, uuid.toUpperCase()],
   [uuid.toUpperCase(), uuid],

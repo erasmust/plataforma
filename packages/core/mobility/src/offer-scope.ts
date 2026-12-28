@@ -43,6 +43,7 @@ export function sameOfferInstitution({
   return (
     originInstitutionId === destinationInstitutionId ||
     (institutionUuid.safeParse(originInstitutionId).success &&
+      institutionUuid.safeParse(destinationInstitutionId).success &&
       originInstitutionId.toLowerCase() ===
         destinationInstitutionId.toLowerCase())
   );
