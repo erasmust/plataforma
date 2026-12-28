@@ -1564,6 +1564,7 @@
     "balanceLabel": "Balance de la propuesta para {destination}",
     "state": "{kind, select, sin_versiones {Borrador · sin versiones guardadas} sin_guardar {Borrador · cambios sin guardar como versión} other {Borrador · guardado como v{number}}}",
     "basedOn": "Basado en la v{number}.",
+    "statusesChanged": "Ha cambiado el estado de algún bloque desde la v{number}. Guarda otra versión para que el PDF lo recoja.",
     "origin": "Aquí",
     "destination": "En destino",
     "difference": "Diferencia",

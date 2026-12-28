@@ -134,7 +134,9 @@ export async function ProposalSummary({
         </span>
         {frame.state.kind === "sin_guardar" ? (
           <span className="block text-muted-foreground">
-            {t("basedOn", { number: frame.state.base })}
+            {t(frame.state.onlyStatuses ? "statusesChanged" : "basedOn", {
+              number: frame.state.base,
+            })}
           </span>
         ) : null}
       </p>

@@ -40,7 +40,14 @@ export function SaveVersionButton({
   const router = useRouter();
   const dirty = useDraftDirty();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const current = attempt?.revision === revision ? attempt : null;
+  // A version of this same revision that no longer says what the draft does is
+  // an attempt of the past: the next one is another version, with its own key.
+  const past =
+    attempt?.kind === "saved" &&
+    unchangedSince === null &&
+    lastVersion !== null &&
+    lastVersion.number >= attempt.number;
+  const current = attempt?.revision === revision && !past ? attempt : null;
   const pending = attempt?.kind === "pending";
 
   // Refresh only from the mounted draft. A late response after navigation
