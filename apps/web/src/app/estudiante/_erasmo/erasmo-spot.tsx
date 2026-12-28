@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
-import { hideErasmo, pointAt, showErasmo, spotLost, useErasmo } from "./store";
+import { pointAt, showErasmo, spotLost, useErasmo } from "./store";
 
 /** The page of the step may still be loading its data. */
 const WAIT_MS = 8_000;
@@ -75,14 +75,6 @@ export function ErasmoSpot() {
       frame = requestAnimationFrame(follow);
     }
     function arrive(el: HTMLElement) {
-      // The column over the edge of the page may cover what it points at.
-      const panel = document.querySelector<HTMLElement>("[data-erasmo-panel]");
-      if (
-        panel &&
-        getComputedStyle(panel).position === "fixed" &&
-        el.getBoundingClientRect().right > panel.getBoundingClientRect().left
-      )
-        hideErasmo(true);
       el.scrollIntoView({
         block: el.offsetHeight > window.innerHeight * 0.6 ? "start" : "center",
       });

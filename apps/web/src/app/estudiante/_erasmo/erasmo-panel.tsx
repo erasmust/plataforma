@@ -45,8 +45,12 @@ const TOOL = cn(
   "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-stone hover:text-foreground lg:size-9",
   FOCUS,
 );
-/** From here Erasmo is a column; below it, a sheet over the whole page. */
-const WIDE = "(width >= 64rem)";
+/**
+ * From here Erasmo is a column with its own space. Below it would cover the
+ * page while leaving it active, so it is a dialog: beside the page from 64rem
+ * and over all of it on phones.
+ */
+const WIDE = "(width >= 80rem)";
 
 function useWide(): boolean {
   const subscribe = useCallback((onChange: () => void) => {
@@ -407,7 +411,7 @@ function Announcer() {
 
 /**
  * Erasmo beside the page: a column that takes its own space on wide screens,
- * over the edge of the page where it does not fit, and a sheet on phones. Only
+ * a dialog at the edge where it does not fit, and a sheet on phones. Only
  * the student frame draws it, so visitors never get it; the welcome hides it.
  */
 export function ErasmoPanel({ accountId }: { accountId: string }) {
@@ -476,18 +480,23 @@ export function ErasmoPanel({ accountId }: { accountId: string }) {
               if (event.key === "Escape" && !event.defaultPrevented)
                 hideErasmo();
             }}
-            className="fixed inset-y-0 right-0 z-30 flex w-[372px] shrink-0 flex-col border-l bg-background shadow-[0_16px_44px_rgb(20_24_28/0.18)] xl:sticky xl:top-0 xl:h-dvh xl:shadow-none"
+            className="sticky top-0 z-30 flex h-dvh w-[372px] shrink-0 flex-col border-l bg-background"
           >
             <Conversation wide />
           </aside>
         ) : null
       ) : (
+        // biome-ignore lint/a11y/useKeyWithClickEvents: only the backdrop click; Escape closes the native dialog.
         <dialog
           ref={sheet}
           aria-label={label}
           data-erasmo-panel=""
           onClose={() => hideErasmo()}
-          className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-background p-0 text-foreground open:flex"
+          className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-background p-0 text-foreground open:flex lg:ml-auto lg:w-[372px] lg:border-l"
+          // Outside it there is only the page behind.
+          onClick={(event) => {
+            if (event.target === event.currentTarget) hideErasmo();
+          }}
         >
           {open ? <Conversation wide={false} /> : null}
         </dialog>

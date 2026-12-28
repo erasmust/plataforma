@@ -104,7 +104,7 @@ async function HomeContent({
           coursesCleared={coursesCleared}
         />
       ) : (
-        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px]">
+        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px] beside-erasmo:grid-cols-1 beside-erasmo:grid-rows-none">
           <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-4 pb-5 sm:px-5 sm:pt-[22px] @min-[1000px]/home:px-7">
             {coursesSaved ? (
               <Alert role="status">
@@ -126,7 +126,7 @@ async function HomeContent({
             <HomeActivity home={home} />
             <HomeEvidence home={home} now={now} />
           </div>
-          <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] lg:pb-10">
+          <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] beside-erasmo:row-span-1 beside-erasmo:grid-cols-2 beside-erasmo:border-t beside-erasmo:border-l-0 lg:pb-10">
             <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />
             <HomeDeadlines home={home} />
             <HomeProposal home={home} />

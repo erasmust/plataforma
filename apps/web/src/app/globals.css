@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* With the column of Erasmo open there is no room for another beside it. */
+@custom-variant beside-erasmo {
+  @media (width < 96rem) {
+    .group\/frame:has(aside[data-erasmo-panel]) & {
+      @slot;
+    }
+  }
+}
+
 /*
  * erasmust brand tokens (MA-06), light and dark.
  * Source of truth: brand/tokens.json. Change both together: a test compares
