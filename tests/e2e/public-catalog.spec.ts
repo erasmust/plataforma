@@ -35,7 +35,8 @@ test("the student menu goes on the next page once the session ends in another ta
   const studentLinks = page.locator('a[href^="/estudiante"]');
   await expect(menu).toBeVisible();
   const other = await page.context().newPage();
-  await other.goto("/estudiante");
+  // The welcome of a new account has no menu; the other pages keep it.
+  await other.goto("/estudiante/plazos");
   await other.getByRole("button", { name: /^Tu cuenta/ }).click();
   await other.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(other).toHaveURL("/entrar");
