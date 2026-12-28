@@ -195,6 +195,40 @@ test("undoing can still be done after the session comes back", async ({
   await expect(saved).toHaveCount(before);
 });
 
+test("a removal cut off by the end of the session is not left without a word", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/comparar/guardados");
+  const remove = main(page)
+    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .first();
+  // It is done, but the session ends before its answer arrives.
+  const sent = Promise.withResolvers<void>();
+  await page.route("**/api/estudiante/destinos/*", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    await route.fetch();
+    sent.resolve();
+  });
+  await remove.click();
+  await sent.promise;
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  // Another change is the one that learns of it.
+  await main(page)
+    .getByRole("button", { name: "Quitar de finalistas" })
+    .last()
+    .click();
+  await expectHidden(page);
+  await page.context().addCookies(cookies);
+  await page.unroute("**/api/estudiante/destinos/*");
+  await resume(page).click();
+  await expect(main(page)).toBeVisible();
+  await expect(
+    page.getByText(/^No hemos podido confirmar si .+ sigue en tus guardados/),
+  ).toBeVisible();
+});
+
 test("an edited draft keeps its text for the same account", async ({
   page,
 }) => {

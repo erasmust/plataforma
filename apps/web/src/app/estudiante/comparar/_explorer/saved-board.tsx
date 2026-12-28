@@ -73,7 +73,10 @@ export function useBoard(): Board {
 const SIGNED_OUT = "unauthenticated";
 /** What was saved of a destination; a deletion answers with it. */
 type Kept = Pick<SavedItem, "offerId" | "priority" | "notes">;
-type Answer = { ok: true; interest?: Kept } | { ok: false; error: string };
+type Answer =
+  | { ok: true; interest?: Kept }
+  /** `lost`: it was sent, and nothing says whether it was done. */
+  | { ok: false; error: string; lost?: true };
 
 async function send(
   url: string,
@@ -107,7 +110,8 @@ async function send(
     } | null;
     return { ok: false, error: String(answer?.error ?? response.status) };
   } catch {
-    return { ok: false, error: isSessionEnded() ? SIGNED_OUT : "network" };
+    const error = isSessionEnded() ? SIGNED_OUT : "network";
+    return { ok: false, error, lost: true };
   }
 }
 
@@ -327,7 +331,7 @@ export function SavedBoard({
         async () => {
           const answer = await send(`${API}/${item.interestId}`, "DELETE");
           // The answer got lost, which does not say whether it was done.
-          return !answer.ok && answer.error === "network"
+          return !answer.ok && answer.lost
             ? { ok: false, error: "unsure" }
             : answer;
         },
