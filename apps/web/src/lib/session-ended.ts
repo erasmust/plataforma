@@ -14,10 +14,16 @@ export type Interruption =
   { reason: "ended"; returnTo: string } | { reason: "otherAccount" };
 
 let interruption: Interruption | null = null;
+let pending = new AbortController();
 const listeners = new Set<() => void>();
 
 function set(value: Interruption | null) {
   interruption = value;
+  if (value) {
+    const dropped = pending;
+    pending = new AbortController();
+    dropped.abort();
+  }
   for (const listener of listeners) listener();
 }
 
@@ -51,7 +57,12 @@ export function isSessionEnded(): boolean {
   return interruption !== null;
 }
 
-/** Only after checking with the server that the same account is signed in. */
+/** Aborted when the session that is open now ends. */
+export function untilInterrupted(): AbortSignal {
+  return pending.signal;
+}
+
+/** Only once the server has drawn the page again for the same account. */
 export function restoreSession(): void {
   if (interruption) set(null);
 }

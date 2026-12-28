@@ -40,6 +40,8 @@ export function HomeAnalysisWatcher({
     async function check() {
       if (!document.hidden && !isSessionEnded()) {
         for (const w of watched) {
+          // It may have ended while the one before was on its way.
+          if (isSessionEnded()) break;
           try {
             const response = await accountFetch(
               `/api/estudiante/analisis/${encodeURIComponent(w.analysisId)}`,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { accountFetch, setPageAccount } from "./account-fetch";
 import { PAGE_ACCOUNT_HEADER } from "./page-account";
+import { reportSessionEnded, restoreSession } from "./session-ended";
 
 beforeEach(() =>
   vi.stubGlobal("window", {
@@ -9,6 +10,7 @@ beforeEach(() =>
 );
 afterEach(() => {
   setPageAccount(null);
+  restoreSession();
   vi.unstubAllGlobals();
 });
 
@@ -26,3 +28,37 @@ it("names the account of the page and keeps the other headers", async () => {
   expect(sent().get(PAGE_ACCOUNT_HEADER)).toBe("a");
   expect(sent().get("content-type")).toBe("text/plain");
 });
+
+it.each([401, 412])(
+  "drops what was on its way when a %i arrives, and nothing sent later",
+  async (status) => {
+    let finish = () => {};
+    // As the browser does: the signal also cuts a body that is being read.
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init.signal?.addEventListener("abort", () =>
+            controller.error(new DOMException("", "AbortError")),
+          );
+          finish = () => {
+            controller.enqueue(new TextEncoder().encode("{}"));
+            controller.close();
+          };
+        },
+      });
+      return new Response(body);
+    });
+    const early = await accountFetch("/api/x");
+    const own = new AbortController();
+    const other = await accountFetch("/api/x", { signal: own.signal });
+    expect(reportSessionEnded({ status })).toBe(true);
+    await expect(early.json()).rejects.toThrow();
+    await expect(other.json()).rejects.toThrow();
+
+    // Checking the session has to work meanwhile, and so has the page after.
+    const later = await accountFetch("/api/x");
+    restoreSession();
+    finish();
+    expect(await later.json()).toEqual({});
+  },
+);
