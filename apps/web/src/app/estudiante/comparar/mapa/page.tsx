@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../../lib/access";
+import { countryName } from "../../_home/country";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
@@ -268,9 +269,12 @@ async function MapScreen({
     c.title || c.code || t("course");
 
   return (
-    <div className="flex flex-col bg-surface lg:grid lg:h-dvh lg:grid-cols-[minmax(360px,0.72fr)_minmax(0,1fr)]">
-      <div className="contents lg:block lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
-        <header className="order-0 px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
+    // The map is between the filters and the list, as seen on a phone, so the
+    // keyboard follows the same order; from 1024 px it stays on the right, out
+    // of the column that scrolls.
+    <div className="bg-surface lg:relative lg:h-dvh">
+      <div className="lg:h-full lg:w-[max(360px,42%)] lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
+        <header className="px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
           <h1
             tabIndex={-1}
             className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -379,7 +383,42 @@ async function MapScreen({
           ) : null}
         </header>
 
-        <div className="order-2 px-4 pt-5 pb-28 sm:px-7 lg:p-0">
+        <MapPane
+          // Other countries on the map, another frame.
+          key={map.countries.map((c) => c.code).join()}
+          closeHref={href()}
+          className="h-[56dvh] min-h-[340px] lg:absolute lg:inset-y-0 lg:right-0 lg:left-[max(360px,42%)] lg:h-full"
+          pins={map.countries.map((c) => ({
+            code: c.code,
+            name: c.name,
+            count: c.destinations.length,
+            status: c.status,
+            statuses: statusCounts(c),
+            x: c.x,
+            y: c.y,
+            href: c.code === open?.code ? href() : href({ country: c.code }),
+          }))}
+          origin={origin ? { ...origin, name: countryName(origin.code) } : null}
+          frame={mapFrame([...map.countries, ...(origin ? [origin] : [])])}
+          selected={open?.code ?? null}
+          legend={
+            <ul
+              aria-label={t("legend")}
+              className="flex flex-wrap gap-x-3 gap-y-0.5 rounded-[8px] bg-surface/95 px-2.5 py-1.5 text-xs lg:gap-x-4 lg:px-3 lg:py-2 lg:text-[13px] text-muted-foreground"
+            >
+              {MAP_STATUSES.map((status) => (
+                <li key={status} className="flex items-center gap-1.5">
+                  <Dot status={status} />
+                  {t("status", { status })}
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          {open ? <CountryCard country={open} closeHref={href()} /> : null}
+        </MapPane>
+
+        <div className="px-4 pt-5 pb-28 sm:px-7 lg:p-0">
           {map.destinations.length ? (
             <ul
               aria-label={t("listLabel")}
@@ -425,43 +464,6 @@ async function MapScreen({
           </div>
         </div>
       </div>
-
-      <MapPane
-        // Other countries on the map, another frame.
-        key={map.countries.map((c) => c.code).join()}
-        closeHref={href()}
-        className="order-1 h-[56dvh] min-h-[340px] lg:h-full"
-        pins={map.countries.map((c) => ({
-          code: c.code,
-          name: c.name,
-          count: c.destinations.length,
-          status: c.status,
-          statuses: statusCounts(c),
-          x: c.x,
-          y: c.y,
-          href: c.code === open?.code ? href() : href({ country: c.code }),
-        }))}
-        origin={
-          origin ? { ...origin, name: data.originCountry ?? origin.code } : null
-        }
-        frame={mapFrame([...map.countries, ...(origin ? [origin] : [])])}
-        selected={open?.code ?? null}
-        legend={
-          <ul
-            aria-label={t("legend")}
-            className="flex flex-wrap gap-x-3 gap-y-0.5 rounded-[8px] bg-surface/95 px-2.5 py-1.5 text-xs lg:gap-x-4 lg:px-3 lg:py-2 lg:text-[13px] text-muted-foreground"
-          >
-            {MAP_STATUSES.map((status) => (
-              <li key={status} className="flex items-center gap-1.5">
-                <Dot status={status} />
-                {t("status", { status })}
-              </li>
-            ))}
-          </ul>
-        }
-      >
-        {open ? <CountryCard country={open} closeHref={href()} /> : null}
-      </MapPane>
     </div>
   );
 }

@@ -1292,6 +1292,18 @@ test("the map says in which countries a course fits, with the list beside it (M7
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
   await expect(italy).toBeFocused();
+  // The keyboard goes as the page reads: the map and then its list.
+  expect(
+    await map.evaluate(
+      (el, other) =>
+        Boolean(
+          other &&
+            el.compareDocumentPosition(other) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      await list.elementHandle(),
+    ),
+  ).toBe(true);
 
   // Another course, another answer; the zoom never leaves its limits.
   await page
