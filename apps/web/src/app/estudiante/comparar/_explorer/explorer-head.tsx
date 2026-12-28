@@ -393,19 +393,23 @@ async function Answer({ view }: { view: ExplorerView }) {
   if (view.rows.length === 0) return null;
   const t = await getTranslations("StudentExplorer");
   const { withCredits, results, best } = explorerAnswer(view.rows);
-  // There are complete analyses, but the search leaves them out.
-  const elsewhere = view.analysisCoverage.completed > 0;
+  // History counts completed attempts even when their totals cannot be used.
+  const unproven =
+    results === 0 && view.rows.some((r) => r.analysis.kind === "sin_comparar");
+  const hasCompletedInHistory = view.analysisCoverage.completed > 0;
   return (
     <p className="min-w-0 flex-[1_1_22rem] text-[15px] text-pretty text-muted-foreground">
       <strong className="font-semibold text-foreground">
         {results === 0
-          ? t(elsewhere ? "answerNoneHere" : "answerNone")
+          ? unproven
+            ? t("analysisWhy", { kind: "sin_comparar" })
+            : t(hasCompletedInHistory ? "answerNoneHere" : "answerNone")
           : withCredits === 0
             ? t("answerNoCredits")
             : t("answer", { count: withCredits })}
       </strong>{" "}
       {results === 0
-        ? elsewhere
+        ? unproven || hasCompletedInHistory
           ? null
           : t("answerNoneBody")
         : best
