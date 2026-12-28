@@ -1,3 +1,5 @@
+import type { EventEmitter } from "node:events";
+import type { Socket } from "node:net";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { z } from "zod";
@@ -26,52 +28,70 @@ function logPoolError(error: unknown): void {
 }
 
 /** How long to wait for the database before giving up, in milliseconds. */
-type DatabaseWaits = {
+export type DatabaseWaits = {
   /** To get a connection, including one that the pool has in use. */
   connect: number;
-  /** For each statement. Without it, a statement may take as long as needed. */
+  /** For PostgreSQL to run each statement. Without it, as long as it needs. */
   statement?: number;
+  /** Beyond that, for its answer to arrive before the socket is cut. */
+  answer: number;
 };
 
 /** Migrations, the worker and the commands: a statement may be a long one. */
-const TASK_WAITS: DatabaseWaits = { connect: 60_000 };
+const TASK_WAITS: DatabaseWaits = { connect: 60_000, answer: 5_000 };
 /** Somebody is looking at the screen: better an error than an endless wait. */
 const REQUEST_WAITS: DatabaseWaits = {
   connect: 10_000,
   statement: 20_000,
+  answer: 5_000,
 };
-/** What the database has to cancel a statement before the socket is cut. */
-const CANCEL_GRACE = 5_000;
+
+/** What node-postgres has and its types leave out. */
+type Wire = {
+  /** PostgreSQL has answered everything it was sent. */
+  readyForQuery: boolean;
+  connection: EventEmitter & { stream: Socket };
+};
+const wireOf = (client: pg.PoolClient) => client as unknown as Wire;
 
 /**
- * PostgreSQL cancels a slow statement by itself. When it does not even answer
- * (a dead network), only this side can stop waiting: it closes the connection,
- * which rejects the statement, and frees its place in the pool.
+ * PostgreSQL cancels a slow statement by itself (`statement_timeout`). When it
+ * does not even answer, only this side can stop waiting: it cuts the socket,
+ * which rejects whatever was waiting on that connection.
+ *
+ * `query_timeout` of node-postgres does not serve here: it also counts the time
+ * a statement waits behind another one, and it leaves the connection open.
  */
-function closeSilentConnections(pool: pg.Pool, limit: number): void {
-  const inUse = new Set<pg.PoolClient>();
-  pool.on("acquire", (client) => inUse.add(client));
-  pool.on("release", (_error, client) => inUse.delete(client));
-  pool.on("connect", (client) => {
-    let timer: NodeJS.Timeout | undefined;
+function cutWhenSilent(client: pg.PoolClient, waits: DatabaseWaits): void {
+  const wire = wireOf(client);
+  let timer: NodeJS.Timeout | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  const wait = (limit: number) => {
+    stop();
+    timer = setTimeout(() => wire.connection.stream.destroy(), limit);
+    timer.unref();
+  };
+  const { statement, answer } = waits;
+  if (statement) {
     const send = client.query.bind(client) as (...args: unknown[]) => unknown;
     client.query = ((...args: unknown[]) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        // With a statement running, `end` cuts the socket without waiting.
-        void (client as unknown as pg.Client).end().catch(() => {});
-      }, limit);
-      return send(...args);
+      const sent = send(...args);
+      if (!timer && !wire.readyForQuery) wait(statement + answer);
+      return sent;
     }) as typeof client.query;
-    client.on("drain", () => clearTimeout(timer));
-    client.on("end", () => {
-      clearTimeout(timer);
-      if (!inUse.has(client)) return;
-      // A transaction that could not even begin never gives its client back.
-      client.release(true);
-      client.release = () => {};
-    });
+  }
+  // Every statement ends with this message, and the next one starts then.
+  wire.connection.on("readyForQuery", () => {
+    if (statement && !wire.readyForQuery) wait(statement + answer);
+    else stop();
   });
+  // An error is not the end of a statement until PostgreSQL is ready again.
+  wire.connection.on("errorMessage", () => wait(answer));
+  client.on("drain", stop);
+  client.on("end", stop);
 }
 
 /**
@@ -80,28 +100,60 @@ function closeSilentConnections(pool: pg.Pool, limit: number): void {
  * listener, Node treats it as an uncaught exception. The pool has already
  * discarded the broken client; the next query opens a new one.
  */
-export function createPool(connectionString: string): pg.Pool {
+export function createPool(
+  connectionString: string,
   // Next.js sets NEXT_RUNTIME in the web server and nobody else does.
-  const { connect, statement } = process.env.NEXT_RUNTIME
-    ? REQUEST_WAITS
-    : TASK_WAITS;
+  waits: DatabaseWaits = process.env.NEXT_RUNTIME ? REQUEST_WAITS : TASK_WAITS,
+): pg.Pool {
   const pool = new pg.Pool({
     connectionString,
-    connectionTimeoutMillis: connect,
-    statement_timeout: statement,
+    connectionTimeoutMillis: waits.connect,
+    statement_timeout: waits.statement,
+    // The system notices a network that died during a long statement.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
   pool.on("error", logPoolError);
+  pool.on("connect", (client) => cutWhenSilent(client, waits));
   // The pool only listens to idle clients. One in use, between two statements
   // of a transaction, can lose its connection too: the next statement fails.
   pool.on("acquire", (client) => client.on("error", logPoolError));
-  pool.on("release", (_error, client) => client.off("error", logPoolError));
-  if (statement) closeSilentConnections(pool, statement + CANCEL_GRACE);
+  pool.on("release", (error, client) => {
+    client.off("error", logPoolError);
+    const wire = wireOf(client);
+    if (error || (wire.readyForQuery && client.getTransactionStatus() === "I"))
+      return;
+    // Somebody else would get an unfinished statement or transaction. The pool
+    // discards a client that is ending.
+    void (client as unknown as pg.Client).end();
+    wire.connection.stream.destroy();
+  });
   return pool;
+}
+
+/**
+ * Drizzle over a pool. Its own `transaction` never gives back a connection
+ * whose BEGIN failed, so here the connection is taken, and always given back
+ * once, outside of it.
+ */
+export function createDb<
+  TSchema extends Record<string, unknown> = Record<string, never>,
+>(pool: pg.Pool, schema?: TSchema) {
+  const db = drizzle(pool, { schema });
+  db.transaction = async (run, config) => {
+    const client = await pool.connect();
+    try {
+      return await drizzle(client, { schema }).transaction(run, config);
+    } finally {
+      client.release();
+    }
+  };
+  return db;
 }
 
 function openDb(connectionString: string) {
   const pool = createPool(connectionString);
-  return { pool, db: drizzle(pool) };
+  return { pool, db: createDb(pool) };
 }
 
 export type Db = NodePgDatabase;
