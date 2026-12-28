@@ -1,0 +1,155 @@
+import { normalizeText } from "../shell/commands";
+
+/**
+ * Spanish as students write it: without accents, abbreviated and with typos.
+ * It returns plain words, ready to be compared with the rules of `intents.ts`.
+ */
+
+const SHORT: Record<string, string> = {
+  q: "que",
+  k: "que",
+  ke: "que",
+  qe: "que",
+  xq: "por que",
+  pq: "por que",
+  porq: "por que",
+  porque: "por que",
+  xk: "por que",
+  x: "por",
+  d: "de",
+  dnd: "donde",
+  dond: "donde",
+  cnd: "cuando",
+  cndo: "cuando",
+  tb: "tambien",
+  tmb: "tambien",
+  tbn: "tambien",
+  toy: "estoy",
+  pa: "para",
+  uni: "universidad",
+  asig: "asignatura",
+  asigs: "asignaturas",
+  asigna: "asignatura",
+  asignas: "asignaturas",
+  coordi: "coordinacion",
+  ects: "creditos",
+  creds: "creditos",
+  cred: "creditos",
+  info: "informacion",
+  vs: "frente a",
+};
+
+/** Words the rules look for: a typo is brought back to one of these. */
+const VOCABULARY = `
+abrir acepta aceptada aceptan aceptar aceptaran acuerdo adjuntar agreement
+alojamiento alternativa alternativas analisis analiza analizado analizados
+analizando analizar anadir apartado aprobada aprobado aprobar aprueba asignatura
+asignaturas ayuda ayudar ayudarme beca becas borrador borradores buscar
+calendario cambiar catalogo coincide comparar comparacion compara compararlos
+condicional condicionales comprobar convalida convalidan convalidar convalidacion
+convocatoria coordinacion coordinador coordinadora corresponde correspondencia
+creditos cuadra cuando cuanto cuantos cursar decide decidir descargar
+destino destinos diferencia diferencias documento documentos donde duda dudas
+elegir elegido eliminar empezar empiezo encaja encajan encajar encajaria
+encontrar encuentro enviar equivale equivalencia equivalencias equivalente
+estudios evaluada evaluadas evaluado evaluar explica explicame explicar falta
+faltan fecha fechas finalistas guarda guardado guardados guardar guia guias
+hacer incompleta informacion learning limite mapa mejor motivo necesito norma
+normas normativa pendiente pendientes perfil plazo plazos pregunta preguntar
+preguntas prepara preparar programa propuesta propuestas puedes puedo
+reconoce reconocen reconocer reconocida reconocimiento recomendada recomendadas
+recomienda reglamento regla reglas requisito requisitos residencia seguro
+semestre siguiente solicitud subir temario terminar universidad version
+versiones visado
+`
+  .trim()
+  .split(/\s+/);
+const KNOWN = new Set(VOCABULARY);
+
+/** Common words one letter away from the vocabulary that are not typos. */
+const LEAVE = new Set(
+  `descarga descargo descargas guardas guardais borro borra elimina elimino
+  anade anado cambia compro cuanta cuantas cuentas cuenta puede pueden podes hacen hacia dando donde
+  mejora mejores mejorar falto falte faltas fechado guiar guiado plaza plazas
+  planes seguir segura seguros semestral normal normales reglar deciden decidido
+  decidio aprobo destinado preguntado cuantos comparado compare documental
+  programar programas programacion cambios cambio buscando busca encuentra
+  encuentran acepto acepte pierdo quiero quiere entiendo entiende siguientes
+  version pendientes convocar limites tiene tienen tengo todavia ahora entrega
+  entregar envio envia enviado manda mandar elijo elige escojo escoger existe
+  exactamente alguna algunas ninguna estudio estudiar estudiante estudiantes
+  analizo analice evaluo evaluacion guardo guarde preparo prepare empieza empiece
+  recomendacion recomendado cursos curso cursa subo sube creador explicas explico
+  regalo reglado necesita visitado visita condiciones condicion dudar duro
+  fecho fechan motivos motiva marcar marca cuadro cuadros`
+    .trim()
+    .split(/\s+/),
+);
+
+/** Edits between two words, a swap of neighbours counting as one. */
+export function distance(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let before: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1];
+      let cost = Math.min(
+        (last[j] ?? 0) + 1,
+        (row[j - 1] ?? 0) + 1,
+        (last[j - 1] ?? 0) + (same ? 0 : 1),
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        cost = Math.min(cost, (before[j - 2] ?? 0) + 1);
+      row.push(cost);
+    }
+    if (Math.min(...row) > limit) return limit + 1;
+    before = last;
+    last = row;
+  }
+  return last[b.length] ?? limit + 1;
+}
+
+/** How many edits still make a typo: short words are never corrected. */
+export const typoLimit = (word: string) =>
+  word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
+
+function corrected(word: string): string {
+  if (KNOWN.has(word) || LEAVE.has(word)) return word;
+  const limit = typoLimit(word);
+  if (limit === 0) return word;
+  let best = word;
+  let least = limit + 1;
+  for (const known of VOCABULARY) {
+    if (known.length < 5) continue;
+    const edits = distance(word, known, limit);
+    if (edits < least) {
+      best = known;
+      least = edits;
+    }
+  }
+  return best;
+}
+
+/** Words of a text, without accents, signs or repeated letters («holaaa»). */
+export function words(text: string): string[] {
+  return normalizeText(text)
+    .replace(/([a-z])\1{2,}/g, "$1")
+    .replace(/([a-z]{2}[aeiou])[aeiou]\b/g, (all, kept: string) =>
+      all.at(-1) === kept.at(-1) ? kept : all,
+    )
+    .replace(/[^a-z0-9ñ]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+}
+
+/** The question in plain words, with abbreviations and typos undone. */
+export function plain(tokens: readonly string[]): string {
+  return tokens
+    .map((word) =>
+      Object.hasOwn(SHORT, word) ? (SHORT[word] ?? word) : corrected(word),
+    )
+    .join(" ");
+}
