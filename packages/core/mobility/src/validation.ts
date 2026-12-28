@@ -175,12 +175,33 @@ export const versionIdSchema = proposalUuid;
 const FORBIDDEN_ACADEMIC_STATUS_RE =
   /\b(?:aprobad[oa]s?|convalidad[oa]s?|reconocid[oa]s?)\b/i;
 
+/** Cyrillic letters that are drawn like the ones of those terms. */
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  а: "a",
+  В: "b",
+  с: "c",
+  ԁ: "d",
+  е: "e",
+  і: "i",
+  о: "o",
+  р: "p",
+  ѕ: "s",
+};
+
 /**
  * Detects prohibited academic endorsement terms ("aprobado", "convalidado",
- * "reconocido" and inflections). The platform recommends; the university decides.
+ * "reconocido" and inflections) in the text as it is seen: a character that
+ * nobody sees or that looks like another one does not hide them.
+ * The platform recommends; the university decides.
  */
 export function containsForbiddenAcademicStatusTerm(text: string): boolean {
-  const normalized = text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  const normalized = text
+    .normalize("NFKD")
+    .replace(/[\p{Diacritic}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .replace(
+      /\p{Script=Cyrillic}/gu,
+      (c) => LOOKALIKES[c] ?? LOOKALIKES[c.toLowerCase()] ?? c,
+    );
   return FORBIDDEN_ACADEMIC_STATUS_RE.test(normalized);
 }
 
