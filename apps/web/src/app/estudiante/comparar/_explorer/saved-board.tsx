@@ -11,7 +11,10 @@ import {
   useState,
   useTransition,
 } from "react";
-import { reportSessionEnded } from "../../../../lib/session-ended";
+import {
+  isSessionEnded,
+  reportSessionEnded,
+} from "../../../../lib/session-ended";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
 
@@ -63,6 +66,8 @@ async function send(
   body?: object,
   more: RequestInit = {},
 ): Promise<Answer> {
+  // The notes save themselves: not while nobody is signed in.
+  if (isSessionEnded()) return { ok: false, error: SIGNED_OUT };
   try {
     const response = await fetch(url, {
       method,
@@ -124,6 +129,8 @@ export function SavedBoard({
     item: SavedItem,
     request: () => Promise<Answer>,
     done: Notice,
+    /** The notice to go back to if this, which undoes it, does not work. */
+    undoing?: Notice,
   ) {
     if (busy) return;
     setSending(true);
@@ -132,8 +139,12 @@ export function SavedBoard({
     setSending(false);
     if (!answer.ok) {
       // The notice of the session already says it.
-      if (answer.error === SIGNED_OUT) return;
+      if (answer.error === SIGNED_OUT) {
+        if (undoing) setNotice(undoing);
+        return;
+      }
       setNotice({
+        ...undoing,
         error: true,
         text: t(answer.error === "limit" ? "errorLimit" : "error"),
       });
@@ -174,11 +185,17 @@ export function SavedBoard({
     save: (item) =>
       run(item, () => add(item, {}), { text: t("saved", { name: item.name }) }),
     remove: (item) =>
-      run(item, () => send(`${API}/${item.interestId}`, "DELETE"), {
-        text: t("removed", { name: item.name }),
-        undo: () => restore(item),
-      }),
+      run(
+        item,
+        () => send(`${API}/${item.interestId}`, "DELETE"),
+        removed(item),
+      ),
   };
+
+  const removed = (item: SavedItem): Notice => ({
+    text: t("removed", { name: item.name }),
+    undo: () => restore(item),
+  });
 
   async function restore(item: SavedItem) {
     const text = (
@@ -200,6 +217,7 @@ export function SavedBoard({
           : answer;
       },
       { text: t("restored", { name: item.name }) },
+      removed(item),
     );
   }
 

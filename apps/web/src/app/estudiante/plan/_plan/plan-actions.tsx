@@ -41,7 +41,8 @@ type Snapshot = Pick<PlanDraft, "blocks" | "doubts">;
 
 type Message =
   | {
-      kind: "joined" | "completed" | "removed";
+      // An error carries it when what failed was undoing.
+      kind: "joined" | "completed" | "removed" | "error";
       courses: string;
       undo: Snapshot;
       /** Revision this change left: undoing it on any other would also undo
@@ -129,6 +130,7 @@ export function PlanActions({
       if (reportSessionEnded(response)) {
         // No refresh: without a session it would leave the page.
         setSending(false);
+        setMessage(message);
         return;
       }
       if (response.ok) {
@@ -150,6 +152,8 @@ export function PlanActions({
     } catch {
       next = { kind: "error" };
     }
+    if (next.kind === "error" && done.kind === "undone" && undoable)
+      next = { ...message, ...next };
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
