@@ -22,11 +22,15 @@ import { screeningQuerySchema } from "./validation.ts";
  * `student.screening.read` against a `UserResource` built from the database
  * row (denying tampered `ownerUserId` or `contextId` with `forbidden` without
  * leaking existence).
+ *
+ * Home alone supplies `followedDestinationIds` from the owner's authorized
+ * interests. An empty set selects nothing. Query options cannot set this scope.
  */
 export async function screenDestinationsForStudent(
   actor: Actor,
   options: ScreeningQueryOptions = {},
   now: Date = new Date(),
+  followedDestinationIds?: ReadonlySet<string>,
 ): Promise<ScreenDestinationsResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
@@ -57,7 +61,7 @@ export async function screenDestinationsForStudent(
 
   const asOf = parsed.data.asOf ?? now.toISOString().slice(0, 10);
 
-  const [offers, centreId, rules] = await Promise.all([
+  const [eligibleOffers, centreId, rules] = await Promise.all([
     listOffers({
       originInstitutionId: context.institutionId,
       degreeId: context.degreeId,
@@ -75,6 +79,11 @@ export async function screenDestinationsForStudent(
     ]),
   ]);
 
+  const offers = followedDestinationIds
+    ? eligibleOffers.filter((offer) =>
+        followedDestinationIds.has(offer.destinationInstitutionId),
+      )
+    : eligibleOffers;
   const destinationInstitutionIds = [
     ...new Set(offers.map((item) => item.destinationInstitutionId)),
   ];
@@ -107,6 +116,7 @@ export async function screenDestinationsForStudent(
     subjectType: "student_context",
     subjectId: context.id,
     metadata: {
+      scope: followedDestinationIds ? "followed" : "full",
       asOf,
       destinationsCount: screening.destinations.length,
       offersCount: offers.length,
