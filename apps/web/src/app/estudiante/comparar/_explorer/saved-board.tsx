@@ -214,6 +214,8 @@ export function SavedBoard({
     // Nor is what can still be undone, however long ago it was.
     else setNotices((now) => now.filter((n) => n.id !== item.id && n.undo));
     follow.current = item.id;
+    // At once: a second press may come before the next render.
+    latest.current = new Map(latest.current).set(item.id, "sending");
     mark(item.id, "sending");
     const answer = await request();
     // Another tab may have filled the places, or taken this one out.
