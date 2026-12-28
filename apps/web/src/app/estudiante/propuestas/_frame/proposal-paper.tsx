@@ -17,6 +17,18 @@ const day = new Intl.DateTimeFormat("es-ES", {
 const guideLink =
   "rounded-sm underline decoration-border-strong underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+/** The heading of the column where the columns are stacked. */
+function PhoneLabel({ children }: { children: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="block text-xs text-muted-foreground sm:hidden"
+    >
+      {children}
+    </span>
+  );
+}
+
 /**
  * The proposal as the sheet the student takes to coordination (M6-25): what
  * the stored draft says, its sources and its open questions. «NO OFICIAL» is
@@ -161,15 +173,16 @@ export async function ProposalPaper({
                 <tr
                   key={row.id}
                   id={`linea-${row.id}`}
-                  className="scroll-mt-24 border-b align-top max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-4 max-sm:py-3.5"
+                  className="scroll-mt-24 border-b align-top max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-4 max-sm:gap-y-2 max-sm:py-3.5"
                 >
                   <th
                     scope="row"
                     className="font-normal max-sm:col-span-2 sm:w-[36%] sm:py-3 sm:pr-4"
                   >
+                    <PhoneLabel>{t("originColumn")}</PhoneLabel>
                     {row.origin.map((c) => (
                       <span key={c.key} className="block pb-2 last:pb-0">
-                        <span className="block font-semibold wrap-break-word max-sm:text-sm max-sm:font-normal max-sm:text-muted-foreground">
+                        <span className="block font-semibold wrap-break-word max-sm:font-normal">
                           {c.title}
                         </span>
                         <span className="block text-sm text-muted-foreground max-sm:hidden">
@@ -179,6 +192,7 @@ export async function ProposalPaper({
                     ))}
                   </th>
                   <td className="sm:py-3 sm:pr-4">
+                    <PhoneLabel>{t("destinationColumn")}</PhoneLabel>
                     {row.destination.map((c) => (
                       <span
                         key={c.key}
@@ -200,7 +214,7 @@ export async function ProposalPaper({
                       </span>
                     ))}
                   </td>
-                  <td className="text-right whitespace-nowrap tabular-nums sm:py-3 sm:pr-6">
+                  <td className="self-end text-right whitespace-nowrap tabular-nums sm:py-3 sm:pr-6">
                     {row.destination.map((c) => (
                       <span key={c.key} className="block">
                         {amount(c)}
