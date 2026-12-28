@@ -669,7 +669,10 @@ test("the map says in which countries a course fits, with the list beside it (M7
   const italy = map.getByRole("link", { name: /^Italia/ });
   await expect(italy).toHaveAccessibleName(/1 destino, recomendada/);
   await expect(
-    map.getByRole("link", { name: /^Polonia.*sin analizar/ }),
+    map.getByRole("link", { name: /^Polonia.*analizando/ }),
+  ).toBeAttached();
+  await expect(
+    map.getByRole("link", { name: /^Alemania.*sin analizar/ }),
   ).toBeAttached();
   await checkAxe(page);
 
