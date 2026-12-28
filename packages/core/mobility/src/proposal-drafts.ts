@@ -17,6 +17,7 @@ import type { ProposalBlock } from "./proposal-types.ts";
 import { proposalDraft, studentContext } from "./schema.ts";
 import {
   draftIdSchema,
+  ownerUserIdSchema,
   proposalBlockInput,
   proposalDraftSaveInput,
   proposalDraftUpdateInput,
@@ -46,7 +47,7 @@ export type ProposalTarget = {
 
 export type ListProposalDraftsResult =
   | { ok: true; drafts: ProposalDraftRecord[] }
-  | { ok: false; error: ProposalAuthError };
+  | { ok: false; error: ProposalAuthError | "invalid" };
 
 export type GetProposalDraftResult =
   | { ok: true; draft: ProposalDraftRecord }
@@ -111,6 +112,9 @@ export async function listProposalDrafts(
 ): Promise<ListProposalDraftsResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
+  }
+  if (!ownerUserIdSchema.safeParse(target.ownerUserId).success) {
+    return { ok: false, error: "invalid" };
   }
 
   const db = getDb();

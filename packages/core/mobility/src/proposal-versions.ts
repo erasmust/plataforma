@@ -29,6 +29,7 @@ import {
 import { proposalDraft, proposalVersion, studentContext } from "./schema.ts";
 import {
   draftIdSchema,
+  ownerUserIdSchema,
   proposalVersionSaveInput,
   versionIdSchema,
 } from "./validation.ts";
@@ -214,6 +215,9 @@ export async function listProposalVersions(
 ): Promise<ListProposalVersionsResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
+  }
+  if (!ownerUserIdSchema.safeParse(target.ownerUserId).success) {
+    return { ok: false, error: "invalid" };
   }
   let destinationInstitutionId: string | undefined;
   if (target.destinationInstitutionId !== undefined) {

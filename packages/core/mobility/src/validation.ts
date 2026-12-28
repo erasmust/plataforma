@@ -15,6 +15,12 @@ function optional<T extends z.ZodType>(schema: T) {
   );
 }
 
+/** PostgreSQL cannot store the null character: reject it as invalid input. */
+const text = () => z.string().refine((value) => !value.includes("\0"));
+
+/** Only ever compared with stored ids, so any other text is a valid miss. */
+export const ownerUserIdSchema = text().optional();
+
 const academicYear = z
   .string()
   .trim()
@@ -39,7 +45,7 @@ export const studentContextInput = z
     academicYear: optional(academicYear),
     period: z.enum(mobilityPeriods),
     languages: z
-      .array(z.string().trim().min(1).max(80))
+      .array(text().trim().min(1).max(80))
       .max(20)
       .default([])
       .transform((items) => {
@@ -105,7 +111,7 @@ function patchOptionalNullable<T extends z.ZodType>(schema: T) {
 const destinationPriority = z.number().int().min(1).max(1000);
 /** The first three priorities are the finalists a student can compare. */
 export const MAX_FINALISTS = 3;
-const destinationNotes = z.string().trim().min(1).max(1000);
+const destinationNotes = text().trim().min(1).max(1000);
 
 /**
  * Strict input schema for adding a destination to the student's shortlist (I3-03).
@@ -185,8 +191,7 @@ export function containsForbiddenAcademicStatusTerm(text: string): boolean {
 }
 
 function safeProposalText(maxLength: number) {
-  return z
-    .string()
+  return text()
     .trim()
     .min(1)
     .max(maxLength)
@@ -195,8 +200,7 @@ function safeProposalText(maxLength: number) {
     });
 }
 
-const httpUrl = z
-  .string()
+const httpUrl = text()
   .trim()
   .min(1)
   .max(2048)
@@ -225,14 +229,14 @@ export const proposalBlockItemInput = z
   .object({
     editionId: optional(proposalUuid),
     courseId: optional(proposalUuid),
-    code: z.string().trim().min(1).max(60),
-    title: z.string().trim().min(1).max(200),
+    code: text().trim().min(1).max(60),
+    title: text().trim().min(1).max(200),
     creditsValue: exactPositiveCredits,
-    creditsSystem: z.string().trim().min(1).max(30),
+    creditsSystem: text().trim().min(1).max(30),
     period: z.enum(mobilityPeriods),
     academicYear: optional(academicYear),
     sourceUrl: optional(httpUrl),
-    sourceDate: optional(z.string().trim().min(4).max(64)),
+    sourceDate: optional(text().trim().min(4).max(64)),
     extractionId: optional(proposalUuid),
   })
   .strict();
@@ -240,10 +244,10 @@ export const proposalBlockItemInput = z
 export const proposalCitationInput = z
   .object({
     fragmentId: optional(proposalUuid),
-    quote: z.string().trim().min(1).max(2000),
+    quote: text().trim().min(1).max(2000),
     sourceUrl: httpUrl,
-    capturedAt: optional(z.string().trim().min(4).max(64)),
-    locator: optional(z.string().trim().min(1).max(200)),
+    capturedAt: optional(text().trim().min(4).max(64)),
+    locator: optional(text().trim().min(1).max(200)),
     textFingerprint: optional(
       z
         .string()
@@ -255,7 +259,7 @@ export const proposalCitationInput = z
 
 export const proposalBlockInput = z
   .object({
-    id: z.string().trim().min(1).max(100),
+    id: text().trim().min(1).max(100),
     status: z.enum(proposalBlockStatuses),
     originItems: z.array(proposalBlockItemInput).min(1).max(20),
     destinationItems: z.array(proposalBlockItemInput).min(1).max(20),
@@ -272,10 +276,10 @@ export const proposalBlockInput = z
 
 export const proposalDoubtInput = z
   .object({
-    id: z.string().trim().min(1).max(100),
+    id: text().trim().min(1).max(100),
     text: safeProposalText(1000),
     resolved: z.boolean().default(false),
-    blockId: optional(z.string().trim().min(1).max(100)),
+    blockId: optional(text().trim().min(1).max(100)),
     sourceUrl: optional(httpUrl),
   })
   .strict();
@@ -323,8 +327,7 @@ export const proposalDraftUpdateInput = z
   })
   .strict();
 
-export const proposalIdempotencyKeySchema = z
-  .string()
+export const proposalIdempotencyKeySchema = text()
   .trim()
   .min(1)
   .max(200)

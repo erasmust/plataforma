@@ -9,6 +9,7 @@ import {
   destinationInterestUpdateInput,
   interestIdSchema,
   MAX_FINALISTS,
+  ownerUserIdSchema,
 } from "./validation.ts";
 
 export type DestinationInterestRecord = typeof destinationInterest.$inferSelect;
@@ -22,7 +23,7 @@ export type DestinationInterestAuthError =
 
 export type ListDestinationInterestsResult =
   | { ok: true; interests: DestinationInterestRecord[] }
-  | { ok: false; error: DestinationInterestAuthError };
+  | { ok: false; error: DestinationInterestAuthError | "invalid" };
 
 export type GetDestinationInterestResult =
   | { ok: true; interest: DestinationInterestRecord }
@@ -54,7 +55,7 @@ export type RemoveDestinationInterestResult =
 
 export type ClearDestinationInterestsResult =
   | { ok: true; deletedCount: number; ids: string[] }
-  | { ok: false; error: DestinationInterestAuthError };
+  | { ok: false; error: DestinationInterestAuthError | "invalid" };
 
 function resourceFromRow(row: {
   userId: string;
@@ -160,6 +161,9 @@ export async function listDestinationInterests(
 ): Promise<ListDestinationInterestsResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
+  }
+  if (!ownerUserIdSchema.safeParse(target.ownerUserId).success) {
+    return { ok: false, error: "invalid" };
   }
 
   const db = getDb();
@@ -563,6 +567,9 @@ export async function clearDestinationInterests(
 ): Promise<ClearDestinationInterestsResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
+  }
+  if (!ownerUserIdSchema.safeParse(target.ownerUserId).success) {
+    return { ok: false, error: "invalid" };
   }
 
   return getDb().transaction(async (tx) => {
