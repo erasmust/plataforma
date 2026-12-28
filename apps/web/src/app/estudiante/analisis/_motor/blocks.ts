@@ -209,6 +209,7 @@ export type MotorDetail =
       add: {
         analysisId: string;
         blockId: string;
+        expectedDraftId: string | null;
         expectedRevision: number | null;
         conflictBlock: number | null;
       } | null;
@@ -525,6 +526,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
           : {
               analysisId: a.id,
               blockId: b.id,
+              expectedDraftId: draft?.id ?? null,
               expectedRevision: draft?.revision ?? null,
               conflictBlock: conflictIndex >= 0 ? conflictIndex + 1 : null,
             },

@@ -46,6 +46,7 @@ describe("proposalPaper", () => {
         edition("x", "2026-27", "2026-12-12"),
         edition("y", "2026-27", "2026-11-02"),
       ],
+      outdated: [],
     });
     expect(paper.sources).toEqual([
       {
@@ -69,12 +70,20 @@ describe("proposalPaper", () => {
   it("warns about guides of another year, only when the year is known", () => {
     const editions = [edition("x", "2025-26", "2026-01-01")];
     expect(
-      proposalPaper({ blocks: [block()], academicYear: "2026-27", editions })
-        .otherYears,
+      proposalPaper({
+        blocks: [block()],
+        academicYear: "2026-27",
+        editions,
+        outdated: [],
+      }).otherYears,
     ).toEqual(["2025-26"]);
     expect(
-      proposalPaper({ blocks: [block()], academicYear: null, editions })
-        .otherYears,
+      proposalPaper({
+        blocks: [block()],
+        academicYear: null,
+        editions,
+        outdated: [],
+      }).otherYears,
     ).toEqual([]);
   });
 
@@ -83,8 +92,23 @@ describe("proposalPaper", () => {
       blocks: [block({ status: "sin_evaluar", analysisId: null })],
       academicYear: null,
       editions: [],
+      outdated: [],
     }).rows;
     expect(row).toMatchObject({ status: "sin_evaluar", byHand: true });
+  });
+
+  it("keeps an outdated block and says so, with its own credits", () => {
+    const { rows } = proposalPaper({
+      blocks: [block(), block({ id: "c" })],
+      academicYear: null,
+      editions: [],
+      outdated: ["b"],
+    });
+    expect(rows).toMatchObject([
+      { id: "b", status: "recomendada", outdated: true },
+      { id: "c", outdated: false },
+    ]);
+    expect(rows[0]?.destination.map((c) => c.credits)).toEqual(["6", "6"]);
   });
 
   it("never links to an address that is not a web page", () => {
@@ -96,6 +120,7 @@ describe("proposalPaper", () => {
       ],
       academicYear: null,
       editions: [],
+      outdated: [],
     }).rows;
     expect(row?.destination[0]?.href).toBeNull();
   });

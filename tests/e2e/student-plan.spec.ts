@@ -1,6 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
+import { loadUserActorByEmail } from "@ea/identity";
 import { closeJobs } from "@ea/jobs";
+import {
+  deleteProposalDraft,
+  getStudentContext,
+  listProposalDrafts,
+  saveProposalDraft,
+  saveStudentContext,
+} from "@ea/mobility";
 import { expect, type Page } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
@@ -33,6 +41,15 @@ async function openPlan(page: Page) {
   await expect(
     page.getByRole("heading", { level: 1, name: /^Tu semestre en Bolonia/ }),
   ).toBeVisible();
+  return email;
+}
+
+async function bolognaDraft(email: string) {
+  const actor = await loadUserActorByEmail(email);
+  const drafts = await listProposalDrafts(actor);
+  const draft = drafts.ok ? drafts.drafts[0] : undefined;
+  if (!draft) throw new Error("draft");
+  return { actor, draft };
 }
 
 const total = (page: Page) =>
@@ -173,6 +190,153 @@ test.describe("study plan (M6-25)", () => {
       status(page).getByText(/^Tu propuesta había cambiado en otra pestaña/),
     ).toBeVisible();
     await expect(total(page)).toHaveText("24 de 30 ECTS");
+  });
+
+  test("a draft that replaced the one in view is not touched", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    // Another tab deletes it and makes a new one, at the same revision.
+    const { actor, draft } = await bolognaDraft(email);
+    await deleteProposalDraft(actor, draft.id, {
+      expectedRevision: draft.revision,
+    });
+    const fields = {
+      academicYear: draft.academicYear,
+      period: draft.period,
+      title: draft.title,
+    };
+    const created = await saveProposalDraft(actor, {
+      ...fields,
+      destinationInstitutionId: draft.destinationInstitutionId,
+      blocks: [],
+    });
+    if (!created.ok) throw new Error(created.error);
+    const second = await saveProposalDraft(
+      actor,
+      { ...fields, expectedRevision: 1, blocks: draft.blocks.slice(1) },
+      { draftId: created.draft.id },
+    );
+    if (!second.ok) throw new Error(second.error);
+    expect(second.draft.revision).toBe(draft.revision);
+
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await expect(
+      status(page).getByText(/^Tu propuesta había cambiado en otra pestaña/),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
+    expect((await bolognaDraft(email)).draft).toEqual(second.draft);
+  });
+
+  test("a late answer does not bring the student back", async ({ page }) => {
+    await openPlan(page);
+    const join = aside(page).getByRole("button", {
+      name: "Unir con Reti di Calcolatori",
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/estudiante/propuestas/bloques", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const answered = page.waitForResponse(/propuestas\/bloques$/);
+    await join.click();
+    // Another course, while it is being saved.
+    await page
+      .getByRole("link", { name: /^Ingeniería del Software/ })
+      .first()
+      .click();
+    const heading = aside(page).getByRole("heading", { level: 2 });
+    await expect(heading).toHaveText("Ingeniería del Software");
+    const url = page.url();
+    release();
+    await answered;
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    await expect(heading).toHaveText("Ingeniería del Software");
+    expect(page.url()).toBe(url);
+  });
+
+  test("a late answer does not leave the screen opened meanwhile", async ({
+    page,
+  }) => {
+    await openPlan(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/estudiante/propuestas/bloques", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const answered = page.waitForResponse(/propuestas\/bloques$/);
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .click();
+    await page.getByRole("link", { name: "Cambiar asignaturas" }).click();
+    await expectPath(page, "/estudiante/asignaturas");
+    release();
+    await answered;
+    await page.waitForLoadState("networkidle");
+    await expectPath(page, "/estudiante/asignaturas");
+  });
+
+  test("what was analysed before the last change is kept, but not as recommended", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    const { actor } = await bolognaDraft(email);
+    const current = await getStudentContext(actor);
+    if (!current.ok || !current.context) throw new Error("context");
+    const c = current.context;
+    const saved = await saveStudentContext(actor, {
+      institutionId: c.institutionId,
+      degreeId: c.degreeId,
+      studyPlanId: c.studyPlanId,
+      academicYear: c.academicYear,
+      period: "S2",
+      languages: c.languages,
+      originCourseIds: c.originCourseIds,
+    });
+    if (!saved.ok) throw new Error(saved.error);
+
+    await page.reload();
+    await expect(total(page)).toHaveText("18 de 30 ECTS");
+    await expect(page.getByText("18 desactualizados")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Completar con lo que encaja" }),
+    ).toHaveCount(0);
+    await expect(
+      aside(page).getByText(/^Has guardado cambios en tu selección/),
+    ).toBeVisible();
+    await expect(
+      aside(page).getByRole("button", { name: "Volver a analizar" }),
+    ).toBeVisible();
+    await page
+      .getByRole("link", { name: /^Sistemas Operativos/ })
+      .first()
+      .click();
+    await expect(
+      aside(page).getByText(
+        /^Un análisis la dejó como «Recomendada», pero ya no está al día/,
+      ),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole("link", { name: "Ver mi propuesta" }).click();
+    const rows = page
+      .getByRole("article", { name: "Tu propuesta" })
+      .getByRole("table")
+      .locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("Desactualizada");
+    await expect(rows.nth(1)).toContainText(
+      "Era «Recomendada» en un análisis que ya no está al día.",
+    );
+    await expectNoAxeViolations(page);
   });
 
   test("the proposal is a document that can be copied and go back to a saved version", async ({

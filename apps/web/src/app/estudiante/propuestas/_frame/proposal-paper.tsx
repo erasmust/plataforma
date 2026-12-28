@@ -88,7 +88,9 @@ export async function ProposalPaper({
         r.origin.map((c) => `${c.title} (${amount(c)})`).join(" + "),
         r.destination.map((c) => c.title).join(" + "),
         r.destination.map(amount).join(" + "),
-        tp("blockStatus", { value: r.status }),
+        r.outdated
+          ? `${t("outdated")}. ${t("outdatedNote", { status: tp("blockStatus", { value: r.status }) })}`
+          : tp("blockStatus", { value: r.status }),
       ].join("\t"),
     ),
   ].join("\n");
@@ -202,9 +204,20 @@ export async function ProposalPaper({
                   </td>
                   <td className="text-sm max-sm:col-span-2 max-sm:pt-0.5 sm:py-3">
                     <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                      <StatusDot status={row.status} />
-                      {tp("blockStatus", { value: row.status })}
+                      <StatusDot
+                        status={row.outdated ? "sin_evaluar" : row.status}
+                      />
+                      {row.outdated
+                        ? t("outdated")
+                        : tp("blockStatus", { value: row.status })}
                     </span>
+                    {row.outdated ? (
+                      <span className="block text-pretty text-muted-foreground">
+                        {t("outdatedNote", {
+                          status: tp("blockStatus", { value: row.status }),
+                        })}
+                      </span>
+                    ) : null}
                     {row.byHand ? (
                       <span className="block text-muted-foreground">
                         {t("byHand")}

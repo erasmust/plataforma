@@ -43,11 +43,19 @@ type Message =
       kind: "joined" | "completed" | "removed";
       courses: string;
       undo: Snapshot;
-      /** Revision this change left: undoing it on any other would also undo
-       * what came later, perhaps in another tab. */
-      revision?: number;
+      /** Draft and revision this change left: undoing it on any other would
+       * also undo what came later, perhaps in another tab. */
+      left?: { draftId: string; revision: number };
     }
-  | { kind: "undone" | "conflict" | "notReady" | "error" };
+  | {
+      kind:
+        | "undone"
+        | "alreadyJoined"
+        | "conflict"
+        | "notReady"
+        | "ambiguous"
+        | "error";
+    };
 
 type Actions = {
   busy: boolean;
@@ -111,6 +119,14 @@ export function PlanActions({
     course = selected,
   ) {
     if (busy) return;
+    // The course stays in view. Set now and not with the answer: by then the
+    // student may be somewhere else, and must not be brought back.
+    if (course)
+      window.history.replaceState(
+        null,
+        "",
+        planHref(empty.destinationInstitutionId, course),
+      );
     setSending(true);
     setMessage(null);
     let next: Message = done;
@@ -122,15 +138,19 @@ export function PlanActions({
       });
       const answer = (await response.json().catch(() => null)) as {
         error?: string;
+        outcome?: string;
+        draftId?: string;
         revision?: number;
-        draft?: { revision?: number };
+        draft?: { id?: string; revision?: number };
       } | null;
       if (response.ok) {
-        if ("undo" in done)
-          next = {
-            ...done,
-            revision: answer?.draft?.revision ?? answer?.revision,
-          };
+        const draftId = answer?.draft?.id ?? answer?.draftId;
+        const revision = answer?.draft?.revision ?? answer?.revision;
+        // Nothing was written: there is nothing of this change to undo.
+        if (answer?.outcome === "already_included")
+          next = { kind: "alreadyJoined" };
+        else if ("undo" in done && draftId && revision)
+          next = { ...done, left: { draftId, revision } };
       } else {
         next = {
           kind:
@@ -147,13 +167,7 @@ export function PlanActions({
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
-    refresh(() => {
-      if (course)
-        router.replace(planHref(empty.destinationInstitutionId, course), {
-          scroll: false,
-        });
-      router.refresh();
-    });
+    refresh(() => router.refresh());
   }
 
   const save = (next: Snapshot, done: Message, course = selected) =>
@@ -184,6 +198,7 @@ export function PlanActions({
         analysisId,
         blockId,
         alsoBlockIds,
+        expectedDraftId: draft?.id ?? null,
         expectedRevision: draft?.revision ?? null,
       },
       {
@@ -201,9 +216,16 @@ export function PlanActions({
         .flatMap((b) => b.originItems)
         .find((i) => itemKey(i) === originKey);
     if (!origin) return;
-    const { blocks, moved } = joinByHand(now.blocks, origin, destination, () =>
-      crypto.randomUUID(),
+    const { blocks, moved, ambiguous } = joinByHand(
+      now.blocks,
+      origin,
+      destination,
+      () => crypto.randomUUID(),
     );
+    if (ambiguous) {
+      setMessage({ kind: "ambiguous" });
+      return;
+    }
     void save(
       {
         blocks,
@@ -229,6 +251,8 @@ export function PlanActions({
         .flatMap((b) => b.destinationItems)
         .find((i) => itemKey(i) === destinationKey);
     if (destination) joinCourses(originKey, destination);
+    // Only the card of another edition has a key that names no course.
+    else setMessage({ kind: "ambiguous" });
   };
 
   const remove: Actions["remove"] = (blockId) => {
@@ -253,8 +277,9 @@ export function PlanActions({
   const undoable =
     message &&
     "undo" in message &&
-    message.revision !== undefined &&
-    message.revision === draft?.revision
+    message.left !== undefined &&
+    message.left.draftId === draft?.id &&
+    message.left.revision === draft.revision
       ? message.undo
       : null;
   const undo = () => {

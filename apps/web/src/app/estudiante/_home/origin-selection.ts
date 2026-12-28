@@ -1,4 +1,8 @@
-import { listCourseSummariesByIds, listPlanCourses } from "@ea/catalog";
+import {
+  type AnalysisCourseEdition,
+  listCourseSummariesByIds,
+  listPlanCourses,
+} from "@ea/catalog";
 import {
   listOriginAnalysisEditions,
   selectOneCurrentEditionPerCourse,
@@ -31,4 +35,18 @@ export async function getOriginSelection(context: StudentContextRecord) {
     for (const row of summaries) titles.set(row.courseId, row.title);
   }
   return { editions, selected, outsidePlan, titles };
+}
+
+/** The guides a new analysis would read today, chosen as the engine does. */
+export function editionsInUse(
+  context: Pick<StudentContextRecord, "academicYear">,
+  origin: readonly { editionId: string }[],
+  destination: readonly AnalysisCourseEdition[],
+): Set<string> {
+  return new Set(
+    [
+      ...origin,
+      ...selectOneCurrentEditionPerCourse(destination, context.academicYear),
+    ].map((e) => e.editionId),
+  );
 }

@@ -145,7 +145,10 @@ export function PlanTable({
       d.languages === null || d.languages.length === 0
         ? t("languageUnknown")
         : d.languages.join(", ").toLocaleLowerCase("es"),
-    ].join(", ");
+      d.ambiguous ? t("twoEditions") : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
 
   const port = (o: PlanOrigin) => {
     const s = o.suggestion;
@@ -228,7 +231,7 @@ export function PlanTable({
                     {originFacts(o, t)}
                   </span>
                 </Link>
-                {o.credits === null ? null : port(o)}
+                {o.credits === null || o.ambiguous ? null : port(o)}
               </li>
             ))}
           </ul>
@@ -372,6 +375,7 @@ function originFacts(
       ? t("guideMissing")
       : `${formatCredits(o.credits)} ${o.system}`,
     o.status ? t("status", { value: o.status }).toLocaleLowerCase("es") : null,
+    o.otherEdition ? t("otherEdition") : null,
     o.outside ? t("outside") : null,
   ]
     .filter(Boolean)
