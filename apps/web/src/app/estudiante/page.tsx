@@ -84,7 +84,8 @@ async function HomeContent({
     getTranslations("StudentHomeOnboarding"),
   ]);
   // Deleted in another tab after the page checked it.
-  if (home.state === "sin_contexto") return <FirstVisit />;
+  if (home.state === "sin_contexto")
+    return <FirstVisit accountId={actor.userId} />;
   const onboarding =
     home.state === "sin_asignaturas" || home.state === "sin_destinos";
   const coursesParam = single(query.asignaturas);
@@ -148,10 +149,10 @@ async function HomeContent({
   );
 }
 
-function FirstVisit() {
+function FirstVisit({ accountId }: { accountId: string }) {
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-12">
-      <StudentWelcome />
+      <StudentWelcome accountId={accountId} />
       <HomeVisitRecorder />
     </div>
   );
@@ -169,7 +170,8 @@ export default async function EstudiantePage({
   );
   // Before the skeleton: a first visit never sees the home it does not have.
   const profile = await getStudentContext(actor);
-  if (profile.ok && !profile.context) return <FirstVisit />;
+  if (profile.ok && !profile.context)
+    return <FirstVisit accountId={actor.userId} />;
   return (
     <Suspense fallback={<HomeSkeleton />}>
       <HomeContent actor={actor} searchParams={searchParams} />

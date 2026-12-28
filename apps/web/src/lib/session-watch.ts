@@ -10,6 +10,7 @@ import {
   reportSignedOut,
   reportUnchecked,
 } from "./session-ended";
+import { welcomeAnswers } from "./welcome-answers";
 
 /**
  * What a tab tells the others of the same browser: the account its page was
@@ -26,6 +27,7 @@ function channel(): BroadcastChannel | undefined {
 
 /** Once the server has closed the session, also when the account is deleted. */
 export function tellSignedOut(): void {
+  welcomeAnswers.forget();
   channel()?.postMessage(null satisfies Notice);
 }
 
@@ -98,7 +100,10 @@ export function useSessionWatch(
 
     const onNotice = ({ data }: MessageEvent<Notice>) => {
       if (isSessionEnded()) return;
-      if (data === null) signedOut();
+      if (data === null) {
+        welcomeAnswers.forget();
+        signedOut();
+      }
       // That page may be the old one, so the server decides.
       else if (data !== accountId) void check();
     };
