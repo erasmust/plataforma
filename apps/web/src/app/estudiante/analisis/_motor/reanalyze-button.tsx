@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import { accountFetch } from "../../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../../lib/session-ended";
+import { watchDeparture } from "../../shell/departure";
 
 /**
  * «Volver a analizar» (M6-09): asks for a new analysis of the same
@@ -39,6 +40,7 @@ export function ReanalyzeButton({
 
   async function request() {
     setState("pending");
+    const departure = watchDeparture();
     try {
       const response = await accountFetch("/api/estudiante/analisis", {
         method: "POST",
@@ -67,9 +69,16 @@ export function ReanalyzeButton({
         router.refresh();
         return;
       }
-      router.push(`/estudiante/analisis/${id}`);
+      if (departure.stayed()) router.push(`/estudiante/analisis/${id}`);
+      else {
+        // Not brought back: the page they are on now shows it on its way.
+        setState("idle");
+        router.refresh();
+      }
     } catch {
       setState("error");
+    } finally {
+      departure.stop();
     }
   }
 

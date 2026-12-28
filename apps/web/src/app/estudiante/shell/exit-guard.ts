@@ -12,7 +12,7 @@ import { isSessionEnded } from "../../../lib/session-ended";
  */
 export type Leave = () => unknown;
 
-const EXIT_REQUEST = "ea-student-exit-request";
+export const EXIT_REQUEST = "ea-student-exit-request";
 
 /**
  * For navigation without a link. False when the page holds the departure: it

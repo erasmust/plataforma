@@ -11,6 +11,7 @@ import { Button } from "../../../components/ui/button";
 import { Label } from "../../../components/ui/label";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
+import { watchDeparture } from "../shell/departure";
 
 export type DestinationOption = {
   id: string;
@@ -34,6 +35,7 @@ export function AnalysisRequestForm({
     setSubmitting(true);
     setErrors(null);
 
+    const departure = watchDeparture();
     try {
       const response = await accountFetch("/api/estudiante/analisis", {
         method: "POST",
@@ -80,11 +82,15 @@ export function AnalysisRequestForm({
         return;
       }
 
-      router.push(`/estudiante/analisis/${payload.analysis.id}`);
+      if (departure.stayed())
+        router.push(`/estudiante/analisis/${payload.analysis.id}`);
+      else setSubmitting(false);
       router.refresh();
     } catch {
       setErrors({ summary: t("errorGeneric") });
       setSubmitting(false);
+    } finally {
+      departure.stop();
     }
   }
 

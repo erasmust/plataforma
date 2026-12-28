@@ -18,6 +18,7 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
+import { watchDeparture } from "../shell/departure";
 import { PERIOD_OPTIONS, SELECT_CLASS, TEXT_ACTION } from "./proposal-ui";
 
 export type ProposalDestinationOption = {
@@ -113,6 +114,7 @@ export function ProposalCreateForm({
     setErrorKind(null);
 
     const includeSeed = seedApplies && useSeed && seed !== null;
+    const departure = watchDeparture();
     try {
       const response = await accountFetch(
         "/api/estudiante/propuestas/borradores",
@@ -154,10 +156,14 @@ export function ProposalCreateForm({
         }
       }
 
-      router.push(`/estudiante/propuestas/${payload.draft.id}`);
+      if (departure.stayed())
+        router.push(`/estudiante/propuestas/${payload.draft.id}`);
+      else setSubmitting(false);
       router.refresh();
     } catch {
       fail("generic");
+    } finally {
+      departure.stop();
     }
   }
 
