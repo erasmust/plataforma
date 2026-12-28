@@ -118,8 +118,15 @@ describe("guides (M6-25)", () => {
       "Inglaterra",
       "English?",
       "¿Inglés?",
-      "English only",
-      "English (UK)",
+      "English on request",
+      "English friendly",
+      "English (0%)",
+      "English (FR)",
+      "No es inglés",
+      "Nicht Englisch",
+      "Not ENG",
+      "Ei englanti",
+      "en o es",
       "English, to be confirmed",
       "",
     ]) {
@@ -133,6 +140,41 @@ describe("guides (M6-25)", () => {
     expect(fits("Italian", "Inglés (lengua materna)")).toBe(false);
     for (const phrase of ["English (B2 level)", "Lengua inglesa", "Anglais"])
       expect(fits(phrase, "Inglés")).toBe(true);
+  });
+
+  it("reads the usual ways of writing a language", () => {
+    for (const text of [
+      "English (UK)",
+      "English (EN)",
+      "Inglés (EN)",
+      "English - EN",
+      "English (100%)",
+      "Inglés 100 %",
+      "Inglés (grupo bilingüe)",
+      "Inglés técnico",
+      "English – Italian",
+      "English — Italian",
+      "English*",
+      "English only",
+      "Englische Sprache",
+      "Langue anglaise",
+      "Limba engleză",
+      "Engleski",
+      "Inglise",
+      "englanti",
+      "Język angielski",
+      "ENG",
+      "ENG/GER",
+      "EN, DE",
+    ]) {
+      expect([text, taughtInEnglish([text])]).toEqual([text, true]);
+    }
+    for (const text of ["GER", "deu", "Deutsche Sprache", "Italiano 100%"])
+      expect([text, taughtInEnglish([text])]).toEqual([text, false]);
+    expect(sharesLanguage(["GER"], ["Alemán"])).toBe(true);
+    // The same language with an old code and with its own.
+    expect(sharesLanguage(["RO"], ["Rumano"])).toBe(true);
+    expect(sharesLanguage(["Română"], ["Rumano"])).toBe(true);
   });
 
   it("says that a guide is not in English only when it is known", () => {

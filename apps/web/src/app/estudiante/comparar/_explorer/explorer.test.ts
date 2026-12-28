@@ -419,7 +419,12 @@ describe("explorerView (M6-10)", () => {
       ];
     };
     const unknown = [0, 1, ["ingles_sin_confirmar"]];
-    for (const text of ["English only", "Not English", "No consta", "SE"]) {
+    for (const text of [
+      "English on request",
+      "Not English",
+      "No consta",
+      "SE",
+    ]) {
       expect(run({ guideEvidence: evidence([text]) })).toEqual(unknown);
       expect(
         run({ courses: [screenedCourse("x", { languages: [text] })] }),

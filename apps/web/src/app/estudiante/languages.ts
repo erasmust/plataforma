@@ -7,7 +7,7 @@ const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 /** Languages the names are looked up in, besides each one's own name. */
-const NAMED_IN = ["es", "en", "fr", "de", "it", "pt"];
+const NAMED_IN = "es en fr de it pt ro hr et fi cs pl sv nl da hu".split(" ");
 
 let known: Map<string, string> | undefined;
 
@@ -18,9 +18,15 @@ function names(): Map<string, string> {
     ["castellano", "es"],
     ["castilian", "es"],
     ["inglesa", "en"],
+    ["anglaise", "en"],
+    ["englische", "en"],
+    ["deutsche", "de"],
   ]);
   const letters = [..."abcdefghijklmnopqrstuvwxyz"];
-  const codes = letters.flatMap((a) => letters.map((b) => a + b));
+  const codes = letters
+    .flatMap((a) => letters.map((b) => a + b))
+    // Not the old codes of a language that has another one: «mo» is «ro».
+    .filter((code) => Intl.getCanonicalLocales(code)[0] === code);
   const add = (locale: string, of: readonly string[]) => {
     const display = new Intl.DisplayNames(locale, {
       type: "language",
@@ -41,33 +47,42 @@ function names(): Map<string, string> {
 
 /** Words around a language that do not name another: «B2», «nivel», «y». */
 const FILLER =
-  /^(?:[abc][12]|nivel|level|y|e|o|and|or|idiomas?|languages?|lengua|materna|nativ[oa]|native|bilingue|bilingual)$/;
+  /^(?:[abc][12]|nivel|level|y|e|o|and|or|idiomas?|languages?|lengua|lingua|langue|sprache|limba|jezyk|jazyk|materna|nativ[oa]|native|grupo|bilingue|bilingual|tecnico|uk|only|[1-9]\d{0,2}%?|%)$/;
 
 /**
  * Codes read as a language when they are alone. The rest are also those of a
  * country with another one: «SE» is Sweden and Northern Sami.
  */
-const CODES = new Set(
-  "es en fr de it pt nl pl sv da fi cs hu ro el".split(" "),
+const CODES = new Map(
+  "es:spa en:eng fr:fra:fre de:deu:ger it:ita pt:por nl:nld:dut pl:pol sv:swe da:dan fi:fin cs:ces:cze hu:hun ro:ron:rum el:ell:gre"
+    .split(" ")
+    .flatMap((all) => all.split(":").map((code) => [code, all.slice(0, 2)])),
 );
 
 /** What may stand between two words; an «?» is not one, so it is not read. */
-const BETWEEN = /[\s,.;:/|()+&-]+/;
+const BETWEEN = /[\s,.;:/|()+&*–—-]+/;
 
 /**
  * The languages a text names, or null when any part of it is not understood:
  * it may be a «not», a «maybe» or something that is no language at all.
  */
 function read(value: string): Set<string> | null {
-  const text = plain(value);
-  if (CODES.has(text)) return new Set([text]);
+  const words = plain(value).split(BETWEEN).filter(Boolean);
+  // Only codes: «EN», «ENG/GER».
+  const alone = words.flatMap((word) => CODES.get(word) ?? []);
+  if (words.length > 0 && alone.length === words.length) return new Set(alone);
   const codes = new Set<string>();
-  for (const word of text.split(BETWEEN)) {
-    if (!word || FILLER.test(word)) continue;
-    const code = names().get(word);
-    if (!code) return null;
-    codes.add(code);
+  const repeated: string[] = [];
+  for (const word of words) {
+    if (FILLER.test(word)) continue;
+    const named = names().get(word);
+    const code = CODES.get(word);
+    if (named) codes.add(named);
+    else if (code) repeated.push(code);
+    else return null;
   }
+  // Beside words a code is one only if it repeats the language: «Inglés (EN)».
+  if (!repeated.every((code) => codes.has(code))) return null;
   return codes.size > 0 ? codes : null;
 }
 
