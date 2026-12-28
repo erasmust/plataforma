@@ -172,3 +172,83 @@ describe("saved offer conditions (M7-07)", () => {
     );
   });
 });
+
+const uuid = "aaaa0000-0000-4000-8000-000000000001";
+const guid = "bbbb0000-0000-0000-0000-000000000002";
+
+function parties(
+  originInstitutionId: string,
+  destinationInstitutionId: string,
+) {
+  const ids = { originInstitutionId, destinationInstitutionId };
+  const key = { ...scope, ...ids };
+  const row = { ...offer(), ...ids };
+  const input = {
+    ...data,
+    context: { ...context, institutionId: originInstitutionId },
+    offers: [row],
+  };
+  const conditions = {
+    reviews: [review({ scope: key, offer: row })],
+    captures: [{ ...capture(), institutionId: originInstitutionId }],
+  };
+  return { key, input, conditions };
+}
+
+it.each([
+  [uuid, uuid.toUpperCase()],
+  [uuid.toUpperCase(), uuid],
+  [guid, guid.toUpperCase()],
+  ["origin", "origin"],
+])("withholds a single institution on both sides (%s, %s)", (from, to) => {
+  const { key, input, conditions } = parties(from, to);
+  const refusal = {
+    status: "not_analyzed",
+    reason: "invalid_condition_identity",
+  };
+  const verify = createOfferConditionsVerifier(
+    conditions.reviews,
+    conditions.captures,
+  );
+  expect(verify(key, input)).toStrictEqual(refusal);
+  expect(createSavedOfferConditions(conditions)(key, input)).toStrictEqual(
+    refusal,
+  );
+});
+
+it.each([
+  ["origin", "ORIGIN"],
+  [uuid, "AAAA0000-0000-4000-8000-000000000002"],
+])(
+  "keeps literal positive matches for distinct parties (%s, %s)",
+  (from, to) => {
+    const { key, input, conditions } = parties(from, to);
+    const resolve = createSavedOfferConditions(conditions);
+    expect(resolve(key, input)).toMatchObject({
+      status: "accredited",
+      reference: { scope: key },
+    });
+    expect(
+      resolve({ ...key, destinationInstitutionId: to.toLowerCase() }, input),
+    ).toStrictEqual({ status: "not_analyzed", reason: "scope_mismatch" });
+  },
+);
+
+it("keeps a disputed source owner literal across captures", () => {
+  const { key, input, conditions } = parties(uuid, "destination");
+  const rival = {
+    ...capture(),
+    extractionId: "other",
+    captureId: "other",
+    institutionId: uuid.toUpperCase(),
+    fragments: [],
+  };
+  for (const captures of [
+    [...conditions.captures, rival],
+    [rival, ...conditions.captures],
+  ]) {
+    expect(
+      createSavedOfferConditions({ ...conditions, captures })(key, input),
+    ).toStrictEqual({ status: "not_analyzed", reason: "unreviewed_source" });
+  }
+});
