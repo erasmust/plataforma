@@ -62,3 +62,26 @@ it.each([401, 412])(
     expect(await later.json()).toEqual({});
   },
 );
+
+it("cuts a request by either signal in a browser that cannot join them", async () => {
+  const { any } = AbortSignal;
+  Object.assign(AbortSignal, { any: undefined });
+  try {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      if (init.signal) signals.push(init.signal);
+      return Response.json({});
+    });
+    const own = new AbortController();
+    await accountFetch("/api/x", { signal: own.signal });
+    await accountFetch("/api/x", { signal: new AbortController().signal });
+    await accountFetch("/api/x", { signal: AbortSignal.abort() });
+    expect(signals.map((s) => s.aborted)).toEqual([false, false, true]);
+    own.abort();
+    expect(signals.map((s) => s.aborted)).toEqual([true, false, true]);
+    reportSessionEnded({ status: 401 });
+    expect(signals.map((s) => s.aborted)).toEqual([true, true, true]);
+  } finally {
+    Object.assign(AbortSignal, { any });
+  }
+});

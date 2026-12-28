@@ -69,7 +69,7 @@ export function returnPath(value: unknown): string {
     const [only, ...more] = searchParams.getAll(name);
     if (only && !more.length && format.test(only)) kept.set(name, only);
   }
-  return kept.size ? `${pathname}?${kept}` : pathname;
+  return withQuery(pathname, kept);
 }
 
 /** Address of a sign-in step that comes back to `value` when it is done. */
@@ -88,5 +88,11 @@ export function pageAddress(
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(parameters))
     if (typeof value === "string") query.set(name, value);
-  return query.size ? `${path}?${query}` : path;
+  return withQuery(path, query);
+}
+
+/** Not by its `size`, which not every supported browser has. */
+function withQuery(path: string, query: URLSearchParams): string {
+  const text = query.toString();
+  return text ? `${path}?${text}` : path;
 }

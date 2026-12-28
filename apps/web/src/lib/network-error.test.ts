@@ -24,6 +24,15 @@ describe("authentication requests without a connection", () => {
     expect(isNetworkError(error)).toBe(true);
   });
 
+  it("needs nothing that an older browser lacks", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+    const json = vi.spyOn(Response, "json").mockImplementation(() => {
+      throw new TypeError("Response.json is not a function");
+    });
+    expect(isNetworkError((await signIn()).error)).toBe(true);
+    json.mockRestore();
+  });
+
   it("does the same when the connection drops halfway through the answer", async () => {
     vi.stubGlobal("fetch", async () => {
       const body = new ReadableStream({

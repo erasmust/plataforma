@@ -25,6 +25,19 @@ export function accountFetch(
   return fetch(input, {
     ...init,
     headers,
-    signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal,
+    signal: init?.signal ? either(init.signal, signal) : signal,
   });
+}
+
+/** `AbortSignal.any`, which the oldest browsers that Next supports lack. */
+function either(...signals: AbortSignal[]): AbortSignal {
+  if ("any" in AbortSignal && AbortSignal.any) return AbortSignal.any(signals);
+  const joined = new AbortController();
+  for (const signal of signals) {
+    if (signal.aborted) joined.abort(signal.reason);
+    signal.addEventListener("abort", () => joined.abort(signal.reason), {
+      signal: joined.signal,
+    });
+  }
+  return joined.signal;
 }

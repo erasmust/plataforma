@@ -24,9 +24,17 @@ export async function fetchOrNetworkError(
     return response;
   } catch {
     return response && response.status >= 400
-      ? Response.json({ code: INCOMPLETE_ANSWER }, { status: response.status })
-      : Response.json({ code: NETWORK_ERROR }, { status: 503 });
+      ? answer(INCOMPLETE_ANSWER, response.status)
+      : answer(NETWORK_ERROR, 503);
   }
+}
+
+/** Without `Response.json`, which not every supported browser has. */
+function answer(code: string, status: number): Response {
+  return new Response(JSON.stringify({ code }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 }
 
 export function isNetworkError(

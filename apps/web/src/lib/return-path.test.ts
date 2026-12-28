@@ -20,6 +20,21 @@ describe("returnPath", () => {
     expect(returnPath(path)).toBe(path);
   });
 
+  it("keeps the parameters in a browser that cannot count them", () => {
+    const size = Object.getOwnPropertyDescriptor(
+      URLSearchParams.prototype,
+      "size",
+    );
+    if (!size) throw new Error("no size");
+    Object.defineProperty(URLSearchParams.prototype, "size", {
+      configurable: true,
+      get: () => undefined,
+    });
+    const path = `/estudiante/plan?asignatura=${ID}`;
+    expect(returnPath(path)).toBe(path);
+    Object.defineProperty(URLSearchParams.prototype, "size", size);
+  });
+
   it("drops searches, unknown parameters and values that are not what they say", () => {
     expect(returnPath("/estudiante/comparar?q=texto+libre&orden=x")).toBe(
       "/estudiante/comparar",
