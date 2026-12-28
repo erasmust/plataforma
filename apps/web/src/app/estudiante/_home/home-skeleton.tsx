@@ -27,6 +27,7 @@ export async function HomeSkeleton() {
       >
         <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-4 pb-11 sm:px-5 sm:pt-[22px] @min-[1000px]/home:px-7">
           <div className={`h-[46px] ${CARD}`} />
+          <Bone className="-mt-1.5 h-8 w-3/5" />
           <Bone className="h-5 w-4/5" />
           <div className={`overflow-hidden ${CARD}`}>
             <div className="grid min-h-[264px] @min-[600px]/home:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">

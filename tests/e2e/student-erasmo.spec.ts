@@ -1,0 +1,299 @@
+import AxeBuilder from "@axe-core/playwright";
+import { closeDb } from "@ea/db";
+import { closeJobs } from "@ea/jobs";
+import { expect, type Page } from "@playwright/test";
+import pg from "pg";
+import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import {
+  expectPath,
+  newEmail,
+  signUpAndVerify,
+  test,
+  waitForAnimations,
+} from "./helpers.ts";
+
+// Erasmo answers with the student's own data and takes them to the place.
+// The questions it understands and whose data it reads are tested apart.
+
+test.use({ viewport: { width: 1440, height: 900 } });
+test.describe.configure({ timeout: 120_000 });
+
+test.afterAll(async () => {
+  await closeJobs();
+  await closeDb();
+});
+
+const API = "**/api/estudiante/erasmo";
+const WHY = "¿Por qué Redes I es condicional en Bolonia?";
+const column = (page: Page) =>
+  page.getByRole("complementary", { name: "Erasmo" });
+const sheet = (page: Page) => page.getByRole("dialog", { name: "Erasmo" });
+const field = (page: Page) =>
+  page.getByRole("textbox", { name: "Pregunta a Erasmo" });
+const opener = (page: Page) =>
+  page.getByRole("button", { name: "Preguntar a Erasmo", exact: true });
+
+async function demoStudent(page: Page) {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  const { userId } = await seedDemo(email, new Date());
+  // The scenario dates its last edit a minute ahead of now.
+  const db = new pg.Client({
+    connectionString: process.env.DATABASE_ADMIN_URL,
+  });
+  await db.connect();
+  await db.query(
+    "UPDATE mobility.proposal_draft SET updated_at = now() WHERE user_id = $1",
+    [userId],
+  );
+  await db.end();
+}
+
+async function accessible(page: Page) {
+  await waitForAnimations(page);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual(
+    [],
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+}
+
+test("answers beside the page, with its quotes, and survives a change of page", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await expect(field(page)).toBeFocused();
+  await expect(column(page).getByText("¿Qué necesitas?")).toBeVisible();
+  // It takes its own space: nothing of the page is under it.
+  const main = await page.locator("main").boundingBox();
+  const beside = await column(page).boundingBox();
+  expect((main?.x ?? 0) + (main?.width ?? 0)).toBeLessThanOrEqual(
+    (beside?.x ?? 0) + 1,
+  );
+
+  await field(page).fill(WHY);
+  await page.keyboard.press("Enter");
+  await expect(
+    column(page).getByRole("status").filter({ hasText: "es condicional" }),
+  ).toHaveCount(1);
+  await column(page)
+    .getByText(/^Ver l.*cita/)
+    .click();
+  await expect(column(page).getByText("«Architettura TCP/IP»")).toBeVisible();
+  await accessible(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await accessible(page);
+
+  await column(page).getByRole("link", { name: "Ver el análisis" }).click();
+  await page.waitForURL("**/estudiante/analisis/**");
+  await expect(column(page).getByText(WHY)).toBeVisible();
+  await page.reload();
+  await expect(column(page).getByText(WHY)).toBeVisible();
+
+  await column(page).getByRole("button", { name: "Empezar de nuevo" }).click();
+  await expect(column(page).getByText(WHY)).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(column(page)).toHaveCount(0);
+  await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
+});
+
+test("the search passes a question on, and stays a search for the rest", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  await page.getByRole("button", { name: "Busca o pregunta a Erasmo" }).click();
+  const palette = page.getByRole("dialog", { name: "Buscar" });
+  await page.keyboard.type("plazos");
+  await expect(palette.getByRole("option").first()).toHaveText("Calendario");
+  await expect(palette.getByRole("option").last()).toHaveText(
+    "Preguntar a Erasmo: «plazos»",
+  );
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("¿qué plazos tengo?");
+  await expect(palette.getByRole("option").first()).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Enter");
+  await expect(palette).toBeHidden();
+  await expect(
+    column(page)
+      .getByRole("listitem")
+      .filter({ hasText: /^Learning Agreement/ }),
+  ).toBeVisible();
+  await expect(field(page)).toBeFocused();
+
+  // One of the home's own suggestions follows the same conversation.
+  await page
+    .getByRole("main")
+    .getByRole("list", { name: "Sugerencias" })
+    .getByRole("button", { name: "¿Qué hago ahora?" })
+    .click();
+  await expect(
+    column(page)
+      .getByRole("listitem")
+      .getByText(/^Lo siguiente:/),
+  ).toBeVisible();
+});
+
+test("a guide points at the control and ticks what the state says", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  await field(page).fill("como descargo el pdf");
+  await page.keyboard.press("Enter");
+  await column(page)
+    .getByRole("button", { name: /^Guíame/ })
+    .click();
+  const steps = column(page).locator("[data-erasmo-guide] li");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toContainText("(Hecho)");
+  await expect(steps.nth(1)).toHaveAttribute("aria-current", "step");
+  await steps.nth(1).getByRole("button", { name: "Enséñame dónde" }).click();
+  await page.waitForURL("**/estudiante/propuestas/**");
+  const save = page.locator('[data-erasmo="version"]').first();
+  await expect(save).toBeFocused();
+  await expect(
+    page.getByRole("group", { name: "Erasmo te señala el sitio" }),
+  ).toBeVisible();
+  await expect(page.locator("[data-erasmo-ring]")).toBeInViewport();
+  await accessible(page);
+  await save.click();
+  await expect(steps.nth(1)).toContainText("(Hecho)");
+  await expect(steps.nth(2)).toHaveAttribute("aria-current", "step");
+});
+
+test("says what failed and keeps the question", async ({ page, context }) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await expect(
+    column(page).getByRole("list", { name: "Sugerencias" }),
+  ).toBeVisible();
+  await context.setOffline(true);
+  await field(page).fill("que plazos tengo");
+  await page.keyboard.press("Enter");
+  await expect(
+    column(page).getByRole("listitem").getByText("No hay conexión."),
+  ).toBeVisible();
+  await context.setOffline(false);
+  await page.route(API, (route) => route.fulfill({ status: 503, body: "{}" }));
+  await column(page).getByRole("button", { name: "Reintentar" }).click();
+  await expect(
+    column(page)
+      .getByRole("listitem")
+      .getByText("No he podido mirar tus datos."),
+  ).toBeVisible();
+  await accessible(page);
+  await page.unroute(API);
+  await column(page).getByRole("button", { name: "Reintentar" }).click();
+  await expect(
+    column(page)
+      .getByRole("listitem")
+      .filter({ hasText: /^Learning Agreement/ }),
+  ).toBeVisible();
+  await expect(column(page).getByText("que plazos tengo")).toHaveCount(1);
+
+  // The session ended elsewhere: the same notice as everywhere.
+  await context.clearCookies();
+  await field(page).fill("que hago ahora");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "Tu sesión ha terminado" }),
+  ).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("covers the page and leaves it to show the place", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await demoStudent(page);
+    await page.goto("/estudiante");
+    await accessible(page);
+    await opener(page).click();
+    await expect(sheet(page)).toBeVisible();
+    await accessible(page);
+    await field(page).fill(WHY);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route(API, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await sheet(page).getByRole("button", { name: "Enviar" }).click();
+    await expect(
+      sheet(page).getByRole("listitem").getByText("Buscando en tus datos…"),
+    ).toBeVisible();
+    await expect(sheet(page).locator(".erasmo-busy")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    answer();
+    await sheet(page).getByRole("link", { name: "Ver el detalle" }).click();
+    await expect(sheet(page)).toBeHidden();
+    // The detail opens over the page, no longer behind Erasmo.
+    const detail = page.locator("dialog[open]");
+    await expect(detail).toContainText("Redes I");
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+    await opener(page).click();
+    await accessible(page);
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+    await expect(opener(page)).toBeFocused();
+    // Never open on its own over a page that has just loaded.
+    await opener(page).click();
+    await page.reload();
+    await expect(opener(page)).toBeVisible();
+    await expect(sheet(page)).toBeHidden();
+  });
+});
+
+test("is not in the welcome nor for visitors, and signing out forgets it", async ({
+  page,
+}) => {
+  await page.goto("/catalogo");
+  await expect(opener(page)).toHaveCount(0);
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await page.goto("/estudiante");
+  await expect(page.locator("[data-welcome]")).toBeAttached();
+  await expect(opener(page)).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("¿qué plazos tengo?");
+  await expect(
+    page.getByRole("option", { name: /Preguntar a Erasmo/ }),
+  ).toHaveCount(0);
+
+  await seedDemo(email, new Date());
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await field(page).fill("que plazos tengo");
+  await page.keyboard.press("Enter");
+  await expect(
+    column(page)
+      .getByRole("listitem")
+      .filter({ hasText: /^Learning Agreement/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Tu cuenta/ }).click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expectPath(page, "/entrar");
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("erasmust-erasmo")),
+  ).toBeNull();
+});

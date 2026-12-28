@@ -6,6 +6,8 @@ import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { requireAccess } from "../../lib/access";
 import { FAILED_LINK_PATH } from "../../lib/failed-link";
 import { DEFAULT_NEXT_PATH } from "../../lib/safe-redirect";
+import { ErasmoChips } from "./_erasmo/erasmo-button";
+import { homeSuggestions } from "./_erasmo/suggestions";
 import { getStudentHome } from "./_home/get-student-home";
 import { HomeActivity } from "./_home/home-activity";
 import { HomeCommands } from "./_home/home-commands";
@@ -113,6 +115,7 @@ async function HomeContent({
               </Alert>
             ) : null}
             <CommandBar />
+            <ErasmoChips items={homeSuggestions(home)} />
             <HomePreferences home={home} />
             <HomeHero home={home} />
             <div className="grid gap-5 @min-[1130px]/home:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
