@@ -110,7 +110,7 @@ export function SessionGuard({
 
   return (
     <>
-      <div ref={content} hidden={ended} className="contents">
+      <div ref={content} hidden={ended} className="session-guard">
         {discarded ? null : <Fragment key={accountId}>{children}</Fragment>}
       </div>
       {interruption?.reason === "ended" ? (

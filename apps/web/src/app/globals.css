@@ -1020,6 +1020,11 @@ html:has(.home-sheet[open]) {
   }
 }
 
+/* It takes no space of its own, and it can still be hidden. */
+.session-guard:not([hidden]) {
+  display: contents;
+}
+
 /* Over a page that is hidden, so nothing of it shows through. */
 .session-ended-dialog {
   max-width: min(440px, calc(100vw - 32px));
