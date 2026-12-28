@@ -33,6 +33,8 @@ import {
 import { MapPane } from "../_explorer/map-pane";
 import { NoContext } from "../_explorer/no-context";
 import { MAP_PATH } from "../_explorer/paths";
+import { SavedBoard } from "../_explorer/saved-board";
+import { savedItemOf } from "../_explorer/saved-item";
 import { DestinationInterestToggle } from "../destination-interest-toggle";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -117,10 +119,7 @@ async function DestinationCard({
       <span className="absolute top-2.5 right-2.5 rounded-[8px] bg-surface/95">
         <DestinationInterestToggle
           appearance="bookmark"
-          destination={row.name}
-          destinationInstitutionId={row.id}
-          offerId={row.offerId}
-          interestId={row.interestId}
+          item={savedItemOf(row)}
         />
       </span>
     </li>
@@ -204,7 +203,7 @@ async function CountryCard({
  * and on a map of countries. The address holds the course, the filters and
  * the open country, so it also works without JavaScript.
  */
-export default async function MapPage({
+async function MapScreen({
   searchParams,
 }: {
   searchParams: Promise<ExplorerSearchParams & { [key: string]: unknown }>;
@@ -272,7 +271,10 @@ export default async function MapPage({
     <div className="flex flex-col bg-surface lg:grid lg:h-dvh lg:grid-cols-[minmax(360px,0.72fr)_minmax(0,1fr)]">
       <div className="contents lg:block lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
         <header className="order-0 px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
-          <h1 className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground ">
+          <h1
+            tabIndex={-1}
+            className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             {course ? t("title") : t("titleEmpty")}
           </h1>
           <div className="mt-3.5 flex flex-wrap gap-2">
@@ -461,5 +463,13 @@ export default async function MapPage({
         {open ? <CountryCard country={open} closeHref={href()} /> : null}
       </MapPane>
     </div>
+  );
+}
+
+export default function MapPage(props: Parameters<typeof MapScreen>[0]) {
+  return (
+    <SavedBoard className="contents">
+      <MapScreen {...props} />
+    </SavedBoard>
   );
 }

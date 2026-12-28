@@ -143,6 +143,15 @@ describe("motorHeader (M6-09)", () => {
     });
   });
 
+  it("does not say there are no rules when no block can show them", () => {
+    const rulesOf = (over: Partial<AnalysisDetailRecord>) =>
+      motorHeader({ ...input(), analysis: analysis(over) }).rules;
+    // The rules may have left every guide out before there was a block.
+    expect(rulesOf({ blocks: [] })).toBeNull();
+    expect(rulesOf({ blocks: [], ruleVerdicts: [verdict("r1")] })).toBe(1);
+    expect(rulesOf({ blocks: [block(0, ["e-red"], ["e-reti"])] })).toBe(0);
+  });
+
   it("opens the existing draft instead of creating one", () => {
     expect(motorHeader(input({ draftId: "d1" })).proposal).toEqual({
       kind: "abrir",

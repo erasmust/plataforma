@@ -85,7 +85,7 @@ export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
     return jsonError(result.error, statusForError(result.error));
   }
   return Response.json(
-    { deleted: result.deleted, id: result.id },
+    { deleted: result.deleted, id: result.id, interest: result.interest },
     { status: 200, headers: PRIVATE_HEADERS },
   );
 });

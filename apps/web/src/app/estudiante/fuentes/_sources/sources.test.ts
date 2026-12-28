@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../../messages/es.json";
+import { sharesLanguage, taughtInEnglish } from "../../languages";
 import {
   type GuidesInput,
   guidesView,
@@ -79,6 +80,115 @@ describe("guides (M6-25)", () => {
       proposalHref: null,
       engineHref: "/estudiante/analisis/a1?bloque=b1",
     });
+  });
+
+  it("recognises a language by any of its names and never guesses", () => {
+    const fits = (guide: string[], own: string[]) =>
+      guidesView(
+        guides({
+          editions: [edition("own"), edition("des", { languages: guide })],
+          context: { period: "S2", languages: own },
+        }),
+      ).sheet?.languageFits;
+    expect(fits(["English"], ["Inglés"])).toBe(true);
+    expect(fits(["EN"], ["Inglés B2"])).toBe(true);
+    expect(fits(["Deutsch"], ["Alemán"])).toBe(true);
+    expect(fits(["Castellano"], ["Español"])).toBe(true);
+    expect(fits(["Español e inglés"], ["Inglés"])).toBe(true);
+    expect(fits(["Italian"], ["Inglés (C1)", "Español"])).toBe(false);
+    // One of the two is not understood: it is neither a «no» nor a «yes».
+    expect(fits(["Klingon"], ["klingon"])).toBe("sin_equivalencia");
+    expect(fits(["Klingon"], ["Inglés"])).toBe("sin_equivalencia");
+    expect(fits(["Italian"], ["Klingon"])).toBe("sin_equivalencia");
+    expect(fits(["Italian", "to be confirmed"], ["Inglés"])).toBe(
+      "sin_equivalencia",
+    );
+  });
+
+  it("takes a phrase it does not fully understand, or a loose code, as unknown", () => {
+    const fits = (guide: string, own: string) => sharesLanguage([guide], [own]);
+    // Codes that are also those of a country with another language.
+    for (const code of ["SE", "SI", "EE", "BR", "NO", "YI"]) {
+      expect(fits(code, "Inglés")).toBeNull();
+      expect(taughtInEnglish([code])).toBeNull();
+    }
+    expect(fits("SV", "Sueco")).toBe(true);
+    expect(fits("IT", "Inglés")).toBe(false);
+    // Neither a «yes» nor a «no», not even with the same words on both sides:
+    // they may both say that it is not known.
+    for (const phrase of [
+      "No se imparte en inglés",
+      "Not English",
+      "No inglés",
+      "No consta",
+      "Unknown",
+      "Inglaterra",
+      "English?",
+      "¿Inglés?",
+      "English on request",
+      "English friendly",
+      "English (0%)",
+      "English (FR)",
+      "No es inglés",
+      "Nicht Englisch",
+      "Not ENG",
+      "Ei englanti",
+      "en o es",
+      "English, to be confirmed",
+      "",
+    ]) {
+      expect(fits(phrase, "Inglés")).toBeNull();
+      expect(fits(phrase, "Francés")).toBeNull();
+      expect(fits(phrase, phrase.toLowerCase())).toBeNull();
+      expect(taughtInEnglish([phrase])).toBeNull();
+    }
+    // How well it is spoken does not make it another language.
+    expect(fits("English", "Inglés nativo")).toBe(true);
+    expect(fits("Italian", "Inglés (lengua materna)")).toBe(false);
+    for (const phrase of ["English (B2 level)", "Lengua inglesa", "Anglais"])
+      expect(fits(phrase, "Inglés")).toBe(true);
+  });
+
+  it("reads the usual ways of writing a language", () => {
+    for (const text of [
+      "English (UK)",
+      "English (EN)",
+      "Inglés (EN)",
+      "English - EN",
+      "English (100%)",
+      "Inglés 100 %",
+      "Inglés (grupo bilingüe)",
+      "Inglés técnico",
+      "English – Italian",
+      "English — Italian",
+      "English*",
+      "English only",
+      "Englische Sprache",
+      "Langue anglaise",
+      "Limba engleză",
+      "Engleski",
+      "Inglise",
+      "englanti",
+      "Język angielski",
+      "ENG",
+      "ENG/GER",
+      "EN, DE",
+    ]) {
+      expect([text, taughtInEnglish([text])]).toEqual([text, true]);
+    }
+    for (const text of ["GER", "deu", "Deutsche Sprache", "Italiano 100%"])
+      expect([text, taughtInEnglish([text])]).toEqual([text, false]);
+    expect(sharesLanguage(["GER"], ["Alemán"])).toBe(true);
+    // The same language with an old code and with its own.
+    expect(sharesLanguage(["RO"], ["Rumano"])).toBe(true);
+    expect(sharesLanguage(["Română"], ["Rumano"])).toBe(true);
+  });
+
+  it("says that a guide is not in English only when it is known", () => {
+    expect(taughtInEnglish(["Italiano", "Inglés"])).toBe(true);
+    expect(taughtInEnglish(["Italiano", "No consta"])).toBeNull();
+    expect(taughtInEnglish(["Italiano", "Francés"])).toBe(false);
+    expect(taughtInEnglish([])).toBeNull();
   });
 
   it("does not guess what the guide or the student leave open", () => {

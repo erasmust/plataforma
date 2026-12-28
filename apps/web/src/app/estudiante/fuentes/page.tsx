@@ -140,9 +140,12 @@ async function Sheet({ sheet: s }: { sheet: GuideSheet }) {
       key: "language",
       label: t("languages"),
       value: s.languages.length ? joinCourses(s.languages) : t("notStated"),
-      note: t("languageNote", {
-        fits: s.languages.length ? fit(s.languageFits) : "none",
-      }),
+      note:
+        s.languageFits === "sin_equivalencia"
+          ? t("languageUnsure")
+          : t("languageNote", {
+              fits: s.languages.length ? fit(s.languageFits) : "none",
+            }),
       detail: null,
     },
   ];

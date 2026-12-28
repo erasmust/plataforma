@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type CourseFitInput, courseFit, pendingOf } from "./fit";
+import {
+  type CourseFitInput,
+  courseFit,
+  currentStatus,
+  pendingOf,
+} from "./fit";
 
 const doubt = (code: string) =>
   ({
@@ -196,6 +201,19 @@ describe("courseFit (M6-20)", () => {
       ],
     }).byDestination.get("bo")?.[0];
     expect(partial).toMatchObject({ status: "sin_evaluar", doubts: 0 });
+  });
+
+  it("treats what waits for a review as unknown when filtering and ordering", () => {
+    const status = (over: Partial<CourseFitInput>) =>
+      run(over).byDestination.get("bo")?.map(currentStatus);
+    expect(status({})).toEqual(["recomendada", "sin_cubrir", "sin_analisis"]);
+    const review = { analyses: [analysis({ status: "needs_review" })] };
+    expect(status(review)).toEqual(Array(3).fill("sin_analisis"));
+    // The table still shows the old result, with its notice.
+    expect(run(review).byDestination.get("bo")?.[1]).toMatchObject({
+      status: "sin_cubrir",
+      needsReview: true,
+    });
   });
 
   it("marks a result to review and counts only open questions", () => {

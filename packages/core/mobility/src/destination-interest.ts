@@ -49,7 +49,13 @@ export type UpdateDestinationInterestResult =
     };
 
 export type RemoveDestinationInterestResult =
-  | { ok: true; deleted: true; id: string }
+  | {
+      ok: true;
+      deleted: true;
+      id: string;
+      /** The row as it was when it was deleted, to bring it back as it was. */
+      interest: DestinationInterestRecord;
+    }
   | { ok: false; error: DestinationInterestAuthError | "invalid" };
 
 export type ClearDestinationInterestsResult =
@@ -137,14 +143,17 @@ async function finalistPlace(
     .from(destinationInterest)
     .where(eq(destinationInterest.userId, userId));
   const own = rows.find((row) => row.id === interestId);
-  if (own && isFinalist(own)) return asked ?? own.priority;
   const others = rows.filter((row) => row.id !== interestId && isFinalist(row));
-  if (others.length >= MAX_FINALISTS) return null;
-  if (asked !== undefined) return asked;
+  if (others.length >= MAX_FINALISTS && !(own && isFinalist(own))) return null;
+  // The place asked for may be somebody else's: then it keeps its own or, if
+  // it has none, takes the first free one.
   const taken = new Set(others.map((row) => row.priority));
-  for (let place = 1; place <= MAX_FINALISTS; place += 1)
-    if (!taken.has(place)) return place;
-  return null;
+  const places = Array.from({ length: MAX_FINALISTS }, (_, i) => i + 1);
+  const free = [asked, own?.priority, ...places].find(
+    (place) =>
+      place != null && isFinalist({ priority: place }) && !taken.has(place),
+  );
+  return free ?? own?.priority ?? null;
 }
 
 /**
@@ -474,9 +483,8 @@ export async function updateDestinationInterest(
         .set(patch)
         .where(eq(destinationInterest.id, row.id))
         .returning();
-      if (!updated) {
-        throw new Error("destination_interest update returned no row");
-      }
+      // Another request deleted it first: like any id that does not exist.
+      if (!updated) return { ok: false, error: "forbidden" };
 
       await recordAuditEvent(
         {
@@ -532,9 +540,13 @@ export async function removeDestinationInterest(
         return { ok: false, error: decision.reason };
       }
 
-      await tx
+      // Another tab may have changed it since the read: this is what is lost.
+      const [removed] = await tx
         .delete(destinationInterest)
-        .where(eq(destinationInterest.id, row.id));
+        .where(eq(destinationInterest.id, row.id))
+        .returning();
+      // Another request deleted it first: like any id that does not exist.
+      if (!removed) return { ok: false, error: "forbidden" };
       await recordAuditEvent(
         {
           actorUserId: actor.userId,
@@ -544,7 +556,7 @@ export async function removeDestinationInterest(
         },
         tx,
       );
-      return { ok: true, deleted: true, id: row.id };
+      return { ok: true, deleted: true, id: row.id, interest: removed };
     }
 
     // Unknown id: same answer as another user's id (no existence leak).

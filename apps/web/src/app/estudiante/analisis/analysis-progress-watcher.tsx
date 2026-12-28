@@ -5,11 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../components/ui/button";
-import { accountFetch } from "../../../lib/account-fetch";
-import { isSessionEnded, reportSessionEnded } from "../../../lib/session-ended";
 import { StatusIcon } from "../_home/status-icon";
-
-const POLL_INTERVAL_MS = 4_000;
+import { watchAnalysis } from "./watch-analysis";
 
 export function AnalysisProgressWatcher({
   analysisId,
@@ -26,43 +23,22 @@ export function AnalysisProgressWatcher({
 
   useEffect(() => {
     if (!inProgress) return;
-    let active = true;
-
-    async function poll() {
-      if (isSessionEnded()) return;
-      try {
-        const response = await accountFetch(
-          `/api/estudiante/analisis/${analysisId}`,
-          {
-            cache: "no-store",
-          },
-        );
-        if (!active || reportSessionEnded(response) || !response.ok) return;
-        const payload = (await response.json().catch(() => null)) as {
-          analysis?: { status?: AnalysisStatus };
-        } | null;
-        const nextStatus = payload?.analysis?.status;
-        if (nextStatus && nextStatus !== "queued" && nextStatus !== "running") {
-          router.refresh();
-        }
-      } catch {
-        // Transient polling failures are ignored; user can also refresh manually.
-      }
-    }
-
-    const timer = window.setInterval(poll, POLL_INTERVAL_MS);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
+    return watchAnalysis(`/api/estudiante/analisis/${analysisId}`, () =>
+      router.refresh(),
+    );
   }, [analysisId, inProgress, router]);
+
+  useEffect(() => {
+    if (!checking) return;
+    const timer = window.setTimeout(() => setChecking(false), 600);
+    return () => window.clearTimeout(timer);
+  }, [checking]);
 
   if (!inProgress) return null;
 
   function handleManualRefresh() {
     setChecking(true);
     router.refresh();
-    window.setTimeout(() => setChecking(false), 600);
   }
 
   return (

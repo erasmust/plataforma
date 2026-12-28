@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · M6-20. En Destinos, deshacer repone la nota, el puesto y la oferta confirmados por el servidor, los finalistas no comparten puesto y «Sin docencia en inglés» solo aparece si se entienden todas las guías.
 - 28/12/2026 · M6-26. Quien entra sin perfil elige titulación, cuándo y asignaturas en tres pasos, con un billete que resume lo elegido. Un alta tardía ya no sobrescribe un perfil creado en otra pestaña.
 - 28/12/2026 · M6-18. Si la sesión termina, la página se oculta y conserva lo escrito hasta volver a entrar con la misma cuenta. Una página abierta con una cuenta no puede guardar en otra.
 - 28/12/2026 · I1-01. Si PostgreSQL no contesta, la web deja de esperar a los 25 segundos y recupera la conexión. El worker vuelve a encolar cada día los análisis recientes que se quedaron sin trabajo.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · I2-10. Eliminar un borrador o guardar una versión exige la revisión que ha visto el estudiante. Una evaluación que ya no está al día se guarda en la versión como «Sin evaluar»; las versiones anteriores no cambian.
 - 28/12/2026 · M6-21. Plan de estudios solo cuenta como recomendadas las equivalencias de un análisis al día y conserva las demás a la vista con su motivo. Añadir o deshacer no escribe en un borrador distinto del que se ve ni con una selección que ya ha cambiado.
 - 28/12/2026 · Textos de la interfaz del estudiante. Inicio, Destinos, Análisis, Fuentes y la portada dejan de afirmar más de lo que consta: un análisis sin lectura automática válida no promete citas, y una asignatura sin plan conocido no figura como guía ausente. Tras confirmar el correo se vuelve a la pantalla de partida.
-- 28/12/2026 · M6-29. Inicio propone un único siguiente paso, dice qué falta en cada fase y usa los mismos textos de borrador y versión que Mis propuestas. En las pantallas del estudiante, «bloque» pasa a «equivalencia» y «Motor» a «Tus análisis».
