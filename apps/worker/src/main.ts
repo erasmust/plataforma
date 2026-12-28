@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { reconcileAbandonedAnalyses } from "@ea/engine";
+import {
+  engineAnalyzeDestinationJob,
+  reconcileAbandonedAnalyses,
+} from "@ea/engine";
 import { createErrorReporter } from "@ea/error-reporting";
 import {
   closeJobs,
+  type DrainOptions,
   drain,
   enqueue,
   identityPruneExpired,
@@ -22,6 +26,7 @@ import { createHandlers } from "./handlers.ts";
 import { log } from "./log.ts";
 import { parseWorkerArgs } from "./options.ts";
 import { originHostRateLimiter } from "./origin-host-cadence.ts";
+import { settleRetries } from "./settle-retries.ts";
 import { createShutdownHandler } from "./shutdown.ts";
 import {
   parseSourceSyncTargets,
@@ -32,6 +37,11 @@ import {
 
 const WATCH_INTERVAL_MS = 5_000;
 const RECONCILE_INTERVAL_MS = 60_000;
+/** Longest wait for the retries of a scheduled run, once its queues are empty. */
+const RETRY_BUDGET_MS = 5 * 60_000;
+/** No retry begins later than this into a scheduled run, which the platform
+ * stops after 30 minutes (infra/worker.bicep). */
+const RETRY_CUTOFF_MS = 20 * 60_000;
 
 const reporter = await createErrorReporter(process.env.SENTRY_DSN, "worker");
 const stopping = new AbortController();
@@ -90,23 +100,26 @@ async function reconcileAnalyses(): Promise<void> {
   }
 }
 
+const logJobDone: DrainOptions["onJobDone"] = (event) =>
+  log(event.outcome === "completed" ? "info" : "error", "job finished", {
+    queue: event.queue,
+    jobId: event.jobId,
+    attempt: event.attempt,
+    outcome: event.outcome,
+    error: event.error ?? null,
+  });
+
 async function drainOnce(): Promise<void> {
   await reconcileAnalyses();
   const result = await drain(jobHandlers, {
     signal: stopping.signal,
-    onJobDone: (event) =>
-      log(event.outcome === "completed" ? "info" : "error", "job finished", {
-        queue: event.queue,
-        jobId: event.jobId,
-        attempt: event.attempt,
-        outcome: event.outcome,
-        error: event.error ?? null,
-      }),
+    onJobDone: logJobDone,
   });
   log("info", "queues drained", result);
 }
 
 async function run(): Promise<void> {
+  const startedAt = Date.now();
   const options = parseWorkerArgs(process.argv.slice(2));
   log("info", "worker started", {
     pid: process.pid,
@@ -120,6 +133,9 @@ async function run(): Promise<void> {
     });
   }
   if (options.mode === "drain") {
+    // First of all: the retry of a lost attempt waits some seconds, which the
+    // rest of the run may already cover.
+    await reconcileAnalyses();
     const queued = await enqueue(identityPruneExpired, {});
     log("info", "identity.prune_expired queued", {
       jobId: queued.enqueued ? queued.jobId : null,
@@ -198,6 +214,21 @@ async function run(): Promise<void> {
         });
       }
     }
+
+    // A student waits for these. The other queues keep their daily retry.
+    await settleRetries(
+      jobHandlers.filter(
+        ({ job }) => job.name === engineAnalyzeDestinationJob.name,
+      ),
+      {
+        deadline: Math.min(
+          Date.now() + RETRY_BUDGET_MS,
+          startedAt + RETRY_CUTOFF_MS,
+        ),
+        signal: stopping.signal,
+        onJobDone: logJobDone,
+      },
+    );
     return;
   }
   while (!stopping.signal.aborted) {

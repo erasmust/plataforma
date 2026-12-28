@@ -30,6 +30,7 @@ export {
   type JobHandle,
   type JobHandler,
   type JobInfo,
+  nextRetryAt,
   type RetryPolicy,
 } from "./queue.ts";
 export { type JobStatus, toJobStatus } from "./status.ts";

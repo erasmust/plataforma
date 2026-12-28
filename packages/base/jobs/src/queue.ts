@@ -265,6 +265,22 @@ export async function expireLostJobs(
   await instance.supervise(job.name);
 }
 
+/** When the earliest retry waiting in this queue is due, if there is one. */
+export async function nextRetryAt(
+  job: JobDefinition<JobPayload>,
+): Promise<Date | null> {
+  const instance = await getBoss();
+  await ensureQueue(instance, job);
+  const waiting = await instance.findJobs(job.name, {
+    where: { state: "retry" },
+  });
+  return waiting.reduce<Date | null>(
+    (first, { startAfter }) =>
+      first && first <= startAfter ? first : startAfter,
+    null,
+  );
+}
+
 export type JobInfo = {
   id: string;
   status: JobStatus;

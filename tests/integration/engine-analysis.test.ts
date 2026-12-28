@@ -1,4 +1,7 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { createAiPort, FakeAiAdapter } from "@ea/ai-port";
 import * as catalog from "@ea/catalog";
 import {
@@ -44,6 +47,7 @@ import {
 } from "@ea/sources";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
+import { settleRetries } from "../../apps/worker/src/settle-retries.ts";
 import { getBoss } from "../../packages/base/jobs/src/queue.ts";
 import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
 import { closeSql, sql } from "./helpers.ts";
@@ -3176,5 +3180,49 @@ describe("analyses that nobody will finish", () => {
     const other = await request();
     expect(other).toMatchObject({ reused: false, enqueued: true });
     expect(await drain(handlers)).toEqual({ completed: 2, failed: 0 });
+  });
+
+  /** One scheduled run of the worker, as a separate process. */
+  const workerPass = () =>
+    promisify(execFile)(
+      join(import.meta.dirname, "../../apps/worker/node_modules/.bin/tsx"),
+      [join(import.meta.dirname, "../../apps/worker/src/main.ts")],
+      {
+        env: { ...process.env, SENTRY_DSN: "", SOURCE_SYNC_TARGETS: "" },
+        timeout: 90_000,
+      },
+    );
+
+  it("repeats a lost attempt in the same worker pass", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("same-pass");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await dieDuringAttempt(queued.jobId, queued.analysis.id);
+    await workerPass();
+    expect((await rowOf(queued.analysis.id)).status).toBe("completed");
+  }, 120_000);
+
+  it("does not wait for a retry that is due after the deadline", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("deadline");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await dieDuringAttempt(queued.jobId, queued.analysis.id);
+    await reconcileAbandonedAnalyses();
+    const startedAt = Date.now();
+    await settleRetries(handlers, {
+      deadline: startedAt + 1_000,
+      signal: new AbortController().signal,
+    });
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    // The next pass still finds it.
+    expect(
+      (await getJobInfo(engineAnalyzeDestinationJob, queued.jobId))?.status,
+    ).toBe("retrying");
+    await sql().query("UPDATE jobs.job SET start_after = now() WHERE id = $1", [
+      queued.jobId,
+    ]);
+    await drain(handlers);
   });
 });
