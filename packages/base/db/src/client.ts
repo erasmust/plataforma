@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { z } from "zod";
+import { hideQueryDetails } from "./query-errors.ts";
 
 export function readDatabaseUrl(
   key: "DATABASE_URL" | "DATABASE_ADMIN_URL",
@@ -38,6 +39,7 @@ export function createPool(connectionString: string): pg.Pool {
 }
 
 function openDb(connectionString: string) {
+  hideQueryDetails();
   const pool = createPool(connectionString);
   return { pool, db: drizzle(pool) };
 }
