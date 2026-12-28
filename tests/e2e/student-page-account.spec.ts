@@ -380,3 +380,42 @@ test("a download that was on its way does nothing once the session has ended", a
   expect(downloads).toBe(0);
   await expect(notice(page)).toBeVisible();
 });
+
+test("a page that arrives for another account drops what was on its way", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await demoStudent(page);
+  const other = await otherStudent(browser);
+  await page.goto("/estudiante/comparar/guardados");
+  // A note that is being saved, and a refusal that asks for the page again.
+  let sent = false;
+  await page.route("**/api/estudiante/destinos/*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      sent = true;
+      return;
+    }
+    await route.fulfill({ status: 409, json: { error: "limit" } });
+  });
+  let dropped = false;
+  page.on("requestfailed", (request) => {
+    if (request.method() === "PATCH") dropped = true;
+  });
+  // The old page stays loaded: only the guard can drop the note.
+  let leaving = false;
+  await page.route("**/estudiante", async (route) => {
+    if (!route.request().isNavigationRequest()) return route.continue();
+    leaving = true;
+  });
+  await main(page).getByRole("textbox").first().fill("Una nota privada");
+  await expect.poll(() => sent).toBe(true);
+  await use(page.context(), other.cookies);
+  await main(page)
+    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .first()
+    .click();
+  await expect.poll(() => leaving).toBe(true);
+  await expect.poll(() => dropped).toBe(true);
+  await other.context.close();
+});

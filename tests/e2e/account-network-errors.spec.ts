@@ -199,3 +199,25 @@ test("sign-in does not blame the address or the password when the server fails",
   }
   expect(seen[0]).toBe(seen[1]);
 });
+
+test("an older browser signs in, writes, sees a lost connection and signs out", async ({
+  page,
+}) => {
+  // Added after the oldest browsers that Next supports, or optional for us.
+  await page.addInitScript(() => {
+    delete (AbortSignal as { any?: unknown }).any;
+    delete (Response as { json?: unknown }).json;
+    delete (URLSearchParams.prototype as { size?: unknown }).size;
+    delete (window as { BroadcastChannel?: unknown }).BroadcastChannel;
+  });
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await signOut(page);
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await submitOffline(page, "Entrar");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expectPath(page, "/estudiante");
+  await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
+  await signOut(page);
+});

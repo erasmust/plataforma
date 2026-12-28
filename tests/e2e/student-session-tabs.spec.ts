@@ -77,6 +77,14 @@ async function hideAndShow(page: Page) {
   });
 }
 
+/** Goes away and comes back as the browser left it, which is imitated too. */
+async function leaveInHistory(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    );
+  });
+}
 async function restoreFromHistory(page: Page) {
   await page.evaluate(() => {
     window.dispatchEvent(
@@ -219,11 +227,6 @@ test("a tab checks the session when it is seen again, but not every time", async
   await notice(page).getByRole("button", { name: "Ya he entrado" }).click();
   await expect(notice(page)).toHaveCount(0);
   await expect(title(page)).toHaveValue("Sin guardar");
-
-  // Brought back by the browser as it was left: always checked.
-  await page.context().clearCookies();
-  await restoreFromHistory(page);
-  await expect(notice(page)).toBeVisible();
 });
 
 test("a public page stays in view for a visitor when the account signs out", async ({
@@ -262,4 +265,94 @@ test("a public page seen without an account stays as it is", async ({
   expect(seen).toEqual({ checks: 0, loads: 0 });
   await expect(notice(page)).toHaveCount(0);
   await expect(main(page)).toBeVisible();
+});
+
+test("a course being joined when another tab signs out does not leave the plan", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  const email = await demoStudent(page);
+  await page.goto("/estudiante/plan");
+  const total = main(page).getByText(/^\d+(,\d+)? de 30 ECTS$/);
+  await page
+    .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+    .click();
+  await expect(total).toHaveText("24 de 30 ECTS");
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  await expect(undo).toBeEnabled();
+  const address = page.url();
+  // The change to undo is on its way, and never reaches the server.
+  let sent = false;
+  await page.route("**/propuestas/borradores/*", () => {
+    sent = true;
+  });
+  await undo.click();
+  await expect.poll(() => sent).toBe(true);
+  const other = await context.newPage();
+  await other.goto("/estudiante/plazos");
+  await signOut(other);
+  await expect(notice(page)).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(page.url()).toBe(address);
+
+  await page.unrouteAll();
+  await enter(other, email);
+  await notice(page).getByRole("button", { name: "Ya he entrado" }).click();
+  await expect(notice(page)).toHaveCount(0);
+  await undo.click();
+  await expect(total).toHaveText("18 de 30 ECTS");
+});
+
+test("a page brought back from the history stays hidden until it is checked", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await demoStudent(page);
+  await writeTitle(page, "Sin guardar");
+  const checking = page.getByRole("dialog", { name: "Comprobamos tu sesión" });
+
+  await page.context().setOffline(true);
+  await leaveInHistory(page);
+  await expect(main(page)).toBeHidden({ timeout: 100 });
+  await restoreFromHistory(page);
+  await expect(checking).toContainText("No hemos podido comprobarla");
+  await expect(main(page)).toBeHidden();
+  await expect(notice(page)).toHaveCount(0);
+  await checking.getByRole("button", { name: "Volver a comprobar" }).click();
+  await expect(checking).toContainText("No hemos podido comprobarla");
+  await expect(main(page)).toBeHidden();
+  await expect(
+    checking.getByRole("link", { name: /^Salir de esta página/ }),
+  ).toHaveAttribute("href", "/");
+
+  // As soon as there is a connection it is checked without asking.
+  await page.context().setOffline(false);
+  await expect(checking).toHaveCount(0);
+  await expect(title(page)).toHaveValue("Sin guardar");
+  await expect(title(page)).toBeVisible();
+
+  await page.context().clearCookies();
+  await leaveInHistory(page);
+  await restoreFromHistory(page);
+  await expect(notice(page)).toBeVisible();
+  await expect(checking).toHaveCount(0);
+  await expect(main(page)).toBeHidden();
+});
+
+test("a public page brought back from the history is loaded again", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/catalogo");
+  const menu = page.getByRole("navigation", { name: "Principal" });
+  await expect(menu).toBeVisible();
+  await page.context().clearCookies();
+  await leaveInHistory(page);
+  await expect(menu).toBeHidden({ timeout: 100 });
+  await restoreFromHistory(page);
+  await expect(
+    main(page).getByRole("heading", { name: "Catálogo público", level: 1 }),
+  ).toBeVisible();
+  await expect(menu).toHaveCount(0);
 });

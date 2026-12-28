@@ -595,3 +595,100 @@ test("unsaved courses: the notice stays usable, Back waits and another account t
   await expect(statistics).toBeChecked();
   await other.close();
 });
+
+/** A proposal whose session ended with a title that was not saved. */
+async function endWithTitle(page: Page, title: string) {
+  await openDraftEditor(page);
+  await page.getByLabel("Título de la propuesta").fill(title);
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expectHidden(page);
+  await expect(notice(page)).toContainText(
+    "Puede que lo último que has pedido no se haya guardado. Compruébalo al volver.",
+  );
+  await page.context().addCookies(cookies);
+}
+
+test("what was written survives a connection lost while the page comes back", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await endWithTitle(page, "Sin guardar");
+  let dropped = 0;
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    (route) => {
+      dropped += 1;
+      return route.abort("connectionreset");
+    },
+  );
+  // Next loads the whole page instead: the browser asks first.
+  const asked = page.waitForEvent("dialog");
+  await resume(page).click();
+  const question = await asked;
+  expect(question.type()).toBe("beforeunload");
+  await question.dismiss();
+  expect(dropped).toBeGreaterThan(0);
+  await expect(notice(page)).toContainText("No hemos podido comprobar");
+  await expectHidden(page);
+
+  await page.unrouteAll();
+  await resume(page).click();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByLabel("Título de la propuesta")).toHaveValue(
+    "Sin guardar",
+  );
+});
+
+test("coming back does not wait for ever for an answer", async ({ page }) => {
+  test.setTimeout(90_000);
+  await demoStudent(page);
+  await endWithTitle(page, "Sin guardar");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/auth/get-session*", async (route) => {
+    await held;
+    await route.abort().catch(() => {});
+  });
+  await resume(page).click();
+  await expect(
+    notice(page).getByRole("button", { name: "Comprobando…" }),
+  ).toBeVisible();
+  await expect(notice(page)).toContainText("No hemos podido comprobar", {
+    timeout: 20_000,
+  });
+  answer();
+  await page.unrouteAll();
+
+  // The same for the page itself, which may still fail after that.
+  let fail = () => {};
+  const waiting = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await waiting;
+      await route.abort("connectionreset").catch(() => {});
+    },
+  );
+  await resume(page).click();
+  await expect(
+    notice(page).getByRole("button", { name: "Comprobando…" }),
+  ).toBeVisible();
+  await expect(notice(page)).toContainText("No hemos podido comprobar", {
+    timeout: 20_000,
+  });
+  const asked = page.waitForEvent("dialog");
+  fail();
+  await (await asked).dismiss();
+  await page.unrouteAll();
+  await resume(page).click();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByLabel("Título de la propuesta")).toHaveValue(
+    "Sin guardar",
+  );
+});
