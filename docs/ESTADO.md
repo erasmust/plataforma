@@ -76,7 +76,7 @@ La [visión](VISION.md#qué-queremos-contrastar-con-estudiantes-y-universidades)
 
 **Cola de trabajos (I1-01, #495).** Si falla el aviso de fin de un trabajo, consultar su estado en la cola antes de repetirlo. El proceso puede terminar con error aunque el trabajo ya esté hecho.
 
-**Presupuesto de tiempo de la CI (S-26, [#398](https://github.com/erasmust/plataforma/issues/398), PR-23).** Tras integrar en `main`, comprobar que el trabajo `ci` termina en verde y registrar su duración. S-26 amplía de 10 a 20 minutos solo su `timeout-minutes` en `.github/workflows/ci.yml`. Antes de integrar se requieren la auditoría D09, la verificación independiente del diff exacto y la CI en verde.
+**Tiempo de la CI (S-28, [#609](https://github.com/erasmust/plataforma/issues/609), PR-24).** Las pruebas de navegador van en dos trabajos paralelos y `ci` exige que terminen bien todos. Tras integrar en `main`, comprobar que `ci` pasa y que se publica en pruebas. Vigilar la duración de cada reparto. Si uno se acerca a 20 minutos, añadir un tercero a la matriz de `.github/workflows/ci.yml`.
 
 El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete en GitHub (milestones «I0», «I1», «I2», «I3», «S» y «M»). **Asígnate la issue antes de empezar.**
 
@@ -170,6 +170,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 28/12/2026 · M6-18, pendiente de revisión. Si la sesión termina, la página se oculta y conserva lo escrito hasta volver a entrar con la misma cuenta. Una página abierta con una cuenta no puede guardar en otra.
+- 28/12/2026 · S-28 (#609). La CI reparte las pruebas de navegador en dos trabajos paralelos. `ci` sigue siendo el control obligatorio y solo pasa si terminan bien los demás.
 - 28/12/2026 · M7-07 (#421). En el ensayo de Guardados, una oferta con la misma institución en origen y destino se rechaza aunque cambien las mayúsculas del UUID. Si ya estaba guardada, queda sin analizar y se puede retirar.
 - 28/12/2026 · M6-13 (#595). Al recargar Plan de estudios tras descartar cambios de Asignaturas, la prueba espera a que se monte la página antes de abrir la paleta. Comprueba el mismo gesto en móvil y escritorio.
 - 28/12/2026 · M7-01 (#415). En un ensayo con ofertas ficticias, retirar la cita de las plazas conserva el centro si tiene respaldo propio. Si falta la evidencia común de sede y periodo, se omiten ambos datos. La ficha sigue sin usar este ensayo.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · M7-01 (#415). Cuando hay un análisis terminado a la vista pero no hay totales comparables, la cabecera de Destinos explica que falta una cifra. El pie conserva el recuento histórico.
 - 27/12/2026 · M6-27 (#494). Inicio lee solo las guías de los destinos que sigue el estudiante. En local, con 308 ofertas y 30.307 ediciones ficticias, preparar sus datos baja de 1.565 a 63 ms con la misma respuesta.
 - 27/12/2026 · I2-06a (#30). Si las guías o las normas superan el límite de un análisis, el estudiante recibe el motivo en vez de un error. Un análisis que no llega a encolarse queda como fallido y no «Analizando…» sin fin. El límite no cambia.
-- 27/12/2026 · M7-01 (#415). En Frente a frente, «Solo lo que cambia» conserva la fila de encaje cuando los motivos de «Sin analizar» son distintos.
