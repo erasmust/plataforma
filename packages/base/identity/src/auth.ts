@@ -16,11 +16,15 @@ import { and, eq, relations } from "drizzle-orm";
 import { drizzle, type NodePgClient } from "drizzle-orm/node-postgres";
 import {
   finalizeAccountDeletion,
+  lockAccountForWrite,
   runAccountDeletionCleanups,
 } from "./account-deletion.ts";
 import { readIdentityEnv } from "./env.ts";
 import { ensureInitialStudentMembership } from "./memberships.ts";
-import { deletePendingVerificationsForUser } from "./retention.ts";
+import {
+  deletePendingVerificationsForUser,
+  verificationOwner,
+} from "./retention.ts";
 import * as schema from "./schema.ts";
 
 const MIN_PASSWORD_LENGTH = 10;
@@ -748,18 +752,36 @@ function createAuth() {
   const deletingAccount = new AsyncLocalStorage<string>();
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
+    const protectedAdapter = protectAuthStorage(adapter);
     return {
-      ...protectAuthStorage(adapter),
+      ...protectedAdapter,
+      create(data) {
+        if (data.model !== "verification") return protectedAdapter.create(data);
+        // It has no foreign key: lock the account so that none is stored once
+        // it is being deleted. Better Auth handles a missing row.
+        return authTransaction(async (tx) => {
+          const row: Record<string, unknown> = data.data;
+          const owner = await verificationOwner(
+            { identifier: String(row.identifier), value: String(row.value) },
+            tx,
+          );
+          if (!owner || !(await lockAccountForWrite(tx, owner)))
+            return null as never;
+          return makeDatabase(tx)(options).create(data);
+        });
+      },
       transaction: (operation) => {
         const userId = deletingAccount.getStore();
         if (userId !== undefined) {
           return authTransaction(async (tx) => {
             const [account] = await tx
-              .select({ id: schema.user.id })
+              .select({ email: schema.user.email })
               .from(schema.user)
               .where(eq(schema.user.id, userId))
               .for("update");
             if (!account) throw authenticationStorageFailure();
+            // Again, for the ones created since `beforeDelete`.
+            await deletePendingVerificationsForUser(userId, account.email, tx);
             const result = await operation(
               protectAuthStorage(makeDatabase(tx)(options)),
             );

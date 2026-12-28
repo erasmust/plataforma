@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { listAuditEvents } from "@ea/audit";
 import { closeDb } from "@ea/db";
 import {
@@ -10,6 +11,7 @@ import {
   InvalidValidUntilError,
   loadUserActorByEmail,
   pruneExpiredIdentityData,
+  registerAccountDeletionCleanup,
   repairUsersWithoutMembership,
   revokeTeamRole,
   setAuthBackgroundTaskHandler,
@@ -1767,5 +1769,137 @@ describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
         mfaEnabled: true,
       });
     });
+  });
+});
+
+describe("verifications of a deleted account (S-07)", () => {
+  async function enrolled() {
+    const { email, userId } = await signUpVerified();
+    const headers = await signIn(email);
+    const enabled = await getAuth().api.enableTwoFactor({
+      body: { password: PASSWORD, method: "totp" },
+      headers,
+    });
+    const secret =
+      "totpURI" in enabled &&
+      new URL(enabled.totpURI).searchParams.get("secret");
+    if (!secret) throw new Error("no secret in the TOTP URI");
+    const verified = await getAuth().api.verifyTOTP({
+      body: { code: totp(secret) },
+      headers,
+      returnHeaders: true,
+    });
+    const session = cookieHeaders(verified.headers);
+    return {
+      email,
+      userId,
+      deleteAccount: () =>
+        getAuth().api.deleteUser({
+          body: { password: PASSWORD },
+          headers: session,
+        }),
+    };
+  }
+
+  /** Starts a sign-in that waits for the second factor. */
+  async function challenge(email: string) {
+    const pending = await getAuth().api.signInEmail({
+      body: { email, password: PASSWORD },
+      returnHeaders: true,
+    });
+    expect(pending.response).toMatchObject({ twoFactorRedirect: true });
+    return cookieHeaders(pending.headers);
+  }
+
+  const storeVerification = async (identifier: string, value: string) =>
+    (await getAuth().$context).internalAdapter.createVerificationValue({
+      identifier,
+      value,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+  const verificationIds = async () =>
+    (
+      await sql().query<{ id: string }>(
+        "SELECT id FROM identity.verification ORDER BY id",
+      )
+    ).rows.map(({ id }) => id);
+
+  it("removes the ones created while the account is deleted", async () => {
+    const control = await enrolled();
+    await challenge(control.email);
+    const { email, userId, deleteAccount } = await enrolled();
+    const before = await verificationIds();
+    expect(before.length).toBeGreaterThanOrEqual(2);
+
+    const unregister = registerAccountDeletionCleanup(
+      "synthetic-verifications",
+      async (deletedId) => {
+        if (deletedId !== userId) return;
+        await getAuth().api.requestPasswordReset({ body: { email } });
+        await challenge(email);
+        await storeVerification(`trust-device-${userId}`, userId);
+        // Reset, challenge, its attempts and the trusted device.
+        expect(await verificationIds()).toHaveLength(before.length + 4);
+      },
+    );
+    try {
+      expect((await deleteAccount()).success).toBe(true);
+    } finally {
+      unregister();
+    }
+    expect(await verificationIds()).toEqual(before);
+  });
+
+  it("stores none for an account that is being deleted or is gone", async () => {
+    const { email, userId, deleteAccount } = await enrolled();
+    const identifier = `2fa-${randomUUID()}`;
+    const before = await verificationIds();
+    let storing: ReturnType<typeof storeVerification> | undefined;
+    const unregister = registerAccountDeletionCleanup(
+      "synthetic-verifications",
+      async () => {},
+      // The account is locked and its row is already deleted.
+      async (deletedId) => {
+        if (deletedId !== userId) return;
+        storing = storeVerification(identifier, userId);
+        await Promise.race([
+          storing,
+          expect
+            .poll(
+              async () =>
+                (
+                  await sql().query(
+                    `SELECT 1 FROM pg_stat_activity
+                     WHERE datname = current_database()
+                       AND wait_event_type = 'Lock'
+                       AND query ILIKE 'select%"identity"."user"%for key share%'`,
+                  )
+                ).rowCount,
+              { timeout: 5000 },
+            )
+            .toBe(1),
+        ]);
+      },
+    );
+    try {
+      expect((await deleteAccount()).success).toBe(true);
+    } finally {
+      unregister();
+    }
+    expect(await storing).toBeNull();
+    // Later steps of requests that had already found the account.
+    for (const kind of ["reset-password", "2fa", "trust-device"])
+      expect(await storeVerification(`${kind}-late`, userId)).toBeNull();
+    expect(
+      await storeVerification(`2fa-attempts-${identifier}`, "1"),
+    ).toBeNull();
+    expect(await verificationIds()).toEqual(before);
+    // The answer is still the same as for any other email.
+    expect(
+      await getAuth().api.requestPasswordReset({ body: { email } }),
+    ).toEqual(
+      await getAuth().api.requestPasswordReset({ body: { email: newEmail() } }),
+    );
   });
 });
