@@ -1,12 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
 import type { OfferDetail } from "@ea/institutions";
-import { z } from "zod";
 import {
   type OfferReference,
   type OfferScope,
   type OfferScopeData,
   offerScopeKey,
   resolveOfferScope,
+  sameOfferInstitution,
 } from "./offer-scope.ts";
 import {
   type AccreditedAssertionCitation,
@@ -43,7 +43,6 @@ type Current = Omit<OfferScopeData, "claims"> & {
   captures: readonly PublicSourceCaptureRecord[];
 };
 
-const institutionUuid = z.guid();
 const madrid = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Madrid",
   year: "numeric",
@@ -115,11 +114,7 @@ export function readOfferDisplayAssertions(
   const [offer] = matches;
   if (offer?.id !== offerId) return unavailable("unavailable");
   if (
-    originInstitutionId === destinationInstitutionId ||
-    // Reject aliases of the same UUID without folding opaque identifiers.
-    (institutionUuid.safeParse(originInstitutionId).success &&
-      originInstitutionId.toLowerCase() ===
-        destinationInstitutionId.toLowerCase()) ||
+    sameOfferInstitution(scope) ||
     ![
       ...parties,
       offerId,
