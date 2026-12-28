@@ -309,6 +309,23 @@ export async function saveProposalDraft(
       if (!blocks) {
         return { ok: false, error: "reference" };
       }
+      // The context, which the attribution locks, goes before the draft. A
+      // version may freeze the draft while this waits for it, so the change is
+      // dated once the row is held: always later than a version without it.
+      const [locked] = await tx
+        .select({ revision: proposalDraft.revision })
+        .from(proposalDraft)
+        .where(eq(proposalDraft.id, row.id))
+        .for("update");
+      // Deleted meanwhile: the same answer as an unknown id.
+      if (!locked) return { ok: false, error: "forbidden" };
+      if (locked.revision !== parsed.data.expectedRevision) {
+        return {
+          ok: false,
+          error: "conflict",
+          currentRevision: locked.revision,
+        };
+      }
       const [updated] = await tx
         .update(proposalDraft)
         .set({
@@ -318,29 +335,13 @@ export async function saveProposalDraft(
           revision: sql`${proposalDraft.revision} + 1`,
           blocks,
           doubts: parsed.data.doubts,
-          updatedAt: now,
+          updatedAt: options.now ?? new Date(),
         })
-        .where(
-          and(
-            eq(proposalDraft.id, row.id),
-            eq(proposalDraft.revision, parsed.data.expectedRevision),
-          ),
-        )
+        .where(eq(proposalDraft.id, row.id))
         .returning();
 
       if (!updated) {
-        const [latest] = await tx
-          .select({ revision: proposalDraft.revision })
-          .from(proposalDraft)
-          .where(eq(proposalDraft.id, row.id));
-        // Deleted meanwhile: the same answer as an unknown id.
-        return latest
-          ? {
-              ok: false,
-              error: "conflict",
-              currentRevision: latest.revision,
-            }
-          : { ok: false, error: "forbidden" };
+        throw new Error("proposal_draft update returned no row");
       }
 
       await recordAuditEvent(

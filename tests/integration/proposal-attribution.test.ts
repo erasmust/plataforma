@@ -710,6 +710,36 @@ describe("two tabs on the same proposal draft (I2-10)", () => {
     },
   );
 
+  it("dates a save when it is written, not when it started, so it is never taken for part of a version (I2-10)", async () => {
+    const tab = await openInTwoTabs();
+    // A lock that lets a version read the draft, and makes a save wait.
+    const release = await hold(
+      "SELECT FROM mobility.proposal_draft WHERE id = $1 FOR SHARE",
+      [tab.draftId],
+    );
+    const saving = tab.edit("Después de la versión", 1);
+    await waiting(1);
+    const frozen = await tab.freeze({
+      idempotencyKey: randomUUID(),
+      expectedRevision: 1,
+    });
+    expect(frozen.status).toBe(201);
+    const { version } = await frozen.json();
+    await release();
+
+    expect((await saving).status).toBe(200);
+    const { draft } = await tab.read();
+    expect(draft).toMatchObject({
+      revision: 2,
+      title: "Después de la versión",
+    });
+    expect(version.snapshot.title).not.toBe(draft.title);
+    // «Mis propuestas» compares these two to say «guardado como v1».
+    expect(Date.parse(draft.updatedAt)).toBeGreaterThan(
+      Date.parse(version.createdAt),
+    );
+  });
+
   it("does not claim an evaluation when another guide is preferred while the version waits", async () => {
     const shared = data;
     data = await catalogues();
