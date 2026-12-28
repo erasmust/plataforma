@@ -528,7 +528,12 @@ describe("destination interest service in PostgreSQL (I3-03)", () => {
     // 10. Remove one entry, then clear remaining entries.
     expect(
       await removeDestinationInterest(actor, added2.interest.id, now),
-    ).toEqual({ ok: true, deleted: true, id: added2.interest.id });
+    ).toEqual({
+      ok: true,
+      deleted: true,
+      id: added2.interest.id,
+      interest: added2.interest,
+    });
 
     const cleared = await clearDestinationInterests(actor, {}, now);
     expect(cleared.ok).toBe(true);
@@ -1168,6 +1173,8 @@ describe("destination interest route handlers and UserResource tampering protect
         { params: Promise.resolve({ interestId: interestA1.id }) },
       );
       expect(deleteForeign.status).toBe(403);
+      // Nothing of the other student's note, place or offer.
+      expect(await deleteForeign.json()).toEqual({ error: "forbidden" });
 
       const listTamperedOwner = await listDestinationsRoute(
         makeRequest(
@@ -1365,7 +1372,12 @@ describe("destination interest route handlers and UserResource tampering protect
       { params: Promise.resolve({ interestId: interestA2.id }) },
     );
     expect(delOne.status).toBe(200);
-    expect(await delOne.json()).toEqual({ deleted: true, id: interestA2.id });
+    // With what was deleted, so undoing brings back that and not an older copy.
+    expect(await delOne.json()).toEqual({
+      deleted: true,
+      id: interestA2.id,
+      interest: listed.find((i) => i.id === interestA2.id),
+    });
 
     const getDeleted = await getDestinationByIdRoute(
       makeRequest(`/api/estudiante/destinos/${interestA2.id}`, "GET", headersA),

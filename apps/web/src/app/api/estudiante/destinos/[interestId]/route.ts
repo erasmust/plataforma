@@ -92,7 +92,7 @@ export async function DELETE(
     return jsonError(result.error, statusForError(result.error));
   }
   return Response.json(
-    { deleted: result.deleted, id: result.id },
+    { deleted: result.deleted, id: result.id, interest: result.interest },
     { status: 200, headers: PRIVATE_HEADERS },
   );
 }

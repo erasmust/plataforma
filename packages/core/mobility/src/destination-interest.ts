@@ -49,7 +49,13 @@ export type UpdateDestinationInterestResult =
     };
 
 export type RemoveDestinationInterestResult =
-  | { ok: true; deleted: true; id: string }
+  | {
+      ok: true;
+      deleted: true;
+      id: string;
+      /** The row as it was when it was deleted, to bring it back as it was. */
+      interest: DestinationInterestRecord;
+    }
   | { ok: false; error: DestinationInterestAuthError | "invalid" };
 
 export type ClearDestinationInterestsResult =
@@ -532,9 +538,13 @@ export async function removeDestinationInterest(
         return { ok: false, error: decision.reason };
       }
 
-      await tx
+      // Another tab may have changed it since the read: this is what is lost.
+      const [removed] = await tx
         .delete(destinationInterest)
-        .where(eq(destinationInterest.id, row.id));
+        .where(eq(destinationInterest.id, row.id))
+        .returning();
+      // Another request deleted it first: like any id that does not exist.
+      if (!removed) return { ok: false, error: "forbidden" };
       await recordAuditEvent(
         {
           actorUserId: actor.userId,
@@ -544,7 +554,7 @@ export async function removeDestinationInterest(
         },
         tx,
       );
-      return { ok: true, deleted: true, id: row.id };
+      return { ok: true, deleted: true, id: row.id, interest: removed };
     }
 
     // Unknown id: same answer as another user's id (no existence leak).
