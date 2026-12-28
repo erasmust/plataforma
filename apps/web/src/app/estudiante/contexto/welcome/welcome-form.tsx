@@ -146,14 +146,6 @@ export function WelcomeForm({
     reached,
   );
   const step = stepOfScreen(screen);
-  // A new screen takes the pointer a moment later: «Continuar» stays in the
-  // same place and a second click would answer it. The keyboard never waits.
-  const [settled, setSettled] = useState(screen);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(screen), NEW_SCREEN_MS);
-    return () => clearTimeout(timer);
-  }, [screen]);
-
   const institution = institutions.find(
     (entry) => entry.id === draft.institutionId,
   );
@@ -237,6 +229,15 @@ export function WelcomeForm({
   const unchecked = ready ? 0 : draft.originCourseIds.length;
   // Saving now would leave out what was chosen: first it has to load or fail.
   const checking = waiting && unchecked > 0;
+  // A new screen, or courses that have just loaded or failed, take the pointer
+  // a moment later: the button stays in the same place and one more click would
+  // answer without reading. The keyboard never waits.
+  const question = checking ? "checking" : screen;
+  const [settled, setSettled] = useState<string>(question);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(question), NEW_SCREEN_MS);
+    return () => clearTimeout(timer);
+  }, [question]);
 
   const changeDraft = useCallback(
     (change: (current: ProfileDraft) => ProfileDraft) => {
@@ -453,7 +454,7 @@ export function WelcomeForm({
           onSubmit={handleSubmit}
           noValidate
           aria-busy={submitting}
-          className={`flex min-w-0 flex-col p-6 @min-[820px]/welcome:p-[clamp(28px,3.4vw,48px)] ${settled === screen ? "" : "pointer-events-none"}`}
+          className={`flex min-w-0 flex-col p-6 @min-[820px]/welcome:p-[clamp(28px,3.4vw,48px)] ${settled === question ? "" : "pointer-events-none"}`}
         >
           <p className="flex min-h-[30px] items-center gap-3 text-sm text-muted-foreground">
             {t("progress", { current: step, total: WELCOME_STEPS })}

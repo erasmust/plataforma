@@ -747,6 +747,45 @@ test("a second click on «Continuar» does not answer the next screen", async ({
   expect(saves).toHaveLength(1);
 });
 
+test("insisting while the courses load does not save the profile without them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await button(page, "Continuar").click();
+  await course(page, 0).check();
+  await button(page, "Atrás").click();
+  await page.getByRole("radio", { name: "Otro curso" }).check();
+  await page.getByLabel("¿Qué curso académico?").fill("2029-30");
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route(`**${COURSES_API}?**`, async (route) => {
+    await held;
+    await route.abort();
+  });
+  await button(page, "Continuar").click();
+  const submit = page.locator('main form button[type="submit"]');
+  await expect(submit).toBeDisabled();
+  // The wait of the new screen is over: only the one of the list protects.
+  await page.waitForTimeout(800);
+  fail();
+  await expect(submit).toBeEnabled();
+  const box = await submit.boundingBox();
+  if (!box) throw new Error("The button is not on screen");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1000);
+  await expect(title(page, "¿Qué quieres cursar fuera?")).toBeVisible();
+  expect(await storedProfile(page)).toBeNull();
+
+  // Once it can be read, the button answers.
+  await button(page, "Guardar sin asignaturas").click();
+  await expect(page).toHaveURL(/perfil=guardado$/);
+});
+
 test("nothing is cut on a 320 px phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await signUpAndVerify(page, newEmail());
