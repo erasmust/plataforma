@@ -25,6 +25,7 @@ import {
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { fillDraft } from "../fixtures/large-draft.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
   attachRandomAuthIp,
@@ -826,16 +827,21 @@ test("student creates, edits, saves with conflict handling, versions, exports an
 test("a draft too large to save says so and keeps the changes", async ({
   page,
 }) => {
-  const { title } = await openVersionableDraft(page);
-  await title.fill("Cambios que se conservan");
-  await page.route(
-    "**/api/estudiante/propuestas/borradores/*",
-    (route) => {
-      expect(route.request().method()).toBe("PUT");
-      return route.fulfill({ status: 413, json: { error: "too_large" } });
+  const { title, first } = await openVersionableDraft(page);
+  const path = `/api/estudiante/propuestas/borradores/${first.draftId}`;
+  const { draft } = await (await page.request.get(path)).json();
+  // The largest draft that is stored: a longer title no longer fits.
+  const filled = await page.request.put(path, {
+    data: {
+      ...fillDraft({ ...draft, title: "Llena" }, 1.5 * 1024 * 1024),
+      expectedRevision: draft.revision,
     },
-    { times: 1 },
-  );
+  });
+  expect(filled.status()).toBe(200);
+  await page.reload();
+  await openEditor(page);
+  await page.getByText("Datos de la propuesta", { exact: true }).click();
+  await title.fill("Cambios que se conservan");
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expect(
     page.getByText("La propuesta ocupa demasiado y no se ha guardado."),

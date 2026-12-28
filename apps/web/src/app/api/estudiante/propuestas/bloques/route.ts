@@ -14,6 +14,7 @@ const STATUS = {
   forbidden: 403,
   mfa_required: 403,
   invalid: 400,
+  too_large: 413,
   not_ready: 409,
   context_required: 409,
   conflict: 409,

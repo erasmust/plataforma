@@ -47,7 +47,7 @@ type Message =
        * what came later, perhaps in another tab. */
       revision?: number;
     }
-  | { kind: "undone" | "conflict" | "notReady" | "error" };
+  | { kind: "undone" | "conflict" | "notReady" | "tooLarge" | "error" };
 
 type Actions = {
   busy: boolean;
@@ -138,7 +138,9 @@ export function PlanActions({
               ? "conflict"
               : answer?.error === "not_ready"
                 ? "notReady"
-                : "error",
+                : answer?.error === "too_large"
+                  ? "tooLarge"
+                  : "error",
         };
       }
     } catch {

@@ -1467,6 +1467,7 @@
     "errorDraftExists": "Ya tienes un borrador para este destino. Ábrelo para seguir trabajando en él.",
     "errorReference": "Alguna universidad o asignatura indicada ya no está disponible en el catálogo. Revisa los datos e inténtalo de nuevo.",
     "errorInvalid": "Revisa los datos: el título no puede estar vacío, el curso debe tener el formato 2026-27 y los textos no pueden afirmar estados académicos oficiales, porque la plataforma solo recomienda.",
+    "errorSeedTooLarge": "La propuesta ocupa demasiado y no se ha creado. Créala sin los bloques del análisis y añade después los que quieras.",
     "errorTooLarge": "La propuesta ocupa demasiado y no se ha guardado. Tus cambios siguen aquí: quita algún bloque y vuelve a guardar.",
     "errorForbidden": "No tienes permiso para hacer esta operación.",
     "errorGeneric": "No hemos podido completar la operación. Inténtalo de nuevo.",
@@ -1931,6 +1932,7 @@
     "createdDone": "Hemos creado tu propuesta para {destination} con este bloque. Aún no es una versión: guárdala cuando quieras.",
     "conflict": "Tu propuesta ha cambiado desde que abriste esta página. Ya la hemos actualizado: revísala y vuelve a añadir el bloque.",
     "not_ready": "Este análisis ya no está al día. Revísalo en el motor antes de añadirlo.",
+    "too_large": "Tu propuesta ocupa demasiado y no se ha añadido el bloque. Quita antes algún otro bloque.",
     "error": "No se ha podido añadir. Inténtalo de nuevo."
   },
   "StudentDocuments": {
@@ -2159,6 +2161,7 @@
     "message_undone": "Cambio deshecho.",
     "message_conflict": "Tu propuesta había cambiado en otra pestaña. Ya ves la última versión; repite el cambio.",
     "message_notReady": "El análisis ha cambiado y esa unión ya no se puede añadir.",
+    "message_tooLarge": "Tu propuesta ocupa demasiado y no se ha guardado el cambio. Separa antes alguna unión.",
     "message_error": "No se ha podido guardar. Inténtalo de nuevo.",
     "undo": "Deshacer",
     "closeMessage": "Cerrar aviso",

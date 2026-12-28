@@ -6,7 +6,11 @@ import {
 } from "@ea/catalog";
 import { closeDb } from "@ea/db";
 import { getAuth, loadUserActorByEmail } from "@ea/identity";
-import { type ProposalBlock, saveStudentContext } from "@ea/mobility";
+import {
+  MAX_PROPOSAL_DRAFT_BYTES,
+  type ProposalBlock,
+  saveStudentContext,
+} from "@ea/mobility";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   GET as readDraft,
@@ -15,6 +19,7 @@ import {
 import { PUT as createDraft } from "../../apps/web/src/app/api/estudiante/propuestas/borradores/route.ts";
 import { GET as readVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/[versionId]/route.ts";
 import { POST as createVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/route.ts";
+import { draftFields, fillDraft } from "../fixtures/large-draft.ts";
 import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
 import {
   closeSql,
@@ -361,5 +366,79 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
     const replay = await save();
     expect(replay.status).toBe(200);
     expect(await replay.json()).toEqual({ created: false, version });
+  });
+});
+
+describe("the size of a draft over HTTP (I2-10)", () => {
+  it("has one limit, for what is stored, and a stored draft can be saved again", async () => {
+    const { headers, exact } = await analysedBlock();
+    const saved = await saveNew(headers, exact);
+    const path = `borradores/${saved.id}`;
+    const params = Promise.resolve({ draftId: saved.id });
+    const read = async () => {
+      const response = await readDraft(request(headers, path), { params });
+      expect(response.status).toBe(200);
+      const { draft } = (await response.json()) as {
+        draft: Parameters<typeof draftFields>[0] & { revision: number };
+      };
+      return draft;
+    };
+    const put = (body: object) =>
+      updateDraft(request(headers, path, "PUT", body), { params });
+    const small = await read();
+
+    // Read and sent again, the largest draft is the same draft.
+    const largest = fillDraft(small, MAX_PROPOSAL_DRAFT_BYTES);
+    expect((await put({ ...largest, expectedRevision: 1 })).status).toBe(200);
+    const stored = await read();
+    expect(draftFields(stored)).toEqual(largest);
+    expect(
+      (await put({ ...draftFields(stored), expectedRevision: 2 })).status,
+    ).toBe(200);
+
+    const over = fillDraft(small, MAX_PROPOSAL_DRAFT_BYTES + 1);
+    // Below the limit as sent, above it with the fields of the catalog.
+    const abbreviated = {
+      ...over,
+      blocks: over.blocks.map((block) =>
+        block.id === exact.id
+          ? {
+              ...exact,
+              destinationItems: exact.destinationItems.map((course) => ({
+                ...course,
+                title: "A",
+                sourceUrl: null,
+              })),
+            }
+          : block,
+      ),
+    };
+    expect(Buffer.byteLength(JSON.stringify(abbreviated))).toBeLessThan(
+      MAX_PROPOSAL_DRAFT_BYTES,
+    );
+    // More than the API reads.
+    const huge = { ...over, title: "x".repeat(2 * 1024 * 1024) };
+    for (const body of [over, abbreviated, huge]) {
+      const response = await put({ ...body, expectedRevision: 3 });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toEqual({ error: "too_large" });
+    }
+    expect(await read()).toMatchObject({ ...largest, revision: 3 });
+
+    // The first save has the same limit and leaves nothing behind.
+    const other = await student();
+    const first = await createDraft(
+      request(other.headers, "borradores", "PUT", {
+        ...fillDraft(small, MAX_PROPOSAL_DRAFT_BYTES + 1000),
+        destinationInstitutionId: data.host.institutionId,
+      }),
+    );
+    expect(first.status).toBe(413);
+    expect(await first.json()).toEqual({ error: "too_large" });
+    const { rows } = await sql().query(
+      "SELECT 1 FROM mobility.proposal_draft WHERE user_id = $1",
+      [other.context.userId],
+    );
+    expect(rows).toEqual([]);
   });
 });

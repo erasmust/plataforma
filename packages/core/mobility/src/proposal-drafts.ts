@@ -17,7 +17,9 @@ import type { ProposalBlock } from "./proposal-types.ts";
 import { proposalDraft, studentContext } from "./schema.ts";
 import {
   draftIdSchema,
+  MAX_PROPOSAL_DRAFT_BYTES,
   ownerUserIdSchema,
+  type ParsedProposalDraftUpdateInput,
   proposalBlockInput,
   proposalDraftSaveInput,
   proposalDraftUpdateInput,
@@ -58,12 +60,27 @@ export type SaveProposalDraftResult =
   | { ok: false; error: "conflict"; currentRevision: number }
   | {
       ok: false;
-      error: ProposalAuthError | "invalid" | "context_required" | "reference";
+      error:
+        | ProposalAuthError
+        | "invalid"
+        | "context_required"
+        | "reference"
+        | "too_large";
     };
 
 export type DeleteProposalDraftResult =
   | { ok: true; deleted: true; id: string }
   | { ok: false; error: ProposalAuthError | "invalid" };
+
+/** Measures what is stored, not what arrived: the catalog completes blocks. */
+function fitsInOneDraft(
+  data: ParsedProposalDraftUpdateInput,
+  blocks: ProposalBlock[],
+): boolean {
+  const { title, academicYear, period, doubts } = data;
+  const draft = { title, academicYear, period, blocks, doubts };
+  return Buffer.byteLength(JSON.stringify(draft)) <= MAX_PROPOSAL_DRAFT_BYTES;
+}
 
 async function prepareDraftBlocks(
   tx: DbTransaction,
@@ -308,6 +325,9 @@ export async function saveProposalDraft(
       if (!blocks) {
         return { ok: false, error: "reference" };
       }
+      if (!fitsInOneDraft(parsed.data, blocks)) {
+        return { ok: false, error: "too_large" };
+      }
       const [updated] = await tx
         .update(proposalDraft)
         .set({
@@ -413,6 +433,9 @@ export async function saveProposalDraft(
         if (!blocks) {
           return { ok: false, error: "reference" };
         }
+        if (!fitsInOneDraft(parsed.data, blocks)) {
+          return { ok: false, error: "too_large" };
+        }
         const [updated] = await tx
           .update(proposalDraft)
           .set({
@@ -503,6 +526,9 @@ export async function saveProposalDraft(
       );
       if (!blocks) {
         return { ok: false, error: "reference" };
+      }
+      if (!fitsInOneDraft(parsed.data, blocks)) {
+        return { ok: false, error: "too_large" };
       }
       const [created] = await tx
         .insert(proposalDraft)

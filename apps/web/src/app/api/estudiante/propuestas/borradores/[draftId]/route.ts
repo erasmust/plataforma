@@ -35,6 +35,7 @@ function statusForError(
     | "invalid"
     | "context_required"
     | "reference"
+    | "too_large"
     | "conflict",
 ): number {
   switch (error) {
@@ -46,6 +47,8 @@ function statusForError(
     case "context_required":
     case "conflict":
       return 409;
+    case "too_large":
+      return 413;
     case "invalid":
     case "reference":
       return 400;
