@@ -66,6 +66,9 @@ export function todoItems(home: StudentHome): TodoItem[] {
       if (!cell || cell.previous || cell.block?.needsReview) continue;
       if (cell.status !== "condicional" && cell.status !== "sin_cubrir")
         continue;
+      // In the proposal, the student has already decided on it (same rule as
+      // the next step).
+      if (cell.block?.inProposal) continue;
       if (
         "courseId" in step &&
         step.courseId === row.courseId &&

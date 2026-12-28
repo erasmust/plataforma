@@ -145,15 +145,19 @@ const proposalBlock = (
   analysisId: string,
   editionIds: string[],
   courseIds: string[],
+  status: ProposalBlock["status"] = "recomendada",
+  destination = "d-bo2",
 ): ProposalBlock =>
   ({
     id: `pb-${editionIds.join("-")}`,
-    status: "recomendada",
+    status,
     originItems: editionIds.map((editionId, i) => ({
       editionId,
       courseId: courseIds[i] ?? null,
     })),
-    destinationItems: [],
+    destinationItems: [
+      { editionId: destination, courseId: destination.replace("d-", "c-") },
+    ],
     analysisId,
     ruleIds: [],
     citations: [],
@@ -704,15 +708,18 @@ describe("student home: state and next step", () => {
           destinationInstitutionId: "bo",
           revision: 1,
           title: "Bolonia",
-          blocks: [proposalBlock("a-bo", ["o-red"], ["red"])],
+          blocks: [proposalBlock("a-bo", ["o-red"], ["red"], "condicional")],
           updatedAt: new Date("2026-12-03T10:00:00Z"),
         },
       ],
     });
-    expect(buildStudentHome(included).nextStep).toMatchObject({
+    const decided = buildStudentHome(included);
+    expect(decided.nextStep).toMatchObject({
       rule: "buscar_alternativa",
       destinationId: "bo",
     });
+    // «Te toca» does not bring it back: only the draft is left to save.
+    expect(todoItems(decided).map((i) => i.kind)).toEqual(["propuesta"]);
 
     const noConditional = only({
       analyses: [
