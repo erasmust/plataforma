@@ -271,7 +271,10 @@ export async function MotorFacts({
     facts.push(t("guides", { years: header.guideYears.join(" · ") }));
   // The automatic reading is explained beside it; here only its absence is.
   if (header.ai === "apagada") facts.push(t("readingOff"));
-  if (s.kind === "completado" || s.kind === "a_revisar")
+  if (
+    header.rules !== null &&
+    (s.kind === "completado" || s.kind === "a_revisar")
+  )
     facts.push(t("rules", { count: header.rules }));
 
   return (
